@@ -184,9 +184,9 @@ const ACT=[
   {id:'g_set',grp:'Partout',n:'Paramètres',def:''},
   /* v72 : Spotify au clavier. « soft » = peut partager sa touche avec une touche du quiz (pendant un quiz, la
      touche du quiz gagne). Ne fait rien si Spotify n'est pas connecté (la touche garde son effet normal). */
-  {id:'sp_play',grp:'Musique',n:'Spotify : lecture / pause',def:'s',soft:1,sp:1},
-  {id:'sp_next',grp:'Musique',n:'Spotify : morceau suivant',def:'d',soft:1,sp:1},
-  {id:'sp_prev',grp:'Musique',n:'Spotify : morceau précédent',def:'',soft:1,sp:1},
+  {id:'sp_play',grp:'Musique',n:'Musique : lecture / pause',def:'s',soft:1,sp:1},
+  {id:'sp_next',grp:'Musique',n:'Musique : morceau suivant',def:'d',soft:1,sp:1},
+  {id:'sp_prev',grp:'Musique',n:'Musique : morceau précédent',def:'',soft:1,sp:1},
   {id:'sp_up',grp:'Musique',n:'Spotify : monter le son',def:'',soft:1,sp:1},
   {id:'sp_down',grp:'Musique',n:'Spotify : baisser le son',def:'',soft:1,sp:1},
   {id:'amb',grp:'Musique',n:'Sons d’ambiance : lecture / pause',def:''},
@@ -202,7 +202,10 @@ function fsToggle(){
   }catch(e){notify('Plein écran impossible ici','err');}
 }
 window.kcFullscreen=fsToggle;
-function spOn(){try{return !!(window.spGetState&&window.spGetState().on);}catch(e){return false;}}
+function remoteOn(){try{return !!(window.spGetState&&window.spGetState().on);}catch(e){return false;}}
+/* v86 : les touches Musique marchent aussi avec le lecteur « colle ta playlist » (kc-music.js) */
+function spOn(){try{return remoteOn()||!!(window.kcMusicCanCtl&&window.kcMusicCanCtl());}catch(e){return false;}}
+function mus(a,ic,t){if(remoteOn()||!window.kcMusicCtl)return false;const r=window.kcMusicCtl(a);if(a==='play'){spToast(r?'play_arrow':'pause',r?'Lecture':'Pause');}else spToast(ic,t);return true;}
 function spToast(ic,t){
   let el=$('ksp-toast');if(!el){el=document.createElement('div');el.id='ksp-toast';el.className='ksp-toast';document.body.appendChild(el);}
   el.innerHTML=`<span class="ms">${ic}</span><span>${esc(t)}</span>`;el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
@@ -220,9 +223,9 @@ const RUN={
   g_home:()=>fn('switchTab','home'),g_flash:()=>fn('startFlash'),g_modes:()=>fn('showScreen','modes-hub'),g_fc:()=>fn('openAllFlashcards'),
   g_mat:()=>fn('showScreen','matieres-hub'),g_annales:()=>fn('showScreen','annales-hub'),g_mindmap:()=>fn('showScreen','mindmap'),
   g_agenda:()=>fn('showScreen','agenda'),g_city:()=>fn('showScreen','city'),g_set:()=>fn('showScreen','manage'),
-  sp_play:()=>{const was=window.spGetState().playing;fn('spotifyPlayPause');spToast(was?'pause':'play_arrow',was?'Pause':'Lecture');},
-  sp_next:()=>{fn('spotifyNext');spToast('skip_next','Morceau suivant');},
-  sp_prev:()=>{fn('spotifyPrev');spToast('skip_previous','Morceau précédent');},
+  sp_play:()=>{if(mus('play'))return;const was=window.spGetState().playing;fn('spotifyPlayPause');spToast(was?'pause':'play_arrow',was?'Pause':'Lecture');},
+  sp_next:()=>{if(mus('next','skip_next','Suivant'))return;fn('spotifyNext');spToast('skip_next','Morceau suivant');},
+  sp_prev:()=>{if(mus('prev','skip_previous','Précédent'))return;fn('spotifyPrev');spToast('skip_previous','Morceau précédent');},
   sp_up:()=>spVol(10),sp_down:()=>spVol(-10),
   fs:()=>fsToggle(),
   amb:()=>{if(typeof window.kcAmbToggle!=='function')return;const on=window.kcAmbToggle();spToast(on?'graphic_eq':'pause',on?'Sons d’ambiance':'Sons d’ambiance en pause');}

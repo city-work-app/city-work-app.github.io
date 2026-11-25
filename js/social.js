@@ -444,7 +444,7 @@ function _socialRenderLB(){
   const filBar=`<div class="lb-fil" role="group" aria-label="Filtrer le classement">
     <button class="${!_soc.fil?'on':''}" onclick="socialSetFil('')"><span class="ms">public</span>Tout</button>
     <button class="${_soc.fil==='f'?'on':''}" onclick="socialSetFil('f')"${myF?'':' title="Choisis ta filière dans Paramètres"'}><span class="ms">${myF&&window.KC_PROFS&&KC_PROFS[myF]?KC_PROFS[myF].ic:'school'}</span>${filN?'Ma filière · '+_socEsc(filN):'Ma filière'}</button>
-    <button class="${_soc.fil==='e'?'on':''}" onclick="socialSetFil('e')"${myE?'':' title="Indique ton école dans Paramètres"'}><span class="ms">apartment</span>${myE?'Mon école · '+_socEsc((localStorage.getItem('kp_school')||'').slice(0,28)):'Mon école'}</button></div>`;
+    <button class="${_soc.fil==='e'?'on':''}" onclick="socialSetFil('e')"${myE?'':' title="Indique ton école dans Paramètres"'}><span class="ms">apartment</span>${myE?'Mon école · '+_socEsc((localStorage.getItem('kp_school')||'').slice(0,28)):'Mon école'}</button><button class="soc-fil-edit" onclick="kcEditSchool&&kcEditSchool()" title="Changer d’école ou de filière" aria-label="Changer d’école"><span class="ms">edit</span></button></div>`;
   const ranked=rows.filter(r=>r.value!=null&&Number(r.value)>0);
   const prizes=_soc.metric==='xp'&&_soc.scope==='all';
   const slot=(r,place)=>`

@@ -95,42 +95,192 @@ async function fetchTitle(it){
     const r=await fetch(o+encodeURIComponent(it.url),{signal:ctl.signal});if(!r.ok)return null;const j=await r.json();return j&&j.title?String(j.title).slice(0,90):null;}catch(e){return null;}
 }
 
-/* ───────── Dock du lecteur ───────── */
+/* ───────── Dock du lecteur ─────────
+   v86 (25 nov. 2026) : le lecteur se range dans la barre du haut, à côté de Spotify (#kmu-pill : logo, titre, lecture/pause,
+   flèche) ; la flèche déroule le lecteur juste en dessous (comme le panneau Spotify). Pendant un QCM (barre du haut cachée),
+   il se déroule sous le bouton Musique de l'en-tête du quiz. Spotify : API « IFrame » officielle → lecture/pause et barre de
+   progression qu'on peut faire glisser (seek) ; YouTube : même chose par postMessage (enablejsapi) + suivant / précédent.
+   Raccourcis clavier (kc-shortcuts.js) : kcMusicCanCtl() / kcMusicCtl('play'|'next'|'prev'|'fwd'|'back'). */
 function dark(){return document.body.classList.contains('dark');}
+const CT={kind:null,ctl:null,yt:null,paused:true,pos:0,dur:0,drag:false,it:null,ytTimer:0};
+const fmtT=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 function dock(){
   let d=$('kmu-dock');if(d)return d;
-  d=document.createElement('div');d.id='kmu-dock';d.className='kmu-dock';
+  d=document.createElement('div');d.id='kmu-dock';d.className='kmu-dock min';
   d.innerHTML=`<div class="kmu-dh"><span class="kmu-dl"></span><b class="kmu-dt"></b>
-      <button type="button" data-m="list" title="Mes playlists"><span class="ms">queue_music</span></button>
-      <button type="button" data-m="min" title="Réduire (la musique continue)"><span class="ms">expand_more</span></button>
+      <button type="button" data-m="list" title="Changer de playlist"><span class="ms">queue_music</span></button>
+      <button type="button" data-m="min" title="Replier (la musique continue)"><span class="ms">expand_less</span></button>
       <button type="button" data-m="stop" title="Arrêter et fermer"><span class="ms">close</span></button></div>
-    <div class="kmu-fr"></div>`;
+    <div class="kmu-fr"></div>
+    <div class="kmu-ctl" hidden>
+      <button type="button" data-m="prev" title="Précédent" class="kmu-yt"><span class="ms">skip_previous</span></button>
+      <button type="button" data-m="pp" class="kmu-ppb" title="Lecture / pause"><span class="ms f">play_arrow</span></button>
+      <button type="button" data-m="next" title="Suivant" class="kmu-yt"><span class="ms">skip_next</span></button>
+      <span class="kmu-tc">0:00</span>
+      <input type="range" class="kmu-seek" min="0" max="1000" value="0" step="1" aria-label="Position dans le morceau">
+      <span class="kmu-td">0:00</span>
+    </div>`;
   d.addEventListener('click',e=>{const b=e.target.closest('[data-m]');
-    if(!b){if(d.classList.contains('min')&&e.target.closest('.kmu-dh'))setMin(false);return;}
+    if(!b)return;
     e.stopPropagation();const a=b.dataset.m;
-    if(a==='min')setMin(!d.classList.contains('min'));else if(a==='stop')stop();else if(a==='list')window.kcMusicOpen();});
-  document.body.appendChild(d);return d;
+    if(a==='min')setMin(true);else if(a==='stop')stop();else if(a==='list'){setMin(true);window.kcMusicOpen();}
+    else if(a==='pp')ctl('play');else if(a==='next')ctl('next');else if(a==='prev')ctl('prev');});
+  const sk=d.querySelector('.kmu-seek');
+  sk.addEventListener('input',()=>{CT.drag=true;d.querySelector('.kmu-tc').textContent=fmtT(sk.value/1000*CT.dur);paintSeek();});
+  sk.addEventListener('change',()=>{seek(sk.value/1000*CT.dur);CT.drag=false;});
+  sk.addEventListener('pointerup',()=>setTimeout(()=>{CT.drag=false;},300));
+  document.body.appendChild(d);
+  document.addEventListener('pointerdown',e=>{const dd=$('kmu-dock');if(!dd||dd.classList.contains('min')||!dd.classList.contains('on'))return;
+    if(dd.contains(e.target)||e.target.closest('#kmu-pill,#kq-mus-btn,#kmu-panel,.kmu-pbg,#kc-dlg'))return;setMin(true);},true);
+  return d;
 }
-function setMin(v){const d=$('kmu-dock');if(!d)return;d.classList.toggle('min',v);const s=st();s.min=v;save(s);
-  const i=d.querySelector('[data-m="min"] .ms');if(i)i.textContent=v?'expand_less':'expand_more';}
+/* pastille dans la barre du haut, juste après Spotify */
+function pill(){
+  let p=$('kmu-pill');if(p)return p;
+  const sp=$('sp-topbar');if(!sp)return null;
+  p=document.createElement('div');p.id='kmu-pill';p.className='kmu-pill';
+  p.innerHTML=`<button type="button" class="kmu-pl-main" data-p="open" title="Afficher le lecteur"><span class="kmu-pl-ic"></span><span class="kmu-pl-tx"><b></b><small></small></span></button>
+    <button type="button" class="kmu-pl-b kmu-pl-pp" data-p="pp" title="Lecture / pause"><span class="ms f">play_arrow</span></button>
+    <button type="button" class="kmu-pl-b" data-p="open" title="Afficher le lecteur"><span class="ms kmu-pl-chev">expand_more</span></button>`;
+  p.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;e.stopPropagation();
+    if(b.dataset.p==='pp')ctl('play');else{const d=$('kmu-dock');setMin(!(d&&d.classList.contains('min'))?true:false);}});
+  sp.after(p);return p;
+}
+function anchorEl(){
+  const q=$('kq-mus-btn');
+  if(document.body.dataset.screen==='quiz'&&q&&q.getBoundingClientRect().width)return q;
+  const p=$('kmu-pill');if(p&&p.getBoundingClientRect().width)return p;
+  const b=$('kc-mus-btn');if(b&&b.getBoundingClientRect().width)return b;
+  return null;
+}
+function place(){
+  const d=$('kmu-dock');if(!d||!d.classList.contains('on'))return;
+  if(innerWidth<=640){d.style.top='';d.style.left='8px';d.style.right='8px';d.style.bottom='76px';return;}
+  const a=anchorEl();d.style.bottom='';
+  const w=d.offsetWidth||380;
+  if(a){const r=a.getBoundingClientRect();d.style.top=Math.round(r.bottom+8)+'px';d.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2)))+'px';d.style.right='auto';}
+  else{d.style.top='70px';d.style.right='16px';d.style.left='auto';}
+}
+addEventListener('resize',place);
+function setMin(v){const d=$('kmu-dock');if(!d)return;
+  if(!v)place();
+  d.classList.toggle('min',v);const s=st();s.min=v;save(s);
+  const ch=document.querySelector('#kmu-pill .kmu-pl-chev');if(ch)ch.textContent=v?'expand_more':'expand_less';
+  const pp=$('kmu-pill');if(pp)pp.classList.toggle('open',!v);
+  const qb=$('kq-mus-btn');if(qb)qb.classList.toggle('open',!v);
+  if(!v)requestAnimationFrame(place);}
+function syncUI(){
+  syncBtn();
+  const on=!!($('kmu-dock')&&$('kmu-dock').classList.contains('on'));
+  const p=on?pill():$('kmu-pill');
+  document.body.classList.toggle('kmu-on',on);
+  if(p&&CT.it){const it=CT.it;p.querySelector('.kmu-pl-ic').innerHTML=logo(it.svc,16);
+    p.querySelector('.kmu-pl-tx b').textContent=it.title||((KIND[it.kind]||'')+' '+SVC[it.svc].n);
+    p.querySelector('.kmu-pl-tx small').textContent=SVC[it.svc].n;}
+  const can=!!(CT.ctl||CT.yt);
+  document.querySelectorAll('.kmu-pl-pp,.kmu-ppb').forEach(b=>{b.hidden=!can;b.querySelector('.ms').textContent=CT.paused?'play_arrow':'pause';});
+  if(p)p.classList.toggle('playing',can&&!CT.paused);
+  const qb=$('kq-mus-btn');if(qb)qb.classList.toggle('kmu-live',on);
+  const d=$('kmu-dock');if(d){const c=d.querySelector('.kmu-ctl');c.hidden=!can;d.classList.toggle('yt',!!CT.yt);
+    if(!CT.drag){d.querySelector('.kmu-tc').textContent=fmtT(CT.pos);d.querySelector('.kmu-td').textContent=fmtT(CT.dur);const sk=d.querySelector('.kmu-seek');sk.value=CT.dur?Math.round(CT.pos/CT.dur*1000):0;sk.disabled=!CT.dur;paintSeek();}}
+}
+function paintSeek(){const sk=document.querySelector('#kmu-dock .kmu-seek');if(sk)sk.style.setProperty('--p',(sk.value/10)+'%');}
+/* ── Spotify : API IFrame officielle ── */
+let spApiP=null;
+function spApi(){
+  if(spApiP)return spApiP;
+  spApiP=new Promise((res,rej)=>{
+    if(window._kcSpApi){res(window._kcSpApi);return;}
+    const prev=window.onSpotifyIframeApiReady;
+    window.onSpotifyIframeApiReady=api=>{window._kcSpApi=api;try{if(typeof prev==='function')prev(api);}catch(e){}res(api);};
+    const sc=document.createElement('script');sc.src='https://open.spotify.com/embed/iframe-api/v1';sc.async=true;
+    sc.onerror=()=>{spApiP=null;rej(new Error('api'));};document.head.appendChild(sc);
+    setTimeout(()=>rej(new Error('timeout')),9000);
+  });
+  return spApiP;
+}
+function destroyCtl(){
+  try{if(CT.ctl&&CT.ctl.destroy)CT.ctl.destroy();}catch(e){}
+  clearInterval(CT.ytTimer);
+  Object.assign(CT,{kind:null,ctl:null,yt:null,paused:true,pos:0,dur:0});
+}
+function ytCmd(func,args){try{CT.yt&&CT.yt.contentWindow.postMessage(JSON.stringify({event:'command',func,args:args||[]}),'*');}catch(e){}}
+window.addEventListener('message',e=>{
+  if(!CT.yt||!/youtube(-nocookie)?\.com$/.test((()=>{try{return new URL(e.origin).hostname;}catch(_){return '';}})()))return;
+  let m;try{m=typeof e.data==='string'?JSON.parse(e.data):e.data;}catch(_){return;}
+  if(!m)return;
+  const i=m.info||{};
+  if(m.event==='onReady'){ytCmd('addEventListener',['onStateChange']);}
+  if(typeof i.currentTime==='number')CT.pos=i.currentTime;
+  if(typeof i.duration==='number'&&i.duration>0)CT.dur=i.duration;
+  const ps=typeof i.playerState==='number'?i.playerState:(m.event==='onStateChange'?m.info:null);
+  if(typeof ps==='number')CT.paused=ps!==1&&ps!==3;
+  syncUI();
+});
+function ctl(a){
+  if(CT.ctl){
+    if(a==='play'){CT.ctl.togglePlay();return CT.paused;}
+    if(a==='fwd'||a==='next'){seek(CT.pos+(a==='next'?30:10));return true;}
+    if(a==='back'||a==='prev'){seek(Math.max(0,CT.pos-(a==='prev'?30:10)));return true;}
+    return false;
+  }
+  if(CT.yt){
+    if(a==='play'){const was=CT.paused;ytCmd(was?'playVideo':'pauseVideo');CT.paused=!was;syncUI();return was;}
+    if(a==='next'){ytCmd('nextVideo');return true;}if(a==='prev'){ytCmd('previousVideo');return true;}
+    if(a==='fwd'){seek(CT.pos+10);return true;}if(a==='back'){seek(CT.pos-10);return true;}
+  }
+  return false;
+}
+function seek(sec){
+  sec=Math.max(0,Math.min(CT.dur||sec,sec));CT.pos=sec;
+  if(CT.ctl)try{CT.ctl.seek(sec);}catch(e){}
+  if(CT.yt)ytCmd('seekTo',[sec,true]);
+  syncUI();
+}
+window.kcMusicCanCtl=()=>!!(CT.ctl||CT.yt);
+window.kcMusicCtl=ctl;
+window.kcMusicDock=function(){const d=$('kmu-dock');if(d&&d.classList.contains('on'))setMin(!d.classList.contains('min'));else window.kcMusicOpen();};
+window.kcMusicState=()=>({on:!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),it:CT.it,paused:CT.paused,can:!!(CT.ctl||CT.yt)});
 function play(it,fromUser){
   const e=embed(it,dark());if(!e)return;
   const d=dock(),fr=d.querySelector('.kmu-fr');
+  destroyCtl();CT.it=it;
   d.querySelector('.kmu-dl').innerHTML=logo(it.svc,16);d.querySelector('.kmu-dt').textContent=it.title||((KIND[it.kind]||'')+' '+SVC[it.svc].n);
-  fr.innerHTML=`<iframe title="${esc(SVC[it.svc].n)}" src="${esc(e.src)}" height="${e.h}" allow="${e.allow}" ${e.sandbox?`sandbox="${e.sandbox}"`:''} loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
   fr.style.setProperty('--h',e.h+'px');
   d.classList.add('on');d.dataset.svc=it.svc;
-  const s=st();s.cur=it.id||it.eid;save(s);setMin(false);
-  syncBtn();
+  const plain=()=>{fr.innerHTML=`<iframe title="${esc(SVC[it.svc].n)}" src="${esc(e.src)}" height="${e.h}" allow="${e.allow}" ${e.sandbox?`sandbox="${e.sandbox}"`:''} loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;return fr.firstChild;};
+  if(it.svc==='spotify'){
+    fr.innerHTML='<div class="kmu-sp"></div>';const host=fr.firstChild;let done=false;
+    spApi().then(api=>{
+      if(CT.it!==it)return;
+      api.createController(host,{uri:'spotify:'+it.eid.replace('/',':'),width:'100%',height:e.h},c=>{
+        done=true;if(CT.it!==it){try{c.destroy();}catch(_){}return;}
+        CT.ctl=c;CT.kind='spotify';
+        c.addListener('playback_update',ev=>{const x=ev&&ev.data||{};CT.paused=!!x.isPaused;CT.pos=(x.position||0)/1000;CT.dur=(x.duration||0)/1000;syncUI();});
+        const ifr=fr.querySelector('iframe');if(ifr){ifr.setAttribute('allow',e.allow);ifr.style.height=e.h+'px';}
+        syncUI();
+      });
+    }).catch(()=>{if(!done&&CT.it===it)plain();});
+    setTimeout(()=>{if(!done&&CT.it===it&&!fr.querySelector('iframe'))plain();},9500);
+  }else if(e.yt){
+    const sep=e.src.includes('?')?'&':'?';
+    const org=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
+    const f=plain();f.src=e.src+sep+'enablejsapi=1'+org;CT.yt=f;CT.kind='youtube';
+    f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'kmu',channel:'widget'}),'*');}catch(_){}ytCmd('addEventListener',['onStateChange']);});
+    CT.ytTimer=setInterval(()=>{if(CT.yt&&!CT.paused&&!CT.drag){CT.pos+=1;syncUI();}},1000);
+  }else plain();
+  const s=st();s.cur=it.id||it.eid;save(s);
+  syncUI();setMin(false);
   if(fromUser&&e.yt&&location.protocol==='file:')notify('YouTube peut refuser de jouer quand le site est ouvert depuis un fichier : utilise l’adresse en ligne du site','ok');
 }
-function stop(){const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';d.classList.remove('on','min');}const s=st();s.cur=null;save(s);syncBtn();}
+function stop(){destroyCtl();CT.it=null;const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';d.classList.remove('on');d.classList.add('min');}const s=st();s.cur=null;save(s);const p=$('kmu-pill');if(p)p.remove();syncUI();syncBtn();}
 function syncBtn(){const b=$('kc-mus-btn');if(b)b.classList.toggle('kmu-live',!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')));}
+new MutationObserver(()=>{const d=$('kmu-dock');if(d&&!d.classList.contains('min'))place();syncUI();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 
 /* ───────── Panneau ───────── */
 let PANEL=null;
 function rowHTML(it,mine){
-  const cur=st().cur===(it.id||it.eid)&&$('kmu-dock')?.classList.contains('on');
+  const cur=st().cur===(it.id||it.eid)&&!!($('kmu-dock')&&$('kmu-dock').classList.contains('on'));
   return `<div class="kmu-row${cur?' on':''}" data-id="${esc(it.id||it.eid)}" data-def="${mine?'':'1'}">
     <span class="kmu-ic" style="--c:${SVC[it.svc].c}">${logo(it.svc,20)}</span>
     <span class="kmu-tx"><b>${esc(it.title||((KIND[it.kind]||'Lien')+' '+SVC[it.svc].n))}</b><small>${esc(SVC[it.svc].n)} · ${esc(KIND[it.kind]||'')}</small></span>
@@ -165,7 +315,7 @@ async function add(raw){
   const s=st();let it=s.list.find(x=>x.svc===r.svc&&x.eid===r.eid);
   if(!it){it=Object.assign({id:'m'+Date.now().toString(36),title:''},r);s.list.unshift(it);if(s.list.length>40)s.list.length=40;save(s);}
   msg('');const inp=$('kmu-in');if(inp)inp.value='';
-  play(it,true);renderP();
+  closeP();setTimeout(()=>play(it,true),60);
   if(!it.title){const t=await fetchTitle(it);if(t){const s2=st(),x=s2.list.find(y=>y.id===it.id);if(x){x.title=t;save(s2);renderP();const dt=document.querySelector('#kmu-dock .kmu-dt');if(dt&&st().cur===x.id)dt.textContent=t;}}}
 }
 window.kcMusicOpen=function(ev){
@@ -173,8 +323,8 @@ window.kcMusicOpen=function(ev){
   const p=document.createElement('div');p.className='kmu-pbg';p.id='kmu-panel';
   p.innerHTML='<div class="kmu-p" role="dialog" aria-label="Musique"></div>';
   document.body.appendChild(p);PANEL=p;renderP();
-  const btn=$('kc-mus-btn'),box=p.querySelector('.kmu-p');
-  if(btn&&btn.getBoundingClientRect().width&&innerWidth>640){const r=btn.getBoundingClientRect();box.style.top=Math.round(r.bottom+8)+'px';box.style.right=Math.max(12,Math.round(innerWidth-r.right-40))+'px';}
+  const btn=(document.body.dataset.screen==='quiz'&&$('kq-mus-btn'))||($('kmu-pill')&&$('kmu-pill').getBoundingClientRect().width?$('kmu-pill'):$('kc-mus-btn')),box=p.querySelector('.kmu-p');
+  if(btn&&btn.getBoundingClientRect().width&&innerWidth>640){const r=btn.getBoundingClientRect();box.style.top=Math.round(r.bottom+8)+'px';box.style.left=Math.round(Math.max(12,Math.min(innerWidth-432,r.left+r.width/2-210)))+'px';}
   else p.classList.add('center');
   requestAnimationFrame(()=>p.classList.add('open'));
   document.addEventListener('keydown',keyP,true);
@@ -188,7 +338,7 @@ window.kcMusicOpen=function(ev){
     const row=b.closest('.kmu-row');if(!row)return;
     const id=row.dataset.id,def=row.dataset.def==='1',s=st();
     const it=def?DEF.find(x=>x.eid===id):s.list.find(x=>x.id===id);if(!it)return;
-    if(k==='play'){play(it,true);renderP();}
+    if(k==='play'){closeP();setTimeout(()=>play(it,true),60);}
     else if(k==='fav'){if(!s.list.some(x=>x.eid===it.eid)){s.list.unshift(Object.assign({id:'m'+Date.now().toString(36)},it));save(s);}renderP();notify('Ajoutée à tes playlists','ok');}
     else if(k==='del'){s.list=s.list.filter(x=>x.id!==id);save(s);if(s.cur===id)stop();renderP();}
     else if(k==='ren'){(typeof kcPrompt==='function'?kcPrompt('Nom de la playlist',it.title||'',{icon:'edit'}):Promise.resolve(null)).then(v=>{if(v==null)return;const s2=st(),x=s2.list.find(y=>y.id===id);if(x){x.title=String(v).trim().slice(0,90);save(s2);renderP();}});}

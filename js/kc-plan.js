@@ -46,7 +46,8 @@ const arch=id=>!!id&&typeof isFolderArchived==='function'&&isFolderArchived(id);
 const boy=id=>typeof isBoycotted==='function'&&isBoycotted(id);
 function poolOf(ex){
   const F=G('folders',[])||[],C=G('courses',[])||[],Q=G('questions',[])||[];
-  const ok=new Set((ex.folderIds&&ex.folderIds.length?ex.folderIds:F.filter(f=>f.type!=='annales'&&!arch(f.id)).map(f=>f.id)));
+  /* v86 : une matière cochée « terminée » n'est plus proposée, même si elle fait partie de l'examen */
+  const ok=new Set((ex.folderIds&&ex.folderIds.length?ex.folderIds:F.filter(f=>f.type!=='annales').map(f=>f.id)).filter(id=>!arch(id)));
   const cs=C.filter(c=>ok.has(c.folderId)&&!arch(c.subFolderId));
   const cid=new Set(cs.map(c=>c.id));
   return {courses:cs,qs:Q.filter(q=>cid.has(q.courseId)&&!boy(q.id)),cid};

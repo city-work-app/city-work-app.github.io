@@ -556,7 +556,7 @@ function gamNormChar(ch){
   if(ch.hat&&!GAM_HATS.some(h=>h.id===ch.hat))ch.hat=null;
   if(ch.face&&!GAM_FACES.some(h=>h.id===ch.face))ch.face=null;
   if(ch.outfit&&!GAM_OUTFITS.some(h=>h.id===ch.outfit))ch.outfit=null;
-  if(ch.mood&&!GAM_MOODS.some(h=>h.id===ch.mood)&&ch.mood!=='_triste')ch.mood=null;   /* v85 : _triste = réaction du quiz (non choisissable) */
+  if(ch.mood&&!GAM_MOODS.some(h=>h.id===ch.mood)&&!/^_/.test(ch.mood))ch.mood=null;   /* v86 : les humeurs « _… » (réactions du quiz) ne se choisissent pas */   /* v85 : _triste = réaction du quiz (non choisissable) */
   if(ch.outfit===undefined)ch.outfit=null;if(ch.mood===undefined)ch.mood=null;
   return ch;
 }
@@ -651,6 +651,9 @@ function gamAvatarSVG(ch,size){
   else if(mood==='dodo')eyes=arc(ex1,false)+arc(ex2,false)+`<text x="70" y="36" font-family="sans-serif" font-weight="800" font-size="11" fill="#6c7bd8">z</text><text x="77" y="27" font-family="sans-serif" font-weight="800" font-size="8" fill="#6c7bd8">z</text>`;
   else if(mood==='surpris')eyes=dot(ex1)+dot(ex2)+`<path d="M${ex1-5} ${ey-9} Q${ex1} ${ey-12} ${ex1+5} ${ey-9} M${ex2-5} ${ey-9} Q${ex2} ${ey-12} ${ex2+5} ${ey-9}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
   else if(mood==='_triste')eyes=dot(ex1)+dot(ex2)+`<path d="M${ex1-6} ${ey-8} L${ex1+4} ${ey-11} M${ex2+6} ${ey-8} L${ex2-4} ${ey-11}" stroke="${ink}" stroke-width="2" stroke-linecap="round"/><path d="M${ex2+3} ${ey+6} Q${ex2+6} ${ey+11} ${ex2+3} ${ey+13} Q${ex2} ${ey+11} ${ex2+3} ${ey+6} Z" fill="#7cc4ff"/>`;
+  else if(mood==='_blink')eyes=`<path d="M${ex1-5} ${ey+1} Q${ex1} ${ey+3} ${ex1+5} ${ey+1} M${ex2-5} ${ey+1} Q${ex2} ${ey+3} ${ex2+5} ${ey+1}" stroke="${eyeC}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+  else if(mood==='_pense'){const d2=x=>robot?dot(x):`<ellipse cx="${x+1.5}" cy="${ey-2.5}" rx="${eyeBig?6:4.2}" ry="${eyeBig?8:5.2}" fill="${eyeC}"/><circle cx="${x+2.8}" cy="${ey-4.5}" r="1.5" fill="${eyeHi}"/>`;eyes=d2(ex1)+d2(ex2)+`<path d="M${ex2-5} ${ey-11} L${ex2+5} ${ey-9}" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`;}
+  else if(mood==='_baille')eyes=arc(ex1,false)+arc(ex2,false);
   else eyes=dot(ex1)+dot(ex2);
   const cheeks=`<ellipse cx="31" cy="66" rx="5" ry="3" fill="#ff7a8a" opacity="${mood==='amour'||mood==='joie'?.7:.45}"/><ellipse cx="69" cy="66" rx="5" ry="3" fill="#ff7a8a" opacity="${mood==='amour'||mood==='joie'?.7:.45}"/>`;
   const my=mouthY;let mouth='';
@@ -658,6 +661,8 @@ function gamAvatarSVG(ch,size){
   else if(mood==='langue')mouth=`<path d="M44 ${my} Q50 ${my+5} 56 ${my}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M47 ${my+2} Q47 ${my+9} 50.5 ${my+9} Q54 ${my+9} 54 ${my+2} Z" fill="#ff7a8a"/>`;
   else if(mood==='_triste')mouth=`<path d="M44 ${my+4} Q50 ${my-2} 56 ${my+4}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
   else if(mood==='dodo')mouth=`<ellipse cx="50" cy="${my+1}" rx="2.4" ry="1.8" fill="#5a2a2a"/>`;
+  else if(mood==='_pense')mouth=`<path d="M46 ${my+2} L54 ${my+1}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+  else if(mood==='_baille')mouth=`<ellipse cx="50" cy="${my+2}" rx="4.4" ry="6" fill="#5a2a2a"/>`;
   else if(mouthKind==='none')mouth='';
   else if(mouthKind==='teeth')mouth=`<path d="M38 ${my} Q50 ${my+8} 62 ${my} Z" fill="#5a2a2a"/><path d="M40 ${my+.6} L42.5 ${my+3.5} L45 ${my+1.4} L47.5 ${my+4.2} L50 ${my+1.6} L52.5 ${my+4.2} L55 ${my+1.4} L57.5 ${my+3.5} L60 ${my+.6} Z" fill="#fff"/>`;
   else if(mouthKind==='wide')mouth=`<path d="M38 ${my-2} Q50 ${my+8} 62 ${my-2}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;

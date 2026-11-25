@@ -635,7 +635,7 @@ if (typeof startMById === 'undefined') {
 
 window.computeSrsCandidates = function (limit) {
   limit = limit || 5;
-  const list = (typeof questions !== 'undefined' ? questions : []) || [];
+  const list = ((typeof questions !== 'undefined' ? questions : []) || []).filter(q => typeof isQActive !== 'function' || isQActive(q)); /* v86 : sans les matières terminées */
   if (!list.length) return [];
 
   const scored = list.map(q => {

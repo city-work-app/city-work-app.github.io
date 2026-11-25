@@ -459,12 +459,15 @@ function recordAnswer(qid,correct,timeSpent){
   const next=new Date();next.setDate(next.getDate()+d.srsInterval);
   d.nextReview=next.toDateString();
 }
-function getHardQs(){return questions.filter(q=>getDiff(q.id)==='hard'||getDiff(q.id)==='medium');}
+/* v86 : une question « active » = pas boycottée et pas dans une matière / un dossier coché « terminé » */
+function isQActive(q){if(!q)return false;if(isBoycotted(q.id))return false;const c=(courses||[]).find(x=>x.id===q.courseId);if(!c)return true;return !archivedFolders[c.folderId]&&!(c.subFolderId&&archivedFolders[c.subFolderId]);}
+window.isQActive=isQActive;
+function getHardQs(){return questions.filter(q=>isQActive(q)&&(getDiff(q.id)==='hard'||getDiff(q.id)==='medium'));}
 // SRS : questions dont la révision est due aujourd'hui
 function getSRSDueQuestions(){
   const todayMs=new Date().setHours(0,0,0,0);
   return questions.filter(q=>{
-    if(isBoycotted(q.id))return false;
+    if(!isQActive(q))return false;
     const d=diffData[q.id];
     if(!d||!d.lastDate)return false; // jamais répondue → pas due
     if(!d.nextReview)return true;    // répondue avant le SRS → due maintenant

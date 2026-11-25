@@ -81,6 +81,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="atelier-ia.css?v=1">
 <link rel="stylesheet" href="cobalt-more.css?v=10">
 <link rel="stylesheet" href="kc-v85.css?v=1">
+<link rel="stylesheet" href="kc-v86.css?v=1">
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
 </head>
 <body data-screen="home">
@@ -975,12 +976,13 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       <button style="display:none" class="btn btn-g" id="course-fcs-btn" onclick="startCourseFlashcards()"><span class="ms">style</span>Jouer les flashcards</button>
     </div>
   </div>
-  <div class="kc-tiles">
-    <button class="kc-tile" onclick="openBrainDump()"><span class="kc-tile-ic" style="--c:#8B5CF6"><span class="ms">psychology</span></span><span class="kc-tile-t"><b>Brain Dump</b><small>Tout écrire de mémoire</small></span></button>
-    <button class="kc-tile" onclick="kmapOpenForCourse(curC)"><span class="kc-tile-ic" style="--c:#0EA5E9"><span class="ms">account_tree</span></span><span class="kc-tile-t"><b>Carte mentale</b><small>Depuis tes QCM</small></span></button>
-    <button class="kc-tile" onclick="openImportFC()"><span class="kc-tile-ic" style="--c:#F59E0B"><span class="ms">style</span></span><span class="kc-tile-t"><b>Flashcards</b><small>Ajouter des cartes</small></span></button>
-    <button class="kc-tile" onclick="openImport()"><span class="kc-tile-ic" style="--c:#10B981"><span class="ms">upload</span></span><span class="kc-tile-t"><b>Importer</b><small>Texte ou PDF</small></span></button>
+  <div class="kc-tiles kc-tiles2">
+    <button class="kc-tile" id="kc-tile-pdf" onclick="kcStudyChoosePdf(curC)"><span class="kc-tile-ic" style="--c:#e5394f"><span class="ms">picture_as_pdf</span></span><span class="kc-tile-t"><b>PDF du cours</b><small>Ajouter le PDF</small></span></button>
+    <button class="kc-tile" onclick="openImport()"><span class="kc-tile-ic" style="--c:#10B981"><span class="ms">upload</span></span><span class="kc-tile-t"><b>Importer des QCM</b><small>Texte, IA ou PDF</small></span></button>
     <button class="kc-tile" onclick="kiaNew(null,{courseId:curC})"><span class="kc-tile-ic" style="--c:#2453d6"><span class="ms">auto_fix_high</span></span><span class="kc-tile-t"><b>Atelier IA</b><small>Cours interactif, fiche…</small></span></button>
+    <button class="kc-tile" onclick="openImportFC()"><span class="kc-tile-ic" style="--c:#F59E0B"><span class="ms">style</span></span><span class="kc-tile-t"><b>Flashcards</b><small>Ajouter des cartes</small></span></button>
+    <button class="kc-tile" onclick="kmapOpenForCourse(curC)"><span class="kc-tile-ic" style="--c:#0EA5E9"><span class="ms">account_tree</span></span><span class="kc-tile-t"><b>Carte mentale</b><small>Depuis tes QCM</small></span></button>
+    <button class="kc-tile" onclick="openBrainDump()"><span class="kc-tile-ic" style="--c:#8B5CF6"><span class="ms">psychology</span></span><span class="kc-tile-t"><b>Brain Dump</b><small>Tout écrire de mémoire</small></span></button>
   </div>
   <div id="course-ql"></div>
   <div id="course-fcs"></div>
@@ -1876,12 +1878,12 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   </div>
 </div>
 <div class="mdbg" id="modal-import" onclick="closeBg(event,'modal-import')">
-  <div class="md">
-    <div class="mdttl">Importer un QCM</div>
-    <!-- Tab bar -->
-    <div style="display:flex;gap:4px;background:var(--surf-low);border-radius:var(--r-lg);padding:3px;margin-bottom:14px">
-      <button id="imp-tab-text" onclick="impSwitchTab('text')" style="flex:1;padding:7px;border:none;border-radius:calc(var(--r-lg) - 2px);font-size:12px;font-weight:700;cursor:pointer;transition:.15s;background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.12);color:var(--on-surface)"><span class="ms" style="font-size:13px;vertical-align:middle">article</span> Texte</button>
-      <button id="imp-tab-ia" onclick="impSwitchTab('ia')" style="flex:1;padding:7px;border:none;border-radius:calc(var(--r-lg) - 2px);font-size:12px;font-weight:700;cursor:pointer;transition:.15s;background:none;box-shadow:none;color:var(--on-sv)"><span class="ms" style="font-size:13px;vertical-align:middle">image</span> PDF / Image</button>
+  <div class="md imp2">
+    <div class="imp2-head"><span class="imp2-hic"><span class="ms">upload</span></span><div><div class="mdttl">Importer des QCM</div><small>dans <b id="imp2-dest"></b></small></div>
+      <button type="button" class="imp2-x" onclick="closeModal('modal-import')" aria-label="Fermer"><span class="ms">close</span></button></div>
+    <div class="imp2-tabs" role="tablist">
+      <button id="imp-tab-text" class="on" onclick="impSwitchTab('text')" type="button"><span class="ms">content_paste</span>Coller du texte</button>
+      <button id="imp-tab-ia" onclick="impSwitchTab('ia')" type="button"><span class="ms">picture_as_pdf</span>Depuis un PDF</button>
     </div>
     <!-- Tab: PDF import -->
     <div id="imp-panel-ia" style="display:none">
@@ -1935,31 +1937,24 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
     </div>
     <!-- Tab: text paste (default) -->
     <div id="imp-panel-text">
-    <div class="mddesc" style="margin-bottom:12px">Détection automatique — tous les formats sont reconnus. La bonne réponse, les mauvaises réponses et l'explication sont extraites automatiquement.</div>
-    <div style="display:flex;gap:8px;margin-bottom:12px">
-      <button class="btn btn-g" onclick="genQCMImportPrompt()" style="font-size:12px;padding:7px 14px"><span class="ms" style="font-size:13px">smart_toy</span> Prompt pour l'IA</button>
-    </div>
-    <div id="import-prompt-box" style="display:none;background:var(--surf-low);border-radius:var(--r-xl);padding:14px;font-size:11.5px;color:var(--on-sv);margin-bottom:14px;white-space:pre-wrap;font-family:monospace;line-height:1.6;max-height:160px;overflow-y:auto"></div>
-    <div class="fg2"><label class="fl">Contenu du QCM</label>
-      <textarea class="fi" id="import-txt" placeholder="Exemples de formats acceptés :&#10;&#10;1. Question ?&#10;A. Réponse A&#10;B. Réponse B&#10;* C. Bonne réponse&#10;D. Réponse D&#10;Réponse correcte : C&#10;Feedback : Explication...&#10;&#10;— ou —&#10;&#10;Question 2 Énoncé : Quelle structure...&#10;* A. Bonne réponse&#10;B. Mauvaise&#10;Réponse correcte : A" oninput="previewParse()"></textarea>
-    </div>
-    <div id="iprev"></div>
-    <div id="ierr" style="color:var(--error);font-size:13px;margin-top:8px;display:none"></div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:10px 14px;background:var(--surf-low);border-radius:var(--r-lg);border:1px solid var(--border-subtle)">
-      <div style="display:flex;align-items:center;gap:8px">
-        <span class="ms" style="font-size:18px;color:var(--primary)">shuffle</span>
-        <div>
-          <div style="font-size:13px;font-weight:700;color:var(--on-surface)">Ordre aléatoire à l'import</div>
-          <div style="font-size:11px;color:var(--on-sv)">Désactivé = conserve l'ordre du texte</div>
+      <div class="imp2-step" data-s="ai">
+        <button type="button" class="imp2-sh" data-imp="step" data-s="ai"><span class="imp2-num">1</span><span class="imp2-st"><b>Tu n’as pas encore de QCM ? Fais-les écrire par une IA</b><small>Choisis tes réglages, copie la consigne, colle-la dans Gemini / ChatGPT / Claude avec ton cours</small></span><span class="ms imp2-chev">expand_more</span></button>
+        <div class="imp2-sb" id="imp2-prompt"></div>
+      </div>
+      <div class="imp2-step open" data-s="paste">
+        <button type="button" class="imp2-sh" data-imp="step" data-s="paste"><span class="imp2-num">2</span><span class="imp2-st"><b>Colle tes questions</b><small>La réponse de l’IA ou n’importe quel QCM : tout est reconnu automatiquement</small></span><span class="ms imp2-chev">expand_more</span></button>
+        <div class="imp2-sb">
+          <textarea class="fi imp2-ta" id="import-txt" spellcheck="false" placeholder="Colle ici tes questions, par exemple :&#10;&#10;1. Où se trouvent les quimiorreceptores periféricos ?&#10;A. Dans le bulbe rachidien&#10;B. Dans les corps aortiques et carotidiens&#10;C. Dans le cortex moteur&#10;D. Dans la plèvre&#10;Réponse correcte : B&#10;Feedback : explication…" oninput="previewParse()"></textarea>
+          <div id="ierr" style="color:var(--error);font-size:13px;margin-top:8px;display:none"></div>
         </div>
       </div>
-      <label style="position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0;cursor:pointer">
-        <input type="checkbox" id="import-shuffle-toggle" role="switch" aria-label="Mélanger les questions" style="opacity:0;width:0;height:0;position:absolute">
-        <span id="import-shuffle-slider" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:var(--border-subtle);border-radius:24px;transition:.2s"></span>
-        <span id="import-shuffle-knob" style="position:absolute;height:18px;width:18px;left:3px;bottom:3px;background:white;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)"></span>
-      </label>
-    </div>
-    <div class="fr" style="margin-top:14px"><button class="btn btn-p" onclick="doImport()">Importer</button><button class="btn btn-g" onclick="closeModal('modal-import')">Annuler</button></div>
+      <div class="imp2-step open" data-s="check">
+        <div class="imp2-sh static"><span class="imp2-num">3</span><span class="imp2-st"><b>Vérifie</b><small>Les bonnes réponses sont en vert</small></span></div>
+        <div class="imp2-sb"><div id="iprev"><div class="imp2-wait"><span class="ms">hourglass_empty</span>Les questions reconnues s’afficheront ici.</div></div></div>
+      </div>
+      <div id="import-prompt-box" hidden></div>
+      <input type="checkbox" id="import-shuffle-toggle" hidden><span id="import-shuffle-slider" hidden></span><span id="import-shuffle-knob" hidden></span>
+      <div class="imp2-foot"><button class="btn btn-g" onclick="closeModal('modal-import')">Annuler</button><button class="btn btn-p" id="imp2-go" onclick="doImport()" disabled><span class="ms">download</span>Importer</button></div>
     </div><!-- /imp-panel-text -->
   </div>
 </div>
@@ -2016,57 +2011,57 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   </div>
 </div>
 <div class="mdbg" id="modal-blocks" onclick="closeBg(event,'modal-blocks')">
-  <div class="md mb2">
-
-    <!-- En-tête -->
+  <!-- v86 (25 nov. 2026) : fenêtre Réviser refaite (reprise, filtres logiques avec nombres, cours à côté) — mêmes id pour content.js -->
+  <div class="md mb2 mb3">
+    <button class="mb3-x" type="button" onclick="closeModal('modal-blocks')" aria-label="Fermer"><span class="ms">close</span></button>
     <div class="mb2-head">
+      <div class="mb3-ic"><span class="ms">play_lesson</span></div>
       <div class="mb2-title">Réviser <span id="blocks-topic"></span></div>
       <div class="mb2-count"><span id="total-count">0</span> questions <span id="blocks-diff-count" class="mb2-filt"></span></div>
+      <div class="mb3-prog" id="mb2-prog"></div>
     </div>
 
-    <!-- Filtres difficulté -->
-    <div class="mb2-row">
-      <span class="ms mb2-row-ico">filter_list</span>
+    <div class="mb3-resume" id="mb2-resume" hidden></div>
+
+    <div class="mb3-sec">Quelles questions ?</div>
+    <div class="mb3-one" id="mb2-one" hidden></div>
+    <div class="mb2-row mb3-pills" id="mb2-diff-row">
       <div class="mb2-pills">
-        <button id="diff-pill-new" onclick="toggleDiffPill('new')" class="diff-pill diff-pill-active dp-new" data-diff="new">Nouveau</button>
-        <button id="diff-pill-easy" onclick="toggleDiffPill('easy')" class="diff-pill diff-pill-active dp-easy" data-diff="easy">Facile</button>
-        <button id="diff-pill-medium" onclick="toggleDiffPill('medium')" class="diff-pill diff-pill-active dp-med" data-diff="medium">Moyen</button>
-        <button id="diff-pill-hard" onclick="toggleDiffPill('hard')" class="diff-pill diff-pill-active dp-hard" data-diff="hard">Difficile</button>
+        <button id="diff-pill-new" onclick="toggleDiffPill('new')" class="diff-pill diff-pill-active dp-new" data-diff="new">Nouvelles</button>
+        <button id="diff-pill-hard" onclick="toggleDiffPill('hard')" class="diff-pill diff-pill-active dp-hard" data-diff="hard">Difficiles</button>
+        <button id="diff-pill-medium" onclick="toggleDiffPill('medium')" class="diff-pill diff-pill-active dp-med" data-diff="medium">Moyennes</button>
+        <button id="diff-pill-easy" onclick="toggleDiffPill('easy')" class="diff-pill diff-pill-active dp-easy" data-diff="easy">Faciles</button>
       </div>
     </div>
 
-    <!-- Ordre aléatoire -->
-    <div class="mb2-row mb2-toggle">
-      <span class="ms mb2-row-ico">shuffle</span>
-      <span class="mb2-toggle-lbl">Ordre aléatoire</span>
-      <label class="mb2-sw">
-        <input type="checkbox" id="blocks-shuffle-toggle" role="switch" aria-label="Mélanger les questions">
-        <span id="blocks-shuffle-slider" class="mb2-sw-track"><span id="blocks-shuffle-knob" class="mb2-sw-knob"></span></span>
+    <div class="mb3-opts">
+      <label class="mb3-opt" id="mb2-study">
+        <span class="mb3-oic"><span class="ms">menu_book</span></span>
+        <span class="mb3-ot"><b>Réviser avec le cours à côté</b><small id="mb2-study-sub">Le PDF du cours s’affiche à côté des questions</small></span>
+        <span class="mb2-sw"><input type="checkbox" id="mb2-study-sw" role="switch" aria-label="Afficher le cours à côté"><span class="mb2-sw-track"><span class="mb2-sw-knob"></span></span></span>
+      </label>
+      <label class="mb3-opt">
+        <span class="mb3-oic"><span class="ms">shuffle</span></span>
+        <span class="mb3-ot"><b>Ordre aléatoire</b><small>Mélange les questions</small></span>
+        <span class="mb2-sw"><input type="checkbox" id="blocks-shuffle-toggle" role="switch" aria-label="Mélanger les questions"><span id="blocks-shuffle-slider" class="mb2-sw-track"><span id="blocks-shuffle-knob" class="mb2-sw-knob"></span></span></span>
       </label>
     </div>
 
-    <div class="mb2-divider"></div>
-
-    <!-- CTA principal -->
     <button class="btn btn-p mb2-cta" onclick="launchAllQuestions()">
-      <span class="ms" style="font-size:18px">play_arrow</span> Tout lancer
+      <span class="ms" style="font-size:20px">play_arrow</span> Commencer <span class="mb3-n" id="mb2-go-n"></span>
     </button>
 
-    <!-- Blocs -->
-    <div class="mb2-blocs-label">ou par blocs de</div>
+    <div class="mb2-blocs-label">ou par petits blocs de</div>
     <div class="mb2-blocs">
       <button class="mb2-bloc" onclick="launchWithBlocks(5)">5</button>
       <button class="mb2-bloc" onclick="launchWithBlocks(10)">10</button>
       <button class="mb2-bloc" onclick="launchWithBlocks(15)">15</button>
       <button class="mb2-bloc" onclick="launchWithBlocks(20)">20</button>
+      <div class="mb2-custom">
+        <input type="number" id="custom-block-size" min="1" max="999" placeholder="Autre" class="mb2-custom-input" data-no-step onkeydown="if(event.key==='Enter')launchWithBlocks(parseInt(this.value))">
+        <button class="mb2-custom-btn" onclick="launchWithBlocks(parseInt(document.getElementById('custom-block-size').value))" aria-label="Lancer avec ce nombre de questions"><span class="ms" aria-hidden="true">arrow_forward</span></button>
+      </div>
     </div>
-
-    <!-- Custom -->
-    <div class="mb2-custom">
-      <input type="number" id="custom-block-size" min="1" max="999" placeholder="Nombre personnalisé" class="mb2-custom-input">
-      <button class="mb2-custom-btn" onclick="launchWithBlocks(parseInt(document.getElementById('custom-block-size').value))" aria-label="Lancer avec ce nombre de questions"><span class="ms" aria-hidden="true">arrow_forward</span></button>
-    </div>
-
   </div>
 </div>
 
@@ -2982,7 +2977,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <!-- 16 nov. 2026 : les scripts sont chargés par KBoot (js/kstore.js) une fois la grande mémoire (IndexedDB) lue. Ordre = ordre de la liste. -->
 <script>KBoot([
-  "js/data.js?v=12",
+  "js/data.js?v=13",
   "js/content.js?v=64",
   "js/quiz.js?v=11",
   "js/ui.js?v=31",
@@ -2997,16 +2992,16 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/friends.js?v=4",
   "js/audio.js?v=2",
   "js/datepicker.js?v=1",
-  "js/app.js?v=8",
+  "js/app.js?v=9",
   "js/spotify.js?v=7",
   "js/pdf-import.js?v=5",
   "js/annale-import.js?v=2",
   "js/cours-annales.js?v=8",
   "js/home-v2.js?v=1",
   "js/config.js?v=3",
-  "js/gamification.js?v=8",
+  "js/gamification.js?v=9",
   "js/agenda.js?v=2",
-  "js/social.js?v=9",
+  "js/social.js?v=10",
   "js/city.js?v=40",
   "js/home-cobalt.js?v=11",
   "js/quiz-cobalt.js?v=2",
@@ -3022,20 +3017,23 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-layout.js?v=10",
   "js/kc-stats.js?v=4",
   "js/kc-polish.js?v=5",
-  "js/kc-shortcuts.js?v=4",
+  "js/kc-shortcuts.js?v=5",
   "js/kc-v72.js?v=2",
   "js/kc-ambiance.js?v=4",
   "js/kc-colors.js?v=1",
   "js/kc-import.js?v=2",
   "js/kc-drive.js?v=4",
   "js/kc-onboard.js?v=1",
-  "js/kc-plan.js?v=1",
-  "js/kc-buddy.js?v=1",
+  "js/kc-plan.js?v=2",
+  "js/kc-buddy.js?v=2",
   "js/kc-imgedit.js?v=1",
-  "js/kc-music.js?v=1",
-  "js/kc-voice.js?v=1",
-  "js/kc-look.js?v=1",
-  "js/kc-rooms.js?v=1"
+  "js/kc-music.js?v=2",
+  "js/kc-tts.js?v=1",
+  "js/kc-voice.js?v=2",
+  "js/kc-look.js?v=2",
+  "js/kc-rooms.js?v=1",
+  "js/kc-study.js?v=1",
+  "js/kc-v86.js?v=1"
 ]);</script>
 
 <!-- ══════════ MODAL: RECHERCHE GLOBALE ══════════ -->
@@ -3151,6 +3149,11 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       <button id="pomo-toggle" type="button" title="Démarrer / Pause" aria-label="Démarrer ou mettre en pause"><span class="ms" id="pomo-play-icon">play_arrow</span></button>
       <button id="pomo-skip" type="button" title="Passer à la suite" aria-label="Passer à la suite"><span class="ms">skip_next</span></button>
     </div>
+    <button type="button" class="kpm-cust" id="pomo-cust" onclick="document.getElementById('pomo-gear').click()">
+      <span class="kpm-cust-ic"><span class="ms">tune</span></span>
+      <span class="kpm-cust-t"><b>Personnaliser mes durées</b><small id="pomo-cust-sum">25 min de travail · 5 min de pause</small></span>
+      <span class="ms kpm-cust-chev">expand_more</span>
+    </button>
     <div class="kpm-set" id="pomo-set" hidden>
       <div class="kpm-st">Mes durées</div>
       <div class="kpm-pre" id="pomo-pre"></div>

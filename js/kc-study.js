@@ -1,0 +1,768 @@
+/* =========================================================
+   kc-study.js — v86 (25 nov. 2026) : LE QUIZ, EN MIEUX
+   1. En-tête du QCM : boutons Musique (#kq-mus-btn → lecteur kc-music.js), Sons d'ambiance (#kq-amb-btn → kcAmbOpen),
+      Cours (#kq-study-btn → panneau du cours à côté) ; bouton Traduire (#kq-tr-btn) à côté de favori / boycotter.
+   2. TRADUIRE la question, les réponses et l'explication (12 langues) : traducteur intégré de Chrome (Translator API)
+      si présent, sinon Google Traduction (point d'accès public « gtx »), sinon MyMemory. Cache kp_tr_cache (1 500 textes).
+      « Toujours traduire » (kp_tr_auto) + langue kp_tr_lang ; bandeau « Traduit de … · Voir l'original ».
+   3. RÉVISER AVEC LE COURS À CÔTÉ (comme Cours ↔ Annales) : le PDF d'un cours est rangé dans IndexedDB
+      « kineplus-study » / « pdfs » {id: courseId, name, size, buf, segs, pages, links:{qid:[segId]}} ; découpé en passages
+      par le moteur de cours-annales.js (window._caEngine.readCourse / addContext / buildIndex / bm25 / queryUnits).
+      Panneau #kst à droite du quiz (redimensionnable, zoom, recherche) ; après chaque réponse, il va tout seul au passage
+      du cours qui contient la réponse (surligné) ; clic sur la question = y aller aussi. « Choisir le passage » : on clique
+      soi-même le bon passage (retenu dans links). Sans PDF : choisir un PDF, reprendre un cours de Cours ↔ Annales, ou la fiche.
+   4. REPRENDRE un QCM quitté en cours : sauvegarde après chaque réponse (kp_resumes {clé:{…comme kcu_resume, key, label}},
+      clé = « c:<cours> » ou « m:<titre> », 12 max, 14 jours) ; bouton « Reprendre » sur la page du cours et dans la fenêtre
+      Réviser ; kcResume(key) passe par resumeSession() de content.js.
+   ========================================================= */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const notify=(m,t)=>{if(typeof showNotif==='function')showNotif(m,t||'ok');};
+function G(n,d){try{const v=eval(n);return v===undefined?d:v;}catch(e){return d;}}
+const J=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}};
+const JS=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}};
+const SS=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+const inQuiz=()=>document.body.dataset.screen==='quiz';
+const sess=()=>G('session',null);
+const curQ=()=>{const s=sess();return s&&s.qs?s.qs[s.cur]:null;};
+function wrapFn(name,after,before){
+  (function w(){const f=window[name];if(typeof f!=='function'){setTimeout(w,300);return;}if(f['_kst_'+name])return;
+    const g=function(){if(before)try{before.apply(this,arguments);}catch(e){console.warn(name,e);}const r=f.apply(this,arguments);if(after)try{after.call(this,r,arguments);}catch(e){console.warn(name,e);}return r;};
+    g['_kst_'+name]=true;Object.keys(f).forEach(k=>{g[k]=f[k];});window[name]=g;})();
+}
+
+/* ═════════════ 1. Boutons de l'en-tête du QCM ═════════════ */
+function quizButtons(){
+  const t=document.querySelector('#screen-quiz .kq-tools');
+  if(t&&!$('kq-mus-btn')){
+    const pal=t.querySelector('[onclick*="kcColorsOpen"]')||t.querySelector('#focus-btn');
+    const mk=(id,ic,title,fn)=>{const b=document.createElement('button');b.id=id;b.type='button';b.className='kq-ib kq-media';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=`<span class="ms">${ic}</span>`;b.addEventListener('click',fn);return b;};
+    const grp=document.createElement('div');grp.className='kq-media-grp';
+    grp.appendChild(mk('kq-mus-btn','queue_music','Musique : changer de playlist, pause…',e=>{e.stopPropagation();if(typeof window.kcMusicDock==='function')window.kcMusicDock();}));
+    grp.appendChild(mk('kq-amb-btn','graphic_eq','Sons d’ambiance (pluie, café…)',e=>{e.stopPropagation();if(typeof window.kcAmbOpen==='function')window.kcAmbOpen(e);}));
+    grp.appendChild(mk('kq-study-btn','menu_book','Réviser avec le cours à côté',e=>{e.stopPropagation();ST.open?studyClose(true):studyOpen();}));
+    t.insertBefore(grp,pal||t.firstChild);
+  }
+  const m=document.querySelector('#screen-quiz .kq-mini');
+  if(m&&!$('kq-tr-btn')){
+    const b=document.createElement('button');b.id='kq-tr-btn';b.type='button';b.className='kq-ib kq-tr';b.title='Traduire la question';b.setAttribute('aria-label','Traduire la question');
+    b.innerHTML='<span class="ms">translate</span>';b.addEventListener('click',e=>{e.stopPropagation();trMenu(b);});
+    m.insertBefore(b,m.firstChild);
+  }
+  syncAmb();
+}
+function syncAmb(){const b=$('kq-amb-btn'),a=$('kc-amb-btn');if(b&&a)b.classList.toggle('on',a.classList.contains('on')||a.classList.contains('kamb-on')||!!document.querySelector('#kc-amb-fab.on'));}
+setInterval(()=>{if(inQuiz())syncAmb();},1500);
+
+/* ═════════════ 2. Traduction ═════════════ */
+const LANGS=[['fr','Français','🇫🇷'],['es','Español','🇪🇸'],['en','English','🇬🇧'],['pt','Português','🇵🇹'],['it','Italiano','🇮🇹'],['de','Deutsch','🇩🇪'],['ar','العربية','🇲🇦'],['nl','Nederlands','🇳🇱'],['ro','Română','🇷🇴'],['pl','Polski','🇵🇱'],['tr','Türkçe','🇹🇷'],['zh','中文','🇨🇳']];
+const LNAME={fr:'du français',es:'de l’espagnol',en:'de l’anglais',pt:'du portugais',it:'de l’italien',de:'de l’allemand'};
+const TR={busy:false,shown:null};
+function trCfg(){return {lang:LS('kp_tr_lang','fr'),auto:LS('kp_tr_auto','0')==='1'};}
+function detect(t){
+  t=' '+String(t||'').toLowerCase()+' ';const n=re=>(t.match(re)||[]).length;
+  const es=n(/[¿¡ñ]/g)*3+n(/\s(el|los|las|del|que|una|por|para|con|es|cuál|qué|según|son|como|más|se)\s/g);
+  const en=n(/\s(the|and|of|is|which|what|with|for|are|this|that|from)\s/g);
+  const fr=n(/\s(le|les|des|est|une|du|quelle|quel|pour|avec|dans|sont|qui|au|aux)\s/g)+n(/[àâçèêëîïôœùû]/g)*.5;
+  const pt=n(/\s(não|uma|são|você|com|para|dos|das|ção)\s/g)+n(/ção|ões|ã/g);
+  const m=Math.max(es,en,fr,pt);if(m<1)return '';
+  return m===es?'es':m===fr?'fr':m===en?'en':'pt';
+}
+let TRC=null;
+function trCache(){if(!TRC)TRC=J('kp_tr_cache',{});return TRC;}
+function trSave(){const c=trCache(),k=Object.keys(c);if(k.length>1500)k.slice(0,k.length-1200).forEach(x=>delete c[x]);JS('kp_tr_cache',c);}
+function hkey(to,s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return to+':'+h.toString(36)+':'+s.length;}
+const NATIVE={};
+async function trNative(texts,from,to){
+  if(!('Translator' in self)||!from||from===to)return null;
+  try{
+    const k=from+'>'+to;
+    const tmo=(p,ms)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),ms))]);
+    if(!NATIVE[k]){
+      /* seulement si la langue est déjà installée dans Chrome (sinon on ne fait pas attendre un téléchargement) */
+      const av=await tmo(self.Translator.availability({sourceLanguage:from,targetLanguage:to}),1500);
+      if(av!=='available'&&av!=='readily')return null;
+      NATIVE[k]=await tmo(self.Translator.create({sourceLanguage:from,targetLanguage:to}),2500);
+    }
+    const out=[];for(const t of texts)out.push(await tmo(NATIVE[k].translate(t),4000));return out;
+  }catch(e){return null;}
+}
+async function trGoogle(t,to){
+  const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+encodeURIComponent(to)+'&dt=t&q='+encodeURIComponent(t));
+  if(!r.ok)throw new Error('g'+r.status);const j=await r.json();
+  return {t:(j[0]||[]).map(x=>x&&x[0]||'').join(''),from:j[2]||''};
+}
+async function trMyMemory(t,from,to){
+  const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,480))+'&langpair='+encodeURIComponent((from||'es')+'|'+to));
+  if(!r.ok)throw new Error('m'+r.status);const j=await r.json();
+  const o=j&&j.responseData&&j.responseData.translatedText;if(!o||/MYMEMORY WARNING/i.test(o))throw new Error('m');return o;
+}
+async function translate(texts,to){
+  const c=trCache(),out=new Array(texts.length),need=[];let from='';
+  texts.forEach((t,i)=>{const s=String(t||'').trim();if(!s){out[i]='';return;}const k=hkey(to,s);if(c[k]!=null)out[i]=c[k];else need.push(i);});
+  if(need.length){
+    from=detect(need.map(i=>texts[i]).join(' '));
+    let res=await trNative(need.map(i=>texts[i]),from,to);
+    if(!res){
+      res=await Promise.all(need.map(async i=>{const s=String(texts[i]);
+        try{const g=await trGoogle(s,to);if(g.from&&!from)from=g.from;return g.t;}
+        catch(e){try{return await trMyMemory(s,from,to);}catch(e2){return null;}}}));
+    }
+    need.forEach((i,k)=>{if(res[k]!=null){out[i]=res[k];c[hkey(to,String(texts[i]).trim())]=res[k];}});
+    trSave();
+  }
+  return {out,from};
+}
+/* éléments de la question affichée */
+function trTargets(){
+  const L=[];const q=$('qq');if(q)L.push(q);
+  document.querySelectorAll('#qopts .ob .otxt').forEach(e=>L.push(e));
+  const ex=$('qexpl');if(ex&&ex.style.display!=='none'){const p=ex.querySelector('.kq-note-body');if(p)L.push(p);}
+  return L.filter(e=>e&&e.textContent.trim());
+}
+async function trApply(to,silent){
+  const q=curQ();if(!q)return;
+  const els=trTargets();if(!els.length)return;
+  els.forEach(e=>{if(e._kstOrig==null)e._kstOrig=e.innerHTML;});
+  const texts=els.map(e=>{const d=document.createElement('div');d.innerHTML=e._kstOrig;return (d.innerText||d.textContent||'').trim();});
+  const src=detect(texts.join(' '));
+  if(src&&src===to){if(!silent)notify('Cette question est déjà dans cette langue','ok');return;}
+  TR.busy=true;setTrBtn();
+  try{
+    const {out,from}=await translate(texts,to);
+    if(curQ()!==q)return;
+    let ok=0;els.forEach((e,i)=>{if(out[i]){e.textContent=out[i];e.classList.add('kq-trd');ok++;}});
+    if(!ok){notify('Traduction impossible pour l’instant (connexion ?)','err');return;}
+    TR.shown={qid:q.id,to,from:from||src};
+    trNote();
+  }catch(e){notify('Traduction impossible pour l’instant','err');}
+  finally{TR.busy=false;setTrBtn();}
+}
+function trRestore(){
+  document.querySelectorAll('.kq-trd').forEach(e=>{if(e._kstOrig!=null)e.innerHTML=e._kstOrig;e.classList.remove('kq-trd');});
+  TR.shown=null;trNote();
+}
+function trNote(){
+  let n=$('kq-tr-note');const q=$('qq');
+  if(!TR.shown){if(n)n.remove();setTrBtn();return;}
+  if(!n&&q){n=document.createElement('div');n.id='kq-tr-note';n.className='kq-tr-note';q.parentNode.insertBefore(n,q);}
+  if(!n)return;
+  const L=LANGS.find(x=>x[0]===TR.shown.to);
+  n.innerHTML=`<span class="ms">translate</span><span>Traduit ${LNAME[TR.shown.from]||''} en ${esc(L?L[1]:TR.shown.to)}</span><button type="button" data-tr="orig">Voir l’original</button>`;
+  n.querySelector('[data-tr]').onclick=()=>trRestore();
+  setTrBtn();
+}
+function setTrBtn(){const b=$('kq-tr-btn');if(!b)return;b.classList.toggle('on',!!TR.shown);b.classList.toggle('busy',TR.busy);b.querySelector('.ms').textContent=TR.busy?'progress_activity':'translate';}
+function trMenu(btn){
+  let m=$('kq-tr-pop');if(m){m.remove();return;}
+  const c=trCfg();
+  m=document.createElement('div');m.id='kq-tr-pop';m.className='kq-tr-pop';
+  m.innerHTML=`<div class="kq-tr-h"><span class="ms">translate</span><b>Traduire la question</b></div>
+    <div class="kq-tr-grid">${LANGS.map(([k,n,f])=>`<button type="button" data-l="${k}" class="${TR.shown&&TR.shown.to===k?'on':''}"><span class="kq-tr-f">${f}</span>${esc(n)}</button>`).join('')}</div>
+    <label class="kq-tr-auto"><input type="checkbox"${c.auto?' checked':''}><span>Traduire toutes les questions en <b>${esc((LANGS.find(x=>x[0]===c.lang)||LANGS[0])[1])}</b></span></label>
+    ${TR.shown?'<button type="button" class="kq-tr-orig" data-l="">Revenir à l’original</button>':''}`;
+  document.body.appendChild(m);
+  const r=btn.getBoundingClientRect(),w=300;
+  m.style.top=Math.round(r.bottom+8)+'px';m.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,r.right-w)))+'px';
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=b.dataset.l;m.remove();
+    if(!l){trRestore();SS('kp_tr_auto','0');return;}
+    SS('kp_tr_lang',l);trRestore();trApply(l);});
+  m.querySelector('.kq-tr-auto input').addEventListener('change',e=>{SS('kp_tr_auto',e.target.checked?'1':'0');if(e.target.checked){m.remove();trRestore();trApply(trCfg().lang);}});
+  setTimeout(()=>document.addEventListener('pointerdown',function o(ev){if(!m.contains(ev.target)&&ev.target!==btn){m.remove();document.removeEventListener('pointerdown',o,true);}},true),0);
+}
+window.kcTranslate=translate;
+
+/* ═════════════ 3. Réviser avec le cours à côté ═════════════ */
+const ST={open:false,cid:null,rec:null,pdf:null,ix:null,pages:[],zoom:1,io:null,hits:[],hi:0,pick:false,mode:'pdf',srch:[],si:0,want:false,loading:null};
+let dbP=null;
+function db(){
+  if(!dbP)dbP=new Promise((res,rej)=>{const r=indexedDB.open('kineplus-study',1);
+    r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('pdfs'))r.result.createObjectStore('pdfs',{keyPath:'id'});};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+  return dbP;
+}
+async function tx(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('pdfs',mode),s=t.objectStore('pdfs');let out;const r=fn(s);if(r)r.onsuccess=()=>{out=r.result;};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('mémoire pleine ?'));});}
+const recGet=id=>tx('readonly',s=>s.get(id)).catch(()=>null);
+const recPut=o=>tx('readwrite',s=>s.put(o));
+const recDel=id=>tx('readwrite',s=>s.delete(id));
+const recKeys=()=>tx('readonly',s=>s.getAllKeys()).catch(()=>[]);
+let KEYS=null;
+async function hasPdf(cid){if(!KEYS)KEYS=new Set(await recKeys());return KEYS.has(cid);}
+window.kcStudyHas=hasPdf;
+const courseOf=id=>(G('courses',[])||[]).find(c=>c.id===id);
+const E=()=>window._caEngine;
+/* projets de Cours ↔ Annales (pour reprendre un PDF de cours déjà importé) */
+function caProjects(){
+  return new Promise(res=>{let r;try{r=indexedDB.open('kineplus-cours-annales');}catch(e){res([]);return;}
+    r.onsuccess=()=>{const d=r.result;if(!d.objectStoreNames.contains('projets')){d.close();res([]);return;}
+      const t=d.transaction('projets','readonly').objectStore('projets').getAll();t.onsuccess=()=>{res((t.result||[]).filter(p=>p&&p.course));d.close();};t.onerror=()=>{res([]);d.close();};};
+    r.onerror=()=>res([]);r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){}res([]);};});
+}
+function panel(){
+  let p=$('kst');if(p)return p;
+  p=document.createElement('aside');p.id='kst';p.className='kst';p.setAttribute('aria-label','Cours');
+  p.innerHTML=`<div class="kst-rz" title="Glisser pour élargir"></div>
+    <header class="kst-h">
+      <span class="kst-hic"><span class="ms">menu_book</span></span>
+      <div class="kst-ht"><b id="kst-name">Cours</b><small id="kst-sub"></small></div>
+      <button type="button" class="kst-b" data-st="zoomout" title="Plus petit"><span class="ms">zoom_out</span></button>
+      <button type="button" class="kst-b" data-st="zoomin" title="Plus grand"><span class="ms">zoom_in</span></button>
+      <button type="button" class="kst-b" data-st="menu" title="Plus d’options"><span class="ms">more_vert</span></button>
+      <button type="button" class="kst-b" data-st="close" title="Fermer le cours"><span class="ms">close</span></button>
+    </header>
+    <div class="kst-bar">
+      <button type="button" class="kst-find" data-st="find"><span class="ms">my_location</span>Retrouver la question</button>
+      <label class="kst-srch"><span class="ms">search</span><input id="kst-q" type="search" placeholder="Chercher dans le cours…" autocomplete="off"></label>
+    </div>
+    <div class="kst-hits" id="kst-hits"></div>
+    <div class="kst-sc" id="kst-sc"><div class="kst-pages" id="kst-pages"></div></div>`;
+  ($('screen-quiz')||document.body).appendChild(p);
+  p.addEventListener('click',onPanelClick);
+  const q=p.querySelector('#kst-q');
+  q.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();doSearch(q.value,e.shiftKey?-1:1);}if(e.key==='Escape'){q.value='';q.blur();}});
+  q.addEventListener('keyup',e=>e.stopPropagation());
+  /* largeur à la souris */
+  const rz=p.querySelector('.kst-rz');
+  rz.addEventListener('pointerdown',e=>{e.preventDefault();rz.setPointerCapture(e.pointerId);document.body.classList.add('kst-rzing');
+    const mv=ev=>{const w=Math.max(320,Math.min(innerWidth-420,innerWidth-ev.clientX));document.documentElement.style.setProperty('--kst-w',w+'px');};
+    const up=()=>{rz.removeEventListener('pointermove',mv);document.body.classList.remove('kst-rzing');SS('kp_study_w',getComputedStyle(document.documentElement).getPropertyValue('--kst-w').trim());relayout();};
+    rz.addEventListener('pointermove',mv);rz.addEventListener('pointerup',up,{once:true});});
+  const w=LS('kp_study_w','');if(w)document.documentElement.style.setProperty('--kst-w',w);
+  return p;
+}
+function onPanelClick(e){
+  const b=e.target.closest('[data-st]');
+  if(!b){const seg=e.target.closest('.kst-seg');if(seg&&ST.pick)pickSeg(seg.dataset.id);return;}
+  const a=b.dataset.st;
+  if(a==='close')studyClose(true);
+  else if(a==='zoomin'){ST.zoom=Math.min(2.6,+(ST.zoom+.2).toFixed(2));relayout();}
+  else if(a==='zoomout'){ST.zoom=Math.max(.6,+(ST.zoom-.2).toFixed(2));relayout();}
+  else if(a==='find'){const q=curQ();if(q)goTo(q,true);}
+  else if(a==='menu')menu(b);
+  else if(a==='hit'){ST.hi=+b.dataset.i;showHit(true);}
+  else if(a==='pick')setPick(!ST.pick);
+  else if(a==='addpdf')choosePdf(ST.cid);
+  else if(a==='ca')useCA(+b.dataset.i);
+  else if(a==='fiche')openFiche();
+  else if(a==='pdfmode'){ST.mode='pdf';loadCourse(ST.cid,true);}
+}
+function menu(btn){
+  const items=[['pick','ads_click',ST.pick?'Terminer le choix du passage':'Choisir le passage moi-même'],['addpdf','upload_file',ST.rec?'Changer le PDF de ce cours':'Ajouter le PDF de ce cours']];
+  if(ST.rec)items.push(['delpdf','delete','Retirer le PDF de ce cours']);
+  if(typeof getFiche==='function'&&ST.cid&&getFiche(ST.cid)&&getFiche(ST.cid).content)items.push(['fiche','description','Voir la fiche du cours']);
+  items.push(['auto',LS('kp_study_auto','1')!=='0'?'toggle_on':'toggle_off','Aller au passage après chaque réponse']);
+  let m=$('kst-menu');if(m){m.remove();return;}
+  m=document.createElement('div');m.id='kst-menu';m.className='kst-menu';
+  m.innerHTML=items.map(([k,ic,t])=>`<button type="button" data-m="${k}"><span class="ms">${ic}</span>${esc(t)}</button>`).join('');
+  document.body.appendChild(m);const r=btn.getBoundingClientRect();m.style.top=Math.round(r.bottom+6)+'px';m.style.left=Math.round(Math.max(8,r.right-280))+'px';
+  m.addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b)return;m.remove();const k=b.dataset.m;
+    if(k==='pick')setPick(!ST.pick);else if(k==='addpdf')choosePdf(ST.cid);else if(k==='fiche')openFiche();
+    else if(k==='auto'){SS('kp_study_auto',LS('kp_study_auto','1')!=='0'?'0':'1');notify(LS('kp_study_auto','1')!=='0'?'Le cours suivra tes réponses':'Le cours ne bouge plus tout seul','ok');}
+    else if(k==='delpdf'){const ok=typeof kcConfirm==='function'?await kcConfirm('Retirer le PDF de ce cours ? (Tes questions ne changent pas.)',{danger:true,ok:'Retirer'}):true;if(!ok)return;await recDel(ST.cid);if(KEYS)KEYS.delete(ST.cid);ST.rec=null;ST.pdf=null;loadCourse(ST.cid,true);}});
+  setTimeout(()=>document.addEventListener('pointerdown',function o(ev){if(!m.contains(ev.target)){m.remove();document.removeEventListener('pointerdown',o,true);}},true),0);
+}
+function studyOpen(){
+  if(!inQuiz())return;
+  panel();ST.open=true;document.body.classList.add('kst-on');
+  const b=$('kq-study-btn');if(b)b.classList.add('on');
+  const q=curQ();loadCourse(q?q.courseId:null);
+}
+function studyClose(user){
+  ST.open=false;document.body.classList.remove('kst-on');const b=$('kq-study-btn');if(b)b.classList.remove('on');
+  if(user)SS('kp_study_last','0');setPick(false);
+}
+window.kcStudyOpen=studyOpen;window.kcStudyClose=studyClose;
+function sub(t){const s=$('kst-sub');if(s)s.textContent=t||'';}
+async function loadCourse(cid,force){
+  if(!ST.open)return;
+  if(!force&&cid===ST.cid&&(ST.pdf||ST.mode==='fiche'||ST.loading))return afterLoad();
+  ST.cid=cid;ST.rec=null;ST.pdf=null;ST.ix=null;ST.pages=[];ST.hits=[];ST.mode='pdf';
+  const c=courseOf(cid);$('kst-name').textContent=c?c.name:'Cours';
+  const box=$('kst-pages');box.innerHTML='';$('kst-hits').innerHTML='';sub('');
+  if(!cid){box.innerHTML=emptyHTML(null);return;}
+  const my=ST.loading=Symbol();
+  const rec=await recGet(cid);
+  if(ST.loading!==my||ST.cid!==cid)return;
+  if(!rec){ST.loading=null;box.innerHTML=emptyHTML(cid);fillCA();return;}
+  ST.rec=rec;
+  try{
+    if(typeof pdfjsLib==='undefined')throw new Error('lecteur PDF absent');
+    sub('Ouverture du PDF…');
+    if(!rec.segs){
+      if(!E())throw new Error('moteur Cours ↔ Annales absent');
+      const C=await E().readCourse(rec.buf.slice(0),(t)=>sub(t.replace('Lecture du cours','Lecture')));
+      E().addContext(C.segs,C.pages);rec.segs=C.segs;rec.pages=C.pages;recPut(rec).catch(()=>{});
+    }
+    ST.pdf=await pdfjsLib.getDocument({data:rec.buf.slice(0)}).promise;
+    if(ST.loading!==my||ST.cid!==cid)return;
+    ST.ix=E()?E().buildIndex(rec.segs):null;
+    await buildPages();
+    ST.loading=null;
+    afterLoad();
+  }catch(e){ST.loading=null;box.innerHTML=`<div class="kst-empty"><span class="ms">error</span><b>Impossible d’ouvrir ce PDF</b><small>${esc(e&&e.message||e)}</small><button class="btn btn-g btn-sm" data-st="addpdf">Choisir un autre PDF</button></div>`;}
+}
+function afterLoad(){
+  const q=curQ();if(!q)return;
+  if(q.courseId!==ST.cid){loadCourse(q.courseId);return;}
+  if(ST.mode==='fiche'){ficheHit(q);return;}
+  computeHits(q);renderHits(false);
+  const ses=sess(),ans=ses&&ses.answers&&ses.answers[ses.cur];
+  if(ans&&LS('kp_study_auto','1')!=='0')showHit(true);
+}
+function emptyHTML(cid){
+  const c=courseOf(cid),f=cid&&typeof getFiche==='function'&&getFiche(cid);
+  return `<div class="kst-empty">
+    <span class="kst-eic"><span class="ms">picture_as_pdf</span></span>
+    <b>${c?'Ajoute le PDF de « '+esc(c.name)+' »':'Pas de cours pour cette question'}</b>
+    <small>${c?'Il s’affichera ici, à côté des questions. Après chaque réponse, City Work t’emmène au passage du cours qui contient la réponse.':'Cette question n’est rangée dans aucun cours.'}</small>
+    ${c?`<button type="button" class="btn btn-p" data-st="addpdf"><span class="ms">upload_file</span>Choisir le PDF du cours</button>
+    <div class="kst-ca" id="kst-ca"></div>
+    ${f&&f.content?`<button type="button" class="btn btn-g btn-sm" data-st="fiche"><span class="ms">description</span>Voir plutôt la fiche du cours</button>`:''}`:''}
+    <small class="kst-note"><span class="ms">lock</span>Le PDF reste sur ton appareil (il n’est envoyé nulle part).</small>
+  </div>`;
+}
+let CA=[];
+async function fillCA(){
+  const el=$('kst-ca');if(!el)return;CA=await caProjects();
+  if(!CA.length)return;
+  el.innerHTML=`<div class="kst-ca-t">Ou reprends un cours déjà importé dans Cours ↔ Annales :</div>`+CA.slice(0,6).map((p,i)=>`<button type="button" data-st="ca" data-i="${i}"><span class="ms">link</span>${esc(p.name||'Projet '+(i+1))}</button>`).join('');
+}
+async function useCA(i){const p=CA[i];if(!p||!ST.cid)return;await savePdf(ST.cid,(p.name||'Cours')+'.pdf',p.course.slice?p.course.slice(0):p.course);}
+function choosePdf(cid){
+  if(!cid){notify('Cette question n’est rangée dans aucun cours','err');return;}
+  const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,.pdf';
+  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
+    if(f.size>150e6){notify('PDF trop lourd (150 Mo max)','err');return;}
+    const buf=await f.arrayBuffer();await savePdf(cid,f.name,buf);};
+  inp.click();
+}
+async function savePdf(cid,name,buf){
+  try{await recPut({id:cid,name,size:buf.byteLength,buf,at:Date.now(),links:{}});if(KEYS)KEYS.add(cid);else KEYS=new Set([cid]);}
+  catch(e){notify('Impossible d’enregistrer le PDF ('+(e&&e.message||'mémoire pleine ?')+')','err');return;}
+  notify('PDF du cours enregistré','ok');
+  if(ST.open)loadCourse(cid,true);
+  try{if(document.body.dataset.screen==='course'&&typeof renderCourse==='function')renderCourse();}catch(e){}
+  blocksStudyRow();
+}
+window.kcStudyChoosePdf=choosePdf;
+window._kstDebug={ST,savePdf,computeHits};
+/* ── pages ── */
+async function buildPages(){
+  const box=$('kst-pages');box.innerHTML='';
+  if(ST.io)ST.io.disconnect();
+  const p1=await ST.pdf.getPage(1),vp=p1.getViewport({scale:1});
+  const R=vp.height/vp.width,n=ST.pdf.numPages;
+  const pg=ST.rec.pages||[];
+  let h='';for(let i=1;i<=n;i++){const P=pg[i-1],r=P&&P.w?P.h/P.w:R;h+=`<div class="kst-pg" data-p="${i}" style="--r:${r.toFixed(4)}"><canvas></canvas><div class="kst-ov"></div><span class="kst-pn">${i}</span></div>`;}
+  box.innerHTML=h;
+  ST.pages=[...box.querySelectorAll('.kst-pg')];
+  ST.io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)renderPage(e.target);}),{root:$('kst-sc'),rootMargin:'600px 0px'});
+  ST.pages.forEach(p=>ST.io.observe(p));
+  relayout();
+  const sc=$('kst-sc');sc.onscroll=()=>{const top=sc.scrollTop+sc.clientHeight/3;const p=ST.pages.find(x=>x.offsetTop+x.offsetHeight>top);if(p)sub('Page '+p.dataset.p+' / '+ST.pages.length+(ST.rec&&ST.rec.name?' · '+ST.rec.name:''));};
+  sc.onscroll();
+}
+function relayout(){
+  const sc=$('kst-sc');if(!sc||!ST.pages.length)return;
+  const keep=sc.scrollHeight?sc.scrollTop/sc.scrollHeight:0;
+  const w=Math.round((sc.clientWidth-28)*ST.zoom);
+  ST.pages.forEach(p=>{p.style.width=w+'px';p.dataset.w!=w&&(p.dataset.done='');});
+  sc.scrollTop=keep*sc.scrollHeight;
+  ST.pages.forEach(p=>{const r=p.getBoundingClientRect(),sr=sc.getBoundingClientRect();if(r.bottom>sr.top-600&&r.top<sr.bottom+600)renderPage(p);});
+}
+addEventListener('resize',()=>{if(ST.open)relayout();});
+async function renderPage(el){
+  if(!ST.pdf)return;const w=el.clientWidth;if(!w||el.dataset.done==w)return;el.dataset.done=w;el.dataset.w=w;
+  const n=+el.dataset.p,pdf=ST.pdf;
+  try{
+    const page=await pdf.getPage(n);if(pdf!==ST.pdf)return;
+    const v1=page.getViewport({scale:1}),dpr=Math.min(2,devicePixelRatio||1),sc=w/v1.width,vp=page.getViewport({scale:sc*dpr});
+    const cv=el.querySelector('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+    if(el._task)try{el._task.cancel();}catch(e){}
+    el._task=page.render({canvasContext:cv.getContext('2d'),viewport:vp});await el._task.promise;
+  }catch(e){}
+  drawOverlay(el);
+}
+function segById(id){return ST.rec&&ST.rec.segs?ST.rec.segs.find(s=>s.id===id):null;}
+function drawOverlay(el){
+  if(!ST.rec||!ST.rec.segs)return;
+  const n=+el.dataset.p,ov=el.querySelector('.kst-ov');if(!ov)return;
+  const hit=ST.hits[ST.hi],on=new Set(ST.hits.flatMap(h=>h.ids));
+  const cur=new Set(hit?hit.ids:[]);
+  const srch=new Set((ST.srch||[]).map(s=>s.id));
+  let h='';
+  const segs=ST.rec.segs.filter(s=>s.p===n);
+  segs.forEach(s=>{
+    const cls=cur.has(s.id)?'kst-hl cur':on.has(s.id)?'kst-hl':srch.has(s.id)?'kst-hl srch':'';
+    if(!cls&&!ST.pick)return;
+    s.r.forEach(r=>{h+=`<i class="kst-seg ${cls}" data-id="${s.id}" style="left:${(r[0]*100).toFixed(2)}%;top:${(r[1]*100).toFixed(2)}%;width:${((r[2]-r[0])*100).toFixed(2)}%;height:${((r[3]-r[1])*100).toFixed(2)}%"></i>`;});
+  });
+  ov.innerHTML=h;
+}
+function redrawAll(){ST.pages.forEach(p=>{if(p.dataset.done)drawOverlay(p);});}
+/* ── liens question → passages ── */
+const toEng=q=>({text:q.question||'',answers:q.answers||[],correct:q.correct});
+function computeHits(q){
+  ST.hits=[];ST.hi=0;
+  if(!ST.rec||!ST.rec.segs)return;
+  const segs=ST.rec.segs,links=(ST.rec.links||{})[q.id];
+  if(links&&links.length){const ids=links.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map(id=>({i:segs.findIndex(s=>s.id===id),sc:99})),true);return;}}
+  if(!ST.ix||!E())return;
+  const e=E(),eq=toEng(q),units=e.queryUnits(eq),cand=new Map();
+  const scoreUnit=u=>{const sc=e.bm25(ST.ix,e.unitWeights(u));
+    const idx=Array.from(sc.keys()).filter(i=>sc[i]>0).sort((a,b)=>sc[b]-sc[a]).slice(0,4);
+    idx.forEach((i,k)=>{const s=segs[i],pen=(s.title||s.hd)?.55:1,v=sc[i]*pen*(k===0?1:.92);if(!cand.has(i)||cand.get(i)<v)cand.set(i,v);});};
+  units.forEach(scoreUnit);
+  scoreUnit({main:eq.text+' '+(eq.answers[eq.correct]||''),ctx:''});
+  const L=[...cand.entries()].map(([i,sc])=>({i,sc})).sort((a,b)=>b.sc-a.sc);
+  if(!L.length)return;
+  const best=L[0].sc;
+  ST.hits=groupHits(L.filter(x=>x.sc>=best*.6).slice(0,5),false);
+  ST.weak=best<3;
+}
+/* passages voisins sur la même page → un seul « endroit » */
+function groupHits(list,manual){
+  const segs=ST.rec.segs,out=[];
+  list.forEach(x=>{const s=segs[x.i];if(!s)return;const g=out.find(o=>o.p===s.p&&Math.abs(o.y-s.r[0][1])<.12);
+    if(g){g.ids.push(s.id);g.sc=Math.max(g.sc,x.sc);}else out.push({p:s.p,y:s.r[0][1],ids:[s.id],sc:x.sc,manual});});
+  return out.slice(0,4);
+}
+function renderHits(){
+  const el=$('kst-hits');if(!el)return;
+  if(ST.mode!=='pdf'||!ST.rec){el.innerHTML='';return;}
+  if(ST.pick){el.innerHTML=`<div class="kst-pickbar"><span class="ms">ads_click</span><span>Clique sur le ou les passages qui répondent à la question.</span><button type="button" class="btn btn-p btn-sm" data-st="pick">Terminé</button></div>`;return;}
+  const s=sess(),answered=!!(s&&s.answers&&s.answers[s.cur]);
+  if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button></div>`;return;}
+  el.innerHTML=`<div class="kst-hitrow"><span class="ms">${ST.hits[0].manual?'push_pin':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}">p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button></div>`;
+}
+function showHit(scroll){
+  const h=ST.hits[ST.hi];ST.shown=true;renderHits();redrawAll();
+  if(!h||!scroll)return;
+  const pg=ST.pages[h.p-1],sc=$('kst-sc');if(!pg||!sc)return;
+  renderPage(pg);
+  const top=pg.offsetTop+h.y*pg.offsetHeight-sc.clientHeight*.28;
+  sc.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+  setTimeout(()=>{pg.querySelectorAll('.kst-hl.cur').forEach(x=>{x.classList.remove('pulse');void x.offsetWidth;x.classList.add('pulse');});},450);
+}
+function goTo(q,force){
+  if(!ST.open){studyOpen();return;}
+  if(q.courseId!==ST.cid){loadCourse(q.courseId);return;}
+  if(ST.mode==='fiche'){ficheHit(q,true);return;}
+  if(!ST.pdf)return;
+  computeHits(q);ST.shown=false;
+  if(!ST.hits.length){renderHits();if(force)notify('Je n’ai pas trouvé ce passage : choisis-le toi-même (bouton « Le choisir moi-même »)','err');return;}
+  showHit(true);
+}
+function setPick(v){
+  ST.pick=!!v&&!!ST.rec;const p=$('kst');if(p)p.classList.toggle('picking',ST.pick);
+  renderHits();redrawAll();
+}
+async function pickSeg(id){
+  const q=curQ();if(!q||!ST.rec)return;
+  const L=ST.rec.links||(ST.rec.links={});const cur=new Set(L[q.id]&&L[q.id].length?L[q.id]:ST.hits.filter(h=>h.manual).flatMap(h=>h.ids));
+  if(cur.has(id))cur.delete(id);else cur.add(id);
+  if(cur.size)L[q.id]=[...cur];else delete L[q.id];
+  recPut(ST.rec).catch(()=>{});
+  computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();
+}
+/* ── recherche ── */
+const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function doSearch(txt,dir){
+  if(!ST.rec||!ST.rec.segs)return;
+  const t=fold(txt).trim();if(!t){ST.srch=[];redrawAll();return;}
+  if(ST.srchT!==t){ST.srchT=t;ST.srch=ST.rec.segs.filter(s=>fold(s.t).includes(t));ST.si=-1;}
+  if(!ST.srch.length){notify('Rien trouvé pour « '+txt+' »','err');redrawAll();return;}
+  ST.si=(ST.si+dir+ST.srch.length)%ST.srch.length;const s=ST.srch[ST.si];
+  sub('Résultat '+(ST.si+1)+' / '+ST.srch.length+' · Entrée = suivant');
+  redrawAll();const pg=ST.pages[s.p-1],sc=$('kst-sc');if(pg){renderPage(pg);sc.scrollTo({top:Math.max(0,pg.offsetTop+s.r[0][1]*pg.offsetHeight-sc.clientHeight*.3),behavior:'smooth'});}
+}
+/* ── fiche du cours (sans PDF) ── */
+function openFiche(){
+  const f=typeof getFiche==='function'&&ST.cid?getFiche(ST.cid):null;if(!f||!f.content){notify('Ce cours n’a pas de fiche','err');return;}
+  ST.mode='fiche';ST.pdf=null;$('kst-hits').innerHTML='';
+  const box=$('kst-pages');box.innerHTML=`<div class="kst-fiche">${typeof _renderMarkdown==='function'?_renderMarkdown(f.content):esc(f.content)}</div>${ST.rec?'':'<button type="button" class="btn btn-g btn-sm kst-fb" data-st="addpdf"><span class="ms">upload_file</span>Ajouter plutôt le PDF du cours</button>'}`;
+  sub('Fiche de révision');const q=curQ();if(q)ficheHit(q,false);
+}
+function ficheHit(q,scroll){
+  const els=[...document.querySelectorAll('#kst-pages .kst-fiche :is(p,li,td,h2,h3,h4,blockquote)')].filter(e=>!e.querySelector('p,li'));
+  els.forEach(e=>e.classList.remove('kst-fh'));
+  const s=sess(),answered=!!(s&&s.answers&&s.answers[s.cur]);if(!answered&&!scroll)return;
+  const words=new Set(fold((q.answers[q.correct]||'')+' '+q.question).split(/[^a-z0-9]+/).filter(w=>w.length>3));
+  let best=null,bs=0;els.forEach(e=>{const ws=fold(e.textContent).split(/[^a-z0-9]+/);let n=0;ws.forEach(w=>{if(words.has(w))n++;});const sc=n/Math.sqrt(ws.length+4);if(sc>bs){bs=sc;best=e;}});
+  if(best&&bs>.3){best.classList.add('kst-fh');best.scrollIntoView({block:'center',behavior:'smooth'});}
+}
+/* ── branchement sur le moteur du quiz ── */
+wrapFn('renderQ',()=>{
+  quizButtons();
+  TR.shown=null;trNote();
+  const q=curQ();
+  if(q){const c=trCfg();if(c.auto&&c.lang)setTimeout(()=>{if(curQ()===q)trApply(c.lang,true);},30);}
+  if(ST.open){ST.shown=false;if(q&&q.courseId!==ST.cid)loadCourse(q.courseId);else if(q){afterLoad();}}
+  const qq=$('qq');if(qq&&!qq._kst){qq._kst=1;qq.addEventListener('click',()=>{if(!ST.open)return;const q2=curQ();if(q2)goTo(q2,true);});}
+});
+wrapFn('selAns',()=>{
+  const q=curQ();
+  setTimeout(()=>{
+    if(TR.shown&&q&&curQ()===q){const to=TR.shown.to;TR.shown=null;trApply(to,true);}
+    if(ST.open&&q&&curQ()===q&&LS('kp_study_auto','1')!=='0'){if(ST.mode==='fiche')ficheHit(q,true);else goTo(q,false);}
+    resSave();
+  },60);
+});
+/* le panneau s'ouvre si on l'a demandé au lancement (fenêtre Réviser) */
+wrapFn('launchS',()=>{
+  const want=ST.want;ST.want=false;
+  setTimeout(()=>{quizButtons();if(want)studyOpen();else if(ST.open)studyClose(false);},80);
+},function(){resKeyAtLaunch();});
+new MutationObserver(()=>{if(!inQuiz()){if(ST.open){document.body.classList.remove('kst-on');ST.open=false;const b=$('kq-study-btn');if(b)b.classList.remove('on');}const m=$('kq-tr-pop');if(m)m.remove();}else quizButtons();})
+  .observe(document.body,{attributes:true,attributeFilter:['data-screen']});
+
+/* ═════════════ 4. Reprendre un QCM quitté en cours ═════════════ */
+const RES_KEY='kp_resumes',RES_MAX=12,RES_TTL=14*864e5;
+function resAll(){const o=J(RES_KEY,{}),now=Date.now();let ch=false;Object.keys(o).forEach(k=>{if(!o[k]||now-(o[k].savedAt||0)>RES_TTL){delete o[k];ch=true;}});if(ch)JS(RES_KEY,o);return o;}
+let CURKEY=null;
+function resKeyAtLaunch(){
+  try{const rb=G('rBack',''),cc=G('curC',null);
+    CURKEY=null;setTimeout(()=>{const s=sess();if(!s||s.isSurvival)return;CURKEY=(rb==='course'&&cc&&s.qs.every(q=>q.courseId===cc))?'c:'+cc:'m:'+String(s.mode||'Quiz').replace(/\s*\(Bloc \d+\/\d+\)$/,'');},0);}catch(e){}
+}
+function resSave(){
+  const s=sess();if(!s||!s.qs||!s.qs.length||s.isSurvival||!CURKEY)return;
+  const answers=(s.answers||[]);let cur=0;while(cur<s.qs.length&&answers[cur])cur++;
+  if(cur>=s.qs.length){resDrop(CURKEY);return;}
+  if(cur<1)return;
+  const first=s.qs[0],c=courseOf(first&&first.courseId),f=c?(G('folders',[])||[]).find(x=>x.id===c.folderId):null;
+  const o=resAll();
+  o[CURKEY]={key:CURKEY,label:CURKEY.startsWith('c:')&&c?c.name:String(s.mode||'Quiz'),folderName:f?f.name:'',courseId:CURKEY.startsWith('c:')?CURKEY.slice(2):null,savedAt:Date.now(),
+    qids:s.qs.map(q=>q.id),cur,correct:s.correct,mode:s.mode,isFlash:s.isFlash,isRetry:s.isRetry,isHard:s.isHard,isSurvival:false,isAnnales:s.isAnnales,
+    lives:s.lives,survivalStreak:0,sessionStart:G('sessionStart',Date.now()),rBack:G('rBack','home'),
+    answers:answers.filter(a=>a&&a.q).map(a=>({qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent})),
+    blocks:window._blocks?{i:window._currentBlock,n:window._blocks.length}:null};
+  const ks=Object.keys(o).sort((a,b)=>o[b].savedAt-o[a].savedAt);ks.slice(RES_MAX).forEach(k=>delete o[k]);
+  JS(RES_KEY,o);
+}
+function resDrop(k){const o=resAll();if(o[k]){delete o[k];JS(RES_KEY,o);}}
+window.kcResumes=resAll;
+window.kcResumeFor=function(cid){const o=resAll();return o['c:'+cid]||null;};
+window.kcResume=function(key){
+  const d=resAll()[key];if(!d){notify('Cette session n’existe plus','err');return;}
+  try{localStorage.setItem('kcu_resume',JSON.stringify(d));}catch(e){}
+  try{const m=$('modal-blocks');if(m&&m.classList.contains('open')&&typeof closeModal==='function')closeModal('modal-blocks');}catch(e){}
+  try{if(typeof setCurC==='function'&&d.courseId)setCurC(d.courseId);}catch(e){}
+  if(typeof resumeSession==='function'){resumeSession();CURKEY=key;setTimeout(()=>{CURKEY=key;},50);
+    if(LS('kp_study_pref','0')==='1'&&d.courseId)hasPdf(d.courseId).then(h=>{if(h&&inQuiz()&&!ST.open)studyOpen();});}
+};
+wrapFn('endSession',null,()=>{if(CURKEY)resDrop(CURKEY);});
+wrapFn('doQuit',null,()=>{resSave();});
+
+/* ═════════════ 5. Fenêtre « Réviser » (blocs) ═════════════ */
+const DL={new:'Nouvelles',easy:'Faciles',medium:'Moyennes',hard:'Difficiles'};
+function diffCounts(){const o={new:0,easy:0,medium:0,hard:0};(window._blockQs||[]).forEach(q=>{let d=typeof getDiff==='function'?getDiff(q.id):'new';if(d==='acquired')d='easy';if(o[d]!=null)o[d]++;});return o;}
+window._initBlocksModal=function(n){
+  const tc=$('total-count');if(tc)tc.textContent=n;
+  const C=diffCounts(),kinds=Object.keys(C).filter(k=>C[k]>0);
+  document.querySelectorAll('#modal-blocks .diff-pill').forEach(p=>{const k=p.dataset.diff,c=C[k]||0;
+    p.classList.toggle('diff-pill-active',c>0);p.style.opacity='';p.hidden=!c;p.disabled=!c;
+    p.innerHTML=`${DL[k]}<em>${c}</em>`;});
+  const row=$('mb2-diff-row'),one=$('mb2-one');
+  if(row)row.hidden=kinds.length<2;
+  if(one){one.hidden=kinds.length!==1;
+    if(kinds.length===1){const k=kinds[0];one.innerHTML=k==='new'?`<span class="ms">fiber_new</span><span>Ces ${n} questions sont <b>nouvelles</b> : tu ne les as encore jamais faites. Les filtres Facile / Moyen / Difficile apparaîtront quand tu y auras répondu.</span>`:`<span class="ms">info</span><span>Toutes ces questions sont <b>${DL[k].toLowerCase()}</b> pour toi.</span>`;}}
+  const pre=$('mb2-prog');
+  if(pre){const tot=n||1;pre.innerHTML=Object.keys(C).map(k=>C[k]?`<i class="mb2-pg-${k}" style="width:${(C[k]/tot*100).toFixed(1)}%" title="${DL[k]} : ${C[k]}"></i>`:'').join('');}
+  blocksResume();blocksStudyRow();
+  window._updateDiffCount();
+};
+window._updateDiffCount=function(){
+  if(!window._blockQs)return;
+  const sel=typeof _getSelectedDiffs==='function'?_getSelectedDiffs():[];
+  const count=window._blockQs.filter(q=>{let d=getDiff(q.id);if(d==='acquired')d='easy';return sel.includes(d);}).length;
+  const el=$('blocks-diff-count');if(el)el.textContent=count!==window._blockQs.length?count+' choisie'+(count>1?'s':''):'';
+  const go=$('mb2-go-n');if(go)go.textContent=count+' question'+(count>1?'s':'');
+};
+window.toggleDiffPill=function(diff){
+  const pill=$('diff-pill-'+diff);if(!pill||pill.disabled)return;
+  const active=document.querySelectorAll('#modal-blocks .diff-pill.diff-pill-active');
+  if(pill.classList.contains('diff-pill-active')&&active.length===1)return;
+  pill.classList.toggle('diff-pill-active');window._updateDiffCount();
+};
+/* « acquired » compte comme « easy » dans le filtre */
+(function fb(){const f=window._getFilteredBlockQs;if(typeof f!=='function'){setTimeout(fb,300);return;}
+  window._getFilteredBlockQs=function(){if(!window._blockQs)return[];const sel=_getSelectedDiffs();return window._blockQs.filter(q=>{let d=getDiff(q.id);if(d==='acquired')d='easy';return sel.includes(d);});};})();
+function blocksResume(){
+  const box=$('mb2-resume');if(!box)return;
+  const cid=window._blockMode==='course'?G('curC',null):null;
+  const d=cid?resAll()['c:'+cid]:null;
+  if(!d){box.hidden=true;return;}
+  const left=d.qids.length-d.cur;box.hidden=false;
+  box.innerHTML=`<span class="mb2-r-ic"><span class="ms">play_circle</span></span><div><b>Reprendre là où tu t’es arrêté</b><small>Question ${d.cur+1} sur ${d.qids.length} · encore ${left} · ${d.correct||0} bonne${(d.correct||0)>1?'s':''}</small></div><button type="button" class="btn btn-p btn-sm" onclick="kcResume('${esc(d.key)}')">Reprendre</button>`;
+}
+async function blocksStudyRow(){
+  const row=$('mb2-study');if(!row)return;
+  const cid=window._blockMode==='course'?G('curC',null):null;
+  const has=cid?await hasPdf(cid):false;
+  const sw=$('mb2-study-sw'),lbl=$('mb2-study-sub');
+  if(sw)sw.checked=has&&LS('kp_study_pref','0')==='1';
+  if(lbl)lbl.innerHTML=has?'Le PDF du cours s’affiche à côté des questions':cid?'<button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Ajouter le PDF de ce cours</button> pour l’afficher à côté':'Le cours de chaque question s’affiche à côté';
+}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='mb2-study-sw'){SS('kp_study_pref',e.target.checked?'1':'0');
+  const cid=window._blockMode==='course'?G('curC',null):null;if(e.target.checked&&cid){hasPdf(cid).then(h=>{if(!h){e.target.checked=false;choosePdf(cid);}});}}});
+function wantStudy(){const sw=$('mb2-study-sw');ST.want=!!(sw&&sw.checked);}
+wrapFn('launchAllQuestions',null,wantStudy);
+wrapFn('launchWithBlocks',null,wantStudy);
+window.kcStartCourseStudy=function(){SS('kp_study_pref','1');if(typeof startCourse==='function')startCourse();};
+
+/* ═════════════ 6. Page d'un cours (TEMA) ═════════════ */
+const QF={f:'all',s:'',open:null};
+function courseExtras(){
+  const cid=G('curC',null);if(!cid)return;
+  const act=document.querySelector('#screen-course .kf-actions');
+  if(act){
+    let r=$('kc-course-resume');const d=resAll()['c:'+cid];
+    if(d){if(!r){r=document.createElement('button');r.id='kc-course-resume';r.className='btn btn-p kc-resume-btn';act.insertBefore(r,act.firstChild);}
+      r.innerHTML=`<span class="ms">play_circle</span>Reprendre <small>${d.cur+1}/${d.qids.length}</small>`;r.onclick=()=>window.kcResume(d.key);}
+    else if(r)r.remove();
+    const go=act.querySelector('.kc-main-go');if(go)go.classList.toggle('btn-g',!!d),go.classList.toggle('btn-p',!d);
+    if(!$('kc-course-study')){const b=document.createElement('button');b.id='kc-course-study';b.className='btn btn-g';b.innerHTML='<span class="ms">menu_book</span>Avec le cours à côté';b.onclick=()=>window.kcStartCourseStudy();act.appendChild(b);}
+  }
+  const t=$('kc-tile-pdf');if(t)hasPdf(cid).then(h=>{t.querySelector('small').textContent=h?'Ouvert à côté du quiz':'Ajouter le PDF';t.classList.toggle('has',h);});
+  renderQList();
+}
+function renderQList(){
+  const el=$('course-ql');const cid=G('curC',null);if(!el||!cid)return;
+  const all=(G('questions',[])||[]).filter(q=>q.courseId===cid);
+  if(!all.length)return;   /* l'état vide de content.js reste */
+  const gd=q=>{let d=typeof getDiff==='function'?getDiff(q.id):'new';return d==='acquired'?'easy':d;};
+  const boy=q=>typeof isBoycotted==='function'&&isBoycotted(q.id),fav=q=>typeof isFavorite==='function'&&isFavorite(q.id);
+  const C={all:all.length,new:0,hard:0,medium:0,easy:0,fav:0,boy:0};
+  all.forEach(q=>{C[gd(q)]++;if(fav(q))C.fav++;if(boy(q))C.boy++;});
+  const F=[['all','Toutes'],['new','Nouvelles'],['hard','Difficiles'],['medium','Moyennes'],['easy','Faciles'],['fav','Favoris'],['boy','Boycottées']];
+  if(!C[QF.f])QF.f='all';
+  const s=fold(QF.s);
+  const list=all.map((q,i)=>({q,i})).filter(({q})=>(QF.f==='all'||(QF.f==='fav'?fav(q):QF.f==='boy'?boy(q):gd(q)===QF.f))&&(!s||fold(q.question+' '+q.answers.join(' ')+' '+(q.expl||'')).includes(s)));
+  const L='ABCDEFGH';
+  const DC={new:['Nouvelle','n'],easy:['Facile','e'],medium:['Moyenne','m'],hard:['Difficile','h']};
+  el.innerHTML=`<div class="kql">
+    <div class="kql-top"><h2 class="kql-h">Questions <em>${all.length}</em></h2>
+      <label class="kql-s"><span class="ms">search</span><input type="search" id="kql-q" placeholder="Rechercher une question…" value="${esc(QF.s)}"></label></div>
+    <div class="kql-f">${F.filter(([k])=>k==='all'||C[k]).map(([k,n])=>`<button type="button" class="${QF.f===k?'on':''}${k!=='all'?' k-'+k:''}" data-qf="${k}">${n}<em>${C[k]}</em></button>`).join('')}</div>
+    <div class="kql-list">${list.length?list.map(({q,i})=>{const d=DC[gd(q)]||DC.new,o=QF.open===q.id,b=boy(q);
+      return `<div class="kql-it${o?' open':''}${b?' boy':''}" data-qid="${esc(q.id)}">
+        <div class="kql-row" data-qa="toggle">
+          <span class="kql-n">${i+1}</span>
+          <div class="kql-tx"><div class="kql-q">${esc(q.question)}</div>
+            <div class="kql-meta"><span class="kql-ok"><span class="ms">check</span>${esc(q.answers[q.correct]||'')}</span><span class="kql-d d-${d[1]}"><i></i>${d[0]}</span>${q.expl?'<span class="kql-ex" title="Avec explication"><span class="ms">lightbulb</span></span>':''}${b?'<span class="kql-boy"><span class="ms">block</span>Boycottée</span>':''}</div></div>
+          <div class="kql-act">
+            <button type="button" class="${fav(q)?'on':''}" data-qa="fav" title="${fav(q)?'Retirer des favoris':'Ajouter aux favoris'}"><span class="ms${fav(q)?' f':''}">star</span></button>
+            ${b?`<button type="button" data-qa="unboy" title="Remettre la question"><span class="ms">restore</span></button>`:''}
+            <button type="button" data-qa="edit" title="Modifier"><span class="ms">edit</span></button>
+            <button type="button" class="del" data-qa="del" title="Supprimer"><span class="ms">delete</span></button>
+            <span class="kql-chev ms">expand_more</span>
+          </div>
+        </div>
+        ${o?`<div class="kql-body"><ol class="kql-ans">${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check_circle</span>':''}</li>`).join('')}</ol>${q.expl?`<div class="kql-expl"><span class="ms">lightbulb</span><div>${esc(q.expl)}</div></div>`:''}</div>`:''}
+      </div>`;}).join(''):`<div class="kql-empty"><span class="ms">search_off</span>Aucune question ne correspond.</div>`}</div>
+  </div>`;
+}
+document.addEventListener('click',e=>{
+  const f=e.target.closest('#course-ql [data-qf]');if(f){QF.f=f.dataset.qf;renderQList();return;}
+  const a=e.target.closest('#course-ql [data-qa]');if(!a)return;
+  const it=a.closest('.kql-it'),id=it&&it.dataset.qid,k=a.dataset.qa;if(!id)return;
+  if(k==='toggle'){if(e.target.closest('.kql-act button'))return;QF.open=QF.open===id?null:id;renderQList();return;}
+  e.stopPropagation();
+  if(k==='fav'){if(typeof toggleFavorite==='function')toggleFavorite(id);renderQList();}
+  else if(k==='edit'){if(typeof openEQ==='function')openEQ(id);}
+  else if(k==='del'){if(typeof delQ==='function')delQ(id);}
+  else if(k==='unboy'){if(typeof unboycottQuestion==='function')unboycottQuestion(id);renderQList();}
+});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='kql-q'){QF.s=e.target.value;const pos=e.target.selectionStart;renderQList();const i=$('kql-q');if(i){i.focus();try{i.setSelectionRange(pos,pos);}catch(_){}}}});
+wrapFn('renderCourse',()=>courseExtras());
+/* rafraîchir la liste quand une question est modifiée / supprimée */
+wrapFn('saveEQ',()=>{if(document.body.dataset.screen==='course')setTimeout(renderQList,30);});
+
+/* ═════════════ 7. Importer un QCM : plus clair ═════════════ */
+const IMP_DEF={n:'25',lang:'auto',kind:'mix',expl:'1'};
+function impCfg(){return Object.assign({},IMP_DEF,J('kp_imp_cfg',{}));}
+function impPrompt(){
+  const c=impCfg(),custom=LS('kp_imp_prompt','');
+  if(custom)return custom;
+  const lang=c.lang==='auto'?'dans la même langue que le document':'en '+({fr:'français',es:'espagnol',en:'anglais'}[c.lang]||'français');
+  const kind=c.kind==='cas'?'Environ la moitié des questions sont des cas cliniques / mises en situation courtes.':c.kind==='def'?'Questions directes de connaissance (définitions, valeurs, structures, mécanismes).':'Environ 20 % de mini cas pratiques, le reste en questions directes.';
+  return `Tu es un professeur expert. À partir du document joint (ou du texte collé à la fin), écris ${c.n==='max'?'autant de questions qu’il faut pour couvrir tout le cours (au moins 25)':c.n+' questions'} de QCM ${lang}.
+
+Règles :
+- Une seule bonne réponse par question, 4 propositions A, B, C, D de longueur proche.
+- Mauvaises réponses plausibles (confusions classiques), jamais « toutes les réponses » ni « aucune ».
+- Seulement les notions importantes du cours ; place la bonne réponse au hasard (pas toujours B).
+- ${kind}
+${c.expl==='1'?'- Après chaque question, une explication courte qui justifie la bonne réponse, avec la page du cours entre parenthèses.\n':''}
+Écris le résultat en texte brut dans un bloc de code, exactement sous cette forme :
+
+1. Texte de la question ?
+A. Proposition
+B. Proposition
+C. Proposition
+D. Proposition
+Réponse correcte : B
+${c.expl==='1'?'Feedback : Explication (p. 12)\n':''}
+(une ligne vide entre deux questions)
+
+[COLLE TON COURS ICI OU JOINS LE PDF]`;
+}
+function impRenderPrompt(){
+  const c=impCfg(),box=$('imp2-prompt');if(!box)return;
+  const custom=!!LS('kp_imp_prompt','');
+  const seg=(k,opts)=>`<div class="imp2-seg" data-k="${k}">${opts.map(([v,n])=>`<button type="button" class="${String(c[k])===v?'on':''}" data-v="${v}">${n}</button>`).join('')}</div>`;
+  box.innerHTML=`<div class="imp2-opts">
+      <div><span>Nombre</span>${seg('n',[['15','15'],['25','25'],['40','40'],['max','Tout le cours']])}</div>
+      <div><span>Langue</span>${seg('lang',[['auto','Comme le cours'],['fr','Français'],['es','Español'],['en','English']])}</div>
+      <div><span>Type</span>${seg('kind',[['mix','Mélange'],['def','Connaissances'],['cas','Cas cliniques']])}</div>
+      <div><span>Explications</span>${seg('expl',[['1','Oui'],['0','Non']])}</div>
+    </div>
+    ${custom?'<div class="imp2-custom"><span class="ms">edit_note</span>Tu utilises ta propre consigne.<button type="button" data-imp="reset">Revenir à la consigne conseillée</button></div>':''}
+    <details class="imp2-det"${custom?' open':''}><summary><span class="ms">edit</span>Voir / modifier la consigne</summary>
+      <textarea id="imp2-ptxt" class="fi" spellcheck="false">${esc(impPrompt())}</textarea>
+      <small>Tes modifications sont gardées pour la prochaine fois.</small></details>
+    <div class="imp2-ai">
+      <button type="button" class="btn btn-p" data-imp="copy"><span class="ms">content_copy</span>Copier la consigne</button>
+      <span>puis colle-la dans</span>
+      <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
+    </div>`;
+}
+document.addEventListener('click',e=>{
+  const sb=e.target.closest('#imp2-prompt .imp2-seg button');
+  if(sb){const k=sb.parentNode.dataset.k,c=impCfg();c[k]=sb.dataset.v;JS('kp_imp_cfg',c);impRenderPrompt();return;}
+  const b=e.target.closest('[data-imp]');if(!b)return;const a=b.dataset.imp;
+  if(a==='copy'){const t=($('imp2-ptxt')||{}).value||impPrompt();
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>notify('Consigne copiée : colle-la dans l’IA avec ton cours','ok')).catch(()=>{const ta=$('imp2-ptxt');if(ta){ta.closest('details').open=true;ta.select();document.execCommand('copy');notify('Consigne copiée','ok');}});}
+  else if(a==='reset'){SS('kp_imp_prompt','');try{localStorage.removeItem('kp_imp_prompt');}catch(_){}impRenderPrompt();}
+  else if(a==='step'){const st=b.closest('.imp2-step');if(st){st.classList.toggle('open');if(st.dataset.s==='ai'&&st.classList.contains('open'))impRenderPrompt();}}
+});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='imp2-ptxt'){const v=e.target.value;if(v.trim()&&v!==impPromptDefault())SS('kp_imp_prompt',v);}});
+function impPromptDefault(){const c=LS('kp_imp_prompt','');try{localStorage.removeItem('kp_imp_prompt');}catch(_){}const d=impPrompt();if(c)SS('kp_imp_prompt',c);return d;}
+window.genQCMImportPrompt=function(){const s=document.querySelector('#imp-panel-text .imp2-step[data-s="ai"]');if(s)s.classList.add('open');impRenderPrompt();};
+window.impSwitchTab=function(tab){
+  ['text','ia'].forEach(t=>{const b=$('imp-tab-'+t),p=$('imp-panel-'+t),on=t===tab;if(b){b.classList.toggle('on',on);b.removeAttribute('style');}if(p)p.style.display=on?'block':'none';});
+};
+window.previewParse=function(){
+  const ta=$('import-txt'),out=$('iprev');if(!ta||!out)return;
+  const text=ta.value,btn=$('imp2-go');
+  if(!text.trim()){out.innerHTML='';if(btn){btn.disabled=true;btn.innerHTML='<span class="ms">download</span>Importer';}return;}
+  const p=typeof parseQCM==='function'?parseQCM(text):[];
+  if(!p.length){out.innerHTML=`<div class="imp2-warn"><span class="ms">warning</span><div><b>Aucune question reconnue</b><small>Chaque question doit commencer par un numéro (« 1. ») et chaque proposition par une lettre (« A. »). La bonne réponse : « Réponse correcte : B » ou une * devant.</small></div></div>`;if(btn){btn.disabled=true;}return;}
+  const L='ABCDEFGH',noOk=p.filter(q=>q.correct==null||q.correct<0||!q.answers[q.correct]).length,ex=p.filter(q=>q.expl).length;
+  out.innerHTML=`<div class="imp2-sum"><span class="imp2-big">${p.length}</span><span>question${p.length>1?'s':''} reconnue${p.length>1?'s':''}</span>
+      <span class="imp2-tag ok"><span class="ms">lightbulb</span>${ex} avec explication</span>${noOk?`<span class="imp2-tag bad"><span class="ms">error</span>${noOk} sans bonne réponse</span>`:''}</div>
+    <div class="imp2-list">${p.slice(0,60).map((q,i)=>`<div class="imp2-q"><div class="imp2-qt"><em>${i+1}</em>${esc(q.question)}</div><ol>${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b>${esc(a)}</li>`).join('')}</ol>${q.expl?`<small><span class="ms">lightbulb</span>${esc(q.expl.slice(0,220))}${q.expl.length>220?'…':''}</small>`:''}</div>`).join('')}${p.length>60?`<div class="imp2-more">… et ${p.length-60} autres</div>`:''}</div>`;
+  const c=courseOf(G('curC',null));
+  if(btn){btn.disabled=false;btn.innerHTML=`<span class="ms">download</span>Ajouter ${p.length} question${p.length>1?'s':''}${c?' à « '+esc(c.name.slice(0,30))+' »':''}`;}
+};
+wrapFn('openImport',()=>{
+  const sh=$('import-shuffle-toggle');if(sh)sh.checked=false;
+  if(typeof window.impSwitchTab==='function')window.impSwitchTab('text');
+  impRenderPrompt();window.previewParse();
+  const c=courseOf(G('curC',null)),t=$('imp2-dest');if(t)t.textContent=c?c.name:'';
+  document.querySelectorAll('#imp-panel-text .imp2-step').forEach(x=>x.classList.toggle('open',x.dataset.s==='paste'));
+});
+})();

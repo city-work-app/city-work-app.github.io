@@ -18,15 +18,27 @@ const notify=(m,t)=>{if(typeof showNotif==='function')showNotif(m,t||'ok');};
 function G(n,d){try{const v=eval(n);return v===undefined?d:v;}catch(e){return d;}}
 const SY=window.speechSynthesis;
 const L=['A','B','C','D','E','F','G','H'];
-function cfg(){try{return Object.assign({voice:'',rate:1,wait:6,auto:false},JSON.parse(localStorage.getItem('kp_voice')||'{}'));}catch(e){return {voice:'',rate:1,wait:6,auto:false};}}
+function cfg(){try{return Object.assign({voice:'',rate:1,wait:6,auto:false,engine:'natural',g:'f'},JSON.parse(localStorage.getItem('kp_voice')||'{}'));}catch(e){return {voice:'',rate:1,wait:6,auto:false,engine:'natural',g:'f'};}}
 function setCfg(o){try{localStorage.setItem('kp_voice',JSON.stringify(Object.assign(cfg(),o)));}catch(e){}}
 let VOICES=[];
 function loadVoices(){if(!SY)return;VOICES=SY.getVoices()||[];}
 if(SY){loadVoices();try{SY.addEventListener('voiceschanged',loadVoices);}catch(e){SY.onvoiceschanged=loadVoices;}}
-function frVoices(){const v=VOICES.filter(x=>/^fr/i.test(x.lang));return v.length?v:VOICES;}
+/* v86 : les voix du système classées de la plus humaine à la plus robotique */
+function vScore(v){
+  const n=v.name||'';let s=0;
+  if(/natural|neural|online/i.test(n))s+=60;
+  if(/premium|enhanced|améliorée|mejorada|siri/i.test(n))s+=45;
+  if(/google/i.test(n))s+=35;
+  if(/(Amélie|Audrey|Aurélie|Marie|Denise|Henri|Julie|Vivienne|Eloise|Mónica|Monica|Paulina|Jorge|Marisol|Elvira|Alvaro|Samantha|Ava|Zoe|Jenny|Aria)/i.test(n))s+=12;
+  if(/(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Zarvox|Trinoids|Whisper|Jester|Organ|Superstar|Ralph|Fred|Albert|Bad News|Good News|Junior|Kathy)/i.test(n))s-=60;
+  if(/compact/i.test(n))s-=20;
+  return s;
+}
+function byLang(lg){return VOICES.filter(x=>x.lang&&x.lang.toLowerCase().startsWith(lg)).sort((a,b)=>vScore(b)-vScore(a));}
+function frVoices(){const v=byLang('fr');return v.length?v:VOICES;}
 function pickVoice(){
   const c=cfg(),all=frVoices();
-  return all.find(v=>v.name===c.voice)||all.find(v=>/google/i.test(v.name)&&/^fr/i.test(v.lang))||all.find(v=>/(Amélie|Thomas|Audrey|Aurélie|Marie|Denise|Henri|Julie)/i.test(v.name))||all.find(v=>/^fr-FR/i.test(v.lang))||all[0]||null;
+  return all.find(v=>v.name===c.voice)||all[0]||null;
 }
 /* langue d'un texte (fr / es / en) : les cours peuvent être en espagnol ou en anglais → voix adaptée */
 function langOf(t){
@@ -39,8 +51,7 @@ function langOf(t){
 }
 function voiceFor(lang){
   if(lang==='fr')return pickVoice();
-  const L=VOICES.filter(v=>v.lang&&v.lang.toLowerCase().startsWith(lang));
-  return L.find(v=>/google/i.test(v.name))||L.find(v=>v.localService)||L[0]||pickVoice();
+  return byLang(lang)[0]||pickVoice();
 }
 /* texte propre à lire : sans HTML ni Markdown, flèches et symboles en mots */
 function clean(t){
@@ -51,28 +62,63 @@ function clean(t){
 }
 /* lit une suite de morceaux ; renvoie une promesse (rejetée si on coupe) */
 let TOKEN=0;
-function speak(parts,o){
-  o=o||{};
-  if(!SY){notify('La lecture à voix haute n’est pas disponible dans ce navigateur','err');return Promise.reject('nosy');}
-  const my=++TOKEN;SY.cancel();
+function chunkList(parts){
   const list=(Array.isArray(parts)?parts:[parts]).map(clean).filter(Boolean);
   /* Chrome coupe les phrases trop longues : découpe vers 220 caractères */
   const chunks=[];list.forEach(p=>{let r=p;while(r.length>220){let k=r.lastIndexOf('. ',220);if(k<80)k=r.lastIndexOf(', ',220);if(k<80)k=r.lastIndexOf(' ',220);chunks.push(r.slice(0,k+1));r=r.slice(k+1);}if(r.trim())chunks.push(r);});
+  return chunks;
+}
+/* v86 : voix naturelle (kc-tts.js) si choisie et téléchargée ; sinon la meilleure voix du système */
+let NAT_ASKED=false,NAT_DL=null;
+function natId(lang){return window.KTTS?window.KTTS.voiceFor(lang,cfg().g):null;}
+async function natDownload(id,silent){
+  if(NAT_DL)return NAT_DL;
+  const K=window.KTTS;if(!K)return false;
+  let last=0;
+  NAT_DL=K.download(id,(got,tot)=>{const p=Math.round(got*100/tot);if(p>=last+10){last=p;if(!silent)notify('Voix naturelle : téléchargement '+p+' %','ok');}window.dispatchEvent(new CustomEvent('kv-dl',{detail:{id,p}}));})
+    .then(()=>{NAT_DL=null;if(!silent)notify('Voix naturelle prête : elle sera utilisée dès la prochaine phrase','ok');window.dispatchEvent(new CustomEvent('kv-dl',{detail:{id,p:100}}));return true;})
+    .catch(e=>{NAT_DL=null;notify('La voix naturelle n’a pas pu être téléchargée ('+(e&&e.message||e)+') : voix du système utilisée','err');setCfg({engine:'system'});return false;});
+  return NAT_DL;
+}
+async function natAsk(id){
+  if(NAT_ASKED||NAT_DL)return;NAT_ASKED=true;
+  const ok=typeof kcConfirm==='function'?await kcConfirm('Pour une voix beaucoup plus humaine, City Work peut télécharger une voix naturelle ('+(window.KTTS.MB)+' Mo, une seule fois ; ensuite elle marche même hors ligne). En attendant, la voix de ton appareil lit.',{ok:'Télécharger la voix',icon:'record_voice_over'}):true;
+  if(ok)natDownload(id);else setCfg({engine:'system'});
+}
+function speak(parts,o){
+  o=o||{};
+  const my=++TOKEN;if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();
+  const chunks=chunkList(parts);
+  const lang=o.lang||langOf(chunks.join(' '));
+  const c=cfg(),rate=o.rate||c.rate;
+  if(c.engine==='natural'&&window.KTTS){
+    const id=natId(lang);
+    return window.KTTS.cached(id).then(has=>{
+      if(my!==TOKEN)throw 'stop';
+      if(has)return window.KTTS.speak(chunks,{id,rate}).catch(e=>{if(e==='stop'||my!==TOKEN)throw 'stop';console.warn('KTTS',e);return sysSpeak(chunks,lang,rate,my);});
+      if(!NAT_DL)natAsk(id);
+      return sysSpeak(chunks,lang,rate,my);
+    });
+  }
+  return sysSpeak(chunks,lang,rate,my);
+}
+function sysSpeak(chunks,lang,rate,my){
+  if(!SY){notify('La lecture à voix haute n’est pas disponible dans ce navigateur','err');return Promise.reject('nosy');}
   return new Promise((res,rej)=>{
-    let i=0;const v=pickVoice(),rate=o.rate||cfg().rate;
+    let i=0;const vv=voiceFor(lang);
     const next=()=>{
       if(my!==TOKEN){rej('stop');return;}
       if(i>=chunks.length){res();return;}
-      const txt=chunks[i++],lg=o.lang||langOf(txt),vv=lg==='fr'?v:voiceFor(lg);
-      const u=new SpeechSynthesisUtterance(txt);u.lang=vv?vv.lang:(lg==='es'?'es-ES':lg==='en'?'en-US':'fr-FR');if(vv)u.voice=vv;u.rate=rate;
-      u.onend=()=>setTimeout(next,90);u.onerror=e=>{if(my!==TOKEN||e.error==='interrupted'||e.error==='canceled')rej('stop');else setTimeout(next,60);};
+      const txt=chunks[i++];
+      const u=new SpeechSynthesisUtterance(txt);u.lang=vv?vv.lang:(lang==='es'?'es-ES':lang==='en'?'en-US':'fr-FR');if(vv)u.voice=vv;u.rate=rate*.97;u.pitch=1;
+      u.onend=()=>setTimeout(next,140);u.onerror=e=>{if(my!==TOKEN||e.error==='interrupted'||e.error==='canceled')rej('stop');else setTimeout(next,60);};
       SY.speak(u);
     };
     next();
   });
 }
 const WORDS={fr:['Question','Réponse','Exact !','Non. La bonne réponse était'],es:['Pregunta','Respuesta','¡Correcto!','No. La respuesta correcta era'],en:['Question','Answer','Correct!','No. The right answer was']};
-function stopSpeak(){TOKEN++;if(SY)SY.cancel();}
+function stopSpeak(){TOKEN++;if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();}
 window.kcSpeak=speak;window.kcSpeakStop=stopSpeak;
 
 /* ───────── 1. Quiz lu à voix haute ───────── */
@@ -108,7 +154,7 @@ new MutationObserver(()=>{if(document.body.dataset.screen!=='quiz'&&!LST.on&&!FI
 /* ───────── 2. Mode écoute mains libres ───────── */
 const LST={on:false,items:[],i:0,paused:false,phase:'',title:'',timer:0,cd:0};
 function srcItems(k){
-  const Q=G('questions',[])||[],boy=id=>typeof isBoycotted==='function'&&isBoycotted(id);
+  const Q=(G('questions',[])||[]).filter(q=>typeof isQActive!=='function'||isQActive(q)),boy=id=>typeof isBoycotted==='function'&&isBoycotted(id);
   const toQ=qs=>qs.filter(q=>q&&!boy(q.id)&&Array.isArray(q.answers)).map(q=>({kind:'q',q}));
   if(k==='daily'){const qs=typeof window.kcDailySRS==='function'?window.kcDailySRS(20):[];return toQ(qs.length?qs:shuf(Q.slice()).slice(0,20));}
   if(k==='hard'){const gd=typeof getDiff==='function'?getDiff:()=>'new';return toQ(shuf(Q.filter(q=>gd(q.id)==='hard'||gd(q.id)==='medium')).slice(0,40));}
@@ -135,9 +181,25 @@ function plHTML(){
     <div class="kv-set">
       <label><span class="ms">speed</span><select data-s="rate">${[.8,.9,1,1.1,1.25,1.5].map(r=>`<option value="${r}"${+c.rate===r?' selected':''}>×${String(r).replace('.',',')}</option>`).join('')}</select></label>
       <label><span class="ms">hourglass_top</span><select data-s="wait">${[3,6,10,15].map(w=>`<option value="${w}"${+c.wait===w?' selected':''}>${w} s pour réfléchir</option>`).join('')}</select></label>
-      <label class="kv-vc"><span class="ms">record_voice_over</span><select data-s="voice">${frVoices().map(v=>`<option value="${esc(v.name)}"${pickVoice()&&pickVoice().name===v.name?' selected':''}>${esc(v.name.replace(/\s*\(.*\)/,''))}</option>`).join('')||'<option>Voix du système</option>'}</select></label>
-    </div>`;
+      <label class="kv-vc"><span class="ms">record_voice_over</span><select data-s="voice">${voiceOptions()}</select></label>
+    </div>${dlLine()}`;
 }
+function voiceOptions(){
+  const c=cfg(),nat=!!window.KTTS,cur=c.engine==='natural'&&nat?'nat:'+c.g:c.voice||'';
+  let h='';
+  if(nat)h+=`<optgroup label="Voix naturelles (IA)"><option value="nat:f"${cur==='nat:f'?' selected':''}>Naturelle · femme</option><option value="nat:m"${cur==='nat:m'?' selected':''}>Naturelle · homme</option></optgroup>`;
+  const sys=frVoices();const pv=pickVoice();
+  if(sys.length)h+=`<optgroup label="Voix de l’appareil">${sys.map(v=>`<option value="${esc(v.name)}"${!cur.startsWith('nat:')&&pv&&pv.name===v.name?' selected':''}>${esc(v.name.replace(/\s*\(.*\)/,''))}${vScore(v)>=35?' ★':''}</option>`).join('')}</optgroup>`;
+  return h||'<option>Voix du système</option>';
+}
+function setVoiceChoice(val){
+  if(val.startsWith('nat:')){setCfg({engine:'natural',g:val.slice(4)});const id=natId('fr');if(window.KTTS)window.KTTS.cached(id).then(h=>{if(!h)natDownload(id);});}
+  else setCfg({engine:'system',voice:val});
+}
+let DLP=null;
+window.addEventListener('kv-dl',e=>{DLP=e.detail.p>=100?null:e.detail.p;const d=document.getElementById('kv-dlline');if(d)d.outerHTML=dlLine();});
+function dlLine(){return DLP!=null?`<div class="kv-dl" id="kv-dlline"><span class="ms">downloading</span>Voix naturelle : ${DLP} %<i style="width:${DLP}%"></i></div>`:'<span id="kv-dlline"></span>';}
+window.kcVoiceOptions=voiceOptions;window.kcVoiceSet=setVoiceChoice;
 function plRender(){const p=$('kv-pl');if(p)p.querySelector('.kv-in').innerHTML=plHTML();}
 async function plRun(){
   const my=++LST.run;
@@ -186,7 +248,7 @@ window.kcListen=function(k,title){
   document.body.appendChild(p);requestAnimationFrame(()=>p.classList.add('open'));
   p.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=b.dataset.v;
     if(v==='close')plClose();else if(v==='pp')toggle();else if(v==='next')plGo(1);else if(v==='prev')plGo(-1);});
-  p.addEventListener('change',e=>{const s=e.target.dataset.s;if(!s)return;setCfg({[s]:s==='voice'?e.target.value:+e.target.value});});
+  p.addEventListener('change',e=>{const s=e.target.dataset.s;if(!s)return;if(s==='voice'){setVoiceChoice(e.target.value);plRender();return;}setCfg({[s]:+e.target.value});});
   document.addEventListener('keydown',plKey,true);
   try{if(navigator.mediaSession){navigator.mediaSession.metadata=new MediaMetadata({title:LST.title,artist:'City Work · mode écoute'});
     navigator.mediaSession.setActionHandler('play',()=>{if(LST.paused)toggle();});navigator.mediaSession.setActionHandler('pause',()=>{if(!LST.paused)toggle();});

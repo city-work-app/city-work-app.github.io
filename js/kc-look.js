@@ -29,7 +29,20 @@ const GRADS={
   coucher:['Coucher de soleil','#f97316','#ec4899','#facc15','#f43f5e'],
   foret:['Forêt','#16a34a','#65a30d','#0d9488','#84cc16'],
   nuit:['Nuit étoilée','#0f172a','#312e81','#1e3a8a','#4c1d95'],
-  pastel:['Pastel','#fbcfe8','#bfdbfe','#ddd6fe','#bbf7d0']
+  pastel:['Pastel','#fbcfe8','#bfdbfe','#ddd6fe','#bbf7d0'],
+  /* v86 : nouveaux fonds */
+  lavande:['Lavande','#a78bfa','#c4b5fd','#818cf8','#f0abfc'],
+  menthe:['Menthe','#34d399','#5eead4','#a7f3d0','#22d3ee'],
+  peche:['Pêche','#fdba74','#fda4af','#fcd34d','#fb7185'],
+  sakura:['Sakura','#f9a8d4','#fbcfe8','#fecdd3','#c4b5fd'],
+  glacier:['Glacier','#a5f3fc','#bfdbfe','#e0f2fe','#c7d2fe'],
+  minuit:['Minuit','#020617','#1e1b4b','#0c4a6e','#312e81'],
+  braise:['Braise','#7f1d1d','#dc2626','#f97316','#991b1b'],
+  sable:['Sable','#fde68a','#fcd34d','#fef3c7','#fdba74'],
+  emeraude:['Émeraude','#064e3b','#059669','#10b981','#065f46'],
+  neon:['Néon','#f0abfc','#22d3ee','#a3e635','#f472b6'],
+  arcenciel:['Arc-en-ciel','#f87171','#fbbf24','#34d399','#60a5fa'],
+  ardoise:['Ardoise','#334155','#475569','#1e293b','#64748b']
 };
 const SEAS={
   printemps:['Printemps','#fbcfe8','#bbf7d0','#fde68a','#f9a8d4'],
@@ -98,8 +111,12 @@ let PT={raf:0,cv:null,ps:[],kind:null,last:0};
 function particles(){
   const f=festNow(),hide=!f||reduce()||/^(quiz|annales|concept-fc|city|house)$/.test(document.body.dataset.screen||'');
   document.documentElement.dataset.fest=f||'';
-  if(hide){if(PT.cv){PT.cv.remove();PT.cv=null;}cancelAnimationFrame(PT.raf);PT.raf=0;return;}
-  if(!PT.cv){PT.cv=document.createElement('canvas');PT.cv.id='kc-season';PT.cv.setAttribute('aria-hidden','true');document.body.appendChild(PT.cv);}
+  const H=document.documentElement;
+  if(hide){if(PT.cv){PT.cv.remove();PT.cv=null;}cancelAnimationFrame(PT.raf);PT.raf=0;H.classList.remove('kc-fxp');return;}
+  /* v86 : les particules passent DERRIÈRE le contenu (z-index:-1, fond de page transparent, couleur reportée sur <html>) */
+  try{const bg=getComputedStyle(document.body).getPropertyValue('--kc-bg').trim();if(bg)H.style.setProperty('--kc-fx-bg',bg);}catch(e){}
+  H.classList.add('kc-fxp');
+  if(!PT.cv){PT.cv=document.createElement('canvas');PT.cv.id='kc-season';PT.cv.setAttribute('aria-hidden','true');const w=$('kc-wall');document.body.insertBefore(PT.cv,w?w.nextSibling:document.body.firstChild);}
   if(PT.kind!==f){PT.kind=f;PT.ps=[];}
   size();if(!PT.raf)PT.raf=requestAnimationFrame(tick);
 }
@@ -130,7 +147,7 @@ function tick(t){
   PT.raf=requestAnimationFrame(tick);
 }
 addEventListener('resize',()=>{if(PT.cv)size();});
-new MutationObserver(particles).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
+new MutationObserver(particles).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
 window.kcSeasonTry=function(f){
   if(f&&FEST[f])sessionStorage.setItem('kp_season_try',f);else sessionStorage.removeItem('kp_season_try');
   particles();refreshAv();renderCard();
@@ -148,46 +165,94 @@ const BANNERS={
   menthe:['Menthe','linear-gradient(120deg,#0d9488,#5eead4)'],
   lave:['Lave','linear-gradient(120deg,#450a0a,#dc2626 55%,#fb923c)'],
   grille:['Cahier','linear-gradient(#93c5fd55 1px,transparent 1px) 0 0/100% 18px,linear-gradient(90deg,#fca5a5 2px,transparent 2px) 28px 0/100% 100% no-repeat,#f8fafc'],
-  confetti:['Confettis','radial-gradient(circle at 15% 25%,#f43f5e 0 4px,transparent 5px),radial-gradient(circle at 60% 70%,#3b82f6 0 4px,transparent 5px),radial-gradient(circle at 85% 30%,#facc15 0 4px,transparent 5px),radial-gradient(circle at 35% 80%,#22c55e 0 4px,transparent 5px),#fff7ed']
+  confetti:['Confettis','radial-gradient(circle at 15% 25%,#f43f5e 0 4px,transparent 5px),radial-gradient(circle at 60% 70%,#3b82f6 0 4px,transparent 5px),radial-gradient(circle at 85% 30%,#facc15 0 4px,transparent 5px),radial-gradient(circle at 35% 80%,#22c55e 0 4px,transparent 5px),#fff7ed'],
+  /* v86 : nouvelles bannières */
+  galaxie:['Galaxie','radial-gradient(ellipse at 30% 40%,#c084fc66,transparent 45%),radial-gradient(ellipse at 75% 60%,#22d3ee55,transparent 40%),radial-gradient(circle at 12% 20%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 58% 18%,#fff 0 1.2px,transparent 1.8px),radial-gradient(circle at 88% 74%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 40% 82%,#fff 0 .8px,transparent 1.3px),linear-gradient(135deg,#020617,#1e1b4b 55%,#0c4a6e)'],
+  boreale:['Aurore boréale','radial-gradient(ellipse 60% 80% at 30% 100%,#22c55e99,transparent 60%),radial-gradient(ellipse 50% 70% at 70% 100%,#06b6d499,transparent 60%),radial-gradient(ellipse 40% 60% at 55% 90%,#a855f777,transparent 60%),linear-gradient(#020617,#0f172a)'],
+  sakura:['Sakura','radial-gradient(circle at 20% 30%,#fff 0 3px,transparent 4px),radial-gradient(circle at 65% 55%,#fff 0 2.5px,transparent 3.5px),radial-gradient(circle at 85% 25%,#fff 0 2px,transparent 3px),linear-gradient(120deg,#fbcfe8,#f9a8d4 50%,#fda4af)'],
+  vagues:['Vagues','radial-gradient(circle at 50% 120%,transparent 38%,#ffffff33 39% 41%,transparent 42%) 0 0/60px 30px,linear-gradient(180deg,#0ea5e9,#1d4ed8)'],
+  montagnes:['Montagnes','linear-gradient(160deg,transparent 55%,#1e293b 55.5%) 0 100%/50% 70% no-repeat,linear-gradient(200deg,transparent 50%,#334155 50.5%) 100% 100%/60% 80% no-repeat,linear-gradient(160deg,transparent 48%,#475569 48.5%) 40% 100%/45% 60% no-repeat,linear-gradient(#fb923c,#fcd34d 60%,#fde68a)'],
+  neon:['Néon','linear-gradient(90deg,transparent 49.5%,#f0abfc55 50%,transparent 50.5%) 0 0/28px 100%,linear-gradient(transparent 49%,#22d3ee55 50%,transparent 51%) 0 0/100% 22px,linear-gradient(120deg,#1e1b4b,#581c87 50%,#0e7490)'],
+  holo:['Holographique','linear-gradient(115deg,#a5f3fc,#f0abfc 25%,#fde68a 50%,#a7f3d0 75%,#c4b5fd)'],
+  damier:['Damier','conic-gradient(#ffffff22 25%,transparent 0 50%,#ffffff22 0 75%,transparent 0) 0 0/28px 28px,linear-gradient(120deg,#e11d48,#f43f5e)'],
+  carbone:['Carbone','repeating-linear-gradient(45deg,#ffffff0a 0 4px,transparent 4px 8px),linear-gradient(135deg,#111827,#374151)'],
+  plage:['Plage','linear-gradient(#38bdf8 0 45%,#7dd3fc 45% 58%,#fde68a 58%)'],
+  coeurs:['Cœurs','radial-gradient(circle at 30% 40%,#fb7185 0 5px,transparent 6px),radial-gradient(circle at 36% 40%,#fb7185 0 5px,transparent 6px),radial-gradient(circle at 70% 60%,#f472b6 0 4px,transparent 5px),radial-gradient(circle at 75% 60%,#f472b6 0 4px,transparent 5px),linear-gradient(120deg,#ffe4e6,#fce7f3)'],
+  ville:['Ville la nuit','linear-gradient(transparent 62%,#0f172a 62%) 0 0/100% 100%,repeating-linear-gradient(90deg,#1e293b 0 30px,transparent 30px 44px,#334155 44px 70px,transparent 70px 80px) 0 100%/100% 55% no-repeat,radial-gradient(circle at 80% 22%,#fef9c3 0 10px,transparent 11px),linear-gradient(#312e81,#7c3aed 70%,#f472b6)'],
+  medecine:['Santé','radial-gradient(circle at 85% 50%,#ffffff 0 4px,transparent 5px),linear-gradient(90deg,transparent 47%,#ffffff55 47% 53%,transparent 53%) 85% 50%/40px 40px no-repeat,linear-gradient(transparent 47%,#ffffff55 47% 53%,transparent 53%) 85% 50%/40px 40px no-repeat,linear-gradient(120deg,#0891b2,#14b8a6 60%,#22c55e)'],
+  automne:['Automne','radial-gradient(circle at 20% 70%,#fbbf24 0 5px,transparent 6px),radial-gradient(circle at 55% 30%,#f97316 0 4px,transparent 5px),radial-gradient(circle at 80% 65%,#dc2626 0 5px,transparent 6px),linear-gradient(120deg,#78350f,#c2410c 55%,#f59e0b)']
 };
-function myBadges(){
-  const st=G('stats',{})||{},gam=G('gam',{})||{},out=[];
-  let lv=1;try{lv=typeof gamLevelFromXP==='function'?gamLevelFromXP(gam.xp||0):1;}catch(e){}
+/* v86 : badges — paliers bronze → diamant, visibles même verrouillés (avec la progression) */
+const TIER=[['bronze','#c07a3e'],['argent','#8a97a8'],['or','#e1a20f'],['diamant','#22b8cf']];
+function bestRun(){
   let rec=0;try{const dc=G('dailyCounts',{})||{};const ks=Object.keys(dc).filter(k=>dc[k]>0).sort();let run=0,prev=null;
     ks.forEach(k=>{const d=new Date(k);if(prev&&Math.round((d-prev)/864e5)===1)run++;else run=1;prev=d;rec=Math.max(rec,run);});}catch(e){}
-  rec=Math.max(rec,st.streak||0);
-  const tot=st.totalAnswered||0;
-  const add=(id,ic,t,c)=>out.push({id,ic,t,c});
-  add('lv','military_tech','Niveau '+lv,'#2b5cff');
-  if(rec>=3)add('st'+(rec>=100?100:rec>=30?30:rec>=7?7:3),'local_fire_department','Série de '+(rec>=100?100:rec>=30?30:rec>=7?7:3)+' jours','#f97316');
-  [[10000,'10 000 questions'],[5000,'5 000 questions'],[1000,'1 000 questions'],[100,'100 questions']].some(([n,t])=>{if(tot>=n){add('q'+n,'quiz',t,'#7c4deb');return true;}return false;});
-  try{const m=JSON.parse(localStorage.getItem('kcu_city_meta')||'null');if(m&&m.name)add('maire','location_city','Maire de '+String(m.name).slice(0,24),'#12a35e');}catch(e){}
-  const pf=LS('kp_prof','').replace(/"/g,''),P=window.KC_PROFS||{};if(P[pf])add('fil',P[pf].ic,P[pf].n,'#0a92d1');
-  if(st.totalAnswered>=50&&st.totalCorrect/st.totalAnswered>=.8)add('prec','target','Précision 80 %+','#e5394f');
-  return out;
+  try{rec=Math.max(rec,+LS('kp_streak_best','0')||0);}catch(e){}
+  return Math.max(rec,(G('stats',{})||{}).streak||0);
 }
-function vit(){return Object.assign({b:'aurore',g:'lv',bio:'',city:true},J('kp_vitrine',{}));}
+function badgeCatalog(){
+  const st=G('stats',{})||{},gam=G('gam',{})||{},sh=G('sessionHistory',[])||[];
+  let lv=1;try{lv=typeof gamLevelFromXP==='function'?gamLevelFromXP(gam.xp||0):typeof gamLevelInfo==='function'?gamLevelInfo(gam.xp||0).level:1;}catch(e){}
+  const tot=st.totalAnswered||0,acc=tot>=50?Math.round((st.totalCorrect||0)/tot*100):0,run=bestRun();
+  const fc=(G('concepts',[])||[]).filter(c=>c&&c.term).length;
+  const done=Object.keys(G('archivedFolders',{})||{}).length;
+  let maps=0;try{maps=(JSON.parse(localStorage.getItem('kcu_maps')||'[]')||[]).length;}catch(e){}
+  let m=null;try{m=JSON.parse(localStorage.getItem('kcu_city_meta')||'null');}catch(e){}
+  const pop=m&&m.pop||0,surv=+(LS('kcu_best_survival','0')||0)||0;
+  const perfect=sh.filter(x=>x&&x.total>=10&&x.correct===x.total).length;
+  const hours=sh.map(x=>{const t=x&&(x.ts||Date.parse(x.date||''));return t?new Date(t).getHours():null;}).filter(h=>h!=null);
+  const early=hours.filter(h=>h>=5&&h<8).length,night=hours.filter(h=>h>=23||h<4).length;
+  let pomo=0;try{const p=JSON.parse(localStorage.getItem('kine_pomodoro')||'{}');pomo=p.total||p.totalCycles||Object.values(p.days||{}).reduce((a,b)=>a+(+b||0),0)||0;}catch(e){}
+  const L=[];
+  const tiered=(id,ic,name,val,steps,fmt)=>{let t=-1;steps.forEach((x,i)=>{if(val>=x)t=i;});const next=steps[t+1];
+    L.push({id,ic,t:t>=0?fmt(steps[t]):name,name,c:t>=0?TIER[Math.min(3,t)][1]:'#94a3b8',tier:t>=0?TIER[Math.min(3,t)][0]:'',got:t>=0,prog:next?Math.min(1,val/next):1,next:next?fmt(next):'',val});};
+  const one=(id,ic,t,got,c,hint)=>L.push({id,ic,t,name:t,c,got:!!got,tier:got?'spécial':'',prog:got?1:0,next:hint||''});
+  L.push({id:'lv',ic:'military_tech',t:'Niveau '+lv,name:'Niveau',c:'#2b5cff',got:true,tier:'',prog:1});
+  tiered('st','local_fire_department','Série de jours',run,[3,7,30,100],n=>'Série de '+n+' jours');
+  tiered('q','quiz','Questions',tot,[100,1000,5000,10000],n=>n.toLocaleString('fr-FR')+' questions');
+  tiered('prec','target','Précision',acc,[70,80,90,95],n=>'Précision '+n+' %');
+  tiered('fc','style','Flashcards',fc,[50,200,500,1000],n=>n+' flashcards');
+  tiered('done','task_alt','Matières terminées',done,[1,3,6,10],n=>n+' matière'+(n>1?'s':'')+' terminée'+(n>1?'s':''));
+  tiered('surv','favorite','Mode Survie',surv,[10,25,50,100],n=>'Survie : '+n+' d’affilée');
+  tiered('perf','workspace_premium','Sans-faute',perfect,[1,5,20,50],n=>n+' sans-faute'+(n>1?'s':''));
+  tiered('city','location_city','Ma ville',pop,[100,500,2000,10000],n=>n.toLocaleString('fr-FR')+' habitants');
+  tiered('pomo','timer','Pomodoro',pomo,[10,50,200,500],n=>n+' Pomodoros');
+  tiered('map','account_tree','Cartes mentales',maps,[1,5,15,40],n=>n+' carte'+(n>1?'s':'')+' mentale'+(n>1?'s':''));
+  one('early','wb_twilight','Lève-tôt',early>=5,'#f59e0b','5 révisions avant 8 h');
+  one('night','bedtime','Oiseau de nuit',night>=5,'#6366f1','5 révisions après 23 h');
+  if(m&&m.name)one('maire','location_city','Maire de '+String(m.name).slice(0,24),true,'#12a35e');
+  const pf=LS('kp_prof','').replace(/"/g,''),P=window.KC_PROFS||{};if(P[pf])one('fil',P[pf].ic,P[pf].n,true,'#0a92d1');
+  const sc=LS('kp_school','').trim();if(sc)one('ecole','apartment',sc.slice(0,28),true,'#7c4deb');
+  return L;
+}
+function myBadges(){return badgeCatalog().filter(b=>b.got);}
+function vit(){const v=Object.assign({b:'aurore',g:'lv',gs:null,bio:'',city:true},J('kp_vitrine',{}));if(!Array.isArray(v.gs))v.gs=v.g?[v.g]:['lv'];return v;}
 window.kcVitrineData=function(){
-  const v=vit(),b=myBadges().find(x=>x.id===v.g)||myBadges()[0];
+  const v=vit(),bs=myBadges(),pickB=id=>bs.find(x=>x.id===id);
+  const chosen=v.gs.map(pickB).filter(Boolean);if(!chosen.length&&bs[0])chosen.push(bs[0]);
   let m=null;try{m=JSON.parse(localStorage.getItem('kcu_city_meta')||'null');}catch(e){}
   const o={b:v.b,bio:String(v.bio||'').slice(0,120)};
-  if(b)o.g={ic:b.ic,t:b.t,c:b.c};
+  if(chosen[0])o.g={ic:chosen[0].ic,t:chosen[0].t,c:chosen[0].c};
+  o.gs=chosen.slice(0,3).map(b=>({ic:b.ic,t:b.t,c:b.c}));
+  if(v.b==='photo'){const bi=LS('kp_vitrine_img','');if(bi)o.bi=bi;else o.b='aurore';}
   if(v.city&&m)o.c={n:String(m.name||'').slice(0,28),p:m.pop|0};
   return o;
 };
+function banBg(v){if(v&&v.b==='photo'&&v.bi&&/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(v.bi))return `url('${v.bi}') center/cover`;const B=BANNERS[v&&v.b]||BANNERS.aurore;return B[1];}
 /* carte vitrine (moi ou un ami) */
 window.kcVitrineHTML=function(p,me){
   const v=me?window.kcVitrineData():(p&&p.avatar&&p.avatar._v)||null;
   if(!v&&!me)return '';
-  const B=BANNERS[v&&v.b]||BANNERS.aurore,nm=me?(LS('kp_firstname','')||'Moi'):(p.display_name||p.username||'');
+  const nm=me?(LS('kp_firstname','')||'Moi'):(p.display_name||p.username||'');
   const P=window.KC_PROFS||{},f=me?LS('kp_prof','').replace(/"/g,''):(p.avatar&&p.avatar._f),e=me?LS('kp_school',''):(p.avatar&&p.avatar._e);
   const av=typeof gamAvatarSVG==='function'?gamAvatarSVG(me?(G('gam',{}).char||{}):p.avatar,92):'';
+  const gs=(v&&Array.isArray(v.gs)&&v.gs.length?v.gs:v&&v.g?[v.g]:[]).slice(0,3);
   return `<div class="kvt">
-    <div class="kvt-ban" style="background:${B[1]}">${v&&v.c?`<div class="kvt-city" data-pop="${v.c.p|0}"></div>`:''}</div>
+    <div class="kvt-ban" style="background:${esc(banBg(v))}">${v&&v.c&&v.b!=='photo'?`<div class="kvt-city" data-pop="${v.c.p|0}"></div>`:''}</div>
     <div class="kvt-row"><div class="kvt-av">${av}</div>
       <div class="kvt-tx"><b>${esc(nm)}</b><span>${[f&&P[f]?P[f].n:'',e||''].filter(Boolean).map(esc).join(' · ')}</span></div>
-      ${v&&v.g?`<span class="kvt-badge" style="--c:${esc(v.g.c||'#2b5cff')}"><span class="ms">${esc(v.g.ic||'star')}</span>${esc(v.g.t)}</span>`:''}
       ${me?`<button type="button" class="btn btn-g btn-sm kvt-edit" onclick="kcVitrineEdit()"><span class="ms" style="font-size:16px">edit</span>Modifier</button>`:''}</div>
+    ${gs.length?`<div class="kvt-badges">${gs.map(g=>`<span class="kvt-badge" style="--c:${esc(g.c||'#2b5cff')}"><span class="ms">${esc(g.ic||'star')}</span>${esc(g.t)}</span>`).join('')}</div>`:''}
     ${v&&v.bio?`<p class="kvt-bio">${esc(v.bio)}</p>`:''}
     ${v&&v.c&&v.c.n?`<small class="kvt-cn"><span class="ms">location_city</span>${esc(v.c.n)} · ${(v.c.p|0).toLocaleString('fr-FR')} habitants</small>`:''}
   </div>`;
@@ -196,21 +261,43 @@ function fillCities(root){
   (root||document).querySelectorAll('.kvt-city:not(.done)').forEach(el=>{el.classList.add('done');
     try{if(typeof window.kcCityScene==='function'){const box=document.createElement('div');box.className='kvt-cs';el.appendChild(box);window.kcCityScene({el:box,pop:+el.dataset.pop||0,lv:5});}}catch(e){}});
 }
+/* photo de bannière : recadrée en 3,5:1, petite (elle est envoyée à tes amis) */
+function pickBanner(done){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+  inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{
+    const W=560,H=160,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+    const k=Math.max(W/im.width,H/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+    let url=c.toDataURL('image/webp',.62);if(!/^data:image\/webp/.test(url)||url.length>60000)url=c.toDataURL('image/jpeg',.6);
+    try{localStorage.setItem('kp_vitrine_img',url);}catch(e){notify('Photo trop lourde','err');return;}
+    const o=vit();o.b='photo';JS('kp_vitrine',o);done&&done();};im.src=fr.result;};fr.readAsDataURL(f);};
+  inp.click();
+}
 window.kcVitrineEdit=function(){
   if(typeof window.kcDlg!=='function')return;
-  const v=vit(),bs=myBadges();
-  const body=()=>`<div class="kvt-ed">${window.kcVitrineHTML(null,true).replace('kvt-edit','kvt-edit hide')}
-    <div class="kvt-l">Bannière</div><div class="kvt-bans">${Object.entries(BANNERS).map(([k,b])=>`<button type="button" class="${vit().b===k?'on':''}" data-vb="${k}" style="background:${b[1]}" title="${esc(b[0])}" aria-label="${esc(b[0])}"></button>`).join('')}</div>
-    <div class="kvt-l">Badge préféré</div><div class="kvt-bgs">${bs.map(b=>`<button type="button" class="${vit().g===b.id?'on':''}" data-vg="${b.id}" style="--c:${b.c}"><span class="ms">${b.ic}</span>${esc(b.t)}</button>`).join('')}</div>
-    <div class="kvt-l">Petite phrase</div><input class="fi" id="kvt-bio" maxlength="120" placeholder="ex : En route vers le D.E. !" value="${esc(vit().bio)}">
-    <label class="kvt-ck"><input type="checkbox" id="kvt-city"${vit().city?' checked':''}> Montrer ma ville en miniature</label>
-    <small class="kvt-n">Tes amis voient ta vitrine dans ta fiche (Amis &amp; classement). Ton personnage animé est celui de « Mon personnage ».</small></div>`;
+  const body=()=>{const v=vit(),cat=badgeCatalog(),img=LS('kp_vitrine_img','');
+    const got=cat.filter(b=>b.got),lock=cat.filter(b=>!b.got);
+    return `<div class="kvt-ed">${window.kcVitrineHTML(null,true).replace('kvt-edit','kvt-edit hide')}
+    <div class="kvt-l">Bannière</div><div class="kvt-bans">
+      <button type="button" class="kvt-banph${v.b==='photo'?' on':''}" data-vb="photo" title="Ma photo" style="${img?`background:url('${img}') center/cover`:''}"><span class="ms">add_photo_alternate</span><span>${img?'Changer':'Ma photo'}</span></button>
+      ${Object.entries(BANNERS).map(([k,b])=>`<button type="button" class="${v.b===k?'on':''}" data-vb="${k}" style="background:${b[1]}" title="${esc(b[0])}" aria-label="${esc(b[0])}"></button>`).join('')}</div>
+    <div class="kvt-l">Mes badges <small>choisis-en jusqu’à 3 à montrer · ${got.length} gagnés sur ${cat.length}</small></div>
+    <div class="kvt-bgrid">${got.map(b=>{const i=v.gs.indexOf(b.id);return `<button type="button" class="kvt-bdg${i>=0?' on':''}" data-vg="${b.id}" style="--c:${b.c}" title="${esc(b.t)}">${i>=0?`<i class="kvt-bn">${i+1}</i>`:''}<span class="kvt-medal"><span class="ms">${b.ic}</span></span><b>${esc(b.t)}</b>${b.tier?`<small>${esc(b.tier)}</small>`:''}</button>`;}).join('')}</div>
+    ${lock.length?`<div class="kvt-l">À débloquer</div><div class="kvt-bgrid lock">${lock.map(b=>`<div class="kvt-bdg lock" title="${esc(b.next||'')}"><span class="kvt-medal"><span class="ms">${b.ic}</span></span><b>${esc(b.name)}</b><small>${esc(b.next||'')}</small><i class="kvt-pr"><u style="width:${Math.round((b.prog||0)*100)}%"></u></i></div>`).join('')}</div>`:''}
+    <div class="kvt-l">Petite phrase</div><input class="fi" id="kvt-bio" maxlength="120" placeholder="ex : En route vers le D.E. !" value="${esc(v.bio)}">
+    <label class="kvt-ck"><input type="checkbox" id="kvt-city"${v.city?' checked':''}> Montrer ma ville en miniature</label>
+    <button type="button" class="btn btn-g btn-sm kvt-sch" data-vs="1"><span class="ms" style="font-size:16px">apartment</span>Changer mon école / ma filière</button>
+    <small class="kvt-n">Tes amis voient ta vitrine dans ta fiche (Amis &amp; classement). Ton personnage animé est celui de « Mon personnage ».</small></div>`;};
   const D=window.kcDlg({title:'Ma vitrine',sub:'Ce que tes amis voient de toi',icon:'badge',body:body(),
     foot:'<button class="btn btn-g" data-x>Fermer</button><button class="btn btn-p" data-ok>Enregistrer</button>',
     onOpen:bg=>{bg.classList.add('kvt-dlg');fillCities(bg);
       const re=()=>{const sc=bg.querySelector('.kc-dlg-b').scrollTop;bg.querySelector('.kc-dlg-b').innerHTML=body();bg.querySelector('.kc-dlg-b').scrollTop=sc;fillCities(bg);};
-      bg.addEventListener('click',e=>{const b=e.target.closest('[data-vb],[data-vg]');if(!b)return;const o=vit();
-        if(b.dataset.vb)o.b=b.dataset.vb;else o.g=b.dataset.vg;JS('kp_vitrine',o);re();});
+      bg.addEventListener('click',e=>{
+        if(e.target.closest('[data-vs]')){if(typeof window.kcEditSchool==='function'){D.close();setTimeout(window.kcEditSchool,220);}return;}
+        const b=e.target.closest('[data-vb],[data-vg]');if(!b)return;const o=vit();
+        if(b.dataset.vb==='photo'){if(o.b==='photo'||!LS('kp_vitrine_img',''))pickBanner(re);else{o.b='photo';JS('kp_vitrine',o);re();}return;}
+        if(b.dataset.vb)o.b=b.dataset.vb;
+        else{const id=b.dataset.vg,i=o.gs.indexOf(id);if(i>=0){if(o.gs.length>1)o.gs.splice(i,1);}else{o.gs.push(id);if(o.gs.length>3)o.gs.shift();}o.g=o.gs[0];}
+        JS('kp_vitrine',o);re();});
       bg.addEventListener('change',e=>{if(e.target.id==='kvt-city'){const o=vit();o.city=e.target.checked;JS('kp_vitrine',o);re();}});
       bg.addEventListener('input',e=>{if(e.target.id==='kvt-bio'){const o=vit();o.bio=e.target.value;JS('kp_vitrine',o);}});},
     onOk:()=>{try{if(typeof socialPushProfile==='function')socialPushProfile(true);}catch(e){}myCard();notify('Vitrine enregistrée','ok');}});
@@ -241,14 +328,14 @@ new MutationObserver(()=>{if(document.body.dataset.screen==='profil-hub')myCard(
 
 /* ───────── 4. Carte Paramètres ───────── */
 function renderCard(){
-  const anchor=$('kp-prof-grid');if(!anchor)return;
+  const anchor=$('mg-theme-grid')||$('kp-prof-grid');if(!anchor)return;
   const host=anchor.closest('.settings-card');if(!host)return;
   let c=$('kc-look-card');
   if(!c){c=document.createElement('div');c.className='settings-card';c.id='kc-look-card';host.after(c);}
   const w=wall(),f=festNow(),tr=sessionStorage.getItem('kp_season_try');
   const tile=(t,g,label,bg)=>`<button type="button" class="kcl-t${w.t===t&&(!g||w.g===g)?' on':''}" data-wt="${t}"${g?` data-wg="${g}"`:''} style="${bg?'background:'+bg:''}"><span>${esc(label)}</span></button>`;
   c.innerHTML=`<div class="settings-card-hd" style="display:flex;align-items:center;gap:10px"><span class="ms" style="font-size:18px;color:var(--primary)">wallpaper</span>
-      <div><div class="settings-card-title">Ambiance du site</div><div class="settings-card-desc">Fond d’écran, thèmes de saison et ton personnage pendant le quiz</div></div></div>
+      <div><div class="settings-card-title">Fond d’écran et ambiance</div><div class="settings-card-desc">Avec les couleurs du site : fond d’écran, thèmes de saison (derrière l’écran) et ton personnage pendant le quiz</div></div></div>
     <div class="kcl-l">Fond d’écran</div>
     <div class="kcl-walls">
       ${tile('none','','Aucun','var(--kc-surface-2)')}
