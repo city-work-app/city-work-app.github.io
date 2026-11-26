@@ -24,6 +24,11 @@ window.addEventListener('beforeunload', function(){
 // ════════════════════════════════════════════
 let curF=null,curC=null,curSF=null,rBack='home';
 let _folderSortMode=localStorage.getItem('kp-f-sort')||'manual';
+/* v87 (26 nov. 2026) : tri A→Z robuste — espaces bizarres (insécables, invisibles), chiffres « 3 » en pleine largeur,
+   emoji devant… ne font plus sauter un cours (ex. « TEMA 3 » qui n'était pas entre 2 et 4) */
+function _kcNameKey(s){return String(s==null?'':s).normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/^[^\p{L}\p{N}]+/u,'').replace(/(\p{L})[\s._-]*(\p{N})/gu,'$1 $2').replace(/\s+/g,' ').trim();}
+let _kcColl=null;
+function _kcNameCmp(a,b){if(!_kcColl){try{_kcColl=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});}catch(e){_kcColl={compare:(x,y)=>x<y?-1:x>y?1:0};}}const ka=_kcNameKey(a),kb=_kcNameKey(b);return _kcColl.compare(ka,kb)||_kcColl.compare(String(a||''),String(b||''));}
 let _folderSubSortMode=localStorage.getItem('kp-sf-sort')||'manual';
 let _subFolderCourseSortMode=localStorage.getItem('kp-sfc-sort')||'manual';
 let _renameFId=null,_renameSFId=null;
@@ -226,7 +231,7 @@ function saveResumeSession(){
       qids:session.qs.map(q=>q.id),cur:session.cur,correct:session.correct,
       mode:session.mode,isFlash:session.isFlash,isRetry:session.isRetry,
       isHard:session.isHard,isSurvival:session.isSurvival,isAnnales:session.isAnnales,
-      lives:session.lives,survivalStreak:session.survivalStreak||0,sessionStart,rBack,
+      lives:session.lives,survivalStreak:session.survivalStreak||0,sessionStart,elapsed:Math.max(0,Math.floor((Date.now()-sessionStart)/1000)),rBack,
       answers:safeAnswers
     }));
   }catch(e){console.warn('saveResumeSession',e);}
@@ -300,7 +305,8 @@ function resumeSession(){
     lives:data.lives||3,survivalStreak:data.survivalStreak||0,wrongQuestions:[]
   };
   rBack=data.rBack||'home';
-  sessionStart=data.sessionStart||Date.now();
+  /* v87 : on reprend le temps déjà passé (et pas l'heure de départ d'il y a plusieurs jours) */
+  sessionStart=data.elapsed!=null?Date.now()-data.elapsed*1000:(data.sessionStart&&Date.now()-data.sessionStart<3*3600e3?data.sessionStart:Date.now());
   setAnnalesMode(!!data.isAnnales);
   const b=document.getElementById('resume-banner');if(b)b.style.display='none';
   clearResumeSession();
@@ -460,8 +466,8 @@ function renderHome(){
   empty.style.display='none';
   document.querySelectorAll('#fg-sort-controls .sort-btn').forEach(b=>b.classList.toggle('sort-active',b.dataset.sort===_folderSortMode));
   let sortedFolders=[...activeFolders];
-  if(_folderSortMode==='alpha')sortedFolders.sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true,sensitivity:'base'}));
-  else if(_folderSortMode==='alpha-desc')sortedFolders.sort((a,b)=>b.name.localeCompare(a.name,'fr',{numeric:true,sensitivity:'base'}));
+  if(_folderSortMode==='alpha')sortedFolders.sort((a,b)=>_kcNameCmp(a.name,b.name));
+  else if(_folderSortMode==='alpha-desc')sortedFolders.sort((a,b)=>_kcNameCmp(b.name,a.name));
   const isDndF=_folderSortMode==='custom';
   function _fcHtml(f,archived){
     const fc=courses.filter(c=>c.folderId===f.id);
@@ -715,8 +721,8 @@ function renderMatiere(){
   const _sfSortPills=`<div style="display:flex;gap:4px;flex-wrap:wrap"><button class="sort-btn btn btn-g${_folderSubSortMode==='manual'?' sort-active':''}" onclick="setFolderSubSort('manual')" style="font-size:10px;padding:3px 8px">Ordre</button><button class="sort-btn btn btn-g${_folderSubSortMode==='alpha'?' sort-active':''}" onclick="setFolderSubSort('alpha')" style="font-size:10px;padding:3px 8px">A→Z</button><button class="sort-btn btn btn-g${_folderSubSortMode==='alpha-desc'?' sort-active':''}" onclick="setFolderSubSort('alpha-desc')" style="font-size:10px;padding:3px 8px">Z→A</button><button class="sort-btn btn btn-g${_folderSubSortMode==='custom'?' sort-active':''}" onclick="setFolderSubSort('custom')" style="font-size:10px;padding:3px 8px"><span class="ms" style="font-size:11px;vertical-align:middle">drag_indicator</span></button></div>`;
   if(sfs.length){
     let sortedSfs=[...sfs];
-    if(_folderSubSortMode==='alpha')sortedSfs.sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true,sensitivity:'base'}));
-    else if(_folderSubSortMode==='alpha-desc')sortedSfs.sort((a,b)=>b.name.localeCompare(a.name,'fr',{numeric:true,sensitivity:'base'}));
+    if(_folderSubSortMode==='alpha')sortedSfs.sort((a,b)=>_kcNameCmp(a.name,b.name));
+    else if(_folderSubSortMode==='alpha-desc')sortedSfs.sort((a,b)=>_kcNameCmp(b.name,a.name));
     html+=`<div class="kf-toolbar"><span class="kf-tl">Dossiers <em>${sfs.length}</em></span><div class="kf-tools">${_sfSortPills}</div></div>`;
     html+=sortedSfs.map(sf=>{
       const sfCourses=courses.filter(c=>c.subFolderId===sf.id);
@@ -822,8 +828,8 @@ function renderSubFolder(){
   const isDndS=_subFolderCourseSortMode==='custom';
   const _subSortPills=`<div style="display:flex;gap:4px;flex-wrap:wrap"><button class="sort-btn btn btn-g${_subFolderCourseSortMode==='manual'?' sort-active':''}" onclick="setSubFolderSort('manual')" style="font-size:10px;padding:3px 8px">Ordre</button><button class="sort-btn btn btn-g${_subFolderCourseSortMode==='alpha'?' sort-active':''}" onclick="setSubFolderSort('alpha')" style="font-size:10px;padding:3px 8px">A→Z</button><button class="sort-btn btn btn-g${_subFolderCourseSortMode==='alpha-desc'?' sort-active':''}" onclick="setSubFolderSort('alpha-desc')" style="font-size:10px;padding:3px 8px">Z→A</button><button class="sort-btn btn btn-g${_subFolderCourseSortMode==='custom'?' sort-active':''}" onclick="setSubFolderSort('custom')" style="font-size:10px;padding:3px 8px"><span class="ms" style="font-size:11px;vertical-align:middle">drag_indicator</span></button></div>`;
   let sortedCourses=[...sfCourses];
-  if(_subFolderCourseSortMode==='alpha')sortedCourses.sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true,sensitivity:'base'}));
-  else if(_subFolderCourseSortMode==='alpha-desc')sortedCourses.sort((a,b)=>b.name.localeCompare(a.name,'fr',{numeric:true,sensitivity:'base'}));
+  if(_subFolderCourseSortMode==='alpha')sortedCourses.sort((a,b)=>_kcNameCmp(a.name,b.name));
+  else if(_subFolderCourseSortMode==='alpha-desc')sortedCourses.sort((a,b)=>_kcNameCmp(b.name,a.name));
   const selBtnSub=`<button class="bico" onclick="toggleCourseSelectMode()" title="${_courseSelectMode?'Annuler':'Sélectionner'}" style="color:${_courseSelectMode?'var(--primary)':'var(--on-sv)'}"><span class="ms" style="font-size:18px">${_courseSelectMode?'cancel':'checklist'}</span></button>`;
   let subHtml=`<div class="kf-toolbar"><span class="kf-tl">Cours <em>${sfCourses.length}</em></span><div class="kf-tools">${_subSortPills}${selBtnSub}</div></div>`;
   subHtml+=sortedCourses.map(c=>{
@@ -4550,3 +4556,20 @@ function startAFCConceptFolder(folderId){
   if(pool.length<2){showNotif('Minimum 2 concepts pour démarrer.','err');return;}
   startFCSession(pool,'all-flashcards');
 }
+
+/* ═══ v87 (26 nov. 2026) : le minuteur du QCM se met en pause quand on quitte l'onglet / la fenêtre
+   (onglet caché, appli réduite) ou quand on ne touche plus à rien pendant 3 minutes. ═══ */
+(function(){
+  const IDLE=180000;let act=Date.now(),last=Date.now(),hidAt=0,paused=false;
+  const live=()=>!!(timerInterval&&session&&session.qs&&document.body.dataset.screen==='quiz');
+  const shift=ms=>{if(ms>0){sessionStart+=ms;if(questionStartTime)questionStartTime+=ms;}};
+  const mark=p=>{if(p===paused)return;paused=p;const t=document.getElementById('quiz-timer');if(t){const c=t.closest('.kq-chip')||t;c.classList.toggle('kq-tpaused',p);c.title=p?'Minuteur en pause (tu n’étais plus sur l’écran)':'';}};
+  ['pointerdown','pointermove','keydown','wheel','touchstart','scroll'].forEach(ev=>addEventListener(ev,()=>{act=Date.now();if(paused&&!document.hidden)mark(false);},{passive:true,capture:true}));
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){hidAt=live()?Date.now():0;}
+    else{if(hidAt&&live())shift(Date.now()-hidAt);hidAt=0;act=Date.now();last=Date.now();mark(false);}
+  });
+  setInterval(()=>{const now=Date.now(),dt=now-last;last=now;
+    if(document.hidden||!live())return;
+    if(now-act>IDLE){shift(Math.min(dt,5000));mark(true);}},1000);
+})();

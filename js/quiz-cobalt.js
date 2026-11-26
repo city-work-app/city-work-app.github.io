@@ -202,6 +202,19 @@ function ring(pct,center,label){
 }
 const kpi=(icon,color,lbl,val)=>`<div class="kr-kpi"><span class="kr-kpi-lbl"><span class="ms f" style="color:${color}">${icon}</span>${lbl}</span><span class="kr-kpi-val">${val}</span></div>`;
 
+/* v87 (26 nov. 2026) : petit mot du coach selon le score */
+function verdict(pct,R){
+  if(!R.total)return '';
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  let ic,cls,t;
+  if(pct===100){ic='workspace_premium';cls='top';t=pick(['Parfait, rien à redire !','Sans faute : tu maîtrises ce cours.','100 % : chapeau !']);}
+  else if(pct>=85){ic='celebration';cls='top';t=pick(['Excellent, tu as très bien fait !','Très beau score, continue comme ça.','Presque parfait, bravo !']);}
+  else if(pct>=70){ic='thumb_up';cls='good';t=pick(['Bien joué, c’est solide.','Bon travail : encore quelques détails à revoir.','Tu es sur la bonne voie.']);}
+  else if(pct>=50){ic='trending_up';cls='mid';t=pick(['Pas mal, mais ça reste à consolider.','La moitié est acquise : revois tes erreurs.','Ça avance, il faut encore travailler ce cours.']);}
+  else if(pct>=30){ic='fitness_center';cls='low';t=pick(['Ça, il faut le retravailler.','Cours à reprendre : relis la fiche puis refais tes erreurs.','Pas encore ça : on s’y remet !']);}
+  else{ic='menu_book';cls='low';t=pick(['Ce cours est à revoir en entier.','Gros travail à faire ici : commence par relire le cours.','Pas de panique : relis le cours, puis réessaie.']);}
+  return `<div class="kr-verdict ${cls}"><span class="ms">${ic}</span>${t}</div>`;
+}
 function buildResults(R){
   const root=$('kr-root');if(!root)return;
   const M=MODES[R.mk];
@@ -236,7 +249,7 @@ function buildResults(R){
     let sub=R.goalDone?'Objectif du jour atteint.':`Plus que ${R.goalLeft} question${R.goalLeft>1?'s':''} pour ton objectif du jour.`;
     if(weak.length)sub+=` À retravailler : ${weak.map(esc).join(' et ')}.`;
     else if(R.right===R.total&&R.total)sub+=' Sans faute, bravo !';
-    hero+=`<div class="kr-hero-text"><h1 class="kr-hero-title">${R.right} bonne${R.right>1?'s':''} réponse${R.right>1?'s':''} sur ${R.total}</h1><p class="kr-hero-sub">${sub}</p><div class="kr-hero-actions">${actions}</div></div>`;
+    hero+=`<div class="kr-hero-text">${verdict(pct,R)}<h1 class="kr-hero-title">${R.right} bonne${R.right>1?'s':''} réponse${R.right>1?'s':''} sur ${R.total}</h1><p class="kr-hero-sub">${sub}</p><div class="kr-hero-actions">${actions}</div></div>`;
     hero+=`<div class="kr-kpis">${kpi('timer','var(--kc-ink-2)','Temps',R.time)}${kpi('check_circle','var(--kc-success)','Correctes',R.right)}${kpi('cancel','var(--kc-danger)','Erreurs',R.wrong)}</div>`;
   }
 

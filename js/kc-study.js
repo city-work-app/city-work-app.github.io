@@ -52,6 +52,12 @@ function quizButtons(){
     b.innerHTML='<span class="ms">translate</span>';b.addEventListener('click',e=>{e.stopPropagation();trMenu(b);});
     m.insertBefore(b,m.firstChild);
   }
+  /* v87 : bouton « Voir où c'est dans le cours » juste à côté de Traduire */
+  if(m&&!$('kq-crs-btn')){
+    const b=document.createElement('button');b.id='kq-crs-btn';b.type='button';b.className='kq-ib kq-crs';b.title='Voir où c’est dans le cours';b.setAttribute('aria-label','Voir où c’est dans le cours');
+    b.innerHTML='<span class="ms">find_in_page</span>';b.addEventListener('click',e=>{e.stopPropagation();findInCourse();});
+    const tr=$('kq-tr-btn');if(tr&&tr.parentNode===m)tr.after(b);else m.insertBefore(b,m.firstChild);
+  }
   syncAmb();
 }
 function syncAmb(){const b=$('kq-amb-btn'),a=$('kc-amb-btn');if(b&&a)b.classList.toggle('on',a.classList.contains('on')||a.classList.contains('kamb-on')||!!document.querySelector('#kc-amb-fab.on'));}
@@ -60,7 +66,7 @@ setInterval(()=>{if(inQuiz())syncAmb();},1500);
 /* ═════════════ 2. Traduction ═════════════ */
 const LANGS=[['fr','Français','🇫🇷'],['es','Español','🇪🇸'],['en','English','🇬🇧'],['pt','Português','🇵🇹'],['it','Italiano','🇮🇹'],['de','Deutsch','🇩🇪'],['ar','العربية','🇲🇦'],['nl','Nederlands','🇳🇱'],['ro','Română','🇷🇴'],['pl','Polski','🇵🇱'],['tr','Türkçe','🇹🇷'],['zh','中文','🇨🇳']];
 const LNAME={fr:'du français',es:'de l’espagnol',en:'de l’anglais',pt:'du portugais',it:'de l’italien',de:'de l’allemand'};
-const TR={busy:false,shown:null};
+const TR={busy:false,shown:null,sticky:null};
 function trCfg(){return {lang:LS('kp_tr_lang','fr'),auto:LS('kp_tr_auto','0')==='1'};}
 function detect(t){
   t=' '+String(t||'').toLowerCase()+' ';const n=re=>(t.match(re)||[]).length;
@@ -75,25 +81,34 @@ let TRC=null;
 function trCache(){if(!TRC)TRC=J('kp_tr_cache',{});return TRC;}
 function trSave(){const c=trCache(),k=Object.keys(c);if(k.length>1500)k.slice(0,k.length-1200).forEach(x=>delete c[x]);JS('kp_tr_cache',c);}
 function hkey(to,s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return to+':'+h.toString(36)+':'+s.length;}
-const NATIVE={};
+const NATIVE={},NATIVE_NO={};
 async function trNative(texts,from,to){
   if(!('Translator' in self)||!from||from===to)return null;
+  const k=from+'>'+to;
+  if(NATIVE_NO[k])return null;   /* v87 : on ne re-vérifie plus à chaque question (1,5 s perdue à chaque fois) */
   try{
-    const k=from+'>'+to;
     const tmo=(p,ms)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),ms))]);
     if(!NATIVE[k]){
       /* seulement si la langue est déjà installée dans Chrome (sinon on ne fait pas attendre un téléchargement) */
-      const av=await tmo(self.Translator.availability({sourceLanguage:from,targetLanguage:to}),1500);
-      if(av!=='available'&&av!=='readily')return null;
-      NATIVE[k]=await tmo(self.Translator.create({sourceLanguage:from,targetLanguage:to}),2500);
+      const av=await tmo(self.Translator.availability({sourceLanguage:from,targetLanguage:to}),700);
+      if(av!=='available'&&av!=='readily'){NATIVE_NO[k]=1;return null;}
+      NATIVE[k]=await tmo(self.Translator.create({sourceLanguage:from,targetLanguage:to}),1500);
     }
-    const out=[];for(const t of texts)out.push(await tmo(NATIVE[k].translate(t),4000));return out;
-  }catch(e){return null;}
+    return await Promise.all(texts.map(t=>tmo(NATIVE[k].translate(t),3000)));
+  }catch(e){NATIVE_NO[k]=1;return null;}
 }
 async function trGoogle(t,to){
   const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+encodeURIComponent(to)+'&dt=t&q='+encodeURIComponent(t));
   if(!r.ok)throw new Error('g'+r.status);const j=await r.json();
   return {t:(j[0]||[]).map(x=>x&&x[0]||'').join(''),from:j[2]||''};
+}
+/* v87 : une seule requête pour la question + toutes les réponses (beaucoup plus rapide) */
+async function trGoogleBatch(texts,to){
+  const clean=texts.map(t=>String(t).replace(/\s*\n+\s*/g,' ').trim());
+  const q=clean.join('\n');if(encodeURIComponent(q).length>7000)return null;
+  const g=await trGoogle(q,to);const parts=g.t.split('\n').map(x=>x.trim());
+  if(parts.length!==texts.length)return null;
+  return {out:parts,from:g.from};
 }
 async function trMyMemory(t,from,to){
   const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,480))+'&langpair='+encodeURIComponent((from||'es')+'|'+to));
@@ -105,7 +120,10 @@ async function translate(texts,to){
   texts.forEach((t,i)=>{const s=String(t||'').trim();if(!s){out[i]='';return;}const k=hkey(to,s);if(c[k]!=null)out[i]=c[k];else need.push(i);});
   if(need.length){
     from=detect(need.map(i=>texts[i]).join(' '));
+    /* v87 : Google part en même temps que le traducteur de Chrome (on garde le premier qui marche) */
+    const goo=need.length>1?trGoogleBatch(need.map(i=>texts[i]),to).catch(()=>null):Promise.resolve(null);
     let res=await trNative(need.map(i=>texts[i]),from,to);
+    if(!res){const b=await goo;if(b){res=b.out;if(b.from&&!from)from=b.from;}}
     if(!res){
       res=await Promise.all(need.map(async i=>{const s=String(texts[i]);
         try{const g=await trGoogle(s,to);if(g.from&&!from)from=g.from;return g.t;}
@@ -126,24 +144,33 @@ function trTargets(){
 async function trApply(to,silent){
   const q=curQ();if(!q)return;
   const els=trTargets();if(!els.length)return;
-  els.forEach(e=>{if(e._kstOrig==null)e._kstOrig=e.innerHTML;});
+  /* v87 : le texte d'origine est repris à chaque fois que l'élément a changé (avant : on gardait celui de la 1re question) */
+  els.forEach(e=>{if(e._kstOrig==null||e.innerHTML!==e._kstTrH)e._kstOrig=e.innerHTML;});
   const texts=els.map(e=>{const d=document.createElement('div');d.innerHTML=e._kstOrig;return (d.innerText||d.textContent||'').trim();});
   const src=detect(texts.join(' '));
   if(src&&src===to){if(!silent)notify('Cette question est déjà dans cette langue','ok');return;}
   TR.busy=true;setTrBtn();
   try{
     const {out,from}=await translate(texts,to);
-    if(curQ()!==q)return;
-    let ok=0;els.forEach((e,i)=>{if(out[i]){e.textContent=out[i];e.classList.add('kq-trd');ok++;}});
+    if(curQ()!==q||els.some(e=>!e.isConnected))return;
+    let ok=0;els.forEach((e,i)=>{if(out[i]){e.textContent=out[i];e._kstTrH=e.innerHTML;e.classList.add('kq-trd');ok++;}});
     if(!ok){notify('Traduction impossible pour l’instant (connexion ?)','err');return;}
     TR.shown={qid:q.id,to,from:from||src};
-    trNote();
+    trNote();trPrefetch(to);
   }catch(e){notify('Traduction impossible pour l’instant','err');}
   finally{TR.busy=false;setTrBtn();}
 }
 function trRestore(){
-  document.querySelectorAll('.kq-trd').forEach(e=>{if(e._kstOrig!=null)e.innerHTML=e._kstOrig;e.classList.remove('kq-trd');});
+  document.querySelectorAll('.kq-trd').forEach(e=>{if(e._kstOrig!=null&&e.innerHTML===e._kstTrH)e.innerHTML=e._kstOrig;e._kstOrig=null;e._kstTrH=null;e.classList.remove('kq-trd');});
   TR.shown=null;trNote();
+}
+function trReset(){document.querySelectorAll('#qq,#qopts .otxt,#qexpl .kq-note-body,.kq-trd').forEach(e=>{e._kstOrig=null;e._kstTrH=null;e.classList.remove('kq-trd');});}
+/* v87 : on prépare à l'avance la traduction de la question suivante */
+function trPrefetch(to){
+  const s=sess();if(!s||!s.qs)return;const n=s.qs[s.cur+1];if(!n)return;
+  const L=[n.question].concat(n.answers||[]);if(n.expl)L.push(n.expl);
+  const c=trCache();if(L.every(t=>!String(t||'').trim()||c[hkey(to,String(t).trim())]!=null))return;
+  setTimeout(()=>{translate(L,to).catch(()=>{});},400);
 }
 function trNote(){
   let n=$('kq-tr-note');const q=$('qq');
@@ -152,7 +179,7 @@ function trNote(){
   if(!n)return;
   const L=LANGS.find(x=>x[0]===TR.shown.to);
   n.innerHTML=`<span class="ms">translate</span><span>Traduit ${LNAME[TR.shown.from]||''} en ${esc(L?L[1]:TR.shown.to)}</span><button type="button" data-tr="orig">Voir l’original</button>`;
-  n.querySelector('[data-tr]').onclick=()=>trRestore();
+  n.querySelector('[data-tr]').onclick=()=>{TR.sticky=null;trRestore();};
   setTrBtn();
 }
 function setTrBtn(){const b=$('kq-tr-btn');if(!b)return;b.classList.toggle('on',!!TR.shown);b.classList.toggle('busy',TR.busy);b.querySelector('.ms').textContent=TR.busy?'progress_activity':'translate';}
@@ -168,8 +195,8 @@ function trMenu(btn){
   const r=btn.getBoundingClientRect(),w=300;
   m.style.top=Math.round(r.bottom+8)+'px';m.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,r.right-w)))+'px';
   m.addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=b.dataset.l;m.remove();
-    if(!l){trRestore();SS('kp_tr_auto','0');return;}
-    SS('kp_tr_lang',l);trRestore();trApply(l);});
+    if(!l){TR.sticky=null;trRestore();SS('kp_tr_auto','0');return;}
+    SS('kp_tr_lang',l);TR.sticky=l;trRestore();trApply(l);trPrefetch(l);});
   m.querySelector('.kq-tr-auto input').addEventListener('change',e=>{SS('kp_tr_auto',e.target.checked?'1':'0');if(e.target.checked){m.remove();trRestore();trApply(trCfg().lang);}});
   setTimeout(()=>document.addEventListener('pointerdown',function o(ev){if(!m.contains(ev.target)&&ev.target!==btn){m.remove();document.removeEventListener('pointerdown',o,true);}},true),0);
 }
@@ -208,6 +235,7 @@ function panel(){
     <header class="kst-h">
       <span class="kst-hic"><span class="ms">menu_book</span></span>
       <div class="kst-ht"><b id="kst-name">Cours</b><small id="kst-sub"></small></div>
+      <button type="button" class="kst-b kst-hlb" data-st="hl" title="Cacher / montrer les surlignages"><span class="ms">format_ink_highlighter</span></button>
       <button type="button" class="kst-b" data-st="zoomout" title="Plus petit"><span class="ms">zoom_out</span></button>
       <button type="button" class="kst-b" data-st="zoomin" title="Plus grand"><span class="ms">zoom_in</span></button>
       <button type="button" class="kst-b" data-st="menu" title="Plus d’options"><span class="ms">more_vert</span></button>
@@ -240,7 +268,9 @@ function onPanelClick(e){
   if(a==='close')studyClose(true);
   else if(a==='zoomin'){ST.zoom=Math.min(2.6,+(ST.zoom+.2).toFixed(2));relayout();}
   else if(a==='zoomout'){ST.zoom=Math.max(.6,+(ST.zoom-.2).toFixed(2));relayout();}
-  else if(a==='find'){const q=curQ();if(q)goTo(q,true);}
+  else if(a==='find'){const q=curQ();if(q){ST.reveal=true;goTo(q,true);}}
+  else if(a==='hl'){const on=!hlOn();SS('kp_study_hl',on?'1':'0');ST.reveal=false;syncHlBtn();renderHits();redrawAll();notify(on?'Surlignages affichés':'Surlignages cachés : le cours ne t’indique plus la réponse','ok');}
+  else if(a==='reveal'){const q=curQ();if(q){ST.reveal=true;goTo(q,true);}}
   else if(a==='menu')menu(b);
   else if(a==='hit'){ST.hi=+b.dataset.i;showHit(true);}
   else if(a==='pick')setPick(!ST.pick);
@@ -264,9 +294,22 @@ function menu(btn){
     else if(k==='delpdf'){const ok=typeof kcConfirm==='function'?await kcConfirm('Retirer le PDF de ce cours ? (Tes questions ne changent pas.)',{danger:true,ok:'Retirer'}):true;if(!ok)return;await recDel(ST.cid);if(KEYS)KEYS.delete(ST.cid);ST.rec=null;ST.pdf=null;loadCourse(ST.cid,true);}});
   setTimeout(()=>document.addEventListener('pointerdown',function o(ev){if(!m.contains(ev.target)){m.remove();document.removeEventListener('pointerdown',o,true);}},true),0);
 }
+const hlOn=()=>LS('kp_study_hl','1')!=='0';
+function syncHlBtn(){const b=document.querySelector('#kst .kst-hlb');if(!b)return;const on=hlOn();b.classList.toggle('off',!on);b.title=on?'Cacher les surlignages (pour ne pas voir la réponse)':'Montrer les surlignages';}
+/* v87 : bouton « Voir où c'est dans le cours » (à côté de Traduire) */
+function findInCourse(){
+  const q=curQ();if(!q)return;
+  if(!q.courseId){notify('Cette question n’est rangée dans aucun cours','err');return;}
+  ST.reveal=true;
+  if(!ST.open){ST.goAfter=true;studyOpen();return;}
+  if(ST.loading&&q.courseId===ST.cid){ST.goAfter=true;return;}
+  if(q.courseId!==ST.cid){ST.goAfter=true;loadCourse(q.courseId);return;}
+  goTo(q,true);
+}
+window.kcFindInCourse=findInCourse;
 function studyOpen(){
   if(!inQuiz())return;
-  panel();ST.open=true;document.body.classList.add('kst-on');
+  panel();syncHlBtn();ST.open=true;document.body.classList.add('kst-on');
   const b=$('kq-study-btn');if(b)b.classList.add('on');
   const q=curQ();loadCourse(q?q.courseId:null);
 }
@@ -307,10 +350,11 @@ async function loadCourse(cid,force){
 function afterLoad(){
   const q=curQ();if(!q)return;
   if(q.courseId!==ST.cid){loadCourse(q.courseId);return;}
-  if(ST.mode==='fiche'){ficheHit(q);return;}
+  if(ST.mode==='fiche'){ficheHit(q,ST.goAfter);ST.goAfter=false;return;}
+  if(ST.goAfter&&ST.pdf&&!ST.loading){ST.goAfter=false;goTo(q,true);return;}
   computeHits(q);renderHits(false);
   const ses=sess(),ans=ses&&ses.answers&&ses.answers[ses.cur];
-  if(ans&&LS('kp_study_auto','1')!=='0')showHit(true);
+  if(ans&&LS('kp_study_auto','1')!=='0'&&hlOn())showHit(true);
 }
 function emptyHTML(cid){
   const c=courseOf(cid),f=cid&&typeof getFiche==='function'&&getFiche(cid);
@@ -396,7 +440,8 @@ function drawOverlay(el){
   let h='';
   const segs=ST.rec.segs.filter(s=>s.p===n);
   segs.forEach(s=>{
-    const cls=cur.has(s.id)?'kst-hl cur':on.has(s.id)?'kst-hl':srch.has(s.id)?'kst-hl srch':'';
+    const show=hlOn()||ST.reveal;
+    const cls=show&&cur.has(s.id)?'kst-hl cur':show&&on.has(s.id)?'kst-hl':srch.has(s.id)?'kst-hl srch':'';
     if(!cls&&!ST.pick)return;
     s.r.forEach(r=>{h+=`<i class="kst-seg ${cls}" data-id="${s.id}" style="left:${(r[0]*100).toFixed(2)}%;top:${(r[1]*100).toFixed(2)}%;width:${((r[2]-r[0])*100).toFixed(2)}%;height:${((r[3]-r[1])*100).toFixed(2)}%"></i>`;});
   });
@@ -435,6 +480,7 @@ function renderHits(){
   if(ST.mode!=='pdf'||!ST.rec){el.innerHTML='';return;}
   if(ST.pick){el.innerHTML=`<div class="kst-pickbar"><span class="ms">ads_click</span><span>Clique sur le ou les passages qui répondent à la question.</span><button type="button" class="btn btn-p btn-sm" data-st="pick">Terminé</button></div>`;return;}
   const s=sess(),answered=!!(s&&s.answers&&s.answers[s.cur]);
+  if(!hlOn()&&!ST.reveal){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">visibility_off</span><span>Surlignages cachés</span><button type="button" data-st="reveal">Montrer pour cette question</button></div>`;return;}
   if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button></div>`;return;}
   el.innerHTML=`<div class="kst-hitrow"><span class="ms">${ST.hits[0].manual?'push_pin':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}">p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button></div>`;
 }
@@ -497,23 +543,23 @@ function ficheHit(q,scroll){
 /* ── branchement sur le moteur du quiz ── */
 wrapFn('renderQ',()=>{
   quizButtons();
-  TR.shown=null;trNote();
+  trReset();TR.shown=null;ST.reveal=false;ST.goAfter=false;trNote();
   const q=curQ();
-  if(q){const c=trCfg();if(c.auto&&c.lang)setTimeout(()=>{if(curQ()===q)trApply(c.lang,true);},30);}
+  if(q){const c=trCfg(),l=c.auto&&c.lang?c.lang:TR.sticky;if(l)setTimeout(()=>{if(curQ()===q)trApply(l,true);},0);}
   if(ST.open){ST.shown=false;if(q&&q.courseId!==ST.cid)loadCourse(q.courseId);else if(q){afterLoad();}}
-  const qq=$('qq');if(qq&&!qq._kst){qq._kst=1;qq.addEventListener('click',()=>{if(!ST.open)return;const q2=curQ();if(q2)goTo(q2,true);});}
+  const qq=$('qq');if(qq&&!qq._kst){qq._kst=1;qq.addEventListener('click',()=>{if(!ST.open)return;if(getSelection&&String(getSelection()).length>2)return;const q2=curQ();if(q2){ST.reveal=true;goTo(q2,true);}});}
 });
 wrapFn('selAns',()=>{
   const q=curQ();
   setTimeout(()=>{
     if(TR.shown&&q&&curQ()===q){const to=TR.shown.to;TR.shown=null;trApply(to,true);}
-    if(ST.open&&q&&curQ()===q&&LS('kp_study_auto','1')!=='0'){if(ST.mode==='fiche')ficheHit(q,true);else goTo(q,false);}
+    if(ST.open&&q&&curQ()===q&&LS('kp_study_auto','1')!=='0'&&hlOn()){if(ST.mode==='fiche')ficheHit(q,true);else goTo(q,false);}
     resSave();
   },60);
 });
 /* le panneau s'ouvre si on l'a demandé au lancement (fenêtre Réviser) */
 wrapFn('launchS',()=>{
-  const want=ST.want;ST.want=false;
+  const want=ST.want;ST.want=false;TR.sticky=null;
   setTimeout(()=>{quizButtons();if(want)studyOpen();else if(ST.open)studyClose(false);},80);
 },function(){resKeyAtLaunch();});
 new MutationObserver(()=>{if(!inQuiz()){if(ST.open){document.body.classList.remove('kst-on');ST.open=false;const b=$('kq-study-btn');if(b)b.classList.remove('on');}const m=$('kq-tr-pop');if(m)m.remove();}else quizButtons();})
@@ -536,7 +582,7 @@ function resSave(){
   const o=resAll();
   o[CURKEY]={key:CURKEY,label:CURKEY.startsWith('c:')&&c?c.name:String(s.mode||'Quiz'),folderName:f?f.name:'',courseId:CURKEY.startsWith('c:')?CURKEY.slice(2):null,savedAt:Date.now(),
     qids:s.qs.map(q=>q.id),cur,correct:s.correct,mode:s.mode,isFlash:s.isFlash,isRetry:s.isRetry,isHard:s.isHard,isSurvival:false,isAnnales:s.isAnnales,
-    lives:s.lives,survivalStreak:0,sessionStart:G('sessionStart',Date.now()),rBack:G('rBack','home'),
+    lives:s.lives,survivalStreak:0,sessionStart:G('sessionStart',Date.now()),elapsed:Math.max(0,Math.floor((Date.now()-G('sessionStart',Date.now()))/1000)),rBack:G('rBack','home'),
     answers:answers.filter(a=>a&&a.q).map(a=>({qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent})),
     blocks:window._blocks?{i:window._currentBlock,n:window._blocks.length}:null};
   const ks=Object.keys(o).sort((a,b)=>o[b].savedAt-o[a].savedAt);ks.slice(RES_MAX).forEach(k=>delete o[k]);
@@ -713,6 +759,7 @@ ${c.expl==='1'?'Feedback : Explication (p. 12)\n':''}
 function impRenderPrompt(){
   const c=impCfg(),box=$('imp2-prompt');if(!box)return;
   const custom=!!LS('kp_imp_prompt','');
+  box.classList.toggle('imp2-cust',custom);
   const seg=(k,opts)=>`<div class="imp2-seg" data-k="${k}">${opts.map(([v,n])=>`<button type="button" class="${String(c[k])===v?'on':''}" data-v="${v}">${n}</button>`).join('')}</div>`;
   box.innerHTML=`<div class="imp2-opts">
       <div><span>Nombre</span>${seg('n',[['15','15'],['25','25'],['40','40'],['max','Tout le cours']])}</div>
@@ -720,26 +767,66 @@ function impRenderPrompt(){
       <div><span>Type</span>${seg('kind',[['mix','Mélange'],['def','Connaissances'],['cas','Cas cliniques']])}</div>
       <div><span>Explications</span>${seg('expl',[['1','Oui'],['0','Non']])}</div>
     </div>
-    ${custom?'<div class="imp2-custom"><span class="ms">edit_note</span>Tu utilises ta propre consigne.<button type="button" data-imp="reset">Revenir à la consigne conseillée</button></div>':''}
-    <details class="imp2-det"${custom?' open':''}><summary><span class="ms">edit</span>Voir / modifier la consigne</summary>
-      <textarea id="imp2-ptxt" class="fi" spellcheck="false">${esc(impPrompt())}</textarea>
-      <small>Tes modifications sont gardées pour la prochaine fois.</small></details>
+    ${impMineHTML(custom)}
+    ${custom?`<div class="imp2-custom"><span class="ms">edit_note</span>Tu utilises ${impSrcName()?'ta consigne « '+esc(impSrcName())+' »':'ta propre consigne'} (les réglages ci-dessus ne comptent plus).<button type="button" data-imp="reset">Revenir à la consigne conseillée</button></div>`:''}
+    <details class="imp2-det"${custom||LS('kp_imp_open','')==='1'?' open':''}><summary><span class="ms">edit</span>Voir / modifier la consigne</summary>
+      <textarea id="imp2-ptxt" class="fi" spellcheck="false" placeholder="Écris ici ta propre consigne pour l’IA…">${esc(impPrompt())}</textarea>
+      ${custom?`<label class="imp2-fmt"><input type="checkbox" id="imp2-fmt"${LS('kp_imp_fmt','1')!=='0'?' checked':''}><span>Ajouter à la fin le format de QCM que City Work sait lire (conseillé)</span></label>`:''}
+      <div class="imp2-det-f"><small>Tes modifications sont gardées pour la prochaine fois.</small>${custom?'<button type="button" class="btn btn-g btn-sm" data-imp="save"><span class="ms">bookmark_add</span>Garder dans mon Studio</button>':''}</div></details>
     <div class="imp2-ai">
       <button type="button" class="btn btn-p" data-imp="copy"><span class="ms">content_copy</span>Copier la consigne</button>
       <span>puis colle-la dans</span>
       <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
     </div>`;
 }
+/* v87 (26 nov. 2026) : choisir sa propre consigne, ou une consigne du Studio (prompts de content.js) */
+const IMP_FMT=`
+
+Écris le résultat en texte brut dans un bloc de code, exactement sous cette forme (une ligne vide entre deux questions) :
+1. Texte de la question ?
+A. Proposition
+B. Proposition
+C. Proposition
+D. Proposition
+Réponse correcte : B
+Feedback : Explication courte`;
+function studioPrompts(){const P=G('prompts',[])||[];return P.filter(p=>p&&String(p.content||'').trim());}
+function impSrcName(){const id=LS('kp_imp_psrc','');if(!id)return '';const p=studioPrompts().find(x=>x.id===id);return p?String(p.name||'').trim():'';}
+function impMineHTML(custom){
+  const P=studioPrompts(),src=LS('kp_imp_psrc','');
+  return `<div class="imp2-mine"><span class="imp2-mine-t"><span class="ms">bookmarks</span>Ou choisis ta consigne</span><div class="imp2-chips">
+    <button type="button" data-imp="pick" data-id="" class="${!custom?'on':''}"><span class="ms">auto_awesome</span>Consigne conseillée</button>
+    ${P.slice(0,14).map(p=>`<button type="button" data-imp="pick" data-id="${esc(p.id)}" class="${custom&&src===p.id?'on':''}" title="${esc(String(p.content).slice(0,180))}">${esc(String(p.name||'Sans titre').slice(0,40))}</button>`).join('')}
+    <button type="button" data-imp="mine" class="${custom&&!src?'on':''}"><span class="ms">edit</span>Écrire la mienne</button>
+  </div>${P.length?'':'<small class="imp2-mine-h">Les consignes que tu ranges dans le Studio (Outils → Studio) apparaîtront ici.</small>'}</div>`;
+}
 document.addEventListener('click',e=>{
+  const pk=e.target.closest('#imp2-prompt [data-imp="pick"],#imp2-prompt [data-imp="mine"],#imp2-prompt [data-imp="save"]');
+  if(pk){const a=pk.dataset.imp;
+    if(a==='pick'){const id=pk.dataset.id;
+      if(!id){try{localStorage.removeItem('kp_imp_prompt');localStorage.removeItem('kp_imp_psrc');}catch(_){}impRenderPrompt();return;}
+      const p=studioPrompts().find(x=>x.id===id);if(!p)return;SS('kp_imp_prompt',String(p.content));SS('kp_imp_psrc',id);impRenderPrompt();notify('Consigne « '+(p.name||'')+' » choisie','ok');return;}
+    if(a==='mine'){SS('kp_imp_prompt',' ');try{localStorage.removeItem('kp_imp_psrc');}catch(_){}impRenderPrompt();const ta=$('imp2-ptxt');if(ta){ta.value='';ta.focus();}return;}
+    if(a==='save'){const t=(($('imp2-ptxt')||{}).value||'').trim();if(!t){notify('Écris d’abord ta consigne','err');return;}
+      (async()=>{const src=LS('kp_imp_psrc','');const P=G('prompts',null);if(!Array.isArray(P))return;
+        const ex=src&&P.find(x=>x.id===src);
+        if(ex){ex.content=t;}else{let name=typeof kcPrompt==='function'?await kcPrompt('Nom de cette consigne',{value:'Ma consigne QCM',ok:'Garder'}):'Ma consigne QCM';if(name==null)return;name=String(name).trim()||'Ma consigne QCM';
+          const id=typeof uid==='function'?uid():'p'+Date.now().toString(36);P.unshift({id,name,content:t});SS('kp_imp_psrc',id);}
+        if(typeof saveAll==='function')saveAll();notify(ex?'Consigne mise à jour dans ton Studio':'Consigne gardée dans ton Studio','ok');impRenderPrompt();})();
+      return;}
+  }
   const sb=e.target.closest('#imp2-prompt .imp2-seg button');
   if(sb){const k=sb.parentNode.dataset.k,c=impCfg();c[k]=sb.dataset.v;JS('kp_imp_cfg',c);impRenderPrompt();return;}
   const b=e.target.closest('[data-imp]');if(!b)return;const a=b.dataset.imp;
-  if(a==='copy'){const t=($('imp2-ptxt')||{}).value||impPrompt();
+  if(a==='copy'){let t=(($('imp2-ptxt')||{}).value||'').trim()||impPrompt();
+    if(LS('kp_imp_prompt','').trim()&&LS('kp_imp_fmt','1')!=='0'&&!/R[ée]ponse correcte\s*:/i.test(t))t+=IMP_FMT;
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>notify('Consigne copiée : colle-la dans l’IA avec ton cours','ok')).catch(()=>{const ta=$('imp2-ptxt');if(ta){ta.closest('details').open=true;ta.select();document.execCommand('copy');notify('Consigne copiée','ok');}});}
-  else if(a==='reset'){SS('kp_imp_prompt','');try{localStorage.removeItem('kp_imp_prompt');}catch(_){}impRenderPrompt();}
+  else if(a==='reset'){try{localStorage.removeItem('kp_imp_prompt');localStorage.removeItem('kp_imp_psrc');}catch(_){}impRenderPrompt();}
   else if(a==='step'){const st=b.closest('.imp2-step');if(st){st.classList.toggle('open');if(st.dataset.s==='ai'&&st.classList.contains('open'))impRenderPrompt();}}
 });
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='imp2-ptxt'){const v=e.target.value;if(v.trim()&&v!==impPromptDefault())SS('kp_imp_prompt',v);}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='imp2-fmt')SS('kp_imp_fmt',e.target.checked?'1':'0');});
+document.addEventListener('toggle',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('imp2-det'))SS('kp_imp_open',e.target.open?'1':'0');},true);
 function impPromptDefault(){const c=LS('kp_imp_prompt','');try{localStorage.removeItem('kp_imp_prompt');}catch(_){}const d=impPrompt();if(c)SS('kp_imp_prompt',c);return d;}
 window.genQCMImportPrompt=function(){const s=document.querySelector('#imp-panel-text .imp2-step[data-s="ai"]');if(s)s.classList.add('open');impRenderPrompt();};
 window.impSwitchTab=function(tab){

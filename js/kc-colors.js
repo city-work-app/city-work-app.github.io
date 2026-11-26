@@ -67,6 +67,24 @@ function apply(force){
 }
 window.kcColorsApply=()=>apply(true);
 
+/* v87 (26 nov. 2026) : fond d'écran (photo, dégradé…) écran par écran — kp_wall_scr {groupe:'on'|'off'} */
+const WKEY='kp_wall_scr';
+function wload(){try{const o=JSON.parse(localStorage.getItem(WKEY)||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}}
+function wsave(o){try{localStorage.setItem(WKEY,JSON.stringify(o));}catch(e){}}
+function wallFor(scr){const o=wload(),g=groupOf(scr);return (g&&o[g.id])||o.all||'on';}
+function hasWall(){try{const w=JSON.parse(localStorage.getItem('kp_wall')||'{}');return !!(w&&w.t&&w.t!=='none');}catch(e){return false;}}
+let wBusy=false;
+function applyWall(){
+  if(wBusy)return;wBusy=true;
+  try{const h=document.documentElement,el=document.getElementById('kc-wall');
+    const off=wallFor(document.body.dataset.screen||'home')==='off';
+    h.classList.toggle('kc-nowall',off&&!!el);
+    if(el){if(off)h.classList.remove('kc-wp');else h.classList.add('kc-wp');}
+    if(typeof window.kcFxSync==='function')window.kcFxSync();
+  }finally{wBusy=false;}
+}
+window.kcWallScrApply=applyWall;
+
 /* ───────── Fenêtre de choix ───────── */
 let cur='quiz';
 function bodyHTML(){
@@ -83,8 +101,16 @@ function bodyHTML(){
         <label class="ksc-s ksc-cust${c&&!PAL.some(p=>p[1]===c.c)?' on':''}" title="Ma couleur" style="${c&&!PAL.some(p=>p[1]===c.c)?'--sw:'+c.c:''}"><span class="ksc-dot"><span class="ms">colorize</span></span><small>Ma couleur</small><input type="color" value="${c?c.c:'#e11d48'}" data-scc></label>
       </div>
       <div class="ksc-row"><span>Intensité</span><div class="ksc-seg">${KS.map((k,i)=>`<button type="button" class="${(c?c.k:1)===i?'on':''}" data-sk="${i}"${c?'':' disabled'}>${k[1]}</button>`).join('')}</div></div>
+      ${wallRow(g)}
       <div class="ksc-prev" style="${prev(c||(!inh?null:o.all))}"><div class="ksc-pv"><i></i><i></i><i></i><b></b></div><small>Aperçu</small></div>
     </div></div>`;
+}
+function wallRow(g){
+  if(!hasWall())return `<div class="ksc-row ksc-wrow"><span>Fond d’écran</span><small class="ksc-wh">Aucun fond d’écran choisi (Paramètres → Fond d’écran et ambiance)</small></div>`;
+  const o=wload(),v=o[g.id]||'';
+  const opts=g.id==='all'?[['on','image','Photo / fond'],['off','format_color_fill','Couleur unie']]:[['','link','Comme le site'],['on','image','Photo / fond'],['off','format_color_fill','Couleur unie']];
+  const cur=g.id==='all'?(v||'on'):v;
+  return `<div class="ksc-row ksc-wrow"><span>Fond d’écran</span><div class="ksc-seg">${opts.map(([k,ic,n])=>`<button type="button" class="${cur===k?'on':''}" data-sw="${k}"><span class="ms">${ic}</span>${n}</button>`).join('')}</div></div>`;
 }
 function redraw(bg){const b=bg.querySelector('.kc-dlg-b');if(b){const sc=b.querySelector('.ksc-groups')?.scrollLeft||0;b.innerHTML=bodyHTML();const gg=b.querySelector('.ksc-groups');if(gg)gg.scrollLeft=sc;}}
 function setCur(patch){const o=load();if(patch===null)delete o[cur];else o[cur]=Object.assign({k:1},o[cur]||{},patch);save(o);apply(true);}
@@ -99,16 +125,19 @@ window.kcColorsOpen=function(g){
         const t=e.target;
         const gb=t.closest('[data-sg]');if(gb){cur=gb.dataset.sg;redraw(bg);return;}
         const sb=t.closest('[data-sc]');if(sb){const v=sb.dataset.sc;setCur(v?{c:v}:null);redraw(bg);return;}
+        const wb=t.closest('[data-sw]');if(wb){const o=wload(),v=wb.dataset.sw;if(v)o[cur]=v;else delete o[cur];wsave(o);applyWall();redraw(bg);return;}
         const kb=t.closest('[data-sk]');if(kb&&!kb.disabled){setCur({k:+kb.dataset.sk});redraw(bg);return;}
-        if(t.closest('[data-sreset]')){(typeof kcConfirm==='function'?kcConfirm('Remettre les couleurs normales partout ?',{ok:'Remettre'}):Promise.resolve(true)).then(ok=>{if(!ok)return;save({});apply(true);redraw(bg);});}
+        if(t.closest('[data-sreset]')){(typeof kcConfirm==='function'?kcConfirm('Remettre les couleurs normales partout ?',{ok:'Remettre'}):Promise.resolve(true)).then(ok=>{if(!ok)return;save({});wsave({});apply(true);applyWall();redraw(bg);});}
       });
       bg.addEventListener('input',e=>{const i=e.target.closest('[data-scc]');if(i&&okHex(i.value)){setCur({c:i.value.toLowerCase()});const l=i.closest('.ksc-cust');if(l){l.style.setProperty('--sw',i.value);}}});
       bg.addEventListener('change',e=>{if(e.target.closest('[data-scc]'))redraw(bg);});
     }});
 };
 function start(){
-  apply(true);
-  new MutationObserver(()=>apply()).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
+  apply(true);applyWall();
+  new MutationObserver(()=>{apply();applyWall();}).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
+  /* kc-look.js remet html.kc-wp quand on change le fond : on le retire tout de suite si l'écran est en « couleur unie » */
+  new MutationObserver(()=>{const h=document.documentElement;if(h.classList.contains('kc-wp')&&wallFor(document.body.dataset.screen||'home')==='off')applyWall();}).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

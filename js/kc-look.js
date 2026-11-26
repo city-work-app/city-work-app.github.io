@@ -236,6 +236,7 @@ window.kcVitrineData=function(){
   o.gs=chosen.slice(0,3).map(b=>({ic:b.ic,t:b.t,c:b.c}));
   if(v.b==='photo'){const bi=LS('kp_vitrine_img','');if(bi)o.bi=bi;else o.b='aurore';}
   if(v.city&&m)o.c={n:String(m.name||'').slice(0,28),p:m.pop|0};
+  if(/^#[0-9a-f]{6}$/i.test(v.ac||''))o.ac=v.ac;
   return o;
 };
 function banBg(v){if(v&&v.b==='photo'&&v.bi&&/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(v.bi))return `url('${v.bi}') center/cover`;const B=BANNERS[v&&v.b]||BANNERS.aurore;return B[1];}
@@ -247,7 +248,8 @@ window.kcVitrineHTML=function(p,me){
   const P=window.KC_PROFS||{},f=me?LS('kp_prof','').replace(/"/g,''):(p.avatar&&p.avatar._f),e=me?LS('kp_school',''):(p.avatar&&p.avatar._e);
   const av=typeof gamAvatarSVG==='function'?gamAvatarSVG(me?(G('gam',{}).char||{}):p.avatar,92):'';
   const gs=(v&&Array.isArray(v.gs)&&v.gs.length?v.gs:v&&v.g?[v.g]:[]).slice(0,3);
-  return `<div class="kvt">
+  const ac=v&&/^#[0-9a-f]{6}$/i.test(v.ac||'')?v.ac:'';
+  return `<div class="kvt${ac?' kvt-acc':''}"${ac?` style="--kvt-ac:${ac}"`:''}>
     <div class="kvt-ban" style="background:${esc(banBg(v))}">${v&&v.c&&v.b!=='photo'?`<div class="kvt-city" data-pop="${v.c.p|0}"></div>`:''}</div>
     <div class="kvt-row"><div class="kvt-av">${av}</div>
       <div class="kvt-tx"><b>${esc(nm)}</b><span>${[f&&P[f]?P[f].n:'',e||''].filter(Boolean).map(esc).join(' · ')}</span></div>
@@ -261,17 +263,75 @@ function fillCities(root){
   (root||document).querySelectorAll('.kvt-city:not(.done)').forEach(el=>{el.classList.add('done');
     try{if(typeof window.kcCityScene==='function'){const box=document.createElement('div');box.className='kvt-cs';el.appendChild(box);window.kcCityScene({el:box,pop:+el.dataset.pop||0,lv:5});}}catch(e){}});
 }
-/* photo de bannière : recadrée en 3,5:1, petite (elle est envoyée à tes amis) */
+/* photo de bannière — v87 (26 nov. 2026) : on la CADRE soi-même (glisser, zoom, « photo entière » pour les photos
+   verticales, fond flouté autour), format 3:1 plus grand (960×320). Original gardé (kp_vitrine_src) pour recadrer plus tard. */
 function pickBanner(done){
   const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
   inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{
-    const W=560,H=160,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-    const k=Math.max(W/im.width,H/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);
-    let url=c.toDataURL('image/webp',.62);if(!/^data:image\/webp/.test(url)||url.length>60000)url=c.toDataURL('image/jpeg',.6);
-    try{localStorage.setItem('kp_vitrine_img',url);}catch(e){notify('Photo trop lourde','err');return;}
-    const o=vit();o.b='photo';JS('kp_vitrine',o);done&&done();};im.src=fr.result;};fr.readAsDataURL(f);};
+    const M=1600,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);const src=c.toDataURL('image/jpeg',.86);
+    try{localStorage.removeItem('kp_vitrine_crop');}catch(e){}
+    bannerCrop(src,null,done);};im.onerror=()=>notify('Image illisible','err');im.src=fr.result;};fr.readAsDataURL(f);};
   inp.click();
 }
+function bannerCrop(src,st,done){
+  const old=$('kbc');if(old)old.remove();
+  st=Object.assign({fit:'cover',z:1,x:0,y:0},st||J('kp_vitrine_crop',null)||{});
+  const ov=document.createElement('div');ov.id='kbc';ov.className='kbc';
+  ov.innerHTML=`<div class="kbc-box" role="dialog" aria-modal="true" aria-label="Cadrer la bannière">
+    <div class="kbc-h"><span class="ms">crop</span><div><b>Cadre ta bannière</b><small>Glisse la photo avec la souris ou le doigt · molette ou curseur pour zoomer</small></div><button type="button" class="kbc-x" data-k="x" aria-label="Fermer"><span class="ms">close</span></button></div>
+    <div class="kbc-frame"><div class="kbc-bg"></div><img class="kbc-img" alt="" draggable="false"><div class="kbc-grid"></div></div>
+    <div class="kbc-ctl">
+      <div class="kbc-seg"><button type="button" data-fit="cover"><span class="ms">crop</span>Remplir</button><button type="button" data-fit="contain"><span class="ms">fit_screen</span>Photo entière</button></div>
+      <label class="kbc-z"><span class="ms">zoom_out</span><input type="range" min="1" max="4" step="0.01" aria-label="Zoom"><span class="ms">zoom_in</span></label>
+      <button type="button" class="btn btn-g btn-sm" data-k="center"><span class="ms">center_focus_strong</span>Centrer</button>
+    </div>
+    <div class="kbc-f"><button type="button" class="btn btn-g" data-k="other"><span class="ms">add_photo_alternate</span>Autre photo</button><span style="flex:1"></span><button type="button" class="btn btn-g" data-k="x">Annuler</button><button type="button" class="btn btn-p" data-k="ok"><span class="ms">check</span>Utiliser ce cadrage</button></div>
+  </div>`;
+  document.body.appendChild(ov);requestAnimationFrame(()=>ov.classList.add('open'));
+  const fr=ov.querySelector('.kbc-frame'),img=ov.querySelector('.kbc-img'),rg=ov.querySelector('.kbc-z input'),bg=ov.querySelector('.kbc-bg');
+  bg.style.backgroundImage=`url("${src}")`;
+  let IW=1,IH=1;
+  const dims=()=>{const r=fr.getBoundingClientRect();return {W:r.width,H:r.height};};
+  const base=()=>{const {W,H}=dims();return st.fit==='cover'?Math.max(W/IW,H/IH):Math.min(W/IW,H/IH);};
+  function clamp(){const {W,H}=dims(),s=base()*st.z,w=IW*s/W,h=IH*s/H;   /* en fractions du cadre */
+    if(st.fit==='cover'||w>=1)st.x=Math.max(-(w-1)/2,Math.min((w-1)/2,st.x));else st.x=Math.max(-(1-w)/2,Math.min((1-w)/2,st.x));
+    if(st.fit==='cover'||h>=1)st.y=Math.max(-(h-1)/2,Math.min((h-1)/2,st.y));else st.y=Math.max(-(1-h)/2,Math.min((1-h)/2,st.y));}
+  function draw(){clamp();const {W,H}=dims(),s=base()*st.z;
+    img.style.width=IW*s+'px';img.style.height=IH*s+'px';
+    img.style.transform=`translate(${(W-IW*s)/2+st.x*W}px,${(H-IH*s)/2+st.y*H}px)`;
+    rg.value=st.z;ov.querySelectorAll('[data-fit]').forEach(b=>b.classList.toggle('on',b.dataset.fit===st.fit));
+    bg.style.opacity=st.fit==='contain'?'1':'0';}
+  img.onload=()=>{IW=img.naturalWidth||1;IH=img.naturalHeight||1;if(!st._set&&IH>IW*0.9&&!J('kp_vitrine_crop',null)){st.fit='cover';st.y=0;}draw();};
+  img.src=src;
+  let drag=null;
+  fr.addEventListener('pointerdown',e=>{e.preventDefault();fr.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,sx:st.x,sy:st.y};fr.classList.add('drag');});
+  fr.addEventListener('pointermove',e=>{if(!drag)return;const {W,H}=dims();st.x=drag.sx+(e.clientX-drag.x)/W;st.y=drag.sy+(e.clientY-drag.y)/H;draw();});
+  const up=()=>{drag=null;fr.classList.remove('drag');};fr.addEventListener('pointerup',up);fr.addEventListener('pointercancel',up);
+  fr.addEventListener('wheel',e=>{e.preventDefault();st.z=Math.max(1,Math.min(4,st.z*(e.deltaY<0?1.08:1/1.08)));draw();},{passive:false});
+  rg.addEventListener('input',()=>{st.z=+rg.value;draw();});
+  const rs=()=>draw();addEventListener('resize',rs);
+  const close=()=>{removeEventListener('resize',rs);document.removeEventListener('keydown',key,true);ov.classList.remove('open');setTimeout(()=>ov.remove(),180);};
+  const key=e=>{if(e.key==='Escape'){e.stopPropagation();close();}};document.addEventListener('keydown',key,true);
+  ov.addEventListener('click',e=>{
+    const f=e.target.closest('[data-fit]');if(f){st.fit=f.dataset.fit;st.z=1;st.x=0;st.y=0;draw();return;}
+    const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+    if(k==='x')close();else if(k==='center'){st.x=0;st.y=0;draw();}
+    else if(k==='other'){close();pickBanner(done);}
+    else if(k==='ok'){
+      const OW=960,OH=320,c=document.createElement('canvas');c.width=OW;c.height=OH;const x=c.getContext('2d');
+      if(st.fit==='contain'){   /* fond flouté : image réduite puis agrandie */
+        const t=document.createElement('canvas');t.width=48;t.height=16;const tx=t.getContext('2d');const kc=Math.max(48/IW,16/IH);tx.drawImage(img,(48-IW*kc)/2,(16-IH*kc)/2,IW*kc,IH*kc);
+        x.imageSmoothingQuality='high';x.drawImage(t,0,0,OW,OH);x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,0,OW,OH);}
+      const {W,H}=dims(),s=base()*st.z,k2=OW/W;
+      x.drawImage(img,((W-IW*s)/2+st.x*W)*k2,((H-IH*s)/2+st.y*H)*k2,IW*s*k2,IH*s*k2);
+      let url='';for(const q of [.74,.64,.54,.44]){url=c.toDataURL('image/webp',q);if(!/^data:image\/webp/.test(url))url=c.toDataURL('image/jpeg',q);if(url.length<95000)break;}
+      try{localStorage.setItem('kp_vitrine_img',url);}catch(e2){notify('Photo trop lourde','err');return;}
+      try{localStorage.setItem('kp_vitrine_src',src);localStorage.setItem('kp_vitrine_crop',JSON.stringify({fit:st.fit,z:st.z,x:st.x,y:st.y}));}catch(e2){}
+      const o=vit();o.b='photo';JS('kp_vitrine',o);close();notify('Bannière cadrée','ok');done&&done();}
+  });
+}
+window.kcBannerCrop=function(done){const src=LS('kp_vitrine_src','')||LS('kp_vitrine_img','');if(!src){pickBanner(done);return;}bannerCrop(src,null,done);};
 window.kcVitrineEdit=function(){
   if(typeof window.kcDlg!=='function')return;
   const body=()=>{const v=vit(),cat=badgeCatalog(),img=LS('kp_vitrine_img','');
@@ -280,6 +340,10 @@ window.kcVitrineEdit=function(){
     <div class="kvt-l">Bannière</div><div class="kvt-bans">
       <button type="button" class="kvt-banph${v.b==='photo'?' on':''}" data-vb="photo" title="Ma photo" style="${img?`background:url('${img}') center/cover`:''}"><span class="ms">add_photo_alternate</span><span>${img?'Changer':'Ma photo'}</span></button>
       ${Object.entries(BANNERS).map(([k,b])=>`<button type="button" class="${v.b===k?'on':''}" data-vb="${k}" style="background:${b[1]}" title="${esc(b[0])}" aria-label="${esc(b[0])}"></button>`).join('')}</div>
+    ${img?`<div class="kvt-banact"><button type="button" class="btn btn-g btn-sm" data-vcrop="1"><span class="ms">crop</span>Recadrer ma photo</button><button type="button" class="btn btn-g btn-sm" data-vnew="1"><span class="ms">add_photo_alternate</span>Changer de photo</button></div>`:''}
+    <div class="kvt-l">Couleur de ma carte</div><div class="kvt-acs">
+      <button type="button" class="${!v.ac?'on':''}" data-vac="" title="Aucune"><span class="ms">block</span></button>
+      ${['#e11d48','#ec4899','#f97316','#f59e0b','#22c55e','#14b8a6','#0ea5e9','#4f46e5','#7c3aed','#64748b'].map(c=>`<button type="button" class="${v.ac===c?'on':''}" data-vac="${c}" style="--c:${c}" aria-label="Couleur ${c}"></button>`).join('')}</div>
     <div class="kvt-l">Mes badges <small>choisis-en jusqu’à 3 à montrer · ${got.length} gagnés sur ${cat.length}</small></div>
     <div class="kvt-bgrid">${got.map(b=>{const i=v.gs.indexOf(b.id);return `<button type="button" class="kvt-bdg${i>=0?' on':''}" data-vg="${b.id}" style="--c:${b.c}" title="${esc(b.t)}">${i>=0?`<i class="kvt-bn">${i+1}</i>`:''}<span class="kvt-medal"><span class="ms">${b.ic}</span></span><b>${esc(b.t)}</b>${b.tier?`<small>${esc(b.tier)}</small>`:''}</button>`;}).join('')}</div>
     ${lock.length?`<div class="kvt-l">À débloquer</div><div class="kvt-bgrid lock">${lock.map(b=>`<div class="kvt-bdg lock" title="${esc(b.next||'')}"><span class="kvt-medal"><span class="ms">${b.ic}</span></span><b>${esc(b.name)}</b><small>${esc(b.next||'')}</small><i class="kvt-pr"><u style="width:${Math.round((b.prog||0)*100)}%"></u></i></div>`).join('')}</div>`:''}
@@ -292,9 +356,12 @@ window.kcVitrineEdit=function(){
     onOpen:bg=>{bg.classList.add('kvt-dlg');fillCities(bg);
       const re=()=>{const sc=bg.querySelector('.kc-dlg-b').scrollTop;bg.querySelector('.kc-dlg-b').innerHTML=body();bg.querySelector('.kc-dlg-b').scrollTop=sc;fillCities(bg);};
       bg.addEventListener('click',e=>{
+        if(e.target.closest('[data-vcrop]')){window.kcBannerCrop(re);return;}
+        if(e.target.closest('[data-vnew]')){pickBanner(re);return;}
         if(e.target.closest('[data-vs]')){if(typeof window.kcEditSchool==='function'){D.close();setTimeout(window.kcEditSchool,220);}return;}
+        const ab=e.target.closest('[data-vac]');if(ab){const o=vit();o.ac=ab.dataset.vac||'';JS('kp_vitrine',o);re();return;}
         const b=e.target.closest('[data-vb],[data-vg]');if(!b)return;const o=vit();
-        if(b.dataset.vb==='photo'){if(o.b==='photo'||!LS('kp_vitrine_img',''))pickBanner(re);else{o.b='photo';JS('kp_vitrine',o);re();}return;}
+        if(b.dataset.vb==='photo'){if(!LS('kp_vitrine_img',''))pickBanner(re);else if(o.b==='photo')window.kcBannerCrop(re);else{o.b='photo';JS('kp_vitrine',o);re();}return;}
         if(b.dataset.vb)o.b=b.dataset.vb;
         else{const id=b.dataset.vg,i=o.gs.indexOf(id);if(i>=0){if(o.gs.length>1)o.gs.splice(i,1);}else{o.gs.push(id);if(o.gs.length>3)o.gs.shift();}o.g=o.gs[0];}
         JS('kp_vitrine',o);re();});
