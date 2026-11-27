@@ -219,6 +219,12 @@ const recKeys=()=>tx('readonly',s=>s.getAllKeys()).catch(()=>[]);
 let KEYS=null;
 async function hasPdf(cid){if(!KEYS)KEYS=new Set(await recKeys());return KEYS.has(cid);}
 window.kcStudyHas=hasPdf;
+/* v88 : nom du PDF de chaque cours (pour voir QUEL cours on a ajouté) — kp_study_names {cid:{n,s,at}} */
+function pdfNames(){try{return JSON.parse(localStorage.getItem('kp_study_names')||'{}')||{};}catch(e){return {};}}
+function pdfNameSet(cid,n,size){const o=pdfNames();if(n)o[cid]={n,s:size||0,at:Date.now()};else delete o[cid];try{localStorage.setItem('kp_study_names',JSON.stringify(o));}catch(e){}}
+async function pdfInfo(cid){const o=pdfNames();if(o[cid])return o[cid];if(!(await hasPdf(cid)))return null;const r=await recGet(cid);if(!r)return null;pdfNameSet(cid,r.name||'cours.pdf',r.size);return pdfNames()[cid];}
+window.kcStudyPdfInfo=pdfInfo;
+const fmtSize=b=>b>=1e6?(b/1e6).toFixed(1).replace('.',',')+' Mo':Math.max(1,Math.round(b/1e3))+' Ko';
 const courseOf=id=>(G('courses',[])||[]).find(c=>c.id===id);
 const E=()=>window._caEngine;
 /* projets de Cours ↔ Annales (pour reprendre un PDF de cours déjà importé) */
@@ -291,7 +297,7 @@ function menu(btn){
   m.addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b)return;m.remove();const k=b.dataset.m;
     if(k==='pick')setPick(!ST.pick);else if(k==='addpdf')choosePdf(ST.cid);else if(k==='fiche')openFiche();
     else if(k==='auto'){SS('kp_study_auto',LS('kp_study_auto','1')!=='0'?'0':'1');notify(LS('kp_study_auto','1')!=='0'?'Le cours suivra tes réponses':'Le cours ne bouge plus tout seul','ok');}
-    else if(k==='delpdf'){const ok=typeof kcConfirm==='function'?await kcConfirm('Retirer le PDF de ce cours ? (Tes questions ne changent pas.)',{danger:true,ok:'Retirer'}):true;if(!ok)return;await recDel(ST.cid);if(KEYS)KEYS.delete(ST.cid);ST.rec=null;ST.pdf=null;loadCourse(ST.cid,true);}});
+    else if(k==='delpdf'){const ok=typeof kcConfirm==='function'?await kcConfirm('Retirer le PDF de ce cours ? (Tes questions ne changent pas.)',{danger:true,ok:'Retirer'}):true;if(!ok)return;await recDel(ST.cid);pdfNameSet(ST.cid,null);if(KEYS)KEYS.delete(ST.cid);ST.rec=null;ST.pdf=null;loadCourse(ST.cid,true);}});
   setTimeout(()=>document.addEventListener('pointerdown',function o(ev){if(!m.contains(ev.target)){m.remove();document.removeEventListener('pointerdown',o,true);}},true),0);
 }
 const hlOn=()=>LS('kp_study_hl','1')!=='0';
@@ -386,7 +392,9 @@ function choosePdf(cid){
 async function savePdf(cid,name,buf){
   try{await recPut({id:cid,name,size:buf.byteLength,buf,at:Date.now(),links:{}});if(KEYS)KEYS.add(cid);else KEYS=new Set([cid]);}
   catch(e){notify('Impossible d’enregistrer le PDF ('+(e&&e.message||'mémoire pleine ?')+')','err');return;}
-  notify('PDF du cours enregistré','ok');
+  pdfNameSet(cid,name,buf.byteLength);
+  {const mb=$('modal-blocks');if(mb&&mb.classList.contains('open'))SS('kp_study_pref','1');}   /* ajouté depuis la fenêtre Réviser → cours à côté activé */
+  {const c=courseOf(cid);notify(`PDF « ${name} » ajouté${c?' à « '+c.name+' »':''}`,'ok');}
   if(ST.open)loadCourse(cid,true);
   try{if(document.body.dataset.screen==='course'&&typeof renderCourse==='function')renderCourse();}catch(e){}
   blocksStudyRow();
@@ -426,7 +434,11 @@ async function renderPage(el){
     const v1=page.getViewport({scale:1}),dpr=Math.min(2,devicePixelRatio||1),sc=w/v1.width,vp=page.getViewport({scale:sc*dpr});
     const cv=el.querySelector('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
     if(el._task)try{el._task.cancel();}catch(e){}
-    el._task=page.render({canvasContext:cv.getContext('2d'),viewport:vp});await el._task.promise;
+    /* v88 : surlignages cachés → on cache aussi les surlignages / notes faits dans le PDF lui-même (annotations) */
+    const ro={canvasContext:cv.getContext('2d'),viewport:vp};
+    const hide=!hlOn()&&!ST.reveal;el.dataset.ann=hide?'0':'1';
+    try{if(hide&&pdfjsLib.AnnotationMode)ro.annotationMode=pdfjsLib.AnnotationMode.DISABLE;}catch(e){}
+    el._task=page.render(ro);await el._task.promise;
   }catch(e){}
   drawOverlay(el);
 }
@@ -447,7 +459,12 @@ function drawOverlay(el){
   });
   ov.innerHTML=h;
 }
-function redrawAll(){ST.pages.forEach(p=>{if(p.dataset.done)drawOverlay(p);});}
+function redrawAll(){
+  /* v88 : si l'affichage des annotations du PDF doit changer, on redessine les pages */
+  const want=(!hlOn()&&!ST.reveal)?'0':'1';let re=false;
+  ST.pages.forEach(p=>{if(p.dataset.done&&p.dataset.ann&&p.dataset.ann!==want){p.dataset.done='';re=true;}});
+  if(re)relayout();
+  ST.pages.forEach(p=>{if(p.dataset.done)drawOverlay(p);});}
 /* ── liens question → passages ── */
 const toEng=q=>({text:q.question||'',answers:q.answers||[],correct:q.correct});
 function computeHits(q){
@@ -650,7 +667,8 @@ async function blocksStudyRow(){
   const has=cid?await hasPdf(cid):false;
   const sw=$('mb2-study-sw'),lbl=$('mb2-study-sub');
   if(sw)sw.checked=has&&LS('kp_study_pref','0')==='1';
-  if(lbl)lbl.innerHTML=has?'Le PDF du cours s’affiche à côté des questions':cid?'<button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Ajouter le PDF de ce cours</button> pour l’afficher à côté':'Le cours de chaque question s’affiche à côté';
+  const inf=has?await pdfInfo(cid):null;
+  if(lbl)lbl.innerHTML=has?`<span class="mb2-pdf" title="${esc(inf?inf.n:'')}"><span class="ms">picture_as_pdf</span><b>${esc(inf?inf.n:'PDF du cours')}</b>${inf&&inf.s?`<em>${fmtSize(inf.s)}</em>`:''}</span> <button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Changer</button>`:cid?'<button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Ajouter le PDF de ce cours</button> pour l’afficher à côté':'Le cours de chaque question s’affiche à côté';
 }
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='mb2-study-sw'){SS('kp_study_pref',e.target.checked?'1':'0');
   const cid=window._blockMode==='course'?G('curC',null):null;if(e.target.checked&&cid){hasPdf(cid).then(h=>{if(!h){e.target.checked=false;choosePdf(cid);}});}}});
@@ -672,7 +690,7 @@ function courseExtras(){
     const go=act.querySelector('.kc-main-go');if(go)go.classList.toggle('btn-g',!!d),go.classList.toggle('btn-p',!d);
     if(!$('kc-course-study')){const b=document.createElement('button');b.id='kc-course-study';b.className='btn btn-g';b.innerHTML='<span class="ms">menu_book</span>Avec le cours à côté';b.onclick=()=>window.kcStartCourseStudy();act.appendChild(b);}
   }
-  const t=$('kc-tile-pdf');if(t)hasPdf(cid).then(h=>{t.querySelector('small').textContent=h?'Ouvert à côté du quiz':'Ajouter le PDF';t.classList.toggle('has',h);});
+  const t=$('kc-tile-pdf');if(t)pdfInfo(cid).then(inf=>{const sm=t.querySelector('small');sm.textContent=inf?inf.n:'Ajouter le PDF';sm.title=inf?inf.n+' · ouvert à côté du quiz':'';t.classList.toggle('has',!!inf);});
   renderQList();
 }
 function renderQList(){
@@ -840,7 +858,8 @@ window.previewParse=function(){
   if(!p.length){out.innerHTML=`<div class="imp2-warn"><span class="ms">warning</span><div><b>Aucune question reconnue</b><small>Chaque question doit commencer par un numéro (« 1. ») et chaque proposition par une lettre (« A. »). La bonne réponse : « Réponse correcte : B » ou une * devant.</small></div></div>`;if(btn){btn.disabled=true;}return;}
   const L='ABCDEFGH',noOk=p.filter(q=>q.correct==null||q.correct<0||!q.answers[q.correct]).length,ex=p.filter(q=>q.expl).length;
   out.innerHTML=`<div class="imp2-sum"><span class="imp2-big">${p.length}</span><span>question${p.length>1?'s':''} reconnue${p.length>1?'s':''}</span>
-      <span class="imp2-tag ok"><span class="ms">lightbulb</span>${ex} avec explication</span>${noOk?`<span class="imp2-tag bad"><span class="ms">error</span>${noOk} sans bonne réponse</span>`:''}</div>
+      <span class="imp2-tag ok"><span class="ms">lightbulb</span>${ex} avec explication</span>${noOk?`<span class="imp2-tag bad"><span class="ms">error</span>${noOk} sans bonne réponse</span>`:''}
+      <button type="button" class="btn btn-p imp2-go-top" onclick="doImport()"><span class="ms">download</span>Importer ${p.length}</button></div>
     <div class="imp2-list">${p.slice(0,60).map((q,i)=>`<div class="imp2-q"><div class="imp2-qt"><em>${i+1}</em>${esc(q.question)}</div><ol>${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b>${esc(a)}</li>`).join('')}</ol>${q.expl?`<small><span class="ms">lightbulb</span>${esc(q.expl.slice(0,220))}${q.expl.length>220?'…':''}</small>`:''}</div>`).join('')}${p.length>60?`<div class="imp2-more">… et ${p.length-60} autres</div>`:''}</div>`;
   const c=courseOf(G('curC',null));
   if(btn){btn.disabled=false;btn.innerHTML=`<span class="ms">download</span>Ajouter ${p.length} question${p.length>1?'s':''}${c?' à « '+esc(c.name.slice(0,30))+' »':''}`;}

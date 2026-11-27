@@ -72,14 +72,39 @@ const WKEY='kp_wall_scr';
 function wload(){try{const o=JSON.parse(localStorage.getItem(WKEY)||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}}
 function wsave(o){try{localStorage.setItem(WKEY,JSON.stringify(o));}catch(e){}}
 function wallFor(scr){const o=wload(),g=groupOf(scr);return (g&&o[g.id])||o.all||'on';}
+/* v88 (27 nov. 2026) : une PHOTO propre à un groupe d'écrans (« Ma photo ») — kp_wall_img_<groupe> (grande mémoire) */
+function wallGrp(scr){const o=wload(),g=groupOf(scr);return g&&o[g.id]?g.id:'all';}
+const wimgKey=g=>'kp_wall_img_'+g;
+function wimg(g){try{return localStorage.getItem(wimgKey(g))||'';}catch(e){return '';}}
+function wcfg(){try{return Object.assign({veil:62,blur:0},JSON.parse(localStorage.getItem('kp_wall')||'{}'));}catch(e){return {veil:62,blur:0};}}
+function pickScreenPhoto(g,done){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+  inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{
+    const k=Math.min(1,2000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    try{localStorage.setItem(wimgKey(g),c.toDataURL('image/jpeg',.84));}catch(e){if(typeof showNotif==='function')showNotif('Photo trop lourde pour la mémoire du navigateur','err');return;}
+    const o=wload();o[g]='img';wsave(o);applyWall();done&&done();if(typeof showNotif==='function')showNotif('Photo ajoutée','ok');};im.src=fr.result;};fr.readAsDataURL(f);};
+  inp.click();
+}
 function hasWall(){try{const w=JSON.parse(localStorage.getItem('kp_wall')||'{}');return !!(w&&w.t&&w.t!=='none');}catch(e){return false;}}
 let wBusy=false;
 function applyWall(){
   if(wBusy)return;wBusy=true;
   try{const h=document.documentElement,el=document.getElementById('kc-wall');
-    const off=wallFor(document.body.dataset.screen||'home')==='off';
-    h.classList.toggle('kc-nowall',off&&!!el);
-    if(el){if(off)h.classList.remove('kc-wp');else h.classList.add('kc-wp');}
+    const sc=document.body.dataset.screen||'home',mode=wallFor(sc),off=mode==='off';
+    const own=mode==='img'?wimg(wallGrp(sc)):'';
+    if(own){   /* photo propre à cet écran */
+      let w=el;if(!w){w=document.createElement('div');w.id='kc-wall';w.setAttribute('aria-hidden','true');w.innerHTML='<div class="kcw-img"></div><div class="kcw-veil"></div>';document.body.insertBefore(w,document.body.firstChild);w.dataset.mine='1';}
+      const im=w.querySelector('.kcw-img'),c=wcfg(),key=wallGrp(sc);
+      if(w.dataset.own!==key){w.dataset.own=key;im.className='kcw-img photo';im.innerHTML='';im.style.cssText='';im.style.backgroundImage=`url("${own}")`;im.style.filter=c.blur?`blur(${c.blur}px)`:'';}
+      w.style.setProperty('--veil',(Math.max(0,Math.min(95,c.veil))/100).toFixed(2));
+      h.classList.remove('kc-nowall');h.classList.add('kc-wp');
+    }else{
+      if(el&&el.dataset.own){delete el.dataset.own;if(el.dataset.mine){el.remove();h.classList.remove('kc-wp');}else if(typeof window.kcLookWallApply==='function')window.kcLookWallApply();}
+      const el2=document.getElementById('kc-wall');
+      h.classList.toggle('kc-nowall',off&&!!el2);
+      if(el2){if(off||mode==='img')h.classList.remove('kc-wp');else h.classList.add('kc-wp');}
+    }
     if(typeof window.kcFxSync==='function')window.kcFxSync();
   }finally{wBusy=false;}
 }
@@ -106,14 +131,30 @@ function bodyHTML(){
     </div></div>`;
 }
 function wallRow(g){
-  if(!hasWall())return `<div class="ksc-row ksc-wrow"><span>Fond d’écran</span><small class="ksc-wh">Aucun fond d’écran choisi (Paramètres → Fond d’écran et ambiance)</small></div>`;
-  const o=wload(),v=o[g.id]||'';
-  const opts=g.id==='all'?[['on','image','Photo / fond'],['off','format_color_fill','Couleur unie']]:[['','link','Comme le site'],['on','image','Photo / fond'],['off','format_color_fill','Couleur unie']];
-  const cur=g.id==='all'?(v||'on'):v;
-  return `<div class="ksc-row ksc-wrow"><span>Fond d’écran</span><div class="ksc-seg">${opts.map(([k,ic,n])=>`<button type="button" class="${cur===k?'on':''}" data-sw="${k}"><span class="ms">${ic}</span>${n}</button>`).join('')}</div></div>`;
+  const o=wload(),v=o[g.id]||'',hw=hasWall(),ph=wimg(g.id);
+  const opts=[];
+  if(g.id!=='all')opts.push(['','link','Comme le site']);
+  if(hw)opts.push(['on','wallpaper','Fond du site']);
+  opts.push(['off','format_color_fill','Couleur unie']);
+  const cur=g.id==='all'?(v||(hw?'on':'off')):v;
+  return `<div class="ksc-row ksc-wrow"><span>Fond d’écran</span><div class="ksc-seg">${opts.map(([k,ic,n])=>`<button type="button" class="${cur===k?'on':''}" data-sw="${k}"><span class="ms">${ic}</span>${n}</button>`).join('')}</div></div>
+    <div class="ksc-photo${cur==='img'?' on':''}">
+      <button type="button" class="ksc-wph${ph?' has':''}" data-swp="1" style="${ph?`background-image:url('${ph}')`:''}"><span class="ms">${ph?'check_circle':'add_photo_alternate'}</span></button>
+      <div class="ksc-pht"><b>${g.id==='all'?'Une photo pour tout le site':'Une photo pour « '+esc(g.n)+' »'}</b><small>${ph?(cur==='img'?'Affichée en fond de ces écrans':'Clique sur la photo pour la remettre'):'Ajoute une photo de ton ordinateur ou téléphone'}</small></div>
+      <div class="ksc-phb">${ph?`<button type="button" class="btn btn-g btn-sm" data-swn="1"><span class="ms">add_photo_alternate</span>Changer</button><button type="button" class="btn btn-g btn-sm" data-swd="1" title="Retirer la photo" aria-label="Retirer la photo"><span class="ms">delete</span></button>`:`<button type="button" class="btn btn-p btn-sm" data-swn="1"><span class="ms">add_photo_alternate</span>Ajouter une photo</button>`}</div>
+    </div>`;
 }
+/* v88 : grille des écrans directement dans Paramètres > Apparence */
+function inlineHTML(){
+  const o=load(),w=wload();
+  return `<div class="ksc-inline">${GROUPS.map(x=>{const c=o[x.id],ok=c&&okHex(c.c),ph=w[x.id]==='img'&&wimg(x.id);
+    return `<button type="button" class="ksc-ig" data-sgo="${x.id}" style="${ok?'--sw:'+c.c:''}"><span class="ksc-igd${ok?' on':''}${ph?' ph':''}" style="${ph?`background-image:url('${ph}')`:''}"><span class="ms">${x.ic}</span></span><span class="ksc-ign">${esc(x.n)}</span><small>${ok?(PAL.find(p=>p[1]===c.c)||['Ma couleur'])[0]:x.id==='all'?'Normale':'Comme le site'}${ph?' · photo':''}</small></button>`;}).join('')}</div>`;
+}
+window.kcColorsInline=inlineHTML;
+function refreshInline(){document.querySelectorAll('.ksc-inline').forEach(el=>{el.outerHTML=inlineHTML();});}
+document.addEventListener('click',e=>{const b=e.target.closest('.ksc-inline [data-sgo]');if(b)window.kcColorsOpen(b.dataset.sgo);});
 function redraw(bg){const b=bg.querySelector('.kc-dlg-b');if(b){const sc=b.querySelector('.ksc-groups')?.scrollLeft||0;b.innerHTML=bodyHTML();const gg=b.querySelector('.ksc-groups');if(gg)gg.scrollLeft=sc;}}
-function setCur(patch){const o=load();if(patch===null)delete o[cur];else o[cur]=Object.assign({k:1},o[cur]||{},patch);save(o);apply(true);}
+function setCur(patch){const o=load();if(patch===null)delete o[cur];else o[cur]=Object.assign({k:1},o[cur]||{},patch);save(o);apply(true);try{refreshInline();}catch(e){}}
 window.kcColorsOpen=function(g){
   if(g&&GROUPS.some(x=>x.id===g))cur=g;else{const gg=groupOf(document.body.dataset.screen);cur=gg?gg.id:'all';}
   if(typeof window.kcDlg!=='function'){if(typeof showNotif==='function')showNotif('Fenêtre indisponible','err');return;}
@@ -125,9 +166,12 @@ window.kcColorsOpen=function(g){
         const t=e.target;
         const gb=t.closest('[data-sg]');if(gb){cur=gb.dataset.sg;redraw(bg);return;}
         const sb=t.closest('[data-sc]');if(sb){const v=sb.dataset.sc;setCur(v?{c:v}:null);redraw(bg);return;}
-        const wb=t.closest('[data-sw]');if(wb){const o=wload(),v=wb.dataset.sw;if(v)o[cur]=v;else delete o[cur];wsave(o);applyWall();redraw(bg);return;}
+        const wb=t.closest('[data-sw]');if(wb){const o=wload(),v=wb.dataset.sw;if(v)o[cur]=v;else delete o[cur];wsave(o);applyWall();redraw(bg);refreshInline();return;}
+        if(t.closest('[data-swn]')||(t.closest('[data-swp]')&&!wimg(cur))){const g=cur;pickScreenPhoto(g,()=>{redraw(bg);refreshInline();});return;}
+        if(t.closest('[data-swp]')){const o=wload();o[cur]='img';wsave(o);applyWall();redraw(bg);refreshInline();return;}
+        if(t.closest('[data-swd]')){try{localStorage.removeItem(wimgKey(cur));}catch(_){}const o=wload();if(o[cur]==='img'){delete o[cur];if(cur==='all')o.all=hasWall()?'on':'off';}wsave(o);applyWall();redraw(bg);refreshInline();return;}
         const kb=t.closest('[data-sk]');if(kb&&!kb.disabled){setCur({k:+kb.dataset.sk});redraw(bg);return;}
-        if(t.closest('[data-sreset]')){(typeof kcConfirm==='function'?kcConfirm('Remettre les couleurs normales partout ?',{ok:'Remettre'}):Promise.resolve(true)).then(ok=>{if(!ok)return;save({});wsave({});apply(true);applyWall();redraw(bg);});}
+        if(t.closest('[data-sreset]')){(typeof kcConfirm==='function'?kcConfirm('Remettre les couleurs normales partout ?',{ok:'Remettre'}):Promise.resolve(true)).then(ok=>{if(!ok)return;save({});wsave({});apply(true);applyWall();redraw(bg);refreshInline();});}
       });
       bg.addEventListener('input',e=>{const i=e.target.closest('[data-scc]');if(i&&okHex(i.value)){setCur({c:i.value.toLowerCase()});const l=i.closest('.ksc-cust');if(l){l.style.setProperty('--sw',i.value);}}});
       bg.addEventListener('change',e=>{if(e.target.closest('[data-scc]'))redraw(bg);});

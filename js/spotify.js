@@ -70,6 +70,28 @@
   let _volFreezeUntil = 0;
   let _volAbort      = null;
   let _trackUrl = '', _albumUrl = '', _artistUrl = '';
+  /* v88 (27 nov. 2026) : moins de latence — morceau suivant préparé à l'avance (_nextUp),
+     et les réponses « en retard » de Spotify juste après un clic sont ignorées (_expect…) */
+  let _nextUp = null, _nextUpFor = null;
+  let _expectNotId = null, _expectTrackUntil = 0;
+  let _expectPlay = null, _expectPlayUntil = 0;
+  function spPrefetchNext(forId) {
+    if (!spToken || _nextUpFor === forId) return;
+    _nextUpFor = forId;
+    spFetch('/me/player/queue').then(d => {
+      const t = d && d.queue && d.queue[0];
+      if (_nextUpFor !== forId) return;
+      _nextUp = t ? { id: t.id, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', '),
+                      cover: (t.album && t.album.images && (t.album.images[1] || t.album.images[0]) || {}).url || '' } : null;
+    }).catch(() => {});
+  }
+  function spShowTrackNow(t) {
+    const tEl = document.getElementById('sp-track'), aEl = document.getElementById('sp-artist');
+    const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
+    if (tEl) tEl.textContent = t.name; if (aEl) aEl.textContent = t.artist;
+    if (img && t.cover) { img.src = t.cover; img.style.cssText = 'display:block!important;width:34px;height:34px;object-fit:cover;border-radius:7px;opacity:1;transition:opacity .2s;'; if (ph) ph.style.display = 'none'; }
+    try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
+  }
 
   /* ═══════════════════════════════════════════════════════════════
      CRYPTO — PKCE helpers
@@ -225,6 +247,10 @@
 
     const track = data.item;
     const newId = track.id;
+    /* v88 : réponse encore « d'avant le clic » → on garde l'affichage immédiat */
+    if (Date.now() < _expectTrackUntil && newId === _expectNotId) return;
+    if (Date.now() < _expectPlayUntil && _expectPlay !== null && !!data.is_playing !== _expectPlay) return;
+    _expectTrackUntil = 0; _expectPlayUntil = 0;
     _trackUrl = track.uri  || '';
     _albumUrl = track.album?.uri || '';
     _artistUrl = track.artists?.[0]?.uri || '';
@@ -283,6 +309,8 @@
       _currentTrackId = newId;
       if (_spPanelOpen) spLoadQueue();
     }
+    spPrefetchNext(newId);
+    try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -504,8 +532,9 @@
       _pollSuspendUntil = 0;
       pollNowPlaying();
     }, suspendMs + 50);
-    setTimeout(() => pollNowPlaying(), suspendMs + 400);
-    setTimeout(() => pollNowPlaying(), suspendMs + 900);
+    setTimeout(() => pollNowPlaying(), suspendMs + 350);
+    setTimeout(() => pollNowPlaying(), suspendMs + 800);
+    setTimeout(() => pollNowPlaying(), suspendMs + 1500);
   }
 
   /* ── PLAY / PAUSE ── */
@@ -519,69 +548,77 @@
     if (_isPlaying) spStartProgressTimer();
     else            clearInterval(_spProgressTimer);
 
-    // 3. Suspend polling for 1.5s (play/pause is fast on Spotify's side)
-    spSuspendPoll(1500);
+    // 3. v88 : courte pause du suivi ; les réponses contraires sont ignorées 3 s (_expectPlay)
+    _expectPlay = _isPlaying; _expectPlayUntil = Date.now() + 3000;
+    try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
+    spSuspendPoll(250);
 
     // 4. Fire API in background — no await
     spFetch(_isPlaying ? '/me/player/play' : '/me/player/pause', 'PUT')
       .then(res => {
         if (res === null) {
           // API error → rollback
-          _isPlaying = wasPlaying;
+          _isPlaying = wasPlaying; _expectPlayUntil = 0;
           spSetPlayIcon(_isPlaying);
+          try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
           if (_isPlaying) spStartProgressTimer();
           else            clearInterval(_spProgressTimer);
         }
       });
 
-    spScheduleResync(1500);
+    spScheduleResync(250);
   };
 
   /* ── NEXT ── */
   window.spotifyNext = function () {
-    // 1. Instant UI
+    // 1. Instant UI (v88 : le morceau suivant est déjà connu → affiché tout de suite)
     _isPlaying = true;
     spSetPlayIcon(true);
-    spSetTrackLoading();
+    _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 4000;
+    if (_nextUp && _nextUpFor === _currentTrackId) spShowTrackNow(_nextUp); else spSetTrackLoading();
+    _nextUpFor = null;
     spResetProgressUI();
     clearInterval(_spProgressTimer);
+    spStartProgressTimer();
 
-    // 2. Suspend polling for 2.5s (track change takes longer server-side)
-    spSuspendPoll(2500);
+    // 2. Courte pause du suivi (les réponses « d'avant » sont ignorées)
+    spSuspendPoll(400);
 
     // 3. Background API
     spFetch('/me/player/next', 'POST').then(res => {
       if (res === null) {
         // On error, force immediate resync
-        _pollSuspendUntil = 0;
+        _pollSuspendUntil = 0; _expectTrackUntil = 0;
         pollNowPlaying();
       }
     });
 
-    spScheduleResync(2500);
+    spScheduleResync(400);
   };
 
   /* ── PREV ── */
   window.spotifyPrev = function () {
-    // 1. Instant UI
+    // 1. Instant UI (v88 : après 3 s de lecture, Spotify recommence le même morceau)
+    const restart = _progressMs > 3500;
     _isPlaying = true;
     spSetPlayIcon(true);
-    spSetTrackLoading();
+    if (!restart) { spSetTrackLoading(); _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 4000; _nextUpFor = null; }
     spResetProgressUI();
     clearInterval(_spProgressTimer);
+    spStartProgressTimer();
 
-    // 2. Suspend polling for 2.5s
-    spSuspendPoll(2500);
+    // 2. Courte pause du suivi
+    spSuspendPoll(400);
 
     // 3. Background API
     spFetch('/me/player/previous', 'POST').then(res => {
       if (res === null) {
-        _pollSuspendUntil = 0;
+        _pollSuspendUntil = 0; _expectTrackUntil = 0;
         pollNowPlaying();
       }
     });
 
-    spScheduleResync(2500);
+    spScheduleResync(400);
   };
 
   /* ═══════════════════════════════════════════════════════════════

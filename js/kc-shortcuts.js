@@ -171,6 +171,7 @@ const ACT=[
   {id:'boy',grp:'Pendant un quiz',n:'Boycotter la question',def:'',quiz:1},
   {id:'zin',grp:'Pendant un quiz',n:'Agrandir le texte',def:'+',quiz:1},
   {id:'zout',grp:'Pendant un quiz',n:'Réduire le texte',def:'-',quiz:1},
+  {id:'crs',grp:'Pendant un quiz',n:'Afficher / cacher le cours à droite',def:'c',quiz:1},
   {id:'search',grp:'Partout',n:'Rechercher',def:'/'},
   {id:'g_home',grp:'Partout',n:'Aller à l’accueil',def:''},
   {id:'g_flash',grp:'Partout',n:'Lancer un Flash rapide',def:''},
@@ -218,6 +219,7 @@ const RUN={
   ans0:()=>ans(0),ans1:()=>ans(1),ans2:()=>ans(2),ans3:()=>ans(3),ans4:()=>ans(4),
   next:()=>{const b=$('kq-next');if(b&&!b.disabled){fn('nextQ');return;}const nr=$('qnrow'),nb=$('qnbtn');if(nr&&nr.style.display!=='none'&&nb)nb.click();},
   prev:()=>fn('prevQ'),fav:()=>fn('khQuizFav'),boy:()=>fn('doBoycott'),
+  crs:()=>{const b=$('kq-study-btn');if(!b)return;const was=document.body.classList.contains('kst-on');b.click();spToast(was?'right_panel_close':'menu_book',was?'Cours caché':'Cours affiché');},
   zin:()=>fn('changeQuizZoom',0.1),zout:()=>fn('changeQuizZoom',-0.1),
   search:()=>{const ov=$('search-overlay');if(ov&&ov.classList.contains('open'))return;fn('openSearch');},
   g_home:()=>fn('switchTab','home'),g_flash:()=>fn('startFlash'),g_modes:()=>fn('showScreen','modes-hub'),g_fc:()=>fn('openAllFlashcards'),
@@ -323,7 +325,7 @@ function railKeys(){
     +row('Suivante',`<span class="kq-kbd">Entrée</span> ${K('next')}`)
     +row('Précédente',K('prev'))
     +row('Taille du texte',(K('zout')+' '+K('zin')).trim())
-    +row('Favori',K('fav'))+row('Boycotter',K('boy'));
+    +row('Cours à droite',K('crs'))+row('Favori',K('fav'))+row('Boycotter',K('boy'));
 }
 window.kcKeysDraw=drawKeys;
 

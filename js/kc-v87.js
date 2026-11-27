@@ -55,8 +55,9 @@ function spPill(){
   p.title=st.has?`${st.track} · ${st.artist}`:'Spotify';
   p.querySelector('.kq-sp-pl .ms').textContent=st.playing?'pause':'play_arrow';
 }
-setInterval(()=>{if(inQuiz()&&!document.hidden)spPill();},1000);
-new MutationObserver(()=>{if(inQuiz())setTimeout(spPill,60);}).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
+/* v88 : remplacé par le vrai lecteur de l'accueil déplacé dans l'en-tête du QCM (kc-v88.js §2) — plus de copie
+   redessinée chaque seconde (la pochette « bougeait » à chaque tic du minuteur) */
+void spPill;
 
 /* ═════════ 2. Modifier les QCM d'un cours en texte ═════════ */
 const L='ABCDEFGH';

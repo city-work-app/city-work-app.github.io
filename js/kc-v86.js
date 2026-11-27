@@ -31,7 +31,11 @@ document.addEventListener('pointermove',e=>{
   const svg=e.target.closest&&e.target.closest('svg.ks2-svg');
   if(svg){curve(svg,e);return;}
   const el=e.target.closest&&e.target.closest(TIP_SEL);
-  if(el&&el.classList.contains('kh-act-col'))return;   /* v87 : barres de l'accueil → au clic */
+  if(el&&el.classList.contains('kh-act-col')){   /* v88 : barres de l'accueil → au survol (et toujours au clic) */
+    if(PIN===el)return;if(PIN)PIN.classList.remove('sel');PIN=el;el.classList.add('sel');
+    const bar=el.querySelector('.kh-act-bar'),hb=bar&&bar.offsetHeight>2,r=(hb?bar:el).getBoundingClientRect();
+    showTip(el.dataset.ktip||el.getAttribute('title')||'',r.left+r.width/2,hb?r.top:r.bottom-24);return;}
+  if(PIN&&PIN.classList.contains('kh-act-col')&&!(el&&el.dataset.ktip)){PIN.classList.remove('sel');PIN=null;tipEl&&tipEl.classList.remove('on');return;}
   if(el&&el.dataset.ktip)showTip(el.dataset.ktip,e.clientX,e.clientY);else if(!PIN)hideTip();
 },{passive:true});
 /* v87 (26 nov. 2026) : graphique « Activité » de l'accueil → on CLIQUE sur une barre pour voir le nombre de questions du jour */
@@ -41,7 +45,7 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('.kh-act-col.sel').forEach(c=>{if(c!==col)c.classList.remove('sel');});
   if(!col){if(PIN){PIN=null;hideTip();}return;}
   if(col.hasAttribute('title')){col.dataset.ktip=col.getAttribute('title');col.removeAttribute('title');}
-  if(PIN===col){PIN=null;col.classList.remove('sel');hideTip();return;}
+  if(PIN===col){if(matchMedia('(hover:hover)').matches)return;PIN=null;col.classList.remove('sel');hideTip();return;}
   PIN=col;col.classList.add('sel');
   const bar=col.querySelector('.kh-act-bar'),r=(bar&&bar.offsetHeight>2?bar:col).getBoundingClientRect();
   setTimeout(()=>showTip(col.dataset.ktip||'',r.left+r.width/2,bar&&bar.offsetHeight>2?r.top:col.getBoundingClientRect().bottom-24),0);
