@@ -1268,6 +1268,7 @@ function drawOverlays(){
       const zs=(byP[+el.dataset.p]||[]).sort((a,b)=>a.y0-b.y0);
       zs.forEach((z,i)=>{const n=zs[i+1];if(n&&z.y1>n.y0-.004)z.y1=Math.max(z.y0+.02,n.y0-.004);});
       el.querySelector('.ca-ov').innerHTML=zs.map(z=>`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse'):'Pas trouvée dans ce cours'}"><span class="ms">${z.l?(z.fix?'auto_fix_high':'menu_book'):'remove'}</span>${esc(z.tag)}</span>`:''}</div>`).join('');
+      if(window.kcFitQz)window.kcFitQz(el);   /* v92 : le cadre ne coupe plus la ligne « Cours : p. … » */
     });
   }
 }
@@ -1457,6 +1458,7 @@ function vClick(e){
       <button data-a="filterRm"><span class="ms">history</span>Questions que j’ai corrigées <b>${nCh}</b></button>
       <button data-a="resetAll"${nCh?'':' disabled'}><span class="ms">restart_alt</span>Tout remettre par défaut</button>
       <hr>
+      <button data-a="k91top"><span class="ms">tune</span>Personnaliser la barre du haut</button>
       <button data-a="orig"><span class="ms">${P.showOrig?'check_box':'check_box_outline_blank'}</span>Afficher les surlignages d’origine du PDF</button>
       <button data-a="rerun"><span class="ms">refresh</span>Relancer la recherche automatique</button>
       <button data-a="rename"><span class="ms">edit</span>Renommer</button>

@@ -199,6 +199,7 @@ D.addEventListener('ca-secs',()=>setTimeout(caBuildA,50));
 function caGo(n,doc,btn){
   doc=doc||'course';
   const scr=$('ca-scroll-'+doc),pg=scr&&scr.querySelector(`.ca-page[data-p="${n}"]`);if(!pg)return;
+  if(window.kcNavPush)window.kcNavPush(doc);   /* v92 : « revenir à l'endroit d'avant » */
   const api=window._caApi;if(api&&api.prime)api.prime(doc,n);
   const head=scr.querySelector('.ca-dh'),hh=head&&getComputedStyle(head).display!=='none'?head.offsetHeight:0;
   const top=pg.getBoundingClientRect().top-scr.getBoundingClientRect().top+scr.scrollTop-hh-8;
