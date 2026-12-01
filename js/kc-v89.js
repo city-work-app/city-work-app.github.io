@@ -130,10 +130,12 @@ function timerPill(){
   const s=getSess();
   if(!s||!s.qs||!s.qs.length){if(tb.style.display!=='none'&&scr()!=='quiz')tb.style.display='none';return;}
   if(scr()==='quiz'||tb.style.display==='none')return;
-  const t=(tb.textContent.match(/\d+:\d{2}/)||[''])[0];
-  if(tb.dataset.k89===t&&tb.querySelector('.k89-tp'))return;
-  tb.dataset.k89=t;
-  tb.innerHTML=`<button type="button" class="k89-tp" title="Ton QCM est en pause (le chrono est arrêté). Clique pour le reprendre."><span class="ms">pause_circle</span><span>QCM en pause</span><b>${esc(t)}</b></button>`;
+  const mine=tb.querySelector('.k89-tp b');
+  const t=mine?mine.textContent:(tb.textContent.match(/\d+:\d{2}/)||[''])[0];
+  if(tb.dataset.k89===t+'|'+s.cur&&tb.querySelector('.k89-tp'))return;
+  tb.dataset.k89=t+'|'+s.cur;
+  const q=s.qs[s.cur]||s.qs[0],c=q?getCs().find(x=>x.id===q.courseId):null,lbl=c?c.name:(s.mode||'QCM');
+  tb.innerHTML=`<button type="button" class="k89-tp" title="« ${esc(lbl)} » est en pause à la question ${(s.cur||0)+1} sur ${s.qs.length} (le chrono est arrêté). Clique pour le reprendre."><span class="ms">pause_circle</span><span>QCM en pause</span><em>${(s.cur||0)+1}/${s.qs.length}</em><b>${esc(t)}</b></button>`;
 }
 D.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.k89-tp')){const s=getSess();if(s&&s.qs&&typeof showScreen==='function')showScreen('quiz');}});
 new MutationObserver(()=>{setTimeout(timerPill,0);}).observe(D.body,{attributes:true,attributeFilter:['data-screen']});
@@ -211,8 +213,25 @@ async function viewPdf(cid){
 window.kcViewCoursePdf=viewPdf;
 /* tuile « PDF du cours » : voir le PDF s'il y en a un (avant : rouvrait toujours « Choisir un fichier ») */
 window.kcStudyTile=async function(){let cid=null;try{cid=curC;}catch(e){}if(!cid)return;if(await hasPdf(cid))viewPdf(cid);else if(typeof window.kcStudyChoosePdf==='function')window.kcStudyChoosePdf(cid);};
+/* page d'un thème : « Ordre aléatoire », « Avec le cours à côté » et « Modifier les QCM » rangés sous la flèche du bouton principal */
+function goMore(){
+  const act=D.querySelector('#screen-course .kf-actions'),go=act&&act.querySelector('.kc-main-go');if(!go)return;
+  const opts=[['course-shuffle-btn','shuffle','Ordre aléatoire','Les questions dans le désordre'],['kc-course-study','menu_book','Avec le cours à côté','Le PDF du cours s’affiche à droite'],['kc-course-qe','edit_note','Modifier les QCM','Tout le thème en texte, à corriger']];
+  opts.forEach(([id])=>{const b=$(id);if(b)b.classList.add('k89-off');});
+  let grp=go.closest('.k89-split');
+  if(!grp){grp=D.createElement('span');grp.className='k89-split';go.before(grp);grp.appendChild(go);
+    const m=D.createElement('button');m.type='button';m.className='btn k89-more';m.title='Autres façons de réviser';m.setAttribute('aria-label','Autres façons de réviser');m.innerHTML='<span class="ms">expand_more</span>';grp.appendChild(m);
+    m.addEventListener('click',e=>{e.stopPropagation();
+      let pop=$('k89-go-pop');if(pop){pop.remove();return;}
+      pop=D.createElement('div');pop.id='k89-go-pop';pop.className='k89-gopop';
+      pop.innerHTML=opts.filter(([id])=>$(id)).map(([id,ic,t,sub])=>`<button type="button" data-go="${id}"><span class="ms">${ic}</span><span><b>${t}</b><small>${sub}</small></span></button>`).join('');
+      D.body.appendChild(pop);const r=grp.getBoundingClientRect();pop.style.top=Math.round(r.bottom+6)+'px';pop.style.left=Math.round(Math.min(r.left,innerWidth-290))+'px';
+      pop.addEventListener('click',ev=>{const b=ev.target.closest('[data-go]');if(!b)return;pop.remove();const t=$(b.dataset.go);if(t)t.click();});
+      setTimeout(()=>D.addEventListener('pointerdown',function o(ev){if(!pop.contains(ev.target)&&!m.contains(ev.target)){pop.remove();D.removeEventListener('pointerdown',o,true);}},true),0);});}
+  const m=grp.querySelector('.k89-more');m.classList.toggle('btn-p',go.classList.contains('btn-p'));m.classList.toggle('btn-g',!go.classList.contains('btn-p'));
+}
 function courseExtras(){
-  courseResumeX();
+  courseResumeX();goMore();setTimeout(goMore,400);
   const t=$('kc-tile-pdf');if(t&&t.getAttribute('onclick')!=='kcStudyTile()')t.setAttribute('onclick','kcStudyTile()');
   let cid=null;try{cid=curC;}catch(e){}
   const hdr=D.querySelector('#screen-course .kf-meta');if(!hdr||!cid)return;
@@ -255,6 +274,25 @@ wrapFn('renderHome',fitSoon);
 addEventListener('resize',fitSoon);
 new MutationObserver(fitSoon).observe(D.body,{attributes:true,attributeFilter:['data-screen','class']});
 window.kcHomeFit=function(on){SS(FITK,on?'1':'0');homeFit();};
+
+/* pas de prénom : « Bonsoir · Ajoute ton prénom » au lieu de « Bonsoir Étudiant » */
+function helloName(){
+  const n=$('kh-name');if(!n)return;
+  let real='';try{real=(localStorage.getItem('kp_firstname')||'').trim();const acc=typeof socialProfile==='function'?socialProfile():null;if(!real&&acc&&acc.display_name)real=String(acc.display_name).trim();}catch(e){}
+  if(real){n.classList.remove('k89-noname');return;}
+  if(n.querySelector('.k89-addname'))return;
+  n.classList.add('k89-noname');n.innerHTML='<button type="button" class="k89-addname" title="Ton prénom s’affichera ici et dans ton profil"><span class="ms">edit</span>Ajoute ton prénom</button>';
+}
+D.addEventListener('click',async e=>{
+  if(!(e.target.closest&&e.target.closest('.k89-addname')))return;
+  const v=typeof window.kcPrompt==='function'?await window.kcPrompt('Comment tu t’appelles ?','',{ok:'Enregistrer'}):null;
+  const t=String(v||'').trim().slice(0,28);if(!t)return;
+  SS('kp_firstname',t);try{if(typeof renderHome==='function')renderHome();}catch(_){}
+  const n=$('kh-name');if(n){n.classList.remove('k89-noname');n.textContent=t;}notify('Enchanté, '+t+' !','ok');
+});
+wrapFn('renderHome',()=>setTimeout(helloName,30));
+(function watchName(){const n=$('kh-name');if(!n){setTimeout(watchName,500);return;}
+  new MutationObserver(()=>{if(!n.querySelector('.k89-addname'))helloName();}).observe(n,{childList:true,characterData:true,subtree:true});helloName();})();
 
 /* ═════════ 7. Réglages du lecteur de musique ═════════ */
 const SPK='kp_spui';

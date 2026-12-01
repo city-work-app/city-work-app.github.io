@@ -141,7 +141,7 @@ function renderProgress(st){
     s3.innerHTML=`<span class="kh-stat-label t-sky"><span class="ms f kh-ic">group</span>Classement</span><span class="kh-stat-value"><span class="kh-num">${rank.r}</span>${rank.r===1?'re':'e'} <small>/ ${rank.n}</small></span>`;
   }else{
     let att=0,err=0;try{Object.values(g('diffData')||{}).forEach(d=>{att+=d.attempts||0;err+=d.errors||0;});}catch(e){}
-    s3.innerHTML=`<span class="kh-stat-label t-green"><span class="ms f kh-ic">check_circle</span>Réussite</span><span class="kh-stat-value"><span class="kh-num">${att?Math.round((1-err/att)*100):'–'}</span>${att?' %':''}</span>`;
+    s3.innerHTML=`<span class="kh-stat-label t-green" title="Toutes tes réponses depuis le début, toutes matières confondues"><span class="ms f kh-ic">check_circle</span>Réussite totale</span><span class="kh-stat-value"><span class="kh-num">${att?Math.round((1-err/att)*100):'–'}</span>${att?' %':''}</span>`;
   }
 
   const wk=typeof getDailyWeek==='function'?getDailyWeek(0):[0,0,0,0,0,0,0];

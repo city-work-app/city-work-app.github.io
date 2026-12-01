@@ -207,7 +207,7 @@ function mstats(){
   box.style.setProperty('--lv',L[2]);
   box.innerHTML=`<button type="button" class="kms-h" data-ms="tog" title="Voir les statistiques de la matière">
       <span class="kms-mring">${ringSVG(S.mast,L[2],44,5)}<b>${S.mast}<small>%</small></b></span>
-      <span class="kms-ht"><b>Statistiques</b><small><strong style="color:${L[2]}">${L[1]}</strong> · ${S.rate!=null?S.rate+' % de réussite':'pas encore de réponse'}${S.due?' · '+nf(S.due)+' à revoir':''}</small></span>
+      <span class="kms-ht"><b>Statistiques</b><small><strong style="color:${L[2]}">${L[1]}</strong> · ${S.rate!=null?S.rate+' % de réussite dans cette matière':'pas encore de réponse'}</small></span>
       <span class="ms kms-chev">chevron_right</span></button>`;
   const hardN=S.cnt.hard||0,newN=S.cnt.new||0;
   const dlgHTML=`<div class="kms kms-in" style="--lv:${L[2]}">    <div class="kms-b">
@@ -224,7 +224,7 @@ function mstats(){
           ${kpi('visibility',`${nf(S.seen)}<small>/${nf(S.n)}</small>`,'questions vues',S.n?Math.round(S.seen/S.n*100)+' %':'')}
           ${kpi('check_circle',S.rate!=null?S.rate+' %':'—','de réussite',S.rate!=null?(S.rate>=75?'très bien':S.rate>=55?'correct':'à renforcer'):'')}
           ${kpi('schedule',fmtTime(S.time),'de révision','dernière : '+agoTxt(S.last))}
-          ${kpi('event_repeat',nf(S.due),'à revoir aujourd’hui',S.cnt.hard?S.cnt.hard+' difficile'+(S.cnt.hard>1?'s':''):'')}
+          ${kpi('event_repeat',nf(Math.min(S.due,DUE_MAX)),'à revoir aujourd’hui',S.due>DUE_MAX?'les plus urgentes · '+nf(S.due-DUE_MAX)+' pour les jours suivants':S.cnt.hard?S.cnt.hard+' difficile'+(S.cnt.hard>1?'s':''):'')}
         </div>
       </div>
       <div class="kms-dist">
@@ -243,13 +243,14 @@ function mstats(){
       <div class="kms-acts">
         ${hardN?`<button type="button" class="btn btn-p" data-ms="hard"><span class="ms">local_fire_department</span>Réviser les difficiles <em>${nf(hardN)}</em></button>`:''}
         ${newN?`<button type="button" class="btn btn-g" data-ms="new"><span class="ms">fiber_new</span>Découvrir les nouvelles <em>${nf(newN)}</em></button>`:''}
-        ${S.due?`<button type="button" class="btn btn-g" data-ms="due"><span class="ms">event_repeat</span>À revoir aujourd’hui <em>${nf(S.due)}</em></button>`:''}
+        ${S.due?`<button type="button" class="btn btn-g" data-ms="due"><span class="ms">event_repeat</span>À revoir aujourd’hui <em>${nf(Math.min(S.due,DUE_MAX))}</em></button>`:''}
       </div>
     </div></div>`;
   MS_LAST={html:dlgHTML,f,title:f.name};
   const d=$('kms-dlg');if(d){const b2=d.querySelector('.kc-dlg-b');if(b2)b2.innerHTML=dlgHTML;}
 }
 let MS_LAST=null;
+const DUE_MAX=20;   /* v89 : comme « Ta révision du jour » — 20 questions au plus par jour, les plus en retard d'abord */
 function msOpen(){
   mstats();if(!MS_LAST||typeof window.kcDlg!=='function')return;
   const D=window.kcDlg({icon:'monitoring',title:'Statistiques · '+MS_LAST.title,sub:'Ta maîtrise, ta réussite et ce qu’il reste à revoir',body:MS_LAST.html,foot:false});
@@ -264,7 +265,8 @@ function msLaunch(kind){
   const gd=q=>typeof getDiff==='function'?getDiff(q.id):'new';
   if(kind==='hard')qs=qs.filter(q=>gd(q)==='hard');
   else if(kind==='new')qs=qs.filter(q=>gd(q)==='new');
-  else qs=qs.filter(q=>{const d=(G('diffData',{})||{})[q.id];return d&&d.nextReview&&new Date(d.nextReview).setHours(0,0,0,0)<=today;});
+  else{const dd=G('diffData',{})||{},nr=q=>new Date(dd[q.id].nextReview).setHours(0,0,0,0);
+    qs=qs.filter(q=>dd[q.id]&&dd[q.id].nextReview&&nr(q)<=today).sort((a,b)=>nr(a)-nr(b)).slice(0,DUE_MAX);}
   if(!qs.length){notify('Aucune question ici','err');return;}
   const dl=$('kms-dlg');if(dl)dl.remove();
   if(typeof shuffle==='function')qs=shuffle(qs.slice());

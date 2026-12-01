@@ -177,7 +177,7 @@ function render(){
   <section class="ks2-kpis">
     <div class="ks2-kpi ks2-fire"><div class="ks2-kpi-h"><span class="ms">local_fire_department</span>Série</div><div class="ks2-kpi-v">${S.cur}<small> jour${S.cur>1?'s':''}</small></div><div class="ks2-kpi-f">Record : ${S.best} jour${S.best>1?'s':''}${S.cur&&S.cur>=S.best?' · c’est ton record !':''}</div></div>
     <div class="ks2-kpi"><div class="ks2-kpi-h"><span class="ms">quiz</span>Questions</div><div class="ks2-kpi-v">${nf(P.qn)}</div><div class="ks2-kpi-f">${delta(P.qn,Q.qn)} <span>vs ${per} d’avant</span></div></div>
-    <div class="ks2-kpi"><div class="ks2-kpi-h"><span class="ms">check_circle</span>Réussite</div><div class="ks2-kpi-v">${P.rate==null?'—':Math.round(P.rate)+'<small> %</small>'}</div><div class="ks2-kpi-f">${P.rate==null?'<span>aucun QCM sur la période</span>':delta(P.rate,Q.rate||0,'pt')+' <span>vs avant</span>'}</div></div>
+    <div class="ks2-kpi" title="Réussite sur la période choisie (${per}) — l’accueil montre la réussite depuis le début"><div class="ks2-kpi-h"><span class="ms">check_circle</span>Réussite · ${per}</div><div class="ks2-kpi-v">${P.rate==null?'—':Math.round(P.rate)+'<small> %</small>'}</div><div class="ks2-kpi-f">${P.rate==null?'<span>aucun QCM sur la période</span>':delta(P.rate,Q.rate||0,'pt')+' <span>vs avant</span>'}</div></div>
     <div class="ks2-kpi"><div class="ks2-kpi-h"><span class="ms">schedule</span>Temps de révision</div><div class="ks2-kpi-v">${fmtDur(P.secs)}</div><div class="ks2-kpi-f">${P.sess} session${P.sess>1?'s':''} · ${P.goalDays} objectif${P.goalDays>1?'s':''} atteint${P.goalDays>1?'s':''}</div></div>
   </section>
 
