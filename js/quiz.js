@@ -15,7 +15,7 @@ function showResults(duration){
   const total=session.qs.length;
   const pct=Math.round((session.correct/total)*100);
   stats.sessions++;stats.totalAnswered+=total;stats.totalCorrect+=session.correct;
-  addWeeklyQ(total);
+  /* v89 : addWeeklyQ retiré (déjà compté à chaque réponse) */
   saveAll();
 
   // ── ANNALES : calcul note /20 ──

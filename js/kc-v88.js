@@ -202,13 +202,15 @@ function mstats(){
   if(cfg.sort==='weak')crs.sort((a,b)=>a.mast-b.mast||cmp(a.c.name,b.c.name));else crs.sort((a,b)=>cmp(a.c.name,b.c.name));
   const pc=k=>S.n?Math.round(S.cnt[k]/S.n*100):0;
   const kpi=(ic,v,l,sub)=>`<div class="kms-k"><span class="ms">${ic}</span><b>${v}</b><small>${l}</small>${sub?`<em>${sub}</em>`:''}</div>`;
-  box.classList.toggle('closed',!cfg.open);
+  /* v89 : petite case (comme un cours / un dossier) ; tout le détail s'ouvre dans une fenêtre */
+  box.className='kms kms-mini';
   box.style.setProperty('--lv',L[2]);
-  box.innerHTML=`<button type="button" class="kms-h" data-ms="tog" aria-expanded="${cfg.open}">
-      <span class="kms-hic"><span class="ms">monitoring</span></span>
-      <span class="kms-ht"><b>Statistiques de la matière</b><small>Niveau <strong style="color:${L[2]}">${L[1]}</strong> · ${S.mast} % maîtrisé · ${S.rate!=null?S.rate+' % de réussite':'pas encore de réponse'}</small></span>
-      <span class="ms kms-chev">expand_more</span></button>
-    <div class="kms-b">
+  box.innerHTML=`<button type="button" class="kms-h" data-ms="tog" title="Voir les statistiques de la matière">
+      <span class="kms-mring">${ringSVG(S.mast,L[2],44,5)}<b>${S.mast}<small>%</small></b></span>
+      <span class="kms-ht"><b>Statistiques</b><small><strong style="color:${L[2]}">${L[1]}</strong> · ${S.rate!=null?S.rate+' % de réussite':'pas encore de réponse'}${S.due?' · '+nf(S.due)+' à revoir':''}</small></span>
+      <span class="ms kms-chev">chevron_right</span></button>`;
+  const hardN=S.cnt.hard||0,newN=S.cnt.new||0;
+  const dlgHTML=`<div class="kms kms-in" style="--lv:${L[2]}">    <div class="kms-b">
       <div class="kms-top">
         <div class="kms-ring">${ringSVG(S.mast,L[2],132,12)}<div><b>${S.mast}<small>%</small></b><span>maîtrisé</span></div></div>
         <div class="kms-lv">
@@ -238,12 +240,44 @@ function mstats(){
         <span class="kms-cl" style="--c:${l2[2]}">${x.seen?esc(l2[1]):'Nouveau'}</span>
         <button type="button" class="kms-go" data-ms="open" data-id="${x.c.id}" title="Ouvrir ce cours" aria-label="Ouvrir ${esc(x.c.name)}"><span class="ms">chevron_right</span></button>
       </div>`;}).join('')}</div>
-    </div>`;
+      <div class="kms-acts">
+        ${hardN?`<button type="button" class="btn btn-p" data-ms="hard"><span class="ms">local_fire_department</span>Réviser les difficiles <em>${nf(hardN)}</em></button>`:''}
+        ${newN?`<button type="button" class="btn btn-g" data-ms="new"><span class="ms">fiber_new</span>Découvrir les nouvelles <em>${nf(newN)}</em></button>`:''}
+        ${S.due?`<button type="button" class="btn btn-g" data-ms="due"><span class="ms">event_repeat</span>À revoir aujourd’hui <em>${nf(S.due)}</em></button>`:''}
+      </div>
+    </div></div>`;
+  MS_LAST={html:dlgHTML,f,title:f.name};
+  const d=$('kms-dlg');if(d){const b2=d.querySelector('.kc-dlg-b');if(b2)b2.innerHTML=dlgHTML;}
+}
+let MS_LAST=null;
+function msOpen(){
+  mstats();if(!MS_LAST||typeof window.kcDlg!=='function')return;
+  const D=window.kcDlg({icon:'monitoring',title:'Statistiques · '+MS_LAST.title,sub:'Ta maîtrise, ta réussite et ce qu’il reste à revoir',body:MS_LAST.html,foot:false});
+  D.el.id='kms-dlg';D.el.classList.add('kms-dlgbg');
+}
+function msLaunch(kind){
+  const fid=G('curF',null);if(!fid)return;
+  const boy=id=>typeof isBoycotted==='function'&&isBoycotted(id);
+  const cids=new Set((G('courses',[])||[]).filter(c=>c.folderId===fid).map(c=>c.id));
+  const today=new Date().setHours(0,0,0,0);
+  let qs=(G('questions',[])||[]).filter(q=>cids.has(q.courseId)&&!boy(q.id));
+  const gd=q=>typeof getDiff==='function'?getDiff(q.id):'new';
+  if(kind==='hard')qs=qs.filter(q=>gd(q)==='hard');
+  else if(kind==='new')qs=qs.filter(q=>gd(q)==='new');
+  else qs=qs.filter(q=>{const d=(G('diffData',{})||{})[q.id];return d&&d.nextReview&&new Date(d.nextReview).setHours(0,0,0,0)<=today;});
+  if(!qs.length){notify('Aucune question ici','err');return;}
+  const dl=$('kms-dlg');if(dl)dl.remove();
+  if(typeof shuffle==='function')qs=shuffle(qs.slice());
+  qs=qs.slice(0,40);
+  try{rBack='matiere';}catch(e){}
+  const lbl={hard:'Difficiles',new:'Nouvelles',due:'À revoir'}[kind];
+  if(typeof launchS==='function')launchS(qs,lbl+' · '+((G('folders',[])||[]).find(x=>x.id===fid)||{}).name,false,false,kind==='hard',false,false);
 }
 document.addEventListener('click',e=>{
-  const b=e.target.closest('#kc-mstats [data-ms]');if(!b)return;const a=b.dataset.ms,cfg=Object.assign({open:true,sort:'az'},J(MSK,{}));
-  if(a==='tog')cfg.open=!cfg.open;else if(a==='az'||a==='weak')cfg.sort=a;
-  else if(a==='open'){if(typeof openCourse==='function')openCourse(b.dataset.id);return;}
+  const b=e.target.closest('#kc-mstats [data-ms],#kms-dlg [data-ms]');if(!b)return;const a=b.dataset.ms,cfg=Object.assign({open:true,sort:'az'},J(MSK,{}));
+  if(a==='tog'){msOpen();return;}else if(a==='az'||a==='weak')cfg.sort=a;
+  else if(a==='hard'||a==='new'||a==='due'){msLaunch(a);return;}
+  else if(a==='open'){const dl=$('kms-dlg');if(dl)dl.remove();if(typeof openCourse==='function')openCourse(b.dataset.id);return;}
   SS(MSK,JSON.stringify(cfg));mstats();
 });
 wrapFn('renderMatiere',()=>setTimeout(mstats,0));

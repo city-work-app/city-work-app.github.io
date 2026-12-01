@@ -123,14 +123,15 @@ let dailyCounts=ls(KDaily,{});
   // Recalcule depuis zéro (session par session, cumule par date)
   const rebuilt={};
   sessionHistory.forEach(s=>{if(s.date&&s.total)rebuilt[s.date]=(rebuilt[s.date]||0)+s.total;});
+  /* v89 : on ne fait que combler les jours manquants (avant : une série reprise le lendemain gonflait ce jour-là) */
   Object.entries(rebuilt).forEach(([d,v])=>{
-    if(!dailyCounts[d]||dailyCounts[d]<v){dailyCounts[d]=v;changed=true;}
+    if(!dailyCounts[d]){dailyCounts[d]=v;changed=true;}
   });
   if(changed)localStorage.setItem(KDaily,JSON.stringify(dailyCounts));
 })();
 
 function addDailyQ(n){
-  const today=new Date().toISOString().split('T')[0];
+  const today=_dayKey(new Date());   /* v89 : date locale (avant UTC → une série finie entre minuit et 1 h comptait pour la veille) */
   dailyCounts[today]=(dailyCounts[today]||0)+n;
   localStorage.setItem(KDaily,JSON.stringify(dailyCounts));
 }
@@ -146,7 +147,7 @@ function getDailyWeek(weekOffset){
   for(let i=0;i<7;i++){
     const d=new Date(monday);
     d.setDate(monday.getDate()+i);
-    const key=d.toISOString().split('T')[0];
+    const key=_dayKey(d);
     result.push(dailyCounts[key]||0);
   }
   return result;
@@ -403,6 +404,16 @@ function addTodayQ(n,secs){
   addDailyQ(n);
   saveAll();
 }
+/* v89 : chaque question compte le jour où on y répond (plus à la fin de la série) */
+function kcCountAnswer(a){
+  if(!a||a._cnt)return;a._cnt=1;
+  const today=new Date().toDateString();
+  if(stats.todayDate!==today){stats.todayDate=today;stats.todayQ=0;stats.todaySecs=0;}
+  stats.todayQ=(stats.todayQ||0)+1;
+  stats.todaySecs=(stats.todaySecs||0)+Math.min(600,a.timeSpent||0);
+  addWeeklyQ(1);addDailyQ(1);
+}
+window.kcCountAnswer=kcCountAnswer;
 function formatTime(s){const m=Math.floor(s/60);return `${m}:${(s%60).toString().padStart(2,'0')}`;}
 
 // ════════════════════════════════════════════

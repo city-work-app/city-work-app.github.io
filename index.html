@@ -84,6 +84,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v86.css?v=2">
 <link rel="stylesheet" href="kc-v87.css?v=1">
 <link rel="stylesheet" href="kc-v88.css?v=1">
+<link rel="stylesheet" href="kc-v89.css?v=1">
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
 </head>
 <body data-screen="home">
@@ -258,8 +259,8 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 </div>
 </div>
     <button class="ib" data-tb="search" onclick="openSearch()" data-tooltip="Recherche (/)" aria-label="Rechercher"><span class="ms">search</span></button>
-    <button class="ib" data-tb="profil" onclick="_tbToggle('profil-hub','profil')" data-tooltip="Mon profil" aria-label="Mon profil"><span class="ms">person</span></button>
-    <button class="ib" data-tb="stats" onclick="_tbToggle('stats')" data-tooltip="Statistiques" aria-label="Statistiques"><span class="ms">bar_chart</span></button>
+    <button class="ib" data-tb="profil" onclick="_tbToggle('profil-hub')" data-tooltip="Mon profil" aria-label="Mon profil"><span class="ms">person</span></button>
+    <button class="ib" data-tb="stats" onclick="_tbToggle('stats','profil')" data-tooltip="Statistiques" aria-label="Statistiques"><span class="ms">bar_chart</span></button>
     <button class="ib" data-tb="manage" onclick="_tbToggle('manage')" data-tooltip="Paramètres" aria-label="Paramètres"><span class="ms">settings</span></button>
     <button class="ib topbar-collapse-btn" id="topbar-collapse-btn" data-tb="collapse" onclick="toggleTopbar()" data-tooltip="Masquer le menu" aria-label="Masquer le menu"><span class="ms" id="topbar-collapse-icon">left_panel_close</span></button>
   </div>
@@ -2979,9 +2980,9 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <!-- 16 nov. 2026 : les scripts sont chargés par KBoot (js/kstore.js) une fois la grande mémoire (IndexedDB) lue. Ordre = ordre de la liste. -->
 <script>KBoot([
-  "js/data.js?v=13",
-  "js/content.js?v=66",
-  "js/quiz.js?v=11",
+  "js/data.js?v=14",
+  "js/content.js?v=67",
+  "js/quiz.js?v=12",
   "js/ui.js?v=32",
   "js/premium.js?v=9",
   "js/features.js?v=7",
@@ -2995,7 +2996,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/audio.js?v=2",
   "js/datepicker.js?v=1",
   "js/app.js?v=9",
-  "js/spotify.js?v=8",
+  "js/spotify.js?v=9",
   "js/pdf-import.js?v=5",
   "js/annale-import.js?v=2",
   "js/cours-annales.js?v=8",
@@ -3006,7 +3007,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/social.js?v=10",
   "js/city.js?v=40",
   "js/home-cobalt.js?v=11",
-  "js/quiz-cobalt.js?v=3",
+  "js/quiz-cobalt.js?v=4",
   "js/flashcards-cobalt.js?v=6",
   "js/ai-gemini.js?v=3",
   "js/fc-editor.js?v=7",
@@ -3034,10 +3035,11 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-voice.js?v=2",
   "js/kc-look.js?v=4",
   "js/kc-rooms.js?v=1",
-  "js/kc-study.js?v=3",
+  "js/kc-study.js?v=4",
   "js/kc-v86.js?v=3",
   "js/kc-v87.js?v=2",
-  "js/kc-v88.js?v=1"
+  "js/kc-v88.js?v=2",
+  "js/kc-v89.js?v=1"
 ]);</script>
 
 <!-- ══════════ MODAL: RECHERCHE GLOBALE ══════════ -->

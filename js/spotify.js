@@ -625,26 +625,35 @@
      QUEUE
   ═══════════════════════════════════════════════════════════════ */
 
+  /* v89 : « À suivre » apparaît titre par titre (1, 2, 3, 4) — la dernière liste connue s'affiche tout de suite,
+     4 lignes fantômes pendant le chargement (le panneau ne change plus de taille), pas de nouveau rendu si la file n'a pas changé */
+  let _qLast = null, _qLastKey = '';
+  function spQueueHTML(items) {
+    const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    return items.map((t, i) => `<div class="sp-queue-item" style="--i:${i}">
+        <span class="sp-queue-num">${i + 1}</span>
+        <div class="sp-queue-info">
+          <div class="sp-queue-name">${e(t.name)}</div>
+          <div class="sp-queue-artist">${e(t.artist)}</div>
+        </div>
+      </div>`).join('');
+  }
   async function spLoadQueue() {
     const list = document.getElementById('sp-queue-list');
     if (!list) return;
-    list.innerHTML = '<div class="sp-queue-loading">Chargement…</div>';
+    if (_qLast && _qLast.length) list.innerHTML = spQueueHTML(_qLast);
+    else list.innerHTML = '<div class="sp-queue-skel"><i></i><i></i><i></i><i></i></div>';
     const data = await spFetch('/me/player/queue');
     if (!data || !data.queue || !data.queue.length) {
+      _qLast = null; _qLastKey = '';
       list.innerHTML = '<div class="sp-queue-loading">File vide</div>';
       return;
     }
-    list.innerHTML = data.queue.slice(0, 4).map((t, i) => {
-      const name   = t.name || '—';
-      const artist = (t.artists || []).map(a => a.name).join(', ');
-      return `<div class="sp-queue-item" style="--i:${i}">
-        <span class="sp-queue-num">${i + 1}</span>
-        <div class="sp-queue-info">
-          <div class="sp-queue-name">${name}</div>
-          <div class="sp-queue-artist">${artist}</div>
-        </div>
-      </div>`;
-    }).join('');
+    const items = data.queue.slice(0, 4).map(t => ({ id: t.id, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', ') }));
+    const key = items.map(t => t.id).join('|');
+    if (key === _qLastKey && list.querySelector('.sp-queue-item')) return;
+    _qLast = items; _qLastKey = key;
+    list.innerHTML = spQueueHTML(items);
   }
 
   /* ═══════════════════════════════════════════════════════════════

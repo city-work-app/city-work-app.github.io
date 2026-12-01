@@ -1,0 +1,158 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   kc-v89.css — v89 (1er déc. 2026), chargé après kc-v88.css
+   §1 Musique « À suivre »   §2 Statistiques de la matière (petite case + fenêtre)   §3 Pastille « QCM en pause »
+   §4 PDF des cours   §5 Accueil qui tient dans l'écran   §6 Réglages du lecteur   §7 Annotations du PDF   §8 divers
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* §1 — « À suivre » : 4 lignes réservées, chaque titre arrive l'un après l'autre */
+#sp-panel .sp-queue-list{min-height:176px}
+.sp-queue-skel{display:flex;flex-direction:column;gap:6px;padding:2px 4px}
+.sp-queue-skel i{display:block;height:38px;border-radius:8px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.10),rgba(255,255,255,.04));background-size:220% 100%;animation:k89sk 1.1s linear infinite}
+body:not(.dark) .sp-queue-skel i{background-image:linear-gradient(90deg,rgba(0,0,0,.04),rgba(0,0,0,.09),rgba(0,0,0,.04))}
+@keyframes k89sk{from{background-position:120% 0}to{background-position:-120% 0}}
+#sp-panel .sp-queue-item{animation:k89qIn .34s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--i,0) * 115ms + 40ms)}
+#sp-panel.sp-opening .sp-queue-item{animation-delay:calc(var(--i,0) * 115ms + 190ms)}
+@keyframes k89qIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#sp-panel .sp-queue-item,.sp-queue-skel i{animation:none!important}}
+
+/* §2 — Statistiques de la matière : petite case, détail en fenêtre */
+.kms.kms-mini{display:inline-flex;width:min(380px,100%);margin:6px 0 18px;border-radius:18px;transition:border-color .15s,transform .15s}
+.kms.kms-mini:hover{border-color:color-mix(in srgb,var(--lv) 55%,var(--kc-border));transform:translateY(-1px)}
+.kms-mini .kms-h{padding:10px 14px 10px 10px;gap:12px}
+.kms-mring{position:relative;flex:none;width:44px;height:44px}
+.kms-mring svg{display:block;transform:rotate(-90deg)}
+.kms-mring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 12.5px var(--kc-font);color:var(--kc-ink)}
+.kms-mring b small{font-size:9px;font-weight:700;color:var(--kc-ink-2)}
+.kms-mini .kms-ht b{font-size:14.5px}
+.kms-mini .kms-ht small{font-size:12px}
+.kms-mini .kms-chev{transform:none!important}
+.kms-dlgbg .kc-dlg{width:min(900px,100%)}
+.kms-dlgbg .kc-dlg-b{padding-top:6px}
+.kms.kms-in{margin:0;border:0;background:none;border-radius:0;overflow:visible}
+.kms.kms-in .kms-b{padding:0}
+.kms-acts{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;border-top:1px solid var(--kc-border)}
+.kms-acts .btn{margin-top:12px}
+.kms-acts em{font-style:normal;font-weight:800;margin-left:6px;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.18);font-size:12px}
+.kms-acts .btn-g em{background:var(--kc-surface-2)}
+@media (max-width:760px){.kms-in .kms-top{grid-template-columns:1fr}.kms.kms-mini{width:100%}}
+
+/* §3 — Pastille « QCM en pause » (avant : « ⏱ 6:52 » qu'on prenait pour une horloge arrêtée) */
+#topbar-timer .k89-tp{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--kc-primary) 40%,var(--kc-border));background:color-mix(in srgb,var(--kc-primary) 12%,var(--kc-surface));color:var(--kc-ink);font:600 12.5px var(--kc-font);cursor:pointer;white-space:nowrap}
+#topbar-timer .k89-tp .ms{font-size:18px;color:var(--kc-primary)}
+#topbar-timer .k89-tp b{font:700 12px var(--kc-mono,var(--kc-font));color:var(--kc-ink-2);font-variant-numeric:tabular-nums}
+#topbar-timer .k89-tp:hover{background:color-mix(in srgb,var(--kc-primary) 20%,var(--kc-surface))}
+@media (max-width:900px){#topbar-timer .k89-tp>span:not(.ms){display:none}}
+
+/* §4 — PDF des cours */
+.cname .k89-pdf{display:inline-grid;place-items:center;vertical-align:-3px;margin-left:8px;width:24px;height:24px;border-radius:7px;border:0;background:color-mix(in srgb,#e5394f 16%,transparent);color:#e5394f;cursor:pointer;padding:0}
+.cname .k89-pdf .ms{font-size:15px}
+.cname .k89-pdf:hover{background:color-mix(in srgb,#e5394f 28%,transparent)}
+.k89-crs-pdf{display:inline-flex;align-items:center;gap:6px;max-width:340px;height:28px;padding:0 4px 0 9px;border-radius:999px;border:1px solid var(--kc-border);background:var(--kc-surface);color:var(--kc-ink-2);font:500 12.5px var(--kc-font);cursor:pointer;margin-left:6px;vertical-align:middle}
+.k89-crs-pdf .ms{font-size:16px;color:#e5394f}
+.k89-crs-pdf .k89-cpn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.k89-crs-pdf b{flex:none;padding:3px 9px;border-radius:99px;background:var(--kc-surface-2);color:var(--kc-ink);font-weight:700;font-size:11.5px}
+.k89-crs-pdf:hover{border-color:color-mix(in srgb,#e5394f 50%,var(--kc-border))}
+.k89-pdfdlg .kc-dlg{width:min(1100px,100%);height:calc(100vh - 40px);display:flex;flex-direction:column}
+.k89-pdfdlg .kc-dlg-b{flex:1;min-height:0;padding:0 14px}
+.k89-pdfv{width:100%;height:100%;min-height:300px;border:1px solid var(--kc-border);border-radius:12px;background:#fff;display:block}
+.k89-pdfdlg .kc-dlg-h small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:70vw}
+#kc-course-resume{position:relative}
+#kc-course-resume .k89-rx{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:4px;margin-right:-6px;border-radius:50%;background:rgba(255,255,255,.18)}
+#kc-course-resume .k89-rx .ms{font-size:14px}
+#kc-course-resume .k89-rx:hover{background:rgba(0,0,0,.25)}
+.k89-fresh{margin-left:6px}
+
+/* §5 — Accueil qui tient dans l'écran */
+@media (min-width:1024px){
+  html.kh-fit #screen-home .kh{padding-top:84px;padding-bottom:16px}
+  html.kh-fit #screen-home .kh-head{padding:0 0 2px;align-items:center;min-height:0}
+  html.kh-fit #screen-home .kh-date{display:none}
+  html.kh-fit #screen-home .kh-title{font-size:22px;line-height:1.15}
+  html.kh-fit #screen-home .kh-head-actions .kh-chip{height:34px;padding:0 12px;font-size:13px}
+  html.kh-fit #screen-home .kh-head-actions .kh-icon-btn{width:34px;height:34px}
+  html.kh-fit #kh-grid>.kh-blk.k89-fit{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  html.kh-fit #kh-grid>.kh-blk.k89-fit>*{flex:none}
+  html.kh-fit #kh-grid>.kh-blk.k89-fit .kh-act{flex:1 1 auto;height:auto;min-height:80px}
+  html.kh-fit #kh-grid>.kh-blk.k89-fit>:last-child:not(.kh-act-stats):not(.kh-card-head){flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin}
+}
+
+/* §6 — Lecteur de musique : réglages (accueil = sph-*, QCM = spq-*) */
+body.sph-t0 #sp-topbar:not(.kq-in) .sp-info,body.spq-t0 #screen-quiz #sp-topbar.kq-in .sp-info{display:none!important}
+body.sph-cp #sp-topbar:not(.kq-in) .sp-btn:not(.sp-btn--play):not(.sp-btn--expand),body.spq-cp #screen-quiz #sp-topbar.kq-in .sp-btn:not(.sp-btn--play):not(.sp-btn--expand){display:none!important}
+body.sph-cn #sp-topbar:not(.kq-in) .sp-controls,body.spq-cn #screen-quiz #sp-topbar.kq-in .sp-controls{display:none!important}
+body.sph-s-ci #sp-topbar:not(.kq-in) .sp-cover-wrap,body.sph-s-ci #sp-topbar:not(.kq-in) #sp-cover,body.spq-s-ci #screen-quiz #sp-topbar.kq-in .sp-cover-wrap,body.spq-s-ci #screen-quiz #sp-topbar.kq-in #sp-cover{border-radius:50%!important}
+body.sph-s-rd #sp-topbar:not(.kq-in) .sp-cover-wrap,body.sph-s-rd #sp-topbar:not(.kq-in) #sp-cover,body.spq-s-rd #screen-quiz #sp-topbar.kq-in .sp-cover-wrap,body.spq-s-rd #screen-quiz #sp-topbar.kq-in #sp-cover{border-radius:9px!important}
+body.sph-s-sq #sp-topbar:not(.kq-in) .sp-cover-wrap,body.sph-s-sq #sp-topbar:not(.kq-in) #sp-cover,body.spq-s-sq #screen-quiz #sp-topbar.kq-in .sp-cover-wrap,body.spq-s-sq #screen-quiz #sp-topbar.kq-in #sp-cover{border-radius:3px!important}
+body.sph-z-s #sp-topbar:not(.kq-in) .sp-cover-wrap,body.sph-z-s #sp-topbar:not(.kq-in) #sp-cover,body.sph-z-s #sp-topbar:not(.kq-in) .sp-cover-placeholder,body.spq-z-s #screen-quiz #sp-topbar.kq-in .sp-cover-wrap,body.spq-z-s #screen-quiz #sp-topbar.kq-in #sp-cover,body.spq-z-s #screen-quiz #sp-topbar.kq-in .sp-cover-placeholder{width:28px!important;height:28px!important}
+body.sph-z-m #sp-topbar:not(.kq-in) .sp-cover-wrap,body.sph-z-m #sp-topbar:not(.kq-in) #sp-cover,body.sph-z-m #sp-topbar:not(.kq-in) .sp-cover-placeholder,body.spq-z-m #screen-quiz #sp-topbar.kq-in .sp-cover-wrap,body.spq-z-m #screen-quiz #sp-topbar.kq-in #sp-cover,body.spq-z-m #screen-quiz #sp-topbar.kq-in .sp-cover-placeholder{width:34px!important;height:34px!important}
+body.sph-z-l #sp-topbar:not(.kq-in) .sp-cover-wrap,body.sph-z-l #sp-topbar:not(.kq-in) #sp-cover,body.sph-z-l #sp-topbar:not(.kq-in) .sp-cover-placeholder,body.spq-z-l #screen-quiz #sp-topbar.kq-in .sp-cover-wrap,body.spq-z-l #screen-quiz #sp-topbar.kq-in #sp-cover,body.spq-z-l #screen-quiz #sp-topbar.kq-in .sp-cover-placeholder{width:42px!important;height:42px!important}
+body.spq-z-l #screen-quiz #sp-topbar.kq-in .sp-topbar-player{height:48px}
+/* titre choisi exprès pendant le QCM : visible même avec le cours à droite */
+body.spq-t1 #screen-quiz #sp-topbar.kq-in .sp-info{display:flex!important;max-width:150px}
+.k89-spcfg{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:9px 10px;border:0;border-top:1px solid rgba(255,255,255,.08);background:none;color:inherit;opacity:.8;font:600 12.5px var(--kc-font);cursor:pointer;border-radius:0 0 10px 10px}
+.k89-spcfg:hover{opacity:1;background:rgba(255,255,255,.05)}
+.k89-spcfg .ms{font-size:17px}
+.k89-qbsp{display:flex;align-items:center;gap:10px;width:100%;margin:6px 0 2px;padding:10px 12px;border:1px solid var(--kc-border);border-radius:12px;background:var(--kc-surface-2);color:var(--kc-ink);font:600 13px var(--kc-font);cursor:pointer;text-align:left}
+.k89-qbsp .ms:first-child{color:var(--kc-primary)}
+.k89-qbsp .ms:last-child{margin-left:auto;color:var(--kc-ink-2)}
+.k89-spdlg .kc-dlg{width:min(560px,100%)}
+.k89-sptabs{display:flex;gap:6px;padding:4px;border-radius:12px;background:var(--kc-surface-2);margin-bottom:14px}
+.k89-sptabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:36px;border:0;border-radius:9px;background:none;color:var(--kc-ink-2);font:600 13px var(--kc-font);cursor:pointer}
+.k89-sptabs button.on{background:var(--kc-surface);color:var(--kc-ink);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.k89-sptabs .ms{font-size:18px}
+.k89-spp{display:flex;align-items:center;gap:10px;margin:0 auto 14px;width:max-content;max-width:100%;padding:6px 8px 6px 6px;border-radius:999px;border:1px solid var(--kc-border);background:var(--kc-surface-2)}
+.k89-spp-c{display:grid;place-items:center;flex:none;background:linear-gradient(135deg,#1db954,#0b6b30);color:#fff}
+.k89-spp-c .ms{font-size:16px}
+.k89-spp-t{display:flex;flex-direction:column;line-height:1.2;padding-right:4px}
+.k89-spp-t b{font:700 12.5px var(--kc-font)}.k89-spp-t small{font-size:11.5px;color:var(--kc-ink-2)}
+.k89-spp-b{display:flex;align-items:center;gap:4px;color:var(--kc-ink-2)}
+.k89-spp-b .ms{font-size:19px}.k89-spp-b .k89-pl{font-size:27px;color:#1db954}
+.k89-srs{display:flex;flex-direction:column;gap:10px}
+.k89-srs.dis{opacity:.45;pointer-events:none}
+.k89-sr{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.k89-sr>span{font:600 13px var(--kc-font)}
+.k89-seg{display:inline-flex;gap:3px;padding:3px;border-radius:11px;background:var(--kc-surface-2)}
+.k89-seg button{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--kc-ink-2);font:600 12.5px var(--kc-font);cursor:pointer}
+.k89-seg button.on{background:var(--kc-primary);color:#fff}
+.k89-seg .ms{font-size:16px}
+.k89-sphint{display:flex;gap:8px;align-items:flex-start;margin:14px 0 0;font-size:12px;color:var(--kc-ink-2)}
+.k89-sphint .ms{font-size:16px}
+.k89-sw{display:flex;align-items:center;gap:10px;margin:0 0 12px;cursor:pointer;font:500 13px var(--kc-font)}
+.k89-sw input{position:absolute;opacity:0;pointer-events:none}
+.k89-sw i{flex:none;position:relative;width:38px;height:22px;border-radius:99px;background:var(--kc-surface-2);border:1px solid var(--kc-border);transition:background .15s}
+.k89-sw i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.k89-sw input:checked+i{background:var(--kc-primary);border-color:var(--kc-primary)}
+.k89-sw input:checked+i::after{transform:translateX(16px)}
+#k89-set-card .btn{margin-top:2px}
+
+/* §7 — Annoter le PDF */
+#kst .k89-annb.on{background:color-mix(in srgb,var(--kc-primary) 18%,transparent);color:var(--kc-primary)}
+.k89-tb{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:8px 12px;border-bottom:1px solid var(--kc-border);background:color-mix(in srgb,var(--kc-primary) 6%,var(--kc-surface))}
+.k89-at{flex:none;width:32px;height:32px;border:0;border-radius:9px;background:none;color:var(--kc-ink-2);display:grid;place-items:center;cursor:pointer}
+.k89-at:hover{background:var(--kc-surface-2);color:var(--kc-ink)}
+.k89-at.on{background:var(--kc-primary);color:#fff}
+.k89-at .ms{font-size:19px}
+.k89-ac{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid transparent;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.k89-ac.on{border-color:var(--kc-ink);transform:scale(1.1)}
+.k89-sep{flex:none;width:1px;height:20px;background:var(--kc-border);margin:0 4px}
+.k89-fl{flex:1}
+.k89-al{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+#kst.k89-ann .k89-al{pointer-events:auto;cursor:crosshair;touch-action:none}
+#kst.k89-ann[data-k89tool="er"] .k89-al{cursor:pointer}
+.k89-hl{mix-blend-mode:multiply;opacity:.62}
+.k89-pen{fill:none;stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+.k89-ul{stroke-width:2.5px;vector-effect:non-scaling-stroke}
+.k89-box{fill:none;stroke-width:2.5px;vector-effect:non-scaling-stroke}
+.k89-hit{fill:transparent}
+.k89-bh{fill:transparent;stroke:none}
+#kst.k89-ann .k89-bh{stroke:var(--kc-primary);stroke-width:1px;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+#kst.k89-ann[data-k89tool="er"] .k89-al [data-id]:hover{opacity:.25}
+#kst.k89-ann[data-k89tool="er"] .k89-al [data-id]{pointer-events:all}
+.k89-draft{fill:color-mix(in srgb,var(--c) 45%,transparent);stroke:var(--c);stroke-width:1px;vector-effect:non-scaling-stroke;mix-blend-mode:multiply}
+.k89-d-box,.k89-d-u{fill:transparent;stroke-width:2px}
+.k89-d-b{fill:rgba(0,0,0,.06);stroke:#333;stroke-dasharray:3 3}
+
+/* §8 — divers */
+body.k89-mhdrag,body.k89-mhdrag *{cursor:grabbing!important;user-select:none}
+#matieres-hub-list .matiere-hub-item{cursor:grab}
+#matieres-hub-list .matiere-hub-item.mh-drag{cursor:grabbing}

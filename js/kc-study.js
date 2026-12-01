@@ -224,6 +224,7 @@ function pdfNames(){try{return JSON.parse(localStorage.getItem('kp_study_names')
 function pdfNameSet(cid,n,size){const o=pdfNames();if(n)o[cid]={n,s:size||0,at:Date.now()};else delete o[cid];try{localStorage.setItem('kp_study_names',JSON.stringify(o));}catch(e){}}
 async function pdfInfo(cid){const o=pdfNames();if(o[cid])return o[cid];if(!(await hasPdf(cid)))return null;const r=await recGet(cid);if(!r)return null;pdfNameSet(cid,r.name||'cours.pdf',r.size);return pdfNames()[cid];}
 window.kcStudyPdfInfo=pdfInfo;
+window.kcStudyRec=id=>recGet(id);   /* v89 : voir le PDF ajouté à un cours */
 const fmtSize=b=>b>=1e6?(b/1e6).toFixed(1).replace('.',',')+' Mo':Math.max(1,Math.round(b/1e3))+' Ko';
 const courseOf=id=>(G('courses',[])||[]).find(c=>c.id===id);
 const E=()=>window._caEngine;
@@ -290,12 +291,21 @@ function menu(btn){
   if(ST.rec)items.push(['delpdf','delete','Retirer le PDF de ce cours']);
   if(typeof getFiche==='function'&&ST.cid&&getFiche(ST.cid)&&getFiche(ST.cid).content)items.push(['fiche','description','Voir la fiche du cours']);
   items.push(['auto',LS('kp_study_auto','1')!=='0'?'toggle_on':'toggle_off','Aller au passage après chaque réponse']);
+  items.push(['ai',aiMode()==='off'?'toggle_off':'toggle_on',aiMode()==='off'?'IA pour retrouver les passages : désactivée':AI.m?'IA pour retrouver les passages : active':'IA pour retrouver les passages : '+(aiMode()==='on'?'activée':'si déjà téléchargée')]);
+  if(ST.rec&&ST.rec.ai&&Object.keys(ST.rec.ai).length)items.push(['aireset','refresh','Refaire la recherche des passages']);
   let m=$('kst-menu');if(m){m.remove();return;}
   m=document.createElement('div');m.id='kst-menu';m.className='kst-menu';
   m.innerHTML=items.map(([k,ic,t])=>`<button type="button" data-m="${k}"><span class="ms">${ic}</span>${esc(t)}</button>`).join('');
   document.body.appendChild(m);const r=btn.getBoundingClientRect();m.style.top=Math.round(r.bottom+6)+'px';m.style.left=Math.round(Math.max(8,r.right-280))+'px';
   m.addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b)return;m.remove();const k=b.dataset.m;
     if(k==='pick')setPick(!ST.pick);else if(k==='addpdf')choosePdf(ST.cid);else if(k==='fiche')openFiche();
+    else if(k==='ai'){const m0=aiMode();
+      if(m0==='off'){SS('kp_study_ai','auto');notify('IA réactivée','ok');}
+      else if(m0==='auto'&&!AI.m){const c=await aiCached();if(c.rr||c.emb){SS('kp_study_ai','on');notify('IA activée','ok');}else{
+        const ok=typeof kcConfirm==='function'?await kcConfirm('Activer l’IA du navigateur pour mieux retrouver les questions dans le cours ? Elle se télécharge une seule fois (environ 120 à 400 Mo selon ton ordinateur), puis marche sans internet. Rien n’est envoyé.',{ok:'Télécharger'}):true;
+        if(!ok)return;SS('kp_study_ai','on');AI.m=null;const q=curQ();if(q){ST.rec&&ST.rec.ai&&delete ST.rec.ai[q.id];goTo(q,false);}}}
+      else{SS('kp_study_ai','off');AI.q=[];notify('IA désactivée : recherche par les mots seulement','ok');}}
+    else if(k==='aireset'){if(ST.rec){ST.rec.ai={};recPut(ST.rec).catch(()=>{});}const q=curQ();if(q)goTo(q,true);notify('Passages recalculés','ok');}
     else if(k==='auto'){SS('kp_study_auto',LS('kp_study_auto','1')!=='0'?'0':'1');notify(LS('kp_study_auto','1')!=='0'?'Le cours suivra tes réponses':'Le cours ne bouge plus tout seul','ok');}
     else if(k==='delpdf'){const ok=typeof kcConfirm==='function'?await kcConfirm('Retirer le PDF de ce cours ? (Tes questions ne changent pas.)',{danger:true,ok:'Retirer'}):true;if(!ok)return;await recDel(ST.cid);pdfNameSet(ST.cid,null);if(KEYS)KEYS.delete(ST.cid);ST.rec=null;ST.pdf=null;loadCourse(ST.cid,true);}});
   setTimeout(()=>document.addEventListener('pointerdown',function o(ev){if(!m.contains(ev.target)){m.remove();document.removeEventListener('pointerdown',o,true);}},true),0);
@@ -313,15 +323,24 @@ function findInCourse(){
   goTo(q,true);
 }
 window.kcFindInCourse=findInCourse;
+/* v89 : le cours reste affiché quand on revient sur le QCM (mémorisé par cours, oublié quand on le ferme soi-même) */
+const OPENK='kp_study_open';
+function openMark(cid,on){if(!cid)return;const o=J(OPENK,{});if(on)o[cid]=Date.now();else delete o[cid];JS(OPENK,o);}
+function autoReopen(){
+  const q=curQ();if(!q||!q.courseId||ST.open||!inQuiz())return;
+  if(!J(OPENK,{})[q.courseId])return;
+  hasPdf(q.courseId).then(h=>{if(h&&inQuiz()&&!ST.open){const q2=curQ();if(q2&&q2.courseId===q.courseId)studyOpen();}});
+}
 function studyOpen(){
   if(!inQuiz())return;
   panel();syncHlBtn();ST.open=true;document.body.classList.add('kst-on');
   const b=$('kq-study-btn');if(b)b.classList.add('on');
   const q=curQ();loadCourse(q?q.courseId:null);
+  if(q&&q.courseId)openMark(q.courseId,true);
 }
 function studyClose(user){
   ST.open=false;document.body.classList.remove('kst-on');const b=$('kq-study-btn');if(b)b.classList.remove('on');
-  if(user)SS('kp_study_last','0');setPick(false);
+  if(user){SS('kp_study_last','0');const q=curQ();openMark((q&&q.courseId)||ST.cid,false);if(ST.cid)openMark(ST.cid,false);}setPick(false);
 }
 window.kcStudyOpen=studyOpen;window.kcStudyClose=studyClose;
 function sub(t){const s=$('kst-sub');if(s)s.textContent=t||'';}
@@ -467,23 +486,115 @@ function redrawAll(){
   ST.pages.forEach(p=>{if(p.dataset.done)drawOverlay(p);});}
 /* ── liens question → passages ── */
 const toEng=q=>({text:q.question||'',answers:q.answers||[],correct:q.correct});
+/* v89 : recherche du passage refaite — 1) mots : BM25 + « couverture » (le passage doit vraiment reprendre les mots
+   importants de la bonne réponse), titres pénalisés, l'explication de la question aide, plusieurs indices d'accord
+   sur le même passage = bonus ; 2) IA du navigateur (si déjà téléchargée, ou activée dans ⋮) qui relit les meilleurs
+   candidats et choisit — résultat gardé avec le PDF (instantané la fois suivante). Les passages choisis à la main gagnent toujours. */
+function cov(ix,i,words){const d=ix.docs[i].tf;let on=0,tot=0;for(const w of words){const n=ix.df.get(w)||0;if(!n)continue;const idf=Math.log(1+(ix.N-n+.5)/(n+.5));tot+=idf;if(d.has(w))on+=idf*Math.min(1,d.get(w));}return tot?on/tot:0;}
+const cleanExpl=t=>String(t||'').replace(/<[^>]+>/g,' ').replace(/\([^)]*(ROJO|NEGRITA|AZUL|VERDE|AMARILLO|importante|ex[aá]men|noci[oó]n|clave)[^)]*\)/gi,' ').trim();
+function lexRank(q){
+  const e=E(),ix=ST.ix,segs=ST.rec.segs,eq=toEng(q),units=e.queryUnits(eq),acc=new Map();
+  const add=(u,wt)=>{
+    const lex=e.bm25(ix,e.unitWeights(u));let mx=0;for(const v of lex)mx=Math.max(mx,v);if(!mx)return;
+    const M=[...new Set(e.toks(u.main))],C=[...new Set(e.toks(u.ctx))].filter(w=>!M.includes(w));
+    Array.from(lex.keys()).filter(i=>lex[i]>0).sort((x,y)=>lex[y]-lex[x]).slice(0,14).forEach(i=>{
+      const head=e.isHeading?e.isHeading(segs[i]):!!(segs[i].title||segs[i].hd);
+      const v=(.5*lex[i]/mx+.36*cov(ix,i,M)+.14*(C.length?cov(ix,i,C):0))*wt*(head?.5:1);
+      const o=acc.get(i)||{mx:0,sum:0};o.mx=Math.max(o.mx,v);o.sum+=v;acc.set(i,o);});
+  };
+  units.forEach(u=>add(u,1));
+  add({main:eq.text+' '+(eq.answers[eq.correct]||''),ctx:''},.85);
+  const ex=cleanExpl(q.expl);if(ex.length>12)add({main:ex,ctx:eq.text},.75);
+  return [...acc.entries()].map(([i,o])=>({i,sc:o.mx+.15*(o.sum-o.mx)})).sort((x,y)=>y.sc-x.sc);
+}
 function computeHits(q){
-  ST.hits=[];ST.hi=0;
+  ST.hits=[];ST.hi=0;ST.weak=false;
   if(!ST.rec||!ST.rec.segs)return;
   const segs=ST.rec.segs,links=(ST.rec.links||{})[q.id];
   if(links&&links.length){const ids=links.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map(id=>({i:segs.findIndex(s=>s.id===id),sc:99})),true);return;}}
+  const ai=(ST.rec.ai||{})[q.id];
+  if(ai&&ai.length){const ids=ai.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map((id,k)=>({i:segs.findIndex(s=>s.id===id),sc:50-k})),false);ST.hits.forEach(h=>h.ai=true);return;}}
   if(!ST.ix||!E())return;
-  const e=E(),eq=toEng(q),units=e.queryUnits(eq),cand=new Map();
-  const scoreUnit=u=>{const sc=e.bm25(ST.ix,e.unitWeights(u));
-    const idx=Array.from(sc.keys()).filter(i=>sc[i]>0).sort((a,b)=>sc[b]-sc[a]).slice(0,4);
-    idx.forEach((i,k)=>{const s=segs[i],pen=(s.title||s.hd)?.55:1,v=sc[i]*pen*(k===0?1:.92);if(!cand.has(i)||cand.get(i)<v)cand.set(i,v);});};
-  units.forEach(scoreUnit);
-  scoreUnit({main:eq.text+' '+(eq.answers[eq.correct]||''),ctx:''});
-  const L=[...cand.entries()].map(([i,sc])=>({i,sc})).sort((a,b)=>b.sc-a.sc);
+  const L=lexRank(q);
   if(!L.length)return;
   const best=L[0].sc;
-  ST.hits=groupHits(L.filter(x=>x.sc>=best*.6).slice(0,5),false);
-  ST.weak=best<3;
+  ST.hits=groupHits(L.filter(x=>x.sc>=best*.62).slice(0,5),false);
+  ST.weak=best<.5||(L[1]&&L[1].sc>best*.93&&segs[L[1].i].p!==segs[L[0].i].p);
+  aiRefine(q,L);
+}
+/* ── IA du navigateur ── */
+const AI={busy:false,q:[],ok:null,kind:null,m:null,vec:new Map()};
+const aiMode=()=>LS('kp_study_ai','auto');   /* auto = seulement si l'IA est déjà sur l'appareil · on · off */
+async function aiCached(){
+  try{if(!('caches' in window))return {rr:false,emb:false};const c=await caches.open('transformers-cache'),k=(await c.keys()).map(r=>r.url).join(' ');
+    return {rr:/bge-reranker-v2-m3/.test(k),emb:/multilingual-e5-small/.test(k)};}catch(e){return {rr:false,emb:false};}
+}
+async function aiLoad(){
+  if(AI.m)return AI.m;
+  const e=E();if(!e||!e.loadEmbedder)return null;
+  const mode=aiMode();if(mode==='off')return null;
+  const gpu=e.hasWebGPU?await e.hasWebGPU():false,c=await aiCached();
+  let kind=null;
+  if(gpu&&(c.rr||mode==='on'))kind='rr';else if(c.emb||mode==='on')kind='emb';
+  if(!kind)return null;
+  const prog=(l,t)=>{if(ST.open&&t)sub('Téléchargement de l’IA (une seule fois) : '+Math.round(l/1e6)+' / '+Math.round(t/1e6)+' Mo');};
+  try{AI.m=kind==='rr'?await e.loadReranker(prog):await e.loadEmbedder(prog);AI.kind=kind;}
+  catch(err){if(kind==='rr'){try{AI.m=await e.loadEmbedder(prog);AI.kind='emb';}catch(e2){AI.m=null;}}else AI.m=null;}
+  if(ST.open&&ST.pages.length)try{$('kst-sc').onscroll();}catch(_){}
+  return AI.m;
+}
+function aiRefine(q,L){
+  if(aiMode()==='off'||!ST.rec||!q)return;
+  if(!AI.q.some(x=>x.q.id===q.id))AI.q.unshift({q,L,cid:ST.cid});
+  aiPump();
+}
+async function aiPump(){
+  if(AI.busy)return;AI.busy=true;
+  try{
+    while(AI.q.length){
+      const job=AI.q.shift();
+      if(job.cid!==ST.cid||!ST.rec)continue;
+      if((ST.rec.ai||{})[job.q.id]||((ST.rec.links||{})[job.q.id]||[]).length)continue;
+      const m=await aiLoad();if(!m){AI.q=[];break;}
+      const ids=await aiPick(job.q,job.L,m);
+      if(!ids||!ids.length||job.cid!==ST.cid||!ST.rec)continue;
+      (ST.rec.ai||(ST.rec.ai={}))[job.q.id]=ids;recPut(ST.rec).catch(()=>{});
+      const cq=curQ();
+      if(ST.open&&cq&&cq.id===job.q.id){
+        const before=ST.hits[0]&&ST.hits[0].p;computeHits(cq);renderHits();
+        if(ST.shown){if(ST.hits[0]&&ST.hits[0].p!==before)showHit(true);else redrawAll();}
+      }
+    }
+  }catch(e){console.warn('[kst] IA',e);}
+  AI.busy=false;
+}
+async function aiPick(q,L,m){
+  const e=E(),segs=ST.rec.segs;
+  const cand=L.filter(x=>!(e.isHeading&&e.isHeading(segs[x.i]))).slice(0,8);
+  if(cand.length<2)return cand.map(x=>segs[x.i].id);
+  const ps=cand.map(x=>e.passageText(segs[x.i]).slice(0,600)),lmx=cand[0].sc||1;
+  const units=e.queryUnits(toEng(q)),picked=new Map();
+  for(const u of units){
+    const query=(u.ctx?u.ctx+' ':'')+u.main;let sc;
+    if(AI.kind==='rr'){const r=await e.rrScore(m,query,ps);sc=Array.from(r,v=>1/(1+Math.exp(-v)));}
+    else{
+      const need=cand.filter(x=>!AI.vec.has(ST.cid+':'+segs[x.i].id));
+      if(need.length){const vs=await e.embed(m,need.map(x=>e.passageText(segs[x.i]).slice(0,600)),'passage: ',()=>{});need.forEach((x,k)=>AI.vec.set(ST.cid+':'+segs[x.i].id,vs[k]));}
+      const qv=(await e.embed(m,[query],'query: ',()=>{}))[0];
+      const cs=cand.map(x=>e.dot(AI.vec.get(ST.cid+':'+segs[x.i].id),qv)),mx=Math.max(...cs),mn=Math.min(...cs);
+      sc=cs.map(v=>mx>mn?(v-mn)/(mx-mn):.5);
+    }
+    let b=-1,bv=-1;cand.forEach((x,k)=>{const v=(AI.kind==='rr'?.72:.55)*sc[k]+(AI.kind==='rr'?.28:.45)*(x.sc/lmx);if(v>bv){bv=v;b=k;}});
+    if(b>=0){const i=cand[b].i;if(!picked.has(i)||picked.get(i)<bv)picked.set(i,bv);}
+  }
+  return [...picked.entries()].sort((x,y)=>y[1]-x[1]).slice(0,4).map(x=>segs[x[0]].id);
+}
+/* questions suivantes préparées en arrière-plan */
+function aiPrefetch(){
+  if(aiMode()==='off'||!ST.rec||!ST.ix||!E())return;
+  const s=sess();if(!s||!s.qs)return;
+  for(let k=1;k<=2;k++){const q=s.qs[s.cur+k];if(q&&q.courseId===ST.cid&&!((ST.rec.ai||{})[q.id]))AI.q.push({q,L:lexRank(q),cid:ST.cid});}
+  aiPump();
 }
 /* passages voisins sur la même page → un seul « endroit » */
 function groupHits(list,manual){
@@ -499,10 +610,10 @@ function renderHits(){
   const s=sess(),answered=!!(s&&s.answers&&s.answers[s.cur]);
   if(!hlOn()&&!ST.reveal){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">visibility_off</span><span>Surlignages cachés</span><button type="button" data-st="reveal">Montrer pour cette question</button></div>`;return;}
   if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button></div>`;return;}
-  el.innerHTML=`<div class="kst-hitrow"><span class="ms">${ST.hits[0].manual?'push_pin':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}">p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button></div>`;
+  el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].ai?'Passage vérifié par l’IA':'Passage trouvé par les mots'}">${ST.hits[0].manual?'push_pin':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}">p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button></div>`;
 }
 function showHit(scroll){
-  const h=ST.hits[ST.hi];ST.shown=true;renderHits();redrawAll();
+  const h=ST.hits[ST.hi];ST.shown=true;renderHits();redrawAll();setTimeout(aiPrefetch,400);
   if(!h||!scroll)return;
   const pg=ST.pages[h.p-1],sc=$('kst-sc');if(!pg||!sc)return;
   renderPage(pg);
@@ -577,9 +688,9 @@ wrapFn('selAns',()=>{
 /* le panneau s'ouvre si on l'a demandé au lancement (fenêtre Réviser) */
 wrapFn('launchS',()=>{
   const want=ST.want;ST.want=false;TR.sticky=null;
-  setTimeout(()=>{quizButtons();if(want)studyOpen();else if(ST.open)studyClose(false);},80);
+  setTimeout(()=>{quizButtons();if(want)studyOpen();else{const q=curQ();if(ST.open&&!(q&&J(OPENK,{})[q.courseId]))studyClose(false);else autoReopen();}},80);
 },function(){resKeyAtLaunch();});
-new MutationObserver(()=>{if(!inQuiz()){if(ST.open){document.body.classList.remove('kst-on');ST.open=false;const b=$('kq-study-btn');if(b)b.classList.remove('on');}const m=$('kq-tr-pop');if(m)m.remove();}else quizButtons();})
+new MutationObserver(()=>{if(!inQuiz()){if(ST.open){document.body.classList.remove('kst-on');ST.open=false;const b=$('kq-study-btn');if(b)b.classList.remove('on');}const m=$('kq-tr-pop');if(m)m.remove();}else{quizButtons();setTimeout(autoReopen,120);}})
   .observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 
 /* ═════════════ 4. Reprendre un QCM quitté en cours ═════════════ */
@@ -600,7 +711,7 @@ function resSave(){
   o[CURKEY]={key:CURKEY,label:CURKEY.startsWith('c:')&&c?c.name:String(s.mode||'Quiz'),folderName:f?f.name:'',courseId:CURKEY.startsWith('c:')?CURKEY.slice(2):null,savedAt:Date.now(),
     qids:s.qs.map(q=>q.id),cur,correct:s.correct,mode:s.mode,isFlash:s.isFlash,isRetry:s.isRetry,isHard:s.isHard,isSurvival:false,isAnnales:s.isAnnales,
     lives:s.lives,survivalStreak:0,sessionStart:G('sessionStart',Date.now()),elapsed:Math.max(0,Math.floor((Date.now()-G('sessionStart',Date.now()))/1000)),rBack:G('rBack','home'),
-    answers:answers.filter(a=>a&&a.q).map(a=>({qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent})),
+    answers:answers.filter(a=>a&&a.q).map(a=>({qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent,cnt:a._cnt?1:0})),
     blocks:window._blocks?{i:window._currentBlock,n:window._blocks.length}:null};
   const ks=Object.keys(o).sort((a,b)=>o[b].savedAt-o[a].savedAt);ks.slice(RES_MAX).forEach(k=>delete o[k]);
   JS(RES_KEY,o);
@@ -614,7 +725,8 @@ window.kcResume=function(key){
   try{const m=$('modal-blocks');if(m&&m.classList.contains('open')&&typeof closeModal==='function')closeModal('modal-blocks');}catch(e){}
   try{if(typeof setCurC==='function'&&d.courseId)setCurC(d.courseId);}catch(e){}
   if(typeof resumeSession==='function'){resumeSession();CURKEY=key;setTimeout(()=>{CURKEY=key;},50);
-    if(LS('kp_study_pref','0')==='1'&&d.courseId)hasPdf(d.courseId).then(h=>{if(h&&inQuiz()&&!ST.open)studyOpen();});}
+    if(LS('kp_study_pref','0')==='1'&&d.courseId)hasPdf(d.courseId).then(h=>{if(h&&inQuiz()&&!ST.open)studyOpen();});
+    setTimeout(autoReopen,200);}
 };
 wrapFn('endSession',null,()=>{if(CURKEY)resDrop(CURKEY);});
 wrapFn('doQuit',null,()=>{resSave();});

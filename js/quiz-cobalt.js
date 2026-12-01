@@ -298,7 +298,7 @@ function buildResults(R){
           <div class="kr-card-head"><h2 class="kr-card-title" id="kr-crs-title">Résultats par cours</h2><span class="kr-card-sub">du plus faible au plus fort</span></div>
           <div class="kr-courses">${courses}</div>
         </section>
-        <button class="btn btn-g kr-home-link" type="button" onclick="khResults('back')"><span class="ms">${backLbl==='Retour'?'arrow_back':'home'}</span>${backLbl}</button>
+        <!-- v89 : un seul bouton Retour (celui de l'en-tête) -->
       </div>
     </main>
     <nav class="kr-actions" aria-label="Actions">

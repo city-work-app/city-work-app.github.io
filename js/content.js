@@ -218,7 +218,7 @@ function saveResumeSession(){
   try{
     // Filtrer les réponses null avant sérialisation
     const safeAnswers=(session.answers||[]).filter(a=>a&&a.q).map(a=>({
-      qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent
+      qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent,cnt:a._cnt?1:0
     }));
     // Trouver le nom du cours/mode pour affichage
     const firstQ=session.qs[session.cur]||session.qs[0];
@@ -293,7 +293,7 @@ function resumeSession(){
   // Restaurer les réponses
   const restoredAnswers=(data.answers||[]).map(a=>{
     const q=qs.find(x=>x.id===a.qid);
-    return q?{q,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped||false,timeSpent:a.timeSpent||0}:null;
+    return q?{q,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped||false,timeSpent:a.timeSpent||0,_cnt:a.cnt?1:0}:null;
   }).filter(Boolean);
   // S'assurer que restoredAnswers.length === cur
   while(restoredAnswers.length<(data.cur||0)) restoredAnswers.push(null);
@@ -2429,7 +2429,7 @@ function selAns(j,oi){
     all.forEach(o=>o.disabled=true);
     all[j].classList.add('annales-selected');
     if(ok)session.correct++;
-    session.answers.push({q,chosenIdx:oi,correct:ok,skipped:false,timeSpent});
+    session.answers.push({q,chosenIdx:oi,correct:ok,skipped:false,timeSpent});kcCountAnswer(session.answers[session.answers.length-1]);
     recordAnswer(q.id,ok,timeSpent);saveAll();saveResumeSession();
     document.getElementById('qexpl').style.display='none';
     document.getElementById('qri').textContent='';
@@ -2445,7 +2445,7 @@ function selAns(j,oi){
   all[j].classList.remove('reveal');all[j].classList.add(ok?'correct':'wrong');
   if(ok){session.correct++;if(session.isSurvival)session.survivalStreak++;}
   else if(session.isSurvival){session.lives--;session.survivalStreak=0;if(!session.wrongQuestions)session.wrongQuestions=[];session.wrongQuestions.push({q,chosenIdx:oi});}
-  session.answers.push({q,chosenIdx:oi,correct:ok,skipped:false,timeSpent});
+  session.answers.push({q,chosenIdx:oi,correct:ok,skipped:false,timeSpent});kcCountAnswer(session.answers[session.answers.length-1]);
   recordAnswer(q.id,ok,timeSpent);saveAll();saveResumeSession();
   // Show explanation/feedback if available
   if(q.expl){
@@ -2499,10 +2499,15 @@ function endSession(){
   if(document.body.classList.contains('focus-mode'))toggleFocusMode();
   document.getElementById('topbar-timer').style.display='none';
   const duration=Math.floor((Date.now()-sessionStart)/1000);
-  addTodayQ(session.qs.length,duration);
+  /* v89 : les réponses sont déjà comptées au moment où on répond ; ici seulement celles d'avant (ancienne reprise) ou passées */
+  {const _unc=(session.answers||[]).filter(a=>a&&!a._cnt);const _cntd=(session.answers||[]).filter(a=>a&&a._cnt);
+   if(_unc.length){_unc.forEach(a=>a._cnt=1);addTodayQ(_unc.length,0);}
+   const _used=_cntd.reduce((t,a)=>t+Math.min(600,a.timeSpent||0),0);
+   if(new Date(sessionStart).toDateString()===new Date().toDateString()){stats.todaySecs=(stats.todaySecs||0)+Math.max(0,Math.min(3600,duration-_used));}
+   saveAll();}
   calculateAndSaveStats(session);
   if(typeof pushSessionHistory==='function'){
-    pushSessionHistory({date:new Date().toISOString().split('T')[0],correct:session.correct,total:session.qs.length,mode:session.mode,duration});
+    pushSessionHistory({date:_dayKey(new Date()),correct:session.correct,total:session.qs.length,mode:session.mode,duration});
   }
   showResults(duration);
   session = null; // masque le chip "session en cours" après showResults
