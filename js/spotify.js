@@ -85,6 +85,41 @@
                       cover: (t.album && t.album.images && (t.album.images[1] || t.album.images[0]) || {}).url || '' } : null;
     }).catch(() => {});
   }
+  /* v91b : rien en lecture (Spotify fermé ou en pause depuis longtemps) → message clair, pas d'image cassée */
+  function spShowIdle() {
+    _currentTrackId = null;
+    const tEl = document.getElementById('sp-track'), aEl = document.getElementById('sp-artist');
+    const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
+    if (tEl && tEl.textContent === 'Rien en lecture' && img && img.style.display === 'none') return;
+    if (tEl) { tEl.textContent = 'Rien en lecture'; tEl.onclick = null; tEl.style.cursor = ''; }
+    if (aEl) { aEl.textContent = 'Appuie sur ▶ pour reprendre'; aEl.onclick = null; aEl.style.cursor = ''; }
+    if (img) { img.style.cssText = ''; img.style.display = 'none'; }
+    if (ph) ph.style.display = 'flex';
+    _isPlaying = false; spSetPlayIcon(false); clearInterval(_spProgressTimer);
+    try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
+  }
+  /* pochette qui ne se charge pas → la petite note de musique à la place */
+  (function coverGuard() {
+    const img = document.getElementById('sp-cover');
+    if (!img) { setTimeout(coverGuard, 800); return; }
+    img.addEventListener('error', () => { img.style.display = 'none'; const ph = document.querySelector('.sp-cover-placeholder'); if (ph) ph.style.display = 'flex'; });
+    img.addEventListener('load', () => { if (img.naturalWidth) { const ph = document.querySelector('.sp-cover-placeholder'); if (ph && img.style.display !== 'none') ph.style.display = 'none'; } });
+  })();
+  /* aucun appareil actif → on relance la lecture sur un appareil Spotify ouvert (téléphone, ordi…) */
+  async function spWakeDevice() {
+    const d = await spFetch('/me/player/devices');
+    const list = (d && d.devices) || [];
+    const dev = list.find(x => x.is_active) || list.find(x => /computer|smartphone/i.test(x.type || '')) || list[0];
+    if (!dev) {
+      if (typeof showNotif === 'function') showNotif('Ouvre l’appli Spotify (téléphone ou ordinateur), lance un morceau une fois, puis réappuie sur ▶', 'err');
+      return false;
+    }
+    const r = await spFetch('/me/player', 'PUT', { device_ids: [dev.id], play: true });
+    if (r === null) { if (typeof showNotif === 'function') showNotif('Spotify ne répond pas sur « ' + dev.name + ' » : ouvre l’appli puis réessaie', 'err'); return false; }
+    if (typeof showNotif === 'function') showNotif('Lecture lancée sur « ' + dev.name + ' »', 'ok');
+    setTimeout(() => { try { pollNowPlaying(); } catch (e) {} }, 900);
+    return true;
+  }
   function spShowTrackNow(t) {
     const tEl = document.getElementById('sp-track'), aEl = document.getElementById('sp-artist');
     const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
@@ -242,7 +277,7 @@
     if (typeof _pollSuspendUntil !== 'undefined' && Date.now() < _pollSuspendUntil) return;
     const data   = await spFetch('/me/player');
     const player = document.getElementById('sp-player');
-    if (!data || !data.item) { player.classList.add('sp-idle'); return; }
+    if (!data || !data.item) { player.classList.add('sp-idle'); spShowIdle(); return; }
     player.classList.remove('sp-idle');
 
     const track = data.item;
@@ -563,6 +598,8 @@
           try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
           if (_isPlaying) spStartProgressTimer();
           else            clearInterval(_spProgressTimer);
+          /* v91b : « aucun appareil actif » → on réveille un appareil Spotify */
+          if (!wasPlaying) spWakeDevice();
         }
       });
 

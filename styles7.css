@@ -3153,7 +3153,8 @@ body.dark .audio-rec-viz{background:rgba(255,255,255,.05);}
 .sp-topbar-connect:hover{background:#1ed760;transform:scale(1.03);}
 .sp-topbar-connect svg{flex-shrink:0;}
 .sp-topbar-player{display:flex;align-items:center;gap:6px;min-width:0;}
-.sp-topbar-player.sp-idle{opacity:.45;}
+.sp-topbar-player.sp-idle{opacity:.8;}
+.sp-topbar-player.sp-idle .sp-track,.sp-topbar-player.sp-idle .sp-artist{font-style:italic}
 .sp-cover-wrap{width:34px;height:34px;border-radius:7px;overflow:hidden;flex-shrink:0;transition:transform .2s,box-shadow .2s;}
 .sp-cover-wrap:hover{transform:scale(1.13);box-shadow:0 4px 14px rgba(0,0,0,.5);}
   background:var(--surf-mid,#222);display:flex;align-items:center;justify-content:center;}
