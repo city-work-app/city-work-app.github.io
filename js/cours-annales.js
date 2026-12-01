@@ -1398,5 +1398,6 @@ window.coursAnnalesOpen=m=>{if(typeof m==='string'&&m){WZ.method=m;try{localStor
 window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
+window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
 window._caEngine={relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();

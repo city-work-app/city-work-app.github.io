@@ -113,42 +113,70 @@ function pick(){
         else return;
         setCfg(list);redraw();
       });
-      /* v72 : glisser-déposer à la souris ou au doigt, les autres pastilles se poussent en direct (avant : glisser HTML5,
-         la liste était redessinée au lâcher et ça « sautait » ; impossible de lâcher entre deux pastilles) */
+      /* v90 (1er déc. 2026) : glisser-déposer refait (« ça fait un bug, je veux que ça soit fluide »).
+         Avant : les positions étaient mesurées pendant l'animation (transform en cours) → la pastille sautait d'avant en
+         arrière ; la liste était redessinée au lâcher (clignement) ; la copie qui suit la souris n'avait pas la bonne taille.
+         Maintenant : positions mesurées SANS les animations (offsetLeft/Top), on n'échange qu'en entrant sur une autre
+         pastille (pas de va-et-vient), départ après 4 px (un clic reste un clic), la copie revient se poser en douceur. */
       let D=null;
       const chips=()=>[...bg.querySelectorAll('[data-ksc-sel] .ksc-chip')];
+      const slotRect=(x,box,br)=>({l:br.left+x.offsetLeft-box.clientLeft,t:br.top+x.offsetTop-box.clientTop,w:x.offsetWidth,h:x.offsetHeight});
+      const syncBtns=()=>{const cs=chips();cs.forEach((x,i)=>{const L=x.querySelector('[data-k="left"]'),R=x.querySelector('[data-k="right"]');if(L)L.disabled=!i;if(R)R.disabled=i>=cs.length-1;});};
+      const flip=(box,fn)=>{
+        const cs=chips(),before=new Map(cs.map(x=>[x,x.getBoundingClientRect()]));
+        fn();
+        cs.forEach(x=>{x.style.transition='none';x.style.transform='';});
+        cs.forEach(x=>{const a=before.get(x),b=x.getBoundingClientRect();const dx=a.left-b.left,dy=a.top-b.top;if(!dx&&!dy)return;
+          x.style.transform=`translate(${dx}px,${dy}px)`;});
+        box.offsetWidth;
+        cs.forEach(x=>{if(!x.style.transform)return;x.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';x.style.transform='';});
+      };
       bg.addEventListener('pointerdown',e=>{
         const c=e.target.closest('.ksc-chip');if(!c||e.button>0||e.target.closest('button'))return;
         e.preventDefault();
-        const r=c.getBoundingClientRect(),box=c.parentElement;
-        const gh=c.cloneNode(true);gh.classList.add('ksc-ghost');gh.style.width=r.width+'px';gh.style.height=r.height+'px';
-        gh.style.left=r.left+'px';gh.style.top=r.top+'px';document.body.appendChild(gh);
-        c.classList.add('ksc-ph');
-        D={c,box,gh,ox:e.clientX-r.left,oy:e.clientY-r.top,id:e.pointerId,moved:false};
-        try{c.setPointerCapture(e.pointerId);}catch(_){}
+        const r=c.getBoundingClientRect();
+        D={c,box:c.parentElement,sx:e.clientX,sy:e.clientY,ox:e.clientX-r.left,oy:e.clientY-r.top,id:e.pointerId,moved:false,last:null,gh:null};
       });
+      const start=()=>{
+        const c=D.c,r=c.getBoundingClientRect(),cs=getComputedStyle(c);
+        if(getComputedStyle(D.box).position==='static')D.box.style.position='relative';
+        const gh=c.cloneNode(true);gh.classList.add('ksc-ghost');
+        Object.assign(gh.style,{width:r.width+'px',height:r.height+'px',left:r.left+'px',top:r.top+'px',fontSize:cs.fontSize,padding:cs.padding,boxSizing:'border-box'});
+        document.body.appendChild(gh);D.gh=gh;c.classList.add('ksc-ph');document.body.classList.add('ksc-dragging');D.moved=true;
+      };
       bg.addEventListener('pointermove',e=>{
-        if(!D||e.pointerId!==D.id)return;e.preventDefault();D.moved=true;
+        if(!D||e.pointerId!==D.id)return;
+        if(!D.moved){if(Math.hypot(e.clientX-D.sx,e.clientY-D.sy)<4)return;start();}
+        e.preventDefault();
         D.gh.style.left=(e.clientX-D.ox)+'px';D.gh.style.top=(e.clientY-D.oy)+'px';
-        /* pastille la plus proche du pointeur → on insère avant / après elle */
-        let best=null,bd=1e9;
-        chips().forEach(x=>{if(x===D.c)return;const r=x.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;const d=Math.hypot((e.clientX-cx)/1.6,e.clientY-cy);if(d<bd){bd=d;best={x,r};}});
-        if(!best)return;
-        const after=e.clientY>best.r.bottom?true:e.clientY<best.r.top?false:e.clientX>best.r.left+best.r.width/2;
-        const ref=after?best.x.nextElementSibling:best.x;
-        if(ref===D.c||D.c.nextElementSibling===ref)return;
-        /* petite animation FLIP pour que les pastilles glissent au lieu de sauter */
-        const before=new Map(chips().map(x=>[x,x.getBoundingClientRect()]));
-        D.box.insertBefore(D.c,ref);
-        chips().forEach(x=>{const a=before.get(x),b=x.getBoundingClientRect();if(!a||x===D.c)return;const dx=a.left-b.left,dy=a.top-b.top;if(!dx&&!dy)return;
-          x.style.transition='none';x.style.transform=`translate(${dx}px,${dy}px)`;requestAnimationFrame(()=>{x.style.transition='transform .18s cubic-bezier(.2,.8,.2,1)';x.style.transform='';});});
+        const box=D.box,br=box.getBoundingClientRect(),cs=chips();
+        let tgt=null;
+        for(const x of cs){const q=slotRect(x,box,br);if(e.clientX>=q.l-3&&e.clientX<=q.l+q.w+3&&e.clientY>=q.t-3&&e.clientY<=q.t+q.h+3){tgt=x;break;}}
+        if(!tgt){
+          /* sous / après la dernière pastille → à la fin */
+          const lastC=cs[cs.length-1];
+          if(lastC&&lastC!==D.c){const q=slotRect(lastC,box,br);if(e.clientY>q.t+q.h||(e.clientY>=q.t&&e.clientX>q.l+q.w))tgt='end';}
+        }
+        if(tgt===D.last)return;
+        D.last=tgt;
+        if(!tgt||tgt===D.c)return;
+        flip(box,()=>{
+          if(tgt==='end'){box.appendChild(D.c);return;}
+          const ia=cs.indexOf(D.c),ib=cs.indexOf(tgt);
+          box.insertBefore(D.c,ia<ib?tgt.nextElementSibling:tgt);
+        });
       });
       const drop=e=>{
         if(!D||e.pointerId!==D.id)return;
-        const d=D;D=null;d.gh.remove();d.c.classList.remove('ksc-ph');
+        const d=D;D=null;document.body.classList.remove('ksc-dragging');
         if(!d.moved)return;
+        const r=d.c.getBoundingClientRect();
+        d.gh.style.transition='left .18s ease,top .18s ease,transform .18s ease,box-shadow .18s ease';
+        d.gh.style.left=(r.left)+'px';d.gh.style.top=(r.top)+'px';d.gh.style.transform='none';d.gh.style.boxShadow='none';
+        setTimeout(()=>{d.gh.remove();d.c.classList.remove('ksc-ph');},190);
         const order=chips().map(x=>x.dataset.id);
-        setCfg(order);redraw();
+        syncBtns();
+        if(order.join()!==cfg().join())setCfg(order);
       };
       bg.addEventListener('pointerup',drop);bg.addEventListener('pointercancel',drop);
       bg.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('.ksc-chip'))e.preventDefault();});

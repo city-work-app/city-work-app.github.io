@@ -420,6 +420,12 @@ async function savePdf(cid,name,buf){
 }
 window.kcStudyChoosePdf=choosePdf;
 window._kstDebug={ST,savePdf,computeHits};
+/* v90 (1er déc. 2026) : aller à une page (boutons des thèmes, liste des annotations) */
+window.kcStudyGoPage=function(n,smooth){
+  const sc=$('kst-sc'),pg=ST.pages[(+n||1)-1];if(!sc||!pg)return false;
+  const top=pg.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-10;
+  sc.scrollTo({top:Math.max(0,top),behavior:smooth===false?'auto':'smooth'});renderPage(pg);return true;
+};
 /* ── pages ── */
 async function buildPages(){
   const box=$('kst-pages');box.innerHTML='';
@@ -433,7 +439,7 @@ async function buildPages(){
   ST.io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)renderPage(e.target);}),{root:$('kst-sc'),rootMargin:'600px 0px'});
   ST.pages.forEach(p=>ST.io.observe(p));
   relayout();
-  const sc=$('kst-sc');sc.onscroll=()=>{const top=sc.scrollTop+sc.clientHeight/3;const p=ST.pages.find(x=>x.offsetTop+x.offsetHeight>top);if(p)sub('Page '+p.dataset.p+' / '+ST.pages.length+(ST.rec&&ST.rec.name?' · '+ST.rec.name:''));};
+  const sc=$('kst-sc');sc.onscroll=()=>{const y=sc.getBoundingClientRect().top+sc.clientHeight/3;const p=ST.pages.find(x=>x.getBoundingClientRect().bottom>y);if(p)sub('Page '+p.dataset.p+' / '+ST.pages.length+(ST.rec&&ST.rec.name?' · '+ST.rec.name:''));};
   sc.onscroll();
 }
 function relayout(){

@@ -880,8 +880,18 @@ function gamOpenCharacter(){
   _gamRenderCharacter();
   openModal('modal-gam-char');
 }
+/* v90 (1er déc. 2026) : la fenêtre est redessinée à chaque choix → on garde la position de défilement
+   (avant : changer de couleur ramenait tout en haut, impossible de voir l'effet). */
 function _gamRenderCharacter(){
   const body=document.getElementById('modal-gam-char-body');if(!body)return;
+  const keep=[];
+  for(let el=body;el&&el!==document.body;el=el.parentElement)if(el.scrollTop)keep.push([el,el.scrollTop]);
+  const inner=[...body.querySelectorAll('.gch-sections,.gch-grid,.gch-layout')].map(el=>el.scrollTop);
+  _gamRenderCharacterNow(body);
+  keep.forEach(([el,t])=>{el.scrollTop=t;});
+  [...body.querySelectorAll('.gch-sections,.gch-grid,.gch-layout')].forEach((el,i)=>{if(inner[i])el.scrollTop=inner[i];});
+}
+function _gamRenderCharacterNow(body){
   const L=gamLevelFromXP(gam.xp),d=_gamDraftChar;
   const lock=lv=>lv>L?`<span class="gch-lock"><span class="ms">lock</span>${lv}</span>`:'';
   const opt=(kind,id,inner,lv,title)=>`<button class="gch-opt${d[kind]===id?' sel':''}${lv>L?' locked':''}" ${lv>L?'disabled':''} onclick="_gamPick('${kind}',${id===null?'null':`'${id}'`})" title="${_gamEsc(title)}${lv>L?' — niveau '+lv:''}">${inner}${lock(lv)}</button>`;
