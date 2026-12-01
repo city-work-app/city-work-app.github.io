@@ -26,15 +26,24 @@ function detect(segs,pages,numPages){
   const byP={};segs.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s);});
   /* 1. « TEMA n » : 1re page où apparaît chaque numéro (en début de ligne / de titre) */
   const found={};   /* mot-clé → [{n,p,label,title}] */
+  /* v91 : « Tema 0 » compte ; si la numérotation recommence (Tema 1 → 8 puis un nouveau « TEMA 1 » en gros titre),
+     ce nouveau thème est ajouté à la suite (2e partie) au lieu d'être ignoré */
   for(let p=1;p<=numPages;p++){
-    const cand=[(pages[p-1]&&pages[p-1].title)||''].concat((byP[p]||[]).slice(0,8).map(s=>s.t));
-    for(const t of cand){
-      const m=RX.exec(String(t||'').trim());if(!m)continue;
-      const kw=norm(m[1]).replace(/\s.*/,'').replace(/s$/,''),n=toNum(m[2]);if(!n||n>60)continue;
-      const L=found[kw]||(found[kw]=[]);if(L.some(x=>x.n===n))continue;
+    const cand=[{t:(pages[p-1]&&pages[p-1].title)||'',strong:true}].concat((byP[p]||[]).slice(0,8).map(s=>({t:s.t,strong:!!(s.hd||s.title)})));
+    for(const c of cand){
+      const t=c.t,m=RX.exec(String(t||'').trim());if(!m)continue;
+      const kw=norm(m[1]).replace(/\s.*/,'').replace(/s$/,''),n=toNum(m[2]);if(n==null||isNaN(n)||n>60)continue;
+      const L=found[kw]||(found[kw]=[]),last=L[L.length-1];
+      let part=last?last.part:1;
+      if(last){
+        if(n===last.n)break;
+        if(n>last.n&&n<=last.n+4){}
+        else if(n<last.n&&n<=1&&c.strong&&p>last.p){part=last.part+1;}
+        else break;
+      }
       let title=(m[3]||'').replace(/^[\s:.\-–—]+/,'').trim();
       if(!title||title.length<3){const o=(byP[p]||[]).find(s=>s.t&&s.t!==t&&!RX.test(s.t)&&s.t.length>=4&&s.t.length<=90&&/[a-zà-ÿ]{3}/i.test(s.t));title=o?o.t:'';}
-      L.push({n,p,label:cap(m[1].replace(/\.$/,''))+' '+n,title:title.slice(0,80)});break;
+      L.push({n,p,part,label:cap(m[1].replace(/\.$/,''))+' '+n,title:title.slice(0,80)});break;
     }
   }
   let themes=[];
@@ -81,16 +90,16 @@ function chipLabel(t){
   if(t.flat||!/^\S+ \d+$/.test(t.label))return t.label.length>26?t.label.slice(0,25)+'…':t.label;
   return t.label;
 }
-function barHTML(T){
-  return `<button type="button" class="k90-tocb k90-toc-all" data-k90="all" title="Sommaire du cours"><span class="ms">toc</span>Sommaire</button>`
-    +T.map((t,i)=>`<button type="button" class="k90-tocb" data-k90="go" data-p="${t.p}" data-i="${i}" title="${esc(t.label+(t.title?' — '+t.title:'')+' (p. '+t.p+')')}">${esc(chipLabel(t))}</button>`).join('');
+function barHTML(T,what){
+  return `<button type="button" class="k90-tocb k90-toc-all" data-k90="all" title="Sommaire ${what||'du cours'}"><span class="ms">toc</span>Sommaire</button>`
+    +T.map((t,i)=>`${t.part>1&&(!T[i-1]||T[i-1].part!==t.part)?`<span class="k91-part" title="La numérotation recommence ici">${t.part}ᵉ partie</span>`:''}<button type="button" class="k90-tocb" data-k90="go" data-p="${t.p}" data-i="${i}" title="${esc(t.label+(t.title?' — '+t.title:'')+' (p. '+t.p+')')}">${esc(chipLabel(t))}</button>`).join('');
 }
 function listOpen(btn,T,go,curP){
   const old=D.querySelector('.k90-tocl');if(old){old.remove();return;}
   const o=D.createElement('div');o.className='k90-tocl';
   const cur=curIdx(T,curP);
   o.innerHTML=`<div class="k90-tocl-h"><span class="ms">toc</span>Sommaire<small>${T.length} ${T[0]&&T[0].flat?'parties':'thèmes'}</small></div>`+T.map((t,i)=>`
-    <button type="button" class="k90-tl${i===cur?' on':''}" data-p="${t.p}"><b>${esc(t.label)}</b>${t.title?`<span>${esc(t.title)}</span>`:''}<em>p. ${t.p}</em></button>
+    ${t.part>1&&(!T[i-1]||T[i-1].part!==t.part)?`<div class="k91-tl-part">${t.part}ᵉ partie</div>`:''}<button type="button" class="k90-tl${i===cur?' on':''}" data-p="${t.p}"><b>${esc(t.label)}</b>${t.title?`<span>${esc(t.title)}</span>`:''}<em>p. ${t.p}</em></button>
     ${(t.secs||[]).map(s=>`<button type="button" class="k90-tl sub" data-p="${s.p}"><span>${esc(s.label)}</span><em>p. ${s.p}</em></button>`).join('')}`).join('');
   D.body.appendChild(o);
   const r=btn.getBoundingClientRect();
@@ -140,10 +149,11 @@ new MutationObserver(ms=>{
 D.addEventListener('scroll',e=>{
   if(e.target&&e.target.id==='kst-sc'){const bar=D.querySelector('#kst .k90-toc');if(bar&&KS.T.length)mark(bar,KS.T,kstCur());}
   else if(e.target&&e.target.id==='ca-scroll-course'){const bar=D.querySelector('#ca-scroll-course .k90-toc');if(bar&&CA.T.length)mark(bar,CA.T,caCur());}
+  else if(e.target&&e.target.id==='ca-scroll-annale'){const bar=D.querySelector('#ca-scroll-annale .k90-toc');if(bar&&CA.TA.length)mark(bar,CA.TA,caCur('annale'));}
 },true);
 
 /* ───────── 2. Cours ↔ Annales (document « Cours ») ───────── */
-const CA={P:null,T:[]};
+const CA={P:null,T:[],TA:[],sigA:''};
 async function caBuild(){
   const V=window._caView&&window._caView();const scr=$('ca-scroll-course');
   if(!V||!V.P||!scr)return;
@@ -158,23 +168,52 @@ async function caBuild(){
   if(CA.T.length<2){if(bar)bar.remove();head.classList.remove('k90-has');return;}
   if(!bar){bar=D.createElement('div');bar.className='k90-toc k90-toc-ca';head.appendChild(bar);
     bar.addEventListener('click',e=>{const b=e.target.closest('[data-k90]');if(!b)return;e.stopPropagation();
-      if(b.dataset.k90==='all')listOpen(b,CA.T,caGo,caCur());else caGo(+b.dataset.p);});}
+      if(b.dataset.k90==='all')listOpen(b,CA.T,n=>caGo(n),caCur());else caGo(+b.dataset.p,'course',b);});}
   head.classList.add('k90-has');
   const sig=CA.T.map(t=>t.p+t.label).join('|');
   if(bar.dataset.sig!==sig){bar.innerHTML=barHTML(CA.T);bar.dataset.sig=sig;}
   mark(bar,CA.T,caCur());
+  caBuildA();
 }
-function caGo(n){
-  const scr=$('ca-scroll-course'),pg=scr&&scr.querySelector(`.ca-page[data-p="${n}"]`);if(!pg)return;
+/* v91 : thèmes de l'annale (« Tema 0 — … », « Introducción a la epidemiología ») dans l'en-tête « Annale » */
+function caBuildA(){
+  const V=window._caView&&window._caView(),scr=$('ca-scroll-annale');if(!V||!V.P||!scr)return;
+  const head=scr.querySelector('.ca-dh');if(!head)return;
+  const secs=(V.P.secs||[]).filter(s=>s.page);
+  const T=secs.map(s=>{const m=String(s.title).match(/^\s*(\S+)\s+(\d{1,2}|[IVXL]{1,5})\b\s*[:.\-–—)]?\s*(.*)$/);
+    const isNum=m&&s.n!=null;return {p:s.page,label:isNum?cap(m[1])+' '+m[2]:String(s.title).split(/\s+/).filter(w=>w.length>2).slice(-1)[0]||s.title,title:isNum?m[3]:s.title};});
+  let bar=head.querySelector('.k90-toc');
+  if(T.length<2){if(bar)bar.remove();head.classList.remove('k90-has');CA.TA=[];return;}
+  T.forEach(t=>{if(t.label.length>16)t.label=t.label.slice(0,15)+'…';t.label=cap(t.label);});
+  CA.TA=T;
+  if(!bar){bar=D.createElement('div');bar.className='k90-toc k90-toc-ca';head.appendChild(bar);
+    bar.addEventListener('click',e=>{const b=e.target.closest('[data-k90]');if(!b)return;e.stopPropagation();
+      if(b.dataset.k90==='all')listOpen(b,CA.TA,n=>caGo(n,'annale'),caCur('annale'));else caGo(+b.dataset.p,'annale',b);});}
+  head.classList.add('k90-has');
+  const sig=T.map(t=>t.p+t.label).join('|');
+  if(bar.dataset.sig!==sig){bar.innerHTML=barHTML(T,'de l’annale');bar.dataset.sig=sig;}
+  mark(bar,T,caCur('annale'));
+}
+D.addEventListener('ca-secs',()=>setTimeout(caBuildA,50));
+/* v91 : saut instantané (avant : défilement doux sur des dizaines de pages = lent, pages blanches) + petite apparition */
+function caGo(n,doc,btn){
+  doc=doc||'course';
+  const scr=$('ca-scroll-'+doc),pg=scr&&scr.querySelector(`.ca-page[data-p="${n}"]`);if(!pg)return;
+  const api=window._caApi;if(api&&api.prime)api.prime(doc,n);
   const head=scr.querySelector('.ca-dh'),hh=head&&getComputedStyle(head).display!=='none'?head.offsetHeight:0;
   const top=pg.getBoundingClientRect().top-scr.getBoundingClientRect().top+scr.scrollTop-hh-8;
-  scr.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+  const far=Math.abs(scr.scrollTop-top)>scr.clientHeight*1.5;
+  scr.scrollTo({top:Math.max(0,top),behavior:far?'auto':'smooth'});
+  if(far){const box=scr.querySelector('.ca-pages');if(box&&box.animate)box.animate([{opacity:.25,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});}
+  const bar=scr.querySelector('.k90-toc');if(bar){const T=doc==='course'?CA.T:CA.TA;mark(bar,T,n);}
 }
-function caCur(){const scr=$('ca-scroll-course');if(!scr)return 1;const sr=scr.getBoundingClientRect(),y=sr.top+scr.clientHeight/3;let p=1;
-  for(const pg of scr.querySelectorAll('.ca-page')){const r=pg.getBoundingClientRect();if(r.bottom>y){p=+pg.dataset.p;break;}}return p;}
+function caCur(doc){const scr=$('ca-scroll-'+(doc||'course'));if(!scr)return 1;const sr=scr.getBoundingClientRect(),y=sr.top+scr.clientHeight/3;
+  const pages=scr.querySelectorAll('.ca-page');let lo=0,hi=pages.length-1;if(hi<0)return 1;
+  while(lo<hi){const m=(lo+hi)>>1;if(pages[m].getBoundingClientRect().bottom>y)hi=m;else lo=m+1;}
+  return +pages[lo].dataset.p;}
 let cT=null;
 new MutationObserver(ms=>{
-  if(!ms.some(m=>m.target.id==='ca-pages-course'||[...m.addedNodes].some(n=>n.id==='ca-viewer')))return;
+  if(!ms.some(m=>m.target.id==='ca-pages-course'||m.target.id==='ca-pages-annale'||[...m.addedNodes].some(n=>n.id==='ca-viewer')))return;
   clearTimeout(cT);cT=setTimeout(caBuild,150);
 }).observe(D.body,{subtree:true,childList:true});
 

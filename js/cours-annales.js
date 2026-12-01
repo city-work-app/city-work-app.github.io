@@ -214,11 +214,28 @@ function parseAnnale(lines){
   lines.forEach(l=>{const k=norm(l.text);if(k.length>2){if(!seen.has(k))seen.set(k,new Set());seen.get(k).add(l.page);}});
   const noise=l=>{const t=clean(l.text);if(!t||RX_PAGE.test(t))return true;const s=seen.get(norm(t));return pages>=3&&!!s&&s.size>=Math.max(3,Math.ceil(pages*.5))&&t.length<120&&!RX_QH.test(t);};
   const qs=[];let q=null,a=null,mode='',last=0,exam='',examN=0,prev=null,tail=null;
-  const finish=()=>{if(q&&q.answers.length>=2)qs.push(q);q=null;a=null;mode='';};
-  const startQ=(n,l,text)=>{finish();last=n;q={num:n,exam,examN,text:clean(text),answers:[],correct:-1,marked:-1,page:l.page,y:l.ph?l.y/l.ph:0,yEnd:0,pageEnd:l.page};mode='q';tail=l;};
+  /* v91 : thèmes de l'annale (« Tema 3 — … », gros titres) → q.sec ; réponses libres (« Réponse : … » sans options) ; q.yLast = dernière ligne de la question */
+  const hs=lines.map(l=>l.h||0).filter(Boolean).sort((x,y)=>x-y),hMed=hs.length?hs[hs.length>>1]:10;
+  let sec=null,secN=0;
+  const finish=()=>{if(q&&(q.answers.length>=2||(q.free&&q.answers.length===1)))qs.push(q);q=null;a=null;mode='';};
+  const undoLast=()=>{if(q&&q._py!=null){q.yLast=q._py;q.pageLast=q._pp;}};
+  const startQ=(n,l,text)=>{undoLast();finish();last=n;q={num:n,exam,examN,text:clean(text),answers:[],correct:-1,marked:-1,page:l.page,y:l.ph?l.y/l.ph:0,yEnd:0,pageEnd:l.page,yLast:l.ph?l.y/l.ph:0,pageLast:l.page};if(sec)q.sec=sec.i;mode='q';tail=l;};
+  const RX_SEC=/^\s*(tema|th[eè]me|chapitre|cap[ií]tulo|unidad|bloque|m[oó]dulo|module|partie|parte|lecci[oó]n|chapter|topic|unit)\s*(\d{1,2}|[IVXL]{1,5})\b\s*[:.\-–—)]?\s*(.*)$/i;
+  const RX_QRANGE=/\bQ\d{2,3}\s*[–-]\s*Q\d{2,3}\b/;
+  const secs=[];
   for(const l of lines){
     if(noise(l))continue;
     const t=clean(l.text);
+    /* titre de thème : gros caractères (≥ 1,3 × le texte) et pas une question / réponse ; on ignore la ligne du sommaire « … Q011 – Q020 » */
+    if((l.h||0)>=hMed*1.3&&t.length>=4&&t.length<=110&&!RX_QRANGE.test(t)&&!RX_QH.test(t)&&!RX_QZ.test(t)&&!RX_A.test(t)&&!RX_CPAGE.test(t)&&/[a-zà-ÿ]{3}/i.test(t)&&(RX_SEC.test(t)||(l.h||0)>=hMed*1.38)){
+      const m=t.match(RX_SEC);
+      undoLast();
+      if(!(sec&&sec.title===t)){
+        finish();secN++;sec={i:secN,n:m?(/^\d+$/.test(m[2])?+m[2]:m[2].toUpperCase()):null,kw:m?m[1]:'',title:t,page:l.page,y:l.ph?l.y/l.ph:0};secs.push(sec);
+      }
+      prev=l;continue;
+    }
+    if(q){q._py=q.yLast;q._pp=q.pageLast;if(l.page>=q.page){q.yLast=l.ph?(l.y+(l.h||0)*.5)/l.ph:q.yLast;q.pageLast=l.page;}}
     if(RX_EXAM.test(t)&&!(q&&mode==='q')){finish();exam=t.replace(/\s+[—–-]\s+.*$/,'').replace(/\s+\d{1,3}$/,'');examN++;prev=l;continue;}
     const mh=t.match(RX_QH);
     if(mh){
@@ -240,9 +257,13 @@ function parseAnnale(lines){
         q.pageEnd=l.page;q.yEnd=l.ph?l.y/l.ph:0;prev=l;continue;
       }
     }
+    /* « Réponse : John Snow » (options non conservées) → question à réponse libre */
+    const mf=q.answers.length===0&&t.match(/^\s*(?:r[ée]ponse|respuesta|answer)\s*:\s*(.{2,})$/i);
+    if(mf&&!/^\(?[a-hA-H]\)?\s*$/.test(mf[1])){q.free=true;a={text:mf[1],fl:[],lab:[],mark:true};q.answers.push(a);mode='a';tail=l;q.pageEnd=l.page;q.yEnd=l.ph?l.y/l.ph:0;prev=l;continue;}
     const mc=t.match(RX_CORR);
     if(mc){q.marked=mc[1].toLowerCase().charCodeAt(0)-97;mode='c';prev=l;continue;}
     if(/^\s*bonne\s+r[ée]ponse\s*:\s*[—–-]*\s*$/i.test(t)){mode='c';prev=l;continue;}   /* « Bonne réponse : — » */
+    if(/^\s*cours\s*:\s*(non\s+couvert|pas\s+dans|absent|hors)/i.test(t)){q.nic=true;mode='c';prev=l;continue;}   /* « Cours : non couvert par le cours » */
     const mp=t.match(RX_CPAGE);
     if(mp){q.coursP=(mp[1].match(/\d{1,4}/g)||[]).map(Number);mode='c';prev=l;continue;}
     if(mode==='q'&&tail&&(!q.text||tail.page!==l.page||(l.y-tail.y)<Math.max(6,tail.h)*3)){q.text=clean(q.text+' '+t);tail=l;}
@@ -260,8 +281,9 @@ function parseAnnale(lines){
     else if(q.marked>=0&&q.marked<q.answers.length)q.correct=q.marked;
     else if(hl.length===1)q.correct=hl[0][1];
     q.answers=q.answers.map(a=>clean(a.text.replace(RXM,'')));
-    delete q.marked;
+    delete q.marked;delete q._py;delete q._pp;
   });
+  qs.secs=secs.filter(sc=>qs.some(q=>q.sec===sc.i));   /* page de garde, etc. : pas un thème */
   return qs;
 }
 
@@ -603,7 +625,7 @@ async function gemMatch(segs,qs,key,prog){
 /* ───────────────────────── 7. Liens : couleurs et états ───────────────────────── */
 const UNSURE=.5;
 function linkOf(P,qid){const l=P.links[qid];return l&&l.segs&&l.segs.length?l:null;}
-function isUnsure(l){return !!l&&!l.ok&&l.src!=='main'&&(l.conf||0)<(l.src==='local'?.65:l.src==='ia'?.56:UNSURE);}
+function isUnsure(l){if(l&&l.offTema&&!l.ok)return true;return !!l&&!l.ok&&l.src!=='main'&&(l.conf||0)<(l.src==='local'?.65:l.src==='ia'?.56:UNSURE);}
 function counts(P){const m=new Map();P.qs.forEach(q=>{const l=linkOf(P,q.id);if(l)l.segs.forEach(s=>{const o=m.get(s)||{n:0,sure:0,g:new Set()};const g=q.dup||q.id;if(!o.g.has(g)){o.g.add(g);o.n++;}if(!isUnsure(l))o.sure++;m.set(s,o);});});return m;}   // une question recopiée en double dans le recueil compte 1 fois (19 nov. 2026)
 const nDistinct=qs=>new Set(qs.map(q=>q.dup||q.id)).size;
 function qsOfSeg(P,sid){return P.qs.filter(q=>{const l=linkOf(P,q.id);return l&&l.segs.includes(sid);});}
@@ -1044,7 +1066,8 @@ async function openViewer(id){
   if(!P){notify('Ce cours relié est introuvable','err');return;}
   if(P.dupV!==1){markDups(P.qs);P.dupV=1;save(P).catch(()=>{});}
   closeViewer(true);
-  V={P,doc:'course',pdf:{},dims:{},zoom:1,sel:null,filter:'in',placing:null,scrollPos:{},rendered:new Map(),io:{},lay:getLay()};
+  V={P,doc:'course',pdf:{},dims:{},zoom:1,zoomD:zoomLoad(),sel:null,filter:'in',placing:null,scrollPos:{},anchor:posLoad(P.id),rendered:new Map(),rq:[],io:{},lay:getLay(),sort:(()=>{try{return localStorage.getItem('kp_ca_sort')||'annale';}catch(e){return 'annale';}})(),focusDoc:'course'};
+  if(!P.links0){P.links0=JSON.parse(JSON.stringify(P.links||{}));save(P).catch(()=>{});}
   V.segById=new Map(P.segs.map(s=>[s.id,s]));V.qById=new Map(P.qs.map(q=>[q.id,q]));
   const el=document.createElement('div');el.id='ca-viewer';el.className='ca-v';
   el.innerHTML=`<header class="ca-top">
@@ -1058,35 +1081,54 @@ async function openViewer(id){
         <button class="ca-ib" data-a="lay" data-l="focus" title="Document seul, plein écran"><span class="ms">fullscreen</span></button>
       </div>
       <div class="ca-legend" title="Nombre de fois où le passage est tombé"><span><i class="ca-c1"></i>1×</span><span><i class="ca-c2"></i>2×</span><span><i class="ca-c3"></i>3×+</span></div>
-      <div class="ca-zoom"><button class="ca-ib" data-a="zoom" data-z="-1" title="Réduire"><span class="ms">zoom_out</span></button><button class="ca-ib" data-a="zoom" data-z="1" title="Agrandir"><span class="ms">zoom_in</span></button></div>
+      <div class="ca-zoom"><button class="ca-ib" data-a="zoom" data-z="-1" title="Dézoomer (Ctrl + molette, ou pincer le pavé tactile)"><span class="ms">zoom_out</span></button><button class="ca-zpct" data-a="zoom0" id="ca-zpct" title="Revenir à 100 %">100%</button><button class="ca-ib" data-a="zoom" data-z="1" title="Zoomer (Ctrl + molette, ou écarter deux doigts)"><span class="ms">zoom_in</span></button></div>
       <button class="ca-ib" data-a="menu" title="Options"><span class="ms">more_vert</span></button>
       <button class="ca-ib ca-ponly" data-a="sheet" title="Questions"><span class="ms">quiz</span></button>
     </header>
     <div class="ca-banner" id="ca-banner" hidden></div>
-    <div class="ca-body"><div class="ca-docs" id="ca-docs"><div class="ca-scroll" id="ca-scroll-course" data-doc="course"><div class="ca-dh"><span class="ms">menu_book</span>Cours</div><div class="ca-pages" id="ca-pages-course"></div></div><div class="ca-scroll" id="ca-scroll-annale" data-doc="annale" hidden><div class="ca-dh"><span class="ms">quiz</span>Annale</div><div class="ca-pages" id="ca-pages-annale"></div></div></div>
+    <div class="ca-body"><div class="ca-docs" id="ca-docs"><div class="ca-scroll" id="ca-scroll-course" data-doc="course"><div class="ca-dh"><span class="ms">menu_book</span>Cours<button class="ca-dmax" data-a="max" data-d="course" title="Agrandir le cours (cacher l’annale)"><span class="ms">open_in_full</span></button></div><div class="ca-pages" id="ca-pages-course"></div></div><div class="ca-split" id="ca-split" title="Glisse pour choisir la largeur · double-clic = moitié-moitié"><i></i></div><div class="ca-scroll" id="ca-scroll-annale" data-doc="annale" hidden><div class="ca-dh"><span class="ms">quiz</span>Annale<button class="ca-dmax" data-a="max" data-d="annale" title="Agrandir l’annale (cacher le cours)"><span class="ms">open_in_full</span></button></div><div class="ca-pages" id="ca-pages-annale"></div></div></div>
       <aside class="ca-panel" id="ca-panel"></aside></div>
     <div class="ca-menu" id="ca-menu" hidden></div>`;
   document.body.appendChild(el);document.body.classList.add('ca-open');
   el.addEventListener('click',vClick);
   el.addEventListener('pointerdown',vDown);el.addEventListener('pointermove',vMove);el.addEventListener('pointerup',vUp);el.addEventListener('pointercancel',()=>{if(DR&&DR.box)DR.box.remove();DR=null;});
-  ['course','annale'].forEach(d=>sc(d).addEventListener('scroll',()=>{if(V)V.scrollPos[d]=sc(d).scrollTop;},{passive:true}));
+  ['course','annale'].forEach(d=>{const S=sc(d);
+    S.addEventListener('scroll',()=>{if(!V)return;V.scrollPos[d]=S.scrollTop;if(!V.lockA)anchorSave(d);},{passive:true});
+    S.addEventListener('wheel',e=>wheelZoom(e,d),{passive:false});
+    S.addEventListener('pointerenter',()=>{if(V)V.focusDoc=d;});
+  });
+  splitInit();
+  if(window.ResizeObserver){V.ro=new ResizeObserver(()=>onResize());['course','annale'].forEach(d=>V.ro.observe(sc(d)));}
   applyLay(V.lay);
   window.addEventListener('resize',onResize);document.addEventListener('keydown',onKey);
   try{await showDoc('course');if(isSplit())await showDoc('annale',true);}catch(e){console.error(e);notify('Lecture du cours impossible : '+e.message,'err');}
+  zoomChip();
   renderAll();
+  annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;temaSetup(P);
+    /* « par défaut » = les liens d'origine + les corrections automatiques des thèmes */
+    if(P.temaV!==1){const D={qs:P.qs,segs:P.segs,temaR:P.temaR,secs:P.secs,links:clone(P.links0||P.links),temaTried:{}};temaFix(D);P.linksD=D.links;P.temaV=1;ch=true;}
+    const n=temaFix(P);if(ch||n)saveSoon();V.qById=new Map(P.qs.map(q=>[q.id,q]));renderAll();
+    if(n)notify(`${n} question${n>1?'s':''} remise${n>1?'s':''} dans le bon thème du cours (à vérifier)`,'ok');
+    document.dispatchEvent(new CustomEvent('ca-secs'));}).catch(e=>console.warn('[cours-annales] mise à jour',e));
 }
 function closeViewer(silent){
   if(!V)return;
   try{Object.values(V.pdf).forEach(p=>p&&p.destroy&&p.destroy());}catch(e){}
   Object.values(V.io||{}).forEach(o=>o&&o.disconnect());
+  if(V.ro)V.ro.disconnect();
+  posFlush();
   const el=$('ca-viewer');if(el)el.remove();
   document.body.classList.remove('ca-open');
   window.removeEventListener('resize',onResize);document.removeEventListener('keydown',onKey);
   V=null;
   if(!silent&&document.body.dataset.screen==='annales-hub')renderHub();
 }
-function onKey(e){if(!V)return;if(e.key==='Escape'){if(V.placing){V.placing=null;renderAll();}else if(!$('ca-menu').hidden)$('ca-menu').hidden=true;else closeViewer();}}
-let rT=null;function onResize(){clearTimeout(rT);rT=setTimeout(()=>{if(V)visDocs().forEach(d=>layoutPages(d,true));},150);}
+function onKey(e){if(!V)return;
+  if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&(e.key==='z'||e.key==='Z')&&!(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))&&!document.querySelector('.k91-ed-on')){if(undoLastFix()){e.preventDefault();return;}}
+  if(e.key==='Escape'){if(V.placing){V.placing=null;renderAll();}else if(!$('ca-menu').hidden)$('ca-menu').hidden=true;else closeViewer();}}
+let rT=null;function onResize(){if(!V)return;if(!V.aHold)V.aHold=anchorsGet();clearTimeout(rT);rT=setTimeout(()=>{if(!V)return;const A=V.aHold;V.aHold=null;relayout(A);},120);}
+/* v91 : chaque changement de taille (plein écran, disposition, zoom, séparateur) garde la même page à l'écran */
+function relayout(A,docs){A=A||anchorsGet();V.lockA=true;(docs||visDocs()).forEach(d=>{layoutPages(d,true);anchorRestore(d,A[d]);});requestAnimationFrame(()=>{if(V)V.lockA=false;});}
 /* Dispositions (15 nov. 2026) : single = un document + liste ; split = cours | annale + liste ; split2 = cours | annale ; focus = un document seul */
 const LAYS=['single','split','split2','focus'];
 function getLay(){const def=window.innerWidth>=1100?'split':'single';try{const l=localStorage.getItem('ca_layout');return LAYS.includes(l)?l:def;}catch(e){return def;}}
@@ -1100,14 +1142,18 @@ function applyLay(l){
   el.querySelectorAll('[data-a="lay"]').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
   sc('course').hidden=!isSplit()&&V.doc!=='course';
   sc('annale').hidden=!isSplit()&&V.doc!=='annale';
+  if(!isSplit()&&V.max){V.max=null;el.removeAttribute('data-max');}
+  splitApply();
 }
 async function setLay(l){
   if(!V)return;
+  const A=anchorsGet();V.lockA=true;
   applyLay(l);
   if(isSplit()){await showDoc(V.doc==='annale'?'course':'annale',true);if(!V)return;}
   else await showDoc(V.doc);
   if(!V)return;
-  visDocs().forEach(d=>layoutPages(d,true));drawOverlays();
+  V.lockA=true;visDocs().forEach(d=>{layoutPages(d,true);anchorRestore(d,A[d]||V.anchor[d]);});drawOverlays();
+  requestAnimationFrame(()=>{if(V)V.lockA=false;});
 }
 async function getPdf(doc){
   if(V.pdf[doc])return V.pdf[doc];
@@ -1128,15 +1174,16 @@ async function showDoc(doc,keepCur){
   await getPdf(doc);if(!V)return;
   const box=$('ca-pages-'+doc);
   if(!box.childElementCount){
-    box.innerHTML=V.dims[doc].map((d,i)=>`<div class="ca-page" data-doc="${doc}" data-p="${i+1}"><canvas></canvas><div class="ca-ov"></div><div class="ca-ov2"></div><span class="ca-pn">${i+1}</span></div>`).join('');
+    box.innerHTML=V.dims[doc].map((d,i)=>`<div class="ca-page" data-doc="${doc}" data-p="${i+1}"><canvas></canvas><div class="k91-tr"></div><div class="ca-ov"></div><div class="ca-ov2"></div><div class="k91-ed"></div><span class="ca-pn">${i+1}</span></div>`).join('');
     if(!V.io[doc])V.io[doc]=new IntersectionObserver(onIO,{root:sc(doc),rootMargin:'900px 0px'});
     box.querySelectorAll('.ca-page').forEach(p=>V.io[doc].observe(p));
   }
+  const A=V.anchor[doc];
   layoutPages(doc,false);
   drawOverlays();
-  sc(doc).scrollTop=V.scrollPos[doc]||0;
+  if(A&&A.p)anchorRestore(doc,A);else sc(doc).scrollTop=V.scrollPos[doc]||0;
 }
-function pageWidth(doc){const s=sc(doc);const avail=Math.max(220,(s&&s.clientWidth?s.clientWidth:800)-28);return Math.round(Math.min(avail,isSplit()?1400:960)*V.zoom);}
+function pageWidth(doc){const s=sc(doc);const avail=Math.max(220,(s&&s.clientWidth?s.clientWidth:800)-28);return Math.round(Math.min(avail,isSplit()?1400:960)*(V.zoomD[doc]||1));}
 function layoutPages(doc,rerender){
   const W=pageWidth(doc);
   document.querySelectorAll(`#ca-pages-${doc} .ca-page`).forEach(el=>{
@@ -1144,7 +1191,10 @@ function layoutPages(doc,rerender){
     if(rerender&&el.dataset.r){el.dataset.r='';if(el._vis)renderPage(el);}
   });
 }
-function onIO(entries){entries.forEach(en=>{const el=en.target;el._vis=en.isIntersecting;if(en.isIntersecting){if(!el.dataset.r)renderPage(el);}else releasePage(el);});}
+function onIO(entries){entries.forEach(en=>{const el=en.target;el._vis=en.isIntersecting;if(en.isIntersecting){if(!el.dataset.r)renderPage(el);}else{V.rq=V.rq.filter(x=>x!==el);V.rq.push(el);}});
+  /* v91 : on garde les 28 dernières pages dessinées (revenir en arrière / changer de thème = instantané) */
+  while(V.rq.length>28){const o=V.rq.shift();if(!o._vis)releasePage(o);}}
+function prime(doc,p){[p,p+1,p-1].forEach(n=>{const el=document.querySelector(`#ca-pages-${doc} .ca-page[data-p="${n}"]`);if(el&&!el.dataset.r)renderPage(el);});}
 async function renderPage(el){
   if(!V)return;
   const doc=el.dataset.doc,p=+el.dataset.p,pdf=await getPdf(doc);if(!pdf||!V)return;
@@ -1160,6 +1210,7 @@ async function renderPage(el){
     el._task=page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:showAnn?(AM.ENABLE!=null?AM.ENABLE:1):(AM.DISABLE!=null?AM.DISABLE:0)});
     await el._task.promise;
     const old=el.querySelector('canvas');if(old)old.replaceWith(cv);
+    el.dispatchEvent(new CustomEvent('ca-rendered',{bubbles:true}));
   }catch(e){if(!e||e.name!=='RenderingCancelledException')console.warn('[cours-annales] rendu',e);el.dataset.r='';}
   el._task=null;
 }
@@ -1173,7 +1224,11 @@ function releasePage(el){
 function drawOverlays(){
   if(!V)return;
   const P=V.P,cnt=counts(P),selSeg=V.sel&&V.sel.type==='seg'?V.sel.id:null,selQ=V.sel&&V.sel.type==='q'?V.sel.id:null;
+  const selSegs=selSeg?(V.sel.ids||[selSeg]):[];
   const selQSegs=selQ&&linkOf(P,selQ)?linkOf(P,selQ).segs:[];
+  /* v91 : toutes les questions du passage cliqué sont colorées dans l'annale (avant : une seule) */
+  const selQs=new Set(selQ?[selQ]:selSegs.flatMap(sid=>qsOfSeg(P,sid).map(q=>q.id)));
+  const curQ=selQ||V.selCur||null;
   if($('ca-pages-course').childElementCount){
     const byP={};P.segs.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s);});
     document.querySelectorAll('#ca-pages-course .ca-page').forEach(el=>{
@@ -1183,13 +1238,14 @@ function drawOverlays(){
         const c=cnt.get(s.id);
         if(!c&&!V.placing)continue;
         const cls=(c?`ca-mk ca-c${lvl(c.n)}${c.sure?'':' unsure'}`:'ca-mk ca-hit')+(s.user?' user':'');
-        const isSel=s.id===selSeg||selQSegs.includes(s.id),on=isSel?' sel':'';
+        const isSel=selSegs.includes(s.id)||selQSegs.includes(s.id),on=isSel?' sel':'';
         h+=s.r.map(R=>`<div class="${cls}${on}" data-s="${s.id}" style="left:${(R[0]*100).toFixed(2)}%;top:${(R[1]*100).toFixed(2)}%;width:${((R[2]-R[0])*100).toFixed(2)}%;height:${((R[3]-R[1])*100).toFixed(2)}%"></div>`).join('');
         /* petite croix pour retirer le surlignage sélectionné (16 nov. 2026) */
         if(isSel&&c&&!V.placing){
           const R=s.r.reduce((m,r)=>r[1]<m[1]||(r[1]===m[1]&&r[2]>m[2])?r:m,s.r[0]);
           const tip=selQ?'Pas ici : retirer ce passage de la question':'Retirer ce surlignage';
-          x+=`<button class="ca-mkx" data-a="${selQ?'unlink':'rmSeg'}" data-s="${s.id}"${selQ?` data-q="${selQ}"`:''} title="${tip}" style="left:${(Math.min(R[2],.985)*100).toFixed(2)}%;top:${(Math.max(R[1],.015)*100).toFixed(2)}%"><span class="ms">close</span></button>`;
+          if(s.id!==(selQ?selQSegs[0]:selSeg)&&!selQ)continue;
+          x+=`<button class="ca-mkx" data-a="${selQ?'unlink':'rmSeg'}" data-s="${s.id}"${selQ?` data-q="${selQ}"`:''} title="${tip}" style="left:${(Math.max(.16,Math.min(R[2],.985))*100).toFixed(2)}%;top:${((R[1]<.045?Math.min(.97,R[3]+.004):R[1])*100).toFixed(2)}%"${R[1]<.045?' data-below="1"':''}><span class="ms">link_off</span><em>${selQ?'Pas ici':'Retirer'}</em></button>`;
         }
       }
       el.querySelector('.ca-ov').innerHTML=h;
@@ -1199,13 +1255,19 @@ function drawOverlays(){
   if($('ca-pages-annale').childElementCount){
     const byP={};
     P.qs.forEach(q=>{
-      const l=linkOf(P,q.id),tag=l?`p. ${[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p))].filter(Boolean).join(', ')}`:'pas dans le cours';
-      const add=(p,y0,y1)=>{(byP[p]=byP[p]||[]).push({q,y0:Math.max(0,y0),y1:Math.min(1,y1),tag,l});};
-      if(q.pageEnd===q.page||!q.pageEnd)add(q.page,q.y-.03,Math.max(q.y+.04,(q.yEnd||q.y)+.014));
-      else{add(q.page,q.y-.03,.965);add(q.pageEnd,.035,(q.yEnd||.1)+.014);}
+      const l=linkOf(P,q.id),pg=l?[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p))].filter(Boolean).sort((a,b)=>a-b):[];
+      const tag=l?`p. ${pg.join(', ')}${l.offTema&&!l.ok?' · autre thème ?':''}`:'pas dans le cours',uns=isUnsure(l),fix=!!(l&&l.moved);
+      const add=(p,y0,y1,first)=>{(byP[p]=byP[p]||[]).push({q,y0:Math.max(.006,y0),y1:Math.min(.985,y1),tag,l,uns,fix,first});};
+      /* du filet au-dessus du numéro jusqu'à la dernière ligne (« Cours : p. … », notes) */
+      const pL=q.pageLast||q.pageEnd||q.page,yL=Math.max(q.yLast||0,q.yEnd||0,q.y+.03)+.012;
+      const y0=q.y-.034;
+      if(pL===q.page)add(q.page,y0,yL,true);
+      else{add(q.page,y0,.965,true);for(let k=q.page+1;k<pL;k++)add(k,.035,.965,false);add(pL,.035,yL,false);}
     });
     document.querySelectorAll('#ca-pages-annale .ca-page').forEach(el=>{
-      el.querySelector('.ca-ov').innerHTML=(byP[+el.dataset.p]||[]).map(z=>`<div class="ca-qz${z.l?' linked':''}${z.q.id===selQ?' sel':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%"><span class="ca-qtag${z.l?' ca-c'+lvl(1):''}"><span class="ms">${z.l?'menu_book':'remove'}</span>${esc(z.tag)}</span></div>`).join('');
+      const zs=(byP[+el.dataset.p]||[]).sort((a,b)=>a.y0-b.y0);
+      zs.forEach((z,i)=>{const n=zs[i+1];if(n&&z.y1>n.y0-.004)z.y1=Math.max(z.y0+.02,n.y0-.004);});
+      el.querySelector('.ca-ov').innerHTML=zs.map(z=>`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse'):'Pas trouvée dans ce cours'}"><span class="ms">${z.l?(z.fix?'auto_fix_high':'menu_book'):'remove'}</span>${esc(z.tag)}</span>`:''}</div>`).join('');
     });
   }
 }
@@ -1223,11 +1285,15 @@ function qMeta(q){const m=q.dup&&V&&V.qById.get(q.dup);return `${esc(q.exam||'An
 function qCard(q,opts){
   const P=V.P,l=linkOf(P,q.id),L='ABCDEFGH',uns=isUnsure(l);
   const pages=l?[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p).filter(Boolean))]:[];
-  return `<div class="ca-qc${uns?' unsure':''}" data-q="${q.id}">
+  const sec=secOf(P,q),R=sec&&P.temaR&&P.temaR[sec.i],chg=qChanged(P,q.id);
+  return `<div class="ca-qc${uns?' unsure':''}${opts&&opts.cur?' cur':''}" data-q="${q.id}">
     <div class="ca-qm"><span>${qMeta(q)}</span>${l?`<span class="ca-pill${uns?' warn':''}">${uns?'à vérifier':'p. '+pages.join(', ')}</span>`:'<span class="ca-pill off">pas dans le cours</span>'}</div>
     <div class="ca-qt">${esc(q.text)}</div>
     ${!l&&q.aiHint?`<div class="ca-hint"><span class="ms" style="font-size:16px;vertical-align:-3px">lightbulb</span> ${q.aiHint.t?`L’IA indique la page <b>${q.aiHint.p}</b> : « ${esc(q.aiHint.t.slice(0,180))} ». Je n’ai pas retrouvé ce texte dans le PDF : clique sur « Placer à la main ».`:`L’annale indique la page <b>${q.aiHint.p}</b> du cours, sans passage surligné : clique sur « Placer à la main » si tu le trouves.`}</div>`:''}
-    <ol class="ca-ans">${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check</span>':''}</li>`).join('')}</ol>
+    ${sec?`<div class="ca-sec"><span class="ms">bookmark</span><span>${esc(secShort(sec))}${R?` · cours p. ${R.a}–${R.b}`:''}</span><button class="ca-secb" data-a="setSec" data-q="${q.id}" title="Ce n’est pas le bon thème ? Choisis-en un autre">Changer</button></div>`:''}
+    ${l&&l.offTema&&!l.ok?`<div class="ca-hint ca-moved"><span class="ms" style="font-size:16px;vertical-align:-3px">help</span> L’annale range cette question dans le ${esc(sec?secShort(sec):'thème indiqué')}${R?` (cours p. ${R.a}–${R.b})`:''}, mais le passage trouvé est p. ${esc((l.offTema.from||[]).join(', '))}. Si c’est juste : « C’est juste ». Sinon : « Changer » de thème ou « Placer à la main ».</div>`:''}
+    ${l&&l.moved?`<div class="ca-hint ca-moved"><span class="ms" style="font-size:16px;vertical-align:-3px">auto_fix_high</span> Le PDF la plaçait p. ${esc((l.moved.from||[]).join(', '))}, hors du ${esc(sec?secShort(sec):'thème')} : je l’ai remise dans le bon thème. Vérifie, puis « C’est juste ».</div>`:''}
+    ${q.free?`<div class="ca-free"><b>Réponse</b><span>${esc(q.answers[0]||'')}</span></div>`:`<ol class="ca-ans">${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check</span>':''}</li>`).join('')}</ol>`}
     <div class="ca-qa">
       ${l&&opts&&opts.go?`<button class="btn btn-g btn-sm" data-a="goq" data-q="${q.id}"><span class="ms">menu_book</span>Voir dans le cours</button>`:''}
       <button class="btn btn-g btn-sm" data-a="toAnnale" data-q="${q.id}"><span class="ms">quiz</span>Voir dans l’annale</button>
@@ -1235,17 +1301,18 @@ function qCard(q,opts){
       <button class="btn btn-g btn-sm" data-a="place" data-q="${q.id}"><span class="ms">ads_click</span>${l?'Ajouter un passage':'Placer à la main'}</button>
       ${l&&opts&&opts.seg?`<button class="btn btn-g btn-sm ca-danger" data-a="unlink" data-q="${q.id}" data-s="${opts.seg}"><span class="ms">link_off</span>Pas ici</button>`:''}
       ${l&&!(opts&&opts.seg)?`<button class="btn btn-g btn-sm ca-danger" data-a="unlinkAll" data-q="${q.id}"><span class="ms">link_off</span>Retirer</button>`:''}
+      ${chg?`<button class="btn btn-g btn-sm" data-a="restoreQ" data-q="${q.id}"><span class="ms">undo</span>Remettre comme au départ</button>`:''}
     </div></div>`;
 }
 function renderPanel(){
   if(!V)return;
   const P=V.P,pn=$('ca-panel');
   if(V.sel&&V.sel.type==='seg'){
-    const s=V.segById.get(V.sel.id),qs=qsOfSeg(P,V.sel.id);
+    const s=V.segById.get(V.sel.id),qs=[...new Map((V.sel.ids||[V.sel.id]).flatMap(sid=>qsOfSeg(P,sid)).map(q=>[q.id,q])).values()].sort(qOrder);
     pn.innerHTML=`<div class="ca-ph"><button class="ca-ib" data-a="back" title="Toutes les questions"><span class="ms">arrow_back</span></button><div><b>${qs.length?`Tombé ${nDistinct(qs)} fois`:'Passage'}</b><small>page ${s?s.p:'?'}</small></div></div>
       <blockquote class="ca-quote ca-c${lvl(nDistinct(qs)||1)}">${s&&s.user?'<span class="ms" style="font-size:16px;vertical-align:-3px;margin-right:4px">crop_free</span>':''}${esc(s?s.t:'')}</blockquote>
       ${qs.length?`<div class="ca-segbar"><button class="btn btn-g btn-sm ca-danger" data-a="rmSeg" data-s="${V.sel.id}"><span class="ms">ink_eraser</span>Retirer ce surlignage</button></div>`:''}
-      <div class="ca-list">${qs.map(q=>qCard(q,{seg:V.sel.id})).join('')||'<p class="ca-empty">Aucune question reliée à ce passage.</p>'}</div>`;
+      <div class="ca-list">${qs.map(q=>qCard(q,{seg:(V.sel.ids||[V.sel.id]).find(sid=>{const l=linkOf(P,q.id);return l&&l.segs.includes(sid);})||V.sel.id,cur:q.id===V.selCur})).join('')||'<p class="ca-empty">Aucune question reliée à ce passage.</p>'}</div>`;
     return;
   }
   if(V.sel&&V.sel.type==='q'){
@@ -1255,30 +1322,37 @@ function renderPanel(){
   }
   const st=stats(P);
   const pend=new Set(P.pending||[]);
-  const list=P.qs.filter(q=>{const l=linkOf(P,q.id);return V.filter==='in'?!!l:V.filter==='uns'?isUnsure(l):(!l&&!pend.has(q.id));});
+  const chg=new Set(changedQs(P));
+  let list=P.qs.filter(q=>{const l=linkOf(P,q.id);return V.filter==='in'?!!l:V.filter==='uns'?isUnsure(l):V.filter==='rm'?chg.has(q.id):(!l&&!pend.has(q.id));});
+  if(V.sort==='cours')list=list.slice().sort((a,b)=>coursePos(a)-coursePos(b));
   const chip=(f,lab,n)=>`<button class="ca-chip${V.filter===f?' on':''}" data-a="filter" data-f="${f}">${lab} <b>${n}</b></button>`;
   pn.innerHTML=`<div class="ca-ph"><div><b>Questions de l’annale</b><small>clique pour aller au passage</small></div></div>
-    <div class="ca-chips">${chip('in','Dans ce cours',st.inC)}${chip('uns','À vérifier',st.uns)}${chip('none','Pas trouvées',st.none)}</div>
+    <div class="ca-chips">${chip('in','Dans ce cours',st.inC)}${chip('uns','À vérifier',st.uns)}${chip('none','Pas trouvées',st.none)}${chg.size?chip('rm','Corrigées par toi',chg.size):''}</div>
+    <div class="ca-sortb"><span>Ordre :</span><button class="${V.sort!=='cours'?'on':''}" data-a="sort" data-s="annale">de l’annale</button><button class="${V.sort==='cours'?'on':''}" data-a="sort" data-s="cours">du cours</button></div>
+    ${V.filter==='rm'?`<p class="ca-hint">Les questions dont tu as changé le passage. « Remettre » = comme au départ.${chg.size?' <button class="btn btn-g btn-sm" data-a="resetAll"><span class="ms">restart_alt</span>Tout remettre par défaut</button>':''}</p>`:''}
     ${V.filter==='none'&&list.length?'<p class="ca-hint">Souvent normal : l’annale couvre plusieurs cours. Si une question est bien dans ce cours, clique dessus puis « Placer à la main ».</p>':''}
     ${V.filter==='uns'&&list.length?'<p class="ca-hint">L’IA n’est pas sûre de ces passages : vérifie-les, puis « C’est juste » ou « Retirer ».</p>':''}
     <div class="ca-list">${list.map(q=>{const l=linkOf(P,q.id),uns=isUnsure(l),pages=l?[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p).filter(Boolean))]:[];
-      return `<button class="ca-qi${uns?' unsure':''}" data-a="openq" data-q="${q.id}"><span class="ca-qm"><span>${qMeta(q)}</span>${l?`<span class="ca-pill${uns?' warn':''}">${uns?'à vérifier':'p. '+pages.join(', ')}</span>`:''}</span><span class="ca-qt2">${esc(q.text)}</span></button>`;}).join('')||'<p class="ca-empty">Rien ici.</p>'}</div>`;
+      return `<div class="ca-qiw"><button class="ca-qi${uns?' unsure':''}" data-a="openq" data-q="${q.id}"><span class="ca-qm"><span>${qMeta(q)}</span>${l?`<span class="ca-pill${uns?' warn':''}">${uns?'à vérifier':'p. '+pages.join(', ')}</span>`:''}</span><span class="ca-qt2">${esc(q.text)}</span></button>${V.filter==='rm'?`<button class="ca-rest" data-a="restoreQ" data-q="${q.id}" title="Remettre comme au départ"><span class="ms">undo</span>Remettre</button>`:''}</div>`;}).join('')||'<p class="ca-empty">Rien ici.</p>'}</div>`;
 }
 function openSheet(on){const v=$('ca-viewer');if(v)v.classList.toggle('sheet',on!==false);}
 async function goToSeg(sid,flash){
   const s=V.segById.get(sid);if(!s)return;
   if(V.doc!=='course'&&!isSplit())await showDoc('course');
   const el=document.querySelector(`#ca-pages-course .ca-page[data-p="${s.p}"]`),S=sc('course');if(!el)return;
-  const y=el.offsetTop+s.r[0][1]*el.clientHeight-S.clientHeight*.28;
-  S.scrollTo({top:Math.max(0,y),behavior:'smooth'});
+  const y=pTop(el,S)+s.r[0][1]*el.clientHeight-S.clientHeight*.28;
+  prime('course',s.p);
+  S.scrollTo({top:Math.max(0,y),behavior:Math.abs(S.scrollTop-y)>S.clientHeight*4?'auto':'smooth'});
   if(flash)setTimeout(()=>document.querySelectorAll(`#ca-pages-course .ca-mk[data-s="${sid}"]`).forEach(m=>{m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash');}),450);
 }
-async function goToQ(qid){
+async function goToQ(qid,keep){
   const q=V.qById.get(qid);if(!q)return;
   if(V.doc!=='annale'&&!isSplit())await showDoc('annale');
-  V.sel={type:'q',id:qid};renderAll();
+  if(!keep)V.sel={type:'q',id:qid};else V.selCur=qid;
+  renderAll();
   const el=document.querySelector(`#ca-pages-annale .ca-page[data-p="${q.page}"]`),S=sc('annale');if(!el)return;
-  S.scrollTo({top:Math.max(0,el.offsetTop+q.y*el.clientHeight-S.clientHeight*.2),behavior:'smooth'});
+  const y=pTop(el,S)+q.y*el.clientHeight-S.clientHeight*.2;prime('annale',q.page);
+  S.scrollTo({top:Math.max(0,y),behavior:Math.abs(S.scrollTop-y)>S.clientHeight*4?'auto':'smooth'});
   setTimeout(()=>document.querySelectorAll(`#ca-pages-annale .ca-qz[data-q="${qid}"]`).forEach(m=>{m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash');}),450);
 }
 /* Tracer un cadre libre (image, schéma…) en mode « Ajouter un passage » — 16 nov. 2026 */
@@ -1314,15 +1388,16 @@ function vUp(e){
   const sid='U'+Date.now().toString(36);
   const seg={id:sid,p,r:[r],t:txt?txt.slice(0,600):`Zone dessinée (image / schéma), page ${p}`,user:true};
   V.P.segs.push(seg);V.segById.set(sid,seg);
-  const qid=V.placing,l=V.P.links[qid]||{segs:[],conf:1,src:'main',ok:true};
+  const qid=V.placing;histPush([qid],'Zone ajoutée',null);const l=V.P.links[qid]||{segs:[],conf:1,src:'main',ok:true};
   l.segs.push(sid);l.src='main';l.ok=true;l.conf=1;V.P.links[qid]=l;
   V.placing=null;V.sel={type:'seg',id:sid};saveSoon();renderAll();notify('Zone surlignée et reliée à la question','ok');
 }
 function rmSeg(sid){
   const P=V.P,s=V.segById.get(sid);
+  histPush(qsOfSeg(P,sid).map(q=>q.id),'Surlignage retiré',s&&s.user?[s]:null);
   P.qs.forEach(q=>{const l=P.links[q.id];if(l&&l.segs&&l.segs.includes(sid)){l.segs=l.segs.filter(x=>x!==sid);l.ok=true;if(!l.segs.length){l.src='main';l.conf=0;}}});
   if(s&&s.user){P.segs=P.segs.filter(x=>x.id!==sid);V.segById.delete(sid);}
-  V.sel=null;saveSoon();renderAll();notify('Surlignage retiré','ok');
+  V.sel=null;saveSoon();renderAll();toast('Surlignage retiré');
 }
 function vClick(e){
   if(!V)return;
@@ -1331,44 +1406,279 @@ function vClick(e){
   if(!menu.hidden&&!e.target.closest('#ca-menu')&&!e.target.closest('[data-a="menu"]'))menu.hidden=true;
   const mk=e.target.closest('.ca-mk');
   if(mk&&V.placing){
-    const qid=V.placing,sid=mk.dataset.s,l=V.P.links[qid]||{segs:[],conf:1,src:'main',ok:true};
+    const qid=V.placing,sid=mk.dataset.s;histPush([qid],'Passage ajouté');const l=V.P.links[qid]||{segs:[],conf:1,src:'main',ok:true};
     if(!l.segs.includes(sid))l.segs.push(sid);l.src='main';l.ok=true;l.conf=1;V.P.links[qid]=l;
     V.placing=null;V.sel={type:'seg',id:sid};saveSoon();renderAll();notify('Passage relié à la question','ok');return;
   }
-  if(mk){V.sel={type:'seg',id:mk.dataset.s};renderAll();openSheet(true);if(V.lay==='split2'){const q1=qsOfSeg(V.P,mk.dataset.s)[0];if(q1)goToQ(q1.id);}return;}
+  if(mk){
+    /* v91 : tous les passages sous la souris (deux surlignages superposés = deux questions) ; 2e clic = question suivante */
+    const ids=segsAt(mk,e),qs=[...new Map(ids.flatMap(sid=>qsOfSeg(V.P,sid)).map(q=>[q.id,q])).values()].sort(qOrder);
+    const same=V.sel&&V.sel.type==='seg'&&(V.sel.ids||[]).join()===ids.join();
+    const prevCur=V.sel&&V.sel.type==='q'?V.sel.id:V.selCur;
+    let k=0;if(qs.length>1){const i=qs.findIndex(q=>q.id===prevCur);if(i>=0&&(same||V.sel&&V.sel.type==='q'))k=(i+1)%qs.length;}
+    V.sel={type:'seg',id:mk.dataset.s,ids};V.selCur=qs[k]?qs[k].id:null;
+    renderAll();openSheet(true);
+    if(qs[k]&&isSplit())goToQ(qs[k].id,true);
+    if(qs.length>1)toast(`${qs.length} questions sur ce passage · ${k+1}/${qs.length}`,null,1800);
+    return;
+  }
   const qz=e.target.closest('.ca-qz');
-  if(qz){const l=linkOf(V.P,qz.dataset.q);V.sel={type:'q',id:qz.dataset.q};if(l){goToSeg(l.segs[0],true).then(()=>{if(V)renderAll();});}else renderAll();openSheet(true);return;}
+  if(qz){const l=linkOf(V.P,qz.dataset.q);V.sel={type:'q',id:qz.dataset.q};V.selCur=null;if(l){goToSeg(l.segs[0],true).then(()=>{if(V)renderAll();});}else renderAll();openSheet(true);return;}
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,P=V.P,qid=b.dataset.q;
   if(a==='close')closeViewer();
   else if(a==='doc'){if(isSplit()){V.doc=b.dataset.d;document.querySelectorAll('#ca-viewer .ca-seg-doc button').forEach(x=>x.classList.toggle('on',x.dataset.d===V.doc));}else showDoc(b.dataset.d).then(drawOverlays);}
   else if(a==='lay')setLay(b.dataset.l);
-  else if(a==='zoom'){V.zoom=Math.max(.6,Math.min(2.2,V.zoom*(b.dataset.z==='1'?1.2:1/1.2)));visDocs().forEach(d=>layoutPages(d,true));}
+  else if(a==='zoom')zoomBy(b.dataset.z==='1'?1.2:1/1.2);
+  else if(a==='zoom0')zoomBy(0);
+  else if(a==='max')maxDoc(b.dataset.d);
+  else if(a==='sort'){V.sort=b.dataset.s;try{localStorage.setItem('kp_ca_sort',V.sort);}catch(_){}renderPanel();}
+  else if(a==='restoreQ'){restoreQ(qid);}
+  else if(a==='undo'){undoLastFix();}
+  else if(a==='resetAll'){menu.hidden=true;resetAll();}
+  else if(a==='setSec'){secPick(b,qid);}
   else if(a==='sheet')openSheet(!$('ca-viewer').classList.contains('sheet'));
   else if(a==='back'){V.sel=null;renderAll();}
   else if(a==='filter'){V.filter=b.dataset.f;renderPanel();}
   else if(a==='openq'){const l=linkOf(P,qid);V.sel={type:'q',id:qid};renderAll();if(l){if(window.innerWidth<=820)openSheet(false);goToSeg(l.segs[0],true);}}
   else if(a==='goq'){const l=linkOf(P,qid);if(l){V.sel={type:'q',id:qid};if(window.innerWidth<=820)openSheet(false);goToSeg(l.segs[0],true).then(()=>{if(V)renderAll();});}}
   else if(a==='toAnnale')goToQ(qid);
-  else if(a==='ok'){if(P.links[qid])P.links[qid].ok=true;saveSoon();renderAll();}
-  else if(a==='unlink'){const sid=b.dataset.s,l=P.links[qid];if(l){l.segs=l.segs.filter(s=>s!==sid);l.ok=true;}const s=V.segById.get(sid);if(s&&s.user&&!qsOfSeg(P,sid).length){P.segs=P.segs.filter(x=>x.id!==sid);V.segById.delete(sid);}if(V.sel&&V.sel.type==='seg'&&V.sel.id===sid&&!qsOfSeg(P,sid).length)V.sel=null;saveSoon();renderAll();notify('Passage retiré de cette question','ok');}
+  else if(a==='ok'){histPush([qid],'Validée');if(P.links[qid]){P.links[qid].ok=true;delete P.links[qid].moved;delete P.links[qid].offTema;}saveSoon();renderAll();}
+  else if(a==='unlink'){const sid=b.dataset.s,l=P.links[qid];{const s0=V.segById.get(sid);histPush([qid],'Passage retiré de cette question',s0&&s0.user&&qsOfSeg(P,sid).length<=1?[s0]:null);}if(l){l.segs=l.segs.filter(s=>s!==sid);l.ok=true;}const s=V.segById.get(sid);if(s&&s.user&&!qsOfSeg(P,sid).length){P.segs=P.segs.filter(x=>x.id!==sid);V.segById.delete(sid);}if(V.sel&&V.sel.type==='seg'&&V.sel.id===sid&&!qsOfSeg(P,sid).length)V.sel=null;saveSoon();renderAll();toast('Passage retiré de cette question');}
   else if(a==='rmSeg')rmSeg(b.dataset.s);
-  else if(a==='unlinkAll'){if(P.links[qid])P.links[qid]={segs:[],conf:0,src:'main',ok:true};saveSoon();renderAll();}
+  else if(a==='unlinkAll'){histPush([qid],'Question retirée du cours');if(P.links[qid])P.links[qid]={segs:[],conf:0,src:'main',ok:true};saveSoon();renderAll();toast('Question retirée du cours');}
   else if(a==='place'){V.placing=qid;if(V.doc!=='course')showDoc('course').then(renderAll);else renderAll();openSheet(false);}
   else if(a==='cancelPlace'){V.placing=null;renderAll();}
   else if(a==='pend'){finishPending(b.dataset.m);}
   else if(a==='menu'){
     menu.hidden=!menu.hidden;
-    menu.innerHTML=`<button data-a="orig"><span class="ms">${P.showOrig?'check_box':'check_box_outline_blank'}</span>Afficher les surlignages d’origine du PDF</button>
+    const nCh=changedQs(P).length,nH=(P.hist||[]).length;
+    menu.innerHTML=`${nH?`<button data-a="undo"><span class="ms">undo</span>Annuler la dernière correction<small>Ctrl / ⌘ + Z</small></button>`:''}
+      <button data-a="filterRm"><span class="ms">history</span>Questions que j’ai corrigées <b>${nCh}</b></button>
+      <button data-a="resetAll"${nCh?'':' disabled'}><span class="ms">restart_alt</span>Tout remettre par défaut</button>
+      <hr>
+      <button data-a="orig"><span class="ms">${P.showOrig?'check_box':'check_box_outline_blank'}</span>Afficher les surlignages d’origine du PDF</button>
       <button data-a="rerun"><span class="ms">refresh</span>Relancer la recherche automatique</button>
       <button data-a="rename"><span class="ms">edit</span>Renommer</button>
       <button data-a="del" class="ca-danger"><span class="ms">delete</span>Supprimer ce cours relié</button>`;
   }
+  else if(a==='filterRm'){menu.hidden=true;V.sel=null;V.filter='rm';renderAll();openSheet(true);if(V.lay==='split2'||V.lay==='focus')setLay('split');}
   else if(a==='orig'){P.showOrig=!P.showOrig;menu.hidden=true;saveSoon();document.querySelectorAll('#ca-pages-course .ca-page').forEach(el=>{el.dataset.r='';if(el._vis)renderPage(el);});}
   else if(a==='rerun'){menu.hidden=true;const p=P;closeViewer(true);wzOpen(p);}
   else if(a==='rename'){menu.hidden=true;kcPrompt('Nouveau nom',P.name).then(n=>{if(n&&n.trim()){P.name=n.trim();saveSoon();const t=document.querySelector('#ca-viewer .ca-ttl b');if(t)t.textContent=P.name;}});}
   else if(a==='del'){menu.hidden=true;delProject(P.id,P.name,true);}
 }
+/* ═════════ v91 (1er déc. 2026) : position gardée, zoom, séparateur, plusieurs questions, thèmes, retour arrière ═════════ */
+function pTop(el,S){return el.getBoundingClientRect().top-S.getBoundingClientRect().top+S.scrollTop;}
+const A_Y=44;   /* point de repère : juste sous l'en-tête collant du document */
+function anchorAt(doc,y){
+  const S=sc(doc);if(!S||S.hidden||!S.clientHeight)return null;
+  const pages=$('ca-pages-'+doc).children;if(!pages.length)return null;
+  const f0=pages[0],base=pTop(f0,S)-f0.offsetTop,yy=S.scrollTop+(y==null?A_Y:y);
+  let lo=0,hi=pages.length-1;
+  while(lo<hi){const m=(lo+hi+1)>>1;if(pages[m].offsetTop+base<=yy)lo=m;else hi=m-1;}
+  const el=pages[lo],t=el.offsetTop+base;
+  return {p:+el.dataset.p,f:Math.max(0,Math.min(1.2,(yy-t)/Math.max(1,el.offsetHeight))),y:y==null?A_Y:y};
+}
+function anchorSave(d){const a=anchorAt(d);if(a){V.anchor[d]=a;clearTimeout(V.posT);V.posT=setTimeout(posFlush,700);}}
+function anchorsGet(){const A={};['course','annale'].forEach(d=>{A[d]=anchorAt(d)||V.anchor[d]||null;});return A;}
+function anchorRestore(doc,A){
+  if(!A||!A.p)return;const S=sc(doc),el=document.querySelector(`#ca-pages-${doc} .ca-page[data-p="${A.p}"]`);if(!S||!el||S.hidden)return;
+  S.scrollTop=Math.max(0,pTop(el,S)+A.f*el.offsetHeight-(A.y==null?A_Y:A.y));
+  V.anchor[doc]={p:A.p,f:A.f,y:A_Y};
+}
+function posLoad(id){try{const o=JSON.parse(localStorage.getItem('kp_ca_pos')||'{}')[id];return o?{course:o.course||null,annale:o.annale||null}:{};}catch(e){return {};}}
+function posFlush(){
+  if(!V||!V.P)return;
+  try{const all=JSON.parse(localStorage.getItem('kp_ca_pos')||'{}');all[V.P.id]={course:V.anchor.course||null,annale:V.anchor.annale||null,t:Date.now()};
+    const k=Object.keys(all).sort((a,b)=>(all[b].t||0)-(all[a].t||0));k.slice(30).forEach(x=>delete all[x]);
+    localStorage.setItem('kp_ca_pos',JSON.stringify(all));}catch(e){}
+}
+/* zoom (boutons, Ctrl + molette, pincer le pavé tactile) — chaque document a le sien */
+function zoomLoad(){try{const z=JSON.parse(localStorage.getItem('kp_ca_zoom')||'{}');return {course:+z.course||1,annale:+z.annale||1};}catch(e){return {course:1,annale:1};}}
+function zoomDoc(){return isSplit()?(V.focusDoc||'course'):V.doc;}
+function zoomChip(){const b=$('ca-zpct');if(b&&V){const d=zoomDoc();b.textContent=Math.round((V.zoomD[d]||1)*100)+'%';b.title=`Zoom du ${d==='course'?'cours':'de l’annale'} · clic = 100 %`;}}
+let zT=null;
+function zoomBy(f,doc,clientY,live){
+  if(!V)return;doc=doc||zoomDoc();const S=sc(doc);if(!S||S.hidden)return;
+  const z0=V.zoomD[doc]||1,z=f===0?1:Math.max(.5,Math.min(3.5,z0*f));if(Math.abs(z-z0)<.001)return;
+  const y=clientY!=null?clientY-S.getBoundingClientRect().top:S.clientHeight/2;
+  const A=anchorAt(doc,y);
+  V.zoomD[doc]=z;V.lockA=true;
+  layoutPages(doc,!live);anchorRestore(doc,A);
+  requestAnimationFrame(()=>{if(V)V.lockA=false;});
+  if(live){clearTimeout(zT);zT=setTimeout(()=>{if(V)layoutPages(doc,true);},220);}
+  try{localStorage.setItem('kp_ca_zoom',JSON.stringify(V.zoomD));}catch(e){}
+  zoomChip();
+}
+function wheelZoom(e,d){if(!V||!(e.ctrlKey||e.metaKey))return;e.preventDefault();V.focusDoc=d;zoomBy(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.0045),d,e.clientY,true);}
+/* largeur du cours / de l'annale : séparateur à glisser + bouton « agrandir » */
+function splitRatio(){try{const r=+localStorage.getItem('kp_ca_split');return r>=.12&&r<=.88?r:.5;}catch(e){return .5;}}
+function splitApply(){
+  const el=$('ca-viewer');if(!el||!V)return;
+  const c=sc('course'),a=sc('annale'),col=getComputedStyle($('ca-docs')).flexDirection==='column';
+  if(isSplit()&&!V.max&&!col){c.style.flex=`0 0 calc(${(splitRatio()*100).toFixed(2)}% - 5px)`;a.style.flex='1 1 0';}
+  else{c.style.flex='';a.style.flex='';}
+  el.querySelectorAll('.ca-dmax').forEach(b=>{const on=V.max===b.dataset.d;b.innerHTML=`<span class="ms">${on?'close_fullscreen':'open_in_full'}</span>`;b.title=on?'Revenir aux deux documents':(b.dataset.d==='course'?'Agrandir le cours (cacher l’annale)':'Agrandir l’annale (cacher le cours)');});
+}
+function splitInit(){
+  const h=$('ca-split');if(!h)return;let D=null;
+  h.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();const r=$('ca-docs').getBoundingClientRect();D={r,id:e.pointerId};h.setPointerCapture(e.pointerId);h.classList.add('drag');document.body.classList.add('ca-resizing');});
+  h.addEventListener('pointermove',e=>{if(!D)return;const x=(e.clientX-D.r.left)/D.r.width;try{localStorage.setItem('kp_ca_split',Math.max(.12,Math.min(.88,x)).toFixed(4));}catch(_){}splitApply();});
+  const up=()=>{if(!D)return;D=null;h.classList.remove('drag');document.body.classList.remove('ca-resizing');onResize();};
+  h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
+  h.addEventListener('dblclick',()=>{try{localStorage.setItem('kp_ca_split','0.5');}catch(_){}splitApply();onResize();});
+}
+function maxDoc(d){
+  if(!V)return;
+  if(!isSplit()){setLay('split2').then(()=>{if(V){V.max=null;splitApply();}});return;}
+  const A=anchorsGet();V.max=V.max===d?null:d;
+  const el=$('ca-viewer');if(V.max)el.dataset.max=V.max;else el.removeAttribute('data-max');
+  splitApply();clearTimeout(rT);V.aHold=null;relayout(A);
+}
+/* passages sous le clic (surlignages superposés) */
+function segsAt(mk,e){
+  const pg=mk.closest('.ca-page'),out=[mk.dataset.s];if(!pg)return out;
+  const b=pg.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height,p=+pg.dataset.p,cnt=counts(V.P),pad=.004;
+  V.P.segs.forEach(s=>{if(s.p!==p||out.includes(s.id)||!cnt.get(s.id))return;if(s.r.some(R=>x>=R[0]-pad&&x<=R[2]+pad&&y>=R[1]-pad&&y<=R[3]+pad))out.push(s.id);});
+  return out;
+}
+function qIdx(q){if(!V.qIdx||V.qIdx.size!==V.P.qs.length)V.qIdx=new Map(V.P.qs.map((x,i)=>[x.id,i]));return V.qIdx.get(q.id)||0;}
+function qOrder(a,b){return qIdx(a)-qIdx(b);}
+function coursePos(q){const l=linkOf(V.P,q.id);if(!l)return 1e9+qIdx(q);let m=1e9;l.segs.forEach(sid=>{const s=V.segById.get(sid);if(s)m=Math.min(m,s.p*1000+Math.round(s.r[0][1]*999));});return m;}
+/* petit message en bas, avec « Annuler » */
+function toast(msg,undo,ms){
+  const v=$('ca-viewer');if(!v)return;let t=v.querySelector('.ca-toast');
+  if(!t){t=document.createElement('div');t.className='ca-toast';v.appendChild(t);t.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='undo')undoLastFix();t.classList.remove('on');});}
+  const canUndo=undo!==null&&undo!==false&&V&&(V.P.hist||[]).length;
+  t.innerHTML=`<span class="ms">${canUndo?'check_circle':'info'}</span><span>${esc(msg)}</span>${canUndo?'<button data-t="undo"><span class="ms">undo</span>Annuler</button>':''}<button data-t="x" class="ca-toast-x" aria-label="Fermer"><span class="ms">close</span></button>`;
+  t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),ms||6000);
+}
+const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
+function histPush(qids,label,segs){
+  const P=V.P;P.hist=P.hist||[];
+  P.hist.push({label,at:Date.now(),links:[...new Set(qids)].map(id=>[id,clone(P.links[id]||null),(V.qById.get(id)||{}).secO]),segs:segs?clone(segs):null});
+  if(P.hist.length>40)P.hist.splice(0,P.hist.length-40);
+}
+function undoLastFix(){
+  if(!V||!(V.P.hist||[]).length)return false;
+  const P=V.P,h=P.hist.pop();
+  (h.segs||[]).forEach(s=>{if(!V.segById.has(s.id)){P.segs.push(s);V.segById.set(s.id,s);}});
+  h.links.forEach(([id,l,so])=>{if(l)P.links[id]=l;else delete P.links[id];const q=V.qById.get(id);if(q){if(so==null)delete q.secO;else q.secO=so;}});
+  saveSoon();renderAll();toast('Annulé : '+h.label,false,2600);return true;
+}
+const lkey=l=>l&&l.segs&&l.segs.length?l.segs.slice().sort().join(','):'';
+function qChanged(P,qid){if(!P.linksD)return false;const q=V&&V.qById.get(qid);return lkey(P.links[qid])!==lkey(P.linksD[qid])||!!(q&&q.secO!=null&&q.secO!==q.sec);}
+function changedQs(P){return P.linksD?P.qs.filter(q=>qChanged(P,q.id)).map(q=>q.id):[];}
+function restoreQ(qid){
+  const P=V.P;histPush([qid],'Question remise comme au départ');
+  const d=clone(P.linksD&&P.linksD[qid]);if(d){d.segs=d.segs.filter(s=>V.segById.has(s));P.links[qid]=d;}else delete P.links[qid];
+  const q=V.qById.get(qid);if(q)delete q.secO;
+  saveSoon();renderAll();toast('Question remise comme au départ');
+}
+async function resetAll(){
+  const P=V.P,ids=changedQs(P);if(!ids.length){toast('Rien à remettre : tout est déjà comme au départ',null,2500);return;}
+  const ok=typeof kcConfirm==='function'?await kcConfirm(`Tout remettre par défaut ?\n${ids.length>1?`Tes ${ids.length} corrections (passages ajoutés, retirés, thèmes changés) seront annulées`:'Ta correction (passage ajouté, retiré ou thème changé) sera annulée'}. Tu pourras encore faire « Annuler ».`,{ok:'Tout remettre'}):true;
+  if(!ok||!V)return;
+  histPush(ids,'Tout remis par défaut',P.segs.filter(s=>s.user));
+  P.links=clone(P.linksD);P.qs.forEach(q=>delete q.secO);
+  const used=new Set();Object.values(P.links).forEach(l=>(l.segs||[]).forEach(s=>used.add(s)));
+  P.segs=P.segs.filter(s=>!s.user||used.has(s.id));V.segById=new Map(P.segs.map(s=>[s.id,s]));
+  V.sel=null;saveSoon();renderAll();toast(`${ids.length} question${ids.length>1?'s':''} remise${ids.length>1?'s':''} par défaut`);
+}
+/* l'annale relue une fois avec le nouveau lecteur : thèmes, questions sans options, bas de chaque question */
+async function annUpgrade(P){
+  if(P.annV===3||!P.annale||typeof window._annaleReadPdf!=='function')return false;
+  const lines=await window._annaleReadPdf(new Blob([P.annale],{type:'application/pdf'}),()=>{});
+  const qs2=parseAnnale(lines);if(!qs2.length)return false;
+  const key=q=>q.label?'L'+q.label:'N'+(q.examN||0)+'|'+q.num+'|'+clean(q.text).slice(0,40).toLowerCase();
+  const old=new Map(P.qs.map(q=>[key(q),q]));let mx=0;P.qs.forEach(q=>{const n=+String(q.id).replace(/\D/g,'');if(n>mx)mx=n;});
+  const out=qs2.map(n=>{const o=old.get(key(n));
+    if(o){old.delete(key(n));['page','y','pageEnd','yEnd','yLast','pageLast','sec','free','nic','text','answers','correct'].forEach(k=>{if(n[k]!==undefined)o[k]=n[k];else delete o[k];});if(n.coursP&&!o.coursP)o.coursP=n.coursP;return o;}
+    n.id='Q'+(++mx);delete n.dup;if(n.coursP&&n.coursP.length)n.aiHint={p:n.coursP[0],t:''};return n;});
+  old.forEach(o=>out.push(o));
+  P.qs=out;P.secs=qs2.secs||[];P.annV=3;delete P.temaTried;
+  return true;
+}
+/* ── Thèmes : une question du « Tema 1 » de l'annale doit être dans le Tema 1 du cours ── */
+const TSTOP=new Set('tema theme chapitre capitulo unidad bloque modulo module partie parte leccion chapter topic unit de la el los las del y en a al le les des du et the of and para por con'.split(' '));
+const ttoks=s=>new Set(String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9ñ]+/g,' ').split(' ').filter(w=>w.length>=3&&!TSTOP.has(w)&&!/^\d+$/.test(w)&&!/^[ivxl]+$/.test(w)).map(w=>w.slice(0,7)));
+function temaSetup(P){
+  P.temaR=null;const secs=P.secs||[];if(!secs.length||typeof window.kcTocDetect!=='function')return;
+  const n=(P.pages||[]).length,T=window.kcTocDetect(P.segs,P.pages,n).filter(t=>!t.flat);if(T.length<2)return;
+  T.forEach((t,i)=>{t.a=t.p;t.b=T[i+1]?Math.max(t.p,T[i+1].p-1):n;t.tk=ttoks((t.title||'')+' '+(t.label||'').replace(/^\S+\s+\S+/,''));});
+  const pairs=[];
+  secs.forEach(s=>{const sk=ttoks(String(s.title||'').replace(/^\s*\S+\s+(\d+|[IVXL]+)\b\s*[:.\-–—)]?/i,''));
+    T.forEach((t,ti)=>{let inter=0;sk.forEach(w=>{if(t.tk.has(w))inter++;});const sim=sk.size&&t.tk.size?inter/Math.min(sk.size,t.tk.size):0;
+      const num=s.n!=null&&t.n===s.n&&!(t.part>1&&sim<.3);pairs.push({s,ti,sc:sim*.8+(num?.45:0)});});});
+  pairs.sort((a,b)=>b.sc-a.sc);
+  const usedS=new Set(),usedT=new Set(),R={};
+  pairs.forEach(x=>{if(x.sc<.4||usedS.has(x.s.i)||usedT.has(x.ti))return;usedS.add(x.s.i);usedT.add(x.ti);const t=T[x.ti];R[x.s.i]={a:t.a,b:t.b,label:t.label,title:t.title||''};});
+  P.temaR=Object.keys(R).length?R:null;
+}
+function secOf(P,q){const i=q.secO!=null?q.secO:q.sec;return i==null?null:(P.secs||[]).find(s=>s.i===i)||null;}
+function secShort(s){const t=String(s.title||'');return t.length>64?t.slice(0,62)+'…':t;}
+function searchIn(P,q,R){
+  const pool=P.segs.filter(s=>s.p>=R.a&&s.p<=R.b&&!s.user&&s.t&&s.t.length>8&&!isHeading(s));if(!pool.length)return null;
+  const ix=buildIndex(pool),units=queryUnits(q),tot=new Float32Array(pool.length);let raw=0,bi=-1;
+  units.forEach(u=>{const sc=bm25(ix,unitWeights(u));for(let i=0;i<pool.length;i++)tot[i]+=sc[i];});
+  const all=bm25(ix,unitWeights({main:q.text,ctx:''}));for(let i=0;i<pool.length;i++)tot[i]+=all[i]*.35;
+  for(let i=0;i<pool.length;i++)if(bi<0||tot[i]>tot[bi])bi=i;
+  raw=bi>=0?tot[bi]:0;
+  return raw>=(R.min||4)?pool[bi].id:null;
+}
+function temaFix(P,only,force){
+  if(!P.temaR)return 0;
+  const segP=new Map(P.segs.map(s=>[s.id,s.p])),pg=sid=>segP.get(sid)||0;
+  const ok=(p,R)=>p>=R.a-1&&p<=R.b+1;   /* une page de bord peut finir un thème et commencer le suivant */
+  const inR=(l,R)=>l&&l.segs&&l.segs.length&&l.segs.every(sid=>ok(pg(sid),R));
+  let n=0;
+  const win=(q,R,sec)=>{const i=P.qs.indexOf(q);let lo=R.a,hi=R.b;
+    for(let k=i-1;k>=0;k--){const o=P.qs[k];if((o.secO!=null?o.secO:o.sec)!==sec.i)break;const l=P.links[o.id];if(inR(l,R)){lo=Math.max(R.a,Math.min(...l.segs.map(pg))-1);break;}}
+    for(let k=i+1;k<P.qs.length;k++){const o=P.qs[k];if((o.secO!=null?o.secO:o.sec)!==sec.i)break;const l=P.links[o.id];if(inR(l,R)){hi=Math.min(R.b,Math.max(...l.segs.map(pg))+1);break;}}
+    return lo<=hi?{a:lo,b:hi}:R;};
+  (only||P.qs).forEach(q=>{
+    const sec=secOf(P,q),R=sec&&P.temaR[sec.i];if(!R)return;
+    const l=P.links[q.id];
+    if(l&&l.segs&&l.segs.length){
+      if(!force&&(l.src==='main'||(l.ok&&!l.moved)))return;
+      const keep=l.segs.filter(sid=>ok(pg(sid),R));
+      if(keep.length===l.segs.length)return;
+      const from=[...new Set(l.segs.filter(x=>!keep.includes(x)).map(pg))].sort((a,b)=>a-b);
+      if(keep.length){l.segs=keep;l.moved={from};n++;return;}
+      const W=win(q,R,sec),best=searchIn(P,q,Object.assign({},W,{min:6}))||(W.a!==R.a||W.b!==R.b?searchIn(P,q,Object.assign({},R,{min:6})):null);
+      if(best)P.links[q.id]={segs:[best],conf:.45,src:'tema',ok:false,moved:{from}};
+      else if(!l.offTema){l.offTema={from};}   /* rien de convaincant dans le bon thème : on garde la page, signalée « à vérifier » */
+      else return;
+      n++;return;
+    }
+    if(l&&(l.src==='main'||l.ok)&&!force)return;   /* retirée par l'utilisateur */
+    if(q.nic&&!force)return;   /* l'annale dit « non couvert par le cours » */
+    const tried=P.temaTried||(P.temaTried={});if(tried[q.id]&&!force)return;tried[q.id]=1;
+    /* question sans passage : seulement si l'annale donne la page (« Cours : p. 3 ») */
+    const cp=(q.coursP||[]).filter(p=>ok(p,R));
+    if(!cp.length&&!force)return;
+    const W=cp.length?{a:Math.min(...cp),b:Math.max(...cp),min:5}:Object.assign(win(q,R,sec),{min:6});
+    const best=searchIn(P,q,W);
+    if(best){P.links[q.id]={segs:[best],conf:.4,src:'tema',ok:false};n++;}
+  });
+  return n;
+}
+function secPick(btn,qid){
+  const P=V.P,q=V.qById.get(qid);if(!q)return;
+  document.querySelectorAll('.ca-pop').forEach(x=>x.remove());
+  const cur=secOf(P,q),o=document.createElement('div');o.className='ca-pop';
+  o.innerHTML=`<div class="ca-pop-h">Dans quel thème est cette question ?</div>`+(P.secs||[]).map(s=>{const R=P.temaR&&P.temaR[s.i];return `<button data-i="${s.i}" class="${cur&&cur.i===s.i?'on':''}"><b>${esc(secShort(s))}</b>${R?`<em>cours p. ${R.a}–${R.b}</em>`:'<em>pas trouvé dans le cours</em>'}</button>`;}).join('');
+  document.body.appendChild(o);const r=btn.getBoundingClientRect();
+  o.style.top=Math.round(Math.min(r.bottom+6,innerHeight-o.offsetHeight-10))+'px';o.style.left=Math.round(Math.max(8,Math.min(innerWidth-o.offsetWidth-8,r.right-o.offsetWidth)))+'px';
+  o.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;o.remove();
+    const i=+b.dataset.i;histPush([qid],'Thème changé');
+    if(i===q.sec)delete q.secO;else q.secO=i;
+    const k=temaFix(P,[q],true);saveSoon();renderAll();toast(k?'Thème changé : question replacée dans ce thème (à vérifier)':'Thème changé');});
+  setTimeout(()=>document.addEventListener('pointerdown',function f(ev){if(!o.contains(ev.target)){o.remove();document.removeEventListener('pointerdown',f,true);}},true),0);
+}
+window._caApi={get V(){return V;},saveSoon:()=>saveSoon(),renderAll:()=>renderAll(),drawOverlays:()=>drawOverlays(),prime,anchorsGet:()=>V&&anchorsGet(),anchorRestore:(d,a)=>V&&anchorRestore(d,a),relayout:()=>V&&relayout(),zoomBy,toast:(m,u,ms)=>toast(m,u,ms),pTop,sc,isSplit:()=>V&&isSplit()};
+
 function delProject(id,name,fromViewer){
   const go=async()=>{await dbDel(id).catch(()=>{});if(fromViewer)closeViewer(true);renderHub();notify('Cours relié supprimé','ok');};
   if(typeof showConfirm==='function')showConfirm(`Supprimer « ${name} » ?`,'Le cours, l’annale et tous les liens seront effacés de ce navigateur.','Supprimer',go);

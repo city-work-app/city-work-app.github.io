@@ -444,13 +444,18 @@ async function buildPages(){
 }
 function relayout(){
   const sc=$('kst-sc');if(!sc||!ST.pages.length)return;
-  const keep=sc.scrollHeight?sc.scrollTop/sc.scrollHeight:0;
+  /* v91 : on garde la même page et le même endroit de la page (avant : proportion de la hauteur totale → la page « descendait ») */
+  const sr0=sc.getBoundingClientRect(),y0=sr0.top+10;let ap=null,af=0;
+  for(const p of ST.pages){const r=p.getBoundingClientRect();if(r.bottom>y0){ap=p;af=(y0-r.top)/Math.max(1,r.height);break;}}
   const w=Math.round((sc.clientWidth-28)*ST.zoom);
   ST.pages.forEach(p=>{p.style.width=w+'px';p.dataset.w!=w&&(p.dataset.done='');});
-  sc.scrollTop=keep*sc.scrollHeight;
+  if(ap){const r=ap.getBoundingClientRect();sc.scrollTop+=r.top+af*r.height-(sc.getBoundingClientRect().top+10);}
   ST.pages.forEach(p=>{const r=p.getBoundingClientRect(),sr=sc.getBoundingClientRect();if(r.bottom>sr.top-600&&r.top<sr.bottom+600)renderPage(p);});
 }
 addEventListener('resize',()=>{if(ST.open)relayout();});
+/* v91 : le panneau change de largeur sans que la fenêtre change (mode focus, plein écran du QCM, poignée) → même page */
+(function kstRO(){if(!window.ResizeObserver)return;let w0=0,t=null;const ro=new ResizeObserver(es=>{const w=Math.round(es[0].contentRect.width);if(!w||Math.abs(w-w0)<2)return;w0=w;clearTimeout(t);t=setTimeout(()=>{if(ST.open)relayout();},60);});
+  (function watch(){const sc=$('kst-sc');if(sc&&!sc._k91ro){sc._k91ro=1;ro.observe(sc);}setTimeout(watch,1500);})();})();
 async function renderPage(el){
   if(!ST.pdf)return;const w=el.clientWidth;if(!w||el.dataset.done==w)return;el.dataset.done=w;el.dataset.w=w;
   const n=+el.dataset.p,pdf=ST.pdf;
