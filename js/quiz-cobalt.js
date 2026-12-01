@@ -39,7 +39,10 @@ function modeKey(S){
 }
 function xpPerCorrect(){const X=g('GAM_XP');return X&&X.correct||5;}
 function curXP(){const gm=g('gam');return gm?gm.xp|0:0;}
-let _xp0=0;
+/* v90 (1er déc. 2026) : XP de la séance = ce que rapportent ses réponses (comme gamOnAnswer : 5 bonne, 1 erreur).
+   Avant : XP totale − XP au lancement ; un QCM repris (resumeSession, sans launchS) partait de 0 → « +3 745 XP » = tout le total. */
+function sessBonusLog(S){const T=S&&S._kxpT;const lg=g('_gamBonusLog')||[];return T?lg.filter(b=>b.at>=T):[];}
+function sessAnswerXP(S){const X=g('GAM_XP')||{};const c=X.correct||5,w=X.wrong!=null?X.wrong:1;let n=0;((S&&S.answers)||[]).forEach(a=>{if(a&&!a.skipped)n+=a.correct?c:w;});return n;}
 
 /* ================= QUIZ ================= */
 function sync(){
@@ -151,7 +154,8 @@ function renderRail(S,mk){
       <div class="kq-lives big">${[0,1,2].map(i=>`<span class="ms f${i>=S.lives?' lost':''}">favorite</span>`).join('')}</div>
       <div class="kq-rows"><div class="kq-row"><span>Série en cours</span><b>${S.survivalStreak||0}</b></div><div class="kq-row"><span>Ton record</span><b>${g('bestSurvivalStreak')|0}</b></div></div>`;
   }else{
-    const xp=Math.max(0,curXP()-_xp0);
+    if(S._kxpT==null)S._kxpT=Date.now();
+    const xp=sessAnswerXP(S)+sessBonusLog(S).reduce((t,b)=>t+b.xp,0);
     sc.innerHTML=`<div class="kq-rail-title"><span>Score</span></div>
       <div class="kq-score-big"><span class="kh-num">${done?Math.round(right/done*100):0} %</span> <small>de réussite</small></div>
       <div class="kq-rows"><div class="kq-row"><span><span class="ms" style="color:var(--kc-success)">check_circle</span>Bonnes</span><b>${right}</b></div>
@@ -312,11 +316,19 @@ function buildResults(R){
   }));
   // Récompenses : l'XP de fin de session est versée juste après showResults (gamification.js)
   setTimeout(()=>renderRewards(R),30);
+  setTimeout(()=>renderRewards(R),800); /* un palier de la semaine arrive ~0,4 s après la dernière réponse */
 }
 
 function renderRewards(R){
   const el=$('kr-rewards');if(!el)return;
-  const now=curXP(),gain=Math.max(0,now-R.xp0);
+  const now=curXP();
+  /* bonus de fin de séance (séance terminée, série, objectif du jour…) versés par gamOnSessionEnd juste après */
+  const L=g('_gamLastSession');let bonus=0;
+  const bl=[];
+  (R.sess?sessBonusLog(R.sess):[]).forEach(b=>{bonus+=b.xp;bl.push(esc(b.label)+' +'+nf(b.xp));});
+  if(L&&L.at&&L.at>=R.t0-50)(L.lines||[]).forEach(l=>{if(!l.already&&l.xp){bonus+=l.xp|0;bl.push(esc(l.label)+' +'+nf(l.xp));}});
+  const gain=R.answerXP+bonus;
+  const det=bonus?`<div class="kr-xpd" style="font-size:12.5px;color:var(--kc-ink-2);margin:8px 2px 0;line-height:1.45">+${nf(R.answerXP)} XP de réponses (5 par bonne, 1 par erreur) + ${nf(bonus)} XP de bonus : ${bl.join(' · ')}</div>`:'';
   const info=typeof gamLevelInfo==='function'?gamLevelInfo(now):null;
   const coins=gain*(g('CITY_XP_MONEY')||20);
   let lvl='';
@@ -334,7 +346,7 @@ function renderRewards(R){
   el.innerHTML=`<div class="kr-rewards">
       <div class="kr-reward"><div class="kq-sq t-amber"><span class="ms f">bolt</span></div><div><div class="kr-reward-val">+${nf(gain)}</div><div class="kr-reward-lbl">XP gagnée</div></div></div>
       <button type="button" class="kr-reward" onclick="showScreen('city')" title="Ouvrir Ma ville"><div class="kq-sq t-orange"><span class="ms f">toll</span></div><div><div class="kr-reward-val">+${nf(coins)} §</div><div class="kr-reward-lbl">pour Ma ville</div></div></button>
-    </div>${lvl}${perks.length?`<div class="kr-perks">${perks.map(p=>`<span class="kq-badge${p[2]?' primary':''}"><span class="ms f">${p[0]}</span>${p[1]}</span>`).join('')}</div>`:''}`;
+    </div>${det}${lvl}${perks.length?`<div class="kr-perks">${perks.map(p=>`<span class="kq-badge${p[2]?' primary':''}"><span class="ms f">${p[0]}</span>${p[1]}</span>`).join('')}</div>`:''}`;
 }
 
 function collect(S,duration,extra){
@@ -353,7 +365,7 @@ function collect(S,duration,extra){
   return Object.assign({mk,total,right,wrong:wrongL.length,skipped,errors:wrongL,courses,
     time:typeof formatTime==='function'?formatTime(duration||0):'',
     sub:mk==='survie'?'Mode Survie · 3 vies':`${S.mode&&S.mode!==M.short?M.short+' · '+S.mode:M.short} · ${S.qs.length} question${S.qs.length>1?'s':''}`,
-    goalDone:today>=goal,goalLeft:Math.max(0,goal-today),xp0:_xp0,nextBlock},extra||{});
+    goalDone:today>=goal,goalLeft:Math.max(0,goal-today),answerXP:sessAnswerXP(S),t0:Date.now(),sess:S,nextBlock},extra||{});
 }
 
 window.khResults=function(act){
@@ -381,7 +393,6 @@ function wrap(name,after,before){
     return r;
   };
 }
-wrap('launchS',()=>{},()=>{_xp0=curXP();});
 wrap('renderQ',()=>sync());
 wrap('selAns',()=>{if(document.body.dataset.screen==='quiz'&&g('session')){sync();scrollToVerdict();}});
 wrap('showResults',(b,args)=>{const S=g('session');if(!S)return;_last=S;buildResults(collect(S,args[0]));});

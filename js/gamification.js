@@ -388,6 +388,8 @@ function gamAward(xp,kind,counters,opts){
   return xp;
 }
 
+/* v90 : paliers versés pendant un QCM, relus par l'écran de résultats (quiz-cobalt.js) */
+const _gamBonusLog=[];
 function _gamCheckMilestones(){
   const wk=gam.week.start;
   const done=gam.milestones[wk]||(gam.milestones[wk]=[]);
@@ -398,6 +400,7 @@ function _gamCheckMilestones(){
       // Différé pour ne pas imbriquer les gains
       setTimeout(()=>{
         gamAward(m.xp,'bonus',null,{silent:true});
+        _gamBonusLog.push({at:Date.now(),xp:m.xp,label:`Palier « ${m.name} »`});if(_gamBonusLog.length>20)_gamBonusLog.shift();
         _gamToast(`<span class="ms f">${m.icon}</span> Palier « ${m.name} » atteint : +${m.xp} XP`);
       },400);
     }
@@ -441,7 +444,7 @@ function gamOnSessionEnd(snap){
   }
   const levelBefore=gamLevelFromXP(gam.xp-answerXP);
   gamAward(bonus,'activity',{s:snap.duration||0},{silent:true});
-  _gamLastSession={lines,total:answerXP+bonus,levelBefore,levelAfter:gamLevelFromXP(gam.xp)};
+  _gamLastSession={at:Date.now(),lines,total:answerXP+bonus,levelBefore,levelAfter:gamLevelFromXP(gam.xp)};
   _gamRenderResultsCard();
   setTimeout(_gamShowPendingLevelUp,900);
 }
