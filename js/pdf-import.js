@@ -124,6 +124,15 @@
       }
 
       _parsedQuestions = parseQCM(text);
+      /* v99 : rien trouvé, ou des bonnes réponses manquent → lecture complète (couleurs, ✔, « Q001 »…) ; on garde la meilleure */
+      const sure = L => L.filter(q => !q.noKey).length;
+      if (window.annaleReadQs && (!_parsedQuestions.length || sure(_parsedQuestions) < _parsedQuestions.length)) {
+        try {
+          const B = await window.annaleReadQs(file, (t, p) => { pdfShowProgress(true, t); pdfSetProgress(p); });
+          if (_selectedFile !== file) return;
+          if (sure(B) > sure(_parsedQuestions) || (!_parsedQuestions.length && B.length)) _parsedQuestions = B;
+        } catch (e) { console.warn('[PDF Import] lecture complète', e); }
+      }
       pdfSetProgress(100);
 
       el('pdf-file-pages').textContent =

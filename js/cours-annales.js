@@ -278,6 +278,7 @@ function parseAnnale(lines){
     const mc=t.match(RX_CORR);
     if(mc){q.marked=mc[1].toLowerCase().charCodeAt(0)-97;mode='c';prev=l;continue;}
     if(/^\s*bonne\s+r[ée]ponse\s*:\s*[—–-]*\s*$/i.test(t)){mode='c';prev=l;continue;}   /* « Bonne réponse : — » */
+    if(/^\s*r[ée]ponse\s+non\s+(?:indiqu[ée]e|donn[ée]e|connue|trouv[ée]e)/i.test(t)){mode='c';prev=l;continue;}   /* v99 : « Réponse non indiquée dans le recueil… » n'est pas la suite de la réponse D */
     if(/^\s*cours\s*:\s*(non\s+couvert|pas\s+dans|absent|hors)/i.test(t)){q.nic=true;mode='c';prev=l;continue;}   /* « Cours : non couvert par le cours » */
     const mp=t.match(RX_CPAGE);
     if(mp){q.coursP=readPages(mp[1]);mode='c';prev=l;continue;}

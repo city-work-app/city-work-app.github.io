@@ -268,3 +268,5 @@ body.k98-grabbing,body.k98-grabbing *{cursor:grabbing!important;user-select:none
 .k91-trm .k91-lab:has(+ .k98-trgo){display:none}.k98-trgo{margin-top:13px}
 @media (max-width:640px){.kpd-add{flex-wrap:wrap}.kpd-add .btn,.kpd-bar .btn{padding:0 10px;font-size:12.5px}.kpd-add .btn{flex:1 1 auto}.kpd-bar .kpd-sp{display:none}}
 @media (prefers-reduced-motion:reduce){.k98-sorting>*,.ah-chev,.kpd,.kpd-t canvas,.ah-menu{transition:none!important;animation:none!important}}
+button.apdf-chip{border:0;cursor:pointer}button.apdf-chip:hover{filter:brightness(1.12)}
+#pdf-preview-info{display:none!important}   /* le nombre est déjà écrit au-dessus de la liste et sur le bouton */

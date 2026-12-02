@@ -44,7 +44,7 @@ function showDrop(err){
       <span class="ms">upload_file</span><b>Glisse le PDF ici</b><small>ou clique pour le choisir</small></label>
     <div class="apdf-tips">
       <div><span class="ms">format_color_fill</span><span>Les bonnes réponses <b>surlignées</b> sont reconnues (jaune, vert, rose, bleu…).</span></div>
-      <div><span class="ms">emergency</span><span>Ça marche aussi avec un <b>*</b> devant la réponse, une ligne « Respuesta correcta : c » ou une <b>grille</b> en fin de document (1-c, 2-b…).</span></div>
+      <div><span class="ms">emergency</span><span>Ça marche aussi avec un <b>*</b> ou un <b>✔</b> à côté de la réponse, une ligne « Respuesta correcta : c » ou une <b>grille</b> en fin de document (1-c, 2-b…).</span></div>
       <div><span class="ms">edit_note</span><span>Tu pourras tout vérifier et corriger avant de lancer le QCM.</span></div>
     </div>`;
   const z=$('apdf-drop');
@@ -65,9 +65,9 @@ async function start(file){
     showProgress('Ouverture du PDF…',3);
     const lines=await readPdf(file);
     showProgress('Recherche des questions…',96);
-    const r=parse(lines);QS=r.qs;STATS=r.stats;
+    const r=analyse(lines);QS=r.qs;STATS=r.stats;
     BUSY=false;
-    if(!QS.length){showDrop('Je n’ai trouvé aucune question numérotée (1. 2. …) avec des réponses a) b) c)… dans ce PDF. S’il s’agit d’un scan (une image), il faut d’abord le passer dans un logiciel de reconnaissance de texte.');return;}
+    if(!QS.length){showDrop('Je n’ai trouvé aucune question numérotée (« 1. » ou « Q001 ») avec des réponses a) b) c) dans ce PDF. Si c’est un scan (une image), il faut d’abord le passer dans un logiciel de reconnaissance de texte.');return;}
     showReview();
   }catch(e){BUSY=false;console.error('[annale-import]',e);showDrop('Lecture impossible : '+(e&&e.message||e));}
 }
@@ -230,18 +230,35 @@ function parse(lines){
   }
   return{qs,stats:st};
 }
+/* v99 : le lecteur de Cours ↔ Annales connaît d'autres mises en page (« Q001 », « A texte », « ✔ bonne réponse »…) : on garde celui qui trouve le plus de questions complètes */
+function analyse(lines){
+  const r=parse(lines),good=L=>L.filter(q=>q.correct>=0&&q.answers.length>=2).length;
+  let E=null;try{E=window._caEngine&&window._caEngine.parseAnnale(lines);}catch(e){console.warn('[annale-import]',e);}
+  if(!E||good(E)<=good(r.qs))return r;
+  const st={hl:0,mark:0,line:0,key:0,doc:0,todo:0,warn:0};
+  const qs=E.map(q=>{
+    const one=q.answers.length<2,ex=[];
+    if(q.deduced)ex.push('Réponse déduite du cours');
+    if(q.nic)ex.push('Pas dans le cours'+(q.correct>=0?' : réponse probable':''));
+    if(q.coursP&&q.coursP.length)ex.push('Cours : p. '+q.coursP.join(', '));
+    if(!one){if(q.correct<0)st.todo++;else st.doc++;}
+    return {num:q.num,text:q.text,answers:q.answers.map(a=>({text:a})),correct:one?-1:q.correct,one,warn:'',expl:ex.join(' · '),page:q.page};
+  });
+  return {qs,stats:st};
+}
 function avg(arr){if(!arr||!arr.length)return 0;let s=0;for(const v of arr)s+=v;return s/arr.length;}
 
 // ── Aperçu ──
+const isTodo=q=>!q.del&&!q.one&&q.correct<0;   /* q.one : une seule réponse dans le PDF, pas de QCM possible */
 function showReview(){
-  const todo=QS.filter(q=>!q.del&&q.correct<0).length,ok=QS.filter(q=>!q.del&&q.correct>=0).length,src=[];
-  if(STATS.hl)src.push(`${STATS.hl} par surlignage`);if(STATS.mark)src.push(`${STATS.mark} par astérisque`);if(STATS.line)src.push(`${STATS.line} par « réponse : … »`);if(STATS.key)src.push(`${STATS.key} par la grille`);
+  const todo=QS.filter(isTodo).length,ok=QS.filter(q=>!q.del&&q.correct>=0).length,one=QS.filter(q=>q.one&&!q.del).length,src=[];
+  if(STATS.hl)src.push(`${STATS.hl} par surlignage`);if(STATS.mark)src.push(`${STATS.mark} par astérisque`);if(STATS.line)src.push(`${STATS.line} par « réponse : … »`);if(STATS.key)src.push(`${STATS.key} par la grille`);if(STATS.doc)src.push('dans le PDF');
   const name=FILE?FILE.name.replace(/\.pdf$/i,'').replace(/[_]+/g,' ').trim():'Annale';
   $('apdf-body').innerHTML=`
     <div class="apdf-sum">
       <div class="apdf-chip ok"><span class="ms">task_alt</span><b>${ok}</b> question${ok>1?'s':''} prête${ok>1?'s':''}</div>
-      ${todo?`<div class="apdf-chip todo"><span class="ms">help</span><b>${todo}</b> à vérifier</div>`:''}
-      ${src.length?`<small>Bonnes réponses trouvées ${esc(src.join(', '))}.</small>`:''}
+      ${todo?`<button type="button" class="apdf-chip todo" data-act="todo" title="Aller à la prochaine"><span class="ms">help</span><b>${todo}</b> à vérifier</button>`:''}
+      ${src.length?`<small>Bonnes réponses trouvées ${esc(src.join(', '))}.${one?` ${one} question${one>1?'s n’ont':' n’a'} qu’une seule réponse dans le PDF : pas de QCM possible, ignorée${one>1?'s':''}.`:''}</small>`:''}
     </div>
     <label class="apdf-name"><span>Nom de l’annale</span><input id="apdf-name" maxlength="80" value="${esc(name)}"></label>
     <div class="apdf-list" id="apdf-list">${QS.map(card).join('')}</div>
@@ -258,16 +275,16 @@ function showReview(){
 function card(q,i){
   if(q.del)return `<div class="apdf-q gone" data-i="${i}"><span>Question ${q.num} retirée</span><button class="apdf-undo" data-act="undel" data-i="${i}">Remettre</button></div>`;
   const L='abcdefgh';
-  return `<div class="apdf-q${q.correct<0?' todo':''}" data-i="${i}">
+  return `<div class="apdf-q${isTodo(q)?' todo':''}" data-i="${i}">
     <div class="apdf-qh"><b>${q.num}.</b><span>${esc(q.text)}</span><button class="apdf-del" data-act="del" data-i="${i}" title="Retirer cette question" aria-label="Retirer"><span class="ms">close</span></button></div>
     <div class="apdf-as">${q.answers.map((a,k)=>`<button class="apdf-a${k===q.correct?' ok':''}" data-act="set" data-i="${i}" data-k="${k}"><b>${L[k]})</b><span>${esc(a.text)}</span>${k===q.correct?'<span class="ms">check</span>':''}</button>`).join('')}</div>
-    ${q.correct<0?'<small class="apdf-warn"><span class="ms">touch_app</span>Clique sur la bonne réponse</small>':q.warn?`<small class="apdf-warn"><span class="ms">warning</span>${esc(q.warn)}</small>`:''}
+    ${q.one?'<small class="apdf-warn"><span class="ms">info</span>Une seule réponse dans le PDF : question ignorée</small>':q.correct<0?'<small class="apdf-warn"><span class="ms">touch_app</span>Clique sur la bonne réponse</small>':q.warn?`<small class="apdf-warn"><span class="ms">warning</span>${esc(q.warn)}</small>`:''}
   </div>`;
 }
 function refreshCard(i){
   const el=document.querySelector(`#apdf-list .apdf-q[data-i="${i}"]`);if(!el)return;
   const tmp=document.createElement('div');tmp.innerHTML=card(QS[i],i);el.replaceWith(tmp.firstElementChild);
-  const todo=QS.filter(q=>!q.del&&q.correct<0).length,ok=QS.filter(q=>!q.del&&q.correct>=0).length;
+  const todo=QS.filter(isTodo).length,ok=QS.filter(q=>!q.del&&q.correct>=0).length;
   const sum=document.querySelector('.apdf-sum');
   if(sum){sum.querySelector('.apdf-chip.ok').innerHTML=`<span class="ms">task_alt</span><b>${ok}</b> question${ok>1?'s':''} prête${ok>1?'s':''}`;const td=sum.querySelector('.apdf-chip.todo');if(td){if(todo)td.innerHTML=`<span class="ms">help</span><b>${todo}</b> à vérifier`;else td.remove();}}
   const sk=$('apdf-skip');if(sk)sk.textContent=todo?'Clique sur la bonne réponse des questions en orange (sinon elles seront ignorées).':'Tout est prêt ! Tu peux cliquer sur une autre réponse pour corriger.';
@@ -276,7 +293,8 @@ function onClick(e){
   const b=e.target.closest('[data-act]');if(!b)return;
   const act=b.dataset.act,i=+b.dataset.i;
   if(act==='close')close();
-  else if(act==='set'){QS[i].correct=+b.dataset.k;QS[i].warn='';refreshCard(i);}
+  else if(act==='todo'){const el=document.querySelector('#apdf-list .apdf-q.todo');if(el)el.scrollIntoView({block:'center'});}
+  else if(act==='set'){if(QS[i].one)return;QS[i].correct=+b.dataset.k;QS[i].warn='';refreshCard(i);}
   else if(act==='del'){QS[i].del=true;refreshCard(i);}
   else if(act==='undel'){QS[i].del=false;refreshCard(i);}
   else if(act==='save')save(b.dataset.mode);
@@ -313,6 +331,8 @@ document.addEventListener('drop',e=>{
 });
 window.annaleImportOpen=open;
 window.annaleImportClose=close;
+/* v99 : même lecture pour l'onglet PDF de « Importer des QCM » (pdf-import.js) */
+window.annaleReadQs=async(file,prog)=>analyse(await readPdf(file,prog)).qs.filter(q=>q.answers.length>=2).map(q=>({question:q.text,answers:q.answers.map(a=>a.text),correct:Math.max(0,q.correct),expl:q.expl||'',...(q.correct<0?{noKey:true}:{})}));
 window._annaleParse=parse;   // pour les tests
 window._annaleReadPdf=readPdf;   // lecture texte + surlignage, réutilisée par cours-annales.js
 })();
