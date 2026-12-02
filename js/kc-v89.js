@@ -372,6 +372,8 @@ setTimeout(()=>{spPanelBtn();settingsCard();},1500);
 
 /* ═════════ 8. Annoter le PDF du cours (panneau à côté du quiz) ═════════ */
 const ANK='kp_study_ann';
+/* v94 (2 déc. 2026) : remplacé par l'éditeur de Cours ↔ Annales (kc-v91.js, bouton « Modifier le PDF » du panneau) ; les anciennes annotations y sont reprises. */
+const OFF94=true;
 /* v90 (1er déc. 2026) : 18 couleurs + « autre couleur », intensité du surlignage (clair → foncé), épaisseur du trait,
    notes (post-it), gomme qu'on peut glisser, rétablir (Ctrl+Maj+Z), réglages retenus (kp_study_ann_cfg),
    surligner plusieurs lignes d'un coup (un rectangle sur un paragraphe → une bande par ligne), liste des annotations. */
@@ -390,6 +392,7 @@ function annAll(){return J(ANK,{})||{};}
 function annOf(cid){return (annAll()[cid])||[];}
 function annSave(cid,list){const o=annAll();if(list.length)o[cid]=list;else delete o[cid];JS(ANK,o);}
 function annBtn(){
+  if(OFF94)return;
   const p=$('kst');if(!p)return;const h=p.querySelector('.kst-h');if(!h||h.querySelector('.k89-annb'))return;
   const b=D.createElement('button');b.type='button';b.className='kst-b k89-annb';b.title='Annoter le cours : surligner, gras, souligner, dessiner';b.innerHTML='<span class="ms">edit</span>';
   b.addEventListener('click',e=>{e.stopPropagation();annToggle(!AN.on);});
@@ -445,6 +448,7 @@ function shapeSVG(a){
   return '';
 }
 function drawPage(pg){
+  if(OFF94)return;
   const S=STk();if(!S||!S.cid)return;
   const n=+pg.dataset.p,L=pageLayer(pg),list=annOf(S.cid).filter(a=>a.p===n);
   L.innerHTML=list.filter(a=>a.t!=='b').map(shapeSVG).join('')+'<g class="k89-bl">'+list.filter(a=>a.t==='b').map(shapeSVG).join('')+'</g>';
@@ -478,6 +482,7 @@ function drawAll(){const p=$('kst');if(!p)return;p.querySelectorAll('.kst-pg').f
 /* les pages sont redessinées par kc-study.js (défilement, zoom) : on remet les annotations après chaque rendu */
 let ANT=null;
 new MutationObserver(ms=>{
+  if(OFF94)return;
   const p=$('kst');if(!p||!D.body.classList.contains('kst-on'))return;annBtn();
   p.querySelectorAll('.kst-pg canvas').forEach(cv=>{if(!cv._k89h)hookCanvas(cv,cv.closest('.kst-pg'));});
   const pgs=new Set();

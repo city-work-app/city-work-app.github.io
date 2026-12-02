@@ -1,0 +1,41 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   kc-v94.css — retours du 2 décembre (après kc-v91.css)
+   §1 bouton palette des barres « Modifier » (couleurs simples, comme dans le QCM)
+   §2 le même éditeur PDF dans le panneau « cours à côté » du QCM (#kst)
+   §3 barre du haut du QCM : ranger dans l'ordre qu'on veut
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* §1 — bouton palette (barre d'outils, barre de sélection, barre d'un objet) */
+.k94-palb{position:relative;width:26px;height:26px;min-width:26px!important;padding:0!important;margin:0 2px;border:0;border-radius:50%;cursor:pointer;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  background:conic-gradient(#ff8787,#ffd43b,#69db7c,#66d9e8,#748ffc,#e599f7,#ff8787)!important;box-shadow:0 0 0 1.5px rgba(255,255,255,.25) inset;transition:transform .14s}
+.k94-palb .ms{font-size:14px;color:#1b1b1f;background:rgba(255,255,255,.88);border-radius:50%;width:18px;height:18px;display:grid;place-items:center}
+.k94-palb:hover{transform:scale(1.1)}
+.k94-pal{z-index:10070}
+.k94-pal .k90-pal-g{grid-template-columns:repeat(6,1fr)}
+
+/* §2 — panneau du QCM : barre « Modifier » posée sous l'en-tête (le panneau est étroit : elle passe à la ligne) */
+#kst .k91-edtb{position:relative;left:auto;bottom:auto;transform:none;margin:8px 10px 2px;max-width:none;flex-wrap:wrap;justify-content:center;row-gap:4px;border-radius:14px;z-index:5}
+#kst .k91-edtb button{height:32px;min-width:32px}
+#kst .k91-edtb.k91-out{display:none}
+.kst-pg>.k91-ed{z-index:auto}
+#kst.k91-ed-on[data-k91tool="hl"] .kst-pg,#kst.k91-ed-on[data-k91tool="bd"] .kst-pg,#kst.k91-ed-on[data-k91tool="ul"] .kst-pg,#kst.k91-ed-on[data-k91tool="st"] .kst-pg{cursor:text}
+#kst.k91-ed-on[data-k91tool="wo"] .kst-pg,#kst.k91-ed-on[data-k91tool="zoom"] .kst-pg,#kst.k91-ed-on[data-k91tool="pen"] .kst-pg{cursor:crosshair}
+#kst.k91-ed-on[data-k91tool="tx"] .kst-pg,#kst.k91-ed-on[data-k91tool="note"] .kst-pg{cursor:copy}
+#kst .kst-pg{user-select:none;-webkit-user-select:none}
+#kst #k94-stedb.on{background:color-mix(in srgb,var(--kc-primary) 18%,transparent);color:var(--kc-primary)}
+#kst .k93-toast{bottom:16px}
+
+/* §3 — barre du haut du QCM : poignée pour ranger, petits boutons pour Musique / Sons / Cours */
+.kqb-list{display:flex;flex-direction:column;gap:2px}
+.kqb-o{position:relative;cursor:default;background:var(--kc-surface)}
+.kqb-o>span:nth-child(2){flex:none}
+.kqb-o>span:nth-child(3){flex:1}
+.kqb-grip{cursor:grab;font-size:18px!important;opacity:.55;margin-left:-4px;touch-action:none}
+.kqb-grip:hover{opacity:1}
+.kqb-o.drag{z-index:2;box-shadow:0 10px 26px rgba(0,0,0,.28);background:var(--kc-surface-2);cursor:grabbing}
+.kqb-o.drag .kqb-grip{cursor:grabbing}
+.kqb-sw{cursor:pointer;display:inline-flex}
+.kqb-chips{display:inline-flex;gap:4px}
+.kqb-chip{position:relative;width:30px;height:26px;border-radius:8px;display:grid;place-items:center;cursor:pointer;border:1px solid var(--kc-border);color:var(--kc-ink-2);background:var(--kc-surface-2);transition:background .15s,color .15s}
+.kqb-chip .ms{font-size:16px}
+.kqb-chip.on{background:color-mix(in srgb,var(--kc-primary) 18%,var(--kc-surface));color:var(--kc-primary);border-color:color-mix(in srgb,var(--kc-primary) 45%,var(--kc-border))}

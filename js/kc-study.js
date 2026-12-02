@@ -433,7 +433,7 @@ async function buildPages(){
   const p1=await ST.pdf.getPage(1),vp=p1.getViewport({scale:1});
   const R=vp.height/vp.width,n=ST.pdf.numPages;
   const pg=ST.rec.pages||[];
-  let h='';for(let i=1;i<=n;i++){const P=pg[i-1],r=P&&P.w?P.h/P.w:R;h+=`<div class="kst-pg" data-p="${i}" style="--r:${r.toFixed(4)}"><canvas></canvas><div class="kst-ov"></div><span class="kst-pn">${i}</span></div>`;}
+  let h='';for(let i=1;i<=n;i++){const P=pg[i-1],r=P&&P.w?P.h/P.w:R;h+=`<div class="kst-pg" data-doc="study" data-p="${i}" style="--r:${r.toFixed(4)}"><canvas></canvas><div class="kst-ov"></div><div class="k91-tr"></div><div class="k91-ed"></div><span class="kst-pn">${i}</span></div>`;}   /* v94 : calques de l'éditeur (kc-v91.js), comme dans Cours ↔ Annales */
   box.innerHTML=h;
   ST.pages=[...box.querySelectorAll('.kst-pg')];
   ST.io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)renderPage(e.target);}),{root:$('kst-sc'),rootMargin:'600px 0px'});
@@ -469,6 +469,7 @@ async function renderPage(el){
     const hide=!hlOn()&&!ST.reveal;el.dataset.ann=hide?'0':'1';
     try{if(hide&&pdfjsLib.AnnotationMode)ro.annotationMode=pdfjsLib.AnnotationMode.DISABLE;}catch(e){}
     el._task=page.render(ro);await el._task.promise;
+    el.dispatchEvent(new CustomEvent('kst-rendered',{bubbles:true}));   /* v94 : l'éditeur du PDF (kc-v91.js) redessine mes modifications */
   }catch(e){}
   drawOverlay(el);
 }
