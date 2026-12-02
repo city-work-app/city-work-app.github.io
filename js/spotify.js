@@ -4,7 +4,7 @@
  * ║  Extrait de index.html — ne plus modifier le HTML pour cette logique   ║
  * ║                                                                         ║
  * ║  Auth   : PKCE (Authorization Code Flow)                               ║
- * ║  Poll   : /me/player toutes les 1.5 s                                  ║
+ * ║  Poll   : /me/player toutes les 3 à 12 s                                ║
  * ║  Public : window.spotifyLogin, window.spotifyPlayPause,                ║
  * ║           window.spotifyPrev, window.spotifyNext,                      ║
  * ║           window.spShuffle, window.spRepeat,                           ║
@@ -86,16 +86,28 @@
     }).catch(() => {});
   }
   /* v91b : rien en lecture (Spotify fermé ou en pause depuis longtemps) → message clair, pas d'image cassée */
-  function spShowIdle() {
+  /* v100 : le texte dit pourquoi ; si c'est le lecteur du site (« colle ta playlist ») qui joue, on affiche son titre */
+  let _siteMus = false;
+  function spShowIdle(kind) {
     _currentTrackId = null;
     const tEl = document.getElementById('sp-track'), aEl = document.getElementById('sp-artist');
     const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
-    if (tEl && tEl.textContent === 'Rien en lecture' && img && img.style.display === 'none') return;
-    if (tEl) { tEl.textContent = 'Rien en lecture'; tEl.onclick = null; tEl.style.cursor = ''; }
-    if (aEl) { aEl.textContent = 'Appuie sur ▶ pour reprendre'; aEl.onclick = null; aEl.style.cursor = ''; }
+    let M = null; try { M = window.kcMusicState && window.kcMusicState(); } catch (e) {}
+    _siteMus = !!(M && M.on && M.it && !kind);
+    const T = _siteMus ? [M.it.title || 'Ma playlist', 'Lecteur du site']
+      : kind === 'ad' ? ['Publicité Spotify', 'La musique revient juste après']
+      : kind === 'on' ? ['Lecture en cours', 'Titre non communiqué par Spotify']
+      : kind === 'deny' ? ['Accès refusé par Spotify', 'Ce compte n’est pas autorisé']
+      : kind === 'net' ? ['Spotify ne répond pas', 'Nouvel essai dans un instant…']
+      : ['Rien en lecture', 'Appuie sur ▶ pour reprendre'];
+    const tip = T[0] === 'Rien en lecture' ? 'Ta musique joue quand même ? Vérifie que l’appli Spotify utilise le même compte que celui connecté ici.' : T[0];
+    const play = _siteMus ? !M.paused : kind === 'on' || kind === 'ad';
+    if (tEl && tEl.textContent === T[0] && aEl && aEl.textContent === T[1] && _isPlaying === play && img && img.style.display === 'none') return;
+    if (tEl) { tEl.textContent = T[0]; tEl.title = tip; tEl.onclick = null; tEl.style.cursor = ''; }
+    if (aEl) { aEl.textContent = T[1]; aEl.title = tip; aEl.onclick = null; aEl.style.cursor = ''; }
     if (img) { img.style.cssText = ''; img.style.display = 'none'; }
     if (ph) ph.style.display = 'flex';
-    _isPlaying = false; spSetPlayIcon(false); clearInterval(_spProgressTimer);
+    _isPlaying = play; spSetPlayIcon(play); clearInterval(_spProgressTimer);
     try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
   }
   /* pochette qui ne se charge pas → la petite note de musique à la place */
@@ -202,32 +214,31 @@
       localStorage.setItem('sp_token_exp', Date.now() + data.expires_in * 1000);
       if (data.refresh_token) localStorage.setItem('sp_refresh', data.refresh_token);
       showPlayer();
-      setTimeout(() => {
-        pollNowPlaying();
-        spPollInterval = setInterval(pollNowPlaying, 1000);
-      }, 2000);
+      spLoop(1200);
     } else {
       console.error('🎵 Token exchange failed:', data);
       showConnectBtn();
     }
   }
 
-  async function refreshToken() {
+  /* v100 : un seul renouvellement à la fois ; une coupure Internet ne déconnecte plus (true = ok, false = refusé, null = réessayer) */
+  let _refreshing = null;
+  function refreshToken() {
+    if (!_refreshing) _refreshing = doRefresh().finally(() => { _refreshing = null; });
+    return _refreshing;
+  }
+  async function doRefresh() {
     const refresh = localStorage.getItem('sp_refresh');
     if (!refresh) return false;
-
-    const body = new URLSearchParams({
-      client_id:     CLIENT_ID,
-      grant_type:    'refresh_token',
-      refresh_token: refresh,
-    });
-    const r    = await fetch('https://accounts.spotify.com/api/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body,
-    });
-    const data = await r.json();
-
+    let r, data;
+    try {
+      r = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: CLIENT_ID, grant_type: 'refresh_token', refresh_token: refresh }),
+      });
+      data = await r.json();
+    } catch (e) { return null; }
     if (data.access_token) {
       spToken = data.access_token;
       localStorage.setItem('sp_token',     data.access_token);
@@ -235,6 +246,10 @@
       if (data.refresh_token) localStorage.setItem('sp_refresh', data.refresh_token);
       return true;
     }
+    if (r.status >= 500 || r.status === 429) return null;
+    /* un autre onglet a peut-être déjà renouvelé la connexion */
+    if (localStorage.getItem('sp_refresh') !== refresh) return loadToken() ? true : null;
+    if (data.error === 'invalid_grant') localStorage.removeItem('sp_refresh');
     return false;
   }
 
@@ -249,35 +264,80 @@
      API WRAPPER
   ═══════════════════════════════════════════════════════════════ */
 
-  async function spFetch(path, method = 'GET', body = null) {
+  let _spErr = 0, _spWait = 0, _spSlow = 0;   /* dernier code d'erreur, pause demandée par Spotify (429) */
+  async function spFetch(path, method = 'GET', body = null, again) {
     if (!spToken) return null;
+    if (method === 'GET' && Date.now() < _spWait) { _spErr = 429; return null; }
+    if (!again && Date.now() > parseInt(localStorage.getItem('sp_token_exp') || 0) - 60000) await refreshToken();
     const opts = { method, headers: { Authorization: `Bearer ${spToken}` } };
     if (body) {
       opts.body = JSON.stringify(body);
       opts.headers['Content-Type'] = 'application/json';
     }
-    const r = await fetch(`https://api.spotify.com/v1${path}`, opts);
+    let r;
+    try { r = await fetch(`https://api.spotify.com/v1${path}`, opts); }
+    catch (e) { _spErr = -1; return null; }
     if (r.status === 401) {
-      spToken = null;
+      /* v100 : la connexion dure 1 h → on la renouvelle et on recommence (avant : « Connecter Spotify » réapparaissait) */
+      const ok = again ? false : await refreshToken();
+      if (ok) return spFetch(path, method, body, true);
+      if (ok === null) { _spErr = -1; return null; }
+      _spErr = 401; spToken = null;
       localStorage.removeItem('sp_token');
       showConnectBtn();
       return null;
     }
+    if (r.status === 429) {
+      _spSlow = Math.min(60, (_spSlow || 3) * 2);
+      _spWait = Date.now() + Math.min(120, parseInt(r.headers.get('Retry-After') || 0) || _spSlow) * 1000; _spErr = 429; return null;
+    }
+    _spErr = r.ok ? 0 : r.status; if (r.ok) _spSlow = 0;
     if (r.status === 204 || r.status === 202) return {};
     if (!r.ok) return null;
     return r.json().catch(() => ({}));
   }
 
+  /* v100 : suivi espacé (avant : toutes les secondes → Spotify bloquait les demandes et tout passait à « Rien en lecture ») */
+  let _loopT = null;
+  function spLoop(ms) {
+    clearTimeout(_loopT); spPollInterval = 1;
+    _loopT = setTimeout(async () => {
+      try { await pollNowPlaying(); } catch (e) { console.warn('[spotify]', e); }
+      if (!spToken) { spPollInterval = null; return; }
+      spLoop(document.hidden ? 12000 : _currentTrackId ? (_isPlaying ? 3000 : 5000) : 5000);
+    }, ms == null ? 0 : ms);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && spToken && spPollInterval) spLoop(150); });
+
   /* ═══════════════════════════════════════════════════════════════
      POLLING — /me/player
   ═══════════════════════════════════════════════════════════════ */
 
+  let _bad = 0, _idleN = 0;
   async function pollNowPlaying() {
     // Respect suspension window set by user actions
     if (typeof _pollSuspendUntil !== 'undefined' && Date.now() < _pollSuspendUntil) return;
-    const data   = await spFetch('/me/player');
+    let data   = await spFetch('/me/player?additional_types=track,episode');
     const player = document.getElementById('sp-player');
-    if (!data || !data.item) { player.classList.add('sp-idle'); spShowIdle(); return; }
+    if (!player) return;
+    if (!data) {   /* erreur passagère → on garde le morceau affiché */
+      if (!spToken) return;
+      _bad++;
+      if (_spErr === 403) { player.classList.add('sp-idle'); spShowIdle('deny'); }
+      else if (_bad >= 4 && !_currentTrackId && _spErr !== 429) { player.classList.add('sp-idle'); spShowIdle('net'); }
+      return;
+    }
+    _bad = 0;
+    if (!data.item && !data.currently_playing_type && _idleN++ % 3 === 0) {   /* réponse vide : 2e façon de demander */
+      const d2 = await spFetch('/me/player/currently-playing?additional_types=track,episode');
+      if (d2 && (d2.item || d2.currently_playing_type)) data = d2;
+    }
+    if (!data.item) {
+      player.classList.add('sp-idle');
+      spShowIdle(data.is_playing ? (data.currently_playing_type === 'ad' ? 'ad' : 'on') : undefined);
+      return;
+    }
+    _idleN = 0; _siteMus = false;
     player.classList.remove('sp-idle');
 
     const track = data.item;
@@ -287,23 +347,23 @@
     if (Date.now() < _expectPlayUntil && _expectPlay !== null && !!data.is_playing !== _expectPlay) return;
     _expectTrackUntil = 0; _expectPlayUntil = 0;
     _trackUrl = track.uri  || '';
-    _albumUrl = track.album?.uri || '';
+    _albumUrl = track.album?.uri || track.show?.uri || '';
     _artistUrl = track.artists?.[0]?.uri || '';
 
     if (Date.now() > _trackFreezeUntil) {
       const tEl = document.getElementById('sp-track');
       const aEl = document.getElementById('sp-artist');
-      tEl.textContent = track.name;
+      tEl.textContent = track.name; tEl.title = track.name; aEl.title = '';
       tEl.style.cursor = _albumUrl ? 'pointer' : '';
       tEl.onclick = _albumUrl ? () => { location.href = _albumUrl; } : null;
-      aEl.textContent = track.artists.map(a => a.name).join(', ');
+      aEl.textContent = (track.artists || []).map(a => a.name).join(', ') || (track.show && track.show.name) || 'Podcast';
       aEl.style.cursor = _artistUrl ? 'pointer' : '';
       aEl.onclick = _artistUrl ? () => { location.href = _artistUrl; } : null;
     }
 
     const img  = document.getElementById('sp-cover');
     const ph   = document.querySelector('.sp-cover-placeholder');
-    const imgs = track.album?.images || [];
+    const imgs = track.album?.images || track.images || track.show?.images || [];
     const coverUrl = imgs[1]?.url || imgs[0]?.url || '';
     if (coverUrl) {
       if (img.src !== coverUrl) img.src = coverUrl;
@@ -391,7 +451,7 @@
     if (!_isPlaying) return;
     _spProgressTimer = setInterval(() => {
       _progressMs += 1000;
-      if (_progressMs > _durationMs) { clearInterval(_spProgressTimer); return; }
+      if (_progressMs > _durationMs) { clearInterval(_spProgressTimer); if (_durationMs && spPollInterval) spLoop(600); return; }
       spUpdateSeekUI();
     }, 1000);
   }
@@ -567,13 +627,14 @@
       _pollSuspendUntil = 0;
       pollNowPlaying();
     }, suspendMs + 50);
-    setTimeout(() => pollNowPlaying(), suspendMs + 350);
-    setTimeout(() => pollNowPlaying(), suspendMs + 800);
+    setTimeout(() => pollNowPlaying(), suspendMs + 600);
     setTimeout(() => pollNowPlaying(), suspendMs + 1500);
   }
 
   /* ── PLAY / PAUSE ── */
   window.spotifyPlayPause = function () {
+    /* v100 : c'est le lecteur du site qui joue → le bouton le commande lui */
+    if (_siteMus && !_currentTrackId && window.kcMusicCtl && window.kcMusicCanCtl && window.kcMusicCanCtl()) { window.kcMusicCtl('play'); setTimeout(() => spShowIdle(), 250); return; }
     // 1. Snapshot for rollback
     const wasPlaying = _isPlaying;
 
@@ -787,17 +848,14 @@
       await handleCallback();
     } else if (loadToken()) {
       showPlayer();
-      pollNowPlaying();
-      spPollInterval = setInterval(pollNowPlaying, 1000);
+      spLoop();
     } else if (localStorage.getItem('sp_refresh')) {
-      const ok = await refreshToken();
-      if (ok) {
-        showPlayer();
-        pollNowPlaying();
-        spPollInterval = setInterval(pollNowPlaying, 1000);
-      } else {
-        showConnectBtn();
-      }
+      const go = async n => {
+        const ok = await refreshToken();
+        if (ok) { showPlayer(); spLoop(); }
+        else { showConnectBtn(); if (ok === null && n < 8) setTimeout(() => { if (!spToken) go(n + 1); }, 15000); }   /* pas d'Internet au démarrage → on réessaie */
+      };
+      await go(0);
     } else {
       showConnectBtn();
     }

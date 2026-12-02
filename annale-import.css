@@ -58,3 +58,8 @@
 .apdf-foot small{color:var(--on-sv);font-size:12px;line-height:1.45}
 @keyframes apdfSpin{to{transform:rotate(360deg)}}
 @media (max-width:640px){.md.apdf{padding:18px 14px}.apdf-actions .btn{flex:1 1 auto;justify-content:center}}
+/* v100 : boutons IA (réponses manquantes, scans) */
+#modal-apdf .apdf-chip.ai{cursor:pointer;font-size:13px;font-weight:700;background:var(--p-soft,rgba(61,107,255,.1));color:var(--p,#3d6bff);border:1px solid transparent}
+#modal-apdf .apdf-chip.ai:hover{border-color:currentColor}
+#modal-apdf .apdf-chip.ai:disabled{opacity:.6;cursor:wait}
+#modal-apdf .apdf-ai{width:100%;margin:0 0 12px;justify-content:center;white-space:normal}

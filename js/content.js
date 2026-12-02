@@ -2216,13 +2216,32 @@ function startCiblé(){
 }
 
 // ── Mode focus quiz
-function toggleFocusMode(){
-  const active=document.body.classList.toggle('focus-mode');
-  const btn=document.getElementById('focus-btn');
-  if(btn)btn.innerHTML=active
-    ?'<span class="ms" style="font-size:18px">fullscreen_exit</span>'
-    :'<span class="ms" style="font-size:18px">fullscreen</span>';
+/* v100 : le bouton met VRAIMENT le navigateur en plein écran (avant : il cachait seulement les menus) */
+let _fmFs=false;
+const _fsNow=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+function _fmPaint(){
+  const active=document.body.classList.contains('focus-mode'),btn=document.getElementById('focus-btn');if(!btn)return;
+  btn.innerHTML=`<span class="ms">${active?'fullscreen_exit':'fullscreen'}</span>`;btn.classList.toggle('on',active);
+  btn.title=active?'Quitter le plein écran (Échap)':'Plein écran (mode focus)';btn.setAttribute('aria-label',btn.title);
 }
+function _fmExitFs(){const f=document.exitFullscreen||document.webkitExitFullscreen;try{const p=_fsNow()&&f&&f.call(document);if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+function toggleFocusMode(e){
+  const active=document.body.classList.toggle('focus-mode'),byHand=!!e;
+  if(active){
+    _fmFs=false;
+    if(!_fsNow()){
+      const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;
+      let said=false;const no=()=>{said=true;if(typeof showNotif==='function')showNotif('Ton navigateur refuse le plein écran : j’ai quand même caché les menus','info');};
+      if(!f)no();
+      else try{const p=f.call(el);if(p&&p.then)p.then(()=>{_fmFs=true;if(!document.body.classList.contains('focus-mode'))_fmExitFs();},no);else _fmFs=true;setTimeout(()=>{if(!_fmFs&&!_fsNow()&&document.body.classList.contains('focus-mode')&&!said)no();},2500);}catch(err){no();}
+    }
+  }else{if(byHand||_fmFs)_fmExitFs();_fmFs=false;}
+  _fmPaint();
+}
+['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>{   /* Échap : on ressort aussi du mode focus */
+  if(_fsNow()||!document.body.classList.contains('focus-mode'))return;
+  setTimeout(()=>{if(!_fsNow()&&document.body.classList.contains('focus-mode')){document.body.classList.remove('focus-mode');_fmFs=false;_fmPaint();}},350);
+}));
 
 // ── Taille du texte du quiz (A− / A+ dans l'en-tête, touches + et −) ──
 // Seul le texte grossit (variable CSS --qfs, voir la fin de styles7.css) ; le choix est mémorisé

@@ -239,8 +239,11 @@ body.ca-resizing,body.ca-resizing *{cursor:col-resize!important;user-select:none
 #ca-viewer #sp-topbar.k91-in{margin:0 6px;flex:0 1 auto;min-width:0}
 body.ca-open #kc-amb,body.ca-open .kmu-dock,body.ca-open #sp-panel,body.ca-open .kmu-panel,body.ca-open #kmu-panel,body.ca-open .kc-dlg-bg{z-index:10040!important}
 body.ca-open #kc-amb-fab{display:none!important}
-.ca-v.k91-night .ca-page{filter:invert(.9) hue-rotate(180deg) contrast(.95)}
-.ca-v.k91-night .ca-page .k91-img,.ca-v.k91-night .ca-page .k91-note{filter:invert(1) hue-rotate(180deg)}
+/* v100 : un voile qui inverse la page, percé aux endroits des photos (--k100-cut, posé par nightCut dans kc-v91.js) */
+.ca-v.k91-night .ca-page,#kst.k91-night .kst-pg{isolation:isolate;outline:2px solid #232325;outline-offset:-1px}
+.ca-v.k91-night .ca-page::before,#kst.k91-night .kst-pg::before{content:'';position:absolute;inset:0;z-index:9;pointer-events:none;-webkit-backdrop-filter:invert(.9) hue-rotate(180deg) contrast(.95);backdrop-filter:invert(.9) hue-rotate(180deg) contrast(.95);-webkit-mask:var(--k100-cut,linear-gradient(#000 0 0)) 0 0/100% 100% no-repeat,linear-gradient(#000 0 0) 0 0/2px 100% no-repeat,linear-gradient(#000 0 0) 100% 0/2px 100% no-repeat,linear-gradient(#000 0 0) 0 0/100% 2px no-repeat,linear-gradient(#000 0 0) 0 100%/100% 2px no-repeat;mask:var(--k100-cut,linear-gradient(#000 0 0)) 0 0/100% 100% no-repeat,linear-gradient(#000 0 0) 0 0/2px 100% no-repeat,linear-gradient(#000 0 0) 100% 0/2px 100% no-repeat,linear-gradient(#000 0 0) 0 0/100% 2px no-repeat,linear-gradient(#000 0 0) 0 100%/100% 2px no-repeat}
+.ca-v.k91-night .ca-page>.k91-ed,#kst.k91-night .kst-pg>.k91-ed{z-index:auto!important}
+.ca-v.k91-night .k91-img,.ca-v.k91-night .k91-note,#kst.k91-night .k91-img,#kst.k91-night .k91-note{z-index:10}
 @media (max-width:1180px){#ca-viewer .k91-clock{display:none}}
 @media (max-width:900px){#ca-viewer #k91-night,#ca-viewer #k91-mus{display:none}}
 #ca-viewer.k91-ed-on .ca-toast{bottom:84px}

@@ -76,6 +76,12 @@ const O={step:0,el:null,after:false};
 const GOALS=[10,20,35,50];
 function welcomeHTML(){
   const s=O.step,P=PROFS(),cur=prof();
+  if(s<0){   /* v100 : première visite → d'abord la langue */
+    const g=kcLang.guess(),H=[['fr','Choisis ta langue'],['en','Choose your language'],['es','Elige tu idioma']].sort((a,b)=>(b[0]===g)-(a[0]===g));
+    return `<div class="kob-hero klg-hero"><div class="kob-logo"><span class="ms">language</span></div><h1 translate="no">${H[0][1]}</h1><p translate="no">${H[1][1]} · ${H[2][1]}</p></div>
+      ${kcLang.chipsHTML()}
+      <div class="kob-foot"><small class="kob-hint" style="margin:0 auto 0 0"><span class="ms">settings</span><span>Tu pourras la changer dans les paramètres.</span></small><button class="btn btn-p" data-ob="next">Continuer<span class="ms">arrow_forward</span></button></div>`;
+  }
   const dots=`<div class="kob-dots">${[0,1,2].map(i=>`<i class="${i===s?'on':i<s?'done':''}"></i>`).join('')}</div>`;
   if(s===0)return `<div class="kob-hero"><div class="kob-logo"><span class="ms">location_city</span></div>
       <h1>${O.after?'Ton compte est prêt !':'Bienvenue sur City Work'}</h1>
@@ -129,6 +135,7 @@ function closeW(done){
 function keyW(e){if(e.key==='Escape'){e.stopPropagation();e.preventDefault();closeW(true);}}
 window.kcOnboard=function(o){
   o=o||{};O.step=o.step||0;O.after=!!o.after;
+  if(o.step==null&&!O.after&&window.kcLang&&!LS('kp_lang','')){O.step=-1;const g=kcLang.guess();if(g!=='fr')kcLang.set(g);}
   if(O.el)O.el.remove();
   const bg=document.createElement('div');bg.className='kob';bg.id='kob';
   bg.innerHTML='<div class="kob-card kob-in" role="dialog" aria-modal="true" aria-label="Bienvenue"></div>';
@@ -139,7 +146,7 @@ window.kcOnboard=function(o){
     const b=e.target.closest('[data-ob]');if(!b)return;
     const a=b.dataset.ob;
     if(a==='skip')closeW(true);
-    else if(a==='next'){saveInputs();O.step=Math.min(2,O.step+1);renderW();}
+    else if(a==='next'){saveInputs();if(O.step<0&&!LS('kp_lang',''))SS('kp_lang','fr');O.step=Math.min(2,O.step+1);renderW();}
     else if(a==='back'){saveInputs();O.step=Math.max(0,O.step-1);renderW();}
     else if(a==='fil'){saveInputs();if(typeof kcSetProf==='function')kcSetProf(b.dataset.k);else SS('kp_prof',b.dataset.k);renderW();}
     else if(a==='goal'){const n=+b.dataset.n;try{dailyGoal=n;if(typeof saveAll==='function')saveAll({quiet:true});}catch(err){}

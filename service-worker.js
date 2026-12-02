@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kineplus-v104';
+const CACHE_NAME = 'kineplus-v105';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -43,6 +43,8 @@ self.addEventListener('fetch', event => {
   if (url.hostname.includes('supabase.co')) return;
   // Ne pas intercepter les CDN externes (fonts, supabase-js…)
   if (url.hostname !== self.location.hostname) return;
+  // v100 : toujours relu en ligne (bandeau « nouvelle version », js/kc-v100.js)
+  if (url.pathname.endsWith('/service-worker.js')) return;
 
   // 14 nov. 2026 : la page elle-même (index.html) vient d'abord du réseau, le cache ne sert que hors connexion.
   // Ainsi un seul rechargement suffit après une mise en ligne (les fichiers modifiés ont un nouveau ?v=).

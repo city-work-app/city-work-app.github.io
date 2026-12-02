@@ -1191,11 +1191,24 @@ async function pageImgs(doc,p){
       else if((fn===O.clip||fn===O.eoClip)&&path)clip=inter(clip,path);
       else if([O.paintImageXObject,O.paintInlineImageXObject,O.paintImageMaskXObject,O.paintJpegXObject].includes(fn)){
         const b=inter(bb([[0,0],[1,0],[0,1],[1,1]],m),clip),r=[b[0]/vp.width,b[1]/vp.height,b[2]/vp.width,b[3]/vp.height].map(v=>clamp(v,0,1));
-        const w=r[2]-r[0],h=r[3]-r[1];if(w>.02&&h>.015&&w*h<.86)out.push(r);}
+        const w=r[2]-r[0],h=r[3]-r[1];if(w>.02&&h>.015&&w*h<.86){if(fn===O.paintImageMaskXObject)r.mask=1;out.push(r);}}
     });
     return out;})().catch(()=>[]);
   IMGS.set(key,pr);return pr;
 }
+/* v100 : lecture de nuit = un voile qui inverse la page (::before, kc-v91.css), percé aux endroits des photos → elles gardent leurs vraies couleurs */
+function cutRects(L){const out=[];L.forEach(r=>{let P=[r.slice()];out.forEach(o=>{P=P.flatMap(a=>{if(a[0]>=o[2]||a[2]<=o[0]||a[1]>=o[3]||a[3]<=o[1])return [a];const z=[];
+  if(a[1]<o[1])z.push([a[0],a[1],a[2],o[1]]);if(a[3]>o[3])z.push([a[0],o[3],a[2],a[3]]);const t=Math.max(a[1],o[1]),b=Math.min(a[3],o[3]);
+  if(a[0]<o[0])z.push([a[0],t,o[0],b]);if(a[2]>o[2])z.push([o[2],t,a[2],b]);return z;});});out.push(...P.filter(a=>a[2]-a[0]>.002&&a[3]-a[1]>.002));});return out;}
+async function nightCut(el){
+  if(!el||!el.isConnected||!el.closest('.k91-night'))return;
+  const L=cutRects((await pageImgs(el.dataset.doc||'study',+el.dataset.p)).filter(r=>!r.mask)).slice(0,60),c=v=>(v*1000).toFixed(1);
+  /* masque en SVG : « clip-path: polygon » troué n'est pas respecté par backdrop-filter dans Chrome */
+  if(!L.length)el.style.removeProperty('--k100-cut');
+  else el.style.setProperty('--k100-cut',`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000' viewBox='0 0 1000 1000' preserveAspectRatio='none'><path fill-rule='evenodd' d='M0 0H1000V1000H0Z${L.map(r=>`M${c(r[0])} ${c(r[1])}H${c(r[2])}V${c(r[3])}H${c(r[0])}Z`).join('')}'/></svg>`).replace(/'/g,'%27')}")`);
+}
+const nightAll=root=>root.querySelectorAll('.ca-page,.kst-pg').forEach(el=>{if(el.dataset.r||el.dataset.done)nightCut(el);});
+['ca-rendered','kst-rendered'].forEach(n=>D.addEventListener(n,e=>nightCut(e.target)));
 async function ctImgAt(el,x,y){const L=await pageImgs(el.dataset.doc,+el.dataset.p);return L.filter(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]).sort((a,b)=>(a[2]-a[0])*(a[3]-a[1])-(b[2]-b[0])*(b[3]-b[1]))[0]||null;}
 async function ctLift(el,r,mv){
   const V=VV(),doc=el.dataset.doc,p=+el.dataset.p;if(!V)return;
@@ -1681,7 +1694,7 @@ function header(){
     if(/^k96-ca/.test(b.id)){if(window.kc96)window.kc96(b.id.slice(6),b);return;}
     if(b.id==='k91-mus'){if(typeof window.kcMusicDock==='function')window.kcMusicDock();else notify('Musique indisponible','err');}
     else if(b.id==='k91-amb'){if(typeof window.kcAmbOpen==='function')window.kcAmbOpen({currentTarget:b,stopPropagation(){}});}
-    else if(b.id==='k91-night'){const on=!v.classList.contains('k91-night');v.classList.toggle('k91-night',on);SS('kp_k91_night',on?'1':'0');b.classList.toggle('on',on);}
+    else if(b.id==='k91-night'){const on=!v.classList.contains('k91-night');v.classList.toggle('k91-night',on);SS('kp_k91_night',on?'1':'0');b.classList.toggle('on',on);if(on)nightAll(v);}
     else if(b.id==='k91-trb')trMenu(b);
     else if(b.id==='k91-edb'){ED.on=!ED.on;if(ED.on&&ED.tool==='sel')ED.tool='hl';edToolbar();edBtn();if(ED.on)API()&&API().toast('Modifier le PDF : choisis un outil en bas, puis glisse sur le texte. Clic droit = images, texte, notes.',null,4200);}
   });
@@ -1928,7 +1941,7 @@ function stBtn(){
     if(b.id==='k96-tune'){topCustomize(b,'st');return;}
     if(b.id==='k96-mus'){if(typeof window.kcMusicDock==='function')window.kcMusicDock();return;}
     if(b.id==='k96-amb'){if(typeof window.kcAmbOpen==='function')window.kcAmbOpen({currentTarget:b,stopPropagation(){}});return;}
-    if(b.id==='k96-night'){const on=!p.classList.contains('k91-night');p.classList.toggle('k91-night',on);SS('kp_k91_night',on?'1':'0');b.classList.toggle('on',on);return;}
+    if(b.id==='k96-night'){const on=!p.classList.contains('k91-night');p.classList.toggle('k91-night',on);SS('kp_k91_night',on?'1':'0');b.classList.toggle('on',on);if(on)nightAll(p);return;}
     if(b.dataset.n){if(window.kc96)window.kc96('nav',b);return;}
     if(!studyV()){notify('Ouvre d’abord le PDF du cours','err');return;}
     if(b.id==='k96-trb'){trMenu(b);return;}

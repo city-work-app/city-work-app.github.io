@@ -33,8 +33,7 @@
 #kst .k93-toast{bottom:74px}
 @media (max-width:1500px){#kst .k91-edtb .k91-pal [data-ec]:nth-of-type(n+4){display:none}}
 /* nuit */
-#kst.k91-night .kst-pg{filter:invert(.9) hue-rotate(180deg) contrast(.95)}
-#kst.k91-night .kst-pg .k91-img,#kst.k91-night .kst-pg .k91-note{filter:invert(1) hue-rotate(180deg)}
+/* v100 : voir kc-v91.css (voile ::before qui laisse les photos en couleurs d'origine) */
 /* traduction */
 .kst-sc:not(.k91-trd) .k91-tr{display:none}
 .kst-pg .k91-ed .k91-trx,.kst-sc.k91-trd .k91-bdc{opacity:0}

@@ -1,0 +1,21 @@
+/* kc-v100.css — 2 déc. 2026 : choix de la langue (.klg-*), bandeau « nouvelle version » (.kvn-*) */
+.klg-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;margin-top:14px}
+.klg-list button{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid var(--kc-border,rgba(128,128,128,.25));border-radius:12px;background:var(--kc-surface,transparent);color:var(--kc-ink,inherit);font:600 14px/1.2 var(--kc-font,'Manrope',sans-serif);cursor:pointer;text-align:left;transition:border-color .15s,background .15s,transform .15s}
+.klg-list button span{font-size:19px;line-height:1}
+.klg-list button:hover{border-color:color-mix(in srgb,var(--kc-primary,#3d6bff) 50%,var(--kc-border,transparent));transform:translateY(-1px)}
+.klg-list button:focus-visible{outline:2px solid var(--kc-primary,#3d6bff);outline-offset:2px}
+.klg-list button.on{border-color:var(--kc-primary,#3d6bff);background:var(--kc-primary-soft,rgba(61,107,255,.12));color:var(--kc-primary-text,inherit)}
+.klg-list button.wait{opacity:.6}
+.klg-hero{margin-bottom:6px}
+@media (max-width:520px){.klg-list{grid-template-columns:1fr 1fr}}
+.kvn{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:10050;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:14px;border:1px solid var(--kc-border,rgba(128,128,128,.3));background:var(--kc-surface,#1b1b1f);color:var(--kc-ink,#fff);box-shadow:0 14px 40px rgba(0,0,0,.35);font:600 14px/1.35 var(--kc-font,'Manrope',sans-serif);opacity:0;transition:opacity .25s,transform .25s;max-width:calc(100vw - 24px)}
+.kvn.on{opacity:1;transform:translate(-50%,0)}
+.kvn>.ms{font-size:20px;color:var(--kc-primary-text,#8ea6ff)}
+.kvn .kvn-x{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:inherit;cursor:pointer;opacity:.7}
+.kvn .kvn-x:hover{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
+@media (prefers-reduced-motion:reduce){.kvn,.klg-list button{transition:none}}
+/* étiquettes écrites en CSS : kc-lang.js remplit ces variables */
+#screen-quiz .kq-answers .ob.correct::after,#screen-quiz .kq-answers .ob.wrong::after{content:var(--kl-ta,'Ta réponse')}
+#screen-quiz .kq-answers .ob.reveal::after{content:var(--kl-br,'Bonne réponse')}
+/* arabe : la ponctuation du bon côté (la mise en page reste de gauche à droite) */
+html[lang="ar"] body :is(p,small,b,h1,h2,h3,li,label,button,.settings-card-desc,.settings-card-title){unicode-bidi:plaintext}
