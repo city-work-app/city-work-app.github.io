@@ -58,7 +58,7 @@ function findOpen(){
   if(b&&b.parentNode!==host){b.remove();b=null;}
   if(!b){b=D.createElement('div');b.id='k96-fb';b.className='k96-fb';
     b.innerHTML=`<span class="ms">search</span><input type="text" placeholder="Chercher un mot…" spellcheck="false" autocomplete="off">
-      ${inCA()?'<span class="k96-fd"><button data-fd="course">Cours</button><button data-fd="annale">Annale</button></span>':''}
+      ${inCA()&&!K().VV().P.solo?'<span class="k96-fd"><button data-fd="course">Cours</button><button data-fd="annale">Annale</button></span>':''}
       <span class="k96-fn"></span><button data-f="-1" title="Précédent (Maj + Entrée)"><span class="ms">keyboard_arrow_up</span></button><button data-f="1" title="Suivant (Entrée)"><span class="ms">keyboard_arrow_down</span></button><button data-f="x" title="Fermer (Échap)"><span class="ms">close</span></button>`;
     host.appendChild(b);
     const i=b.querySelector('input');let t=0;
@@ -225,17 +225,18 @@ async function build(doc,pages,prog){
 }
 const prompts_=()=>{try{return (prompts||[]).filter(p=>p&&String(p.content||'').trim());}catch(e){return [];}};
 function parsePages(t,n){const s=new Set();String(t||'').replace(/(\d+)\s*(?:[-–—à]\s*(\d+))?/g,(m,a,b)=>{a=+a;b=b?+b:a;if(b<a)[a,b]=[b,a];for(let k=Math.max(1,a);k<=Math.min(n,b);k++)s.add(k);return m;});return [...s].sort((a,b)=>a-b);}
+const npg=n=>n+' page'+(n>1?'s':'');
 function dlOpen(btn){
   const k=K(),V=k.VV();if(!V)return;D.querySelectorAll('.k96-dl').forEach(x=>x.remove());
-  let doc=curDoc(),sel=new Set(),busy=false;const ca=inCA();
+  let doc=curDoc(),sel=new Set(),busy=false;const ca=inCA()&&!V.P.solo;
   const m=D.createElement('div');m.className='k91-pop k96-dl';D.body.appendChild(m);
   const draw=()=>{const T=themesOf(doc).filter(t=>!t.flat||themesOf(doc).length<60),n=pagesN(doc),cur=k.curP(doc),ci=T.reduce((a,t,i)=>t.p<=cur?i:a,-1),P=prompts_(),ps=LS('kp_k96_pr','');
     m.innerHTML=`<div class="k91-ph"><span class="ms">download</span>Télécharger / extraire</div>
       ${ca?`<div class="k91-tg"><button data-dd="course" class="${doc==='course'?'on':''}"><span class="ms">menu_book</span>Le cours</button><button data-dd="annale" class="${doc==='annale'?'on':''}"><span class="ms">quiz</span>L’annale</button></div>`:''}
       <button class="k96-all" data-a="all"><span class="ms">picture_as_pdf</span><span><b>Tout le document modifié</b><small>${n} pages, avec tes surlignages, textes, photos et notes</small></span><span class="ms">download</span></button>
       ${T.length>1?`<label class="k91-lab">Ou seulement un ou plusieurs thèmes</label>
-      <div class="k96-tl">${T.map((t,i)=>{const r=range(T,i,doc);return `<label class="${i===ci?'cur':''}"><input type="checkbox" data-i="${i}" ${sel.has(i)?'checked':''}><span><b>${esc(t.label)}</b>${esc(t.tt||t.title||'')}</span><em>p. ${r[0]}–${r[1]}</em></label>`;}).join('')}</div>`:''}
-      <label class="k91-lab">Ou des pages</label><input class="k96-pg" type="text" placeholder="ex. 397-421, 430">
+      <div class="k96-tl">${T.map((t,i)=>{const r=range(T,i,doc);return `<label class="${i===ci?'cur':''}"><input type="checkbox" data-i="${i}" ${sel.has(i)?'checked':''}><span><b>${esc(t.label)}${i===ci?'<u>tu es ici</u>':''}</b>${esc(t.tt||t.title||'')}</span><em><b>${npg(r[1]-r[0]+1)}</b>${r[0]===r[1]?`page ${r[0]}`:`page ${r[0]} à ${r[1]}`}</em></label>`;}).join('')}</div>`:''}
+      <label class="k91-lab">${T.length>1?'Ou des pages':'Ou seulement des pages'}</label><input class="k96-pg" type="text" placeholder="ex. 397-421, 430">
       <label class="k96-one" ${sel.size>1?'':'hidden'}><input type="checkbox" data-one ${LS('kp_k96_one','0')==='1'?'checked':''}>Un fichier par thème</label>
       <button class="k96-go" data-a="ex" ${sel.size?'':'disabled'}><span class="ms">content_cut</span><span class="k96-gl">Extraire en PDF</span></button>
       <div class="k96-ia"><div class="k96-iah"><span class="ms">auto_awesome</span>Faire faire les QCM par une IA</div>
@@ -245,7 +246,10 @@ function dlOpen(btn){
     const c=m.querySelector('.k96-tl .cur');if(c)c.parentNode.scrollTop=c.offsetTop-c.parentNode.offsetTop-70;
   };
   draw();k.place(m,btn&&btn.isConnected?btn:D.body);
-  const upd=()=>{const n=sel.size,pg=m.querySelector('.k96-pg').value.trim(),b=m.querySelector('[data-a="ex"]');b.disabled=!n&&!pg;m.querySelector('.k96-gl').textContent=n===1?`Extraire ${themesOf(doc)[[...sel][0]].label}`:n>1?`Extraire ${n} thèmes`:pg?'Extraire ces pages':'Extraire en PDF';m.querySelector('.k96-one').hidden=n<2;};
+  const upd=()=>{const n=sel.size,pg=m.querySelector('.k96-pg').value.trim(),b=m.querySelector('[data-a="ex"]');b.disabled=!n&&!pg;
+    /* v98 : nombre total de pages dans le bouton */
+    const T=themesOf(doc),ps=new Set();sel.forEach(i=>{const r=range(T,i,doc);for(let p=r[0];p<=r[1];p++)ps.add(p);});parsePages(pg,pagesN(doc)).forEach(p=>ps.add(p));
+    m.querySelector('.k96-gl').textContent=(n===1?`Extraire ${T[[...sel][0]].label}`:n>1?`Extraire ${n} thèmes`:pg?'Extraire ces pages':'Extraire en PDF')+(ps.size?` · ${npg(ps.size)}`:'');m.querySelector('.k96-one').hidden=n<2;};
   m.addEventListener('pointerdown',e=>e.stopPropagation());m.addEventListener('keydown',e=>e.stopPropagation());
   m.addEventListener('input',e=>{if(e.target.classList.contains('k96-pg'))upd();});
   m.addEventListener('change',e=>{const t=e.target;if(t.dataset.i!=null){const i=+t.dataset.i;t.checked?sel.add(i):sel.delete(i);upd();}else if(t.dataset.one!=null)SS('kp_k96_one',t.checked?'1':'0');else if(t.classList.contains('k96-pr'))SS('kp_k96_pr',t.value);});
@@ -326,5 +330,5 @@ async function grpOpen(){
 window.kcGroupPdf=grpOpen;
 function grpBtn(){['matiere','subfolder'].forEach(s=>{const a=D.querySelector(`#screen-${s} .kf-actions`);if(!a||a.querySelector('.k96-gb'))return;const b=D.createElement('button');b.type='button';b.className='btn btn-g k96-gb';b.title='Un seul PDF avec tous les cours : chaque Tema est rangé dans le bon cours';b.innerHTML='<span class="ms">library_books</span>PDF groupé';b.onclick=grpOpen;const add=a.querySelector('[onclick^="openAddSubFolder"],[onclick^="openAddCourseInSub"]');if(add)add.after(b);else a.appendChild(b);});}
 grpBtn();new MutationObserver(()=>grpBtn()).observe(D.body,{attributes:true,attributeFilter:['data-screen']});
-window._k96={F,build,matchThemes,findRun,findGo,themesOf,range,bake};
+window._k96={F,build,pdfLib,npg,parsePages,save,matchThemes,findRun,findGo,themesOf,range,bake};
 })();

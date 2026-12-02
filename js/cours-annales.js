@@ -1085,12 +1085,13 @@ function saveSoon(){clearTimeout(saveT);const P=V&&V.P;saveT=setTimeout(()=>{if(
 async function openViewer(id){
   const P=await dbGet(id).catch(()=>null);
   if(!P){notify('Ce cours relié est introuvable','err');return;}
-  if(P.dupV!==1){markDups(P.qs);P.dupV=1;save(P).catch(()=>{});}
+  P.qs=P.qs||[];P.segs=P.segs||[];P.links=P.links||{};   /* v98 : P.solo = un PDF seul (« Mes PDF », kc-v98.js) : même lecteur, sans annale */
+  if(P.dupV!==1&&!P.solo){markDups(P.qs);P.dupV=1;save(P).catch(()=>{});}
   closeViewer(true);
-  V={P,doc:'course',pdf:{},dims:{},zoom:1,zoomD:zoomLoad(),sel:null,filter:'in',placing:null,scrollPos:{},anchor:posLoad(P.id),rendered:new Map(),rq:[],io:{},lay:getLay(),sort:(()=>{try{return localStorage.getItem('kp_ca_sort')||'annale';}catch(e){return 'annale';}})(),focusDoc:'course',dir:(()=>{try{return localStorage.getItem('kp_ca_dir')==='col'?'col':'row';}catch(e){return 'row';}})()};
+  V={P,doc:'course',pdf:{},dims:{},zoom:1,zoomD:P.solo?{course:1,annale:1}:zoomLoad(),sel:null,filter:'in',placing:null,scrollPos:{},anchor:posLoad(P.id),rendered:new Map(),rq:[],io:{},lay:P.solo?'focus':getLay(),sort:(()=>{try{return localStorage.getItem('kp_ca_sort')||'annale';}catch(e){return 'annale';}})(),focusDoc:'course',dir:(()=>{try{return localStorage.getItem('kp_ca_dir')==='col'?'col':'row';}catch(e){return 'row';}})()};
   if(!P.links0){P.links0=JSON.parse(JSON.stringify(P.links||{}));save(P).catch(()=>{});}
   V.segById=new Map(P.segs.map(s=>[s.id,s]));V.qById=new Map(P.qs.map(q=>[q.id,q]));
-  const el=document.createElement('div');el.id='ca-viewer';el.className='ca-v';
+  const el=document.createElement('div');el.id='ca-viewer';el.className='ca-v'+(P.solo?' ca-solo':'');
   el.innerHTML=`<header class="ca-top">
       <button class="ca-ib" data-a="close" title="Retour"><span class="ms">arrow_back</span></button>
       <div class="ca-ttl"><b>${esc(P.name)}</b><small id="ca-sub"></small></div>
@@ -1126,7 +1127,7 @@ async function openViewer(id){
   try{await showDoc('course');if(isSplit())await showDoc('annale',true);}catch(e){console.error(e);notify('Lecture du cours impossible : '+e.message,'err');}
   zoomChip();
   renderAll();
-  annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;
+  if(!P.solo)annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;
     let nx=0;if(ch||P.exV!==2){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
     temaSetup(P);
     /* « par défaut » = les liens d'origine + les corrections automatiques des thèmes */
@@ -1146,7 +1147,7 @@ function closeViewer(silent){
   document.body.classList.remove('ca-open');
   window.removeEventListener('resize',onResize);document.removeEventListener('keydown',onKey);
   V=null;
-  if(!silent&&document.body.dataset.screen==='annales-hub')renderHub();
+  if(!silent)renderHub();
 }
 function onKey(e){if(!V)return;
   if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&(e.key==='z'||e.key==='Z')&&!(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))&&!document.querySelector('.k91-ed-on')){if(undoLastFix()){e.preventDefault();return;}}
@@ -1162,7 +1163,7 @@ function sc(doc){return $('ca-scroll-'+doc);}
 function visDocs(){return isSplit()?['course','annale']:[V.doc];}
 function applyLay(l){
   const el=$('ca-viewer');if(!el||!V)return;
-  V.lay=l;try{localStorage.setItem('ca_layout',l);}catch(e){}
+  V.lay=l;if(!V.P.solo)try{localStorage.setItem('ca_layout',l);}catch(e){}
   el.dataset.lay=l;el.dataset.dir=V.dir||'row';
   el.querySelectorAll('[data-a="lay"]').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
   dirUi();
@@ -1305,7 +1306,8 @@ function drawOverlays(){
 function renderAll(){
   if(!V)return;
   const st=stats(V.P);
-  $('ca-sub').textContent=`${st.inC} question${st.inC>1?'s':''} sur ${V.P.qs.length} dans ce cours${st.uns?` · ${st.uns} à vérifier`:''}`;
+  if(V.P.solo){const n=(V.P.pages||[]).length;$('ca-sub').textContent=`${n} page${n>1?'s':''}`;}
+  else $('ca-sub').textContent=`${st.inC} question${st.inC>1?'s':''} sur ${V.P.qs.length} dans ce cours${st.uns?` · ${st.uns} à vérifier`:''}`;
   const bn=$('ca-banner');
   if(V.placing){const q=V.qById.get(V.placing);bn.hidden=false;bn.className='ca-banner place';bn.innerHTML=`<span class="ms">ads_click</span><span>Clique sur le passage du cours qui répond à : <b>${esc((q&&q.text||'').slice(0,110))}</b><br><small>… ou <b>trace un cadre</b> à la souris où tu veux (une image, un schéma, un morceau de texte).</small></span><button class="btn btn-g btn-sm" data-a="cancelPlace">Annuler</button>`;}
   else if(st.pend){bn.hidden=false;bn.className='ca-banner';bn.innerHTML=`<span class="ms">hourglass_bottom</span><span><b>${st.pend} question${st.pend>1?'s':''}</b> pas encore cherchée${st.pend>1?'s':''} ${V.P.method==='relais'||V.P.method==='pdfs'?`(en attente de la réponse de l’IA).</span><button class="btn btn-p btn-sm" data-a="pend" data-m="${V.P.method}">${V.P.method==='pdfs'?'Coller la suite de la réponse':'Coller la réponse de l’IA'}</button>`:'(limite de Gemini).</span><button class="btn btn-g btn-sm" data-a="pend" data-m="gemini">Continuer avec Gemini</button>'}<button class="btn btn-g btn-sm" data-a="pend" data-m="local">Finir avec l’IA gratuite</button>`;}
@@ -1498,7 +1500,13 @@ function vClick(e){
   else if(a==='menu'){
     menu.hidden=!menu.hidden;
     const nCh=changedQs(P).length,nH=(P.hist||[]).length;
-    menu.innerHTML=`${nH?`<button data-a="undo"><span class="ms">undo</span>Annuler la dernière correction<small>Ctrl / ⌘ + Z</small></button>`:''}
+    if(P.solo)menu.innerHTML=`<button data-a="pgs"><span class="ms">view_module</span>Organiser les pages</button>
+      <button data-a="addpdf"><span class="ms">note_add</span>Ajouter un autre PDF</button>
+      <hr>
+      <button data-a="k91top"><span class="ms">tune</span>Personnaliser la barre du haut</button>
+      <button data-a="rename"><span class="ms">edit</span>Renommer</button>
+      <button data-a="del" class="ca-danger"><span class="ms">delete</span>Supprimer ce PDF</button>`;
+    else menu.innerHTML=`${nH?`<button data-a="undo"><span class="ms">undo</span>Annuler la dernière correction<small>Ctrl / ⌘ + Z</small></button>`:''}
       <button data-a="filterRm"><span class="ms">history</span>Questions que j’ai corrigées <b>${nCh}</b></button>
       <button data-a="resetAll"${nCh?'':' disabled'}><span class="ms">restart_alt</span>Tout remettre par défaut</button>
       <hr>
@@ -1508,11 +1516,12 @@ function vClick(e){
       <button data-a="rename"><span class="ms">edit</span>Renommer</button>
       <button data-a="del" class="ca-danger"><span class="ms">delete</span>Supprimer ce cours relié</button>`;
   }
+  else if(a==='pgs'||a==='addpdf'){menu.hidden=true;if(window.kcPdfPages)window.kcPdfPages(P.id,a==='addpdf');}
   else if(a==='filterRm'){menu.hidden=true;V.sel=null;V.filter='rm';renderAll();openSheet(true);if(V.lay==='split2'||V.lay==='focus')setLay('split');}
   else if(a==='orig'){P.showOrig=!P.showOrig;menu.hidden=true;saveSoon();document.querySelectorAll('#ca-pages-course .ca-page').forEach(el=>{el.dataset.r='';if(el._vis)renderPage(el);});}
   else if(a==='rerun'){menu.hidden=true;const p=P;closeViewer(true);wzOpen(p);}
   else if(a==='rename'){menu.hidden=true;kcPrompt('Nouveau nom',P.name).then(n=>{if(n&&n.trim()){P.name=n.trim();saveSoon();const t=document.querySelector('#ca-viewer .ca-ttl b');if(t)t.textContent=P.name;}});}
-  else if(a==='del'){menu.hidden=true;delProject(P.id,P.name,true);}
+  else if(a==='del'){menu.hidden=true;delProject(P.id,P.name,true,P.solo);}
 }
 /* ═════════ v91 (1er déc. 2026) : position gardée, zoom, séparateur, plusieurs questions, thèmes, retour arrière ═════════ */
 function pTop(el,S){return el.getBoundingClientRect().top-S.getBoundingClientRect().top+S.scrollTop;}
@@ -1554,7 +1563,7 @@ function zoomBy(f,doc,clientY,live){
   layoutPages(doc,!live);anchorRestore(doc,A);
   requestAnimationFrame(()=>{if(V)V.lockA=false;});
   if(live){clearTimeout(zT);zT=setTimeout(()=>{if(V)layoutPages(doc,true);},220);}
-  try{localStorage.setItem('kp_ca_zoom',JSON.stringify(V.zoomD));}catch(e){}
+  if(!V.P.solo)try{localStorage.setItem('kp_ca_zoom',JSON.stringify(V.zoomD));}catch(e){}
   zoomChip();
 }
 function wheelZoom(e,d){if(!V||!(e.ctrlKey||e.metaKey))return;e.preventDefault();V.focusDoc=d;zoomBy(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.0045),d,e.clientY,true);}
@@ -1833,35 +1842,19 @@ function secPick(btn,qid){
 }
 window._caApi={get V(){return V;},saveSoon:()=>saveSoon(),renderAll:()=>renderAll(),drawOverlays:()=>drawOverlays(),prime,anchorsGet:()=>V&&anchorsGet(),anchorRestore:(d,a)=>V&&anchorRestore(d,a),relayout:()=>V&&relayout(),zoomBy,toast:(m,u,ms)=>toast(m,u,ms),pTop,sc,isSplit:()=>V&&isSplit()};
 
-function delProject(id,name,fromViewer){
-  const go=async()=>{await dbDel(id).catch(()=>{});if(fromViewer)closeViewer(true);renderHub();notify('Cours relié supprimé','ok');};
-  if(typeof showConfirm==='function')showConfirm(`Supprimer « ${name} » ?`,'Le cours, l’annale et tous les liens seront effacés de ce navigateur.','Supprimer',go);
+function delProject(id,name,fromViewer,solo){
+  const go=async()=>{await dbDel(id).catch(()=>{});if(fromViewer)closeViewer(true);renderHub();notify(solo?'PDF supprimé':'Cours relié supprimé','ok');};
+  if(typeof showConfirm==='function')showConfirm(`Supprimer « ${name} » ?`,solo?'Le PDF et tes modifications seront effacés de City Work. Le fichier sur ton ordinateur ne bouge pas.':'Le cours, l’annale et tous les liens seront effacés de ce navigateur.','Supprimer',go);
   else if(confirm('Supprimer « '+name+' » ?'))go();
 }
 
 /* ───────────────────────── 10. Écran Annales : la liste ───────────────────────── */
-async function renderHub(){
-  const box=$('ca-hub');if(!box)return;
-  let all=[];try{all=await dbAll();}catch(e){box.innerHTML='';return;}
-  all.sort((a,b)=>(b.updated||b.created)-(a.updated||a.created));
-  if(!all.length){box.innerHTML='';return;}
-  box.innerHTML=`<div class="ca-hubttl"><span class="ms">link</span>Cours reliés aux annales</div>`+all.map(P=>{const st=stats(P);
-    return `<div class="ci ca-hubitem" data-ca-open="${P.id}">
-      <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:0"><div class="ca-hubico"><span class="ms">menu_book</span></div>
-        <div style="min-width:0"><div class="cname" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(P.name)}</div>
-        <div class="cmeta">${st.inC} question${st.inC>1?'s':''} dans ce cours${st.uns?` · ${st.uns} à vérifier`:''}${st.pend?` · ${st.pend} en attente`:''}</div></div></div>
-      <div class="cacts"><button class="ib" title="Supprimer" data-ca-del="${P.id}"><span class="ms" style="font-size:16px;color:var(--error)">delete</span></button></div>
-      <span class="ms" style="color:var(--on-sv);font-size:18px;margin-left:8px">chevron_right</span></div>`;}).join('');
-  box.querySelectorAll('[data-ca-open]').forEach(el=>el.addEventListener('click',e=>{
-    const d=e.target.closest('[data-ca-del]');
-    if(d){e.stopPropagation();const P=all.find(x=>x.id===d.dataset.caDel);delProject(d.dataset.caDel,P?P.name:'',false);return;}
-    openViewer(el.dataset.caOpen);
-  }));
-}
+/* v98 : la liste est dessinée par la page Annales (cobalt-plus.js, onglet « Cours reliés ») */
+function renderHub(){if(window.kcAhTouch)window.kcAhTouch();if(document.body.dataset.screen==='annales-hub'&&typeof window.renderAnnalesHub==='function')window.renderAnnalesHub();}
 window.coursAnnalesOpen=m=>{if(typeof m==='string'&&m){WZ.method=m;try{localStorage.setItem('kcu_ca_method',m);}catch(e){}}wzOpen(null);};
 window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={dbAll,exactRun,pinIn,pinIndex,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={dbGet,dbPut,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();

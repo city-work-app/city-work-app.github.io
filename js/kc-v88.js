@@ -126,7 +126,7 @@ function qbMenu(btn){
   m=document.createElement('div');m.id='kq-qb-pop';m.className='kq-qb-pop';m.setAttribute('role','dialog');
   const sw=(k,h)=>`<label class="kqb-sw" title="Montrer / cacher"><input type="checkbox" data-qb="${k}"${h.includes(k)?'':' checked'}><i></i></label>`;
   const draw=()=>{const h=qbHidden(),o=qoGet();
-    m.innerHTML=`<div class="kqb-h"><b>Barre du haut</b><small>Glisse <span class="ms" style="font-size:14px;vertical-align:-3px">drag_indicator</span> pour changer l’ordre · coche pour montrer</small></div><div class="kqb-list">`
+    m.innerHTML=`<div class="kqb-h"><b>Barre du haut</b><small>Glisse une ligne pour changer l’ordre</small></div><div class="kqb-list">`
       +o.map(k=>{const d=QO.find(x=>x[0]===k);
         if(k==='media')return `<div class="kqb-r kqb-o" data-k="media"><span class="ms kqb-grip" title="Glisser pour ranger">drag_indicator</span><span class="ms">${d[1]}</span><span>Musique · Sons · Cours</span><span class="kqb-chips">${[['mus','queue_music','Musique (ta playlist)'],['amb','graphic_eq','Sons d’ambiance'],['crs','menu_book','Cours à côté']].map(([kk,ic,n])=>`<label class="kqb-chip${h.includes(kk)?'':' on'}" title="${esc(n)}"><input type="checkbox" data-qb="${kk}"${h.includes(kk)?'':' checked'}><span class="ms">${ic}</span></label>`).join('')}</span></div>`;
         return `<div class="kqb-r kqb-o" data-k="${k}"><span class="ms kqb-grip" title="Glisser pour ranger">drag_indicator</span><span class="ms">${d[1]}</span><span>${esc(d[2])}</span>${sw(k,h)}</div>`;}).join('')
@@ -137,13 +137,9 @@ function qbMenu(btn){
   m.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('[data-qbx]'))m.remove();else if(e.target.closest('[data-qbr]')){SS(QBK,'[]');SS(QOK,'[]');qbApply();qoApply();draw();}});
   /* ranger en glissant la poignée : la barre change en direct */
   m.addEventListener('pointerdown',e=>{
-    const g=e.target.closest('.kqb-grip');if(!g)return;e.preventDefault();e.stopPropagation();
-    const row=g.closest('.kqb-o'),list=row.parentNode,y0=e.clientY;let off=0;row.classList.add('drag');
-    const mv=ev=>{const sib=[...list.children].filter(x=>x!==row);const after=sib.find(x=>{const b=x.getBoundingClientRect();return ev.clientY<b.top+b.height/2;});
-      const before=row.getBoundingClientRect().top;list.insertBefore(row,after||null);off+=row.getBoundingClientRect().top-before;row.style.transform=`translateY(${ev.clientY-y0-off}px)`;
-      SS(QOK,JSON.stringify([...list.children].map(x=>x.dataset.k)));qoApply();};
-    const up=()=>{document.removeEventListener('pointermove',mv,true);document.removeEventListener('pointerup',up,true);row.classList.remove('drag');row.style.transform='';};
-    document.addEventListener('pointermove',mv,true);document.addEventListener('pointerup',up,true);});
+    /* v98 : toute la ligne se glisse, en douceur (kcSortRow, kc-v98.js) */
+    const row=e.target.closest('.kqb-o');if(!row||e.target.closest('label,button')||!window.kcSortRow)return;e.stopPropagation();
+    window.kcSortRow(row,e,{axis:'y',done:o=>{SS(QOK,JSON.stringify(o.map(x=>x.dataset.k)));qoApply();}});});
   setTimeout(()=>{const off=e=>{if(!m.contains(e.target)&&e.target!==btn){m.remove();document.removeEventListener('pointerdown',off,true);}};document.addEventListener('pointerdown',off,true);},0);
 }
 qbApply();

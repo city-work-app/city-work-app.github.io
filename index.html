@@ -88,7 +88,8 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v90.css?v=1">
 <link rel="stylesheet" href="kc-v91.css?v=3">
 <link rel="stylesheet" href="kc-v94.css?v=2">
-<link rel="stylesheet" href="kc-v96.css?v=1">
+<link rel="stylesheet" href="kc-v96.css?v=2">
+<link rel="stylesheet" href="kc-v98.css?v=1">
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
 </head>
 <body data-screen="home">
@@ -857,6 +858,11 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       <div class="hub-card-body"><div class="hub-card-name">Studio</div><div class="hub-card-desc">Prompts prêts à l’emploi pour créer QCM, fiches et flashcards</div></div>
       <span class="ms hub-card-arrow">arrow_forward</span>
     </button>
+    <button class="hub-card hub-card-tall" onclick="kcPdfHub()" aria-label="Mes PDF">
+      <div class="hub-card-icon" style="background:linear-gradient(135deg,#b91c1c,#fb7185)"><span class="ms">picture_as_pdf</span></div>
+      <div class="hub-card-body"><div class="hub-card-name">Mes PDF</div><div class="hub-card-desc">Lis, surligne, modifie et traduis n’importe quel PDF, ou combine-en plusieurs en un seul</div></div>
+      <span class="ms hub-card-arrow">arrow_forward</span>
+    </button>
     <button class="hub-card hub-card-tall" onclick="showImagingHub()" aria-label="Imagerie">
       <div class="hub-card-icon" style="background:linear-gradient(135deg,#0e8c87,#3fb27f)"><span class="ms">radiology</span></div>
       <div class="hub-card-body"><div class="hub-card-name">Imagerie</div><div class="hub-card-desc">Radios, IRM, schémas : entraîne-toi à les lire</div></div>
@@ -1019,18 +1025,15 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <!-- ANNALES -->
 <div id="screen-annales-hub" class="screen">
-<div class="wrap hub-wrap">
-  <div class="hub-header">
-    <button class="hub-back" onclick="switchTab('home')"><span class="ms">arrow_back</span></button>
-    <div style="flex:1">
-      <p class="hub-kicker">Annales</p>
-      <h1 class="hub-title">Mes annales PDF</h1>
-    </div>
-    <button class="btn btn-p" onclick="annaleImportOpen()" style="display:flex;align-items:center;gap:6px;padding:8px 14px;font-size:13px;white-space:nowrap;flex-shrink:0">
-      <span class="ms" style="font-size:16px">upload_file</span> Importer une annale
-    </button>
-  </div>
-  <div id="annales-hub-list" class="matieres-hub-list"></div>
+<div class="wrap hub-wrap ah">
+  <header class="ah-head">
+    <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <h1 class="hub-title">Annales et PDF</h1>
+    <div class="ah-act" id="ah-act"></div>
+  </header>
+  <div class="ah-bar"><nav class="ah-tabs" id="ah-tabs" role="tablist"></nav>
+    <label class="ah-q"><span class="ms">search</span><input type="search" id="ah-q" placeholder="Rechercher" autocomplete="off"></label></div>
+  <div id="annales-hub-list"></div>
 </div>
 </div>
 <div id="screen-annales" class="screen">
@@ -1885,84 +1888,46 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   </div>
 </div>
 <div class="mdbg" id="modal-import" onclick="closeBg(event,'modal-import')">
-  <div class="md imp2">
-    <div class="imp2-head"><span class="imp2-hic"><span class="ms">upload</span></span><div><div class="mdttl">Importer des QCM</div><small>dans <b id="imp2-dest"></b></small></div>
-      <button type="button" class="imp2-x" onclick="closeModal('modal-import')" aria-label="Fermer"><span class="ms">close</span></button></div>
-    <div class="imp2-tabs" role="tablist">
-      <button id="imp-tab-text" class="on" onclick="impSwitchTab('text')" type="button"><span class="ms">content_paste</span>Coller du texte</button>
-      <button id="imp-tab-ia" onclick="impSwitchTab('ia')" type="button"><span class="ms">picture_as_pdf</span>Depuis un PDF</button>
-    </div>
-    <!-- Tab: PDF import -->
-    <div id="imp-panel-ia" style="display:none">
-      <!-- Drop zone -->
-      <label for="pdf-file-input" id="pdf-drop-zone" style="display:block;border:2px dashed var(--border-subtle);border-radius:var(--r-xl);padding:28px 16px;text-align:center;cursor:pointer;transition:.2s;margin-bottom:14px;background:var(--surf-low)">
-        <span class="ms" style="font-size:36px;color:var(--primary);display:block;margin-bottom:8px">picture_as_pdf</span>
-        <div style="font-size:14px;font-weight:700;color:var(--on-surface);margin-bottom:4px">Glisse ton PDF ici</div>
-        <div style="font-size:12px;color:var(--on-sv)">ou clique pour choisir un fichier</div>
-      </label>
-      <input type="file" id="pdf-file-input" accept=".pdf" style="display:none" onchange="pdfFileSelected(this.files[0])">
-      <!-- File selected info -->
-      <div id="pdf-file-info" style="display:none;align-items:center;gap:10px;background:var(--surf-low);border-radius:var(--r-lg);padding:10px 14px;margin-bottom:12px">
-        <span class="ms" style="font-size:20px;color:var(--primary)">description</span>
-        <div style="flex:1;min-width:0">
-          <div id="pdf-file-name" style="font-size:13px;font-weight:700;color:var(--on-surface);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
-          <div id="pdf-file-pages" style="font-size:11px;color:var(--on-sv)"></div>
+  <!-- v98 (2 déc. 2026) : fenêtre refaite — 3 onglets, un seul bouton « Importer », en bas -->
+  <div class="md imp3" data-tab="text" role="dialog" aria-label="Importer des QCM">
+    <header class="imp3-h"><div><div class="mdttl">Importer des QCM</div><small>Ils seront ajoutés à <b id="imp2-dest"></b></small></div>
+      <button type="button" class="imp3-x" onclick="closeModal('modal-import')" aria-label="Fermer"><span class="ms">close</span></button></header>
+    <nav class="imp3-tabs" role="tablist">
+      <button id="imp-tab-text" class="on" onclick="impSwitchTab('text')" type="button">Coller le texte</button>
+      <button id="imp-tab-ia" onclick="impSwitchTab('ia')" type="button">Choisir un PDF</button>
+      <button id="imp-tab-ai" onclick="impSwitchTab('ai')" type="button">Créer avec une IA</button>
+    </nav>
+    <div class="imp3-b">
+      <div id="ierr" class="imp3-err" style="display:none"></div>
+      <section id="imp-panel-text">
+        <button type="button" class="imp3-src" data-imp="edit"><span class="ms">notes</span><span>Texte collé</span><em>Modifier</em></button>
+        <textarea class="fi imp3-ta" id="import-txt" spellcheck="false" placeholder="Colle ici tes questions (Ctrl / ⌘ + V)&#10;&#10;1. Où se trouvent les quimiorreceptores periféricos ?&#10;A. Dans le bulbe rachidien&#10;B. Dans les corps aortiques et carotidiens&#10;C. Dans le cortex moteur&#10;Réponse correcte : B&#10;Feedback : explication…" oninput="previewParse()"></textarea>
+        <div id="iprev"></div>
+      </section>
+      <section id="imp-panel-ia" style="display:none">
+        <label for="pdf-file-input" id="pdf-drop-zone" class="imp3-drop"><span class="ms">picture_as_pdf</span><b>Choisis un PDF de QCM</b><small>ou glisse-le ici — les réponses surlignées sont reconnues</small></label>
+        <input type="file" id="pdf-file-input" accept=".pdf" style="display:none" onchange="pdfFileSelected(this.files[0])">
+        <div id="pdf-file-info" class="imp3-file" style="display:none"><span class="ms">picture_as_pdf</span><div><div id="pdf-file-name"></div><div id="pdf-file-pages"></div></div>
+          <button type="button" onclick="pdfReset()" aria-label="Enlever ce PDF"><span class="ms">close</span></button></div>
+        <div id="pdf-progress-wrap" class="imp3-prog" style="display:none"><div id="pdf-progress-label">Extraction en cours…</div><i><u id="pdf-progress-bar"></u></i></div>
+        <div id="pdf-preview-info" style="display:none!important"><span id="pdf-preview-count"></span></div>
+        <div id="pdf-error" class="imp3-err" style="display:none"></div>
+        <div id="pdf-folder-wrap" style="display:none">
+          <input type="hidden" id="pdf-folder-name">
+          <details class="imp3-grid"><summary>Les réponses sont fausses ou absentes ? Écris le corrigé</summary>
+            <input class="fi" id="pdf-correction-grid" placeholder="1A 2B 3C 4A…" autocomplete="off" spellcheck="false"></details>
         </div>
-        <button onclick="pdfReset()" style="background:none;border:none;cursor:pointer;color:var(--on-sv);padding:4px"><span class="ms" style="font-size:18px">close</span></button>
-      </div>
-      <!-- Progress -->
-      <div id="pdf-progress-wrap" style="display:none;margin-bottom:14px">
-        <div style="font-size:12px;color:var(--on-sv);margin-bottom:6px" id="pdf-progress-label">Extraction en cours…</div>
-        <div style="background:var(--surf-low);border-radius:99px;height:6px;overflow:hidden">
-          <div id="pdf-progress-bar" style="height:100%;background:var(--primary);border-radius:99px;width:0%;transition:width .3s"></div>
-        </div>
-      </div>
-      <!-- Preview count -->
-      <div id="pdf-preview-info" style="display:none;background:color-mix(in srgb,var(--primary) 10%,transparent);border-radius:var(--r-lg);padding:10px 14px;margin-bottom:14px;font-size:13px;color:var(--on-surface)">
-        <span class="ms" style="font-size:15px;vertical-align:middle;color:var(--primary)">check_circle</span>
-        <span id="pdf-preview-count"></span>
-      </div>
-      <!-- Error -->
-      <div id="pdf-error" style="display:none;color:var(--error);font-size:13px;margin-bottom:12px"></div>
-      <!-- Folder name input -->
-      <div id="pdf-folder-wrap" style="display:none;margin-bottom:14px">
-        <label class="fl" style="margin-bottom:6px">Nom du dossier à créer</label>
-        <input class="fi" id="pdf-folder-name" placeholder="ex: Anatomie — Partiel S1">
-        <!-- Grille de correction -->
-        <label class="fl" style="margin-top:12px;margin-bottom:4px">
-          Grille de correction
-          <span style="font-weight:400;color:var(--on-sv);font-size:11px;margin-left:6px">optionnel — prioritaire sur la détection auto</span>
-        </label>
-        <input class="fi" id="pdf-correction-grid" placeholder="ex: 1A 2B 3C 4A 5D …" autocomplete="off" spellcheck="false">
-        <div style="font-size:11px;color:var(--on-sv);margin-top:4px">Format : numéro + lettre pour chaque question. Ex&nbsp;: <code>1A 2B 3C</code> ou <code>A B C D</code> (sans numéros)</div>
-      </div>
-      <!-- Actions -->
-      <div class="fr" style="margin-top:4px">
-        <button class="btn btn-p" id="pdf-import-btn" onclick="pdfDoImport()" style="display:none">Importer les questions</button>
-        <button class="btn btn-g" onclick="closeModal('modal-import')">Annuler</button>
-      </div>
-    </div>
-    <!-- Tab: text paste (default) -->
-    <div id="imp-panel-text">
-      <div class="imp2-step" data-s="ai">
-        <button type="button" class="imp2-sh" data-imp="step" data-s="ai"><span class="imp2-num">1</span><span class="imp2-st"><b>Tu n’as pas encore de QCM ? Fais-les écrire par une IA</b><small>Choisis tes réglages, copie la consigne, colle-la dans Gemini / ChatGPT / Claude avec ton cours</small></span><span class="ms imp2-chev">expand_more</span></button>
-        <div class="imp2-sb" id="imp2-prompt"></div>
-      </div>
-      <div class="imp2-step open" data-s="paste">
-        <button type="button" class="imp2-sh" data-imp="step" data-s="paste"><span class="imp2-num">2</span><span class="imp2-st"><b>Colle tes questions</b><small>La réponse de l’IA ou n’importe quel QCM : tout est reconnu automatiquement</small></span><span class="ms imp2-chev">expand_more</span></button>
-        <div class="imp2-sb">
-          <textarea class="fi imp2-ta" id="import-txt" spellcheck="false" placeholder="Colle ici tes questions, par exemple :&#10;&#10;1. Où se trouvent les quimiorreceptores periféricos ?&#10;A. Dans le bulbe rachidien&#10;B. Dans les corps aortiques et carotidiens&#10;C. Dans le cortex moteur&#10;D. Dans la plèvre&#10;Réponse correcte : B&#10;Feedback : explication…" oninput="previewParse()"></textarea>
-          <div id="ierr" style="color:var(--error);font-size:13px;margin-top:8px;display:none"></div>
-        </div>
-      </div>
-      <div class="imp2-step open" data-s="check">
-        <div class="imp2-sh static"><span class="imp2-num">3</span><span class="imp2-st"><b>Vérifie</b><small>Les bonnes réponses sont en vert</small></span></div>
-        <div class="imp2-sb"><div id="iprev"><div class="imp2-wait"><span class="ms">hourglass_empty</span>Les questions reconnues s’afficheront ici.</div></div></div>
-      </div>
+        <div id="iprev-pdf"></div>
+        <button type="button" id="pdf-import-btn" style="display:none" hidden></button>
+      </section>
+      <section id="imp-panel-ai" style="display:none"><div id="imp2-prompt"></div></section>
       <div id="import-prompt-box" hidden></div>
       <input type="checkbox" id="import-shuffle-toggle" hidden><span id="import-shuffle-slider" hidden></span><span id="import-shuffle-knob" hidden></span>
-      <div class="imp2-foot"><button class="btn btn-g" onclick="closeModal('modal-import')">Annuler</button><button class="btn btn-p" id="imp2-go" onclick="doImport()" disabled><span class="ms">download</span>Importer</button></div>
-    </div><!-- /imp-panel-text -->
+    </div>
+    <footer class="imp3-f">
+      <button type="button" class="btn btn-g" onclick="closeModal('modal-import')">Annuler</button>
+      <button type="button" class="btn btn-p" id="imp2-go" onclick="impGo()" disabled>Importer</button>
+    </footer>
   </div>
 </div>
 <div class="mdbg" id="modal-eq" onclick="closeBg(event,'modal-eq')">
@@ -2985,7 +2950,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <!-- 16 nov. 2026 : les scripts sont chargés par KBoot (js/kstore.js) une fois la grande mémoire (IndexedDB) lue. Ordre = ordre de la liste. -->
 <script>KBoot([
   "js/data.js?v=14",
-  "js/content.js?v=68",
+  "js/content.js?v=69",
   "js/quiz.js?v=13",
   "js/ui.js?v=32",
   "js/premium.js?v=9",
@@ -3001,9 +2966,9 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/datepicker.js?v=1",
   "js/app.js?v=10",
   "js/spotify.js?v=10",
-  "js/pdf-import.js?v=5",
-  "js/annale-import.js?v=2",
-  "js/cours-annales.js?v=15",
+  "js/pdf-import.js?v=6",
+  "js/annale-import.js?v=3",
+  "js/cours-annales.js?v=16",
   "js/home-v2.js?v=1",
   "js/config.js?v=3",
   "js/gamification.js?v=11",
@@ -3016,7 +2981,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/ai-gemini.js?v=3",
   "js/fc-editor.js?v=7",
   "js/ultra-ai.js?v=5",
-  "js/cobalt-plus.js?v=1",
+  "js/cobalt-plus.js?v=2",
   "js/ux-cobalt.js?v=6",
   "js/kc-extras.js?v=4",
   "js/atelier-ia.js?v=3",
@@ -3039,14 +3004,15 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-voice.js?v=2",
   "js/kc-look.js?v=4",
   "js/kc-rooms.js?v=1",
-  "js/kc-study.js?v=8",
+  "js/kc-study.js?v=9",
   "js/kc-v86.js?v=3",
   "js/kc-v87.js?v=2",
-  "js/kc-v88.js?v=4",
+  "js/kc-v88.js?v=5",
   "js/kc-v89.js?v=4",
   "js/kc-v90.js?v=5",
-  "js/kc-v91.js?v=5",
-  "js/kc-v96.js?v=1"
+  "js/kc-v91.js?v=6",
+  "js/kc-v96.js?v=2",
+  "js/kc-v98.js?v=1"
 ]);</script>
 
 <!-- ══════════ MODAL: RECHERCHE GLOBALE ══════════ -->

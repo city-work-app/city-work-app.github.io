@@ -42,71 +42,78 @@ const GK='kp_annale_groups';
 function groups(){try{const a=JSON.parse(localStorage.getItem(GK)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function saveGroups(a){try{localStorage.setItem(GK,JSON.stringify(a));}catch(e){}}
 function annales(){return (G('folders',[])||[]).filter(f=>f.isAnnale);}
-function qCount(fid){
-  const c=(G('courses',[])||[]).find(x=>x.folderId===fid);
-  return c?(G('questions',[])||[]).filter(q=>q.courseId===c.id).length:0;
-}
+/* v98 (2 déc. 2026) : page refaite — trois onglets (Annales / Cours reliés / Mes PDF), une liste nette, un menu ⋯ toujours visible sur chaque ligne et chaque dossier */
+const TABS=[['annales','Annales'],['cours','Cours reliés'],['pdf','Mes PDF']];
+let TAB='annales',Q='';try{const t=localStorage.getItem('kp_ah_tab');if(TABS.some(x=>x[0]===t))TAB=t;}catch(e){}
+window.kcAhTab=()=>TAB;
+window.kcAhGo=t=>{TAB=t;Q='';const i=$('ah-q');if(i)i.value='';try{localStorage.setItem('kp_ah_tab',t);}catch(e){}renderAnnalesHub();};
+const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const hit=n=>!Q||fold(n).includes(fold(Q));
+const pl=(n,w)=>n+' '+w+(n>1?'s':'');
+function qsOf(fid){const c=new Set((G('courses',[])||[]).filter(x=>x.folderId===fid).map(x=>x.id));return (G('questions',[])||[]).filter(q=>c.has(q.courseId));}
 function row(f){
-  const n=qCount(f.id),color=f.color||'#5B8DEF';
-  return `<div class="ci an-row" draggable="true" data-annale-fid="${f.id}">
-    <div class="an-open" data-open="${f.id}">
-      <div class="cdot" style="background:${color}"></div>
-      <div style="min-width:0">
-        <div class="cname">${esc(f.name)}</div>
-        <div class="cmeta">${n} question${n!==1?'s':''}</div>
-      </div>
-    </div>
-    <div class="cacts">
-      <button class="ib" title="Ranger dans un dossier" onclick="event.stopPropagation();anMoveMenu('${f.id}',this)"><span class="ms" style="font-size:17px">drive_file_move</span></button>
-      <button class="ib" title="Renommer" onclick="event.stopPropagation();_annaleRename('${f.id}')"><span class="ms" style="font-size:16px">edit</span></button>
-      <button class="ib" title="Supprimer" onclick="event.stopPropagation();_annaleDelete('${f.id}')"><span class="ms" style="font-size:16px;color:var(--error)">delete</span></button>
-    </div>
-    <span class="ms an-chev" data-open="${f.id}">chevron_right</span>
-  </div>`;
+  const qs=qsOf(f.id),seen=typeof getDiff==='function'?qs.filter(q=>getDiff(q.id)!=='new').length:0;
+  return `<div class="ah-row" draggable="true" data-annale-fid="${f.id}" data-open="${f.id}" role="button" tabindex="0">
+    <span class="ah-ic"><span class="ms">quiz</span></span>
+    <span class="ah-tx"><b>${esc(f.name)}</b><small>${pl(qs.length,'question')}${seen?` · ${seen===qs.length?'toutes vues':seen+' vue'+(seen>1?'s':'')}`:''}</small></span>
+    <button type="button" class="ah-mb" data-ahm="annale" data-id="${f.id}" aria-label="Options"><span class="ms">more_horiz</span></button></div>`;
 }
+/* petit menu commun */
+function menu(btn,items){
+  document.querySelectorAll('.ah-menu').forEach(m=>m.remove());
+  const m=document.createElement('div');m.className='ah-menu';m.setAttribute('role','menu');
+  m.innerHTML=items.map((x,i)=>x==='-'?'<hr>':`<button type="button" role="menuitem" data-i="${i}" class="${x[3]||''}"><span class="ms">${x[0]}</span>${esc(x[1])}</button>`).join('');
+  document.body.appendChild(m);const r=btn.getBoundingClientRect();
+  m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+'px';
+  m.style.top=(r.bottom+6+m.offsetHeight>innerHeight-8?Math.max(8,r.top-m.offsetHeight-6):r.bottom+6)+'px';
+  const off=e=>{if(!e||!m.contains(e.target)){m.remove();document.removeEventListener('pointerdown',off,true);document.removeEventListener('scroll',sc,true);document.removeEventListener('keydown',ky,true);}},sc=()=>off(),ky=e=>{if(e.key==='Escape'){e.stopPropagation();off();}};
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;off();items[+b.dataset.i][2]();});
+  setTimeout(()=>{document.addEventListener('pointerdown',off,true);document.addEventListener('scroll',sc,true);document.addEventListener('keydown',ky,true);},0);
+}
+window.kcAhMenu=menu;
+function rowMenu(b){
+  const k=b.dataset.ahm,id=b.dataset.id;
+  if(k==='annale')menu(b,[['play_arrow','Ouvrir',()=>openRow(id)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],['edit','Renommer',()=>_annaleRename(id)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
+  else if(k==='group')menu(b,[['edit','Renommer le dossier',()=>anRenameGroup(id)],'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
+  else if(window.kcAhMenuX)window.kcAhMenuX(k,id,b);
+}
+function openRow(id){window._matiereSource='annales-hub';openFolder(id);}
+function empty(ic,t,s,btn){return `<div class="ah-empty"><span class="ms">${ic}</span><b>${t}</b><small>${s}</small>${btn||''}</div>`;}
 window.renderAnnalesHub=function(){
-  const list=$('annales-hub-list');if(!list)return;
-  const all=annales(),gs=groups();
-  const valid=new Set(gs.map(g=>g.id));
-  const tools=`<div class="an-tools">
-    <button class="btn btn-p" onclick="annaleImportOpen()"><span class="ms">upload_file</span>Importer une annale (PDF)</button>
-    <button class="btn btn-g" onclick="coursAnnalesOpen()" title="Colore dans ton cours les passages tombés en annales"><span class="ms">link</span>Relier un cours aux annales</button>
-    <button class="btn btn-g" onclick="document.getElementById('kine-pdf-input').click()"><span class="ms">picture_as_pdf</span>Lire un PDF</button>
-    <button class="btn btn-g" onclick="anNewGroup()"><span class="ms">create_new_folder</span>Nouveau dossier</button>
-  </div>
-  <p class="an-tip">Astuce : glisse un PDF sur cette page pour l’importer, et glisse une annale sur un dossier pour la ranger.</p>
-  <div id="ca-hub"></div>`;
-  setTimeout(()=>{if(typeof coursAnnalesRenderHub==='function')coursAnnalesRenderHub();},0);
-  if(!all.length&&!gs.length){
-    list.innerHTML=tools+`<div class="an-empty"><span class="ms">description</span><b>Aucune annale importée</b><small>Importe un PDF avec le bouton ci-dessus</small></div>`;
-    return;
-  }
-  let html=tools+`<div class="an-sec"><span class="ms">history_edu</span>Mes annales <em>${all.length}</em></div>`;
+  const list=$('annales-hub-list'),tb=$('ah-tabs'),act=$('ah-act');if(!list||!tb)return;
+  const X=window.kcAhData?window.kcAhData():{cours:[],pdf:[],ready:true},all=annales();
+  const N={annales:all.length,cours:X.cours.length,pdf:X.pdf.length};
+  tb.innerHTML=TABS.map(([k,n])=>`<button type="button" role="tab" aria-selected="${k===TAB}" class="${k===TAB?'on':''}" onclick="kcAhGo('${k}')">${n}${N[k]?`<em>${N[k]}</em>`:''}</button>`).join('');
+  act.innerHTML=TAB==='annales'?`<button class="btn btn-g" onclick="anNewGroup()"><span class="ms">create_new_folder</span>Nouveau dossier</button><button class="btn btn-p" onclick="annaleImportOpen()"><span class="ms">add</span>Importer une annale</button>`
+    :TAB==='cours'?`<button class="btn btn-p" onclick="coursAnnalesOpen()"><span class="ms">add</span>Relier un cours</button>`
+    :`<button class="btn btn-g" onclick="kcPdfCombine()"><span class="ms">merge</span>Combiner des PDF</button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
+  document.querySelector('.ah-q').hidden=N[TAB]<5&&!Q;
+  if(TAB!=='annales'){list.innerHTML=window.kcAhList?window.kcAhList(TAB,X,hit,empty):'';bind(list);return;}
+  const gs=groups(),valid=new Set(gs.map(g=>g.id));
+  if(!all.length&&!gs.length){list.innerHTML=empty('quiz','Aucune annale pour l’instant','Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.','<button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button>');return;}
+  let html='';
   gs.forEach(g=>{
-    const items=all.filter(f=>f.annaleGroup===g.id);
-    html+=`<div class="an-group${g.open===false?'':' open'}" data-gid="${g.id}">
-      <div class="an-group-h" data-drop="${g.id}" onclick="anToggleGroup('${g.id}')" role="button" tabindex="0" aria-expanded="${g.open!==false}">
-        <span class="an-gic"><span class="ms">${g.open===false?'folder':'folder_open'}</span></span>
-        <b class="an-gname" data-gname="${g.id}">${esc(g.name)}</b><em>${items.length}</em>
-        <span class="an-flex"></span>
-        <button class="ib" title="Renommer le dossier" onclick="event.stopPropagation();anRenameGroup('${g.id}')"><span class="ms" style="font-size:16px">edit</span></button>
-        <button class="ib" title="Supprimer le dossier (les annales restent)" onclick="event.stopPropagation();anDeleteGroup('${g.id}')"><span class="ms" style="font-size:16px">folder_delete</span></button>
-        <span class="ms an-gchev">expand_more</span>
+    const items=all.filter(f=>f.annaleGroup===g.id),vis=hit(g.name)?items:items.filter(f=>hit(f.name));if(Q&&!vis.length&&!hit(g.name))return;
+    const open=Q||g.open!==false;
+    html+=`<section class="ah-card ah-grp${open?' open':''}" data-gid="${g.id}">
+      <div class="ah-gh" data-drop="${g.id}" onclick="anToggleGroup('${g.id}')" role="button" tabindex="0" aria-expanded="${!!open}">
+        <span class="ms ah-chev">chevron_right</span><span class="ms ah-fold">${open?'folder_open':'folder'}</span>
+        <b data-gname="${g.id}">${esc(g.name)}</b><em>${items.length}</em>
+        <button type="button" class="ah-mb" data-ahm="group" data-id="${g.id}" aria-label="Options du dossier" title="Renommer ou supprimer le dossier"><span class="ms">more_horiz</span></button>
       </div>
-      <div class="an-group-list">${items.map(row).join('')||'<div class="an-gempty">Dossier vide : glisse une annale ici, ou utilise <span class="ms">drive_file_move</span></div>'}</div>
-    </div>`;
+      <div class="ah-gl">${vis.map(row).join('')||'<div class="ah-gempty">Dossier vide. Glisse une annale ici.</div>'}</div></section>`;
   });
-  const loose=all.filter(f=>!f.annaleGroup||!valid.has(f.annaleGroup));
-  if(loose.length||gs.length){
-    if(gs.length)html+=`<div class="an-sub" data-drop="">Sans dossier <em>${loose.length}</em></div>`;
-    html+=`<div class="an-loose" data-drop="">${loose.map(row).join('')||(gs.length?'<div class="an-gempty">Toutes tes annales sont rangées</div>':'')}</div>`;
-  }
-  list.innerHTML=html;
-  list.querySelectorAll('[data-open]').forEach(el=>{
-    el.addEventListener('click',()=>{window._matiereSource='annales-hub';openFolder(el.dataset.open);});
-  });
-  initDnD(list);
+  const loose=all.filter(f=>(!f.annaleGroup||!valid.has(f.annaleGroup))&&hit(f.name));
+  if(loose.length||(gs.length&&!Q))html+=`${gs.length?'<h2 class="ah-h2">Sans dossier</h2>':''}<section class="ah-card${loose.length?'':' none'}" data-drop="">${loose.map(row).join('')||'<div class="ah-gempty">Toutes tes annales sont rangées.</div>'}</section>`;
+  list.innerHTML=html||empty('search_off','Rien trouvé','Essaie un autre mot.');
+  bind(list);initDnD(list);
 };
+function bind(list){
+  list.querySelectorAll('.ah-mb').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();rowMenu(b);}));
+  list.querySelectorAll('[data-open]').forEach(el=>{const go=()=>{if(TAB==='annales')openRow(el.dataset.open);else if(typeof coursAnnalesView==='function')coursAnnalesView(el.dataset.open);};
+    el.addEventListener('click',go);el.addEventListener('keydown',e=>{if(e.target===el&&e.key==='Enter')go();});});
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='ah-q'){Q=e.target.value.trim();renderAnnalesHub();}});
 function setGroup(fid,gid){
   const f=annales().find(x=>x.id===fid);if(!f)return;
   if(gid){f.annaleGroup=gid;const g=groups();const gg=g.find(x=>x.id===gid);if(gg&&gg.open===false){gg.open=true;saveGroups(g);}}
@@ -116,7 +123,7 @@ function setGroup(fid,gid){
 }
 function initDnD(root){
   let dragId=null;
-  root.querySelectorAll('.an-row').forEach(r=>{
+  root.querySelectorAll('.ah-row').forEach(r=>{
     r.addEventListener('dragstart',e=>{dragId=r.dataset.annaleFid;r.classList.add('an-dragging');try{e.dataTransfer.setData('text/x-annale',dragId);e.dataTransfer.effectAllowed='move';}catch(x){}});
     r.addEventListener('dragend',()=>{r.classList.remove('an-dragging');root.querySelectorAll('.an-over').forEach(x=>x.classList.remove('an-over'));dragId=null;});
   });
@@ -126,8 +133,8 @@ function initDnD(root){
     t.addEventListener('drop',e=>{if(!dragId)return;e.preventDefault();e.stopPropagation();t.classList.remove('an-over');setGroup(dragId,t.dataset.drop||null);});
   });
   // déposer sur la liste d'un dossier ouvert = ranger dans ce dossier
-  root.querySelectorAll('.an-group').forEach(g=>{
-    const l=g.querySelector('.an-group-list');if(!l)return;
+  root.querySelectorAll('.ah-grp').forEach(g=>{
+    const l=g.querySelector('.ah-gl');if(!l)return;
     l.addEventListener('dragover',e=>{if(!dragId)return;e.preventDefault();g.classList.add('an-over');});
     l.addEventListener('dragleave',e=>{if(!l.contains(e.relatedTarget))g.classList.remove('an-over');});
     l.addEventListener('drop',e=>{if(!dragId)return;e.preventDefault();g.classList.remove('an-over');setGroup(dragId,g.dataset.gid);});
@@ -136,8 +143,8 @@ function initDnD(root){
 window.anToggleGroup=function(gid){
   const g=groups(),x=g.find(y=>y.id===gid);if(!x)return;
   x.open=x.open===false;saveGroups(g);
-  const el=document.querySelector(`.an-group[data-gid="${gid}"]`);
-  if(el){el.classList.toggle('open',x.open);const ic=el.querySelector('.an-gic .ms');if(ic)ic.textContent=x.open?'folder_open':'folder';el.querySelector('.an-group-h').setAttribute('aria-expanded',x.open);}
+  const el=document.querySelector(`.ah-grp[data-gid="${gid}"]`);
+  if(el){el.classList.toggle('open',x.open);const ic=el.querySelector('.ah-fold');if(ic)ic.textContent=x.open?'folder_open':'folder';el.querySelector('.ah-gh').setAttribute('aria-expanded',x.open);}
 };
 function inlineName(gid,onDone){
   const b=document.querySelector(`[data-gname="${gid}"]`);if(!b){onDone&&onDone();return;}
@@ -157,12 +164,21 @@ window.anNewGroup=function(name,thenMove){
 };
 window.anRenameGroup=function(gid){inlineName(gid);};
 window.anDeleteGroup=function(gid){
-  const g=groups(),x=g.find(y=>y.id===gid);if(!x)return;
-  const n=annales().filter(f=>f.annaleGroup===gid).length;
-  const go=()=>{saveGroups(groups().filter(y=>y.id!==gid));annales().forEach(f=>{if(f.annaleGroup===gid)delete f.annaleGroup;});try{saveAll();}catch(e){}renderAnnalesHub();};
-  if(!n){go();return;}
-  if(typeof showConfirm==='function')showConfirm(`Supprimer le dossier « ${x.name} » ?`,`Ses ${n} annale${n>1?'s':''} ne sont pas supprimées : elles reviennent dans « Sans dossier ».`,'Supprimer le dossier',go);
-  else if(confirm('Supprimer ce dossier ?'))go();
+  const x=groups().find(y=>y.id===gid);if(!x)return;
+  const L=annales().filter(f=>f.annaleGroup===gid),n=L.length,nq=L.reduce((a,f)=>a+qsOf(f.id).length,0);
+  const go=all=>{
+    saveGroups(groups().filter(y=>y.id!==gid));
+    if(all){const ids=new Set(L.map(f=>f.id)),cs=new Set(courses.filter(c=>ids.has(c.folderId)).map(c=>c.id));
+      questions=questions.filter(q=>!cs.has(q.courseId));courses=courses.filter(c=>!ids.has(c.folderId));folders=folders.filter(f=>!ids.has(f.id));}
+    else L.forEach(f=>{delete f.annaleGroup;});
+    if(n)try{saveAll();}catch(e){}
+    renderAnnalesHub();if(typeof showNotif==='function')showNotif('Dossier « '+x.name+' » supprimé','ok');};
+  if(!n){go(false);return;}
+  kcDlg({title:`Supprimer « ${x.name} » ?`,icon:'folder_delete',
+    body:`<div class="ah-del"><label class="kc-ck r"><input type="radio" name="ahd" value="keep" checked><span><b>Supprimer seulement le dossier</b><small>${n>1?`Ses ${n} annales vont`:'Son annale va'} dans « Sans dossier »</small></span></label>
+      <label class="kc-ck r"><input type="radio" name="ahd" value="all"><span><b>Supprimer aussi ${n>1?`les ${n} annales`:'l’annale'}</b><small>${pl(nq,'question')} effacée${nq>1?'s':''} définitivement</small></span></label></div>`,
+    foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p kc-btn-danger" data-ok>Supprimer</button>',
+    onOk(bg){go(bg.querySelector('input:checked').value==='all');}});
 };
 window.anMoveMenu=function(fid,btn){
   document.querySelectorAll('.an-menu').forEach(m=>m.remove());

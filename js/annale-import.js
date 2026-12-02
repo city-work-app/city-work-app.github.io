@@ -307,6 +307,8 @@ document.addEventListener('dragover',e=>{if(document.body.dataset.screen==='anna
 document.addEventListener('drop',e=>{
   if(document.body.dataset.screen!=='annales-hub'||(e.target&&e.target.closest&&e.target.closest('#modal-apdf')))return;
   const f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;e.preventDefault();
+  if(document.querySelector('#ca-viewer,.kc-dlg-bg,.kpd'))return;
+  if(window.kcAhTab&&window.kcAhTab()==='pdf'){window.kcPdfAdd([...e.dataTransfer.files]);return;}   /* v98 : onglet « Mes PDF » */
   if(/\.pdf$/i.test(f.name)||f.type==='application/pdf')open(f);
 });
 window.annaleImportOpen=open;

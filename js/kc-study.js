@@ -634,13 +634,24 @@ function renderHits(){
   if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button></div>`;return;}
   el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].ai?'Passage vérifié par l’IA':'Passage trouvé par les mots'}">${ST.hits[0].manual?'push_pin':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}">p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button></div>`;
 }
+/* v98 : amener un endroit de la page au tiers de l'écran. Avant, on utilisait offsetTop, qui se compte depuis le haut du PANNEAU :
+   la hauteur des barres (« Retrouver la question », « Dans le cours : p. 2 »…) était comptée en trop → le passage finissait caché au-dessus. */
+let SPOT=0;
+function spotGo(pg,y0,y1){
+  const sc=$('kst-sc');if(!sc||!pg)return;const my=++SPOT;
+  const pos=()=>{const H=sc.clientHeight,pr=pg.getBoundingClientRect(),a=pr.top-sc.getBoundingClientRect().top+sc.scrollTop+y0*pr.height,h=Math.max(8,(y1-y0)*pr.height);return {a,h,H,t:Math.max(0,a-(h<H*.6?Math.max(40,(H-h)*.32):28))};};
+  const p=pos();sc.scrollTo({top:p.t,behavior:Math.abs(sc.scrollTop-p.t)>p.H*3?'auto':'smooth'});
+  /* le panneau peut encore changer de taille (ouverture, pages dessinées) : on vérifie que le passage est bien visible */
+  const stop=()=>{if(my===SPOT)SPOT++;};['wheel','pointerdown','keydown'].forEach(k=>sc.addEventListener(k,stop,{once:true,passive:true}));
+  [650,1300].forEach(ms=>setTimeout(()=>{if(my!==SPOT||!pg.isConnected)return;const q=pos(),top=q.a-sc.scrollTop;if(top<20||top+Math.min(q.h,q.H*.5)>q.H-10)sc.scrollTo({top:q.t,behavior:'auto'});},ms));
+}
 function showHit(scroll){
   const h=ST.hits[ST.hi];ST.shown=true;renderHits();redrawAll();setTimeout(aiPrefetch,400);
   if(!h||!scroll)return;
-  const pg=ST.pages[h.p-1],sc=$('kst-sc');if(!pg||!sc)return;
+  const pg=ST.pages[h.p-1];if(!pg)return;
   renderPage(pg);
-  const top=pg.offsetTop+h.y*pg.offsetHeight-sc.clientHeight*.28;
-  sc.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+  const rs=h.ids.map(segById).filter(s=>s&&s.p===h.p).flatMap(s=>s.r);
+  spotGo(pg,rs.length?Math.min(...rs.map(r=>r[1])):h.y,rs.length?Math.max(...rs.map(r=>r[3])):h.y+.03);
   setTimeout(()=>{pg.querySelectorAll('.kst-hl.cur').forEach(x=>{x.classList.remove('pulse');void x.offsetWidth;x.classList.add('pulse');});},450);
 }
 function goTo(q,force){
@@ -673,7 +684,7 @@ function doSearch(txt,dir){
   if(!ST.srch.length){notify('Rien trouvé pour « '+txt+' »','err');redrawAll();return;}
   ST.si=(ST.si+dir+ST.srch.length)%ST.srch.length;const s=ST.srch[ST.si];
   sub('Résultat '+(ST.si+1)+' / '+ST.srch.length+' · Entrée = suivant');
-  redrawAll();const pg=ST.pages[s.p-1],sc=$('kst-sc');if(pg){renderPage(pg);sc.scrollTo({top:Math.max(0,pg.offsetTop+s.r[0][1]*pg.offsetHeight-sc.clientHeight*.3),behavior:'smooth'});}
+  redrawAll();const pg=ST.pages[s.p-1],sc=$('kst-sc');if(pg){renderPage(pg);spotGo(pg,s.r[0][1],s.r[s.r.length-1][3]);}
 }
 /* ── fiche du cours (sans PDF) ── */
 function openFiche(){
@@ -859,7 +870,7 @@ function renderQList(){
             <span class="kql-chev ms">expand_more</span>
           </div>
         </div>
-        ${o?`<div class="kql-body"><ol class="kql-ans">${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check_circle</span>':''}</li>`).join('')}</ol>${q.expl?`<div class="kql-expl"><span class="ms">lightbulb</span><div>${esc(q.expl)}</div></div>`:''}</div>`:''}
+        ${o?`<div class="kql-body"><ol class="kql-ans">${q.answers.map((a,k)=>`<li class="${k===q.correct&&!bad(q)?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check_circle</span>':''}</li>`).join('')}</ol>${q.expl?`<div class="kql-expl"><span class="ms">lightbulb</span><div>${esc(q.expl)}</div></div>`:''}</div>`:''}
       </div>`;}).join(''):`<div class="kql-empty"><span class="ms">search_off</span>Aucune question ne correspond.</div>`}</div>
   </div>`;
 }
@@ -910,26 +921,30 @@ ${c.expl==='1'?'Feedback : Explication (p. 12)\n':''}
 }
 function impRenderPrompt(){
   const c=impCfg(),box=$('imp2-prompt');if(!box)return;
-  const custom=!!LS('kp_imp_prompt','');
-  box.classList.toggle('imp2-cust',custom);
-  const seg=(k,opts)=>`<div class="imp2-seg" data-k="${k}">${opts.map(([v,n])=>`<button type="button" class="${String(c[k])===v?'on':''}" data-v="${v}">${n}</button>`).join('')}</div>`;
-  box.innerHTML=`<div class="imp2-opts">
-      <div><span>Nombre</span>${seg('n',[['15','15'],['25','25'],['40','40'],['max','Tout le cours']])}</div>
-      <div><span>Langue</span>${seg('lang',[['auto','Comme le cours'],['fr','Français'],['es','Español'],['en','English']])}</div>
-      <div><span>Type</span>${seg('kind',[['mix','Mélange'],['def','Connaissances'],['cas','Cas cliniques']])}</div>
-      <div><span>Explications</span>${seg('expl',[['1','Oui'],['0','Non']])}</div>
-    </div>
-    ${impMineHTML(custom)}
-    ${custom?`<div class="imp2-custom"><span class="ms">edit_note</span>Tu utilises ${impSrcName()?'ta consigne « '+esc(impSrcName())+' »':'ta propre consigne'} (les réglages ci-dessus ne comptent plus).<button type="button" data-imp="reset">Revenir à la consigne conseillée</button></div>`:''}
-    <details class="imp2-det"${custom||LS('kp_imp_open','')==='1'?' open':''}><summary><span class="ms">edit</span>Voir / modifier la consigne</summary>
-      <textarea id="imp2-ptxt" class="fi" spellcheck="false" placeholder="Écris ici ta propre consigne pour l’IA…">${esc(impPrompt())}</textarea>
-      ${custom?`<label class="imp2-fmt"><input type="checkbox" id="imp2-fmt"${LS('kp_imp_fmt','1')!=='0'?' checked':''}><span>Ajouter à la fin le format de QCM que City Work sait lire (conseillé)</span></label>`:''}
-      <div class="imp2-det-f"><small>Tes modifications sont gardées pour la prochaine fois.</small>${custom?'<button type="button" class="btn btn-g btn-sm" data-imp="save"><span class="ms">bookmark_add</span>Garder dans mon Studio</button>':''}</div></details>
-    <div class="imp2-ai">
-      <button type="button" class="btn btn-p" data-imp="copy"><span class="ms">content_copy</span>Copier la consigne</button>
-      <span>puis colle-la dans</span>
-      <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
-    </div>`;
+  const custom=!!LS('kp_imp_prompt',''),P=studioPrompts(),src=LS('kp_imp_psrc','');
+  const seg=(k,opts)=>`<div class="imp3-seg" data-k="${k}">${opts.map(([v,n])=>`<button type="button" class="${String(c[k])===v?'on':''}" data-v="${v}">${n}</button>`).join('')}</div>`;
+  /* v98 : deux étapes, et on ne voit que ce qui sert (les réglages disparaissent avec ta propre consigne) */
+  box.innerHTML=`<div class="imp3-st"><i>1</i><div><b>Choisis la consigne</b>
+      <div class="imp3-chips">
+        <button type="button" data-imp="pick" data-id="" class="${!custom?'on':''}">Conseillée</button>
+        ${P.slice(0,14).map(p=>`<button type="button" data-imp="pick" data-id="${esc(p.id)}" class="${custom&&src===p.id?'on':''}" title="${esc(String(p.content).slice(0,180))}">${esc(String(p.name||'Sans titre').slice(0,40))}</button>`).join('')}
+        <button type="button" data-imp="mine" class="${custom&&!src?'on':''}"><span class="ms">add</span>Écrire la mienne</button>
+      </div>
+      ${custom?'':`<div class="imp3-opts">
+        <div><span>Questions</span>${seg('n',[['15','15'],['25','25'],['40','40'],['max','Tout le cours']])}</div>
+        <div><span>Langue</span>${seg('lang',[['auto','Comme le cours'],['fr','Français'],['es','Español'],['en','English']])}</div>
+        <div><span>Type</span>${seg('kind',[['mix','Mélange'],['def','Connaissances'],['cas','Cas cliniques']])}</div>
+        <div><span>Explications</span>${seg('expl',[['1','Oui'],['0','Non']])}</div>
+      </div>`}
+      <details class="imp3-det imp2-det"${custom&&!src?' open':''}><summary>Voir ou modifier le texte<span class="ms">expand_more</span></summary>
+        <textarea id="imp2-ptxt" class="fi" spellcheck="false" placeholder="Écris ici ta propre consigne pour l’IA…">${esc(impPrompt().trim()?impPrompt():'')}</textarea>
+        ${custom?`<div class="imp3-det-f"><label class="kc-ck"><input type="checkbox" id="imp2-fmt"${LS('kp_imp_fmt','1')!=='0'?' checked':''}><span>Ajouter le format que City Work sait lire</span></label><button type="button" data-imp="save"><span class="ms">bookmark_add</span>Garder dans mon Studio</button></div>`:''}</details>
+    </div></div>
+    <div class="imp3-st"><i>2</i><div><b>Donne-la à ton IA, avec ton cours</b>
+      <div class="imp3-ai"><button type="button" class="btn btn-p" data-imp="copy"><span class="ms">content_copy</span>Copier la consigne</button>
+        <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a></div>
+    </div></div>
+    <div class="imp3-st"><i>3</i><div><b>Copie sa réponse, puis reviens ici</b><small>Le bouton « Coller la réponse » t’attend en bas.</small></div></div>`;
 }
 /* v87 (26 nov. 2026) : choisir sa propre consigne, ou une consigne du Studio (prompts de content.js) */
 const IMP_FMT=`
@@ -944,14 +959,6 @@ Réponse correcte : B
 Feedback : Explication courte`;
 function studioPrompts(){const P=G('prompts',[])||[];return P.filter(p=>p&&String(p.content||'').trim());}
 function impSrcName(){const id=LS('kp_imp_psrc','');if(!id)return '';const p=studioPrompts().find(x=>x.id===id);return p?String(p.name||'').trim():'';}
-function impMineHTML(custom){
-  const P=studioPrompts(),src=LS('kp_imp_psrc','');
-  return `<div class="imp2-mine"><span class="imp2-mine-t"><span class="ms">bookmarks</span>Ou choisis ta consigne</span><div class="imp2-chips">
-    <button type="button" data-imp="pick" data-id="" class="${!custom?'on':''}"><span class="ms">auto_awesome</span>Consigne conseillée</button>
-    ${P.slice(0,14).map(p=>`<button type="button" data-imp="pick" data-id="${esc(p.id)}" class="${custom&&src===p.id?'on':''}" title="${esc(String(p.content).slice(0,180))}">${esc(String(p.name||'Sans titre').slice(0,40))}</button>`).join('')}
-    <button type="button" data-imp="mine" class="${custom&&!src?'on':''}"><span class="ms">edit</span>Écrire la mienne</button>
-  </div>${P.length?'':'<small class="imp2-mine-h">Les consignes que tu ranges dans le Studio (Outils → Studio) apparaîtront ici.</small>'}</div>`;
-}
 document.addEventListener('click',e=>{
   const pk=e.target.closest('#imp2-prompt [data-imp="pick"],#imp2-prompt [data-imp="mine"],#imp2-prompt [data-imp="save"]');
   if(pk){const a=pk.dataset.imp;
@@ -967,42 +974,66 @@ document.addEventListener('click',e=>{
         if(typeof saveAll==='function')saveAll();notify(ex?'Consigne mise à jour dans ton Studio':'Consigne gardée dans ton Studio','ok');impRenderPrompt();})();
       return;}
   }
-  const sb=e.target.closest('#imp2-prompt .imp2-seg button');
+  const sb=e.target.closest('#imp2-prompt .imp3-seg button');
   if(sb){const k=sb.parentNode.dataset.k,c=impCfg();c[k]=sb.dataset.v;JS('kp_imp_cfg',c);impRenderPrompt();return;}
   const b=e.target.closest('[data-imp]');if(!b)return;const a=b.dataset.imp;
   if(a==='copy'){let t=(($('imp2-ptxt')||{}).value||'').trim()||impPrompt();
     if(LS('kp_imp_prompt','').trim()&&LS('kp_imp_fmt','1')!=='0'&&!/R[ée]ponse correcte\s*:/i.test(t))t+=IMP_FMT;
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>notify('Consigne copiée : colle-la dans l’IA avec ton cours','ok')).catch(()=>{const ta=$('imp2-ptxt');if(ta){ta.closest('details').open=true;ta.select();document.execCommand('copy');notify('Consigne copiée','ok');}});}
   else if(a==='reset'){try{localStorage.removeItem('kp_imp_prompt');localStorage.removeItem('kp_imp_psrc');}catch(_){}impRenderPrompt();}
-  else if(a==='step'){const st=b.closest('.imp2-step');if(st){st.classList.toggle('open');if(st.dataset.s==='ai'&&st.classList.contains('open'))impRenderPrompt();}}
+  else if(a==='edit'){const m=document.querySelector('.imp3');m.classList.remove('col');const ta=$('import-txt');ta.focus();ta.scrollTop=0;}
 });
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='imp2-ptxt'){const v=e.target.value;if(v.trim()&&v!==impPromptDefault())SS('kp_imp_prompt',v);}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='imp2-fmt')SS('kp_imp_fmt',e.target.checked?'1':'0');});
 document.addEventListener('toggle',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('imp2-det'))SS('kp_imp_open',e.target.open?'1':'0');},true);
 function impPromptDefault(){const c=LS('kp_imp_prompt','');try{localStorage.removeItem('kp_imp_prompt');}catch(_){}const d=impPrompt();if(c)SS('kp_imp_prompt',c);return d;}
-window.genQCMImportPrompt=function(){const s=document.querySelector('#imp-panel-text .imp2-step[data-s="ai"]');if(s)s.classList.add('open');impRenderPrompt();};
-window.impSwitchTab=function(tab){
-  ['text','ia'].forEach(t=>{const b=$('imp-tab-'+t),p=$('imp-panel-'+t),on=t===tab;if(b){b.classList.toggle('on',on);b.removeAttribute('style');}if(p)p.style.display=on?'block':'none';});
+window.genQCMImportPrompt=function(){window.impSwitchTab('ai');};
+const IMPT={tab:'text',n:{text:0,ia:0}};
+const nqs=n=>n+' question'+(n>1?'s':'');
+function impFoot(){
+  const b=$('imp2-go');if(!b)return;const t=IMPT.tab,n=IMPT.n[t]||0;
+  if(t==='ai'){b.disabled=false;b.innerHTML='<span class="ms">content_paste</span>Coller la réponse';return;}
+  b.disabled=!n;b.textContent=n?'Importer '+nqs(n):'Importer';
+}
+window.impGo=async function(){
+  if(IMPT.tab==='ai'){window.impSwitchTab('text');const ta=$('import-txt');let t='';try{t=await navigator.clipboard.readText();}catch(e){}
+    if(t&&typeof parseQCM==='function'&&parseQCM(t).length){ta.value=t;window.previewParse();impCol();}else{ta.focus();notify('Colle la réponse de l’IA ici (Ctrl / ⌘ + V)','ok');}return;}
+  if(typeof doImport==='function')doImport(IMPT.tab==='ia'?window._pdfImpQs():null);
 };
+function impCol(){const m=document.querySelector('.imp3');if(m)m.classList.toggle('col',IMPT.n.text>0);}
+window.impSwitchTab=function(tab){
+  IMPT.tab=tab;const m=document.querySelector('.imp3');if(m)m.dataset.tab=tab;
+  ['text','ia','ai'].forEach(t=>{const b=$('imp-tab-'+t),p=$('imp-panel-'+t),on=t===tab;if(b){b.classList.toggle('on',on);b.setAttribute('aria-selected',on);b.removeAttribute('style');}if(p)p.style.display=on?'block':'none';});
+  if(tab==='ai')impRenderPrompt();const bd=document.querySelector('.imp3-b');if(bd)bd.scrollTop=0;impFoot();
+};
+/* v98 : liste courte — la question et sa bonne réponse ; un clic montre tout */
+function impList(p){
+  const L='ABCDEFGH',bad=q=>q.noKey||q.correct==null||q.correct<0||!q.answers[q.correct],nb=p.filter(bad).length,ex=p.filter(q=>q.expl).length;
+  return `<div class="imp3-sum"><b>${nqs(p.length)}</b><span>${ex===p.length?'toutes avec explication':ex?ex+' avec explication':'sans explication'}</span>${nb?`<span class="bad"><span class="ms">error</span>${nb} sans bonne réponse</span>`:''}</div>
+    <div class="imp3-list">${p.slice(0,200).map((q,i)=>`<details class="${bad(q)?'bad':''}"><summary><em>${i+1}</em><span><b>${esc(q.question)}</b><small>${bad(q)?'Bonne réponse non trouvée : à choisir après l’import (A par défaut)':`<span class="ms">check</span>${esc(q.answers[q.correct])}`}</small></span><span class="ms">expand_more</span></summary>
+      <ol>${q.answers.map((a,k)=>`<li class="${k===q.correct&&!bad(q)?'ok':''}"><b>${L[k]||''}</b>${esc(a)}</li>`).join('')}</ol>${q.expl?`<p>${esc(q.expl)}</p>`:''}</details>`).join('')}${p.length>200?`<div class="imp3-more">… et ${p.length-200} autres</div>`:''}</div>`;
+}
 window.previewParse=function(){
   const ta=$('import-txt'),out=$('iprev');if(!ta||!out)return;
-  const text=ta.value,btn=$('imp2-go');
-  if(!text.trim()){out.innerHTML='';if(btn){btn.disabled=true;btn.innerHTML='<span class="ms">download</span>Importer';}return;}
-  const p=typeof parseQCM==='function'?parseQCM(text):[];
-  if(!p.length){out.innerHTML=`<div class="imp2-warn"><span class="ms">warning</span><div><b>Aucune question reconnue</b><small>Chaque question doit commencer par un numéro (« 1. ») et chaque proposition par une lettre (« A. »). La bonne réponse : « Réponse correcte : B » ou une * devant.</small></div></div>`;if(btn){btn.disabled=true;}return;}
-  const L='ABCDEFGH',noOk=p.filter(q=>q.correct==null||q.correct<0||!q.answers[q.correct]).length,ex=p.filter(q=>q.expl).length;
-  out.innerHTML=`<div class="imp2-sum"><span class="imp2-big">${p.length}</span><span>question${p.length>1?'s':''} reconnue${p.length>1?'s':''}</span>
-      <span class="imp2-tag ok"><span class="ms">lightbulb</span>${ex} avec explication</span>${noOk?`<span class="imp2-tag bad"><span class="ms">error</span>${noOk} sans bonne réponse</span>`:''}
-      <button type="button" class="btn btn-p imp2-go-top" onclick="doImport()"><span class="ms">download</span>Importer ${p.length}</button></div>
-    <div class="imp2-list">${p.slice(0,60).map((q,i)=>`<div class="imp2-q"><div class="imp2-qt"><em>${i+1}</em>${esc(q.question)}</div><ol>${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b>${esc(a)}</li>`).join('')}</ol>${q.expl?`<small><span class="ms">lightbulb</span>${esc(q.expl.slice(0,220))}${q.expl.length>220?'…':''}</small>`:''}</div>`).join('')}${p.length>60?`<div class="imp2-more">… et ${p.length-60} autres</div>`:''}</div>`;
-  const c=courseOf(G('curC',null));
-  if(btn){btn.disabled=false;btn.innerHTML=`<span class="ms">download</span>Ajouter ${p.length} question${p.length>1?'s':''}${c?' à « '+esc(c.name.slice(0,30))+' »':''}`;}
+  const text=ta.value,m=document.querySelector('.imp3'),er=$('ierr');if(er)er.style.display='none';
+  const p=text.trim()&&typeof parseQCM==='function'?parseQCM(text):[];IMPT.n.text=p.length;
+  if(m&&!p.length)m.classList.remove('col');
+  out.innerHTML=p.length?impList(p):text.trim().length>30?`<div class="imp3-warn"><b>Aucune question reconnue</b><span>Il faut un numéro devant chaque question (« 1. »), une lettre devant chaque proposition (« A. ») et « Réponse correcte : B ».</span></div>`
+    :text.trim()?'':`<button type="button" class="imp3-hint" onclick="impSwitchTab('ai')"><span class="ms">auto_awesome</span><span><b>Tu n’as pas encore de QCM ?</b>Fais-les écrire par une IA à partir de ton cours</span><span class="ms">chevron_right</span></button>`;
+  impFoot();
 };
+window.impPdfPreview=function(){
+  const out=$('iprev-pdf');if(!out||!window._pdfImpQs)return;const p=window._pdfImpQs()||[];IMPT.n.ia=p.length;out.innerHTML=p.length?impList(p):'';impFoot();
+};
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='pdf-correction-grid')window.impPdfPreview();});
+/* on vient de coller : le texte se replie, on voit directement les questions */
+document.addEventListener('paste',e=>{if(e.target&&e.target.id==='import-txt')setTimeout(()=>{window.previewParse();impCol();},0);});
 wrapFn('openImport',()=>{
   const sh=$('import-shuffle-toggle');if(sh)sh.checked=false;
-  if(typeof window.impSwitchTab==='function')window.impSwitchTab('text');
-  impRenderPrompt();window.previewParse();
-  const c=courseOf(G('curC',null)),t=$('imp2-dest');if(t)t.textContent=c?c.name:'';
-  document.querySelectorAll('#imp-panel-text .imp2-step').forEach(x=>x.classList.toggle('open',x.dataset.s==='paste'));
+  if(typeof window.pdfReset==='function')try{window.pdfReset();}catch(e){}
+  const m=document.querySelector('.imp3');if(m)m.classList.remove('col');
+  window.impSwitchTab('text');window.previewParse();
+  const c=courseOf(G('curC',null)),t=$('imp2-dest');if(t)t.textContent=c?c.name:'ce cours';
+  setTimeout(()=>{const ta=$('import-txt');if(ta&&innerWidth>700)ta.focus();},80);
 });
 })();

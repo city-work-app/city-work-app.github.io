@@ -29,7 +29,13 @@
     e.style.display = msg ? 'block' : 'none';
   }
 
+  /* v98 : les questions lues dans le PDF s'affichent dans la même liste que le texte collé (kc-study.js) et vont dans le cours ouvert */
+  window._pdfImpQs = function () {
+    const g = el('pdf-correction-grid'), map = parseCorrectionGrid(g ? g.value : '');
+    return map ? applyGrid(_parsedQuestions, map) : _parsedQuestions;
+  };
   function pdfShowPreview(count) {
+    setTimeout(() => { if (window.impPdfPreview) window.impPdfPreview(); }, 0);
     const wrap = el('pdf-preview-info');
     if (count > 0) {
       el('pdf-preview-count').textContent =
@@ -57,17 +63,14 @@
     if (!zone) return;
     zone.addEventListener('dragover', function (e) {
       e.preventDefault();
-      zone.style.borderColor = 'var(--primary)';
-      zone.style.background = 'color-mix(in srgb, var(--primary) 8%, transparent)';
+      zone.classList.add('over');
     });
     zone.addEventListener('dragleave', function () {
-      zone.style.borderColor = '';
-      zone.style.background = '';
+      zone.classList.remove('over');
     });
     zone.addEventListener('drop', function (e) {
       e.preventDefault();
-      zone.style.borderColor = '';
-      zone.style.background = '';
+      zone.classList.remove('over');
       const file = e.dataTransfer.files[0];
       if (file && file.type === 'application/pdf') {
         pdfFileSelected(file);
@@ -323,7 +326,7 @@
       if (!correctLetter) return q;
       const idx = LETTERS.indexOf(correctLetter);
       if (idx < 0 || idx >= q.answers.length) return q;
-      return { ...q, correct: idx };
+      return { ...q, correct: idx, noKey: false };
     });
   }
 

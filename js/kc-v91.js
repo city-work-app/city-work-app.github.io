@@ -619,40 +619,50 @@ function tdUi(){
 }
 
 /* ── menu « Traduire » ── */
+function favLangs(cur){let a=J('kp_k98_langs',null);a=(Array.isArray(a)&&a.length?a:['fr','es','en','pt']).filter((c,i,r)=>LANGS.some(l=>l[0]===c)&&r.indexOf(c)===i);if(cur&&!a.includes(cur))a.push(cur);return a;}
 function trMenu(btn){
   const old=D.querySelector('.k91-trm');if(old){old.remove();return;}
-  const S=tdState();if(!S)return;const st=VV()===SV,any=()=>st?S.study:S.course||S.annale,ref=()=>{if(st)tdRefresh('study');else{tdRefresh('course');tdRefresh('annale');}};
+  const S=tdState();if(!S)return;const st=VV()===SV,solo=!st&&!!VV().P.solo,any=()=>st?S.study:S.course||S.annale,ref=()=>{if(st)tdRefresh('study');else{tdRefresh('course');tdRefresh('annale');}};
   const m=D.createElement('div');m.className='k91-trm k91-pop';
   const hasKey=!!LS('kcu_gemini_key','');
   m.innerHTML=`<div class="k91-ph"><span class="ms">translate</span>Traduire</div>
-    <label class="k91-lab">Langue</label>
-    <div class="k91-lsel"><input type="search" placeholder="Chercher une langue…" class="k91-lq"><div class="k91-ll">${LANGS.map(l=>`<button data-l="${l[0]}" class="${l[0]===S.lang?'on':''}">${esc(l[1])}</button>`).join('')}</div></div>
+    <div class="k98-lgs"></div>
     <label class="k91-lab">Traduire tout le document</label>
-    ${st?`<div class="k91-tg"><button data-td="study" class="${S.study?'on':''}"><span class="ms">menu_book</span>Tout le cours</button></div>`:`<div class="k91-tg">
+    ${st?`<button class="k98-trgo${S.study?' on':''}" data-td="study"><span class="ms">${S.study?'undo':'translate'}</span>${S.study?'Revenir à l’original':'Traduire tout le cours'}</button>`:solo?`<button class="k98-trgo${S.course?' on':''}" data-td="course"><span class="ms">${S.course?'undo':'translate'}</span>${S.course?'Revenir à l’original':'Traduire tout le document'}</button>`:`<div class="k91-tg k98-tg">
       <button data-td="course" class="${S.course?'on':''}"><span class="ms">menu_book</span>Le cours</button>
       <button data-td="annale" class="${S.annale?'on':''}"><span class="ms">quiz</span>L’annale</button>
       <button data-td="both" class="${S.course&&S.annale?'on':''}"><span class="ms">done_all</span>Les deux</button>
     </div>`}
-    ${any()?'<button class="k91-wide" data-td="off"><span class="ms">undo</span>Revenir à l’original</button>':''}
+    ${any()&&!st&&!solo?'<button class="k91-wide" data-td="off"><span class="ms">undo</span>Revenir à l’original</button>':''}
     <label class="k91-lab">Qualité</label>
     <div class="k91-tg k91-eng">
-      <button data-eng="google" class="${TRS.eng!=='gemini'?'on':''}"><b>Google Traduction</b><small>rapide, gratuit</small></button>
-      <button data-eng="gemini" class="${TRS.eng==='gemini'?'on':''}"${hasKey?'':' title="Colle ta clé Gemini (gratuite) dans Cours ↔ Annales ou l’Atelier IA"'}><b>Gemini</b><small>${hasKey?'le plus juste (vocabulaire médical)':'il faut ta clé Gemini'}</small></button>
+      <button data-eng="google" class="${TRS.eng!=='gemini'?'on':''}"><b>Google</b><small>rapide, gratuit</small></button>
+      <button data-eng="gemini" class="${TRS.eng==='gemini'?'on':''}"${hasKey?'':' title="Colle ta clé Gemini (gratuite) dans Cours ↔ Annales ou l’Atelier IA"'}><b>Gemini</b><small>${hasKey?'vocabulaire médical':'il faut ta clé Gemini'}</small></button>
     </div>
-    <div class="k93-tips">
-      <div class="k93-tips-h"><span class="ms">tips_and_updates</span>Traduire juste un morceau</div>
-      <div class="k93-tip"><span class="k93-tic"><span class="ms">text_select_start</span></span><div><b>Glisse sur un passage</b><small>puis « Traduire » dans la petite barre</small></div></div>
-      <div class="k93-tip"><span class="k93-tic"><span class="ms">ads_click</span></span><div><b>Double-clique sur un mot</b><small>sa traduction et ses autres sens</small></div></div>
-      <label class="k93-tip k93-tipsw"><span class="k93-tic"><span class="ms">mouse</span></span><div><b>Traduire au survol</b><small>la phrase sous la souris, après un instant</small></div><input type="checkbox" data-hv ${TRS.hover?'checked':''}><i class="k93-sw2"></i></label>
+    <label class="k91-lab">Juste un morceau</label>
+    <div class="k98-tips">
+      <div><span class="ms">text_select_start</span>Un passage : glisse dessus, puis « Traduire »</div>
+      <div><span class="ms">ads_click</span>Un mot : double-clique dessus</div>
+      <label class="k93-tipsw"><span class="ms">mouse</span><span>La phrase sous la souris</span><input type="checkbox" data-hv ${TRS.hover?'checked':''}><i class="k93-sw2"></i></label>
     </div>`;
   D.body.appendChild(m);place(m,btn);
-  const q=m.querySelector('.k91-lq');q.addEventListener('input',()=>{const v=q.value.toLowerCase();m.querySelectorAll('.k91-ll button').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(v)||b.dataset.l.includes(v)?'':'none');});
-  const onL=m.querySelector('.k91-ll .on');if(onL)setTimeout(()=>onL.scrollIntoView({block:'center'}),0);
+  /* v98 : tes langues en un clic (4 au départ), « Ajouter » ouvre la liste complète à la place du reste du menu */
+  const lgDraw=()=>{const F=favLangs(S.lang);m.querySelector('.k98-lgs').innerHTML=F.map(c=>`<button data-l="${c}" class="${c===S.lang?'on':''}">${esc(LN(c).replace(/\s*\(.*\)/,''))}${F.length>2&&c!==S.lang?'<i class="ms" data-lx title="Enlever de ma liste">close</i>':''}</button>`).join('')+'<button class="add" data-ladd title="Ajouter une autre langue"><span class="ms">add</span>Autre</button>';};
+  lgDraw();place(m,btn);
+  const pick=c=>{TRS.lang=c;SS('kp_k91_lang',c);S.lang=c;tdSave();lgDraw();if(any()){ref();tdPrefetch();}};
+  const addOpen=()=>{const F=favLangs(S.lang),b=D.createElement('div');b.className='k98-ladd';
+    b.innerHTML=`<div class="k91-ph"><button data-lback aria-label="Retour"><span class="ms">arrow_back</span></button>Ajouter une langue</div><input type="search" placeholder="Chercher une langue…" class="k91-lq"><div class="k91-ll">${LANGS.filter(l=>!F.includes(l[0])).map(l=>`<button data-lnew="${l[0]}">${esc(l[1])}</button>`).join('')}</div>`;
+    m.style.height=m.offsetHeight+'px';m.appendChild(b);const q=b.querySelector('.k91-lq');q.focus();
+    q.addEventListener('input',()=>{const v=q.value.toLowerCase();b.querySelectorAll('[data-lnew]').forEach(x=>x.style.display=x.textContent.toLowerCase().includes(v)||x.dataset.lnew.includes(v)?'':'none');});};
+  const addClose=()=>{const b=m.querySelector('.k98-ladd');if(b)b.remove();m.style.height='';};
   m.addEventListener('click',e=>{
-    const l=e.target.closest('[data-l]');if(l){TRS.lang=l.dataset.l;SS('kp_k91_lang',TRS.lang);S.lang=TRS.lang;tdSave();m.querySelectorAll('.k91-ll button').forEach(b=>b.classList.toggle('on',b===l));if(any()){ref();tdPrefetch();}return;}
+    if(e.target.closest('[data-ladd]')){addOpen();return;}
+    if(e.target.closest('[data-lback]')){addClose();return;}
+    const nw=e.target.closest('[data-lnew]');if(nw){SS('kp_k98_langs',JSON.stringify(favLangs(S.lang).concat(nw.dataset.lnew)));addClose();pick(nw.dataset.lnew);place(m,btn);return;}
+    const l=e.target.closest('[data-l]');if(l){if(e.target.closest('[data-lx]')){SS('kp_k98_langs',JSON.stringify(favLangs(S.lang).filter(c=>c!==l.dataset.l)));lgDraw();return;}pick(l.dataset.l);return;}
     const t=e.target.closest('[data-td]');if(t){const v=t.dataset.td;
       if(v==='off'){S.course=S.annale=S.study=false;}else if(v==='both'){const on=!(S.course&&S.annale);S.course=S.annale=on;}else S[v]=!S[v];
-      tdSave();ref();m.remove();if(any()){tdPrefetch();htoast(`Traduction en ${LN(S.lang).replace(/\s*\(.*\)/,'')} : ${st?'cours':S.course&&S.annale?'cours et annale':S.course?'cours':'annale'}`);}return;}
+      tdSave();ref();m.remove();if(any()){tdPrefetch();htoast(`Traduction en ${LN(S.lang).replace(/\s*\(.*\)/,'')} : ${solo?'document':st?'cours':S.course&&S.annale?'cours et annale':S.course?'cours':'annale'}`);}return;}
     const g=e.target.closest('[data-eng]');if(g){if(g.dataset.eng==='gemini'&&!LS('kcu_gemini_key','')){askGemKey().then(ok=>{if(ok){TRS.eng='gemini';SS('kp_k91_eng','gemini');m.remove();ref();}});return;}
       TRS.eng=g.dataset.eng;SS('kp_k91_eng',TRS.eng);m.querySelectorAll('[data-eng]').forEach(b=>b.classList.toggle('on',b===g));ref();return;}
   });
@@ -1751,9 +1761,9 @@ D.addEventListener('keydown',e=>{
 D.addEventListener('mouseup',e=>{if(!$('ca-viewer')||!(e.target.closest&&e.target.closest('#ca-viewer')))return;if(e.button===3||e.button===4){e.preventDefault();navGo(e.button===3?-1:1);}},true);
 
 /* ═════════════════════ 7. v92 : barre du haut personnalisable (montrer / cacher / ranger) ═════════════════════ */
-const TOPI=[['lay','Disposition (1 ou 2 documents)','view_column','.ca-lay'],['sp','Spotify','music_note','#sp-topbar'],['nav','Retour / avancer dans le document','swap_horiz','#k91-nav'],['clock','Minuteur de lecture','timer','#k91-clock'],['mus','Musique (ma playlist)','queue_music','#k91-mus'],['amb','Sons d’ambiance','graphic_eq','#k91-amb'],['night','Lecture de nuit','dark_mode','#k91-night'],['trb','Traduire','translate','#k91-trb'],['edb','Modifier le PDF','edit_document','#k91-edb'],['hl','Cacher les surlignages','format_ink_highlighter','#k96-cahl'],['find','Chercher un mot','search','#k96-cafind'],['dl','Télécharger / extraire un Tema','download','#k96-cadl'],['legend','Légende 1× 2× 3×','palette','.ca-legend'],['zoom','Zoom','zoom_in','.ca-zoom']];
+const TOPI=[['lay','Disposition des documents','view_column','.ca-lay'],['sp','Spotify','music_note','#sp-topbar'],['nav','Retour / avancer','swap_horiz','#k91-nav'],['clock','Minuteur de lecture','timer','#k91-clock'],['mus','Musique (ma playlist)','queue_music','#k91-mus'],['amb','Sons d’ambiance','graphic_eq','#k91-amb'],['night','Lecture de nuit','dark_mode','#k91-night'],['trb','Traduire','translate','#k91-trb'],['edb','Modifier le PDF','edit_document','#k91-edb'],['hl','Cacher les surlignages','format_ink_highlighter','#k96-cahl'],['find','Chercher un mot','search','#k96-cafind'],['dl','Télécharger / extraire','download','#k96-cadl'],['legend','Légende 1× 2× 3×','palette','.ca-legend'],['zoom','Zoom','zoom_in','.ca-zoom']];
 /* v96 : la même barre (mêmes boutons, même façon de la ranger) dans le panneau « cours » du QCM */
-const TOPS=[['nav','Retour / avancer dans le document','swap_horiz','#k96-nav'],['clock','Minuteur de lecture','timer','#k96-clock'],['mus','Musique (ma playlist)','queue_music','#k96-mus'],['amb','Sons d’ambiance','graphic_eq','#k96-amb'],['hl','Cacher les surlignages','format_ink_highlighter','.kst-hlb'],['night','Lecture de nuit','dark_mode','#k96-night'],['trb','Traduire','translate','#k96-trb'],['edb','Modifier le PDF','edit_document','#k94-stedb'],['find','Chercher un mot','search','#k96-find'],['dl','Télécharger / extraire un Tema','download','#k96-dl'],['zoom','Zoom','zoom_in','#k96-zoom']];
+const TOPS=[['nav','Retour / avancer','swap_horiz','#k96-nav'],['clock','Minuteur de lecture','timer','#k96-clock'],['mus','Musique (ma playlist)','queue_music','#k96-mus'],['amb','Sons d’ambiance','graphic_eq','#k96-amb'],['hl','Cacher les surlignages','format_ink_highlighter','.kst-hlb'],['night','Lecture de nuit','dark_mode','#k96-night'],['trb','Traduire','translate','#k96-trb'],['edb','Modifier le PDF','edit_document','#k94-stedb'],['find','Chercher un mot','search','#k96-find'],['dl','Télécharger / extraire','download','#k96-dl'],['zoom','Zoom','zoom_in','#k96-zoom']];
 const TOPX={ca:{key:'kp_k91_top',sel:'#ca-viewer .ca-top',items:TOPI,def:[]},st:{key:'kp_k96_top',sel:'#kst .k96-top',items:TOPS,def:['mus','amb','clock']}};
 const TX=x=>TOPX[typeof x==='string'&&TOPX[x]?x:'ca'];
 function topCfg(x){const X=TX(x),I=X.items,c=J(X.key,{});const ord=(c.order||[]).filter(k=>I.some(t=>t[0]===k));I.forEach(t=>{if(!ord.includes(t[0])){const i=I.findIndex(y=>y[0]===t[0]);ord.splice(Math.min(i,ord.length),0,t[0]);}});return {order:ord,hide:c.hide||X.def};}
@@ -1775,15 +1785,9 @@ function topCustomize(anchor,x){
   m.style.top=Math.round(Math.min(r.bottom+8,innerHeight-m.offsetHeight-10))+'px';m.style.left=Math.round(clamp(r.right-m.offsetWidth,8,innerWidth-m.offsetWidth-8))+'px';
   const save=(order,hide)=>{SS(X.key,JSON.stringify({order,hide}));topApply(x);};
   m.addEventListener('pointerdown',ev=>{ev.stopPropagation();
-    const g=ev.target.closest('.k91-grip');if(!g)return;ev.preventDefault();
-    const row=g.closest('.k91-ti'),list=row.parentNode,y0=ev.clientY;row.classList.add('drag');
-    const mv=e2=>{row.style.transform=`translateY(${e2.clientY-y0}px)`;
-      const sib=[...list.children].filter(x=>x!==row);const after=sib.find(x=>{const b=x.getBoundingClientRect();return e2.clientY<b.top+b.height/2;});
-      const before=row.getBoundingClientRect().top;list.insertBefore(row,after||null);const dy=row.getBoundingClientRect().top-before;
-      if(dy){row.style.transform=`translateY(${e2.clientY-y0-(row._dy=(row._dy||0)+dy)}px)`;}
-      const c=topCfg(x);save([...list.children].map(x=>x.dataset.k),c.hide);};
-    const up=()=>{D.removeEventListener('pointermove',mv,true);D.removeEventListener('pointerup',up,true);row.classList.remove('drag');row.style.transform='';row._dy=0;};
-    D.addEventListener('pointermove',mv,true);D.addEventListener('pointerup',up,true);
+    /* v98 : toute la ligne se glisse, les autres s'écartent en douceur (kcSortRow, kc-v98.js) */
+    const row=ev.target.closest('.k91-ti');if(!row||ev.target.closest('.k91-sw')||!window.kcSortRow)return;
+    window.kcSortRow(row,ev,{axis:'y',done:o=>save(o.map(n=>n.dataset.k),topCfg(x).hide)});
   });
   m.addEventListener('change',ev=>{const row=ev.target.closest('.k91-ti');if(!row)return;const c=topCfg(x);const k=row.dataset.k;const hide=c.hide.filter(x=>x!==k);if(!ev.target.checked)hide.push(k);row.classList.toggle('off',!ev.target.checked);save(c.order,hide);});
   m.addEventListener('click',ev=>{if(ev.target.closest('[data-tr="reset"]')){SS(X.key,'{}');topApply(x);draw();}});

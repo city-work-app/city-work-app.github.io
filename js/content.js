@@ -1596,7 +1596,7 @@ function parseQCM(rawText){
 
     // ── Reconstituer les réponses ──
     let answers=[];
-    let correctIdx=0;
+    let correctIdx=0,noKey=false;   /* noKey : aucune bonne réponse trouvée, la 1re est prise par défaut (signalé dans l'aperçu) */
 
     // CAS 1 : Options lettrées trouvées (A,B,C,D)
     const hasLettered=Object.values(optionsMap).some(v=>v!==null);
@@ -1634,6 +1634,7 @@ function parseQCM(rawText){
         // Pas de marqueur clair : toutes les options dans l'ordre, défaut 0
         answers=available.map(l=>optionsMap[l]).filter(Boolean);
         correctIdx=0;
+        noKey=true;
       }
     }
     // CAS 2 : Format explicite (Bonne réponse + Mauvaises réponses)
@@ -1644,6 +1645,7 @@ function parseQCM(rawText){
       } else {
         answers=mauvaisesExplicites.slice(0,4);
         correctIdx=0;
+        noKey=true;
       }
     }
     // CAS 3 : Lignes avec astérisque sans lettre
@@ -1657,6 +1659,7 @@ function parseQCM(rawText){
       const rawAns=b.rest.filter(l=>!isFeedback(l.trim())&&!isBonneReponse(l.trim())&&!isMauvaiseReponse(l.trim())).map(l=>cleanLine(l)).filter(l=>l&&l.length>2);
       answers=rawAns.slice(0,4);
       correctIdx=0;
+      noKey=true;
     }
 
     // S'assurer que les réponses sont uniques et non vides
@@ -1667,7 +1670,8 @@ function parseQCM(rawText){
         question:questionText,
         answers:answers.slice(0,4),
         correct:correctIdx,
-        expl:feedbacks.join(' ').trim()
+        expl:feedbacks.join(' ').trim(),
+        ...(noKey?{noKey:true}:{})
       });
     }
   });
@@ -1695,12 +1699,13 @@ function previewParse(){
   </div>`;
 }
 
-function doImport(){
-  const text=document.getElementById('import-txt').value;const err=document.getElementById('ierr');
+function doImport(list){   /* v98 : list = questions déjà lues (PDF) */
+  list=Array.isArray(list)?list:null;
+  const text=list?'ok':document.getElementById('import-txt').value;const err=document.getElementById('ierr');
   err.style.display='none';
   if(!text.trim()){err.textContent='Colle ton QCM.';err.style.display='block';return;}
   if(!curC||!courses.some(c=>c.id===curC)){err.textContent='Ouvre d\'abord un cours : les questions y seront ajoutées.';err.style.display='block';return;}
-  let p=parseQCM(text);
+  let p=list||parseQCM(text);
   if(!p.length){err.textContent='Aucune question détectée. Chaque question doit commencer par un numéro (1. 2. …) ou "Question N".';err.style.display='block';return;}
   // Bouton « Ordre aléatoire à l'import » (n'était pas pris en compte)
   const sh=document.getElementById('import-shuffle-toggle');if(sh&&sh.checked)p=shuffle(p);
