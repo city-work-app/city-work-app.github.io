@@ -1066,7 +1066,7 @@ async function openViewer(id){
   if(!P){notify('Ce cours relié est introuvable','err');return;}
   if(P.dupV!==1){markDups(P.qs);P.dupV=1;save(P).catch(()=>{});}
   closeViewer(true);
-  V={P,doc:'course',pdf:{},dims:{},zoom:1,zoomD:zoomLoad(),sel:null,filter:'in',placing:null,scrollPos:{},anchor:posLoad(P.id),rendered:new Map(),rq:[],io:{},lay:getLay(),sort:(()=>{try{return localStorage.getItem('kp_ca_sort')||'annale';}catch(e){return 'annale';}})(),focusDoc:'course'};
+  V={P,doc:'course',pdf:{},dims:{},zoom:1,zoomD:zoomLoad(),sel:null,filter:'in',placing:null,scrollPos:{},anchor:posLoad(P.id),rendered:new Map(),rq:[],io:{},lay:getLay(),sort:(()=>{try{return localStorage.getItem('kp_ca_sort')||'annale';}catch(e){return 'annale';}})(),focusDoc:'course',dir:(()=>{try{return localStorage.getItem('kp_ca_dir')==='col'?'col':'row';}catch(e){return 'row';}})()};
   if(!P.links0){P.links0=JSON.parse(JSON.stringify(P.links||{}));save(P).catch(()=>{});}
   V.segById=new Map(P.segs.map(s=>[s.id,s]));V.qById=new Map(P.qs.map(q=>[q.id,q]));
   const el=document.createElement('div');el.id='ca-viewer';el.className='ca-v';
@@ -1079,6 +1079,7 @@ async function openViewer(id){
         <button class="ca-ib" data-a="lay" data-l="split" title="Cours et annale côte à côte + questions"><span class="ms">view_column</span></button>
         <button class="ca-ib" data-a="lay" data-l="split2" title="Cours et annale côte à côte (sans la liste)"><span class="ms">splitscreen_left</span></button>
         <button class="ca-ib" data-a="lay" data-l="focus" title="Document seul, plein écran"><span class="ms">fullscreen</span></button>
+        <span class="ca-laysep"></span><button class="ca-ib ca-dirb" data-a="dir" title="Cours en haut, annale en bas"><span class="ms">view_agenda</span></button>
       </div>
       <div class="ca-legend" title="Nombre de fois où le passage est tombé"><span><i class="ca-c1"></i>1×</span><span><i class="ca-c2"></i>2×</span><span><i class="ca-c3"></i>3×+</span></div>
       <div class="ca-zoom"><button class="ca-ib" data-a="zoom" data-z="-1" title="Dézoomer (Ctrl + molette, ou pincer le pavé tactile)"><span class="ms">zoom_out</span></button><button class="ca-zpct" data-a="zoom0" id="ca-zpct" title="Revenir à 100 %">100%</button><button class="ca-ib" data-a="zoom" data-z="1" title="Zoomer (Ctrl + molette, ou écarter deux doigts)"><span class="ms">zoom_in</span></button></div>
@@ -1138,8 +1139,9 @@ function visDocs(){return isSplit()?['course','annale']:[V.doc];}
 function applyLay(l){
   const el=$('ca-viewer');if(!el||!V)return;
   V.lay=l;try{localStorage.setItem('ca_layout',l);}catch(e){}
-  el.dataset.lay=l;
+  el.dataset.lay=l;el.dataset.dir=V.dir||'row';
   el.querySelectorAll('[data-a="lay"]').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
+  dirUi();
   sc('course').hidden=!isSplit()&&V.doc!=='course';
   sc('annale').hidden=!isSplit()&&V.doc!=='annale';
   if(!isSplit()&&V.max){V.max=null;el.removeAttribute('data-max');}
@@ -1200,18 +1202,22 @@ async function renderPage(el){
   const doc=el.dataset.doc,p=+el.dataset.p,pdf=await getPdf(doc);if(!pdf||!V)return;
   const key=String(Math.round(el.clientWidth))+(doc==='course'&&V.P.showOrig?'o':'');
   if(el.dataset.r===key)return;el.dataset.r=key;
-  if(el._task){try{el._task.cancel();}catch(e){}}
+  if(el._task){const t0=el._task;el._task=null;try{t0.cancel();}catch(e){}}
   const page=await pdf.getPage(p),d=V.dims[doc][p-1],dpr=Math.min(2,window.devicePixelRatio||1);
   const vp=page.getViewport({scale:el.clientWidth/d.w*dpr});
   const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
   const AM=pdfjsLib.AnnotationMode||{};
   const showAnn=doc==='annale'||V.P.showOrig;
+  /* v93 : un rendu remplacé par un plus récent ne remet plus la page à « pas dessinée » (avant : r='' alors que la page était bien dessinée) */
+  let task=null;
   try{
-    el._task=page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:showAnn?(AM.ENABLE!=null?AM.ENABLE:1):(AM.DISABLE!=null?AM.DISABLE:0)});
-    await el._task.promise;
-    const old=el.querySelector('canvas');if(old)old.replaceWith(cv);
+    task=page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:showAnn?(AM.ENABLE!=null?AM.ENABLE:1):(AM.DISABLE!=null?AM.DISABLE:0)});
+    el._task=task;
+    await task.promise;
+    if(el._task!==task)return;
+    const old=el.querySelector('canvas:not(.k91-bdc)');if(old)old.replaceWith(cv);
     el.dispatchEvent(new CustomEvent('ca-rendered',{bubbles:true}));
-  }catch(e){if(!e||e.name!=='RenderingCancelledException')console.warn('[cours-annales] rendu',e);el.dataset.r='';}
+  }catch(e){if(!e||e.name!=='RenderingCancelledException')console.warn('[cours-annales] rendu',e);if(!task||el._task===task){el.dataset.r='';el._task=null;}return;}
   el._task=null;
 }
 function releasePage(el){
@@ -1354,8 +1360,13 @@ async function goToQ(qid,keep){
   const el=document.querySelector(`#ca-pages-annale .ca-page[data-p="${q.page}"]`),S=sc('annale');if(!el)return;
   const y=pTop(el,S)+q.y*el.clientHeight-S.clientHeight*.2;prime('annale',q.page);
   S.scrollTo({top:Math.max(0,y),behavior:Math.abs(S.scrollTop-y)>S.clientHeight*4?'auto':'smooth'});
-  setTimeout(()=>document.querySelectorAll(`#ca-pages-annale .ca-qz[data-q="${qid}"]`).forEach(m=>{m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash');}),450);
+  /* v93 : toutes les questions du même passage du cours clignotent (avant : une seule) */
+  const ids=keep&&V.sel&&V.sel.type==='seg'?[...new Set((V.sel.ids||[V.sel.id]).flatMap(sid=>qsOfSeg(V.P,sid).map(x=>x.id)))]:sibQs(qid);
+  flashQs(ids.length?ids:[qid]);
 }
+/* questions qui partagent un passage du cours avec celle-ci (elle comprise) */
+function sibQs(qid){const l=linkOf(V.P,qid),s=new Set([qid]);if(l)(l.segs||[]).forEach(sid=>qsOfSeg(V.P,sid).forEach(q=>s.add(q.id)));return [...s];}
+function flashQs(ids,ms){setTimeout(()=>{ids.forEach(id=>document.querySelectorAll(`#ca-pages-annale .ca-qz[data-q="${id}"]`).forEach(m=>{m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash');}));},ms==null?450:ms);}
 /* Tracer un cadre libre (image, schéma…) en mode « Ajouter un passage » — 16 nov. 2026 */
 let DR=null;
 function vDown(e){
@@ -1424,12 +1435,13 @@ function vClick(e){
     return;
   }
   const qz=e.target.closest('.ca-qz');
-  if(qz){const l=linkOf(V.P,qz.dataset.q);V.sel={type:'q',id:qz.dataset.q};V.selCur=null;if(l){goToSeg(l.segs[0],true).then(()=>{if(V)renderAll();});}else renderAll();openSheet(true);return;}
+  if(qz){const l=linkOf(V.P,qz.dataset.q),sib=sibQs(qz.dataset.q);V.sel={type:'q',id:qz.dataset.q};V.selCur=null;if(l){goToSeg(l.segs[0],true).then(()=>{if(V){renderAll();if(sib.length>1)flashQs(sib,120);}});}else renderAll();openSheet(true);return;}
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,P=V.P,qid=b.dataset.q;
   if(a==='close')closeViewer();
   else if(a==='doc'){if(isSplit()){V.doc=b.dataset.d;document.querySelectorAll('#ca-viewer .ca-seg-doc button').forEach(x=>x.classList.toggle('on',x.dataset.d===V.doc));}else showDoc(b.dataset.d).then(drawOverlays);}
   else if(a==='lay')setLay(b.dataset.l);
+  else if(a==='dir')setDir(V.dir==='col'?'row':'col');
   else if(a==='zoom')zoomBy(b.dataset.z==='1'?1.2:1/1.2);
   else if(a==='zoom0')zoomBy(0);
   else if(a==='max')maxDoc(b.dataset.d);
@@ -1515,21 +1527,34 @@ function zoomBy(f,doc,clientY,live){
 }
 function wheelZoom(e,d){if(!V||!(e.ctrlKey||e.metaKey))return;e.preventDefault();V.focusDoc=d;zoomBy(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.0045),d,e.clientY,true);}
 /* largeur du cours / de l'annale : séparateur à glisser + bouton « agrandir » */
-function splitRatio(){try{const r=+localStorage.getItem('kp_ca_split');return r>=.12&&r<=.88?r:.5;}catch(e){return .5;}}
+/* v93 : deux sens — côte à côte (largeur, kp_ca_split) ou l'un au-dessus de l'autre (hauteur, kp_ca_split_v) */
+const splitKey=()=>V&&V.dir==='col'?'kp_ca_split_v':'kp_ca_split';
+function splitRatio(){try{const r=+localStorage.getItem(splitKey());return r>=.12&&r<=.88?r:.5;}catch(e){return .5;}}
+function dirUi(){
+  const b=document.querySelector('#ca-viewer .ca-dirb');if(!b||!V)return;const col=V.dir==='col';
+  b.innerHTML=`<span class="ms">${col?'view_column_2':'view_agenda'}</span>`;
+  b.title=col?'Cours et annale côte à côte (à gauche / à droite)':'Cours en haut, annale en bas (choisir la hauteur de chacun)';
+}
+function setDir(d){
+  if(!V)return;const A=anchorsGet();V.dir=d==='col'?'col':'row';
+  try{localStorage.setItem('kp_ca_dir',V.dir);}catch(e){}
+  const el=$('ca-viewer');if(el)el.dataset.dir=V.dir;dirUi();splitApply();clearTimeout(rT);V.aHold=null;relayout(A);
+}
 function splitApply(){
   const el=$('ca-viewer');if(!el||!V)return;
-  const c=sc('course'),a=sc('annale'),col=getComputedStyle($('ca-docs')).flexDirection==='column';
+  const c=sc('course'),a=sc('annale'),col=getComputedStyle($('ca-docs')).flexDirection==='column'&&V.dir!=='col';
   if(isSplit()&&!V.max&&!col){c.style.flex=`0 0 calc(${(splitRatio()*100).toFixed(2)}% - 5px)`;a.style.flex='1 1 0';}
   else{c.style.flex='';a.style.flex='';}
   el.querySelectorAll('.ca-dmax').forEach(b=>{const on=V.max===b.dataset.d;b.innerHTML=`<span class="ms">${on?'close_fullscreen':'open_in_full'}</span>`;b.title=on?'Revenir aux deux documents':(b.dataset.d==='course'?'Agrandir le cours (cacher l’annale)':'Agrandir l’annale (cacher le cours)');});
 }
 function splitInit(){
   const h=$('ca-split');if(!h)return;let D=null;
-  h.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();const r=$('ca-docs').getBoundingClientRect();D={r,id:e.pointerId};h.setPointerCapture(e.pointerId);h.classList.add('drag');document.body.classList.add('ca-resizing');});
-  h.addEventListener('pointermove',e=>{if(!D)return;const x=(e.clientX-D.r.left)/D.r.width;try{localStorage.setItem('kp_ca_split',Math.max(.12,Math.min(.88,x)).toFixed(4));}catch(_){}splitApply();});
-  const up=()=>{if(!D)return;D=null;h.classList.remove('drag');document.body.classList.remove('ca-resizing');onResize();};
+  const pct=r=>{h.dataset.pct=`Cours ${Math.round(r*100)} % · Annale ${100-Math.round(r*100)} %`;};
+  h.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();const r=$('ca-docs').getBoundingClientRect();D={r,id:e.pointerId,col:V&&V.dir==='col'};h.setPointerCapture(e.pointerId);h.classList.add('drag');document.body.classList.add('ca-resizing');document.body.classList.toggle('ca-resizing-v',D.col);pct(splitRatio());});
+  h.addEventListener('pointermove',e=>{if(!D)return;const x=D.col?(e.clientY-D.r.top)/D.r.height:(e.clientX-D.r.left)/D.r.width,r=Math.max(.12,Math.min(.88,x));try{localStorage.setItem(splitKey(),r.toFixed(4));}catch(_){}pct(r);splitApply();});
+  const up=()=>{if(!D)return;D=null;h.classList.remove('drag');document.body.classList.remove('ca-resizing','ca-resizing-v');onResize();};
   h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
-  h.addEventListener('dblclick',()=>{try{localStorage.setItem('kp_ca_split','0.5');}catch(_){}splitApply();onResize();});
+  h.addEventListener('dblclick',()=>{try{localStorage.setItem(splitKey(),'0.5');}catch(_){}splitApply();onResize();});
 }
 function maxDoc(d){
   if(!V)return;
@@ -1615,7 +1640,7 @@ function temaSetup(P){
       const num=s.n!=null&&t.n===s.n&&!(t.part>1&&sim<.3);pairs.push({s,ti,sc:sim*.8+(num?.45:0)});});});
   pairs.sort((a,b)=>b.sc-a.sc);
   const usedS=new Set(),usedT=new Set(),R={};
-  pairs.forEach(x=>{if(x.sc<.4||usedS.has(x.s.i)||usedT.has(x.ti))return;usedS.add(x.s.i);usedT.add(x.ti);const t=T[x.ti];R[x.s.i]={a:t.a,b:t.b,label:t.label,title:t.title||''};});
+  pairs.forEach(x=>{if(x.sc<.4||usedS.has(x.s.i)||usedT.has(x.ti))return;usedS.add(x.s.i);usedT.add(x.ti);const t=T[x.ti];R[x.s.i]={a:t.a,b:t.b,label:t.label,title:t.title||'',part:t.part||1};});
   P.temaR=Object.keys(R).length?R:null;
 }
 function secOf(P,q){const i=q.secO!=null?q.secO:q.sec;return i==null?null:(P.secs||[]).find(s=>s.i===i)||null;}

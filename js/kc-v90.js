@@ -179,12 +179,18 @@ async function caBuild(){
 function caBuildA(){
   const V=window._caView&&window._caView(),scr=$('ca-scroll-annale');if(!V||!V.P||!scr)return;
   const head=scr.querySelector('.ca-dh');if(!head)return;
-  const secs=(V.P.secs||[]).filter(s=>s.page);
-  const T=secs.map(s=>{const m=String(s.title).match(/^\s*(\S+)\s+(\d{1,2}|[IVXL]{1,5})\b\s*[:.\-–—)]?\s*(.*)$/);
-    const isNum=m&&s.n!=null;return {p:s.page,label:isNum?cap(m[1])+' '+m[2]:String(s.title).split(/\s+/).filter(w=>w.length>2).slice(-1)[0]||s.title,title:isNum?m[3]:s.title};});
+  const secs=(V.P.secs||[]).filter(s=>s.page).sort((a,b)=>a.page-b.page||(a.y||0)-(b.y||0));
+  /* v93 : mêmes noms que le cours (« Tema 2 ») — le thème du cours relié (P.temaR), sinon « Tema 2 » écrit dans le titre, sinon le numéro du thème */
+  const RXT=/\b(tema|th[eè]me|theme|chapitre|chapter|cap[ií]tulo|unidad|unit|bloque|module|m[oó]dulo|partie|parte|lecci[oó]n|lesson|topic)\s+(\d{1,2}|[IVXL]{1,5})\b/i;
+  const kw=(CA.T.find(t=>!t.flat&&/^\S+ \S+$/.test(t.label))||{label:'Tema 1'}).label.split(' ')[0];
+  const T=secs.map(s=>{const R=V.P.temaR&&V.P.temaR[s.i],ttl=String(s.title||'').trim(),m=ttl.match(RXT);
+    let label=R&&R.label&&/^\S+\s+(\d{1,2}|[IVXL]{1,5})$/.test(R.label)?R.label:m?cap(m[1].toLowerCase())+' '+m[2].toUpperCase():s.n!=null?kw+' '+s.n:null;
+    let flat=false;if(!label){label=ttl.split(/\s+/).filter(w=>w.length>2).slice(-1)[0]||ttl;flat=true;}
+    const rest=ttl.replace(/^\s*\S+\s+(\d{1,2}|[IVXL]{1,5})\b\s*[:.\-–—)]?\s*/i,m?'':'$&').trim()||ttl;
+    return {p:s.page,label,title:(flat?'':rest)+(R?` · cours p. ${R.a}–${R.b}`:''),part:R&&R.part>1?R.part:1,flat};});
   let bar=head.querySelector('.k90-toc');
   if(T.length<2){if(bar)bar.remove();head.classList.remove('k90-has');CA.TA=[];return;}
-  T.forEach(t=>{if(t.label.length>16)t.label=t.label.slice(0,15)+'…';t.label=cap(t.label);});
+  T.forEach(t=>{if(t.label.length>16)t.label=t.label.slice(0,15)+'…';t.label=t.label.charAt(0).toUpperCase()+t.label.slice(1);});
   CA.TA=T;
   if(!bar){bar=D.createElement('div');bar.className='k90-toc k90-toc-ca';head.appendChild(bar);
     bar.addEventListener('click',e=>{const b=e.target.closest('[data-k90]');if(!b)return;e.stopPropagation();

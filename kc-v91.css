@@ -338,3 +338,170 @@ body.ca-open #kc-amb-fab{display:none!important}
 /* zoom : la page plus large que la colonne n'est plus coupée à gauche (avant : align-items:center → partie gauche hors d'atteinte) */
 #ca-viewer .ca-pages{align-items:stretch}
 #ca-viewer .ca-pages>.ca-page{margin-left:auto;margin-right:auto}
+
+/* §12 — v93 (2 déc. 2026) : barre du haut, séparateur, cadres des questions, « Pas ici », modifier le PDF « comme un vrai éditeur » */
+/* barre du haut : Spotify n'est plus posé au milieu par-dessus les boutons (il gardait position:absolute de l'accueil) */
+#ca-viewer .ca-top{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#ca-viewer .ca-top::-webkit-scrollbar{display:none}
+#ca-viewer #sp-topbar.k91-in{position:static;left:auto;transform:none;flex:0 0 auto;min-width:0;margin:0 4px;justify-content:flex-start;pointer-events:auto}
+#ca-viewer #sp-topbar.k91-in .sp-topbar-player{height:38px;padding:0 4px;gap:6px;border-radius:999px;border:1px solid var(--kc-border,rgba(255,255,255,.12));background:var(--kc-surface,transparent);max-width:300px}
+#ca-viewer #sp-topbar.k91-in .sp-cover-wrap,#ca-viewer #sp-topbar.k91-in #sp-cover,#ca-viewer #sp-topbar.k91-in .sp-cover-placeholder{width:28px!important;height:28px!important;border-radius:50%!important}
+#ca-viewer #sp-topbar.k91-in .sp-info{max-width:120px;min-width:0}
+#ca-viewer #sp-topbar.k91-in .sp-btn--play .ms{font-size:26px}
+#ca-viewer #sp-topbar.k91-in .sp-topbar-connect{height:36px;border-radius:999px;white-space:nowrap}
+@media (max-width:1400px){#ca-viewer #sp-topbar.k91-in .sp-info{display:none}}
+#ca-viewer #k93-tune{order:88}
+#ca-viewer #k93-tune .ms{font-size:21px}
+.k91-topm .k91-ph{flex-wrap:wrap}
+/* cours / annale : séparateur bien visible (largeur), et « l'un au-dessus de l'autre » (hauteur) */
+#ca-viewer .ca-laysep{width:1px;height:20px;margin:0 3px;background:var(--border-subtle,rgba(255,255,255,.14));display:none}
+#ca-viewer .ca-dirb{display:none}
+#ca-viewer[data-lay="split"] .ca-laysep,#ca-viewer[data-lay="split2"] .ca-laysep{display:block}
+#ca-viewer[data-lay="split"] .ca-dirb,#ca-viewer[data-lay="split2"] .ca-dirb{display:flex}
+/* le séparateur était toujours caché depuis la v91 (« #ca-viewer .ca-split{display:none} » plus fort que la règle des dispositions) */
+#ca-viewer[data-lay="split"] .ca-split,#ca-viewer[data-lay="split2"] .ca-split{display:block}
+#ca-viewer .ca-split{flex:0 0 12px}
+#ca-viewer .ca-split i{width:6px;height:56px;background:color-mix(in srgb,var(--kc-ink,#fff) 34%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--kc-surface,#1a1416) 60%,transparent)}
+#ca-viewer .ca-split:hover i,#ca-viewer .ca-split.drag i{height:84px;background:var(--kc-primary,#d23)}
+#ca-viewer .ca-split::after{content:attr(data-pct);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) translateY(-70px);white-space:nowrap;padding:5px 10px;border-radius:99px;background:rgba(20,18,24,.92);color:#fff;font:700 11.5px var(--kc-font,'Manrope',sans-serif);opacity:0;pointer-events:none;transition:opacity .15s;z-index:5}
+#ca-viewer .ca-split.drag::after{opacity:1}
+body.ca-resizing-v,body.ca-resizing-v *{cursor:row-resize!important}
+#ca-viewer[data-dir="col"][data-lay="split"] .ca-docs,#ca-viewer[data-dir="col"][data-lay="split2"] .ca-docs{flex-direction:column}
+#ca-viewer[data-dir="col"] .ca-scroll{min-height:0;min-width:0}
+#ca-viewer[data-dir="col"] .ca-split{cursor:row-resize;flex:0 0 12px}
+#ca-viewer[data-dir="col"] .ca-split i{width:56px;height:6px}
+#ca-viewer[data-dir="col"] .ca-split:hover i,#ca-viewer[data-dir="col"] .ca-split.drag i{width:84px;height:6px}
+#ca-viewer[data-dir="col"] .ca-split::before{inset:4px 0}
+#ca-viewer[data-dir="col"] .ca-split::after{transform:translate(-50%,-50%) translateX(150px)}
+#ca-viewer[data-dir="col"][data-lay="split"] .ca-scroll+.ca-split+.ca-scroll,#ca-viewer[data-dir="col"][data-lay="split2"] .ca-scroll+.ca-split+.ca-scroll{border-left:0;border-top:1px solid var(--border-subtle)}
+/* cadres des questions de l'annale : ajustés sur la question (ou sur sa case), propres */
+#ca-viewer .ca-qz.k93-fit{border-left:0;border-radius:10px;background:transparent;box-shadow:none}
+#ca-viewer .ca-qz.k93-fit.k93-snap{border-radius:6px}
+#ca-viewer .ca-qz.k93-fit::before{content:"";position:absolute;left:-9px;top:4px;bottom:4px;width:3px;border-radius:3px;background:transparent;transition:background .15s}
+#ca-viewer .ca-qz.k93-fit.linked::before{background:#f0a23a}
+#ca-viewer .ca-qz.k93-fit.unsure::before{background:repeating-linear-gradient(180deg,#e7c24a 0 6px,transparent 6px 10px)}
+#ca-viewer .ca-qz.k93-fit:hover{background:rgba(30,90,160,.045);box-shadow:0 0 0 1px rgba(30,90,160,.18)}
+#ca-viewer .ca-qz.k93-fit.sel{background:rgba(255,150,30,.08);box-shadow:0 0 0 1.5px rgba(240,140,30,.55)}
+#ca-viewer .ca-qz.k93-fit.sel.cur{background:rgba(255,150,30,.13);box-shadow:0 0 0 2.5px rgba(232,120,10,.9)}
+#ca-viewer .ca-qz.k93-fit .ca-qtag{right:12px}
+#ca-viewer .ca-qz.flash{animation:k93qflash 1.5s ease}
+@keyframes k93qflash{0%,100%{}18%,52%{box-shadow:0 0 0 3px rgba(255,110,0,.95),0 0 18px rgba(255,120,0,.45);background:rgba(255,150,30,.18)}35%,70%{box-shadow:0 0 0 1.5px rgba(255,110,0,.5)}}
+/* « Pas ici » : seulement quand la souris est sur la ligne surlignée (ou sur le bouton) */
+#ca-viewer .ca-mkx{opacity:0;pointer-events:none;transition:opacity .16s,background .15s,transform .15s}
+#ca-viewer .ca-mkx.k93-on,#ca-viewer.k93-touch .ca-mkx{opacity:1;pointer-events:auto}
+/* sélection bleue : une bande par ligne, même hauteur */
+.k91-sel i{background:rgba(40,120,255,.24);box-shadow:none;border-radius:3px}
+/* mes surlignages : calque « multiplier » (texte net dessous), une opacité par surlignage, bords doux */
+.k93-mk{position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none}
+.k93-hlg{position:absolute;inset:0}
+.k93-hlg>i{position:absolute;border-radius:3px}
+.k93-mk .k91-ul{position:absolute;box-sizing:border-box;border-bottom:2px solid var(--c,#e03131)}
+.k93-mk .k91-st{position:absolute}
+.k93-selbox{position:absolute;border:1.5px dashed #2f7bff;border-radius:5px;pointer-events:none;box-shadow:0 0 0 3px rgba(47,123,255,.12);animation:k93sel .18s ease-out}
+@keyframes k93sel{from{opacity:0;transform:scale(1.03)}}
+.ca-page .k91-ed .k93-hlg>i.k91-trx{opacity:0}
+/* tout ce qu'on ajoute se sélectionne d'un clic (même hors du mode « Modifier ») */
+.k91-tx{pointer-events:auto;cursor:pointer}
+.k91-tx:hover{outline:1px dashed rgba(47,123,255,.6);outline-offset:2px}
+.k91-tx .k93-ph{opacity:.4;font-style:italic}
+.k91-o.sel,.k91-tx.sel{outline:1.5px dashed #2f7bff;outline-offset:3px}
+.k91-tx.editing{outline:2px solid #2f7bff;outline-offset:2px;background:rgba(255,255,255,.95);cursor:text}
+.k91-img.sel{outline-offset:3px}
+.k93-hw{width:9px!important;height:22px!important;border-radius:5px!important;top:50%!important;margin-top:-11px;cursor:ew-resize!important}
+.k93-hw[data-h="e"]{right:-8px}.k93-hw[data-h="w"]{left:-8px}
+.k91-h[data-h="ne"]{right:-7px;top:-7px;cursor:nesw-resize}.k91-h[data-h="sw"]{left:-7px;bottom:-7px;cursor:nesw-resize}
+.k91-ed .k91-pen{pointer-events:stroke;cursor:pointer}
+.k93-peng.sel .k93-penv{filter:drop-shadow(0 0 2px rgba(47,123,255,.9))}
+/* notes : couleur au choix, bulle au survol, sélection, écrire dedans */
+.k91-note>.ms{color:var(--nc,#f5b100);font-size:24px;transition:transform .15s}
+.k91-note:hover>.ms{transform:scale(1.12)}
+.k91-note-t{background:color-mix(in srgb,var(--nc,#ffd43b) 26%,#fff);border:1px solid color-mix(in srgb,var(--nc,#ffd43b) 60%,#fff);min-width:60px}
+.k91-note.sel .k91-note-t,.k91-note.editing .k91-note-t{display:block}
+.k91-note.sel>.ms{outline:1.5px dashed #2f7bff;outline-offset:2px;border-radius:5px}
+.k91-note.editing .k91-note-t{min-width:180px;min-height:40px;outline:2px solid #2f7bff;cursor:text;user-select:text;-webkit-user-select:text}
+.k91-note-t[contenteditable="true"]:empty::before{content:attr(data-ph);opacity:.45}
+/* petite barre de ce qui est sélectionné */
+.k93-obar{gap:3px;padding:5px 6px}
+.k93-obar.k93-fresh{animation:k92pop .24s cubic-bezier(.2,1.25,.35,1) both}
+.k93-obt{display:inline-flex;align-items:center;gap:5px;padding:0 8px 0 4px;font:700 12px var(--kc-font,'Manrope',sans-serif);opacity:.8;white-space:nowrap}
+.k93-obt .ms{font-size:17px}
+.k93-obar .k93-del{color:#ff8a8a}
+.k93-obar .k93-del:hover{background:rgba(255,90,90,.18);color:#fff}
+.k93-int{display:inline-flex;align-items:center;gap:6px;padding:0 6px;font:700 11.5px var(--kc-font,'Manrope',sans-serif);white-space:nowrap}
+.k93-int .ms{font-size:17px;opacity:.8}
+.k93-int b{min-width:34px;font-weight:700;opacity:.8}
+.k93-int input{width:92px;accent-color:#2f7bff}
+.k93-ffb{gap:3px!important;padding:0 6px 0 10px!important;border:1px solid rgba(255,255,255,.14)!important;max-width:150px}
+.k93-ffb span:first-child{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k93-pw{width:30px}.k93-pw i{display:block;width:16px;background:#fff;border-radius:3px}
+.k93-pw.on{background:rgba(255,255,255,.16)!important}
+.k93-fpop{width:220px;padding:6px}
+.k93-fpop button{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;border:0;background:transparent;color:inherit;padding:9px 10px;border-radius:9px;font-size:15px;cursor:pointer;text-align:left}
+.k93-fpop button small{font-size:12px;opacity:.5}
+.k93-fpop button:hover{background:color-mix(in srgb,var(--kc-ink,#fff) 8%,transparent)}
+.k93-fpop button.on{background:color-mix(in srgb,#2f7bff 25%,transparent)}
+/* pastilles de couleur : peu de couleurs, « à moi » avec × pour les retirer */
+.k93-sw{display:inline-flex;align-items:center;gap:5px;margin:0 3px}
+.k93-c{position:relative;width:20px;height:20px;border-radius:50%;background:var(--c);cursor:pointer;flex:0 0 auto;box-shadow:0 0 0 1.5px rgba(255,255,255,.22) inset;transition:transform .14s,box-shadow .14s}
+.k93-c:hover{transform:scale(1.15)}
+.k93-c.on{box-shadow:0 0 0 2px rgba(24,22,28,.97),0 0 0 4px #fff}
+.k93-swsep{width:1px;height:16px;background:rgba(255,255,255,.18);margin:0 2px}
+.k93-cc b{position:absolute;top:-7px;right:-7px;width:15px;height:15px;border-radius:50%;background:#2b2830;color:#fff;font:800 11px/15px var(--kc-font,'Manrope',sans-serif);text-align:center;box-shadow:0 0 0 1.5px rgba(255,255,255,.35);opacity:0;transform:scale(.6);transition:opacity .12s,transform .12s}
+.k93-cc:hover b{opacity:1;transform:scale(1)}
+.k93-cc b:hover{background:#e03131}
+.k93-cadd{display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);box-shadow:0 0 0 1.5px rgba(255,255,255,.18) inset;color:#fff}
+.k93-cadd .ms{font-size:15px}
+.k91-edtb .k91-pal{margin:0}
+.k93-ipop{width:250px;padding:12px 14px}
+.k93-iph{font:800 12px var(--kc-font,'Manrope',sans-serif);opacity:.7;margin-bottom:8px}
+.k93-iprev{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:10px;color:#1f2328;font:600 13px Arial,sans-serif;isolation:isolate}
+.k93-iprev span{padding:2px 2px;border-radius:3px;mix-blend-mode:multiply}
+.k93-ipop input{width:100%;accent-color:#2f7bff}
+.k93-ipb{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}
+.k93-ipb button{border:0;border-radius:8px;padding:6px 0;background:color-mix(in srgb,var(--kc-ink,#fff) 8%,transparent);color:inherit;font:700 11.5px var(--kc-font,'Manrope',sans-serif);cursor:pointer}
+.k93-ipb button.on{background:#2f7bff;color:#fff}
+/* message « Annuler » des modifications */
+.k93-toast{position:absolute;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:41;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:14px;background:rgba(24,22,28,.96);color:#fff;font:600 13px var(--kc-font,'Manrope',sans-serif);box-shadow:0 12px 34px rgba(0,0,0,.4);transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1)}
+.k93-toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.k93-toast>.ms{font-size:18px;color:#7ddc9a}
+.k93-toast button{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:9px;padding:6px 10px;background:#2f7bff;color:#fff;font:700 12.5px var(--kc-font,'Manrope',sans-serif);cursor:pointer}
+.k93-toast button .ms{font-size:16px}
+.k93-toast .k93-tx{background:transparent;padding:4px;opacity:.7}
+#ca-viewer.k91-ed-on .k93-toast{bottom:84px}
+/* barre de sélection : effet déjà posé = bouton allumé (re-cliquer l'enlève), remettre l'original */
+.k91-selbar button.k93-on{background:rgba(47,123,255,.32)}
+.k91-selbar button.k93-on:hover{background:rgba(255,90,90,.3)}
+.k91-selbar .k93-orig{background:rgba(255,255,255,.14);padding:0 11px}
+.k91-selbar .k93-orig:hover{background:rgba(255,255,255,.24)}
+.k91-selbar button.k93-spk{background:#e03131;animation:k93spk 1.4s ease-in-out infinite}
+@keyframes k93spk{50%{box-shadow:0 0 0 5px rgba(224,49,49,.25)}}
+.k91-trpop .k91-x.k93-spk{background:#e03131;color:#fff;opacity:1}
+#k93-spkpill{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10070;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:99px;padding:9px 16px 9px 12px;background:#e03131;color:#fff;font:700 13px var(--kc-font,'Manrope',sans-serif);box-shadow:0 10px 28px rgba(0,0,0,.35);cursor:pointer;animation:k92pop .25s ease-out both}
+#k93-spkpill .ms{font-size:19px}
+/* document traduit en entier : un paragraphe remis à l'original */
+.k91-tb-b.k93-off{display:none}
+/* astuces de traduction : une vraie petite carte (avant : texte éclaté en colonnes) */
+.k93-tips{margin-top:14px;border-radius:14px;background:color-mix(in srgb,var(--kc-ink,#fff) 5%,transparent);border:1px solid var(--kc-border,rgba(255,255,255,.1));padding:10px 10px 6px}
+.k93-tips-h{display:flex;align-items:center;gap:7px;font:800 12.5px var(--kc-font,'Manrope',sans-serif);margin:0 2px 8px}
+.k93-tips-h .ms{font-size:18px;color:#ffc857}
+.k93-tip{display:flex;align-items:center;gap:11px;padding:7px 4px;border-top:1px solid color-mix(in srgb,var(--kc-ink,#fff) 7%,transparent)}
+.k93-tic{flex:0 0 32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,#5b9cff 18%,transparent);color:#8ab8ff}
+.k93-tic .ms{font-size:18px}
+.k93-tip>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.k93-tip b{font:700 13px var(--kc-font,'Manrope',sans-serif)}
+.k93-tip small{font-size:11.5px;opacity:.62;line-height:1.35}
+.k93-tipsw{cursor:pointer}
+.k93-tipsw input{display:none}
+.k93-sw2{flex:0 0 34px;height:20px;border-radius:99px;background:var(--kc-border,rgba(255,255,255,.2));position:relative;transition:background .15s}
+.k93-sw2::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.k93-tipsw input:checked+.k93-sw2{background:var(--kc-primary,#d23)}
+.k93-tipsw input:checked+.k93-sw2::after{transform:translateX(14px)}
+/* bandeau des thèmes : défilement piloté par le script (jamais « smooth » natif qui saccade pendant le glisser) */
+.k90-toc{scroll-behavior:auto!important;overscroll-behavior-x:contain}
+.k90-toc.k91-drag{user-select:none;-webkit-user-select:none}
+/* le calque des modifications ne crée plus de « contexte d'empilement » (z-index) : sinon le mode « multiplier » des surlignages
+   ne voyait pas la page dessous et le texte devenait pâle sous un surlignage foncé */
+.ca-page>.k91-ed{z-index:auto}
+.k91-note.k93-left .k91-note-t{left:auto;right:22px}
+.k93-fpop{width:260px}
+.k93-fpop button{white-space:nowrap}
