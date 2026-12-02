@@ -206,23 +206,31 @@ const RX_QN=/^\s*(\d{1,3})\s*[.)](?!\d)\s*(.+)$/;
 const RX_QZ=/^\s*Q(\d{2,3})\s+(\S.*)$/;   // « Q001 Señale… » (annale propre faite par une IA)
 const RX_CPAGE=/^\s*cours\s*:\s*(p\.?\s*\d.*)$/i;
 const RX_A=/^\s*([*✓✔✅→►]+\s*)?[(\[]?([a-hA-H])\s*(?:[)\]]\s*|[.:\-–]\s+)(.*)$/;
+const RX_AB=/^\s*([*✓✔✅→►]+\s*)?([A-H])\s+(\S.*)$/;   // v95 : « A Electromagnetismo » (lettre dans une pastille, sans « ) » ni « . »)
+const RX_OK=/(?:^\s*[✓✔✅]|[✓✔✅]\s*(?:bonne\s+r[ée]ponse|r[ée]ponse\s+correcte|respuesta\s+correcta|correct[ae]?)?\s*$)/i;
+const RX_QNOTE=/\s*(?:R[ée]ponse\s+d[ée]duite\s+du\s+cours|Hors\s+cours\b.*|Voir\s+aussi\b.*)\s*/gi;
 const RX_CORR=/^\s*(?:respuesta\s+correcta|respuesta|soluci[oó]n|bonne\s+r[ée]ponse|r[ée]ponse\s+correcte|r[ée]ponse|correcta|correct[e]?|answer)\s*[:=\-]\s*\(?([a-hA-H])\)?(?![a-zA-Z])/i;
 const RX_EXAM=/^\s*(?:examen|exam|convocatoria|parcial|session|sesi[oó]n|partiel)\b.{3,100}$/i;
 const RX_PAGE=/^\s*(?:p[aá]g(?:ina)?\.?|page)?\s*\d{1,3}\s*(?:(?:\/|de|of|sur)\s*\d{1,3})?\s*$/i;
 function parseAnnale(lines){
   const pages=new Set(lines.map(l=>l.page)).size,norm=t=>clean(t).replace(/\d+/g,'#').toLowerCase(),seen=new Map();
   lines.forEach(l=>{const k=norm(l.text);if(k.length>2){if(!seen.has(k))seen.set(k,new Set());seen.get(k).add(l.page);}});
-  const noise=l=>{const t=clean(l.text);if(!t||RX_PAGE.test(t))return true;const s=seen.get(norm(t));return pages>=3&&!!s&&s.size>=Math.max(3,Math.ceil(pages*.5))&&t.length<120&&!RX_QH.test(t);};
+  const noise=l=>{const t=clean(l.text);if(!t||RX_PAGE.test(t))return true;const s=seen.get(norm(t));return pages>=3&&!!s&&s.size>=Math.max(3,Math.ceil(pages*.5))&&t.length<120&&!RX_QH.test(t)&&!RX_QZ.test(t)&&!RX_A.test(t)&&!RX_AB.test(t)&&!RX_CPAGE.test(t)&&!RX_CORR.test(t);};
   const qs=[];let q=null,a=null,mode='',last=0,exam='',examN=0,prev=null,tail=null;
   /* v91 : thèmes de l'annale (« Tema 3 — … », gros titres) → q.sec ; réponses libres (« Réponse : … » sans options) ; q.yLast = dernière ligne de la question */
   const hs=lines.map(l=>l.h||0).filter(Boolean).sort((x,y)=>x-y),hMed=hs.length?hs[hs.length>>1]:10;
   let sec=null,secN=0;
-  const finish=()=>{if(q&&(q.answers.length>=2||(q.free&&q.answers.length===1)))qs.push(q);q=null;a=null;mode='';};
+  const finish=()=>{if(q&&q.answers.length===1&&!q.free&&(q.answers[0].mark||RX_OK.test(q.answers[0].text)))q.free=true;   /* v95 : une seule réponse donnée, cochée ✔ */
+    if(q&&(q.answers.length>=2||(q.free&&q.answers.length===1)))qs.push(q);q=null;a=null;mode='';};
   const undoLast=()=>{if(q&&q._py!=null){q.yLast=q._py;q.pageLast=q._pp;}};
   const startQ=(n,l,text)=>{undoLast();finish();last=n;q={num:n,exam,examN,text:clean(text),answers:[],correct:-1,marked:-1,page:l.page,y:l.ph?l.y/l.ph:0,yEnd:0,pageEnd:l.page,yLast:l.ph?l.y/l.ph:0,pageLast:l.page};if(sec)q.sec=sec.i;mode='q';tail=l;};
   const RX_SEC=/^\s*(tema|th[eè]me|chapitre|cap[ií]tulo|unidad|bloque|m[oó]dulo|module|partie|parte|lecci[oó]n|chapter|topic|unit)\s*(\d{1,2}|[IVXL]{1,5})\b\s*[:.\-–—)]?\s*(.*)$/i;
   const RX_QRANGE=/\bQ\d{2,3}\s*[–-]\s*Q\d{2,3}\b/;
   const secs=[];
+  /* v95 : réponses « A texte » sans séparateur → seulement quand les lettres se suivent (A, B, C… à moins de 6 lignes) : une phrase « A la hora… » n'est pas prise pour une réponse */
+  const bareOK=new Set();{const bl=[];lines.forEach((l,i)=>{const m=clean(l.text).match(RX_AB);if(m&&!RX_A.test(clean(l.text)))bl.push([i,m[2].charCodeAt(0)-65]);});
+    for(let k=0;k<bl.length;k++){const [i,c]=bl[k],nx=bl[k+1],pv=bl[k-1];const ok1=c===0&&(RX_OK.test(clean(lines[i].text))||(lines[i+1]&&RX_OK.test(clean(lines[i+1].text))&&!RX_AB.test(clean(lines[i+1].text))));   /* une seule réponse « A … ✔ » */
+      if(ok1||(nx&&nx[1]===c+1&&nx[0]-i<=6)||(pv&&pv[1]===c-1&&i-pv[0]<=6))bareOK.add(lines[i]);}}
   for(const l of lines){
     if(noise(l))continue;
     const t=clean(l.text);
@@ -241,14 +249,14 @@ function parseAnnale(lines){
     if(mh){
       const sep=mh[2]||'',rest=mh[3]||'';
       const isText=rest&&(!/[·•|—–]/.test(sep)||rest.length>=45||/\?/.test(rest));
-      startQ(+mh[1],l,isText?rest:'');prev=l;continue;
+      startQ(+mh[1],l,isText?rest:'');if(/^\s*Q\d{2,3}\s*$/i.test(t))q.label=t.trim().toUpperCase();prev=l;continue;
     }
     const mz=!mh&&t.match(RX_QZ);
-    if(mz){startQ(+mz[1],l,mz[2]);q.label='Q'+mz[1];prev=l;continue;}
+    if(mz){startQ(+mz[1],l,mz[2].replace(RX_QNOTE,' ').trim());q.label='Q'+mz[1];if(/R[ée]ponse\s+d[ée]duite/i.test(mz[2]))q.deduced=true;prev=l;continue;}
     const mn=t.match(RX_QN);
     if(mn&&(!q||(q.answers.length>=2&&(+mn[1]>last&&+mn[1]<=last+3||+mn[1]===1)))){startQ(+mn[1],l,mn[2]);prev=l;continue;}
     if(!q){prev=l;continue;}
-    const ma=t.match(RX_A);
+    const ma=t.match(RX_A)||(bareOK.has(l)&&t.match(RX_AB));
     if(ma&&mode!=='c'){
       const li=ma[2].toLowerCase().charCodeAt(0)-97;
       if(li===q.answers.length){
@@ -272,11 +280,11 @@ function parseAnnale(lines){
   }
   finish();
   const ratio=x=>{let on=0,tot=0;for(let k=0;k<x.text.length&&k<x.fl.length;k++){if(/\s/.test(x.text[k]))continue;tot++;if(x.fl[k])on++;}return tot?on/tot:0;};
-  const RXM=/^\s*[*✓✔✅]+\s*|\s*[*✓✔✅]+\s*$/g;
+  const RXM=/^\s*[*✓✔✅]+\s*|\s*[*✓✔✅]+\s*(?:bonne\s+r[ée]ponse|r[ée]ponse\s+correcte|respuesta\s+correcta|correct[ae]?)?\s*$/gi;
   qs.forEach((q,i)=>{
     q.id='Q'+(i+1);
     const hl=q.answers.map((a,k)=>[ratio(a),k]).filter(x=>x[0]>=.5);
-    const mk=q.answers.findIndex(a=>a.mark||/^\s*[✓✔✅]|[✓✔✅]\s*$/.test(a.text));
+    const mk=q.answers.findIndex(a=>a.mark||RX_OK.test(a.text));
     if(mk>=0)q.correct=mk;
     else if(q.marked>=0&&q.marked<q.answers.length)q.correct=q.marked;
     else if(hl.length===1)q.correct=hl[0][1];
