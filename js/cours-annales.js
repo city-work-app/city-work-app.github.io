@@ -642,7 +642,7 @@ async function gemMatch(segs,qs,key,prog){
 const UNSURE=.5;
 function linkOf(P,qid){const l=P.links[qid];return l&&l.segs&&l.segs.length?l:null;}
 function isUnsure(l){if(l&&l.offTema&&!l.ok)return true;return !!l&&!l.ok&&l.src!=='main'&&(l.conf||0)<(l.src==='local'?.65:l.src==='ia'?.56:UNSURE);}
-function counts(P){const m=new Map();P.qs.forEach(q=>{const l=linkOf(P,q.id);if(l)l.segs.forEach(s=>{const o=m.get(s)||{n:0,sure:0,g:new Set()};const g=q.dup||q.id;if(!o.g.has(g)){o.g.add(g);o.n++;}if(!isUnsure(l))o.sure++;m.set(s,o);});});return m;}   // une question recopiée en double dans le recueil compte 1 fois (19 nov. 2026)
+function counts(P){const m=new Map();P.qs.forEach(q=>{const l=linkOf(P,q.id);if(l)l.segs.forEach(s=>{const o=m.get(s)||{n:0,sure:0,g:new Set()};const g=q.dup||q.id;if(!o.g.has(g)){o.g.add(g);o.n++;}if(!isUnsure(l)&&!l.weak)o.sure++;m.set(s,o);});});return m;}   // une question recopiée en double dans le recueil compte 1 fois (19 nov. 2026)
 const nDistinct=qs=>new Set(qs.map(q=>q.dup||q.id)).size;
 function qsOfSeg(P,sid){return P.qs.filter(q=>{const l=linkOf(P,q.id);return l&&l.segs.includes(sid);});}
 function stats(P){const pend=new Set(P.pending||[]);let inC=0,uns=0,none=0;P.qs.forEach(q=>{const l=linkOf(P,q.id);if(!l){if(!pend.has(q.id))none++;}else{inC++;if(isUnsure(l))uns++;}});return{inC,uns,none,pend:pend.size};}
@@ -1027,7 +1027,7 @@ function pdfApply(P,arr,dry){
       if(f){f.segs.forEach(s=>{if(!ids.includes(s))ids.push(s);});cs.push(c*(f.q>=.85?1:f.q>=.7?.85:.65));}
       else if(!cit&&pg&&pg<=maxP){                                // diapo-image : cadre sur la diapo, à vérifier
         const sid='U'+Date.now().toString(36)+i+ids.length;
-        res.newSegs.push({id:sid,p:pg,r:[[.04,.12,.96,.94]],t:'Image / schéma'+(p.zone?' : '+clean(p.zone):'')+' (indiqué par l’IA), page '+pg,user:true});
+        res.newSegs.push({id:sid,p:pg,r:clone(PTAB),wide:true,t:'Image / schéma'+(p.zone?' : '+clean(p.zone):'')+' (indiqué par l’IA), page '+pg,user:true});
         ids.push(sid);cs.push(Math.min(c,.45));
       }else res.lost++;
     });
@@ -1127,7 +1127,7 @@ async function openViewer(id){
   zoomChip();
   renderAll();
   annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;
-    let nx=0;if(ch||P.exV!==1){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
+    let nx=0;if(ch||P.exV!==2){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
     temaSetup(P);
     /* « par défaut » = les liens d'origine + les corrections automatiques des thèmes */
     if(P.temaV!==1){const D={qs:P.qs,segs:P.segs,temaR:P.temaR,secs:P.secs,links:clone(P.links0||P.links),temaTried:{}};temaFix(D);P.linksD=D.links;P.temaV=1;ch=true;}
@@ -1708,7 +1708,37 @@ function exactCheck(P){
   });
   return doubt;
 }
+/* v97 : dans la page écrite par l'annale, seulement LA ou les lignes qui répondent (jamais la page entière).
+   Mesuré sur PPG II (surlignages faits par l'IA = vérité) : ligne exacte ≈ 64 %, à côté ≈ 72 %, sinon la couleur est plus claire (« à vérifier »). */
+const PMETA=/^(todas|ninguna|ambas|las dos|toutes|aucune)|todas (las|son)|ninguna|anteriores|son correctas|\b[a-d] [yet]{1,2} [a-d]\b/i,PSTOP=new Set('siguientes siguiente afirmacion correcta correcto incorrecta incorrecto falsa falso verdadera cierta respuesta respuestas respecto señala indica cierto tambien tanto todo todas ninguna anteriores'.split(' ').map(w=>w.slice(0,5)));
+const ptk=t=>[...new Set((toks(t).map(w=>w.slice(0,5)).concat(String(t||'').match(/\b\d+(?:[.,]\d+)?\b/g)||[])).filter(w=>!PSTOP.has(w)))];
+function pinIndex(P){const n=P.pages.length,B={},df=new Map();P.segs.forEach(s=>{if(s.user||s.hl)return;const b=B[s.p]=B[s.p]||new Set();ptk(s.t).forEach(w=>b.add(w));});Object.values(B).forEach(b=>b.forEach(w=>df.set(w,(df.get(w)||0)+1)));return w=>Math.log(1+n/(1+(df.get(w)||0)));}
+function pinIn(q,pool,idf){
+  const ca=q.correct>=0&&q.answers[q.correct]||q.free&&q.answers[0]||'',meta=!ca||PMETA.test(ca),A=new Set(ptk(meta?q.answers.filter(a=>!PMETA.test(a)).join(' '):ca)),Q=new Set(ptk(q.text)),O=new Set(ptk(q.answers.join(' '))),U=new Set([...A,...Q,...O]);
+  let tot=0;U.forEach(w=>{if(A.has(w)||Q.has(w))tot+=idf(w);});
+  const sc=pool.map(s=>{const W=new Set(ptk(s.t)),C=new Set(ptk((s.sec||'')+' '+(s.ctx||'')));let v=0,c=0;
+    U.forEach(w=>{const g=Math.max(A.has(w)?(meta?1:2):0,Q.has(w)?1:0,O.has(w)?.4:0);if(W.has(w)){v+=idf(w)*g;if(g>=1)c+=idf(w);}else if(C.has(w))v+=idf(w)*g*.15;});
+    if(s.hd||s.title)v*=.3;if(/et al|\b(19|20)\d\d\s?[;:]|\bcap\. ?\d/.test(s.t))v*=.3;return {v,c,s};}).sort((a,b)=>b.v-a.v);
+  const b=sc[0];if(!b||b.v<=0||!b.c)return null;
+  return {ids:sc.filter(x=>x.c&&x.v>=b.v*.72).slice(0,2).map(x=>x.s.id),sure:b.c/Math.max(1,tot)>=.12};
+}
+/* rien à lire sur la page (schéma, photo) : une petite languette sur le bord, pas toute la page */
+const PTAB=[[0,.04,.012,.2]];
+/* cadre venu du PDF (note « Q012 » posée sur toute la diapo) : remplacé par les lignes qui répondent */
+const isWide=s=>s.pg||s.wide||/^Image \/ schéma.*indiqué par l’IA/.test(s.t||'')||s.r.some(R=>(R[2]-R[0])*(R[3]-R[1])>(/^H/.test(s.id)?.4:.75));
+function fixWide(P,L){
+  const wide=new Map();P.segs.forEach(s=>{if(isWide(s)){s.wide=true;s.r=clone(PTAB);wide.set(s.id,s);}});if(!wide.size)return 0;
+  const idf=pinIndex(P),byP={};P.segs.forEach(s=>{if(!s.user&&!s.hl&&s.t)(byP[s.p]=byP[s.p]||[]).push(s);});const at=new Map(P.segs.map(s=>[s.id,s.p]));let n=0;
+  P.qs.forEach(q=>{const l=L[q.id];if(!l||!l.segs||!l.segs.some(x=>wide.has(x)))return;const out=[];
+    l.segs.forEach(x=>{const w=wide.get(x);if(!w){if(!out.includes(x))out.push(x);return;}
+      if(l.segs.some(y=>!wide.has(y)&&at.get(y)===w.p))return;   /* déjà un passage précis sur cette page */
+      const pin=(byP[w.p]||[]).length?pinIn(q,byP[w.p],idf):null;if(!pin){out.push(x);return;}
+      if(!pin.sure&&!l.ok)l.weak=true;pin.ids.forEach(y=>{if(!out.includes(y))out.push(y);});});
+    if(out.join()!==l.segs.join()){l.segs=out;n++;}});
+  return n;
+}
 function exactLinks(P,L,doubt,all){
+  const idf=pinIndex(P);P.segs.forEach(s=>{if(s.pg)s.r=clone(PTAB);});
   const segP=new Map(P.segs.map(s=>[s.id,s])),byP={};P.segs.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s);});let n=0;
   P.qs.forEach(q=>{
     const l=L[q.id],own=l&&(l.src==='main'||(l.ok&&l.src!=='tema'&&(l.segs||[]).length));
@@ -1718,25 +1748,26 @@ function exactLinks(P,L,doubt,all){
       if(l&&l.src==='tema'){if(os.length)L[q.id]=clone(o);else delete L[q.id];n++;}
       else if(l){delete l.moved;delete l.offTema;}
       return;}
-    const segs=[];
+    const segs=[];let weak=false;
     cp.forEach(p=>{
-      const mine=os.filter(x=>segP.get(x).p===p);
+      const mine=os.filter(x=>segP.get(x).p===p&&!isWide(segP.get(x)));
       if(mine.length){mine.forEach(x=>{if(!segs.includes(x))segs.push(x);});return;}
-      const pool=(byP[p]||[]).filter(s=>!s.user&&s.t);
-      let id=pool.length?searchIn(P,q,{a:p,b:p,min:2.5}):null;
-      if(!id){const G='G'+p;if(!segP.has(G)){const s={id:G,p,r:[[.02,.02,.98,.98]],t:`Page ${p} du cours`+(P.pages[p-1]&&P.pages[p-1].title?' : '+P.pages[p-1].title:''),user:true,pg:true};P.segs.push(s);segP.set(G,s);}id=G;}
+      const pool=(byP[p]||[]).filter(s=>!s.user&&!s.hl&&s.t),pin=pool.length?pinIn(q,pool,idf):null;
+      if(pin){if(!pin.sure)weak=true;pin.ids.forEach(x=>{if(!segs.includes(x))segs.push(x);});return;}
+      let id=null;{const G='G'+p;if(!segP.has(G)){const s={id:G,p,r:clone(PTAB),t:`Page ${p} du cours`+(P.pages[p-1]&&P.pages[p-1].title?' : '+P.pages[p-1].title:''),user:true,pg:true};P.segs.push(s);segP.set(G,s);}id=G;}
       if(!segs.includes(id))segs.push(id);
     });
-    const w=doubt&&doubt.get(q.id),nl={segs,conf:w?.4:1,src:'page',ok:false};if(w)nl.doubt=w;
+    const w=doubt&&doubt.get(q.id),nl={segs,conf:w?.4:1,src:'page',ok:false};if(weak)nl.weak=true;if(w)nl.doubt=w;
     if(!l||lkey(l)!==lkey(nl)||l.segs[0]!==segs[0]||l.moved||l.offTema)n++;
     L[q.id]=nl;delete q.aiHint;
   });
   return n;
 }
 function exactRun(P){
-  const doubt=exactCheck(P);if(!P.exact){P.exV=1;return 0;}
+  const nw=fixWide(P,P.links);
+  const doubt=exactCheck(P);if(!P.exact){if(P.linksD)fixWide(P,P.linksD);P.exV=2;return nw;}
   P.linksD=clone(P.links0||{});exactLinks(P,P.linksD,doubt,true);
-  const n=exactLinks(P,P.links,doubt,false);P.exV=1;P.temaV=1;return n;
+  const n=exactLinks(P,P.links,doubt,false);P.exV=2;P.temaV=1;return n+nw;
 }
 function secOf(P,q){const i=q.secO!=null?q.secO:q.sec;return i==null?null:(P.secs||[]).find(s=>s.i===i)||null;}
 function secShort(s){const t=String(s.title||'');return t.length>64?t.slice(0,62)+'…':t;}
@@ -1832,5 +1863,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={dbAll,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={dbAll,exactRun,pinIn,pinIndex,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();
