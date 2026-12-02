@@ -100,12 +100,46 @@ const _screenDepths={home:0,house:0,city:0,agenda:0,social:0,annales:0,concepts:
 let _navDepth=0;
 window._navHistory=[];
 window._navGoingBack=false;
-function goBack(){
-  window._navGoingBack=true;
-  if(window._navHistory.length>1){window._navHistory.pop();showScreen(window._navHistory[window._navHistory.length-1]);}
-  else{showScreen('home');}
-  window._navGoingBack=false;
+/* v96 (2 déc. 2026) : « Retour » = la page juste avant, partout (avec la matière / le cours où on était), même après avoir rechargé la page */
+let _navCtx=[];
+function _navSnap(){return {f:curF,c:curC,s:curSF,m:window._currentMatiereId||null};}
+function _navSave(){try{sessionStorage.setItem('kp_nav96',JSON.stringify({h:window._navHistory,c:_navCtx}));}catch(e){}}
+const _navSame=(id,x)=>!x||(id==='course'?x.c===curC:id==='subfolder'?x.s===curSF:id==='matiere'?x.f===curF:true);
+function _navPush(id){
+  const H=window._navHistory;
+  if(_navCtx.length!==H.length){_navCtx=H.map((_,i)=>_navCtx[i]||_navSnap());}
+  if(id==='home'){H.length=0;_navCtx=[];}
+  if(!H.length&&id!=='home'&&!window._navBooted){try{const o=JSON.parse(sessionStorage.getItem('kp_nav96')||'null');if(o&&o.h&&o.h.length){H.push(...o.h);_navCtx=o.c||[];}}catch(e){}if(!H.length){H.push('home');_navCtx=[_navSnap()];}}
+  window._navBooted=true;
+  const k=H.length-1;
+  if(window._navPop){window._navPop=false;let j=k-1;while(j>=0&&!(H[j]===id&&_navSame(id,_navCtx[j])))j--;if(j>=0){H.length=j+1;_navCtx.length=j+1;_navCtx[j]=_navSnap();_navSave();return;}}
+  if(H[k]===id&&_navSame(id,_navCtx[k])){_navCtx[k]=_navSnap();_navSave();return;}
+  H.push(id);_navCtx.push(_navSnap());if(H.length>40){H.shift();_navCtx.shift();}_navSave();
 }
+function navBack(){
+  const H=window._navHistory,cur=document.body.dataset.screen;
+  if(H.length&&H[H.length-1]===cur){H.pop();_navCtx.pop();}
+  /* un QCM terminé ou les résultats d'un QCM ne sont pas une page où revenir */
+  while(H.length&&(H[H.length-1]==='results'||(H[H.length-1]==='quiz'&&(cur==='results'||!(typeof session!=='undefined'&&session&&session.qs&&session.qs.length))))){H.pop();_navCtx.pop();}
+  const id=H[H.length-1]||'home',x=_navCtx[H.length-1];
+  if(x){if(x.f)curF=x.f;if(x.c)curC=x.c;if(x.s)curSF=x.s;if(x.m)window._currentMatiereId=x.m;}
+  window._navGoingBack=true;
+  try{showScreen(id);}finally{window._navGoingBack=false;}
+  if(id==='matiere-options'&&x&&x.m){const f=folders.find(y=>y.id===x.m),t=document.getElementById('matiere-opt-title');if(f&&t)t.textContent=f.name;}
+  if(id==='home'){H.length=0;_navCtx=[];H.push('home');_navCtx.push(_navSnap());}
+  document.querySelectorAll('.ni').forEach(n=>n.classList.toggle('active',n.id==='nav-'+id));
+  _navSave();
+}
+/* tous les boutons « ← Retour » des pages passent par navBack() ; les fils d'Ariane (nom de la matière) remontent d'un niveau */
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('button[onclick],a[onclick]');if(!b)return;
+  if(b.matches('.kf-crumb')&&!/Retour$/.test(b.textContent.trim())){window._navPop=true;setTimeout(()=>{window._navPop=false;},0);return;}
+  const oc=(b.getAttribute('onclick')||'').trim().replace(/;$/,'');
+  if(!/^(switchTab\('home'\)|showScreen\('[\w-]+'\)|goBackFromMatiere\(\)|goBackFromCourse\(\)|goBack\(\))$/.test(oc))return;
+  const t=b.textContent.trim();
+  if(!(/arrow_back/.test(t)||/^←/.test(t))||/accueil/i.test(t.replace('arrow_back','')))return;
+  e.preventDefault();e.stopImmediatePropagation();window._matierePrevScreen=null;window._matiereSource=null;document.body.dataset.screen==='results'?goBack():navBack();
+},true);
 
 // ── Confirm modal générique
 let _mcCallback=null;
@@ -156,7 +190,7 @@ function showScreen(id){
   const newDepth=_screenDepths[id]??1;
   const dir=newDepth>_navDepth?'forward':newDepth<_navDepth?'back':'none';
   _navDepth=newDepth;
-  if(!window._navGoingBack&&window._navHistory[window._navHistory.length-1]!==id){window._navHistory.push(id);if(window._navHistory.length>30)window._navHistory.shift();}
+  if(!window._navGoingBack)_navPush(id);
   document.querySelectorAll('.screen').forEach(s=>{s.classList.remove('active','slide-forward','slide-back');s.style.display='none';});
   const screenEl=document.getElementById('screen-'+id);
   if(screenEl){

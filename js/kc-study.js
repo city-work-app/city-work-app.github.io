@@ -408,10 +408,12 @@ function choosePdf(cid){
     const buf=await f.arrayBuffer();await savePdf(cid,f.name,buf);};
   inp.click();
 }
-async function savePdf(cid,name,buf){
-  try{await recPut({id:cid,name,size:buf.byteLength,buf,at:Date.now(),links:{}});if(KEYS)KEYS.add(cid);else KEYS=new Set([cid]);}
+async function savePdf(cid,name,buf,opt){
+  opt=opt||{};const r0={id:cid,name,size:buf.byteLength,buf,at:Date.now(),links:{}};if(opt.segs){r0.segs=opt.segs;r0.pages=opt.pages;}if(opt.from)r0.from=opt.from;
+  try{await recPut(r0);if(KEYS)KEYS.add(cid);else KEYS=new Set([cid]);}
   catch(e){notify('Impossible d’enregistrer le PDF ('+(e&&e.message||'mémoire pleine ?')+')','err');return;}
   pdfNameSet(cid,name,buf.byteLength);
+  if(opt.quiet)return;
   {const mb=$('modal-blocks');if(mb&&mb.classList.contains('open'))SS('kp_study_pref','1');}   /* ajouté depuis la fenêtre Réviser → cours à côté activé */
   {const c=courseOf(cid);notify(`PDF « ${name} » ajouté${c?' à « '+c.name+' »':''}`,'ok');}
   if(ST.open)loadCourse(cid,true);
@@ -519,11 +521,19 @@ function lexRank(q){
   const ex=cleanExpl(q.expl);if(ex.length>12)add({main:ex,ctx:eq.text},.75);
   return [...acc.entries()].map(([i,o])=>({i,sc:o.mx+.15*(o.sum-o.mx)})).sort((x,y)=>y.sc-x.sc);
 }
+function refPages(q){
+  const t=String(q.expl||'').replace(/<[^>]+>/g,' ')+' '+String(q.question||'').replace(/<[^>]+>/g,' '),m=t.match(/(?:cours|curso|apuntes|diapos?|course)\s*[:(,–—-]?\s*(?:tema\s*\d+\s*,?\s*)?(?:p(?:ages?|[aá]g(?:ina)?s?)?\.?\s*)(\d{1,4}(?:\s*(?:[,+/y&-]|et)\s*(?:p\.?\s*)?\d{1,4})*)/i);
+  if(!m)return [];const F=ST.rec.from,n=(ST.rec.pages||[]).length||1e4,out=[];
+  (m[1].match(/\d+/g)||[]).forEach(x=>{let p=+x;if(F&&p>=F.a&&p<=F.b)p=p-F.a+1;else if(F&&p>n)return;if(p>=1&&p<=n&&!out.includes(p))out.push(p);});return out;
+}
 function computeHits(q){
   ST.hits=[];ST.hi=0;ST.weak=false;
   if(!ST.rec||!ST.rec.segs)return;
   const segs=ST.rec.segs,links=(ST.rec.links||{})[q.id];
   if(links&&links.length){const ids=links.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map(id=>({i:segs.findIndex(s=>s.id===id),sc:99})),true);return;}}
+  /* v96 : la question dit la page du cours (« Cours : p. 604 ») → on la suit, sans chercher ailleurs */
+  const cp=refPages(q);
+  if(cp.length){const hs=[];cp.forEach(p=>{const on=segs.map((s,i)=>i).filter(i=>segs[i].p===p);if(!on.length)return;const L0=ST.ix&&E()?lexRank(q).find(x=>segs[x.i].p===p):null;hs.push({i:L0?L0.i:on[0],sc:90-hs.length});});if(hs.length){ST.hits=groupHits(hs,true);return;}}
   const ai=(ST.rec.ai||{})[q.id];
   if(ai&&ai.length){const ids=ai.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map((id,k)=>({i:segs.findIndex(s=>s.id===id),sc:50-k})),false);ST.hits.forEach(h=>h.ai=true);return;}}
   if(!ST.ix||!E())return;

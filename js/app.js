@@ -158,10 +158,7 @@ document.addEventListener('click', function _delegationHub(e) {
         document.body.dataset.screen = 'matiere-options';
         window.scrollTo(0, 0);
         const hist = window._navHistory;
-        if (!window._navGoingBack && hist && hist[hist.length - 1] !== 'matiere-options') {
-          hist.push('matiere-options');
-          if (hist.length > 30) hist.shift();
-        }
+        if (!window._navGoingBack && hist && typeof _navPush === 'function') _navPush('matiere-options');
         return;
       }
       _orig1.apply(this, arguments);

@@ -204,7 +204,9 @@ function joinLines(ls){let s='';for(const l of ls){if(!s)s=l.t;else if(/[a-zà-�
 const RX_QH=/^\s*(?:Q|Pregunta|Question|Cuesti[oó]n|[IÍ]tem)\s*n?[°º.]?\s*(\d{1,3})\b\s*(?:([·•|\-–—:.)])\s*(.*))?$/i;
 const RX_QN=/^\s*(\d{1,3})\s*[.)](?!\d)\s*(.+)$/;
 const RX_QZ=/^\s*Q(\d{2,3})\s+(\S.*)$/;   // « Q001 Señale… » (annale propre faite par une IA)
-const RX_CPAGE=/^\s*cours\s*:\s*(p\.?\s*\d.*)$/i;
+const RX_CPAGE=/^\s*(?:cours|curso|course|pages?\s+du\s+cours)\s*:\s*(?:.{0,60}?\b)?((?:p(?:ages?|[aá]g(?:ina)?s?)?\.?\s*)?\d.*)$/i;
+/* « p. 4 (+ p. 11) », « p. 604 + 605 », « p. 12–14 » → liste des pages, dans l'ordre */
+function readPages(t){const out=[];String(t).replace(/tema\s*\d+/gi,' ').replace(/(\d{1,4})(?:\s*[–—-]\s*(?:p\.?\s*)?(\d{1,4}))?/g,(m,a,b)=>{a=+a;b=b?+b:a;if(!a)return m;if(b<a||b-a>8)b=a;for(let k=a;k<=b;k++)if(!out.includes(k))out.push(k);return m;});return out;}
 const RX_A=/^\s*([*✓✔✅→►]+\s*)?[(\[]?([a-hA-H])\s*(?:[)\]]\s*|[.:\-–]\s+)(.*)$/;
 const RX_AB=/^\s*([*✓✔✅→►]+\s*)?([A-H])\s+(\S.*)$/;   // v95 : « A Electromagnetismo » (lettre dans une pastille, sans « ) » ni « . »)
 const RX_OK=/(?:^\s*[✓✔✅]|[✓✔✅]\s*(?:bonne\s+r[ée]ponse|r[ée]ponse\s+correcte|respuesta\s+correcta|correct[ae]?)?\s*$)/i;
@@ -212,6 +214,7 @@ const RX_QNOTE=/\s*(?:R[ée]ponse\s+d[ée]duite\s+du\s+cours|Hors\s+cours\b.*|Vo
 const RX_CORR=/^\s*(?:respuesta\s+correcta|respuesta|soluci[oó]n|bonne\s+r[ée]ponse|r[ée]ponse\s+correcte|r[ée]ponse|correcta|correct[e]?|answer)\s*[:=\-]\s*\(?([a-hA-H])\)?(?![a-zA-Z])/i;
 const RX_EXAM=/^\s*(?:examen|exam|convocatoria|parcial|session|sesi[oó]n|partiel)\b.{3,100}$/i;
 const RX_PAGE=/^\s*(?:p[aá]g(?:ina)?\.?|page)?\s*\d{1,3}\s*(?:(?:\/|de|of|sur)\s*\d{1,3})?\s*$/i;
+const secClean=t=>clean(String(t).replace(/\s*[·•|(–—-]?\s*\b\d{1,3}\s+(?:questions?|preguntas?|QCM)\b\)?.*$/i,'').replace(/\s*[·•|(–—-]?\s*\bQ\d{2,3}\s*[–—-]\s*Q?\d{2,3}\b.*$/i,''))||t;
 function parseAnnale(lines){
   const pages=new Set(lines.map(l=>l.page)).size,norm=t=>clean(t).replace(/\d+/g,'#').toLowerCase(),seen=new Map();
   lines.forEach(l=>{const k=norm(l.text);if(k.length>2){if(!seen.has(k))seen.set(k,new Set());seen.get(k).add(l.page);}});
@@ -235,11 +238,15 @@ function parseAnnale(lines){
     if(noise(l))continue;
     const t=clean(l.text);
     /* titre de thème : gros caractères (≥ 1,3 × le texte) et pas une question / réponse ; on ignore la ligne du sommaire « … Q011 – Q020 » */
-    if((l.h||0)>=hMed*1.3&&t.length>=4&&t.length<=110&&!RX_QRANGE.test(t)&&!RX_QH.test(t)&&!RX_QZ.test(t)&&!RX_A.test(t)&&!RX_CPAGE.test(t)&&/[a-zà-ÿ]{3}/i.test(t)&&(RX_SEC.test(t)||(l.h||0)>=hMed*1.38)){
+    /* v96 : « Tema 3 · Dolor y daño   6 questions » (la petite mention fausse la hauteur de la ligne) = titre de thème ; un titre sur 2 lignes est recollé */
+    const tq=RX_SEC.test(t)&&/\b\d{1,3}\s+(?:questions?|preguntas?|QCM)\s*$/i.test(t);
+    if(sec&&prev&&prev===sec._l&&!q&&(l.h||0)>=hMed*1.25&&l.page===sec.page&&l.y-prev.y<(l.h||0)*1.8&&!RX_SEC.test(t)&&!RX_QH.test(t)&&!RX_QZ.test(t)&&t.length<70){sec.title=clean(sec.title+' '+t);prev=l;continue;}
+    if((tq||(l.h||0)>=hMed*1.3)&&t.length>=4&&t.length<=110&&!RX_QRANGE.test(t)&&!RX_QH.test(t)&&!RX_QZ.test(t)&&!RX_A.test(t)&&!RX_CPAGE.test(t)&&/[a-zà-ÿ]{3}/i.test(t)&&(tq||RX_SEC.test(t)||(l.h||0)>=hMed*1.38)){
       const m=t.match(RX_SEC);
       undoLast();
-      if(!(sec&&sec.title===t)){
-        finish();secN++;sec={i:secN,n:m?(/^\d+$/.test(m[2])?+m[2]:m[2].toUpperCase()):null,kw:m?m[1]:'',title:t,page:l.page,y:l.ph?l.y/l.ph:0};secs.push(sec);
+      const tt=secClean(t);
+      if(!(sec&&sec.title===tt)){
+        finish();secN++;sec={i:secN,n:m?(/^\d+$/.test(m[2])?+m[2]:m[2].toUpperCase()):null,kw:m?m[1]:'',title:tt,page:l.page,y:l.ph?l.y/l.ph:0,_l:l};secs.push(sec);
       }
       prev=l;continue;
     }
@@ -273,7 +280,7 @@ function parseAnnale(lines){
     if(/^\s*bonne\s+r[ée]ponse\s*:\s*[—–-]*\s*$/i.test(t)){mode='c';prev=l;continue;}   /* « Bonne réponse : — » */
     if(/^\s*cours\s*:\s*(non\s+couvert|pas\s+dans|absent|hors)/i.test(t)){q.nic=true;mode='c';prev=l;continue;}   /* « Cours : non couvert par le cours » */
     const mp=t.match(RX_CPAGE);
-    if(mp){q.coursP=(mp[1].match(/\d{1,4}/g)||[]).map(Number);mode='c';prev=l;continue;}
+    if(mp){q.coursP=readPages(mp[1]);mode='c';prev=l;continue;}
     if(mode==='q'&&tail&&(!q.text||tail.page!==l.page||(l.y-tail.y)<Math.max(6,tail.h)*3)){q.text=clean(q.text+' '+t);tail=l;}
     else if(mode==='a'&&a&&tail&&tail.page===l.page&&(l.y-tail.y)<Math.max(6,tail.h)*2.3){a.text=clean(a.text+' '+t);a.fl=a.fl.concat([0],l.fl||[]);q.yEnd=l.ph?l.y/l.ph:q.yEnd;tail=l;}
     prev=l;
@@ -291,6 +298,7 @@ function parseAnnale(lines){
     q.answers=q.answers.map(a=>clean(a.text.replace(RXM,'')));
     delete q.marked;delete q._py;delete q._pp;
   });
+  secs.forEach(x=>{delete x._l;});
   qs.secs=secs.filter(sc=>qs.some(q=>q.sec===sc.i));   /* page de garde, etc. : pas un thème */
   return qs;
 }
@@ -741,9 +749,14 @@ async function wzRun(preP){
         pages:C.pages,segs:C.segs,qs,links:{},pending:[],showOrig:!C.oldAnnales,method:WZ.method,dupV:1};
       const H=hlImport(C,qs);
       if(H){WZ.busy=false;WZ._hl={P,H};hlAsk(P,H);return;}
+      /* v96 : l'annale indique déjà les pages du cours → aucune recherche, on les suit */
+      if(qs.filter(q=>(q.coursP||[]).length).length>=Math.max(3,qs.length*.4)){
+        P.links0={};P.method='pages';P.annV=4;P.secs=qs.secs||[];exactRun(P);await save(P);WZ.busy=false;wzClose();
+        notify(`Cours relié : ${stats(P).inC} questions placées grâce aux pages écrites dans l’annale`,'ok');openViewer(P.id);return;
+      }
     }
     const keepOwn=qid=>{const l=P.links[qid];return l&&(l.src==='main'||l.ok);};
-    const todo=P.qs.filter(q=>!keepOwn(q.id));
+    const todo=P.qs.filter(q=>!keepOwn(q.id)&&!(P.exact&&cpOf(P,q).length));
     if(WZ.method==='relais'||WZ.method==='pdfs'){
       P.method=WZ.method;P.pending=todo.map(q=>q.id);
       prog('Préparation de la consigne…',1);await save(P);
@@ -1113,11 +1126,14 @@ async function openViewer(id){
   try{await showDoc('course');if(isSplit())await showDoc('annale',true);}catch(e){console.error(e);notify('Lecture du cours impossible : '+e.message,'err');}
   zoomChip();
   renderAll();
-  annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;temaSetup(P);
+  annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;
+    let nx=0;if(ch||P.exV!==1){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
+    temaSetup(P);
     /* « par défaut » = les liens d'origine + les corrections automatiques des thèmes */
     if(P.temaV!==1){const D={qs:P.qs,segs:P.segs,temaR:P.temaR,secs:P.secs,links:clone(P.links0||P.links),temaTried:{}};temaFix(D);P.linksD=D.links;P.temaV=1;ch=true;}
     const n=temaFix(P);if(ch||n)saveSoon();V.qById=new Map(P.qs.map(q=>[q.id,q]));renderAll();
-    if(n)notify(`${n} question${n>1?'s':''} remise${n>1?'s':''} dans le bon thème du cours (à vérifier)`,'ok');
+    if(nx)notify(`Pages de l’annale respectées : ${nx} question${nx>1?'s':''} remise${nx>1?'s':''} à la page écrite dans l’annale`,'ok');
+    else if(n)notify(`${n} question${n>1?'s':''} remise${n>1?'s':''} dans le bon thème du cours (à vérifier)`,'ok');
     document.dispatchEvent(new CustomEvent('ca-secs'));}).catch(e=>console.warn('[cours-annales] mise à jour',e));
 }
 function closeViewer(silent){
@@ -1269,7 +1285,7 @@ function drawOverlays(){
   if($('ca-pages-annale').childElementCount){
     const byP={};
     P.qs.forEach(q=>{
-      const l=linkOf(P,q.id),pg=l?[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p))].filter(Boolean).sort((a,b)=>a-b):[];
+      const l=linkOf(P,q.id),pg=l?[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p))].filter(Boolean):[];if(l&&l.src!=='page')pg.sort((a,b)=>a-b);
       const tag=l?`p. ${pg.join(', ')}${l.offTema&&!l.ok?' · autre thème ?':''}`:'pas dans le cours',uns=isUnsure(l),fix=!!(l&&l.moved);
       const add=(p,y0,y1,first)=>{(byP[p]=byP[p]||[]).push({q,y0:Math.max(.006,y0),y1:Math.min(.985,y1),tag,l,uns,fix,first});};
       /* du filet au-dessus du numéro jusqu'à la dernière ligne (« Cours : p. … », notes) */
@@ -1306,11 +1322,12 @@ function qCard(q,opts){
     <div class="ca-qt">${esc(q.text)}</div>
     ${!l&&q.aiHint?`<div class="ca-hint"><span class="ms" style="font-size:16px;vertical-align:-3px">lightbulb</span> ${q.aiHint.t?`L’IA indique la page <b>${q.aiHint.p}</b> : « ${esc(q.aiHint.t.slice(0,180))} ». Je n’ai pas retrouvé ce texte dans le PDF : clique sur « Placer à la main ».`:`L’annale indique la page <b>${q.aiHint.p}</b> du cours, sans passage surligné : clique sur « Placer à la main » si tu le trouves.`}</div>`:''}
     ${sec?`<div class="ca-sec"><span class="ms">bookmark</span><span>${esc(secShort(sec))}${R?` · cours p. ${R.a}–${R.b}`:''}</span><button class="ca-secb" data-a="setSec" data-q="${q.id}" title="Ce n’est pas le bon thème ? Choisis-en un autre">Changer</button></div>`:''}
+    ${l&&l.doubt&&!l.ok?`<div class="ca-hint ca-moved"><span class="ms" style="font-size:16px;vertical-align:-3px">help</span> L’annale indique la page <b>${pages[0]}</b>, mais cette page ne parle pas des mêmes mots. La page <b>${l.doubt}</b> en parle : <button class="ca-secb" data-a="goPg" data-p="${l.doubt}">voir la p. ${l.doubt}</button></div>`:''}
     ${l&&l.offTema&&!l.ok?`<div class="ca-hint ca-moved"><span class="ms" style="font-size:16px;vertical-align:-3px">help</span> L’annale range cette question dans le ${esc(sec?secShort(sec):'thème indiqué')}${R?` (cours p. ${R.a}–${R.b})`:''}, mais le passage trouvé est p. ${esc((l.offTema.from||[]).join(', '))}. Si c’est juste : « C’est juste ». Sinon : « Changer » de thème ou « Placer à la main ».</div>`:''}
     ${l&&l.moved?`<div class="ca-hint ca-moved"><span class="ms" style="font-size:16px;vertical-align:-3px">auto_fix_high</span> Le PDF la plaçait p. ${esc((l.moved.from||[]).join(', '))}, hors du ${esc(sec?secShort(sec):'thème')} : je l’ai remise dans le bon thème. Vérifie, puis « C’est juste ».</div>`:''}
     ${q.free?`<div class="ca-free"><b>Réponse</b><span>${esc(q.answers[0]||'')}</span></div>`:`<ol class="ca-ans">${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check</span>':''}</li>`).join('')}</ol>`}
     <div class="ca-qa">
-      ${l&&opts&&opts.go?`<button class="btn btn-g btn-sm" data-a="goq" data-q="${q.id}"><span class="ms">menu_book</span>Voir dans le cours</button>`:''}
+      ${l&&pages.length>1?pages.map(p=>`<button class="btn btn-g btn-sm" data-a="goSeg" data-s="${l.segs.find(x=>(V.segById.get(x)||{}).p===p)}"><span class="ms">menu_book</span>p. ${p}</button>`).join(''):l&&opts&&opts.go?`<button class="btn btn-g btn-sm" data-a="goq" data-q="${q.id}"><span class="ms">menu_book</span>Voir dans le cours</button>`:''}
       <button class="btn btn-g btn-sm" data-a="toAnnale" data-q="${q.id}"><span class="ms">quiz</span>Voir dans l’annale</button>
       ${uns?`<button class="btn btn-g btn-sm" data-a="ok" data-q="${q.id}"><span class="ms">check</span>C’est juste</button>`:''}
       <button class="btn btn-g btn-sm" data-a="place" data-q="${q.id}"><span class="ms">ads_click</span>${l?'Ajouter un passage':'Placer à la main'}</button>
@@ -1351,6 +1368,11 @@ function renderPanel(){
       return `<div class="ca-qiw"><button class="ca-qi${uns?' unsure':''}" data-a="openq" data-q="${q.id}"><span class="ca-qm"><span>${qMeta(q)}</span>${l?`<span class="ca-pill${uns?' warn':''}">${uns?'à vérifier':'p. '+pages.join(', ')}</span>`:''}</span><span class="ca-qt2">${esc(q.text)}</span></button>${V.filter==='rm'?`<button class="ca-rest" data-a="restoreQ" data-q="${q.id}" title="Remettre comme au départ"><span class="ms">undo</span>Remettre</button>`:''}</div>`;}).join('')||'<p class="ca-empty">Rien ici.</p>'}</div>`;
 }
 function openSheet(on){const v=$('ca-viewer');if(v)v.classList.toggle('sheet',on!==false);}
+async function goToPage(p){
+  if(V.doc!=='course'&&!isSplit())await showDoc('course');
+  const el=document.querySelector(`#ca-pages-course .ca-page[data-p="${p}"]`),S=sc('course');if(!el)return;
+  prime('course',p);S.scrollTo({top:Math.max(0,pTop(el,S)-60),behavior:'auto'});
+}
 async function goToSeg(sid,flash){
   const s=V.segById.get(sid);if(!s)return;
   if(V.doc!=='course'&&!isSplit())await showDoc('course');
@@ -1464,6 +1486,8 @@ function vClick(e){
   else if(a==='openq'){const l=linkOf(P,qid);V.sel={type:'q',id:qid};renderAll();if(l){if(window.innerWidth<=820)openSheet(false);goToSeg(l.segs[0],true);}}
   else if(a==='goq'){const l=linkOf(P,qid);if(l){V.sel={type:'q',id:qid};if(window.innerWidth<=820)openSheet(false);goToSeg(l.segs[0],true).then(()=>{if(V)renderAll();});}}
   else if(a==='toAnnale')goToQ(qid);
+  else if(a==='goPg'){goToPage(+b.dataset.p);}
+  else if(a==='goSeg'){goToSeg(b.dataset.s,true);}
   else if(a==='ok'){histPush([qid],'Validée');if(P.links[qid]){P.links[qid].ok=true;delete P.links[qid].moved;delete P.links[qid].offTema;}saveSoon();renderAll();}
   else if(a==='unlink'){const sid=b.dataset.s,l=P.links[qid];{const s0=V.segById.get(sid);histPush([qid],'Passage retiré de cette question',s0&&s0.user&&qsOfSeg(P,sid).length<=1?[s0]:null);}if(l){l.segs=l.segs.filter(s=>s!==sid);l.ok=true;}const s=V.segById.get(sid);if(s&&s.user&&!qsOfSeg(P,sid).length){P.segs=P.segs.filter(x=>x.id!==sid);V.segById.delete(sid);}if(V.sel&&V.sel.type==='seg'&&V.sel.id===sid&&!qsOfSeg(P,sid).length)V.sel=null;saveSoon();renderAll();toast('Passage retiré de cette question');}
   else if(a==='rmSeg')rmSeg(b.dataset.s);
@@ -1623,16 +1647,16 @@ async function resetAll(){
 }
 /* l'annale relue une fois avec le nouveau lecteur : thèmes, questions sans options, bas de chaque question */
 async function annUpgrade(P){
-  if(P.annV===3||!P.annale||typeof window._annaleReadPdf!=='function')return false;
+  if(P.annV===4||!P.annale||typeof window._annaleReadPdf!=='function')return false;
   const lines=await window._annaleReadPdf(new Blob([P.annale],{type:'application/pdf'}),()=>{});
   const qs2=parseAnnale(lines);if(!qs2.length)return false;
   const key=q=>q.label?'L'+q.label:'N'+(q.examN||0)+'|'+q.num+'|'+clean(q.text).slice(0,40).toLowerCase();
   const old=new Map(P.qs.map(q=>[key(q),q]));let mx=0;P.qs.forEach(q=>{const n=+String(q.id).replace(/\D/g,'');if(n>mx)mx=n;});
   const out=qs2.map(n=>{const o=old.get(key(n));
-    if(o){old.delete(key(n));['page','y','pageEnd','yEnd','yLast','pageLast','sec','free','nic','text','answers','correct'].forEach(k=>{if(n[k]!==undefined)o[k]=n[k];else delete o[k];});if(n.coursP&&!o.coursP)o.coursP=n.coursP;return o;}
+    if(o){old.delete(key(n));['page','y','pageEnd','yEnd','yLast','pageLast','sec','free','nic','text','answers','correct'].forEach(k=>{if(n[k]!==undefined)o[k]=n[k];else delete o[k];});if(n.coursP&&n.coursP.length)o.coursP=n.coursP;return o;}
     n.id='Q'+(++mx);delete n.dup;if(n.coursP&&n.coursP.length)n.aiHint={p:n.coursP[0],t:''};return n;});
   old.forEach(o=>out.push(o));
-  P.qs=out;P.secs=qs2.secs||[];P.annV=3;delete P.temaTried;
+  P.qs=out;P.secs=qs2.secs||[];P.annV=4;delete P.temaTried;
   return true;
 }
 /* ── Thèmes : une question du « Tema 1 » de l'annale doit être dans le Tema 1 du cours ── */
@@ -1646,10 +1670,73 @@ function temaSetup(P){
   secs.forEach(s=>{const sk=ttoks(String(s.title||'').replace(/^\s*\S+\s+(\d+|[IVXL]+)\b\s*[:.\-–—)]?/i,''));
     T.forEach((t,ti)=>{let inter=0;sk.forEach(w=>{if(t.tk.has(w))inter++;});const sim=sk.size&&t.tk.size?inter/Math.min(sk.size,t.tk.size):0;
       const num=s.n!=null&&t.n===s.n&&!(t.part>1&&sim<.3);pairs.push({s,ti,sc:sim*.8+(num?.45:0)});});});
+  /* v96 : les pages écrites dans l'annale disent à quel thème du cours correspond chaque thème de l'annale */
+  const vote={};P.qs.forEach(q=>{const p=cpOf(P,q)[0];if(!p||q.sec==null)return;const ti=T.findIndex(t=>p>=t.a&&p<=t.b);if(ti<0)return;const v=vote[q.sec]||(vote[q.sec]={n:0});v.n++;v[ti]=(v[ti]||0)+1;});
+  pairs.forEach(x=>{const v=vote[x.s.i];if(v&&v.n>=2&&(v[x.ti]||0)/v.n>=.6)x.sc+=2;});
   pairs.sort((a,b)=>b.sc-a.sc);
   const usedS=new Set(),usedT=new Set(),R={};
   pairs.forEach(x=>{if(x.sc<.4||usedS.has(x.s.i)||usedT.has(x.ti))return;usedS.add(x.s.i);usedT.add(x.ti);const t=T[x.ti];R[x.s.i]={a:t.a,b:t.b,label:t.label,title:t.title||'',part:t.part||1};});
   P.temaR=Object.keys(R).length?R:null;
+}
+/* ── v96 : la page écrite dans l'annale fait autorité (« Cours : p. 604 ») ──
+   Le site ne cherche plus où est la réponse : il ouvre la page indiquée par l'IA qui a fait l'annale, et vérifie seulement que cette page parle bien de la question. */
+function cpOf(P,q){const n=(P.pages||[]).length,o=P.pgOff||0;return [...new Set((q.coursP||[]).map(p=>p+o))].filter(p=>p>=1&&p<=n);}
+function pageBags(P){const n=P.pages.length,B=Array.from({length:n+1},()=>new Set()),df=new Map();
+  P.segs.forEach(s=>{if(B[s.p]&&!s.user)toks(s.t).forEach(w=>B[s.p].add(w));});
+  B.forEach(b=>b.forEach(w=>df.set(w,(df.get(w)||0)+1)));
+  return {B,idf:w=>Math.log(1+n/(1+(df.get(w)||0)))};}
+function coverOf(G,W,p){const b=G.B[p];if(!b||!W.length)return 0;let a=0,t=0;W.forEach(w=>{const i=G.idf(w);t+=i;if(b.has(w))a+=i;});return t?a/t:0;}
+const qWords=q=>[...new Set(toks(q.text+' '+(q.correct>=0&&q.answers[q.correct]||q.free&&q.answers[0]||'')))];
+function exactCheck(P){
+  const has=P.qs.filter(q=>(q.coursP||[]).length);P.exact=has.length>=3&&has.length>=P.qs.length*.4;
+  P.pgOff=0;if(!P.exact)return null;
+  const G=pageBags(P),WQ=new Map(has.map(q=>[q.id,qWords(q)])),n=P.pages.length;
+  /* les surlignages numérotés du cours confirment déjà la numérotation ? sinon on regarde si toutes les pages sont décalées du même nombre */
+  const L0=P.links0||{},sp=new Map(P.segs.map(s=>[s.id,s.p]));let agree=0,tot=0;
+  has.forEach(q=>{const l=L0[q.id];if(l&&l.src==='hl'&&l.segs.length){tot++;if(l.segs.some(x=>q.coursP.includes(sp.get(x))))agree++;}});
+  if(!(tot>=5&&agree>=tot*.6)){
+    const mean=d=>{let s=0,k=0;has.forEach(q=>{const c=q.coursP.map(p=>p+d).filter(p=>p>=1&&p<=n);k++;if(c.length)s+=Math.max(...c.map(p=>coverOf(G,WQ.get(q.id),p)));});return s/k;};
+    const m0=mean(0);let bd=0,bm=m0;for(let d=-20;d<=20;d++){const m=d?mean(d):m0;if(m>bm){bm=m;bd=d;}}
+    if(bd&&bm>m0*1.5&&bm-m0>.1&&has.length>=6)P.pgOff=bd;
+  }
+  const doubt=new Map(),cov=has.map(q=>{const c=cpOf(P,q);return c.length?Math.max(...c.map(p=>coverOf(G,WQ.get(q.id),p))):0;});
+  const med=cov.slice().sort((a,b)=>a-b)[cov.length>>1]||0;
+  if(med>=.25)has.forEach((q,i)=>{   /* cours et annale dans la même langue */
+    const c=cpOf(P,q);if(!c.length||cov[i]>=.1||WQ.get(q.id).length<5||c.some(p=>G.B[p].size<25))return;   /* page avec surtout une image : on fait confiance à l'annale */
+    let bp=0,bc=0;for(let p=1;p<=n;p++){const v=coverOf(G,WQ.get(q.id),p);if(v>bc){bc=v;bp=p;}}
+    if(bc>=.6)doubt.set(q.id,bp);
+  });
+  return doubt;
+}
+function exactLinks(P,L,doubt,all){
+  const segP=new Map(P.segs.map(s=>[s.id,s])),byP={};P.segs.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s);});let n=0;
+  P.qs.forEach(q=>{
+    const l=L[q.id],own=l&&(l.src==='main'||(l.ok&&l.src!=='tema'&&(l.segs||[]).length));
+    if(own&&!all)return;
+    const cp=cpOf(P,q),o=(P.links0||{})[q.id],os=o&&o.src!=='tema'&&(o.segs||[]).filter(x=>segP.has(x))||[];
+    if(!cp.length){   /* pas de page écrite : seulement le surlignage numéroté d'origine, rien d'inventé */
+      if(l&&l.src==='tema'){if(os.length)L[q.id]=clone(o);else delete L[q.id];n++;}
+      else if(l){delete l.moved;delete l.offTema;}
+      return;}
+    const segs=[];
+    cp.forEach(p=>{
+      const mine=os.filter(x=>segP.get(x).p===p);
+      if(mine.length){mine.forEach(x=>{if(!segs.includes(x))segs.push(x);});return;}
+      const pool=(byP[p]||[]).filter(s=>!s.user&&s.t);
+      let id=pool.length?searchIn(P,q,{a:p,b:p,min:2.5}):null;
+      if(!id){const G='G'+p;if(!segP.has(G)){const s={id:G,p,r:[[.02,.02,.98,.98]],t:`Page ${p} du cours`+(P.pages[p-1]&&P.pages[p-1].title?' : '+P.pages[p-1].title:''),user:true,pg:true};P.segs.push(s);segP.set(G,s);}id=G;}
+      if(!segs.includes(id))segs.push(id);
+    });
+    const w=doubt&&doubt.get(q.id),nl={segs,conf:w?.4:1,src:'page',ok:false};if(w)nl.doubt=w;
+    if(!l||lkey(l)!==lkey(nl)||l.segs[0]!==segs[0]||l.moved||l.offTema)n++;
+    L[q.id]=nl;delete q.aiHint;
+  });
+  return n;
+}
+function exactRun(P){
+  const doubt=exactCheck(P);if(!P.exact){P.exV=1;return 0;}
+  P.linksD=clone(P.links0||{});exactLinks(P,P.linksD,doubt,true);
+  const n=exactLinks(P,P.links,doubt,false);P.exV=1;P.temaV=1;return n;
 }
 function secOf(P,q){const i=q.secO!=null?q.secO:q.sec;return i==null?null:(P.secs||[]).find(s=>s.i===i)||null;}
 function secShort(s){const t=String(s.title||'');return t.length>64?t.slice(0,62)+'…':t;}
@@ -1673,6 +1760,7 @@ function temaFix(P,only,force){
     for(let k=i+1;k<P.qs.length;k++){const o=P.qs[k];if((o.secO!=null?o.secO:o.sec)!==sec.i)break;const l=P.links[o.id];if(inR(l,R)){hi=Math.min(R.b,Math.max(...l.segs.map(pg))+1);break;}}
     return lo<=hi?{a:lo,b:hi}:R;};
   (only||P.qs).forEach(q=>{
+    if(cpOf(P,q).length||(!force&&P.exact))return;   /* v96 : l'annale donne la page du cours → on ne cherche pas à sa place */
     const sec=secOf(P,q),R=sec&&P.temaR[sec.i];if(!R)return;
     const l=P.links[q.id];
     if(l&&l.segs&&l.segs.length){
@@ -1744,5 +1832,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={dbAll,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();

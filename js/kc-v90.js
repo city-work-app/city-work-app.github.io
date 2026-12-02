@@ -49,6 +49,54 @@ function detect(segs,pages,numPages){
   let themes=[];
   Object.values(found).forEach(L=>{if(L.length>themes.length)themes=L;});
   themes=themes.filter((x,i,a)=>!i||x.p>a[i-1].p).sort((a,b)=>a.p-b.p);
+  /* v95 : cours fait de plusieurs PDF collés (ordre des numéros libre : … 12, 13, 8, 9…, un numéro peut revenir).
+     Une « page de couverture » = peu de texte + « TEMA n » dans les premières lignes. S'il y en a assez, ce sont elles
+     les thèmes, dans l'ordre des pages (les pages de contenu qui citent « Tema 10 » en passant ne comptent plus). */
+  const covers=[];
+  /* v96 : lignes répétées partout (nom de la matière) = jamais le titre d'un thème */
+  const rep=new Map();for(let p=1;p<=numPages;p++)new Set((byP[p]||[]).map(s=>norm(s.t).slice(0,60))).forEach(k=>rep.set(k,(rep.get(k)||0)+1));
+  const tooFreq=t=>(rep.get(norm(t).slice(0,60))||0)>Math.max(2,numPages*.02);
+  const coverTitle=(ss,t)=>{
+    const big=ss.filter(s=>s.t&&s.t!==t&&!RX.test(s.t)&&s.t.length>=3&&s.t.length<=120&&/[a-zà-ÿ]{3}/i.test(s.t)&&!/^(prof|dra?\b|grado en|curso \d)/i.test(s.t.trim())&&!/^tema$/i.test(s.t.trim())&&!/principios generales/i.test(s.t)&&!/\bprof\.? ?dr/i.test(s.t)&&!tooFreq(s.t));
+    return big.find(s=>s.title)||big.find(s=>s.hd)||big[0]||null;};
+  for(let p=1;p<=numPages;p++){
+    const ss=byP[p]||[];if(ss.length>8)continue;
+    const cand=[(pages[p-1]&&pages[p-1].title)||''].concat(ss.map(s=>s.t));
+    for(const t of cand){const m=RX.exec(String(t||'').trim());if(!m)continue;const n=toNum(m[2]);if(n==null||isNaN(n)||n>60)continue;
+      const kw=norm(m[1]).replace(/\s.*/,'').replace(/s$/,'');
+      let title=(m[3]||'').replace(/^[\s:.\-–—·•]+/,'').trim();
+      /* le vrai titre est souvent la ligne en gros caractères (« Láser »), pas « PRINCIPIOS GENERALES… » écrit après le numéro */
+      const hd=coverTitle(ss,t);if(hd)title=hd.t;
+      covers.push({n,p,kw,part:1,label:cap(m[1].replace(/\.$/,''))+' '+n,title:title.slice(0,80)});break;}
+  }
+  if(covers.length>=3){
+    /* v96 : couvertures dont le numéro est une image (« Tema » + titre + nom du prof) : reconnues grâce à la ligne du prof, présente sur presque toutes les couvertures et presque nulle part ailleurs */
+    const isC=new Set(covers.map(c=>c.p)),sg=new Map();
+    const lines=p=>(byP[p]||[]).map(s=>norm(s.t)).join(' ');
+    covers.forEach(c=>{const m=lines(c.p).match(/\bprof(?:a|esora?)?(?: dra?)?(?: [a-z]+){2,4}/);if(m){const k=m[0].split(' ').slice(0,4).join(' ');sg.set(k,(sg.get(k)||0)+1);}});
+    const sig=[...sg.entries()].sort((a,b)=>b[1]-a[1])[0];
+    if(sig&&sig[1]>=3&&sig[1]>=covers.length*.4){
+      const extra=[];for(let p=1;p<=numPages;p++){const ss=byP[p]||[];if(isC.has(p)||!ss.length||ss.length>7||!lines(p).includes(sig[0]))continue;
+        if(isC.has(p-1)||isC.has(p-2))continue;const h=coverTitle(ss,'');if(h)extra.push({n:null,p,kw:covers[0].kw,part:1,label:'',title:h.t.slice(0,80)});}
+      if(extra.length<=covers.length){covers.push(...extra);covers.sort((a,b)=>a.p-b.p);}
+    }
+    /* numéro manquant ou faux (« TEMA 9 » écrit entre le 13 et le 15) : rétabli quand les voisins le disent clairement */
+    const wd=covers[0].label.split(' ')[0];
+    covers.forEach((c,i)=>{const a=covers[i-1],b=covers[i+1];
+      if(c.n==null){c.n=a&&a.n!=null?a.n+1:b&&b.n!=null?Math.max(0,b.n-1):1;}
+      else if(a&&b&&a.n!=null&&b.n===a.n+2&&c.n!==a.n+1)c.n=a.n+1;
+      else return;
+      c.label=wd+' '+c.n;});
+    const kwN={};covers.forEach(c=>{kwN[c.kw]=(kwN[c.kw]||0)+1;});
+    const kw=Object.keys(kwN).sort((a,b)=>kwN[b]-kwN[a])[0];
+    const cv=covers.filter(c=>c.kw===kw).filter((c,i,a)=>!i||!(c.n===a[i-1].n&&c.p-a[i-1].p<=3));   // même couverture sur 2 pages
+    /* couvertures pas dans l'ordre, ou plus nombreuses que les thèmes trouvés « dans l'ordre » → on les prend */
+    const unordered=cv.some((c,i)=>i&&c.n<=cv[i-1].n);
+    if(cv.length>=3&&(unordered||cv.length>=themes.length)){
+      let part=1;cv.forEach((c,i)=>{if(i&&c.n<=1&&cv[i-1].n>1)part++;c.part=part;delete c.kw;});
+      themes=cv;
+    }
+  }
   if(themes.length<2)themes=[];
   /* 2. parties : la page « Índice / Sommaire » de chaque thème → la page où chaque titre réapparaît */
   const ranges=themes.length?themes.map((t,i)=>[t.p,(themes[i+1]?themes[i+1].p:numPages+1)-1]):[[1,numPages]];
@@ -92,7 +140,7 @@ function chipLabel(t){
 }
 function barHTML(T,what){
   return `<button type="button" class="k90-tocb k90-toc-all" data-k90="all" title="Sommaire ${what||'du cours'}"><span class="ms">toc</span>Sommaire</button>`
-    +T.map((t,i)=>`${t.part>1&&(!T[i-1]||T[i-1].part!==t.part)?`<span class="k91-part" title="La numérotation recommence ici">${t.part}ᵉ partie</span>`:''}<button type="button" class="k90-tocb" data-k90="go" data-p="${t.p}" data-i="${i}" title="${esc(t.label+(t.title?' — '+t.title:'')+' (p. '+t.p+')')}">${esc(chipLabel(t))}</button>`).join('');
+    +T.map((t,i)=>`${t.part>1&&(!T[i-1]||T[i-1].part!==t.part)?`<span class="k91-part" title="La numérotation recommence ici">${t.part}ᵉ partie</span>`:''}<button type="button" class="k90-tocb" data-k90="go" data-p="${t.p}" data-i="${i}" aria-label="${esc(t.label+(t.title?' — '+t.title:''))}">${esc(chipLabel(t))}</button>`).join('');
 }
 function listOpen(btn,T,go,curP){
   const old=D.querySelector('.k90-tocl');if(old){old.remove();return;}
@@ -187,7 +235,7 @@ function caBuildA(){
     let label=R&&R.label&&/^\S+\s+(\d{1,2}|[IVXL]{1,5})$/.test(R.label)?R.label:m?cap(m[1].toLowerCase())+' '+m[2].toUpperCase():s.n!=null?kw+' '+s.n:null;
     let flat=false;if(!label){label=ttl.split(/\s+/).filter(w=>w.length>2).slice(-1)[0]||ttl;flat=true;}
     const rest=ttl.replace(/^\s*\S+\s+(\d{1,2}|[IVXL]{1,5})\b\s*[:.\-–—)]?\s*/i,m?'':'$&').trim()||ttl;
-    return {p:s.page,label,title:(flat?'':rest)+(R?` · cours p. ${R.a}–${R.b}`:''),part:R&&R.part>1?R.part:1,flat};});
+    return {R:R||null,nq:(V.P.qs||[]).filter(q=>(q.secO!=null?q.secO:q.sec)===s.i).length,tt:String(rest||'').replace(/^[\s·:.–—-]+/,''),p:s.page,label,title:(flat?'':rest)+(R?` · cours p. ${R.a}–${R.b}`:''),part:R&&R.part>1?R.part:1,flat};});
   let bar=head.querySelector('.k90-toc');
   if(T.length<2){if(bar)bar.remove();head.classList.remove('k90-has');CA.TA=[];return;}
   T.forEach(t=>{if(t.label.length>16)t.label=t.label.slice(0,15)+'…';t.label=t.label.charAt(0).toUpperCase()+t.label.slice(1);});
@@ -224,5 +272,5 @@ new MutationObserver(ms=>{
   clearTimeout(cT);cT=setTimeout(caBuild,150);
 }).observe(D.body,{subtree:true,childList:true});
 
-window.kcTocDetect=detect;   /* pour les tests */
+window._k90={CA,KS};window.kcTocDetect=detect;   /* pour les tests */
 })();

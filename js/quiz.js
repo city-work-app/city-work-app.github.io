@@ -134,29 +134,12 @@ function retryErr(){
   rBack='results';
   launchS(shuffle(w),'Correction erreurs',false,true,false,false,false);
 }
+/* v96 : « Retour » = la page d'où le QCM a été lancé (navBack, content.js). Cette fonction remplaçait l'ancien goBack()
+   de content.js et renvoyait presque toujours à l'accueil : c'était la cause du « Retour → accueil ». */
 function goBack(){
-  const dest=rBack;
-  if(dest==='results'){
-    // Après une session de correction, aller à l'origine réelle
-    if(session&&session.isRetry&&_preRetryBack!==null){
-      const orig=_preRetryBack;_preRetryBack=null;rBack=orig;
-      if(orig==='subfolder'){showScreen('subfolder');}
-      else if(orig==='course'){showScreen('course');}
-      else if(orig==='matiere'){showScreen('matiere');}
-      else{setAnnalesMode(false);switchTab(orig==='home'||!orig?'home':orig);}
-      return;
-    }
-    showScreen('results');
-  } else if(dest==='subfolder'){
-    showScreen('subfolder');
-  } else if(dest==='course'){
-    showScreen('course');
-  } else if(dest==='matiere'){
-    showScreen('matiere');
-  } else {
-    setAnnalesMode(false);
-    switchTab('home');
-  }
+  if(document.body.dataset.screen==='quiz'&&rBack==='results'){rBack=_preRetryBack||'home';_preRetryBack=null;showScreen('results');return;}
+  if(rBack==='results'){rBack=_preRetryBack||'home';_preRetryBack=null;}
+  navBack();
 }
 function restartS(){launchS(shuffle(session.qs),session.mode,session.isFlash,false,session.isHard,false,session.isAnnales);}
 function confirmQuit(){openModal('modal-quit');}
