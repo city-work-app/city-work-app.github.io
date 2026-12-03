@@ -82,16 +82,26 @@ async function natDownload(id,silent){
 }
 async function natAsk(id){
   if(NAT_ASKED||NAT_DL)return;NAT_ASKED=true;
+  if(window.kcSay){window.kcSay.offer('fr');return;}   /* v101 : on propose la voix HD */
   const ok=typeof kcConfirm==='function'?await kcConfirm('Pour une voix beaucoup plus humaine, City Work peut télécharger une voix naturelle ('+(window.KTTS.MB)+' Mo, une seule fois ; ensuite elle marche même hors ligne). En attendant, la voix de ton appareil lit.',{ok:'Télécharger la voix',icon:'record_voice_over'}):true;
   if(ok)natDownload(id);else setCfg({engine:'system'});
 }
 function speak(parts,o){
   o=o||{};
-  const my=++TOKEN;if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();
+  const my=++TOKEN;if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();if(window.kcSay)window.kcSay.stop();
   const chunks=chunkList(parts);
   const lang=o.lang||langOf(chunks.join(' '));
   const c=cfg(),rate=o.rate||c.rate;
-  if(c.engine==='natural'&&window.KTTS){
+  /* v101 : la voix HD (kc-say.js), si elle est installée, lit aussi les quiz */
+  const HD=window.kcSay;
+  if(c.engine==='natural'&&HD&&HD.langs.includes(lang))return HD.has().then(h=>{
+    if(my!==TOKEN)throw 'stop';if(!h)return natSpeak(chunks,lang,rate,my);
+    const w=c.g==='m'?'M':'F',cv=HD.cfg().v;return HD(chunks.join('\n'),{lang,rate,v:String(cv)[0]===w?cv:w+'1'}).then(()=>{if(my!==TOKEN)throw 'stop';});});
+  if(c.engine==='natural'&&window.KTTS)return natSpeak(chunks,lang,rate,my);
+  return sysSpeak(chunks,lang,rate,my);
+}
+function natSpeak(chunks,lang,rate,my){
+  if(window.KTTS){
     const id=natId(lang);
     return window.KTTS.cached(id).then(has=>{
       if(my!==TOKEN)throw 'stop';
@@ -118,7 +128,7 @@ function sysSpeak(chunks,lang,rate,my){
   });
 }
 const WORDS={fr:['Question','Réponse','Exact !','Non. La bonne réponse était'],es:['Pregunta','Respuesta','¡Correcto!','No. La respuesta correcta era'],en:['Question','Answer','Correct!','No. The right answer was']};
-function stopSpeak(){TOKEN++;if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();}
+function stopSpeak(){TOKEN++;if(window.kcSay)window.kcSay.stop();if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();}
 window.kcSpeak=speak;window.kcSpeakStop=stopSpeak;
 
 /* ───────── 1. Quiz lu à voix haute ───────── */
@@ -187,13 +197,13 @@ function plHTML(){
 function voiceOptions(){
   const c=cfg(),nat=!!window.KTTS,cur=c.engine==='natural'&&nat?'nat:'+c.g:c.voice||'';
   let h='';
-  if(nat)h+=`<optgroup label="Voix naturelles (IA)"><option value="nat:f"${cur==='nat:f'?' selected':''}>Naturelle · femme</option><option value="nat:m"${cur==='nat:m'?' selected':''}>Naturelle · homme</option></optgroup>`;
+  if(nat)h+=`<optgroup label="Voix HD (la plus humaine)"><option value="nat:f"${cur==='nat:f'?' selected':''}>HD · femme</option><option value="nat:m"${cur==='nat:m'?' selected':''}>HD · homme</option></optgroup>`;
   const sys=frVoices();const pv=pickVoice();
   if(sys.length)h+=`<optgroup label="Voix de l’appareil">${sys.map(v=>`<option value="${esc(v.name)}"${!cur.startsWith('nat:')&&pv&&pv.name===v.name?' selected':''}>${esc(v.name.replace(/\s*\(.*\)/,''))}${vScore(v)>=35?' ★':''}</option>`).join('')}</optgroup>`;
   return h||'<option>Voix du système</option>';
 }
 function setVoiceChoice(val){
-  if(val.startsWith('nat:')){setCfg({engine:'natural',g:val.slice(4)});const id=natId('fr');if(window.KTTS)window.KTTS.cached(id).then(h=>{if(!h)natDownload(id);});}
+  if(val.startsWith('nat:')){setCfg({engine:'natural',g:val.slice(4)});const id=natId('fr');if(window.KTTS)window.KTTS.cached(id).then(async h=>{if(h)return;if(window.kcSay){if(!(await window.kcSay.has()))window.kcSay.download();}else natDownload(id);});}
   else setCfg({engine:'system',voice:val});
 }
 let DLP=null;

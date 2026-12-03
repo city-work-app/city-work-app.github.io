@@ -284,15 +284,6 @@ function applyGrade(c,g){
 }
 
 /* ───────── 1. Accueil des flashcards ───────── */
-function forecast(items){
-  const out=[];const base=new Date();
-  for(let i=0;i<7;i++){
-    const d=new Date(base);d.setDate(base.getDate()+i);const k=dayStr(d);
-    const n=items.filter(c=>{const s=sp(c.id);const due=s&&s.due?s.due:(c.nextReview?dayStr(new Date(c.nextReview)):null);return due&&(i===0?due<=k:due===k);}).length;
-    out.push({n,lbl:i===0?'Auj.':['D','L','M','M','J','V','S'][d.getDay()]});
-  }
-  return out;
-}
 function folderCard(key,name,icon,items,color,subs){
   const due=items.filter(isDue).length,m=items.length?Math.round(items.filter(mastered).length/items.length*100):0;
   const editable=!key.startsWith('__');
@@ -300,8 +291,7 @@ function folderCard(key,name,icon,items,color,subs){
     <div class="fcx-fold-top">
       <span class="fcx-fold-ic" style="--c:${color||'var(--kc-primary)'}"><span class="ms">${icon}</span></span>
       <div class="fcx-fold-acts">
-        <button class="fcx-mini" title="Modifier les cartes" onclick="event.stopPropagation();fceOpen('${key}')"><span class="ms">edit_note</span></button>
-        ${editable?`<button class="fcx-mini fcx-del" title="Supprimer ce dossier" aria-label="Supprimer ce dossier" onclick="event.stopPropagation();fcxDeleteFolders(['${key}'])"><span class="ms">delete</span></button>`:''}
+        <button class="fcx-mini" title="Options" aria-label="Options du dossier" onclick="event.stopPropagation();fcxFoldMenu(this,'${key}')"><span class="ms">more_horiz</span></button>
         ${items.length?`<button class="fcx-mini fcx-play" title="Réviser ce dossier" onclick="event.stopPropagation();fcxStartKey('${key}')"><span class="ms">play_arrow</span></button>`:''}
       </div>
       ${editable?'<span class="fcx-check" aria-hidden="true"><span class="ms">check</span></span>':''}
@@ -311,6 +301,12 @@ function folderCard(key,name,icon,items,color,subs){
     <div class="fcx-bar" title="${m} % maîtrisées"><b style="width:${m}%"></b></div>
   </div>`;
 }
+window.fcxFoldMenu=function(b,key){
+  const ed=!key.startsWith('__'),L=[['edit_note','Modifier les cartes',()=>fceOpen(key)],['add','Ajouter des cartes',()=>fceOpen(key,null,{add:true})],['auto_awesome','Ajouter avec une IA',()=>fcxAI(key)]];
+  if(ed)L.push('-',['edit','Renommer ou déplacer',()=>fcxEditFolder(key)],['checklist','Choisir plusieurs dossiers',()=>fcxSelectMode()],['delete','Supprimer',()=>fcxDeleteFolders([key]),'bad']);
+  if(window.kcAhMenu)kcAhMenu(b,L);else fceOpen(key);
+};
+window.fcxNewFolder=function(){openModal('modal-concept-folder');$('cfol-name').value='';$('cfol-delete-btn').style.display='none';$('cfol-modal-title').textContent='Nouveau dossier';window._editConceptFolderId=null;};
 function renderHub(){
   const hdr=$('afc-hub-header'),ar=$('afc-action-row'),list=$('afc-list'),wrap=$('afc-wrap'),title=$('afc-topbar-title');
   if(!list)return;
@@ -318,69 +314,31 @@ function renderHub(){
   if(wrap){wrap.classList.add('fcx-hubmode');wrap.style.paddingTop='';}
   const scr=$('screen-all-flashcards');if(scr)scr.classList.add('fcx-hub');
   if(hdr)hdr.style.display='';
-  const all=poolAll(),tp=todayPool(all),fo=forecast(all);
-  const nMast=all.filter(mastered).length,nNew=all.filter(isNew).length,nLearn=all.length-nMast-nNew;
-  const fmax=Math.max(1,...fo.map(x=>x.n));
-  const nToday=tp.all.length;
+  const all=poolAll(),tp=todayPool(all),nToday=tp.all.length;
+  const nMast=all.filter(mastered).length,nNew=all.filter(isNew).length,nLearn=Math.max(0,all.length-nMast-nNew);
+  const nx=all.map(c=>{const s=sp(c.id);return s&&s.due||'';}).filter(x=>x>dayStr()).sort()[0],nd=nx?Math.round((new Date(nx)-new Date(dayStr()))/864e5):0;
   hdr.innerHTML=`
     <div class="hub-header kc-pagehead">
       <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
       <div style="flex:1;min-width:0"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Flashcards</h1></div>
       <button class="kc-hbtn" onclick="toggleAFCSearch()" aria-label="Rechercher dans les flashcards" title="Rechercher"><span class="ms">search</span></button>
-      <button class="kc-hbtn" onclick="afcOpenSort()" aria-label="Trier les flashcards" title="Trier"><span class="ms">sort</span></button>
+      <button class="btn btn-p fcx-new" onclick="fceCreate()"><span class="ms">add</span>Créer</button>
     </div>
-    <div class="fcx-head"><p class="fcx-lead">${all.length} carte${all.length!==1?'s':''} · répétition espacée : chaque carte revient juste avant que tu l’oublies</p></div>
-    <div class="fcx-top">
-      <section class="fcx-hero">
-        <div class="fcx-kicker"><span class="ms">today</span>Révision du jour</div>
-        ${nToday?`<div class="fcx-big"><b>${nToday}</b> carte${nToday>1?'s':''}</div>
-          <div class="fcx-sub">${tp.due.length} à revoir · ${tp.nw.length} nouvelle${tp.nw.length>1?'s':''}</div>
-          <button class="btn btn-p fcx-go" onclick="fcxStartToday()"><span class="ms">play_arrow</span>Commencer</button>`
-        :`<div class="fcx-big fcx-ok"><span class="ms">task_alt</span>Tout est à jour</div>
-          <div class="fcx-sub">${all.length?'Reviens demain, ou révise quand même.':'Crée tes premières cartes : à la main, depuis un PDF ou avec l’IA.'}</div>
-          ${all.length>=1?`<button class="btn btn-g fcx-go" onclick="startAllFlashcardsHub()"><span class="ms">replay</span>Réviser quand même</button>`:`<button class="btn btn-p fcx-go" onclick="fceCreate()"><span class="ms">add</span>Créer mes premières cartes</button>`}`}
-      </section>
-      <section class="fcx-side">
-        <div class="fcx-stats">
-          <div><b>${nMast}</b><span><i style="background:var(--kc-green,#12A35E)"></i>Maîtrisées</span></div>
-          <div><b>${Math.max(0,nLearn)}</b><span><i style="background:var(--kc-primary)"></i>En cours</span></div>
-          <div><b>${nNew}</b><span><i style="background:var(--kc-border)"></i>Nouvelles</span></div>
-        </div>
-        <div class="fcx-fc-t">7 prochains jours</div>
-        <div class="fcx-fc">${fo.map(x=>`<div title="${x.n} carte${x.n>1?'s':''}"><i style="height:${x.n?Math.max(8,x.n/fmax*100):0}%"></i><b>${x.n||''}</b><span>${x.lbl}</span></div>`).join('')}</div>
-      </section>
-    </div>`;
-  const cf=G('conceptFolders',[])||[];
-  const lastF=(()=>{try{return localStorage.getItem('fcx_last_folder')||'';}catch(e){return '';}})();
-  if(ar){
-    ar.style.display='block';
-    ar.innerHTML=`
-    <div class="fcx-tools">
-      <button class="fcx-create" onclick="fceCreate()"><span class="ms">add</span>Créer des flashcards</button>
-      <button class="kh-tool" onclick="fceNew({ai:true,pdf:true})"><span class="ms">picture_as_pdf</span>Depuis un PDF (IA)</button>
-      <button class="kh-tool" onclick="fceNew({ai:true,topic:'topic'})"><span class="ms">auto_awesome</span>Sur un sujet (IA)</button>
-      <button class="kh-tool" onclick="openModal('modal-concept-folder');document.getElementById('cfol-name').value='';document.getElementById('cfol-delete-btn').style.display='none';document.getElementById('cfol-modal-title').textContent='Nouveau dossier';window._editConceptFolderId=null"><span class="ms">create_new_folder</span>Nouveau dossier</button>
-    </div>
-    <section class="fcx-add" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();fcxQuickAdd();}">
-      <div class="fcx-add-h"><span class="ms">bolt</span><b>Ajout rapide</b><small>Ctrl + Entrée pour ajouter · écris <code>{{mot}}</code> pour un texte à trous</small></div>
-      <div class="fcx-add-f">
-        <textarea id="fcx-front" rows="2" placeholder="Recto — question, terme ou phrase avec {{trou}}"></textarea>
-        <textarea id="fcx-back" rows="2" placeholder="Verso — réponse ou définition"></textarea>
-      </div>
-      <div class="fcx-add-b">
-        <select id="fcx-folder" class="fcx-sel" aria-label="Dossier"><option value="">Sans dossier</option>${folderOptions(lastF)}</select>
-        <label class="fcx-chk"><input type="checkbox" id="fcx-both"${(()=>{try{return localStorage.getItem('fcx_both')==='1'?' checked':'';}catch(e){return '';}})()} onchange="try{localStorage.setItem('fcx_both',this.checked?'1':'0')}catch(e){}"> Carte inversée aussi</label>
-        <span class="fcx-flex"></span>
-        <button class="btn btn-p" onclick="fcxQuickAdd()"><span class="ms">add</span>Ajouter</button>
-      </div>
+    <section class="fcx-today">
+      <div class="fcx-today-t">${nToday?`<b>${nToday} carte${nToday>1?'s':''} à réviser</b><small>${[tp.due.length?tp.due.length+' à revoir':'',tp.nw.length?tp.nw.length+' nouvelle'+(tp.nw.length>1?'s':''):''].filter(Boolean).join(' · ')} · +2 XP par carte sue</small>`
+        :all.length?`<b>Tout est à jour</b><small>${nd?`Prochaines cartes ${nd===1?'demain':'dans '+nd+' jours'}`:'Reviens demain'}</small>`:`<b>Aucune carte pour l’instant</b><small>Écris-les, ou demande-les à ChatGPT ou Gemini avec ton PDF.</small>`}</div>
+      ${nToday?`<button class="btn btn-p" onclick="fcxStartToday()"><span class="ms">play_arrow</span>Commencer</button>`:all.length?`<button class="btn btn-g" onclick="startAllFlashcardsHub()"><span class="ms">replay</span>Réviser quand même</button>`:`<button class="btn btn-p" onclick="fceCreate()"><span class="ms">add</span>Créer mes cartes</button>`}
+      ${all.length?`<div class="fcx-prog" role="img" aria-label="${nMast} maîtrisées, ${nLearn} en cours, ${nNew} nouvelles"><i class="m" style="flex:${nMast}"></i><i class="l" style="flex:${nLearn}"></i><i class="n" style="flex:${nNew}"></i></div>
+      <div class="fcx-leg"><span><i class="m"></i>${nMast} maîtrisée${nMast>1?'s':''}</span><span><i class="l"></i>${nLearn} en cours</span><span><i class="n"></i>${nNew} nouvelle${nNew>1?'s':''}</span></div>`:''}
     </section>`;
-  }
+  const cf=G('conceptFolders',[])||[];
+  if(ar){ar.style.display='none';ar.innerHTML='';}
   // Dossiers + cours
   const groups={};concs().forEach(c=>{const k=c.folderId&&cf.some(f=>f.id===c.folderId)?c.folderId:'__none__';(groups[k]=groups[k]||[]).push({...c,type:'concept'});});
   let html='';
   const fkeys=cf.filter(isRootF).map(f=>f.id);if(groups.__none__)fkeys.push('__none__');
   if(fkeys.length){
-    html+=`<div class="fcx-sec" data-fdrop="root"><h2>Mes dossiers</h2><span>${fkeys.length}</span>${cf.length>1?'<small class="fcx-dnd-hint"><span class="ms">drag_pan</span>Glisse un dossier sur un autre pour le ranger dedans</small>':''}${cf.length?`<button type="button" class="fcx-selb" onclick="fcxSelectMode()" title="Choisir plusieurs dossiers pour les supprimer d’un coup"><span class="ms">checklist</span>${SEL?'Terminer':'Sélectionner'}</button>`:''}</div><div class="fcx-grid">`+
+    html+=`<div class="fcx-sec" data-fdrop="root"><h2>Mes dossiers</h2><span>${fkeys.length}</span><span class="fcx-flex"></span>${SEL?`<button type="button" class="fcx-selb" onclick="fcxSelectMode()">Terminer</button>`:`<button type="button" class="fcx-selb" onclick="fcxNewFolder()"><span class="ms">create_new_folder</span>Nouveau dossier</button>`}</div><div class="fcx-grid">`+
       fkeys.map(k=>{const f=cf.find(x=>x.id===k);if(k==='__none__')return folderCard(k,'Sans dossier','inbox',groups[k]||[]);const st=folderStats(k);return folderCard(k,(f&&f.name)||'Dossier','folder',st.items,f&&f.color,st.subs);}).join('')+`</div>`;
   }
   const byC={};fcs().forEach(f=>{(byC[f.courseId]=byC[f.courseId]||[]).push({...f,type:'flashcard'});});
@@ -390,7 +348,7 @@ function renderHub(){
     html+=`<div class="fcx-sec"><h2>Flashcards de cours</h2><span>${ck.length}</span></div><div class="fcx-grid">`+
       ck.map(id=>{const c=cs.find(x=>x.id===id);return folderCard('__course_'+id,c?c.name:'Cours supprimé','menu_book',byC[id]);}).join('')+`</div>`;
   }
-  if(!html)html=`<div class="fcx-empty"><span class="ms">style</span><b>Aucune carte pour l’instant</b><p>Tape un recto et un verso dans « Ajout rapide », ou crée tes cartes avec l’IA.</p></div>`;
+  if(!html)html=`<div class="fcx-empty"><span class="ms">style</span><b>Aucune carte pour l’instant</b><p>Clique sur « Créer » pour commencer.</p></div>`;
   list.innerHTML=html;
 }
 window.fcxEditFolder=function(key){
@@ -401,6 +359,18 @@ window.fcxEditFolder=function(key){
   const t=$('cfol-modal-title');if(t)t.textContent='Modifier le dossier';
   window._editConceptFolderId=key;
   addParentPicker(f&&f.parentId||'',key);
+};
+/* v101 : l'ajout rapide est une fenêtre (avant : un grand bloc sur l'accueil) */
+window.fcxQuick=function(folder){
+  let last='';try{last=localStorage.getItem('fcx_last_folder')||'';}catch(e){}
+  let both='';try{both=localStorage.getItem('fcx_both')==='1'?' checked':'';}catch(e){}
+  kcDlg({title:'Ajout rapide',icon:'bolt',sub:'Entoure un mot avec {{ }} pour en faire un texte à trous',
+    body:`<div class="fcx-quick"><label>Recto<textarea id="fcx-front" rows="2" placeholder="Question, terme…"></textarea></label><label>Verso<textarea id="fcx-back" rows="3" placeholder="Réponse, définition…"></textarea></label>
+      <div class="fcx-quick-b"><select id="fcx-folder" class="fcx-sel" aria-label="Dossier"><option value="">Sans dossier</option>${folderOptions(folder||last)}</select>
+      <label class="fcx-chk"><input type="checkbox" id="fcx-both"${both} onchange="try{localStorage.setItem('fcx_both',this.checked?'1':'0')}catch(e){}"> Carte inversée aussi</label></div></div>`,
+    foot:'<button class="btn btn-g" data-x>Terminé</button><button class="btn btn-p" data-ok><span class="ms">add</span>Ajouter</button>',
+    onOk(){fcxQuickAdd();return false;},onOpen(bg){setTimeout(()=>{const f=$('fcx-front');if(f)f.focus();},60);
+      bg.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();e.stopPropagation();fcxQuickAdd();}});}});
 };
 window.fcxQuickAdd=function(){
   const fr=$('fcx-front'),bk=$('fcx-back');if(!fr||!bk)return;
@@ -425,8 +395,8 @@ window.fcxQuickAdd=function(){
   }
   try{saveAll();}catch(e){}
   showNotif(added>1?`${added} cartes ajoutées`:'Carte ajoutée','ok');
-  renderHub();
-  const f2=$('fcx-front');if(f2)f2.focus();
+  if(G('_afcView','hub')==='hub'&&document.body.dataset.screen==='all-flashcards')renderHub();
+  fr.value='';bk.value='';fr.focus();
 };
 window.fcxStartToday=function(){
   const tp=todayPool(poolAll());
@@ -466,8 +436,12 @@ function setFlip(on){
   const ar=$('fc-answer-row');if(ar)ar.classList.toggle('visible',on);
   const rv=$('fcx-reveal');if(rv)rv.hidden=on;
 }
+/* v101 : XP (et argent de la ville) rétablis. Une carte compte une fois par session : +2 sue, +1 sinon ; +10 dès 10 cartes */
+function showXP(){const e=$('fcx-xp');if(!e)return;e.hidden=!(S&&S.xp);const b=e.querySelector('b');if(b)b.textContent=S?S.xp:0;if(S&&S.xp){e.classList.remove('up');void e.offsetWidth;e.classList.add('up');}}
+function giveXP(n,kind){if(!S||!n||typeof gamAward!=='function')return;try{gamAward(n,kind||'activity',{q:0},{silent:true});S.xp+=n;showXP();}catch(e){}}
 window.startFCSession=function(cards,returnTo){
-  S={cards:shuf(cards.map(c=>({...c}))),cur:0,correct:0,returnTo:returnTo||'concepts',stats:{1:0,2:0,3:0,4:0},first:{},again:{},t0:Date.now(),done:0};
+  S={cards:shuf(cards.map(c=>({...c}))),cur:0,correct:0,returnTo:returnTo||'concepts',stats:{1:0,2:0,3:0,4:0},first:{},again:{},t0:Date.now(),done:0,xp:0};
+  showXP();
   try{fcSess=S;}catch(e){}
   const end=$('fcx-end');if(end){end.hidden=true;end.innerHTML='';}
   document.body.classList.remove('fcx-ended');
@@ -535,7 +509,7 @@ window.fcAnswer=function(g){
   const c=S.cards[S.cur];if(!c||S._busy)return;
   S._busy=true;
   applyGrade(c,g);S.stats[g]++;S.done++;
-  if(S.first[c.id]===undefined){S.first[c.id]=g;if(g>=2)S.correct++;}
+  if(S.first[c.id]===undefined){S.first[c.id]=g;if(g>=2)S.correct++;const X=G('GAM_XP',{})||{};giveXP(g>=2?(X.fcKnew||2):(X.fcAgain||1));}
   if(g===1){
     S.again[c.id]=(S.again[c.id]||0)+1;
     if(S.again[c.id]<=3){const pos=Math.min(S.cards.length,S.cur+5);S.cards.splice(pos,0,{...c,_again:true,_rev:c._rev});}
@@ -576,6 +550,7 @@ window.endFCSession=function(){
   const tot=S.stats[1]+S.stats[2]+S.stats[3]+S.stats[4]||1;
   const seg=(g,cls)=>S.stats[g]?`<i class="${cls}" style="flex:${S.stats[g]}"></i>`:'';
   try{if(typeof pushSessionHistory==='function')pushSessionHistory({type:'flashcards',total:firstN,correct:ok,secs});}catch(e){}
+  if(firstN>=10&&!S.paid){S.paid=1;giveXP((G('GAM_XP',{})||{}).session||10);}
   const end=$('fcx-end');
   document.body.classList.add('fcx-ended');
   end.innerHTML=`<div class="fcx-end-card">
@@ -590,6 +565,7 @@ window.endFCSession=function(){
       <div><b>${mm}:${String(ss).padStart(2,'0')}</b><span>temps</span></div>
       <div><b>${dueTomorrow}</b><span>à revoir demain</span></div>
     </div>
+    ${window.kxGain?kxGain(S.xp):''}
     <div class="fcx-end-btns">
       ${errs?`<button class="btn btn-g" onclick="fcxRetryErrors()"><span class="ms">replay</span>${errs>1?`Revoir mes ${errs} erreurs`:'Revoir mon erreur'}</button>`:''}
       <button class="btn btn-p" onclick="fcxExit()">Terminer</button>

@@ -15,7 +15,7 @@ const KEY='kp_scol';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GROUPS=[
   {id:'all',n:'Tout le site',ic:'public',s:[]},
-  {id:'quiz',n:'QCM et résultats',ic:'quiz',s:['quiz','results']},
+  {id:'quiz',n:'QCM et résultats',ic:'quiz',s:['quiz','results','qcm-hub']},
   {id:'flash',n:'Flashcards',ic:'style',s:['all-flashcards','concept-fc','fc-editor','concepts']},
   {id:'annales',n:'Annales',ic:'history_edu',s:['annales-hub','annales']},
   {id:'home',n:'Accueil',ic:'home',s:['home','modes-hub']},

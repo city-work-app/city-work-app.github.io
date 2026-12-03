@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kineplus-v105';
+const CACHE_NAME = 'kineplus-v106';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -25,11 +25,11 @@ self.addEventListener('install', event => {
   self.skipWaiting();
 });
 
-// Activate : suppression des anciens caches
+// Activate : suppression des anciens caches (v101 : les voix et modèles IA téléchargés sont gardés)
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE_NAME && !/^(kc-tts|kc-amb|transformers|webllm)/.test(k)).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();

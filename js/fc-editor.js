@@ -9,8 +9,8 @@
       Enregistrement AUTOMATIQUE (700 ms) dans concepts (dossiers conceptFolders) ou flashcards (cours).
       Champs : term / definition (texte simple, utilisé partout) + termHtml / defHtml (mise en forme, facultatif),
       imageQ / imageA ; dossier : name + desc.
-   3. Assistant IA à droite (Gemini, ai-gemini.js) : créer des cartes sur un sujet, texte à trous, Q/R,
-      depuis un PDF, compléter les définitions vides, améliorer ; aperçu à cocher puis « Ajouter ».
+   3. v101 : plus d'assistant intégré. fceAI() ouvre l'Atelier IA (ChatGPT, Gemini, Claude sur leur site) et
+      les cartes arrivent dans le paquet ouvert ; fcxAI(dossier) les range directement dans un dossier.
    4. Vue d'un dossier (après renderAFCList) : en-tête propre, Modifier / Générer / Ajouter, clic sur une
       carte = l'éditeur sur cette carte.
    ========================================================= */
@@ -43,11 +43,11 @@ const plainOf=el=>{const d=document.createElement('div');d.innerHTML=fcxSafeHtml
 const hasFmt=h=>/<(b|i|u|s|mark|sub|sup)>/.test(h);
 
 /* ───────── État ───────── */
-const E={key:null,kind:'folder',title:'',desc:'',rows:[],deleted:new Set(),saveT:0,savedAt:0,q:'',ai:{open:true,file:null,props:null,busy:false},back:'all-flashcards'};
+const E={key:null,kind:'folder',title:'',desc:'',rows:[],deleted:new Set(),saveT:0,savedAt:0,q:'',back:'all-flashcards'};
 function folders(){return G('conceptFolders',[])||[];}
 function listFor(kind){return kind==='course'?G('flashcards',[]):G('concepts',[]);}
 function load(key){
-  E.key=key;E.deleted=new Set();E.q='';E.ai.props=null;
+  E.key=key;E.deleted=new Set();E.q='';
   E.kind=key&&key.startsWith('__course_')?'course':'folder';
   let items=[];
   if(E.kind==='course'){const cid=key.slice(9);items=(G('flashcards',[])||[]).filter(f=>f.courseId===cid);const c=(G('courses',[])||[]).find(x=>x.id===cid);E.title=c?c.name:'Cours';E.desc='';}
@@ -171,16 +171,14 @@ window.fceNew=function(o){
   afterOpen(null,o);
 };
 function afterOpen(focusId,o){
-  if(o.ai&&!E.ai.open)fceToggleAI();
+  if(o.ai)setTimeout(fceAI,80);
   if(o.importList)setTimeout(fceImport,80);
   if(o.qcm)setTimeout(fceFromQcm,80);
-  if(o.pdf)setTimeout(()=>{const f=$('fce-ai-file');if(f)f.click();},120);
-  if(o.topic)setTimeout(()=>aiPreset(o.topic),80);
   if(o.img)setTimeout(()=>{const b=document.querySelector('#fce-list .fce-card .fce-img[data-s="q"]');if(b)b.click();},120);
   setTimeout(()=>{
     let el=null;
     if(focusId){const r=E.rows.find(x=>x.id===focusId);if(r){const c=document.querySelector(`.fce-card[data-k="${r.k}"]`);if(c){c.scrollIntoView({block:'center'});c.classList.add('fce-flash');el=c.querySelector('[data-f="term"]');}}}
-    else if(!o.ai&&!o.importList&&!o.qcm&&!o.pdf&&!o.topic){const r=E.rows.find(isEmpty);if(r)el=document.querySelector(`.fce-card[data-k="${r.k}"] [data-f="term"]`);else el=$('fce-title');if(!E.key&&!E.title)el=$('fce-title');}
+    else if(!o.ai&&!o.importList&&!o.qcm){const r=E.rows.find(isEmpty);if(r)el=document.querySelector(`.fce-card[data-k="${r.k}"] [data-f="term"]`);else el=$('fce-title');if(!E.key&&!E.title)el=$('fce-title');}
     if(el)el.focus();
   },60);
 }
@@ -205,7 +203,7 @@ function cardHTML(r,i){
     <div class="fce-card-top">
       <span class="fce-num">${i+1}</span>
       <span class="fce-flex"></span>
-      <button class="fce-tb" data-act="ai" tabindex="-1" title="Compléter avec l’IA"><span class="ms">auto_awesome</span></button>
+      <button class="fce-tb" data-act="ai" tabindex="-1" title="Compléter le côté vide"><span class="ms">edit_note</span></button>
       <button class="fce-tb fce-grip" tabindex="-1" title="Glisser pour déplacer"><span class="ms">drag_indicator</span></button>
       <button class="fce-tb" data-act="swap" tabindex="-1" title="Inverser terme et définition"><span class="ms">swap_vert</span></button>
       <button class="fce-tb del" data-act="del" tabindex="-1" title="Supprimer la carte"><span class="ms">delete</span></button>
@@ -219,7 +217,7 @@ function cardHTML(r,i){
 function render(){
   const root=$('fce-root');if(!root)return;
   const isCourse=E.kind==='course',fixedTitle=isCourse||E.key==='__none__';
-  root.className='fce'+(E.ai.open?' fce-ai-on':'');
+  root.className='fce';
   root.innerHTML=`
   <div class="fce-main">
     <section class="fce-head">
@@ -240,16 +238,16 @@ function render(){
     <div class="fce-toolbar">
       <label class="fce-search"><span class="ms">search</span><input id="fce-q" placeholder="Rechercher dans les cartes" value="${esc(E.q)}"></label>
       <span class="fce-flex"></span>
+      <button class="btn btn-g btn-sm" onclick="fceAI()"><span class="ms">auto_awesome</span>Avec une IA</button>
       <button class="btn btn-g btn-sm" onclick="fceImport()"><span class="ms">download</span>Importer</button>
       <button class="btn btn-g btn-sm" onclick="fceFromQcm()"><span class="ms">quiz</span>Depuis mes QCM</button>
       <button class="fce-tbb" title="Inverser tous les termes et définitions" onclick="fceSwapAll()"><span class="ms">swap_horiz</span></button>
-      <button class="fce-tbb fce-ai-t${E.ai.open?' on':''}" title="Assistant IA" onclick="fceToggleAI()"><span class="ms">auto_awesome</span></button>
+
     </div>
     <div class="fce-list" id="fce-list">${E.rows.map(cardHTML).join('')}</div>
     <button class="fce-add" onclick="fceAddRow(true)"><span class="ms">add</span>Ajouter une carte<kbd>Ctrl + Entrée</kbd></button>
     <div class="fce-foot"><span id="fce-count"></span><span class="fce-flex"></span><button class="btn btn-g" onclick="fceClose()">Terminé</button><button class="btn btn-p" onclick="fceStudy()"><span class="ms">play_arrow</span>Réviser</button></div>
   </div>
-  <aside class="fce-ai" id="fce-ai">${aiHTML()}</aside>
   <div class="fce-fmt" id="fce-fmt" role="toolbar" aria-label="Mise en forme">
     <button data-cmd="bold" title="Gras (Ctrl+B)"><span class="ms">format_bold</span></button>
     <button data-cmd="italic" title="Italique (Ctrl+I)"><span class="ms">format_italic</span></button>
@@ -340,7 +338,6 @@ function bind(){
     fmtFor.dispatchEvent(new Event('input',{bubbles:true}));
   });
   initDrag(list);
-  bindAI();
 }
 /* v70 : la barre de mise en forme se range dans le haut de la carte où l'on écrit (avant : flottante, elle passait sur le texte). */
 function showFmt(ed){
@@ -415,7 +412,7 @@ document.addEventListener('keydown',e=>{
   if(!(e.ctrlKey||e.metaKey)||e.key!=='Enter'||e.defaultPrevented)return;
   if(document.body.dataset.screen!=='fc-editor'||!$('fce-list'))return;
   if(document.querySelector('.kc-dlg-bg,.mdbg.open,.fce-aipop'))return;
-  const t=e.target;if(t&&t.closest&&t.closest('#fce-ai'))return;
+  const t=e.target;
   e.preventDefault();window.fceAddRow(true);
 });
 window.fceAddRow=function(focus,r){
@@ -537,152 +534,36 @@ window.fceFromQcm=function(){
 };
 window.fceCreate=function(){
   const tiles=[
-    ['picture_as_pdf','#EF4444','Depuis un PDF','L’IA lit ton cours et crée les cartes essentielles',"fceNew({ai:true,pdf:true})"],
-    ['edit_note','#3D63FF','Partir de zéro','Écris tes cartes une par une, avec mise en forme',"fceNew()"],
+    ['edit_note','#3D63FF','Écrire mes cartes','Une par une, avec mise en forme et images',"fceNew()"],
+    ['auto_awesome','#8B5CF6','Avec une IA','Ton PDF, un cours ou un sujet : ChatGPT ou Gemini écrit les cartes, tu colles',"fcxAI()"],
+    ['bolt','#F59E0B','Ajout rapide','Un recto, un verso, et on passe à la suivante',"fcxQuick()"],
     ['quiz','#10B981','Depuis mes QCM','Chaque question devient une carte',"fceNew({qcm:true})"],
-    ['add_photo_alternate','#F59E0B','Avec des images','Schémas, radios, anatomie : une image au recto ou au verso',"fceNew({img:true})"],
-    ['auto_awesome','#8B5CF6','Sur un sujet avec l’IA','Donne un thème, l’IA écrit les cartes',"fceNew({ai:true,topic:'topic'})"],
-    ['download','#0EA5E9','Importer depuis une autre appli','Anki, Quizlet, Knowt, Notion, Excel…',"(window.kcImportOpen?kcImportOpen():fceNew({importList:true}))"]
-  ];
-  const d=dlg(`<button class="fcd-x" data-close aria-label="Fermer"><span class="ms">close</span></button>
+    ['add_photo_alternate','#EF4444','Avec des images','Schémas, radios, anatomie au recto ou au verso',"fceNew({img:true})"],
+    ['download','#0EA5E9','Importer','Anki, Quizlet, Knowt, Notion, Excel…',"(window.kcImportOpen?kcImportOpen():fceNew({importList:true}))"]
+  ];  const d=dlg(`<button class="fcd-x" data-close aria-label="Fermer"><span class="ms">close</span></button>
     <h2 class="fcc-h">Créer des flashcards</h2><p class="fcd-lead">Choisis comment tu veux commencer</p>
     <div class="fcc-grid">${tiles.map(([ic,c,t,s,fn])=>`<button class="fcc-tile" data-fn="${esc(fn)}"><span class="fcc-ic" style="--c:${c}"><span class="ms">${ic}</span></span><b>${t}</b><small>${s}</small></button>`).join('')}</div>
     <div class="fcc-foot"><button class="btn btn-g btn-sm" data-close onclick="openModal('modal-concept-folder');document.getElementById('cfol-name').value='';document.getElementById('cfol-delete-btn').style.display='none';document.getElementById('cfol-modal-title').textContent='Nouveau dossier';window._editConceptFolderId=null"><span class="ms">create_new_folder</span>Nouveau dossier vide</button></div>`,'fcd-create');
   d.el.querySelectorAll('.fcc-tile').forEach(b=>b.onclick=()=>{d.close();try{(new Function(b.dataset.fn))();}catch(e){console.warn(e);}});
 };
 
-/* ───────── Assistant IA ───────── */
-const SCHEMA={type:'ARRAY',items:{type:'OBJECT',properties:{recto:{type:'STRING'},verso:{type:'STRING'}},required:['recto','verso']}};
-const PRESETS=[
-  ['auto_awesome','Créer des cartes sur…','Crée 15 flashcards sur '],
-  ['format_strikethrough','Texte à trous sur…','Crée 12 cartes « texte à trous » (une phrase clé avec [ … ] au recto, le mot manquant au verso) sur '],
-  ['help','Questions-réponses sur…','Crée 12 flashcards question → réponse sur '],
-  ['picture_as_pdf','Depuis un PDF','@pdf'],
-  ['edit_note','Compléter les définitions vides','@fill'],
-  ['auto_fix_high','Améliorer mes cartes','@improve']
-];
-function aiHTML(){
-  const on=window.KAI&&KAI.hasKey(),f=E.ai.file;
-  return `<div class="fce-ai-h"><span class="ms">auto_awesome</span><b>Assistant IA</b><span class="fce-flex"></span><button class="fce-tb" title="Fermer" onclick="fceToggleAI()"><span class="ms">close</span></button></div>
-  <div class="fce-ai-body" id="fce-ai-body">
-    ${on?'':`<div class="fce-ai-key"><span class="ms">bolt</span><div><b>Active l’IA gratuite</b><small>Gemini de Google : gratuit, 2 minutes, une seule fois.</small></div><button class="btn btn-p btn-sm" onclick="KAI.openKeyDialog().then(()=>fceAIRefresh())">Activer</button></div>`}
-    <p class="fce-ai-lead">Dis-moi quelles cartes créer, ou choisis :</p>
-    <div class="fce-ai-pre">${PRESETS.map(([ic,t],i)=>`<button class="ua-chip fce-pre" data-i="${i}"><span class="ms">${ic}</span>${t}</button>`).join('')}</div>
-    <div id="fce-ai-out">${propsHTML()}</div>
-    ${on?'':`<button class="fce-ai-manual" onclick="bciSwitchTab('ia');openModal('modal-bulk-concepts')"><span class="ms">content_paste</span>Sans clé : copier le prompt pour ChatGPT, puis coller la réponse</button>`}
-  </div>
-  <div class="fce-ai-in">
-    ${f?`<div class="fce-ai-file"><span class="ms">picture_as_pdf</span><span>${esc(f.name)}</span><button title="Retirer" onclick="fceAIRmFile()"><span class="ms">close</span></button></div>`:''}
-    <div class="fce-ai-box">
-      <button class="fce-tb" title="Joindre un PDF" onclick="document.getElementById('fce-ai-file').click()"><span class="ms">attach_file</span></button>
-      <textarea id="fce-ai-q" rows="1" placeholder="Ex. : 15 cartes sur les nerfs du membre supérieur"></textarea>
-      <button class="fce-ai-send" id="fce-ai-send" onclick="fceAIGo()" aria-label="Envoyer"><span class="ms">${E.ai.busy?'hourglass_top':'arrow_upward'}</span></button>
-    </div>
-    <input type="file" id="fce-ai-file" accept="application/pdf" hidden>
-  </div>`;
-}
-function propsHTML(){
-  const p=E.ai.props;if(!p)return '';
-  if(p.loading)return `<div class="fce-ai-load"><span class="fce-spin"></span>${esc(p.loading)}</div>`;
-  if(p.err)return `<div class="ua-err"><span class="ms">error</span><span>${esc(p.err)}</span></div>`;
-  if(!p.items.length)return '';
-  return `<div class="fce-props">
-    <div class="fce-props-h"><b>${p.items.length} carte${p.items.length>1?'s':''} proposée${p.items.length>1?'s':''}</b><button class="fce-link" onclick="fceAIAll()">Tout ${p.items.every(x=>x.on)?'décocher':'cocher'}</button></div>
-    ${p.items.map((x,i)=>`<label class="fce-prop${x.on?' on':''}"><input type="checkbox" data-i="${i}"${x.on?' checked':''}><span><b>${esc(x.recto)}</b><small>${esc(x.verso)}</small></span></label>`).join('')}
-    <div class="fce-props-b"><button class="btn btn-g btn-sm" onclick="fceAIClear()">Effacer</button><button class="btn btn-p btn-sm" onclick="fceAIAdd()"><span class="ms">${p.mode==='improve'?'auto_fix_high':'add'}</span>${p.mode==='improve'?'Remplacer mes cartes':'Ajouter '+p.items.filter(x=>x.on).length+' carte'+(p.items.filter(x=>x.on).length>1?'s':'')}</button></div>
-  </div>`;
-}
-function bindAI(){
-  const box=$('fce-ai');if(!box)return;
-  box.addEventListener('click',e=>{const b=e.target.closest('.fce-pre');if(b)aiPreset(+b.dataset.i);});
-  box.addEventListener('change',e=>{
-    if(e.target.id==='fce-ai-file'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f){E.ai.file=f;fceAIRefresh();if(!($('fce-ai-q')||{}).value)aiRun('Crée les flashcards essentielles de ce cours pour l’examen (20 à 30 cartes).');}}
-    const cb=e.target.closest('.fce-prop input');if(cb&&E.ai.props){E.ai.props.items[+cb.dataset.i].on=cb.checked;outRefresh();}
-  });
-  const q=$('fce-ai-q');
-  if(q){q.addEventListener('input',()=>{q.style.height='auto';q.style.height=Math.min(q.scrollHeight,140)+'px';});q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();fceAIGo();}});}
-}
-window.fceAIRefresh=function(){const a=$('fce-ai');if(a){const v=($('fce-ai-q')||{}).value||'';a.innerHTML=aiHTML();bindAI();const q=$('fce-ai-q');if(q)q.value=v;}};
-function outRefresh(){const o=$('fce-ai-out');if(o)o.innerHTML=propsHTML();}
-window.fceToggleAI=function(){E.ai.open=!E.ai.open;const r=$('fce-root');if(r)r.classList.toggle('fce-ai-on',E.ai.open);document.querySelectorAll('.fce-ai-t').forEach(b=>b.classList.toggle('on',E.ai.open));if(E.ai.open)setTimeout(()=>{const q=$('fce-ai-q');if(q)q.focus();},60);};
-window.fceAIRmFile=function(){E.ai.file=null;fceAIRefresh();};
-window.fceAIAll=function(){const p=E.ai.props;if(!p)return;const all=p.items.every(x=>x.on);p.items.forEach(x=>x.on=!all);outRefresh();};
-window.fceAIClear=function(){E.ai.props=null;outRefresh();};
-function aiPreset(i){
-  if(!E.ai.open)fceToggleAI();
-  if(i==='topic'){const q=$('fce-ai-q');if(q){q.value='Crée 15 flashcards sur ';q.focus();}return;}
-  const p=PRESETS[i];if(!p)return;
-  if(p[2]==='@pdf'){$('fce-ai-file').click();return;}
-  if(p[2]==='@fill'){aiFill();return;}
-  if(p[2]==='@improve'){aiImprove();return;}
-  const q=$('fce-ai-q');if(q){q.value=p[2];q.focus();q.setSelectionRange(q.value.length,q.value.length);}
-}
-window.fceAIGo=function(){
-  if(E.ai.busy)return;
-  const q=$('fce-ai-q'),t=q?q.value.trim():'';
-  if(!t&&!E.ai.file){if(q)q.focus();return;}
-  aiRun(t||'Crée les flashcards essentielles de ce cours pour l’examen (20 à 30 cartes).');
+/* ───────── Avec une IA (Atelier IA) ───────── */
+window.fceAI=function(){
+  if(typeof window.kiaNew!=='function'){showNotif('Atelier IA non chargé','err');return;}
+  kiaNew('cards',{courseId:E.kind==='course'&&E.key?E.key.slice(9):'',onCards(cards,title){
+    if(!E.title&&E.kind==='folder'&&title){E.title=String(title).slice(0,80);const t=$('fce-title');if(t)t.value=E.title;}
+    addRows(cards.map(c=>[c.r,c.v]));
+  }});
 };
-function existing(){return E.rows.filter(r=>r.term.trim()).map(r=>'- '+r.term.trim().slice(0,80)).slice(0,120).join('\n');}
-const SYS='Tu crées des flashcards de révision pour un étudiant en kinésithérapie (anatomie, physiologie, neurologie, biomécanique, pathologies, pharmacologie…). Écris dans la langue de la demande (français par défaut). Recto : court (terme, question précise ou phrase à trous avec [ … ]). Verso : exact, concis (1 à 3 phrases), avec les chiffres et mots-clés utiles à l’examen. Une seule notion par carte, pas de doublon.';
-async function aiCall(prompt,extraParts,o){
-  if(!window.KAI){showNotif('Module IA non chargé','err');return null;}
-  if(!(await KAI.ensureKey())){fceAIRefresh();return null;}
-  E.ai.busy=true;fceAIRefresh();
-  E.ai.props={loading:(o&&o.loading)||'L’IA écrit tes cartes…',items:[]};outRefresh();
-  try{
-    const parts=[...(extraParts||[]),{text:prompt}];
-    const res=await KAI.ask({system:SYS,contents:[{role:'user',parts}],json:true,schema:(o&&o.schema)||SCHEMA,temperature:.5});
-    return res;
-  }catch(e){E.ai.props={err:e.message||'Erreur de l’IA',items:[]};if(e.kind==='key')KAI.openKeyDialog();return null;}
-  finally{E.ai.busy=false;const s=$('fce-ai-send');if(s)s.innerHTML='<span class="ms">arrow_upward</span>';}
-}
-async function aiRun(prompt){
-  const extra=[];
-  if(E.ai.file){try{const p=await KAI.pdfPart(E.ai.file);extra.push(p.part);}catch(e){showNotif(e.message||'PDF illisible','err');}}
-  const ex=existing();
-  const res=await aiCall(prompt+(ex?'\n\nCartes déjà présentes (ne pas refaire) :\n'+ex:''),extra,{loading:E.ai.file?'L’IA lit ton PDF et écrit les cartes…':'L’IA écrit tes cartes…'});
-  if(!res){outRefresh();return;}
-  const items=(Array.isArray(res)?res:[]).filter(x=>x&&x.recto&&x.verso).map(x=>({recto:String(x.recto).trim(),verso:String(x.verso).trim(),on:true}));
-  E.ai.props={mode:'add',items};
-  if(!items.length)E.ai.props={err:'L’IA n’a proposé aucune carte : reformule ta demande.',items:[]};
-  const q=$('fce-ai-q');if(q&&items.length)q.value='';
-  outRefresh();
-  if(!E.title&&E.ai.file)E.title=E.ai.file.name.replace(/\.pdf$/i,'').slice(0,80),($('fce-title')||{}).value=E.title;
-}
-async function aiFill(){
-  const todo=E.rows.map((r,i)=>({r,i})).filter(x=>x.r.term.trim()&&!x.r.def.trim());
-  if(!todo.length){showNotif('Aucune carte avec un terme sans définition','ok');return;}
-  const schema={type:'ARRAY',items:{type:'OBJECT',properties:{n:{type:'INTEGER'},verso:{type:'STRING'}},required:['n','verso']}};
-  const res=await aiCall('Écris la définition (verso) de chacun de ces termes, numérotés :\n'+todo.map((x,k)=>(k+1)+'. '+x.r.term).join('\n')+'\nRéponds avec n = numéro du terme.',[],{schema,loading:'L’IA complète tes définitions…'});
-  if(!res){outRefresh();return;}
-  let n=0;(Array.isArray(res)?res:[]).forEach(x=>{const t=todo[(x.n|0)-1];if(t&&x.verso){t.r.def=String(x.verso).trim();t.r.defHtml='';n++;}});
-  E.ai.props=null;outRefresh();render();schedule();
-  showNotif(n+' définition'+(n>1?'s':'')+' complétée'+(n>1?'s':''),'ok');
-}
-async function aiImprove(){
-  const rows=E.rows.filter(r=>!isEmpty(r)&&r.term.trim()&&r.def.trim());
-  if(!rows.length){showNotif('Écris d’abord quelques cartes','err');return;}
-  const res=await aiCall('Améliore ces flashcards : corrige les erreurs, rends le recto plus précis et le verso plus clair et concis, garde le même nombre de cartes et le même ordre.\n'+JSON.stringify(rows.slice(0,80).map(r=>({recto:r.term,verso:r.def}))),[],{loading:'L’IA relit tes cartes…'});
-  if(!res){outRefresh();return;}
-  const items=(Array.isArray(res)?res:[]).filter(x=>x&&x.recto&&x.verso).map(x=>({recto:String(x.recto),verso:String(x.verso),on:true}));
-  E.ai.props={mode:'improve',items,targets:rows.slice(0,80).map(r=>r.k)};outRefresh();
-}
-window.fceAIAdd=function(){
-  const p=E.ai.props;if(!p)return;
-  if(p.mode==='improve'){
-    let n=0;p.items.forEach((x,i)=>{if(!x.on)return;const r=E.rows.find(y=>y.k===p.targets[i]);if(r){r.term=x.recto;r.def=x.verso;r.termHtml='';r.defHtml='';n++;}});
-    E.ai.props=null;render();schedule();showNotif(n+' cartes améliorées','ok');return;
-  }
-  const sel=p.items.filter(x=>x.on);if(!sel.length)return;
-  E.ai.props=null;
-  addRows(sel.map(x=>[x.recto,x.verso]));
-  showNotif(sel.length+' carte'+(sel.length>1?'s':'')+' ajoutée'+(sel.length>1?'s':''),'ok');
+window.fcxAI=function(folder){
+  if(typeof window.kiaNew!=='function'){showNotif('Atelier IA non chargé','err');return;}
+  if(folder&&folder.startsWith('__course_')){fceOpen(folder,null,{ai:true});return;}
+  kiaNew('cards',folder?{folder:folder==='__none__'?'':folder}:null);
 };
 /* ───────── Compléter une carte (16 nov. 2026) ─────────
-   1. Gemini si une clé est enregistrée ; 2. IA intégrée au navigateur (Chrome, sans clé) ;
-   3. mes propres cartes (même terme ailleurs) ; 4. Wikipédia (terme → définition) ;
-   5. sinon : petit menu → toutes les cartes vides d'un coup par copier-coller (ChatGPT / Gemini, sans clé) ou activer Gemini. */
+   1. IA intégrée au navigateur (Chrome, sans clé) ; 2. mes propres cartes (même terme ailleurs) ; 3. Wikipédia ;
+   4. sinon toutes les cartes à moitié vides d'un coup, par copier-coller avec ChatGPT / Gemini. */
+const SYS='Tu complètes des flashcards de révision. Écris dans la langue de la carte, de façon exacte et courte (30 mots au plus). N’invente rien.';
 const nrm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 function ownLookup(text,wantDef){
   const n=nrm(text);if(n.length<2)return null;
@@ -735,39 +616,18 @@ async function aiRow(r,btn){
   const ask=hasT?'Donne seulement le verso (définition concise, 1 à 3 phrases, dans la même langue que le terme) de cette flashcard : '+r.term:'Donne seulement le recto (terme ou question courte, dans la même langue) correspondant à cette définition : '+r.def;
   btn.classList.add('busy');btn.disabled=true;
   try{
-    if(window.KAI&&KAI.hasKey()){
-      try{const t=await KAI.ask({system:SYS,contents:[{role:'user',parts:[{text:ask}]}],temperature:.3});if(setSide(r,hasT,t))return;}
-      catch(e){showNotif((e.message||'Erreur de Gemini')+' — j’essaie autrement','err');}
-    }
     const b=await browserAI(ask);if(b&&setSide(r,hasT,b)){showNotif('Complété par l’IA du navigateur','ok');return;}
     const own=ownLookup(hasT?r.term:r.def,!!hasT);if(own&&setSide(r,hasT,own)){showNotif('Trouvé dans tes autres cartes','ok');return;}
     if(hasT){const w=await wikiDef(r.term);if(w&&setSide(r,hasT,w)){showNotif('Définition trouvée sur Wikipédia : vérifie-la','ok');return;}}
-    aiMenu(btn);
+    relayFill();
   }finally{btn.classList.remove('busy');btn.disabled=false;}
-}
-function aiMenu(btn){
-  document.querySelectorAll('.fce-aipop').forEach(x=>x.remove());
-  const todo=E.rows.filter(x=>!!x.term.trim()!==!!x.def.trim());
-  const pop=document.createElement('div');pop.className='fce-aipop';
-  pop.innerHTML=`<b>Pas d’IA disponible ici</b><small>Choisis comment compléter :</small>
-    <button data-m="relay"><span class="ms">content_paste</span><span><b>Avec ChatGPT ou Gemini</b><small>Copier-coller, gratuit, sans clé · ${todo.length} carte${todo.length>1?'s':''} à compléter d’un coup</small></span></button>
-    <button data-m="key"><span class="ms">bolt</span><span><b>Activer Gemini</b><small>Réponse instantanée en un clic (clé gratuite, 2 min)</small></span></button>`;
-  document.body.appendChild(pop);
-  const R=btn.getBoundingClientRect(),W=300;
-  pop.style.left=Math.max(12,Math.min(window.innerWidth-W-12,R.right-W))+'px';
-  pop.style.top=(R.bottom+8+pop.offsetHeight>window.innerHeight?R.top-pop.offsetHeight-8:R.bottom+8)+'px';
-  const close=e=>{if(e&&pop.contains(e.target))return;pop.remove();document.removeEventListener('mousedown',close,true);};
-  setTimeout(()=>document.addEventListener('mousedown',close,true),0);
-  pop.addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(!m)return;close();
-    if(m.dataset.m==='key'){if(window.KAI)KAI.openKeyDialog().then(ok=>{if(ok&&KAI.hasKey())btn.click();});}
-    else relayFill();});
 }
 function relayFill(){
   const todo=E.rows.filter(x=>!!x.term.trim()!==!!x.def.trim());
   if(!todo.length){showNotif('Aucune carte à moitié remplie','ok');return;}
   if(!window.KIA||!KIA.relay){showNotif('Atelier IA non chargé','err');return;}
   const lines=todo.map((x,i)=>`${i+1}. recto : ${x.term.trim()||'(à compléter)'} | verso : ${x.def.trim()||'(à compléter)'}`).join('\n');
-  const prompt=`Tu complètes des flashcards de révision pour un étudiant en kinésithérapie.
+  const prompt=`Tu complètes des flashcards de révision pour un étudiant.
 Pour chaque carte, écris le côté marqué « (à compléter) » :
 - verso = définition exacte et concise (1 à 3 phrases), avec les mots-clés utiles à l’examen ;
 - recto = terme ou question courte.
@@ -824,7 +684,7 @@ function decorate(){
   ar.classList.add('fcv-actions');
   ar.innerHTML=`<button class="btn btn-g" onclick="fceOpen('${key}')"><span class="ms">edit_note</span>Modifier les cartes</button>
     <button class="btn btn-g" onclick="fceOpen('${key}',null,{add:true})"><span class="ms">add</span>Ajouter</button>
-    <button class="btn btn-g" onclick="fceOpen('${key}',null,{ai:true})"><span class="ms">auto_awesome</span>Générer avec l’IA</button>
+    <button class="btn btn-g" onclick="fcxAI('${key}')"><span class="ms">auto_awesome</span>Avec une IA</button>
     <span class="fce-flex"></span>
     <button class="fce-tbb${sel?' on':''}" id="afc-sel-toggle" title="${sel?'Annuler la sélection':'Sélectionner des cartes'}" onclick="toggleAFCSelectMode()"><span class="ms">${sel?'close':'checklist'}</span></button>
     <button class="fce-tbb" title="Tout déplacer vers un autre dossier" onclick="afcSelectAll();afcMoveSelected()"><span class="ms">drive_file_move</span></button>
@@ -833,8 +693,8 @@ function decorate(){
   if(subHTML){list.insertAdjacentHTML('afterbegin',subHTML+(items.length?'<div class="fcx-sec"><h2>Cartes</h2><span>'+items.length+'</span></div>':''));}
   if(!items.length&&subHTML){list.querySelectorAll('.empty-state').forEach(x=>x.remove());return;}
   if(!items.length){
-    list.innerHTML=`<div class="fcv-empty"><span class="ms">style</span><b>Ce dossier est vide</b><small>Écris tes cartes ou laisse l’IA les créer à partir de ton cours.</small>
-      <div><button class="btn btn-p" onclick="fceOpen('${key}',null,{add:true})"><span class="ms">edit_note</span>Créer des cartes</button><button class="btn btn-g" onclick="fceOpen('${key}',null,{ai:true})"><span class="ms">auto_awesome</span>Avec l’IA</button></div></div>`;
+    list.innerHTML=`<div class="fcv-empty"><span class="ms">style</span><b>Ce dossier est vide</b><small>Écris tes cartes, ou demande-les à ChatGPT ou Gemini à partir de ton cours.</small>
+      <div><button class="btn btn-p" onclick="fceOpen('${key}',null,{add:true})"><span class="ms">edit_note</span>Créer des cartes</button><button class="btn btn-g" onclick="fcxAI('${key}')"><span class="ms">auto_awesome</span>Avec une IA</button></div></div>`;
     return;
   }
   if(!sel)list.querySelectorAll('.afc-item').forEach(el=>{

@@ -29,13 +29,14 @@ const CAT=[
   {id:'all',grp:'Modes de jeu',n:'Tout mélangé',ic:'shuffle',t:'violet',d:'Toutes tes questions, dans le désordre',go:()=>fn('startAll')},
   {id:'hard',grp:'Modes de jeu',n:'Questions dures',ic:'whatshot',t:'orange',d:'Tes points faibles',go:()=>fn('startHard')},
   {id:'cible',grp:'Modes de jeu',n:'Révision ciblée',ic:'my_location',t:'rose',d:'Difficiles et moyennes à revoir',go:()=>fn('startCiblé')},
-  {id:'smart',grp:'Modes de jeu',n:'Révision intelligente',ic:'psychology',t:'green',d:'L’IA part de tes points faibles',go:()=>fn('startSmartReview')},
-  {id:'modes',grp:'Modes de jeu',n:'Tous les modes',ic:'quiz',t:'sky',d:'Quiz & modes de jeu',go:()=>fn('showScreen','modes-hub')},
+  {id:'smart',grp:'Modes de jeu',n:'Révision intelligente',ic:'psychology',t:'green',d:'Tes points faibles d’abord',go:()=>fn('startSmartReview')},
+  {id:'qcm',grp:'Modes de jeu',n:'QCM',ic:'quiz',t:'sky',d:'Tous tes cours, un clic pour lancer',go:()=>fn('showScreen','qcm-hub')},
+  {id:'examen',grp:'Modes de jeu',n:'Examen blanc',ic:'timer',t:'sky',d:'Chronomètre et note sur 20',go:()=>fn('showScreen','annales')},
+  {id:'modes',grp:'Modes de jeu',n:'Tous les modes',ic:'sports_esports',t:'sky',d:'Quiz et jeux',go:()=>fn('showScreen','modes-hub')},
   /* Outils */
   {id:'mindmap',grp:'Outils',n:'Cartes mentales',ic:'account_tree',t:'violet',d:'Tes cartes et tableaux blancs',go:()=>fn('showScreen','mindmap')},
   {id:'ultra',grp:'Outils',n:'Apprentissage Ultra',ic:'psychology_alt',t:'violet',d:'Un cours expliqué par l’IA',go:()=>fn('showScreen','ultra')},
   {id:'atelier',grp:'Outils',n:'Atelier IA',ic:'auto_fix_high',t:'amber',d:'ChatGPT, Gemini, Claude en copier-coller',go:()=>fn('showScreen','atelier')},
-  {id:'pdfqcm',grp:'Outils',n:'PDF → QCM',ic:'picture_as_pdf',t:'orange',d:'Crée des QCM depuis un PDF',go:()=>window.open('pdf-qcm.html','_blank')},
   {id:'outils',grp:'Outils',n:'Tous les outils',ic:'handyman',t:'sky',d:'Imagerie, Studio, enregistrements…',go:()=>fn('showScreen','outils')},
   /* Pages */
   {id:'matieres',grp:'Pages',n:'Mes matières',ic:'folder_open',t:'sky',d:'Tes cours rangés par matière',go:()=>fn('showScreen','matieres-hub')},

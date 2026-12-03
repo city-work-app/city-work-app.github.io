@@ -123,6 +123,8 @@ function navCfg(){
   const s=load().nav||{};
   const known=new Set(Object.keys(n0.items));
   let groups=Array.isArray(s.groups)&&s.groups.length?s.groups.map(g=>({label:String(g.label||''),items:(g.items||[]).filter(k=>known.has(k))})):n0.groups.map(g=>({label:g.label,items:g.items.slice()}));
+  /* v101 : menu rangé avant l'arrivée de la page QCM → la rubrique Réviser prend le nouvel ordre (une fois ; ensuite on respecte le rangement de l'étudiant) */
+  if(known.has('qcm-hub')&&!groups.some(g=>g.items.includes('qcm-hub'))){const W=n0.groups[0].items.slice();groups.forEach(g=>{g.items=g.items.filter(k=>!W.includes(k));});const t=groups.find(g=>g.label===n0.groups[0].label)||groups[0];t.items=W.concat(t.items);}
   const seen=new Set();groups.forEach(g=>{g.items=g.items.filter(k=>!seen.has(k)&&seen.add(k));});
   const miss=[...known].filter(k=>!seen.has(k));
   if(miss.length){if(!groups.length)groups.push({label:'',items:[]});groups[groups.length-1].items.push(...miss);}

@@ -348,10 +348,10 @@ window.khTargeted=function(){
 };
 
 /* ---------- Barre du bas : onglet actif selon l'écran ---------- */
-const NAV={home:'nav-home','modes-hub':'nav-modes',agenda:'nav-agenda',social:'nav-social',friends:'nav-social','friend-profile':'nav-social',city:'nav-city'};
+const NAV={home:'nav-home','modes-hub':'nav-modes','qcm-hub':'nav-modes','all-flashcards':'nav-modes',mindmap:'nav-modes',agenda:'nav-agenda',social:'nav-social',friends:'nav-social','friend-profile':'nav-social',city:'nav-city'};
 /* Menu de gauche : sur un sous-écran, la rubrique parente reste surlignée (on sait où on est) */
 const PARENT={'fc-editor':'all-flashcards',matiere:'matieres-hub',subfolder:'matieres-hub',course:'matieres-hub',fiche:'matieres-hub','matiere-options':'matieres-hub',
-  annales:'annales-hub',profil:'profil-hub',stats:'profil-hub',manage:'profil-hub',heatmap:'profil-hub',
+  annales:'modes-hub',quiz:'qcm-hub',results:'qcm-hub',profil:'profil-hub',stats:'profil-hub',manage:'profil-hub',heatmap:'profil-hub',
   concepts:'all-flashcards','concept-fc':'all-flashcards',plan:'partiels',friends:'social','friend-profile':'social',
   'mindmap-editor':'mindmap','imaging-session':'outils','audio-folder':'outils',braindump:'matieres-hub',
   ultra:'outils',atelier:'outils',prompts:'outils',imaging:'outils',audio:'outils'};

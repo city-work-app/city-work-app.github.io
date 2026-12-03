@@ -96,7 +96,7 @@ function _tbToggle(targetScreen, altScreen){
 }
 
 // ── Profondeur de navigation (transitions directionnelles)
-const _screenDepths={home:0,house:0,city:0,agenda:0,social:0,annales:0,concepts:0,profil:0,stats:0,manage:0,prompts:0,heatmap:0,plan:0,braindump:0,partiels:0,imaging:0,mindmap:0,diagram:0,friends:0,audio:0,'audio-folder':1,'matieres-hub':0,'matiere-options':1,matiere:1,subfolder:2,course:3,'mindmap-editor':1,'diagram-editor':1,'friend-profile':1,quiz:4,results:4,fiche:4,'concept-fc':4,'imaging-session':4,match:4};
+const _screenDepths={home:0,'qcm-hub':0,house:0,city:0,agenda:0,social:0,annales:0,concepts:0,profil:0,stats:0,manage:0,prompts:0,heatmap:0,plan:0,braindump:0,partiels:0,imaging:0,mindmap:0,diagram:0,friends:0,audio:0,'audio-folder':1,'matieres-hub':0,'matiere-options':1,matiere:1,subfolder:2,course:3,'mindmap-editor':1,'diagram-editor':1,'friend-profile':1,quiz:4,results:4,fiche:4,'concept-fc':4,'imaging-session':4,match:4};
 let _navDepth=0;
 window._navHistory=[];
 window._navGoingBack=false;
@@ -205,7 +205,7 @@ function showScreen(id){
   setTimeout(updateQuizIndicator,30);
   window.scrollTo(0,0);
   if(id==='home'){renderHome();if(typeof renderDesktopSidebar==='function')renderDesktopSidebar();}
-  if(id==='annales'){renderAnnales();setAnnalesMode(true);}
+  if(id==='annales')renderAnnales();
   if(id==='home'){setAnnalesMode(false);}
   if(id==='matiere')renderMatiere();
   if(id==='subfolder')renderSubFolder();

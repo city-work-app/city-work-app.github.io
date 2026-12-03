@@ -1,0 +1,361 @@
+/* =========================================================
+   kc-v101.js — série de demandes du 3 déc. 2026
+   1. Page « QCM » (#screen-qcm-hub, menu Réviser) : toutes les matières et leurs cours sur une seule page, un clic
+      lance le QCM (fenêtre « Réviser » habituelle). QCM à reprendre, filtre par matière, recherche, matières terminées.
+      Réglages : kp_qcm_f (matière filtrée), kp_qcm_col ({idMatière:1} repliées).
+   2. Mode Annales (#screen-annales) : un vrai examen blanc. On choisit les annales (et / ou des matières), le nombre de
+      questions, la durée et le barème ; compte à rebours, note sur 20, historique des notes kcu_exams.
+      La session porte {exam:{limit,pen,names}, pen} ; quiz-cobalt.js lit S.pen (malus par erreur).
+   3. Révision intelligente (startSmartReview) : marche sans clé IA. Choix des questions par l'algorithme (ratées, à revoir,
+      jamais vues), une erreur revient quelques questions plus loin. Option : se faire interroger par ChatGPT / Gemini / Claude.
+   Styles : kc-v101.css. Script classique.
+   ========================================================= */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function G(n,d){try{const v=eval(n);return v===undefined?d:v;}catch(e){return d;}}
+const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}};
+const SS=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+const J=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v;}catch(e){return d;}};
+const JS=(k,v)=>SS(k,JSON.stringify(v));
+const pl=(n,s,p)=>n+' '+(n>1?(p||s+'s'):s);
+const nf=n=>Number(n||0).toLocaleString('fr-FR');
+const notif=(t,k)=>{if(typeof showNotif==='function')showNotif(t,k||'ok');};
+const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const arch=id=>!!id&&typeof isFolderArchived==='function'&&isFolderArchived(id);
+const boy=id=>typeof isBoycotted==='function'&&isBoycotted(id);
+const scr=()=>document.body.dataset.screen||'home';
+function shuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const setCur=(f,c)=>{try{curF=f;curC=c||curC;curSF=null;}catch(e){}};
+const isAn=f=>!!f&&(f.isAnnale||f.type==='annales');
+
+/* une seule passe sur les questions : {idCours:{n,ok,mid,q:[]}} */
+function byCourse(){
+  const m={},gd=typeof getDiff==='function'?getDiff:()=>'new';
+  (G('questions',[])||[]).forEach(q=>{if(boy(q.id))return;const x=m[q.courseId]||(m[q.courseId]={n:0,ok:0,mid:0,q:[]});x.n++;x.q.push(q);const d=gd(q.id);if(d==='acquired'||d==='easy')x.ok++;else if(d!=='new')x.mid++;});
+  return m;
+}
+const Z={n:0,ok:0,mid:0,q:[]};
+
+/* ═════════════ 1. Page QCM ═════════════ */
+let Q='',DONE=false;
+function mats(B){
+  const cs=G('courses',[])||[],sf=G('subFolders',[])||[];
+  return (G('folders',[])||[]).filter(f=>!isAn(f)).map(f=>{
+    const L=cs.filter(c=>c.folderId===f.id).map(c=>({c,s:B[c.id]||Z,sf:c.subFolderId?sf.find(x=>x.id===c.subFolderId):null}));
+    const ord={};sf.filter(x=>x.folderId===f.id).forEach((x,i)=>{ord[x.id]=i+1;});
+    L.sort((a,b)=>(a.sf?ord[a.sf.id]||99:0)-(b.sf?ord[b.sf.id]||99:0));
+    return {f,L,n:L.reduce((t,x)=>t+x.s.n,0),ok:L.reduce((t,x)=>t+x.s.ok,0),mid:L.reduce((t,x)=>t+x.s.mid,0),arch:arch(f.id)};
+  });
+}
+function cTile(x,rs){
+  const s=x.s,p=s.n?Math.round(s.ok/s.n*100):0,r=rs['c:'+x.c.id];
+  if(!s.n)return `<button type="button" class="kx-c none" data-kq="add" data-id="${x.c.id}"><span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>Aucune question · <u>ajouter</u></small></span></button>`;
+  return `<div class="kx-c" role="button" tabindex="0" data-kq="go" data-id="${x.c.id}">
+    <span class="kx-ring" style="--p:${p}"><i>${p}</i></span>
+    <span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>${x.sf?`<span translate="no">${esc(x.sf.name)}</span> · `:''}${pl(s.n,'question')}</small></span>
+    ${r?`<button type="button" class="kx-res-b" data-kq="res" data-id="c:${x.c.id}" title="Reprendre à la question ${r.cur+1}">${r.cur}/${r.qids.length}</button>`:''}
+    <button type="button" class="kx-mb" data-kq="cm" data-id="${x.c.id}" aria-label="Options du cours"><span class="ms">more_horiz</span></button></div>`;
+}
+function renderQcm(){
+  const el=$('kx-qcm');if(!el)return;
+  const B=byCourse(),M=mats(B),live=M.filter(m=>!m.arch),done=M.filter(m=>m.arch&&m.n);
+  let sel=LS('kp_qcm_f','');if(sel&&!M.some(m=>m.f.id===sel))sel='';
+  const tot=live.reduce((t,m)=>t+m.n,0),ok=live.reduce((t,m)=>t+m.ok,0),mid=live.reduce((t,m)=>t+m.mid,0),nw=tot-ok-mid;
+  const due=typeof kcDailySRS==='function'?kcDailySRS(20).length:0;
+  const rs=typeof kcResumes==='function'?kcResumes():{};
+  const RL=Object.values(rs).filter(d=>d&&d.qids&&d.cur<d.qids.length).sort((a,b)=>b.savedAt-a.savedAt).slice(0,3);
+  const col=J('kp_qcm_col',{}),q=fold(Q);
+  const any=M.some(m=>m.n);
+  el.innerHTML=`
+    <div class="hub-header kc-pagehead">
+      <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+      <div style="flex:1;min-width:0"><p class="hub-kicker">Réviser</p><h1 class="hub-title">QCM</h1></div>
+      <button class="btn btn-p fcx-new" data-kq="new"><span class="ms">add</span>Ajouter</button>
+    </div>
+    <nav class="kx-go" aria-label="Autres façons de réviser">${[['annales-hub','history_edu','Annales'],['all-flashcards','style','Flashcards'],['mindmap','account_tree','Cartes mentales'],['modes-hub','sports_esports','Quiz et jeux']].map(x=>`<button type="button" data-kq="nav" data-id="${x[0]}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</nav>
+    <section class="fcx-today">
+      <div class="fcx-today-t">${!any?'<b>Aucune question pour l’instant</b><small>Crée une matière, ajoute un cours, puis colle ou importe tes QCM.</small>'
+        :due?`<b>${pl(due,'question')} à revoir aujourd’hui</b><small>Celles que tu es sur le point d’oublier · 5 XP par bonne réponse</small>`
+        :`<b>Rien d’urgent aujourd’hui</b><small>Choisis un cours, ou lance dix questions au hasard.</small>`}</div>
+      ${!any?`<button class="btn btn-p" data-kq="new"><span class="ms">add</span>Commencer</button>`:due?`<button class="btn btn-p" data-kq="due"><span class="ms">play_arrow</span>Commencer</button>`:`<button class="btn btn-p" onclick="startFlash()"><span class="ms">bolt</span>10 questions</button>`}
+      ${tot?`<div class="fcx-prog" role="img" aria-label="${ok} acquises, ${mid} en cours, ${nw} jamais vues"><i class="m" style="flex:${ok}"></i><i class="l" style="flex:${mid}"></i><i class="n" style="flex:${nw}"></i></div>
+      <div class="fcx-leg"><span><i class="m"></i>${nf(ok)} acquise${ok>1?'s':''}</span><span><i class="l"></i>${nf(mid)} en cours</span><span><i class="n"></i>${nf(nw)} jamais vue${nw>1?'s':''}</span></div>`:''}
+    </section>
+    ${RL.length?`<div class="fcx-sec"><h2>À reprendre</h2></div><div class="kx-res">${RL.map(d=>`<button type="button" data-kq="res" data-id="${esc(d.key)}"><span class="kx-ring" style="--p:${Math.round(d.cur/d.qids.length*100)}"><i class="ms">play_arrow</i></span><span class="kx-c-t"><b translate="no">${esc(d.label||'QCM')}</b><small>Question ${d.cur+1} sur ${d.qids.length}${d.folderName?` · <span translate="no">${esc(d.folderName)}</span>`:''}</small></span></button>`).join('')}</div>`:''}
+    ${any||M.length?`<div class="kx-bar"><div class="kx-chips" role="tablist"><button type="button" class="${sel?'':'on'}" data-kq="f" data-id="">Toutes</button>${live.concat(sel&&done.some(m=>m.f.id===sel)?done.filter(m=>m.f.id===sel):[]).map(m=>`<button type="button" class="${sel===m.f.id?'on':''}" data-kq="f" data-id="${m.f.id}"><i style="background:${esc(m.f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(m.f.name)}</span></button>`).join('')}</div>
+      <label class="kx-q"><span class="ms">search</span><input type="search" id="kx-q" placeholder="Chercher un cours" autocomplete="off" value="${esc(Q)}"></label></div>`:''}
+    <div id="kx-list"></div>`;
+  const list=$('kx-list');
+  const sec=m=>{
+    let L=m.L;if(q&&!fold(m.f.name).includes(q))L=L.filter(x=>fold(x.c.name+' '+(x.sf?x.sf.name:'')).includes(q));
+    if(q&&!L.length)return '';
+    const full=L.filter(x=>x.s.n),none=L.filter(x=>!x.s.n),op=q||sel===m.f.id||!col[m.f.id],p=m.n?Math.round(m.ok/m.n*100):0;
+    const showNone=sel===m.f.id||none.length<3||q;
+    return `<section class="kx-mat${op?' open':''}" data-mid="${m.f.id}">
+      <header data-kq="fold" data-id="${m.f.id}" role="button" tabindex="0" aria-expanded="${!!op}"><span class="fcx-fold-ic" style="--c:${esc(m.f.color||'var(--kc-primary)')}"><span class="ms">folder</span></span>
+        <div><b translate="no">${esc(m.f.name)}</b><small>${pl(m.L.length,'cours','cours')} · ${pl(m.n,'question')}${m.n?` · ${p} % acquis`:''}</small></div>
+        ${m.n?`<button type="button" class="btn btn-g" data-kq="all" data-id="${m.f.id}"><span class="ms">play_arrow</span>Tout</button>`:''}
+        <button type="button" class="kx-mb" data-kq="mm" data-id="${m.f.id}" aria-label="Options de la matière"><span class="ms">more_horiz</span></button><span class="ms kx-chev">expand_more</span></header>
+      ${op?`<div class="kx-cs">${full.concat(showNone?none:[]).map(x=>cTile(x,rs)).join('')}${!m.L.length?`<button type="button" class="kx-c none" data-kq="nc" data-id="${m.f.id}"><span class="kx-c-t"><b>Créer un cours</b><small>Cette matière est vide</small></span></button>`:''}</div>${!showNone&&none.length?`<button type="button" class="kx-more" data-kq="f" data-id="${m.f.id}">${pl(none.length,'cours','cours')} sans question</button>`:''}`:''}</section>`;};
+  const shown=sel?M.filter(m=>m.f.id===sel):live;
+  let h=shown.map(sec).join('');
+  if(!sel&&done.length){const dh=DONE||q||!live.some(m=>m.n)?done.map(sec).join(''):'';
+    h+=`<button type="button" class="kx-done" data-kq="done"><span class="ms">${dh?'expand_less':'expand_more'}</span>Matières terminées <em>${done.length}</em></button>${dh}`;}
+  list.innerHTML=h||(q?'<div class="ah-empty"><span class="ms">search_off</span><b>Rien trouvé</b><small>Essaie un autre mot.</small></div>':'');
+}
+const pickCourse=(title,ok)=>{
+  const fs=(G('folders',[])||[]).filter(f=>!isAn(f)&&!arch(f.id)),cs=G('courses',[])||[],cf=LS('kp_qcm_f','');
+  if(!cs.some(c=>fs.some(f=>f.id===c.folderId))){notif('Crée d’abord une matière et un cours','err');if(!fs.length)openModal('modal-nf');return;}
+  kcDlg({title,icon:'playlist_add',body:`<label class="kx-lab">Dans quel cours ?<select id="kx-pc" class="fcx-sel" style="width:100%;max-width:none">${fs.map(f=>{const L=cs.filter(c=>c.folderId===f.id);return L.length?`<optgroup label="${esc(f.name)}">${L.map(c=>`<option value="${c.id}"${f.id===cf?' ':''}>${esc(c.name)}</option>`).join('')}</optgroup>`:'';}).join('')}</select></label>`,
+    foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Continuer</button>',onOk(bg){const id=bg.querySelector('#kx-pc').value;setTimeout(()=>ok(id),200);}});
+};
+const addTo=cid=>{const c=(G('courses',[])||[]).find(x=>x.id===cid);if(!c)return;setCur(c.folderId,cid);openImport();};
+function newCourse(fid){
+  const fs=(G('folders',[])||[]).filter(f=>!isAn(f)&&!arch(f.id));
+  const go=id=>{setCur(id);openModal('modal-nc');};
+  if(fid)return go(fid);
+  if(!fs.length)return openModal('modal-nf');
+  if(fs.length===1)return go(fs[0].id);
+  kcDlg({title:'Nouveau cours',icon:'menu_book',body:`<label class="kx-lab">Dans quelle matière ?<select id="kx-pf" class="fcx-sel" style="width:100%;max-width:none">${fs.map(f=>`<option value="${f.id}"${f.id===LS('kp_qcm_f','')?' selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`,
+    foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Continuer</button>',onOk(bg){const id=bg.querySelector('#kx-pf').value;setTimeout(()=>go(id),200);}});
+}
+const ACT={
+  go(id){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;setCur(c.folderId,id);startCourse();},
+  add:addTo,
+  nc:newCourse,
+  res(k){if(typeof kcResume==='function')kcResume(k);},
+  all(id){setCur(id);startMatiere();},
+  due(){kcLaunchDailySRS();},
+  f(id){SS('kp_qcm_f',id);renderQcm();},
+  fold(id){const o=J('kp_qcm_col',{});if(LS('kp_qcm_f','')===id){SS('kp_qcm_f','');}else if(o[id])delete o[id];else o[id]=1;JS('kp_qcm_col',o);renderQcm();},
+  done(){DONE=!DONE;renderQcm();},
+  nav(id){if(id==='all-flashcards'&&typeof openAllFlashcards==='function')openAllFlashcards();else showScreen(id);},
+  new(_,b){kcAhMenu(b,[['playlist_add','Importer des questions',()=>pickCourse('Importer des questions',addTo)],['menu_book','Nouveau cours',()=>newCourse(LS('kp_qcm_f',''))],['create_new_folder','Nouvelle matière',()=>openModal('modal-nf')],'-',['history_edu','Importer une annale en PDF',()=>annaleImportOpen()]]);},
+  cm(id,b){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;const go=f=>()=>{setCur(c.folderId,id);f();};
+    kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))]]);},
+  mm(id,b){kcAhMenu(b,[['shuffle','Réviser toute la matière',()=>ACT.all(id)],['format_list_numbered','Cours après cours, dans l’ordre',()=>{setCur(id);startMatiereSequential();}],['add','Nouveau cours',()=>newCourse(id)],'-',['open_in_full','Ouvrir la matière',()=>openFolder(id)]]);}
+};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#kx-qcm [data-kq]');if(!b)return;e.stopPropagation();const f=ACT[b.dataset.kq];if(f)f(b.dataset.id||'',b);});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target;if(b&&b.matches&&b.matches('#kx-qcm [role=button][data-kq]')){e.preventDefault();ACT[b.dataset.kq](b.dataset.id,b);}});
+let qt=0;
+document.addEventListener('input',e=>{if(!e.target||e.target.id!=='kx-q')return;Q=e.target.value;clearTimeout(qt);qt=setTimeout(()=>{const p=e.target.selectionStart;renderQcm();const i=$('kx-q');if(i){i.focus();try{i.setSelectionRange(p,p);}catch(_){}}},140);});
+window.kcQcmHub=()=>showScreen('qcm-hub');
+
+/* ═════════════ 2. Mode Annales : examen blanc ═════════════ */
+const PEN=[[1/3,'−⅓','−⅓ par erreur'],[.25,'−¼','−¼ par erreur'],[0,'0','Sans malus']];
+const NQ=[10,20,40,60,100,0],DUR=[['auto','1 min par question'],['30','30 min'],['60','1 h'],['90','1 h 30'],['120','2 h'],['0','Sans limite']];
+const EX=Object.assign({src:[],n:40,d:'auto',p:1/3},J('kp_exam_cfg',{}));
+const isPen=p=>Math.abs((+EX.p||0)-p)<.01;
+let SHOWM=false;
+function exSrc(){
+  const B=byCourse(),cs=G('courses',[])||[];
+  const L=(G('folders',[])||[]).map(f=>{const c=cs.filter(x=>x.folderId===f.id);let q=[];c.forEach(x=>{q=q.concat((B[x.id]||Z).q);});q=q.filter(x=>Array.isArray(x.answers)&&x.answers.length>1&&x.correct>=0);return {f,q,nc:c.length,an:isAn(f),arch:arch(f.id)};}).filter(x=>x.q.length);
+  return L;
+}
+const exPool=L=>{const s=new Set(EX.src);return [].concat(...L.filter(x=>s.has(x.f.id)).map(x=>x.q));};
+const exN=t=>EX.n?Math.min(EX.n,t):t;
+const exLim=n=>EX.d==='auto'?n*60:(+EX.d||0)*60;
+const hm=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');};
+const dur=s=>!s?'sans limite':s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h'+(s%3600?' '+String(Math.round(s%3600/60)).padStart(2,'0'):'');
+function seg(k,L,cur){return `<div class="kx-seg" role="radiogroup">${L.map(x=>`<button type="button" role="radio" aria-checked="${cur(x[0])}" class="${cur(x[0])?'on':''}" data-ke="${k}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;}
+function renderExam(){
+  const el=$('kx-exam');if(!el)return;
+  const L=exSrc(),A=L.filter(x=>x.an),M=L.filter(x=>!x.an);
+  const ids=new Set(L.map(x=>x.f.id));EX.src=EX.src.filter(x=>ids.has(x));
+  if(!EX.src.length&&A.length)EX.src=[A[A.length-1].f.id];
+  const pool=exPool(L),n=exN(pool.length),lim=exLim(n),H=J('kcu_exams',[]);
+  const showM=SHOWM||!A.length||M.some(x=>EX.src.includes(x.f.id));
+  const src=x=>`<button type="button" class="kx-src${EX.src.includes(x.f.id)?' on':''}" data-ke="src" data-v="${x.f.id}" aria-pressed="${EX.src.includes(x.f.id)}"><span class="fcx-fold-ic" style="--c:${esc(x.an?'var(--kc-primary)':x.f.color||'var(--kc-primary)')}"><span class="ms">${x.an?'history_edu':'folder'}</span></span><span class="kx-c-t"><b translate="no">${esc(x.f.name)}</b><small>${pl(x.q.length,'question')}</small></span><span class="kx-tick"><span class="ms">check</span></span></button>`;
+  const best=H.length?Math.max(...H.map(h=>h.note)):0;
+  el.innerHTML=`
+    <div class="hub-header kc-pagehead">
+      <button class="hub-back" onclick="showScreen('modes-hub')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+      <div style="flex:1;min-width:0"><p class="hub-kicker">Examen blanc</p><h1 class="hub-title">Mode Annales</h1></div>
+      <button class="btn btn-g fcx-new" onclick="annaleImportOpen()"><span class="ms">upload_file</span>Importer une annale</button>
+    </div>
+    ${L.length?`<div class="kx-ex">
+      <div class="kx-ex-l">
+        ${A.length?`<div class="fcx-sec"><h2>Mes annales</h2><span>${A.length}</span><span class="fcx-flex"></span>${A.length>1?`<button type="button" class="fcx-selb" data-ke="alla">${A.every(x=>EX.src.includes(x.f.id))?'Tout enlever':'Toutes'}</button>`:''}</div><div class="kx-srcs">${A.map(src).join('')}</div>`
+          :`<div class="kx-hint"><span class="ms">info</span><span>Tu n’as pas encore d’annale importée. Tu peux déjà faire un examen blanc avec les questions de tes matières.</span></div>`}
+        ${M.length?(showM?`<div class="fcx-sec"><h2>Mes matières</h2><span>${M.length}</span></div><div class="kx-srcs">${M.filter(x=>!x.arch).concat(M.filter(x=>x.arch)).map(src).join('')}</div>`:`<button type="button" class="kx-done" data-ke="showm"><span class="ms">add</span>Ajouter des questions de mes matières</button>`):''}
+      </div>
+      <aside class="kx-ex-r">
+        <div class="kx-lab">Questions ${seg('n',NQ.map(x=>[x,x||'Toutes']),v=>+v===+EX.n)}</div>
+        <div class="kx-lab">Durée ${seg('d',DUR,v=>v===EX.d)}</div>
+        <div class="kx-lab">Barème ${seg('p',PEN.map(x=>[x[0],x[2]]),isPen)}</div>
+        <div class="kx-sum"><b>${n}</b> question${n>1?'s':''} <i></i> ${dur(lim)} <i></i> note sur 20</div>
+        <button type="button" class="btn btn-p kx-start" data-ke="go"${n?'':' disabled'}><span class="ms">play_arrow</span>Commencer l’examen</button>
+        <p class="kx-small">Comme le jour de l’examen : pas de correction pendant l’épreuve, une question passée ne coûte rien, et tout est corrigé à la fin.</p>
+      </aside></div>`
+    :`<div class="ah-empty"><span class="ms">history_edu</span><b>Aucune question pour l’instant</b><small>Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.</small><button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button></div>`}
+    ${H.length?`<div class="fcx-sec" style="margin-top:26px"><h2>Mes notes</h2><span>meilleure ${String(best).replace('.',',')}/20</span><span class="fcx-flex"></span><button type="button" class="fcx-selb" data-ke="clr">Effacer</button></div>
+      <div class="kx-notes">${H.slice(-8).reverse().map(h=>`<div><strong class="${h.note>=14?'g':h.note>=10?'m':'b'}">${String(h.note).replace('.',',')}<small>/20</small></strong><span class="kx-c-t"><b translate="no">${esc(h.name)}</b><small>${new Date(h.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${h.ok} bonne${h.ok>1?'s':''} sur ${h.n}${h.t?' · '+hm(h.t):''}</small></span></div>`).join('')}</div>`:''}`;
+}
+function startExam(){
+  const L=exSrc(),pool=exPool(L);if(!pool.length)return;
+  const s=new Set(EX.src),P=L.filter(x=>s.has(x.f.id)),n=exN(pool.length);
+  /* répartition équitable entre les sujets choisis, puis mélange (une seule annale en entier : ordre du sujet) */
+  let qs;
+  if(P.length===1&&n===pool.length)qs=pool.slice();
+  else{const B=P.map(x=>shuf(x.q));qs=[];let i=0;while(qs.length<n&&B.some(b=>b.length)){const b=B[i++%B.length];if(b.length)qs.push(b.pop());}qs=shuf(qs);}
+  const name=P.map(x=>x.f.name).slice(0,2).join(' + ')+(P.length>2?' + '+(P.length-2):'');
+  JS('kp_exam_cfg',EX);
+  const go=()=>{launchS(qs,name,false,false,false,false,true);const S=G('session',null);if(S){S.exam={limit:exLim(qs.length),name};S.pen=+EX.p;JS('kp_exam_cur',{k:qs.map(q=>q.id).join().slice(0,400),limit:S.exam.limit,pen:S.pen,name});if(typeof renderQ==='function')renderQ();}};
+  go();
+}
+const EA={
+  src(v){EX.src=EX.src.includes(v)?EX.src.filter(x=>x!==v):EX.src.concat(v);},
+  alla(){const A=exSrc().filter(x=>x.an).map(x=>x.f.id),all=A.every(x=>EX.src.includes(x));EX.src=EX.src.filter(x=>!A.includes(x)).concat(all?[]:A);if(all&&!EX.src.length)EX.src=['-'];},
+  n(v){EX.n=+v;},d(v){EX.d=v;},p(v){EX.p=+v;},showm(){SHOWM=true;},
+  go(){startExam();return false;},
+  clr(){kcConfirm('Effacer toutes tes notes d’examen blanc ?',{ok:'Effacer',danger:true}).then(y=>{if(y){JS('kcu_exams',[]);renderExam();}});return false;}
+};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#kx-exam [data-ke]');if(!b)return;if(EA[b.dataset.ke](b.dataset.v)===false)return;JS('kp_exam_cfg',EX);const y=window.scrollY;renderExam();window.scrollTo(0,y);});
+window.renderAnnales=renderExam;
+/* compte à rebours */
+setInterval(()=>{
+  const S=G('session',null);let c=$('kx-cd');
+  if(!S||!S.isAnnales||!S.exam||!S.exam.limit||scr()!=='quiz'){if(c)c.remove();return;}
+  if(!G('timerInterval',null))return;
+  const left=S.exam.limit-Math.floor((Date.now()-G('sessionStart',Date.now()))/1000);
+  if(!c){const t=$('quiz-timer');if(!t)return;c=document.createElement('span');c.id='kx-cd';c.title='Temps restant';(t.closest('.kq-chip')||t).after(c);}
+  c.innerHTML='<span class="ms">hourglass_bottom</span>'+hm(left);c.classList.toggle('low',left<=Math.min(300,S.exam.limit*.15));
+  if(left===60)notif('Plus qu’une minute','err');
+  if(left<=0){c.remove();S._lim=S.exam.limit;S.exam.limit=0;notif('Temps écoulé : l’examen est terminé','err');
+    while(S.answers.length<S.qs.length)S.answers.push({q:S.qs[S.answers.length],chosenIdx:-1,correct:false,skipped:true,timeSpent:0});
+    document.querySelectorAll('.mdbg.open').forEach(m=>{if(typeof closeModal==='function')closeModal(m.id);});endSession();}
+},1000);
+function wrap(name,after,before){const o=window[name];if(typeof o!=='function')return;const f=function(){let b;try{if(before)b=before.apply(this,arguments);}catch(e){console.warn('[v101]',name,e);}const r=o.apply(this,arguments);try{if(after)after(b,arguments);}catch(e){console.warn('[v101]',name,e);}return r;};Object.keys(o).forEach(k=>{f[k]=o[k];});window[name]=f;}
+wrap('resumeSession',()=>{const S=G('session',null),x=J('kp_exam_cur',null);if(S&&S.isAnnales&&!S.exam&&x&&S.qs.map(q=>q.id).join().slice(0,400)===x.k){S.exam={limit:x.limit,name:x.name};S.pen=x.pen;if(typeof renderQ==='function')renderQ();}});
+/* « Recommencer » garde la durée et le barème de l'examen */
+wrap('restartS',o=>{const S=G('session',null);if(o&&S&&S!==o&&o.exam){S.exam=Object.assign({},o.exam,{limit:o._lim||o.exam.limit});S._lim=o._lim;S.pen=o.pen;if(typeof renderQ==='function')renderQ();}},()=>G('session',null));
+wrap('showResults',(_,a)=>{
+  const S=G('session',null);if(!S||!S.isAnnales)return;
+  const pen=S.pen==null?1/3:S.pen,w=(S.answers||[]).filter(x=>!x.correct&&!x.skipped).length,n=S.qs.length;if(n<5||!S.answers.some(x=>!x.skipped))return;
+  const note=Math.max(0,Math.round((S.correct-w*pen)/n*20*2)/2),H=J('kcu_exams',[]);
+  H.push({at:Date.now(),name:(S.exam&&S.exam.name)||S.mode||'Annale',n,ok:S.correct,note,t:a[0]||0});JS('kcu_exams',H.slice(-40));
+  try{localStorage.removeItem('kp_exam_cur');}catch(e){}
+});
+
+/* ═════════════ 3. Révision intelligente ═════════════ */
+const WHY={miss:['Ratée la dernière fois','replay','t-rose'],due:['À revoir aujourd’hui','event_repeat','t-amber'],hard:['Point faible','whatshot','t-orange'],nw:['Jamais vue','fiber_new','t-violet'],back:['Elle revient','replay','t-rose']};
+function smartPool(fids){
+  const cs=G('courses',[])||[],dd=G('diffData',{})||{},now=Date.now(),okF=new Set(fids);
+  const ok=new Set(cs.filter(c=>okF.has(c.folderId)&&!(c.subFolderId&&arch(c.subFolderId)&&!arch(c.folderId))).map(c=>c.id));
+  const cErr={};const L=[];
+  (G('questions',[])||[]).forEach(q=>{if(!ok.has(q.courseId)||boy(q.id))return;const d=dd[q.id],x=cErr[q.courseId]||(cErr[q.courseId]={a:0,e:0});if(d){x.a+=d.attempts||0;x.e+=d.errors||0;}L.push(q);});
+  return L.map(q=>{
+    const d=dd[q.id],c=cErr[q.courseId],cw=c.a?c.e/c.a:.3;
+    if(!d||!d.attempts)return {q,w:'nw',s:.3+cw*.5+Math.random()*.15};
+    const er=(d.errors||0)/d.attempts,nr=d.nextReview?Date.parse(d.nextReview):0,late=nr?(now-nr)/864e5:30;
+    if(d.lastCorrect===false)return {q,w:'miss',s:1.2+er*.6+Math.random()*.1};
+    if(late>=0)return {q,w:er>=.4?'hard':'due',s:.6+er*.7+Math.min(late,30)/60+Math.random()*.1};
+    if(er>=.5)return {q,w:'hard',s:.45+er*.3};
+    return {q,w:'ok',s:er*.2+late/400};
+  }).sort((a,b)=>b.s-a.s);
+}
+function smartPick(L,n){
+  const old=L.filter(x=>x.w!=='nw'&&x.w!=='ok'),nw=L.filter(x=>x.w==='nw'),rest=L.filter(x=>x.w==='ok');
+  const maxNew=old.length>=n?Math.round(n*.3):n;
+  let P=old.slice(0,n-Math.min(nw.length,Math.min(maxNew,Math.max(0,n-old.length)||Math.round(n*.2))));
+  P=P.concat(nw.slice(0,n-P.length));P=P.concat(old.slice(0).filter(x=>!P.includes(x)).slice(0,n-P.length));P=P.concat(rest.slice(0,n-P.length));
+  /* on alterne les cours : jamais dix questions du même thème à la suite */
+  const by={};shuf(P).forEach(x=>(by[x.q.courseId]=by[x.q.courseId]||[]).push(x));
+  const G2=Object.values(by).sort((a,b)=>b.length-a.length),out=[];let last=null;
+  while(out.length<P.length){G2.sort((a,b)=>b.length-a.length);const g=G2.find(x=>x.length&&x!==last)||G2.find(x=>x.length);out.push(g.pop());last=g;}
+  return out;
+}
+const cnt=P=>{const o={};P.forEach(x=>{o[x.w]=(o[x.w]||0)+1;});return o;};
+window.kcSmart=function(preF){
+  const cs=G('courses',[])||[],has=new Set((G('questions',[])||[]).map(q=>q.courseId));
+  let F=(G('folders',[])||[]).filter(f=>cs.some(c=>c.folderId===f.id&&has.has(c.id)));
+  if(F.some(f=>!arch(f.id)))F=F.filter(f=>!arch(f.id));
+  if(!F.length){notif('Ajoute d’abord des QCM dans un cours','err');return;}
+  let sel=preF?[preF]:J('kp_smart_f',[]).filter(id=>F.some(f=>f.id===id));if(!sel.length)sel=F.filter(f=>!isAn(f)).map(f=>f.id);if(!sel.length)sel=F.map(f=>f.id);
+  let n=+LS('kp_smart_n','20')||20,P=[],L=[];
+  const draw=(bg,again)=>{
+    if(again)L=smartPool(sel);
+    P=smartPick(L,Math.min(n,L.length));const c=cnt(P),miss=(c.miss||0)+(c.hard||0);
+    bg.querySelector('.kx-sm').innerHTML=`
+      <div class="kx-lab">Matières<div class="kx-chips kx-wr">${F.map(f=>`<button type="button" class="${sel.includes(f.id)?'on':''}" data-f="${f.id}" aria-pressed="${sel.includes(f.id)}"><i style="background:${esc(f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(f.name)}</span></button>`).join('')}</div></div>
+      <div class="kx-lab">Combien de questions ?<div class="kx-seg">${[10,20,30,50].map(x=>`<button type="button" class="${x===n?'on':''}" data-n="${x}">${x}</button>`).join('')}</div></div>
+      <div class="kx-mix">${[['miss','Points faibles',miss,'replay'],['due','À revoir',c.due||0,'event_repeat'],['nw','Jamais vues',c.nw||0,'fiber_new'],['ok','Acquises',c.ok||0,'check_circle']].filter(x=>x[2]||x[0]!=='ok').map(x=>`<div class="${x[0]}"><span class="ms">${x[3]}</span><b>${x[2]}</b><small>${x[1]}</small></div>`).join('')}</div>
+      <p class="kx-small">Une question ratée revient un peu plus loin, jusqu’à ce que tu la saches.</p>`;
+    const g=bg.querySelector('[data-ok]');if(g)g.disabled=!P.length;};
+  kcDlg({title:'Révision intelligente',icon:'psychology',sub:'Les questions les plus utiles pour toi, maintenant',body:'<div class="kx-sm"></div>',
+    foot:'<button class="btn btn-g" data-ia><span class="ms">forum</span>Avec une IA</button><button class="btn btn-p" data-ok><span class="ms">play_arrow</span>Commencer</button>',
+    onOpen(bg){bg.classList.add('kx-dlg');draw(bg,true);bg.addEventListener('click',e=>{
+      const f=e.target.closest('[data-f]'),k=e.target.closest('[data-n]');
+      if(f){const id=f.dataset.f;sel=sel.includes(id)?sel.filter(x=>x!==id):sel.concat(id);if(!sel.length)sel=[id];JS('kp_smart_f',sel.length===F.length?[]:sel);draw(bg,true);}
+      else if(k){n=+k.dataset.n;SS('kp_smart_n',n);draw(bg);}
+      else if(e.target.closest('[data-ia]'))smartIA(P);});},
+    onOk(){if(!P.length)return false;const why={};P.forEach(x=>{why[x.q.id]=x.w;});
+      launchS(P.map(x=>x.q),'Révision intelligente',false,false,false,false,false);const S=G('session',null);if(S){S.smart={why,rep:{}};if(typeof renderQ==='function')renderQ();}}});
+};
+function smartIA(P){
+  if(!P.length)return;
+  const cs=G('courses',[])||[],LT='ABCDEFGH',X=P.slice(0,25);
+  const t=`Tu es mon professeur particulier. Je prépare un examen et voici ${X.length} questions que je dois travailler (mes points faibles et mes révisions du jour), avec la bonne réponse.
+
+Interroge-moi dans la langue des questions, UNE question à la fois :
+1. Reformule la question pour que je ne reconnaisse pas la phrase par cœur, puis attends ma réponse.
+2. Dis-moi si c'est juste. Si je me trompe, explique simplement pourquoi ma réponse est fausse et pourquoi la bonne est vraie, avec un moyen de m'en souvenir.
+3. Passe à la suivante. Repose-moi plus tard les questions que j'ai ratées.
+4. Quand tout est su, fais-moi le bilan : ce que je maîtrise, ce qui reste fragile, et quoi relire dans mon cours.
+N'invente rien qui contredise les réponses données. Commence tout de suite par la première question, sans introduction.
+
+QUESTIONS
+${X.map((x,i)=>{const c=cs.find(y=>y.id===x.q.courseId);return `${i+1}. ${c?'['+c.name+'] ':''}${x.q.question}\n${(x.q.answers||[]).map((a,k)=>LT[k]+') '+a).join('\n')}\nBonne réponse : ${LT[x.q.correct]||'?'}${x.q.expl?'\nExplication : '+String(x.q.expl).slice(0,300):''}`;}).join('\n\n')}`;
+  const cp=()=>{try{navigator.clipboard.writeText(t).then(()=>notif('Consigne copiée : colle-la dans l’IA'),()=>notif('Copie impossible : sélectionne le texte','err'));}catch(e){}};
+  setTimeout(()=>kcDlg({title:'Se faire interroger par une IA',icon:'forum',sub:`${X.length} questions choisies pour toi`,
+    body:`<ol class="kx-steps"><li>Clique sur une IA : la consigne est copiée et le site s’ouvre.</li><li>Colle (⌘V ou Ctrl+V) et envoie.</li><li>Réponds : elle te corrige et t’explique.</li></ol><div class="kx-ias">${[['Gemini','https://gemini.google.com/app'],['ChatGPT','https://chatgpt.com/'],['Claude','https://claude.ai/new']].map(x=>`<a class="btn btn-g" href="${x[1]}" target="_blank" rel="noopener" data-cp>${x[0]}<span class="ms">open_in_new</span></a>`).join('')}</div><textarea class="kx-pr" readonly rows="6" translate="no">${esc(t)}</textarea>`,
+    foot:'<button class="btn btn-g" data-x>Fermer</button><button class="btn btn-p" data-cp><span class="ms">content_copy</span>Copier la consigne</button>',
+    onOpen(bg){bg.querySelectorAll('[data-cp]').forEach(b=>b.addEventListener('click',cp));}}),10);
+}
+const sm=function(){window.kcSmart();};sm._ua=true;
+window.startSmartReview=sm;
+wrap('selAns',()=>{
+  const S=G('session',null);if(!S||!S.smart||!S.answers.length)return;
+  const i=S.cur,a=S.answers[i];if(!a||a.correct)return;
+  const id=a.q.id,k=S.smart.rep[id]||0;if(k>=2)return;S.smart.rep[id]=k+1;
+  const at=Math.min(S.qs.length,i+4+Math.floor(Math.random()*3));S.qs.splice(at,0,a.q);
+  const l=$('kq-next-lbl'),b=$('qnbtn');if(l)l.textContent='Suivante';if(b)b.textContent='Suivante →';
+  const v=document.querySelector('#kq-verdict .kq-verdict');if(v&&!v.querySelector('.kx-back'))v.insertAdjacentHTML('beforeend','<span class="kx-back"><span class="ms">replay</span>Elle reviendra tout à l’heure</span>');
+});
+function whyBadge(){
+  const S=G('session',null),b=$('qbadges');if(!S||!S.smart||!b||scr()!=='quiz')return;
+  const q=S.qs[S.cur];if(!q)return;const seen=S.qs.slice(0,S.cur).includes(q),w=WHY[seen?'back':S.smart.why[q.id]];
+  if(w&&!(!seen&&S.smart.why[q.id]==='nw'&&/Nouvelle/.test(b.textContent))&&!b.querySelector('.kx-why'))b.insertAdjacentHTML('beforeend',`<span class="kq-badge tone ${w[2]} kx-why"><span class="ms">${w[1]}</span>${w[0]}</span>`);
+}
+wrap('renderQ',whyBadge);wrap('selAns',whyBadge);
+
+/* ═════════════ Lecteur de PDF : les onglets à gauche (Lire, Modifier, Surligner, Organiser, Insérer) ═════════════ */
+const RT=[['read','menu_book','Lire'],['ct','edit_square','Modifier'],['hl','ink_highlighter','Surligner'],'-',['org','view_module','Organiser'],['ins','note_add','Insérer']];
+window.kcRail=function(v){
+  const b=v&&v.querySelector('.ca-body');if(!b||b.querySelector('.kx-rail'))return;
+  const r=document.createElement('nav');r.className='kx-rail';r.setAttribute('aria-label','Outils du PDF');
+  r.innerHTML=RT.map(t=>t==='-'?'<hr>':`<button type="button" data-kr="${t[0]}"><span class="ms">${t[1]}</span>${t[2]}</button>`).join('');
+  b.prepend(r);
+  r.addEventListener('click',async e=>{const x=e.target.closest('[data-kr]');if(!x)return;e.stopPropagation();
+    const K=window._k91,V=K&&K.VV(),k=x.dataset.kr,win=document.querySelector('.kpd-in');if(!V)return;
+    if(win){if(k==='org')return;if(k==='ins'){win.querySelector('[data-k="ins"]').click();return;}if(!(await win._try()))return;}
+    if(k==='org'){K.edMode(null);window.kcPdfPages(V.P.id,{after:K.curP('course')});}
+    else if(k==='ins')window.kcPdfInsert(x,V.P.id,K.curP('course'));
+    else{K.edMode(k==='read'?null:k);
+      if(k==='ct')K.htoast('Clique sur un texte ou une photo pour le changer. Astuce : un double-clic dans la page fait pareil.',4200);}
+  });
+  window.kcRailUi();
+};
+window.kcRailUi=function(){
+  const r=document.querySelector('.kx-rail');if(!r)return;const E=window._k91&&window._k91.ED,org=!!document.querySelector('.kpd-in'),k=org?'org':!E||!E.on?'read':E.tool==='ct'?'ct':'hl';
+  r.querySelectorAll('[data-kr]').forEach(b=>{const on=b.dataset.kr===k;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
+};
+
+/* ═════════════ Branchements ═════════════ */
+wrap('showScreen',(_,a)=>{if(a[0]==='qcm-hub')renderQcm();});
+wrap('closeModal',()=>{if(scr()==='qcm-hub')setTimeout(()=>{if(scr()==='qcm-hub')renderQcm();},60);});
+if(scr()==='qcm-hub')renderQcm();
+if(scr()==='annales')renderExam();
+})();

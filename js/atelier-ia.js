@@ -58,6 +58,7 @@ const AIS=[
   {id:'claude',n:'Claude',u:'https://claude.ai/new',tag:'',c:'#c96442'}
 ];
 const LANGS=['Français','Español','English','Português','Italiano'];
+const SAME='Celle du document';   /* v101 : flashcards et cartes mentales seulement */
 const LEVELS={debutant:['Débutant','débutant : explique simplement, sans jargon non défini'],inter:['Intermédiaire','intermédiaire : étudiant de 2e-3e année'],avance:['Avancé','avancé : niveau examen final, précis et technique']};
 const PROF={kine:['kinésithérapie (physiothérapie)','en kinésithérapie'],med:['médecine','en médecine'],dent:['chirurgie dentaire','en dentaire'],veto:['médecine vétérinaire','vétérinaire'],inf:['soins infirmiers (IFSI)','en soins infirmiers'],pharma:['pharmacie','en pharmacie'],sf:['maïeutique (sage-femme)','en maïeutique'],psy:['psychologie','en psychologie'],droit:['droit','en droit'],prepa:['classes préparatoires scientifiques et école d’ingénieurs (maths, physique, chimie, SI)','en prépa'],eco:['économie, gestion et commerce','en éco-gestion'],lettres:['lettres, langues et sciences humaines','en lettres'],sciences:['sciences (biologie, chimie, physique, maths)','en sciences'],info:['informatique','en informatique'],lycee:['programme du lycée et du baccalauréat','au lycée'],autre:['ses études','dans ses études']};
 const prof=()=>PROF[LS('kp_prof','kine')]||PROF.kine;
@@ -236,7 +237,71 @@ function fcFolderOptions(sel){
 }
 
 /* ───────── Consignes ───────── */
+/* v101 : consignes générales pour les flashcards et les cartes mentales. Elles marchent avec n'importe quel PDF (cours,
+   article, diaporama, livre, scan) et n'importe quelle matière : l'IA lit d'abord le document, puis s'adapte à lui. */
+function promptDoc(W,task,fmt){
+  const pdf=W.src==='pdf',top=W.src==='topic',lv=LEVELS[W.level]||LEVELS.inter;
+  const src=pdf?'SOURCE : le fichier joint à ce message. Si tu ne vois aucun fichier, réponds seulement « Joins ton PDF puis renvoie ce message. » et arrête-toi.'
+    :top?`SOURCE : le sujet « ${W.topic} » (aucun document joint). Utilise des connaissances sûres et admises ; n’invente rien.`
+    :`SOURCE : le cours ci-dessous, entre <cours> et </cours>.\n<cours>\n${(courseText(W.courseId)||{}).text||''}\n</cours>`;
+  return `Tu prépares du matériel de révision pour un étudiant. Le résultat sera collé dans une application : respecte exactement le format demandé.
+
+${src}
+
+AVANT D’ÉCRIRE (sans l’afficher)
+1. ${top?'Délimite le sujet et repère ses grandes parties.':'Lis le document en entier, de la première à la dernière page : texte, tableaux, schémas, légendes et encadrés.'}
+2. Repère la matière, le type de document et son plan réel. Adapte-toi à lui : ne plaque jamais un plan tout fait ni les exemples de cette consigne.
+3. Fais la liste de ce qu’un examinateur pourrait demander : définitions, mécanismes, causes et conséquences, étapes, classifications, comparaisons, chiffres, dates, formules, noms, exceptions, pièges.
+
+RÈGLES
+- ${top?'Reste sur le sujet demandé.':'Uniquement ce qui est dans le document. N’ajoute rien de l’extérieur, ne devine pas : si une page est illisible, ignore-la.'}
+- Couvre tout le contenu utile, dans l’ordre, en équilibrant les parties. Laisse de côté le sommaire, la bibliographie, les noms d’auteurs, les numéros de page et les formules de politesse.
+- Garde les termes exacts, les chiffres et les unités. Écris en toutes lettres une abréviation la première fois.
+- Langue : ${W.lang===SAME?'celle du document.':W.lang+', même si le document est dans une autre langue. Si un terme technique perd son sens en traduction, ajoute le terme d’origine entre parenthèses.'}
+- Niveau : ${lv[1]}.
+
+${task}
+
+${fmt}`;
+}
 function prompt(W){
+  if(W.kind==='cards'){
+    const n={15:'les 15 flashcards les plus importantes',30:'30 flashcards',50:'50 flashcards',all:'autant de flashcards qu’il en faut pour que tout le contenu important soit couvert (ne t’arrête pas avant la fin du document)'}[W.opt]||'30 flashcards';
+    return promptDoc(W,`TÂCHE
+Écris ${n}.
+- Une carte = une seule information à retenir. Une liste de plus de 4 éléments se découpe en plusieurs cartes.
+- "recto" : une question précise et complète, compréhensible sans avoir le document sous les yeux (précise toujours de quoi on parle). Jamais de question à laquelle on répond par oui ou non.
+- "verso" : la réponse exacte, courte (1 à 25 mots, 40 au plus), sans répéter la question.
+- Varie les questions selon le contenu : définir, expliquer pourquoi, comparer, donner la valeur, citer les étapes, reconnaître à partir d’une description, trouver l’exception.
+- Pas de doublon, pas de question vague (« Que dit le document sur… ? »), pas de renvoi à une page ou à une figure.
+- Si le document contient peu d’informations, fais moins de cartes plutôt que d’en inventer.
+- "titre" : le sujet du document, en 2 à 6 mots.`,`FORMAT DE LA RÉPONSE
+Un seul bloc de code \`\`\`json, rien avant, rien après :
+{"titre":"…","cartes":[{"recto":"…","verso":"…"}]}
+JSON valide : guillemets droits ", pas de virgule après le dernier élément, pas de retour à la ligne dans un texte. Pour citer un mot, utilise « ».
+Avant d’envoyer, vérifie que chaque verso est bien dans ${W.src==='topic'?'les connaissances admises':'le document'} et que le bloc est complet.`);
+  }
+  if(W.kind==='map'){
+    const n={court:'3 à 5 branches principales, 2 à 3 niveaux, 20 à 35 lignes : l’essentiel à savoir',auto:'4 à 8 branches principales, 3 à 4 niveaux. Le nombre de lignes dépend du document : environ 30 pour quelques pages, 60 à 90 pour un cours complet',detail:'autant de branches que de grandes parties, jusqu’à 5 niveaux, 90 à 150 lignes : rien d’important oublié'}[W.opt]||'4 à 8 branches principales, 3 à 4 niveaux';
+    return promptDoc(W,`TÂCHE
+Transforme le contenu en carte mentale, écrite sous forme de plan.
+- Taille : ${n}.
+- 1re ligne : « # » puis le sujet central en 1 à 5 mots.
+- Branches principales : les vraies grandes idées du document (2 à 5 mots chacune), pas des titres vides comme « Introduction » ou « Généralités ».
+- Sous-idées : du général au précis. Chaque idée complète celle du dessus et se comprend en lisant la branche depuis le centre.
+- Une ligne = une idée de 2 à 9 mots, sans phrase rédigée ni point final. Les chiffres, formules et exemples précis vont tout au bout des branches.
+- Au plus 7 idées sous une même idée : au-delà, regroupe-les sous une idée intermédiaire.
+- Comparaison ou tableau : une sous-branche par élément comparé, avec les mêmes critères dans le même ordre.
+- Pas de doublon : une information n’apparaît qu’à un seul endroit.`,`FORMAT DE LA RÉPONSE
+Un seul bloc de code \`\`\`text, rien avant, rien après. Chaque idée commence par « - », avec 2 espaces de plus à chaque niveau. Pas de gras, pas de numéros, pas d’émojis. Voici la forme seulement (pas le contenu) :
+# Sujet central
+- Grande idée
+  - Idée précise
+    - Détail, chiffre ou exemple
+  - Idée précise
+- Grande idée
+Avant d’envoyer, vérifie que toutes les parties du document sont représentées et que le bloc est complet.`);
+  }
   const P=prof(),lv=LEVELS[W.level]||LEVELS.inter;
   const src=W.src==='pdf'?'DOCUMENT : le cours est dans le fichier PDF joint à ce message. Lis-le en entier, toutes les pages (texte, tableaux et schémas).'
     :W.src==='course'?`DOCUMENT : voici le cours de l’étudiant (sa fiche et/ou ses QCM corrigés), entre les balises <cours> et </cours>.\n<cours>\n${(courseText(W.courseId)||{}).text||''}\n</cours>`
@@ -288,16 +353,6 @@ Structure exacte :
 {"titre":"…","cas":[{"titre":"court, ex. « Entorse de cheville chez une sportive »","contexte":"…","questions":[{"type":"qcm","question":"…","options":["…","…","…","…"],"bonne":0,"explication":"…"},{"type":"ouverte","question":"…","reponse":"…"}],"correction":"…"}]}
 `+fmt;
   }
-  if(W.kind==='cards'){
-    const n={15:'15 flashcards',30:'30 flashcards',50:'50 flashcards',all:'autant de flashcards que nécessaire pour couvrir TOUT le cours (souvent 40 à 80)'}[W.opt]||'30 flashcards';
-    return head+`
-TÂCHE : crée ${n} qui couvrent tout le cours : définitions, mécanismes, classifications, chiffres, origines / terminaisons / innervations / actions pour les muscles, signes cliniques, tests, contre-indications, pièges d’examen.
-- Une seule idée par carte. Recto : une question courte ou un terme. Verso : la réponse précise, 40 mots maximum.
-- Pas de doublons, dans l’ordre du cours.
-Structure exacte :
-{"titre":"titre court du cours","cartes":[{"recto":"…","verso":"…"}]}
-`+fmt;
-  }
   if(W.kind==='fiche'){
     return head+`
 TÂCHE : rédige une FICHE DE RÉVISION ${W.opt==='synth'?'synthétique (1 à 2 pages : l’essentiel pour l’examen)':'complète (tout le contenu important, bien organisé)'}.
@@ -307,24 +362,6 @@ TÂCHE : rédige une FICHE DE RÉVISION ${W.opt==='synth'?'synthétique (1 à 2 
 
 FORMAT DE LA RÉPONSE (très important) : réponds UNIQUEMENT avec la fiche dans un seul bloc de code \`\`\`markdown … \`\`\` (pour qu’elle se copie telle quelle), sans aucun texte avant ou après.`;
   }
-  if(W.kind==='map'){
-    return head+`
-TÂCHE : fais le PLAN du cours pour une CARTE MENTALE.
-- 1re ligne : « # » suivi du sujet central (titre court).
-- Puis 4 à 8 branches principales, chacune avec ses sous-idées, jusqu’à 4 niveaux.
-- Une ligne = une idée de 2 à 8 mots (pas de longues phrases) : mots-clés, chiffres, exemples.
-- Chaque ligne commence par « - », avec 2 espaces de plus par niveau.
-Exemple :
-# Genou
-- Anatomie
-  - Os
-    - Fémur, tibia, patella
-  - Ligaments croisés
-- Pathologies
-  - Rupture du LCA
-
-FORMAT DE LA RÉPONSE (très important) : réponds UNIQUEMENT avec le plan dans un seul bloc de code \`\`\`text … \`\`\`, sans aucun texte avant ou après.`;
-  }
   return '';
 }
 
@@ -333,6 +370,7 @@ function check(W,text){
   if(!String(text||'').trim())return {state:'empty'};
   const k=W.kind;
   if(W.relay)return W.relay.parse(text);
+  if(/^\s*Joins ton PDF/i.test(text))return {state:'err',msg:'L’IA n’a pas reçu ton PDF : joins-le avec le + ou le trombone, puis renvoie la consigne.'};
   if(k==='course'||k==='cases'){
     const r=parseJSON(text);
     const d=r&&normCourse(r.v,k);
@@ -371,10 +409,10 @@ let W=null;
 function defaults(kind,o){
   o=o||{};
   return {kind,step:kind?1:0,src:o.courseId?'course':LS('kp_kia_src','pdf')==='topic'?'topic':'pdf',courseId:o.courseId||'',topic:o.topic||'',
-    lang:LS('kp_kia_lang','Français'),level:LS('kp_kia_level','inter'),opt:null,dest:o.courseId||'',fcDest:'__new',
-    text:'',res:null,copied:false,ai:LS('kp_kia_ai','gemini'),title:''};
+    lang:LS('kp_kia_lang','Français'),level:LS('kp_kia_level','inter'),opt:null,dest:o.courseId||'',
+    text:'',res:null,copied:false,ai:LS('kp_kia_ai','gemini'),title:'',onTree:o.onTree||null,onCards:o.onCards||null,fcDest:o.folder!=null?o.folder:'__new'};
 }
-function optDefault(kind){return {course:'auto',cards:'30',cases:'5',fiche:'full'}[kind]||null;}
+function optDefault(kind){return {course:'auto',cards:'30',cases:'5',fiche:'full',map:'auto'}[kind]||null;}
 window.kiaNew=function(kind,o){
   if(kind==='annales'){goAnnales();return;}
   W=defaults(kind||null,o);if(kind)W.opt=optDefault(kind);
@@ -428,7 +466,8 @@ function bodyKinds(){
 }
 function seg(name,list,cur){return `<div class="kia-seg" role="group">${list.map(([v,t])=>`<button class="${String(cur)===String(v)?'on':''}" data-a="set" data-f="${name}" data-v="${esc(v)}">${t}</button>`).join('')}</div>`;}
 function bodySettings(){
-  const k=W.kind,ct=W.src==='course'&&W.courseId?courseText(W.courseId):null;
+  const k=W.kind,ct=W.src==='course'&&W.courseId?courseText(W.courseId):null,Lg=(k==='cards'||k==='map')&&W.src!=='topic'?[SAME].concat(LANGS):LANGS;
+  if(W.lang===SAME&&!Lg.includes(SAME))W.lang='Français';
   const srcCard=(v,ic,t,d)=>`<button class="kia-src${W.src===v?' on':''}" data-a="set" data-f="src" data-v="${v}"><span class="ms">${ic}</span><b>${t}</b><small>${d}</small></button>`;
   let h=`<div class="kia-lbl">Ton cours</div>
     <div class="kia-srcs">${srcCard('pdf','picture_as_pdf','Mon PDF','Tu le joindras sur le site de l’IA')}${srcCard('course','menu_book','Un de mes cours','Sa fiche et ses QCM')}${srcCard('topic','edit_note','Un sujet','Sans document')}</div>`;
@@ -438,10 +477,11 @@ function bodySettings(){
   if(k==='course')h+=`<div class="kia-lbl">Longueur</div>`+seg('opt',[['auto','Auto'],['court','Court'],['complet','Complet'],['detail','Très détaillé']],W.opt);
   if(k==='cases')h+=`<div class="kia-lbl">Nombre de cas</div>`+seg('opt',[['3','3'],['5','5'],['8','8']],W.opt);
   if(k==='cards')h+=`<div class="kia-lbl">Nombre de cartes</div>`+seg('opt',[['15','15'],['30','30'],['50','50'],['all','Tout le cours']],W.opt)+
-    `<div class="kia-lbl">Ranger dans</div><select class="fi kia-in" data-f="fcDest">${fcFolderOptions(W.fcDest)}</select>`;
+    (W.onCards?'':`<div class="kia-lbl">Ranger dans</div><select class="fi kia-in" data-f="fcDest">${fcFolderOptions(W.fcDest)}</select>`);
+  if(k==='map')h+=`<div class="kia-lbl">Taille de la carte</div>`+seg('opt',[['court','L’essentiel'],['auto','Normale'],['detail','Très détaillée']],W.opt);
   if(k==='fiche')h+=`<div class="kia-lbl">Style</div>`+seg('opt',[['full','Complète'],['synth','Synthétique']],W.opt)+
     `<div class="kia-lbl">Enregistrer la fiche dans le cours</div><select class="fi kia-in" data-f="dest">${courseOptions(W.dest,'Choisir le cours…')}</select>`;
-  h+=`<div class="kia-row2"><div><div class="kia-lbl">Langue</div><div class="kia-chips">${LANGS.map(n=>`<button class="kia-chip${W.lang===n?' on':''}" data-a="set" data-f="lang" data-v="${n}">${n}</button>`).join('')}${LANGS.includes(W.lang)?`<button class="kia-chip" data-a="lang">Autre…</button>`:`<button class="kia-chip on" data-a="lang">${esc(W.lang)}</button>`}</div></div>
+  h+=`<div class="kia-row2"><div><div class="kia-lbl">Langue</div><div class="kia-chips">${Lg.map(n=>`<button class="kia-chip${W.lang===n?' on':''}" data-a="set" data-f="lang" data-v="${n}">${n}</button>`).join('')}${Lg.includes(W.lang)?`<button class="kia-chip" data-a="lang">Autre…</button>`:`<button class="kia-chip on" data-a="lang">${esc(W.lang)}</button>`}</div></div>
     <div><div class="kia-lbl">Niveau</div>${seg('level',Object.entries(LEVELS).map(([v,x])=>[v,x[0]]),W.level)}</div></div>`;
   return h;
 }
@@ -490,7 +530,7 @@ function foot(){
   if(W.step===2)return `<footer class="kia-df">${R?'':`<button class="btn btn-g" data-a="back"><span class="ms">arrow_back</span>Réglages</button>`}<span class="kia-flex"></span><button class="btn btn-p" data-a="next">J’ai la réponse<span class="ms">arrow_forward</span></button></footer>`;
   return `<footer class="kia-df"><button class="btn btn-g" data-a="back"><span class="ms">arrow_back</span>Consigne</button><span class="kia-flex"></span><button class="btn btn-p" data-a="save" disabled><span class="ms">check</span>${R&&R.saveLabel?esc(R.saveLabel):saveLabel()}</button></footer>`;
 }
-function saveLabel(){return {course:'Ouvrir le cours interactif',cases:'Ouvrir les '+KINDS.cases.t.toLowerCase(),cards:'Ajouter les flashcards',fiche:'Enregistrer la fiche',map:'Ouvrir la carte mentale'}[W.kind]||'Enregistrer';}
+function saveLabel(){return {course:'Ouvrir le cours interactif',cases:'Ouvrir les '+KINDS.cases.t.toLowerCase(),cards:'Ajouter les flashcards',fiche:'Enregistrer la fiche',map:W.onTree?'Ajouter à ma carte':'Ouvrir la carte mentale'}[W.kind]||'Enregistrer';}
 function copyText(t){
   try{if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).catch(()=>fallbackCopy(t));return true;}}catch(e){}
   return fallbackCopy(t);
@@ -516,7 +556,7 @@ function onClick(e){
     if(f==='lang')SS('kp_kia_lang',v);if(f==='level')SS('kp_kia_level',v);
     draw();return;
   }
-  if(a==='lang'){const v=window.prompt('Dans quelle langue ?',LANGS.includes(W.lang)?'':W.lang)||'';if(v.trim()){W.lang=v.trim().slice(0,30);SS('kp_kia_lang',W.lang);draw();}return;}
+  if(a==='lang'){kcPrompt('Dans quelle langue ?',LANGS.includes(W.lang)||W.lang===SAME?'':W.lang).then(v=>{if(v&&v.trim()&&W){W.lang=v.trim().slice(0,30);SS('kp_kia_lang',W.lang);draw();}});return;}
   if(a==='back'){W.step=Math.max(0,W.step-1);draw();return;}
   if(a==='next'){
     if(W.step===1){const er=validSettings();if(er){notif(er,'err');return;}}
@@ -580,8 +620,9 @@ async function doSave(){
     kiaPlay(it.id);return;
   }
   if(k==='cards'){
+    if(W.onCards){const f=W.onCards;closeDlg();f(d.cards,d.title||srcName());notif(d.cards.length+' flashcards ajoutées','ok');return;}
     const n=addCards(d.cards,W.fcDest,d.title||srcName());
-    if(n){closeDlg();notif(n+' flashcards ajoutées','ok');if(typeof showScreen==='function')showScreen('concepts');}
+    if(n){closeDlg();notif(n+' flashcards ajoutées','ok');if(typeof showScreen==='function')showScreen('all-flashcards');if(addCards.fid&&typeof afcOpenView==='function')afcOpenView(addCards.fid);}
     return;
   }
   if(k==='fiche'){
@@ -590,7 +631,7 @@ async function doSave(){
     const old=typeof getFiche==='function'?getFiche(c.id):null;
     let content=d.md;
     if(old&&old.content&&String(old.content).trim()){
-      const ch=window.confirm('Ce cours a déjà une fiche.\n\nOK = remplacer l’ancienne fiche\nAnnuler = ajouter la nouvelle à la suite');
+      const ch=await kcConfirm('Ce cours a déjà une fiche. La remplacer, ou ajouter la nouvelle à la suite ?',{ok:'Remplacer',cancel:'Ajouter à la suite'});
       if(!ch)content=String(old.content).replace(/\s*$/,'')+'\n\n---\n\n'+d.md;
     }
     saveFiche(c.id,content);
@@ -602,6 +643,7 @@ async function doSave(){
   if(k==='map'){
     if(!window.KM||!KM.boardFromTree){notif('Module des cartes mentales non chargé','err');return;}
     const tree=d.tree;if(srcName()&&(!tree.t||tree.t==='Plan'))tree.t=srcName();
+    if(W.onTree){const f=W.onTree;closeDlg();f(tree,tree.t);notif('Ajouté à ta carte','ok');return;}
     const id=KM.boardFromTree(tree.t||'Carte',tree,{courseId:W.src==='course'?W.courseId:null});
     if(!id)return;
     closeDlg();notif('Carte mentale créée','ok');
@@ -615,6 +657,7 @@ function addCards(cards,dest,title){
   let fid=dest||null;
   if(fid==='__new'&&cf){fid=newId();cf.push({id:fid,name:(title||'Atelier IA').replace(/\.pdf$/i,'').slice(0,60),color:'#F59E0B'});}
   else if(fid==='__new')fid=null;
+  addCards.fid=fid;
   const now=new Date().toISOString();
   cards.forEach(x=>list.push({id:newId(),term:x.r,questionId:null,state:'toExplain',definition:x.v,keywords:[],masteryLevel:0,nextReview:null,lastReview:null,createdAt:now,folderId:fid}));
   try{if(typeof saveAll==='function'&&saveAll()===false){notif('Mémoire du navigateur pleine','err');}}catch(e){}

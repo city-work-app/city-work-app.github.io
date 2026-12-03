@@ -1,6 +1,6 @@
 /* ════════════════════════════════════════════════════════════════════════
    Kiné+ — Cartes mentales v4 · compléments
-   Modèles kiné, import (fiche de cours, QCM, plan collé), export PNG,
+   Import (fiche de cours, QCM, plan collé, réponse d'IA), téléchargement PNG / PDF,
    miniatures de l'accueil, migration des anciennes cartes (lmm_maps_v3).
    Dépend de js/mindmap.js (objet global KM).
    ════════════════════════════════════════════════════════════════════════ */
@@ -8,46 +8,6 @@
 'use strict';
 const KM = window.KM = window.KM || {};
 const esc = s => KM.esc(s);
-
-/* ───────────────────────── Modèles kiné ───────────────────────── */
-KM.TEMPLATES = [
-  { id: 'muscle', name: 'Muscle', icon: 'fitness_center', color: '#e5486b', desc: 'Origine, terminaison, innervation, action…',
-    tree: { t: 'Nom du muscle', kids: [
-      { t: 'Origine (insertion proximale)' }, { t: 'Terminaison (insertion distale)' }, { t: 'Trajet & rapports' },
-      { t: 'Innervation', kids: [{ t: 'Nerf' }, { t: 'Racines' }] }, { t: 'Vascularisation' },
-      { t: 'Action(s)', kids: [{ t: 'Chaîne ouverte' }, { t: 'Chaîne fermée' }] }, { t: 'Palpation' },
-      { t: 'Testing & tests cliniques' }, { t: 'Pathologies & rééducation' }] } },
-  { id: 'articulation', name: 'Articulation', icon: 'accessibility_new', color: '#2f80ed', desc: 'Surfaces, moyens d’union, mouvements…',
-    tree: { t: 'Articulation', kids: [
-      { t: 'Classification', kids: [{ t: 'Type' }, { t: 'Degrés de liberté' }] }, { t: 'Surfaces articulaires' },
-      { t: 'Moyens d’union', kids: [{ t: 'Capsule' }, { t: 'Ligaments' }, { t: 'Fibrocartilage / labrum' }] },
-      { t: 'Muscles moteurs' }, { t: 'Mouvements & amplitudes', kids: [{ t: 'Flexion / extension' }, { t: 'Abduction / adduction' }, { t: 'Rotations' }] },
-      { t: 'Biomécanique' }, { t: 'Position de verrouillage' }, { t: 'Pathologies fréquentes' }] } },
-  { id: 'patho', name: 'Pathologie', icon: 'healing', color: '#f2711c', desc: 'Définition, clinique, bilan, rééducation…',
-    tree: { t: 'Pathologie', kids: [
-      { t: 'Définition' }, { t: 'Épidémiologie' }, { t: 'Étiologie & facteurs de risque' }, { t: 'Physiopathologie' },
-      { t: 'Signes cliniques', kids: [{ t: 'Symptômes' }, { t: 'Signes à l’examen' }] }, { t: 'Examens complémentaires' },
-      { t: 'Diagnostic différentiel' }, { t: 'Traitement médical / chirurgical' },
-      { t: 'Rééducation', kids: [{ t: 'Objectifs' }, { t: 'Moyens' }, { t: 'Précautions & contre-indications' }] }, { t: 'Évolution & pronostic' }] } },
-  { id: 'bdk', name: 'Bilan kiné', icon: 'assignment', color: '#1fa463', desc: 'Anamnèse, bilans, diagnostic kiné, objectifs…',
-    tree: { t: 'Bilan diagnostic kiné', kids: [
-      { t: 'Anamnèse', kids: [{ t: 'Motif de consultation' }, { t: 'Antécédents' }, { t: 'Mode de vie & attentes' }] },
-      { t: 'Douleur', kids: [{ t: 'EVA / EN' }, { t: 'Type & horaire' }, { t: 'Localisation' }] },
-      { t: 'Bilan morphostatique' }, { t: 'Bilan cutané & trophique' }, { t: 'Bilan articulaire', kids: [{ t: 'Goniométrie' }] },
-      { t: 'Bilan musculaire', kids: [{ t: 'Testing' }, { t: 'Extensibilité' }] }, { t: 'Bilan neurologique' },
-      { t: 'Bilan fonctionnel', kids: [{ t: 'Échelles & scores' }] },
-      { t: 'Diagnostic kiné (CIF)', kids: [{ t: 'Déficiences' }, { t: 'Limitations d’activité' }, { t: 'Restrictions de participation' }] },
-      { t: 'Objectifs' }, { t: 'Plan de traitement' }] } },
-  { id: 'nerf', name: 'Nerf', icon: 'electric_bolt', color: '#e0a000', desc: 'Origine, trajet, territoires, lésions…',
-    tree: { t: 'Nerf', kids: [
-      { t: 'Origine (racines, plexus)' }, { t: 'Trajet & rapports' }, { t: 'Branches collatérales' }, { t: 'Branches terminales' },
-      { t: 'Territoire moteur' }, { t: 'Territoire sensitif' }, { t: 'Lésions', kids: [{ t: 'Causes' }, { t: 'Signes cliniques' }, { t: 'Tests' }] }] } },
-  { id: 'cours', name: 'Plan de cours', icon: 'menu_book', color: '#9b51e0', desc: 'Parties, notions clés, à retenir…',
-    tree: { t: 'Titre du cours', kids: [
-      { t: 'Introduction' }, { t: 'Partie I', kids: [{ t: 'Notion clé' }, { t: 'Notion clé' }] },
-      { t: 'Partie II', kids: [{ t: 'Notion clé' }, { t: 'Notion clé' }] }, { t: 'Partie III' },
-      { t: 'À retenir' }, { t: 'Questions d’examen' }] } }
-];
 
 /* ───────────────────────── Plan texte → arbre ───────────────────────── */
 function clean(s) {
@@ -62,10 +22,17 @@ function clean(s) {
     .replace(/\s+/g, ' ')
     .trim();
 }
+// Réponse d'IA collée telle quelle : on garde le contenu du bloc de code s'il porte l'essentiel du texte
+KM.unfence = function (text) {
+  const s = String(text || '').replace(/\r/g, ''), re = /^[ \t]*(?:```|~~~)[^\n]*\n([\s\S]*?)(?:^[ \t]*(?:```|~~~)[ \t]*$|$(?![\s\S]))/gm, out = []; let m;
+  while ((m = re.exec(s))) { if (m[1].trim()) out.push(m[1].replace(/\s+$/, '')); if (!m[0]) re.lastIndex++; }
+  const n = x => x.split('\n').filter(l => l.trim()).length, inn = out.join('\n');
+  return out.length && n(inn) >= 2 && n(inn) >= n(s) * 0.5 ? inn : s;
+};
 // Renvoie une forêt [{t, kids:[], note}] ; o.notes : les longs paragraphes deviennent des notes
 KM.parseOutline = function (text, o) {
   o = o || {};
-  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  const lines = KM.unfence(text).split('\n');
   const ind = [];
   for (const l of lines) { if (!l.trim()) continue; const n = l.replace(/\t/g, '    ').match(/^ */)[0].length; if (n) ind.push(n); }
   const unit = ind.length ? Math.max(2, Math.min(...ind)) : 2;
@@ -124,6 +91,7 @@ KM.treeToItems = function (tree, cx, cy, o) {
   let acc = 0;
   const add = (n, pid, ord, side, c) => {
     const it = { id: KM.uid(), k: 'node', p: pid, o: ord, t: String(n.t || '') };
+    if (n.f) it.f = n.f;
     if (side) it.side = side;
     if (c != null) it.c = c;
     if (n.note) it.note = String(n.note);
@@ -206,27 +174,13 @@ KM.coursePicker = function (onPick) {
     }
   });
 };
-KM.templatePicker = function (onPick) {
-  KM.dialog({
-    title: 'Modèles kiné', wide: true,
-    html: '<p class="km-dlg-sub">Une structure prête à remplir, ajoutée à côté de ta carte.</p><div class="km-tpls dlg">' +
-      KM.TEMPLATES.map(t => '<button class="km-tpl" data-tpl="' + t.id + '" style="--c:' + t.color + '"><span class="ms">' + t.icon + '</span><b>' + esc(t.name) + '</b><small>' + esc(t.desc) + '</small></button>').join('') + '</div>',
-    onMount(w, close) {
-      w.addEventListener('click', e => {
-        const b = e.target.closest('[data-tpl]'); if (!b) return;
-        const t = KM.TEMPLATES.find(x => x.id === b.dataset.tpl);
-        close(); if (t) onPick(t);
-      });
-    }
-  });
-};
 KM.pasteDialog = function (onDone) {
   KM.dialog({
-    title: 'Importer un plan', wide: true,
-    html: '<p class="km-dlg-sub">Colle un plan : titres Markdown (#), listes à puces ou lignes indentées. Chaque niveau devient une branche.</p>' +
-      '<textarea class="km-ta mono" rows="11" spellcheck="false" placeholder="Épaule\n  Articulations\n    Gléno-humérale\n    Acromio-claviculaire\n  Muscles\n    Coiffe des rotateurs\n    Deltoïde"></textarea>' +
+    title: 'Coller un plan', wide: true,
+    html: '<p class="km-dlg-sub">Colle la réponse d’une IA, un plan avec des tirets ou des titres. Chaque niveau devient une branche.</p>' +
+      '<div class="km-paste-w"><textarea class="km-ta" rows="11" spellcheck="false" placeholder="Colle ici…"></textarea><button class="km-b2 km-paste-b" data-k="clip"><span class="ms">content_paste</span>Coller</button></div>' +
       '<div class="km-paste-o"><div class="km-seg" role="group" aria-label="Disposition"><button data-lay="map" class="on">Carte</button><button data-lay="right">Arbre</button><button data-lay="down">Organigramme</button></div><span class="km-paste-n"></span></div>',
-    foot: '<button class="km-b2 pri" data-k="ok" disabled>Créer la carte</button>',
+    foot: (window.KIA ? '<button class="km-b2" data-k="ai" style="margin-right:auto"><span class="ms">auto_awesome</span>Je n’ai pas encore de réponse d’IA</button>' : '') + '<button class="km-b2 pri" data-k="ok" disabled>Créer la carte</button>',
     onMount(w, close) {
       const ta = w.querySelector('textarea'), ok = w.querySelector('[data-k="ok"]'), cnt = w.querySelector('.km-paste-n');
       let lay = 'map';
@@ -240,7 +194,10 @@ KM.pasteDialog = function (onDone) {
       w.addEventListener('click', e => {
         const s = e.target.closest('[data-lay]');
         if (s) { lay = s.dataset.lay; w.querySelectorAll('[data-lay]').forEach(b => b.classList.toggle('on', b === s)); return; }
-        if (e.target.closest('[data-k="ok"]') && !ok.disabled) {
+        const k = (e.target.closest('[data-k]') || {}).dataset;
+        if (k && k.k === 'ai') { close(); KM.aiDialog(onDone); return; }
+        if (k && k.k === 'clip') { const no = () => { KM.toast('Colle avec ' + (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ V' : 'Ctrl + V')); ta.focus(); }; if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(t => { if (t) { ta.value = t; upd(); } else no(); }, no); else no(); return; }
+        if (k && k.k === 'ok' && !ok.disabled) {
           const tree = KM.forestToTree(KM.parseOutline(ta.value), 'Plan');
           tree.lay = lay;
           close(); onDone(tree, tree.t);
@@ -248,6 +205,11 @@ KM.pasteDialog = function (onDone) {
       });
     }
   });
+};
+/* même fenêtre que l'Atelier IA, mais la carte arrive dans celle qui est ouverte */
+KM.aiDialog = function (onDone) {
+  if (typeof window.kiaNew !== 'function') { KM.toast('Atelier IA indisponible', 'error'); return; }
+  window.kiaNew('map', { onTree: onDone });
 };
 
 /* ───────────────────────── Plan texte de la carte ───────────────────────── */
@@ -316,27 +278,7 @@ KM.thumb = function () {
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet">' + parts.join('') + '</svg>';
 };
 
-/* ───────────────────────── Export PNG ───────────────────────── */
-function wrapText(ctx, text, maxW) {
-  const out = [];
-  for (const para of String(text || '').split('\n')) {
-    const words = para.split(/(\s+)/);
-    let line = '';
-    for (const w of words) {
-      if (!w) continue;
-      const test = line + w;
-      if (ctx.measureText(test).width <= maxW || !line.trim()) {
-        if (ctx.measureText(test).width > maxW && !/\s/.test(w)) {               // mot trop long : on le coupe
-          let chunk = line;
-          for (const ch of w) { if (ctx.measureText(chunk + ch).width > maxW && chunk) { out.push(chunk); chunk = ch; } else chunk += ch; }
-          line = chunk;
-        } else line = test;
-      } else { out.push(line.replace(/\s+$/, '')); line = w.replace(/^\s+/, ''); }
-    }
-    out.push(line.replace(/\s+$/, ''));
-  }
-  return out;
-}
+/* ───────────────────────── Téléchargement (PNG / PDF) ───────────────────────── */
 function rrect(ctx, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
   ctx.beginPath();
@@ -347,41 +289,91 @@ function rrect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 const visible = c => c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c);
-function drawText(ctx, host, tEl, ox, oy) {
-  const txt = tEl.innerText || tEl.textContent || '';
-  if (!txt.trim()) return;
-  const ts = getComputedStyle(tEl);
-  if (!visible(ts.color)) return;
-  const fsz = parseFloat(ts.fontSize) || 14;
-  ctx.font = ts.fontStyle + ' ' + ts.fontWeight + ' ' + fsz + 'px ' + ts.fontFamily;
-  ctx.fillStyle = ts.color; ctx.textBaseline = 'middle';
-  const pl = parseFloat(ts.paddingLeft) || 0, pr = parseFloat(ts.paddingRight) || 0, pt = parseFloat(ts.paddingTop) || 0;
-  const lh = parseFloat(ts.lineHeight) || fsz * 1.3;
-  const x = ox + tEl.offsetLeft + pl, w = Math.max(10, tEl.clientWidth - pl - pr), y = oy + tEl.offsetTop + pt;
-  const align = ts.textAlign === 'center' ? 'center' : ts.textAlign === 'right' || ts.textAlign === 'end' ? 'right' : 'left';
-  ctx.textAlign = align;
-  const ax = align === 'center' ? x + w / 2 : align === 'right' ? x + w : x;
-  const lines = wrapText(ctx, txt, w + 1);
-  const maxLines = Math.max(1, Math.floor((tEl.clientHeight - pt) / lh + 0.2));
-  lines.slice(0, maxLines).forEach((l, i) => ctx.fillText(l, ax, y + lh * i + lh / 2));
+/* v101 : le texte est recopié là où le navigateur l'a vraiment posé (mots, retours à la ligne, couleurs, surlignage) */
+function drawText(ctx, e, t, x, y, z) {
+  if (!(t.textContent || '').trim()) return;
+  const er = e.getBoundingClientRect(), tr = t.getBoundingClientRect();
+  const wx = v => x + (v - er.left) / z, wy = v => y + (v - er.top) / z;
+  t.querySelectorAll('.km-hl').forEach(s => {
+    ctx.fillStyle = getComputedStyle(s).backgroundColor;
+    for (const r of s.getClientRects()) if (r.width > 0 && r.top < tr.bottom) { rrect(ctx, wx(r.left), wy(r.top), r.width / z, r.height / z, 3); ctx.fill(); }
+  });
+  const w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT), rg = document.createRange(); let n;
+  while ((n = w.nextNode())) {
+    const cs = getComputedStyle(n.parentElement); if (!visible(cs.color)) continue;
+    const fs = parseFloat(cs.fontSize) || 14;
+    ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + fs + 'px ' + cs.fontFamily;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+    ctx.fillStyle = cs.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    const m = ctx.measureText('Hg'), as = m.fontBoundingBoxAscent || fs * 0.95, ds = m.fontBoundingBoxDescent || fs * 0.25;
+    const put = (str, l, r, top, h) => { if (top > tr.bottom - 2) return; ctx.fillText(str, wx(l), wy(top) + (h / z - as - ds) / 2 + as, Math.max(1, (r - l) / z + 0.6)); };
+    const re = /\S+/g; let q;
+    while ((q = re.exec(n.nodeValue))) {
+      rg.setStart(n, q.index); rg.setEnd(n, q.index + q[0].length);
+      const rs = [...rg.getClientRects()].filter(k => k.width > 0.01);
+      if (!rs.length) continue;
+      if (rs.length === 1) { put(q[0], rs[0].left, rs[0].right, rs[0].top, rs[0].height); continue; }
+      let cur = null;                                   // mot coupé sur plusieurs lignes
+      for (let i = 0; i < q[0].length; i++) {
+        rg.setStart(n, q.index + i); rg.setEnd(n, q.index + i + 1);
+        const c = rg.getClientRects()[0]; if (!c) { if (cur) cur.s += q[0][i]; continue; }
+        if (cur && Math.abs(cur.t - c.top) < c.height / 2) { cur.s += q[0][i]; cur.r = c.right; }
+        else { if (cur) put(cur.s, cur.l, cur.r, cur.t, cur.h); cur = { s: q[0][i], l: c.left, r: c.right, t: c.top, h: c.height }; }
+      }
+      if (cur) put(cur.s, cur.l, cur.r, cur.t, cur.h);
+    }
+  }
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
 }
-KM.exportPNG = function () {
-  const S = KM.state(); if (!S.B) return;
-  KM.render();
-  const box = S.contentBox();
-  if (!box) { KM.toast('La carte est vide.', 'error'); return; }
-  const pad = 56;
-  let scale = 2;
-  scale = Math.min(scale, 9000 / (box.w + pad * 2), 9000 / (box.h + pad * 2));
-  let W = Math.ceil((box.w + pad * 2) * scale), H = Math.ceil((box.h + pad * 2) * scale);
-  if (W * H > 50e6) { const k = Math.sqrt(50e6 / (W * H)); scale *= k; W = Math.ceil(W * k); H = Math.ceil(H * k); }
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d');
-  const app = document.querySelector('.km-app'), acs = getComputedStyle(app);
-  const bg = acs.getPropertyValue('--km-bg').trim() || '#f5f6f8';
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  ctx.setTransform(scale, 0, 0, scale, (pad - box.x) * scale, (pad - box.y) * scale);
+/* fond : couleur, dégradé ou image, puis motif (points, quadrillage, lignes) */
+function drawBg(ctx, app, b, wall) {
+  const acs = getComputedStyle(app), w = b.w, h = b.h;
+  ctx.fillStyle = acs.getPropertyValue('--km-bg').trim() || '#f5f6f8'; ctx.fillRect(b.x, b.y, w, h);
+  const we = app.querySelector('.km-wall'), gi = we && we.classList.contains('on') ? getComputedStyle(we).backgroundImage : '';
+  if (wall) {
+    const k = Math.max(w / wall.naturalWidth, h / wall.naturalHeight), iw = wall.naturalWidth * k, ih = wall.naturalHeight * k;
+    ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, w, h); ctx.clip();
+    ctx.drawImage(wall, b.x + (w - iw) / 2, b.y + (h - ih) / 2, iw, ih);
+    const dim = parseFloat(acs.getPropertyValue('--km-dim') || getComputedStyle(we).getPropertyValue('--km-dim')) || 0;
+    if (dim) { ctx.fillStyle = 'rgba(0,0,0,' + dim + ')'; ctx.fillRect(b.x, b.y, w, h); }
+    ctx.restore();
+  } else if (/^linear-gradient/.test(gi)) {
+    const an = (parseFloat((gi.match(/\((-?[\d.]+)deg/) || [0, 180])[1])) * Math.PI / 180, L = Math.abs(w * Math.sin(an)) + Math.abs(h * Math.cos(an));
+    const cx = b.x + w / 2, cy = b.y + h / 2, dx = Math.sin(an) * L / 2, dy = -Math.cos(an) * L / 2, g = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+    const st = [...gi.matchAll(/(rgba?\([^)]+\)|#[0-9a-f]{3,8})\s*([\d.]+)?%?/gi)];
+    st.forEach((s, i) => g.addColorStop(Math.min(1, s[2] != null ? +s[2] / 100 : i / Math.max(1, st.length - 1)), s[1]));
+    ctx.fillStyle = g; ctx.fillRect(b.x, b.y, w, h);
+  }
+  const pat = app.dataset.pat || 'dots'; if (pat === 'plain') return;
+  let st = 24; while ((w / st) * (h / st) > 45000) st *= 2;
+  const x0 = Math.ceil(b.x / st) * st, y0 = Math.ceil(b.y / st) * st;
+  ctx.save(); ctx.fillStyle = ctx.strokeStyle = acs.getPropertyValue('--km-dot').trim() || '#c3c8d0'; ctx.lineWidth = 1; ctx.beginPath();
+  if (pat === 'dots') { for (let y = y0; y < b.y + h; y += st) for (let x = x0; x < b.x + w; x += st) { ctx.moveTo(x + 1.3, y); ctx.arc(x, y, 1.3, 0, 7); } ctx.fill(); }
+  else {
+    ctx.globalAlpha = 0.8;
+    for (let y = y0; y < b.y + h; y += st) { ctx.moveTo(b.x, y); ctx.lineTo(b.x + w, y); }
+    if (pat === 'grid') for (let x = x0; x < b.x + w; x += st) { ctx.moveTo(x, b.y); ctx.lineTo(x, b.y + h); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+/* o : {max (côté le plus long, px), ratio (largeur / hauteur imposée), clear (sans fond), wall (image de fond chargée)} */
+function drawBoard(o) {
+  const S = KM.state(); KM.render();
+  const box = S.contentBox(); if (!box) return null;
+  const z = S.V.z || 1, pad = 48;
+  let b = { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 };
+  if (o.ratio) {
+    const r = b.w / b.h;
+    if (r < o.ratio) { const w = b.h * o.ratio; b = { x: b.x - (w - b.w) / 2, y: b.y, w, h: b.h }; } else { const h = b.w / o.ratio; b = { x: b.x, y: b.y - (h - b.h) / 2, w: b.w, h }; }
+  }
+  let scale = Math.min(o.max / Math.max(b.w, b.h), 3);
+  if (b.w * b.h * scale * scale > 50e6) scale = Math.sqrt(50e6 / (b.w * b.h));
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(b.w * scale)); cv.height = Math.max(1, Math.ceil(b.h * scale));
+  const ctx = cv.getContext('2d'), app = document.querySelector('.km-app'), acs = getComputedStyle(app);
+  ctx.setTransform(scale, 0, 0, scale, -b.x * scale, -b.y * scale);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (!o.clear) drawBg(ctx, app, b, o.wall);
   const C = KM.C;
   // 1. cadres
   for (const it of S.B.items) {
@@ -437,7 +429,7 @@ KM.exportPNG = function () {
       }
     }
     const t = e.querySelector('.km-t');
-    if (t) drawText(ctx, e, t, x, y);
+    if (t) drawText(ctx, e, t, x, y, z);
   }
   // 5. encre
   for (const it of S.B.items) {
@@ -445,20 +437,65 @@ KM.exportPNG = function () {
     ctx.save();
     ctx.strokeStyle = it.hl ? KM.colHex(it.c || 0, C.HILITE) : (it.c ? KM.inkHex(it.c) : KM.inkHex(0));
     ctx.lineWidth = it.w || 3;
-    if (it.hl) { ctx.globalAlpha = 0.42; if (!document.body.classList.contains('dark')) ctx.globalCompositeOperation = 'multiply'; }
+    if (it.hl) { ctx.globalAlpha = 0.42; if (!app.classList.contains('km-force-dark') && (app.classList.contains('km-force-light') || !document.body.classList.contains('dark'))) ctx.globalCompositeOperation = 'multiply'; }
     ctx.stroke(new Path2D(S.inkD(it.pts)));
     ctx.restore();
   }
+  return cv;
+}
+function saveFile(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 6000);
+  KM.toast('Téléchargé : ' + name);
+}
+KM.drawBoard = drawBoard;
+KM.exportPNG = function () {
+  const S = KM.state(); if (!S.B) return;
+  KM.render();
+  const box = S.contentBox(); if (!box) { KM.toast('La carte est vide.', 'error'); return; }
+  const bg = S.B.bg || {}; let wall = null, o = KM.readJSON('kcu_maps_dl', null) || { f: 'png', b: 'mine' };
   const name = (S.B.name || 'carte-mentale').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'carte-mentale';
-  const done = blob => {
-    if (!blob) { KM.toast('Export impossible (carte trop grande ?)', 'error'); return; }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name + '.png';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    KM.toast('Image exportée : ' + name + '.png');
+  const land = box.w >= box.h, A4 = land ? 841.89 / 595.28 : 595.28 / 841.89;
+  const make = max => {
+    const d = { max, ratio: o.f === 'pdf' ? A4 : 0, clear: o.b === 'none' && o.f !== 'pdf', wall: o.b === 'mine' ? wall : null };
+    return o.b === 'mine' ? drawBoard(d) : KM.withBg({ p: 'blanc', pat: 'plain' }, () => drawBoard(d));
   };
-  try { cv.toBlob(done, 'image/png'); } catch (er) { KM.toast('Export impossible : ' + er.message, 'error'); }
+  const seg = (k, l) => '<div class="km-seg" role="group">' + l.map(([v, n]) => '<button data-' + k + '="' + v + '"' + (o[k] === v ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>';
+  KM.dialog({
+    title: 'Télécharger la carte', wide: true,
+    html: '<div class="km-xp-pv"></div><div class="km-xp-o"><label>Format</label>' + seg('f', [['png', 'Image'], ['pdf', 'PDF (A4)']]) + '<label>Fond</label>' + seg('b', [['mine', 'Le mien'], ['white', 'Blanc'], ['none', 'Sans fond']]) + '</div>',
+    foot: '<button class="km-b2" data-k="copy"><span class="ms">content_copy</span>Copier l’image</button><button class="km-b2 pri" data-k="ok"><span class="ms">download</span>Télécharger</button>',
+    onMount(w, close) {
+      const pv = w.querySelector('.km-xp-pv');
+      const draw = () => {
+        const none = w.querySelector('[data-b="none"]'); none.hidden = o.f === 'pdf'; if (o.f === 'pdf' && o.b === 'none') o.b = 'white';
+        w.querySelectorAll('[data-f],[data-b]').forEach(b => b.classList.toggle('on', b.dataset.f ? b.dataset.f === o.f : b.dataset.b === o.b));
+        w.querySelector('[data-k="copy"]').hidden = o.f === 'pdf' || !window.ClipboardItem;
+        const c = make(1300); pv.innerHTML = ''; pv.classList.toggle('clear', o.b === 'none'); if (c) pv.appendChild(c);
+      };
+      if (bg.p === 'img' && bg.img) { const im = new Image(); im.onload = () => { wall = im; draw(); }; im.src = bg.img; }
+      draw();
+      w.addEventListener('click', async e => {
+        const b = e.target.closest('[data-f],[data-b],[data-k]'); if (!b) return;
+        if (b.dataset.f || b.dataset.b) { if (b.dataset.f) o.f = b.dataset.f; else o.b = b.dataset.b; KM.writeJSON('kcu_maps_dl', o); draw(); return; }
+        const k = b.dataset.k; if (k !== 'ok' && k !== 'copy') return;
+        b.disabled = true;
+        try {
+          const cv = make(o.f === 'pdf' ? 4200 : 7000), blob = t => new Promise((r, j) => cv.toBlob(x => (x ? r(x) : j(new Error('carte trop grande'))), t, 0.93));
+          if (k === 'copy') { await navigator.clipboard.write([new ClipboardItem({ 'image/png': await blob('image/png') })]); KM.toast('Image copiée : colle-la où tu veux'); }
+          else if (o.f === 'png') saveFile(await blob('image/png'), name + '.png');
+          else {
+            const L = await window._k96.pdfLib(), d = await L.PDFDocument.create(), P = land ? [841.89, 595.28] : [595.28, 841.89], pg = d.addPage(P);
+            pg.drawImage(await d.embedJpg(await (await blob('image/jpeg')).arrayBuffer()), { x: 0, y: 0, width: P[0], height: P[1] });
+            saveFile(new Blob([await d.save()], { type: 'application/pdf' }), name + '.pdf');
+          }
+          close();
+        } catch (er) { b.disabled = false; KM.toast('Téléchargement impossible : ' + (er.message || er), 'error'); }
+      });
+    }
+  });
 };
 
 /* ───────────────────────── Migration des anciennes cartes ───────────────────────── */

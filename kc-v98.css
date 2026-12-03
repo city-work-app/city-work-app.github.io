@@ -29,7 +29,7 @@ body.k98-grabbing,body.k98-grabbing *{cursor:grabbing!important;user-select:none
 /* §3 page Annales et PDF */
 .ah.hub-wrap{max-width:860px!important}
 .ah-head{display:flex;align-items:center;gap:14px;margin-bottom:22px}
-.ah-head .hub-title{flex:1;min-width:0;margin:0;font-size:26px}
+.ah-head .hub-title{margin:0}
 .ah-act{display:flex;gap:8px;flex:none}
 .ah-act .btn{height:40px;padding:0 15px;display:inline-flex;align-items:center;gap:7px;font-size:13.5px;border-radius:11px;white-space:nowrap}
 .ah-act .btn .ms{font-size:18px}

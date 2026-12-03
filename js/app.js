@@ -170,9 +170,9 @@ document.addEventListener('click', function _delegationHub(e) {
       _orig2.apply(this, arguments);
 
       /* Sync active link dans la sidebar desktop */
-      document.querySelectorAll('.dl-nav a[data-nav]').forEach(a =>
-        a.classList.toggle('dl-active', a.dataset.nav === id)
-      );
+      /* v101 : une sous-page garde sa rubrique parente surlignée (home-cobalt.js, syncSide) */
+      const _nav = [...document.querySelectorAll('.dl-nav a[data-nav]')];
+      if (_nav.some(a => a.dataset.nav === id)) _nav.forEach(a => a.classList.toggle('dl-active', a.dataset.nav === id));
 
       /* Renderers à déclencher selon l'écran affiché */
       if (id === 'home') {

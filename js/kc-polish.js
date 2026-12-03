@@ -34,7 +34,7 @@ window.kcConfirm=function(msg,o){
     let done=false;
     window.kcDlg({title:p.t,sub:'',icon:o.icon||(danger?'delete':'help'),
       body:p.s?`<p class="kc-dlg-msg">${esc(p.s)}</p>`:'',
-      foot:`<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p${danger?' kc-btn-danger':''}" data-ok>${esc(ok)}</button>`,
+      foot:`<button class="btn btn-g" data-x>${esc(o.cancel||'Annuler')}</button><button class="btn btn-p${danger?' kc-btn-danger':''}" data-ok>${esc(ok)}</button>`,
       onOk(){done=true;res(true);},onClose(){if(!done)res(false);},
       onOpen(bg){bg.classList.add('kc-dlg-small');setTimeout(()=>{const b=bg.querySelector('[data-ok]');if(b)b.focus();},40);}});
   });

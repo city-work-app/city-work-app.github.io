@@ -37,6 +37,9 @@ function modeKey(S){
   if(S.isHard||/cibl/i.test(S.mode||''))return 'ciblee';
   return 'cours';
 }
+/* v101 : barème choisi dans le Mode Annales (S.pen) ; par défaut −⅓ */
+const penOf=S=>S&&S.pen!=null?+S.pen:1/3;
+const penTxt=p=>p<.01?'0':Math.abs(p-.25)<.01?'−¼':Math.abs(p-.5)<.01?'−½':'−⅓';
 function xpPerCorrect(){const X=g('GAM_XP');return X&&X.correct||5;}
 function curXP(){const gm=g('gam');return gm?gm.xp|0:0;}
 /* v90 (1er déc. 2026) : XP de la séance = ce que rapportent ses réponses (comme gamOnAnswer : 5 bonne, 1 erreur).
@@ -110,7 +113,7 @@ function sync(){
     }
   }
   $('kq-hint').innerHTML=mk==='annales'
-    ?'<div class="kq-hint"><span class="ms">balance</span>Notation concours : <span>bonne <b>+1</b></span><span>fausse <b>−⅓</b></span><span>passée <b>0</b></span></div>':'';
+    ?`<div class="kq-hint"><span class="ms">balance</span>Notation concours : <span>bonne <b>+1</b></span><span>fausse <b>${penTxt(penOf(S))}</b></span><span>passée <b>0</b></span></div>`:'';
 
   // Barre d'actions
   ['kq-prev','kq-prev-m'].forEach(id=>{const b=$(id);if(b)b.disabled=S.cur===0;});
@@ -146,7 +149,7 @@ function renderRail(S,mk){
     const skp=ans.filter(a=>a.skipped).length;
     sc.innerHTML=`<div class="kq-rail-title"><span>Barème</span><span class="ms" style="font-size:18px">balance</span></div>
       <div class="kq-rows"><div class="kq-row"><span><span class="ms" style="color:var(--kc-success)">check_circle</span>Bonne réponse</span><b>+1 pt</b></div>
-      <div class="kq-row"><span><span class="ms" style="color:var(--kc-danger)">cancel</span>Mauvaise réponse</span><b>−⅓ pt</b></div>
+      <div class="kq-row"><span><span class="ms" style="color:var(--kc-danger)">cancel</span>Mauvaise réponse</span><b>${penTxt(penOf(S))} pt</b></div>
       <div class="kq-row"><span><span class="ms">skip_next</span>Question passée</span><b>0 pt</b></div></div>
       <p class="kq-rail-foot"><span class="kh-num">${done}</span> répondue${done>1?'s':''}, <span class="kh-num">${skp}</span> passée${skp>1?'s':''}. Le score s'affiche à la fin.</p>`;
   }else if(mk==='survie'){
@@ -230,15 +233,15 @@ function buildResults(R){
 
   let hero='';
   if(R.mk==='annales'){
-    const raw=R.right-R.wrong/3,note=Math.max(0,Math.round(raw/R.total*20*2)/2),malus=R.wrong/3;
+    const pen=penOf(R.sess),raw=R.right-R.wrong*pen,note=Math.max(0,Math.round(raw/R.total*20*2)/2),malus=R.wrong*pen;
     hero+=ring(note/20,`<span class="kr-ring-val">${fr(note)}<small>/20</small></span><span class="kr-ring-lbl">note concours</span>`,'Note '+fr(note)+' sur 20');
-    hero+=`<div class="kr-hero-text"><h1 class="kr-hero-title">${R.right} bonne${R.right>1?'s':''} réponse${R.right>1?'s':''} sur ${R.total}</h1><p class="kr-hero-sub">${R.wrong?`Tu as perdu ${fr(malus)} point${malus>1?'s':''} sur ${R.wrong} erreur${R.wrong>1?'s':''}. Sur les questions dont tu doutes, passer peut rapporter plus que répondre.`:'Aucune erreur : aucun point perdu.'}</p><div class="kr-hero-actions">${actions}</div></div>`;
+    hero+=`<div class="kr-hero-text"><h1 class="kr-hero-title">${R.right} bonne${R.right>1?'s':''} réponse${R.right>1?'s':''} sur ${R.total}</h1><p class="kr-hero-sub">${R.wrong&&pen?`Tu as perdu ${fr(malus)} point${malus>1?'s':''} sur ${R.wrong} erreur${R.wrong>1?'s':''}. Sur les questions dont tu doutes, passer peut rapporter plus que répondre.`:R.wrong?`${R.wrong} erreur${R.wrong>1?'s':''}, sans malus avec ce barème.`:'Aucune erreur : aucun point perdu.'}</p><div class="kr-hero-actions">${actions}</div></div>`;
     hero+=`<div class="kr-scale">
       <div class="kr-scale-row"><span class="l"><span class="ms f" style="color:var(--kc-success)">check_circle</span>Correctes</span><span class="m">${R.right} × +1</span><span class="r">+${R.right}</span></div>
-      <div class="kr-scale-row"><span class="l"><span class="ms f" style="color:var(--kc-danger)">cancel</span>Fausses</span><span class="m">${R.wrong} × −⅓</span><span class="r">−${fr(malus)}</span></div>
+      <div class="kr-scale-row"><span class="l"><span class="ms f" style="color:var(--kc-danger)">cancel</span>Fausses</span><span class="m">${R.wrong} × ${penTxt(pen)}</span><span class="r">−${fr(malus)}</span></div>
       <div class="kr-scale-row"><span class="l"><span class="ms" style="color:var(--kc-ink-2)">skip_next</span>Passées</span><span class="m">${R.skipped} × 0</span><span class="r">0</span></div>
       <div class="kr-scale-row total"><span class="l">Total</span><span class="m">${fr(Math.max(0,raw))} / ${R.total}</span><span class="r">${fr(note)} / 20</span></div></div>`;
-    if(R.wrong)hero+=`<div class="kr-malus"><span class="ms">warning</span><span><b>Points perdus (malus) : ${fr(malus)} pts.</b> Ajuste ta stratégie de prise de risque.</span></div>`;
+    if(R.wrong&&pen)hero+=`<div class="kr-malus"><span class="ms">warning</span><span><b>Points perdus (malus) : ${fr(malus)} pts.</b> Ajuste ta stratégie de prise de risque.</span></div>`;
     hero+=`<div class="kr-kpis">${kpi('timer','var(--kc-ink-2)','Temps',R.time)}${kpi('check_circle','var(--kc-success)','Correctes',R.right)}${kpi('cancel','var(--kc-danger)','Fausses',R.wrong)}</div>`;
   }else if(R.mk==='survie'){
     const rec=Math.max(R.record,1);

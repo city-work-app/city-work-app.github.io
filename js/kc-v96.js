@@ -206,7 +206,7 @@ async function bake(L,out,page,doc,p,list,font){
     else if(o.t==='ul'||o.t==='st')o.rects.forEach(r=>{const y=o.t==='ul'?r[3]-.001:(r[1]+r[3])/2,a=pt(r[0],y),b=pt(r[2],y);page.drawLine({start:{x:a[0],y:a[1]},end:{x:b[0],y:b[1]},thickness:Math.max(.8,W*.0016),color:col(o.c||'#e03131')});});
     else if(o.t==='pen'){for(let i=1;i<o.pts.length;i++){const a=pt(...o.pts[i-1]),b=pt(...o.pts[i]);page.drawLine({start:{x:a[0],y:a[1]},end:{x:b[0],y:b[1]},thickness:Math.max(.6,(o.w||.0035)*W),color:col(o.c),opacity:o.o||1,lineCap:L.LineCapStyle.Round});}}
     else if(o.t==='img')await img(o.src,[o.x,o.y,o.x+o.w,o.y+o.h]);
-    else if(o.t==='tx'&&(o.text||'').trim()){const z=txImg(o,W,H);await img(z.src,[o.x,o.y,o.x+o.w,o.y+z.h/H]);z.text.forEach(t=>inv(t.t,o.x,o.y+t.y/H,z.fs*.95));}
+    else if(o.t==='tx'&&(o.text||'').trim()){if(o.fam&&K().gFont)await K().gFont(o.fam);const z=txImg(o,W,H);await img(z.src,[o.x,o.y,o.x+o.w,o.y+z.h/H]);z.text.forEach(t=>inv(t.t,o.x,o.y+t.y/H,z.fs*.95));}
     else if(o.t==='note'&&(o.text||'').trim()){const a=pt(o.x,o.y),ref=out.context.register(out.context.obj({Type:'Annot',Subtype:'Text',Rect:[a[0],a[1]-18,a[0]+18,a[1]],Contents:L.PDFHexString.fromText(o.text),Name:'Note',C:[1,.83,.23],F:4}));page.node.addAnnot(ref);}
   }
 }

@@ -1507,7 +1507,8 @@ function vClick(e){
       <button data-a="k91top"><span class="ms">tune</span>Personnaliser la barre du haut</button>
       <button data-a="rename"><span class="ms">edit</span>Renommer</button>
       <button data-a="del" class="ca-danger"><span class="ms">delete</span>Supprimer ce PDF</button>`;
-    else menu.innerHTML=`${nH?`<button data-a="undo"><span class="ms">undo</span>Annuler la dernière correction<small>Ctrl / ⌘ + Z</small></button>`:''}
+    else menu.innerHTML=`<button data-a="pgs"><span class="ms">view_module</span>Organiser les pages du cours</button>
+      <hr>${nH?`<button data-a="undo"><span class="ms">undo</span>Annuler la dernière correction<small>Ctrl / ⌘ + Z</small></button>`:''}
       <button data-a="filterRm"><span class="ms">history</span>Questions que j’ai corrigées <b>${nCh}</b></button>
       <button data-a="resetAll"${nCh?'':' disabled'}><span class="ms">restart_alt</span>Tout remettre par défaut</button>
       <hr>
@@ -1517,7 +1518,7 @@ function vClick(e){
       <button data-a="rename"><span class="ms">edit</span>Renommer</button>
       <button data-a="del" class="ca-danger"><span class="ms">delete</span>Supprimer ce cours relié</button>`;
   }
-  else if(a==='pgs'||a==='addpdf'){menu.hidden=true;if(window.kcPdfPages)window.kcPdfPages(P.id,a==='addpdf');}
+  else if(a==='pgs'||a==='addpdf'){menu.hidden=true;if(window.kcPdfPages)window.kcPdfPages(P.id,a==='addpdf'?{ask:1}:{});}
   else if(a==='filterRm'){menu.hidden=true;V.sel=null;V.filter='rm';renderAll();openSheet(true);if(V.lay==='split2'||V.lay==='focus')setLay('split');}
   else if(a==='orig'){P.showOrig=!P.showOrig;menu.hidden=true;saveSoon();document.querySelectorAll('#ca-pages-course .ca-page').forEach(el=>{el.dataset.r='';if(el._vis)renderPage(el);});}
   else if(a==='rerun'){menu.hidden=true;const p=P;closeViewer(true);wzOpen(p);}
@@ -1690,7 +1691,7 @@ function temaSetup(P){
 }
 /* ── v96 : la page écrite dans l'annale fait autorité (« Cours : p. 604 ») ──
    Le site ne cherche plus où est la réponse : il ouvre la page indiquée par l'IA qui a fait l'annale, et vérifie seulement que cette page parle bien de la question. */
-function cpOf(P,q){const n=(P.pages||[]).length,o=P.pgOff||0;return [...new Set((q.coursP||[]).map(p=>p+o))].filter(p=>p>=1&&p<=n);}
+function cpOf(P,q){const n=(P.pages||[]).length,o=P.pgOff||0,m=P.pgMap;return [...new Set((q.coursP||[]).map(p=>m?m[p+o]||0:p+o))].filter(p=>p>=1&&p<=n);}   /* v101 : P.pgMap = pages déplacées avec « Organiser » */
 function pageBags(P){const n=P.pages.length,B=Array.from({length:n+1},()=>new Set()),df=new Map();
   P.segs.forEach(s=>{if(B[s.p]&&!s.user)toks(s.t).forEach(w=>B[s.p].add(w));});
   B.forEach(b=>b.forEach(w=>df.set(w,(df.get(w)||0)+1)));
@@ -1774,6 +1775,7 @@ function exactLinks(P,L,doubt,all){
   return n;
 }
 function exactRun(P){
+  if(P.pgMap){P.exV=2;return 0;}   /* v101 : pages réorganisées à la main → les liens ne bougent plus tout seuls */
   const nw=fixWide(P,P.links);
   const doubt=exactCheck(P);if(!P.exact){if(P.linksD)fixWide(P,P.linksD);P.exV=2;return nw;}
   P.linksD=clone(P.links0||{});exactLinks(P,P.linksD,doubt,true);
@@ -1820,7 +1822,7 @@ function temaFix(P,only,force){
     if(q.nic&&!force)return;   /* l'annale dit « non couvert par le cours » */
     const tried=P.temaTried||(P.temaTried={});if(tried[q.id]&&!force)return;tried[q.id]=1;
     /* question sans passage : seulement si l'annale donne la page (« Cours : p. 3 ») */
-    const cp=(q.coursP||[]).filter(p=>ok(p,R));
+    const cp=(P.pgMap?cpOf(P,q):q.coursP||[]).filter(p=>ok(p,R));
     if(!cp.length&&!force)return;
     const W=cp.length?{a:Math.min(...cp),b:Math.max(...cp),min:5}:Object.assign(win(q,R,sec),{min:6});
     const best=searchIn(P,q,W);

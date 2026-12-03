@@ -101,8 +101,11 @@ KM.createBoard = function (name, items, o) {
   o = o || {};
   const id = uid(), now = Date.now();
   items = items || [];
-  if (!writeJSON(MAP_PREFIX + id, { v: 4, items, view: null })) { toast('Stockage du navigateur plein : impossible de créer la carte.', 'error'); return null; }
-  index().unshift({ id, name: name || 'Nouvelle carte', created: now, updated: now, n: items.filter(i => i.k === 'node').length, courseId: o.courseId || null, th: '' });
+  const st = o.style === false ? null : styleDef(), data = { v: 4, items, view: null };
+  if (st && st.bg) data.bg = st.bg;
+  if (st && st.theme && st.theme !== 'arc') data.theme = st.theme;
+  if (!writeJSON(MAP_PREFIX + id, data)) { toast('Stockage du navigateur plein : impossible de créer la carte.', 'error'); return null; }
+  index().unshift({ id, name: name || 'Nouvelle carte', created: now, updated: now, n: items.filter(i => i.k === 'node').length, courseId: o.courseId || null, th: '', bgc: st ? swatchOf(st.bg) : '' });
   saveIndex();
   return id;
 };
@@ -115,7 +118,7 @@ function deleteBoard(id) {
 function duplicateBoard(id) {
   const m = metaOf(id), d = readJSON(MAP_PREFIX + id, null);
   if (!m || !d) return null;
-  const nid = KM.createBoard(m.name + ' (copie)', d.items || [], { courseId: m.courseId });
+  const nid = KM.createBoard(m.name + ' (copie)', d.items || [], { courseId: m.courseId, style: false });
   const nm = nid && metaOf(nid);
   if (nm) { nm.th = m.th; nm.bgc = m.bgc; saveIndex(); }
   if (nid && (d.bg || d.theme)) { const nd = readJSON(MAP_PREFIX + nid, null); if (nd) { nd.bg = d.bg; nd.theme = d.theme; writeJSON(MAP_PREFIX + nid, nd); } }
@@ -243,6 +246,90 @@ function syncDom() {
   });
   for (const [id, e] of IEL) if (!seen.has(id)) { e.remove(); IEL.delete(id); SZ.delete(id); }
 }
+/* ── v101 : couleur et surlignage des mots ──
+   it.f = [[début, fin, couleur | 0, surlignage | 0], …] : positions dans it.t */
+const TXC = ['#e03131', '#f76707', '#e0a000', '#2f9e44', '#1971c2', '#7048e8', '#d6336c', '#868e96', '#ffffff', '#111318'];
+const TXH = ['#ffe066', '#b2f2bb', '#a5d8ff', '#fcc2d7', '#ffc078', '#d0bfff'];
+const isRich = it => !!it && (it.k === 'node' || it.k === 'text' || it.k === 'sticky' || it.k === 'shape');
+const okCol = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : 0);
+const richKey = it => (it.t || '') + (it.f && it.f.length ? '\u0001' + JSON.stringify(it.f) : '');
+function fmtChars(t, f) {
+  const a = new Array(t.length);
+  (Array.isArray(f) ? f : []).forEach(x => { if (Array.isArray(x)) for (let i = Math.max(0, x[0] | 0), n = Math.min(t.length, x[1] | 0); i < n; i++) a[i] = [okCol(x[2]), okCol(x[3])]; });
+  return a;
+}
+function fmtPack(a) {
+  const out = [];
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]; if (!x || (!x[0] && !x[1])) continue;
+    const l = out[out.length - 1];
+    if (l && l[1] === i && l[2] === x[0] && l[3] === x[1]) l[1] = i + 1; else out.push([i, i + 1, x[0], x[1]]);
+  }
+  return out;
+}
+function richHTML(t, f) {
+  const segs = fmtPack(fmtChars(t, f)); let h = '', p = 0;
+  segs.forEach(([s, e, c, b]) => {
+    h += esc(t.slice(p, s)) + '<span class="km-w' + (b ? ' km-hl' : '') + '"' + (c ? ' data-tc="' + c + '"' : '') + (b ? ' data-hl="' + b + '"' : '') + ' style="' + (b ? 'background:' + b + ';' : '') + 'color:' + (c || (b ? '#1b1d22' : 'inherit')) + '">' + esc(t.slice(s, e)) + '</span>';
+    p = e;
+  });
+  return h + esc(t.slice(p));
+}
+KM.richHTML = (t, f) => richHTML(String(t || ''), f);
+/* texte affiché (pendant la saisie) → {t, a : format de chaque lettre} */
+function readRich(root, raw) {
+  let t = ''; const a = [];
+  const put = (s, c, h) => { for (let i = 0; i < s.length; i++) { t += s[i] === '\u00a0' ? ' ' : s[i]; a.push(c || h ? [c || 0, h || 0] : undefined); } };
+  const walk = (n, c, h) => n.childNodes.forEach(k => {
+    if (k.nodeType === 3) { put(k.nodeValue.replace(/\r/g, ''), c, h); return; }
+    if (k.nodeType !== 1) return;
+    if (k.tagName === 'BR') { put('\n', 0, 0); return; }
+    if (/^(DIV|P)$/.test(k.tagName) && t && t[t.length - 1] !== '\n') put('\n', 0, 0);
+    walk(k, okCol(k.dataset && k.dataset.tc) || c, okCol(k.dataset && k.dataset.hl) || h);
+  });
+  walk(root, 0, 0);
+  if (!raw) { t = t.replace(/\n+$/, ''); a.length = t.length; }
+  return { t, a };
+}
+function selRange(root) {
+  const s = window.getSelection(); if (!s || !s.rangeCount) return null;
+  const r = s.getRangeAt(0); if (!root.contains(r.startContainer) || !root.contains(r.endContainer)) return null;
+  const at = (n, o) => { const q = document.createRange(); q.selectNodeContents(root); q.setEnd(n, o); const d = document.createElement('div'); d.appendChild(q.cloneContents()); return readRich(d, true).t.length; };
+  return [at(r.startContainer, r.startOffset), at(r.endContainer, r.endOffset)];
+}
+function setRange(root, s, e) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), r = document.createRange(); let n, p = 0, a = 0;
+  r.selectNodeContents(root); r.collapse(false);
+  while ((n = w.nextNode())) {
+    const l = n.nodeValue.length;
+    if (!a && s <= p + l) { r.setStart(n, s - p); a = 1; }
+    if (a && e <= p + l) { r.setEnd(n, e - p); break; }
+    p += l;
+  }
+  try { const q = window.getSelection(); q.removeAllRanges(); q.addRange(r); } catch (x) { /* rien */ }
+}
+let TXSEL = null;    /* mots choisis avant que la palette « autre couleur » prenne la main */
+/* k : 0 = couleur, 1 = surlignage ; v : '#rrggbb' ou 0 pour enlever */
+function paintText(k, v) {
+  v = okCol(v);
+  const set = (a, s, e) => { for (let i = s; i < e; i++) { const x = a[i] ? a[i].slice() : [0, 0]; x[k] = v; a[i] = x; } return a; };
+  if (EDIT && EDIT.el) {
+    const it = get(EDIT.id); if (!isRich(it)) return;
+    const o = selRange(EDIT.el), r = readRich(EDIT.el, true), some = o && o[1] > o[0];
+    const s = some ? o[0] : 0, e = some ? o[1] : r.t.length;
+    EDIT.el.innerHTML = richHTML(r.t, fmtPack(set(r.a, s, e)));
+    if (o) setRange(EDIT.el, o[0], o[1]);
+    DIRTY.add(EDIT.id); req(); return;
+  }
+  const part = TXSEL && sel.size === 1 && sel.has(TXSEL.id) ? TXSEL : null;
+  for (const id of sel) {
+    const it = get(id); if (!isRich(it) || !it.t) continue;
+    const n = it.t.length, f = fmtPack(set(fmtChars(it.t, it.f), part ? Math.min(part.s, n) : 0, part ? Math.min(part.e, n) : n));
+    if (f.length) it.f = f; else delete it.f;
+    if (k === 0 && !v && !part && it.k === 'text') delete it.c;
+  }
+  commit(); render();
+}
 function makeEl(it) {
   let e;
   switch (it.k) {
@@ -262,7 +349,8 @@ function makeEl(it) {
 function updateEl(it, e) {
   const editing = EDIT && EDIT.id === it.id;
   const t = e.querySelector('.km-t');
-  if (t && !editing && e._t !== (it.t || '')) { t.textContent = it.t || ''; e._t = it.t || ''; DIRTY.add(it.id); }
+  const rk = richKey(it);
+  if (t && !editing && e._t !== rk) { if (it.f && it.f.length) t.innerHTML = richHTML(it.t || '', it.f); else t.textContent = it.t || ''; e._t = rk; DIRTY.add(it.id); }
   let cls, sig;
   switch (it.k) {
     case 'node': {
@@ -856,6 +944,8 @@ function saveNow() {
   dataDirty = false; setSave('ok');
   return true;
 }
+KM.saveNow = () => saveNow();
+KM.hidden = () => { if (B && !REV) startRevision(); };
 function setSave(st) {
   if (!E) return;
   E.save.dataset.st = st;
@@ -902,7 +992,8 @@ function commitEdit() {
   const ed = EDIT; EDIT = null;
   const it = get(ed.id);
   if (!ed.el) { req(); return; }
-  const txt = (ed.el.innerText || '').replace(/ /g, ' ').replace(/\r/g, '').replace(/\n+$/, '');
+  const rich = readRich(ed.el), fmt = fmtPack(rich.a);
+  const txt = fmt.length ? rich.t : (ed.el.innerText || '').replace(/\u00a0/g, ' ').replace(/\r/g, '').replace(/\n+$/, '');
   ed.el.removeAttribute('contenteditable');
   const host = ed.el.closest('.km-it, .km-frame'); if (host) host.classList.remove('km-editing');
   if (document.activeElement === ed.el) ed.el.blur();
@@ -914,6 +1005,7 @@ function commitEdit() {
     sel = new Set(par && byId.has(par) ? [par] : []); onSel();
   } else {
     if (it.k === 'frame' && !txt.trim()) it.t = 'Cadre'; else it.t = txt;
+    if (fmt.length && isRich(it)) it.f = fmt; else delete it.f;
     const e = IEL.get(it.id); if (e) e._t = null;
     DIRTY.add(it.id);
   }
@@ -1116,6 +1208,11 @@ function pasteText(text, at) {
 }
 KM.insertTree = function (tree, at) {
   if (!B || typeof KM.treeToItems !== 'function') return;
+  /* carte encore vierge (« Sujet central » seul) : la nouvelle la remplace */
+  if (B.items.length === 1 && B.items[0].k === 'node' && /^(Sujet central|Nouvelle idée|)$/.test((B.items[0].t || '').trim())) {
+    const m = metaOf(B.id); removeItems([B.items[0].id]);
+    if (m && B.name === 'Nouvelle carte' && tree.t) { B.name = m.name = String(tree.t).slice(0, 80); E.title.textContent = B.name; saveIndex(); }
+  }
   let p = at || viewCenter();
   const box = contentBox();
   if (!at && box) p = { x: box.x + box.w + 420, y: box.y + box.h / 2 };
@@ -1713,15 +1810,15 @@ function ensureEditor() {
     '</div>' +
     '</div>' +
     '<div class="km-ui km-bar km-top-r">' +
-      '<button class="km-btn km-revbtn" data-act="revise" title="Masquer les idées et les retrouver de mémoire"><span class="ms">school</span><span>Réviser</span></button>' +
+      '<button class="km-btn km-revbtn" data-act="revise" title="Réviser cette carte (quiz, idées cachées, de mémoire…)"><span class="ms">school</span><span>Réviser</span></button>' +
       '<button class="km-ib" data-act="present" title="Présenter la carte branche par branche" aria-label="Présenter"><span class="ms">slideshow</span></button>' +
       '<button class="km-ib" data-act="style" title="Fond d’écran et couleurs" aria-label="Fond et couleurs"><span class="ms">palette</span></button>' +
       '<button class="km-ib" data-act="zen" title="Mode zen (cacher les outils)" aria-label="Mode zen"><span class="ms">self_improvement</span></button>' +
       '<button class="km-ib" data-act="outline" title="Plan de la carte" aria-label="Plan"><span class="ms">format_list_bulleted</span></button>' +
-      '<button class="km-ib" data-act="export" title="Exporter en image (PNG)" aria-label="Exporter"><span class="ms">download</span></button>' +
+      '<button class="km-ib" data-act="export" title="Télécharger la carte (image ou PDF)" aria-label="Télécharger"><span class="ms">download</span></button>' +
     '</div>' +
     '<div class="km-ui km-tools">' +
-      '<div class="km-tg">' + actBtn('templates', 'auto_awesome_mosaic', 'Modèles kiné') + actBtn('fromcourse', 'school', 'Créer depuis un cours') + actBtn('import', 'playlist_add', 'Importer un plan (texte)') + '</div>' +
+      '<div class="km-tg">' + actBtn('ai', 'auto_awesome', 'Avec une IA : copier la consigne, coller la réponse') + actBtn('import', 'content_paste', 'Coller un plan ou la réponse d’une IA') + actBtn('fromcourse', 'school', 'Créer depuis un cours') + '</div>' +
       '<div class="km-tg">' +
         toolBtn('select', 'arrow_selector_tool', 'Sélection (V)') +
         toolBtn('hand', 'pan_tool', 'Main — se déplacer (H)') +
@@ -1803,6 +1900,13 @@ function ensureEditor() {
   // Barres d'outils
   app.addEventListener('click', onUiClick);
   E.ctx.addEventListener('pointerdown', e => e.preventDefault());
+  E.pop.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.km-swx')) { e.preventDefault(); return; }
+    const o = EDIT && EDIT.el ? selRange(EDIT.el) : null;
+    TXSEL = o && o[1] > o[0] ? { id: EDIT.id, s: o[0], e: o[1] } : null;
+  });
+  E.pop.addEventListener('input', e => { if (e.target.dataset.txin != null) paintText(+e.target.dataset.txin, e.target.value); });
+  E.pop.addEventListener('change', e => { if (e.target.dataset.txin != null) { paintText(+e.target.dataset.txin, e.target.value); E.pop.classList.remove('show'); TXSEL = null; } });
   E.sinput.addEventListener('input', () => runSearch(E.sinput.value));
   E.sinput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nextMatch(e.shiftKey ? -1 : 1); } else if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } });
   E.file.addEventListener('change', () => { [...E.file.files].forEach((f, i) => { const c = viewCenter(); addImageFile(f, { x: c.x + i * 30, y: c.y + i * 30 }); }); E.file.value = ''; });
@@ -1842,10 +1946,10 @@ function onUiClick(e) {
     case 'menu': openMenu(b); break;
     case 'undo': undo(); break;
     case 'redo': redo(); break;
-    case 'revise': REV ? endRevision() : startRevision(); break;
+    case 'revise': if (REV) endRevision(); else if (KM.review) { commitEdit(); saveNow(); KM.review(B.id); } else startRevision(); break;
     case 'outline': E.outline.classList.toggle('open'); renderOutline(); break;
     case 'export': if (KM.exportPNG) KM.exportPNG(); break;
-    case 'templates': if (KM.templatePicker) KM.templatePicker(tpl => KM.insertTree(JSON.parse(JSON.stringify(tpl.tree)))); break;
+    case 'ai': if (KM.aiDialog) KM.aiDialog(tree => KM.insertTree(tree)); break;
     case 'fromcourse': if (KM.coursePicker) KM.coursePicker(c => { const tr = KM.courseTree(c); if (tr) KM.insertTree(tr); }); break;
     case 'import': if (KM.pasteDialog) KM.pasteDialog(tree => KM.insertTree(tree)); break;
     case 'image': E.file.click(); break;
@@ -1903,13 +2007,14 @@ function ctxHTML() {
   const sw = (pal, cur, extra) => pal.map((c, i) => '<button class="km-sw' + (cur === i ? ' on' : '') + '" data-cx="color" data-v="' + i + '" style="--sw:' + (c === 'auto' ? 'var(--km-text)' : c) + '" title="Couleur"></button>').join('') + (extra || '');
   const fs = btn('fs', 'text_decrease', 'Texte plus petit', -1) + btn('fs', 'text_increase', 'Texte plus grand', 1);
   const del = btn('del', 'delete', 'Supprimer (Suppr)');
+  const tx = btn('pop', 'format_color_text', 'Couleur du texte', 'tcolor') + btn('pop', 'ink_highlighter', 'Surligner', 'thl');
   let h = '';
   switch (k) {
     case 'node': {
       const n = items[0], g = G.get(n.id) || {};
       const hex = n.p ? colHex(g.col, BRANCH) : (n.c != null ? colHex(n.c, BRANCH) : themeInk());
       h += '<button class="km-cb km-cdot" data-cx="pop" data-v="ncolor" title="Couleur de la branche"><i style="--sw:' + (hex || '#888') + '"></i></button>';
-      h += btn('pop', 'shape_line', 'Style de la bulle', 'nstyle') + fs + btn('bold', 'format_bold', 'Gras (Ctrl+B)', null, !!n.b);
+      h += btn('pop', 'shape_line', 'Style de la bulle', 'nstyle') + fs + btn('bold', 'format_bold', 'Gras (Ctrl+B)', null, !!n.b) + tx;
       if (one) {
         h += sep + btn('child', 'add_circle', 'Ajouter une sous-idée (Tab)');
         if (n.p) h += btn('sibling', 'playlist_add', 'Ajouter une idée sœur (Entrée)');
@@ -1921,9 +2026,9 @@ function ctxHTML() {
       h += sep + del;
       break;
     }
-    case 'sticky': h += sw(STICKY, one ? (one.c || 0) : -1) + sep + fs + sep + btn('dup', 'content_copy', 'Dupliquer (Ctrl+D)') + del; break;
-    case 'shape': h += btn('pop', 'category', 'Changer de forme', 'skind') + sw(FILL, one ? (one.c || 0) : -1) + sep + fs + sep + btn('dup', 'content_copy', 'Dupliquer (Ctrl+D)') + del; break;
-    case 'text': h += sw(INK.slice(0, 7), one ? (one.c || 0) : -1) + sep + fs + btn('bold', 'format_bold', 'Gras', null, !!(one && one.b)) + sep + del; break;
+    case 'sticky': h += sw(STICKY, one ? (one.c || 0) : -1) + sep + fs + tx + sep + btn('dup', 'content_copy', 'Dupliquer (Ctrl+D)') + del; break;
+    case 'shape': h += btn('pop', 'category', 'Changer de forme', 'skind') + sw(FILL, one ? (one.c || 0) : -1) + sep + fs + tx + sep + btn('dup', 'content_copy', 'Dupliquer (Ctrl+D)') + del; break;
+    case 'text': h += fs + btn('bold', 'format_bold', 'Gras', null, !!(one && one.b)) + tx + sep + del; break;
     case 'line': {
       const l = items[0];
       h += btn('pop', 'conversion_path', 'Tracé', 'lstyle') + btn('ea', 'west', 'Flèche au départ', null, !!l.ea) + btn('eb', 'east', 'Flèche à l’arrivée', null, l.eb !== 0) +
@@ -1992,7 +2097,13 @@ function openPop(kind, btn) {
   const p = E.pop, items = [...sel].map(get).filter(Boolean), one = items[0];
   if (p.classList.contains('show') && p.dataset.kind === kind) { p.classList.remove('show'); return; }
   let h = '';
-  if (kind === 'ncolor') {
+  if (kind === 'tcolor' || kind === 'thl') {
+    const hl = kind === 'thl', k = hl ? 'th' : 'tc';
+    h = '<div class="km-pop-h">' + (hl ? 'Surligner' : 'Couleur du texte') + '</div><div class="km-pop-sw tx">' + (hl ? TXH : TXC).map(c => '<button class="km-sw" data-pv="' + k + '" data-v="' + c + '" style="background:' + c + '" title="' + c + '"></button>').join('') +
+      '<label class="km-sw km-swx" title="Autre couleur"><span class="ms">colorize</span><input type="color" data-txin="' + (hl ? 1 : 0) + '" value="' + (hl ? '#ffe066' : '#e03131') + '"></label></div>' +
+      '<button class="km-pop-i" data-pv="' + k + '" data-v=""><span class="ms">' + (hl ? 'ink_eraser' : 'format_color_reset') + '</span>' + (hl ? 'Enlever le surlignage' : 'Couleur normale') + '</button>' +
+      '<p class="km-pop-n">' + (EDIT ? 'Sélectionne un ou plusieurs mots pour ne changer qu’eux.' : 'Pour un seul mot : double-clique sur la bulle puis sélectionne le mot.') + '</p>';
+  } else if (kind === 'ncolor') {
     h = '<div class="km-pop-h">Couleur</div><div class="km-pop-sw">' + BRANCH.map((c, i) => '<button class="km-sw" data-pv="c" data-v="' + i + '" style="--sw:' + c + '"></button>').join('') + '</div><button class="km-pop-i" data-pv="c" data-v="auto"><span class="ms">format_color_reset</span>Couleur automatique</button>';
   } else if (kind === 'nstyle') {
     h = '<div class="km-pop-h">Style de la bulle</div>' + [['box', 'Boîte', 'crop_square'], ['pill', 'Pilule', 'rounded_corner'], ['line', 'Souligné', 'format_underlined'], ['plain', 'Texte seul', 'text_fields']].map(([s, n, ic]) => '<button class="km-pop-i' + (one && one.s === s ? ' on' : '') + '" data-pv="s" data-v="' + s + '"><span class="ms">' + ic + '</span>' + n + '</button>').join('') + '<button class="km-pop-i" data-pv="s" data-v="auto"><span class="ms">auto_mode</span>Automatique</button>';
@@ -2012,6 +2123,7 @@ function openPop(kind, btn) {
 }
 function popClick(b) {
   const k = b.dataset.pv, v = b.dataset.v; if (!k) return;
+  if (k === 'tc' || k === 'th') { paintText(k === 'th' ? 1 : 0, v); E.pop.classList.remove('show'); return; }
   const items = [...sel].map(get).filter(Boolean);
   for (const it of items) {
     if (k === 'c' && it.k === 'node') { if (v === 'auto') delete it.c; else it.c = +v; }
@@ -2031,8 +2143,8 @@ function openMenu(btn) {
   const it = (k, ic, label, kb) => '<button data-mi="' + k + '"><span class="ms">' + ic + '</span><span>' + label + '</span>' + (kb ? '<kbd>' + kb + '</kbd>' : '') + '</button>';
   m.innerHTML = it('new', 'add', 'Nouvelle carte') + it('list', 'grid_view', 'Toutes mes cartes') + '<hr>' +
     it('rename', 'edit', 'Renommer') + it('dupb', 'content_copy', 'Dupliquer la carte') + '<hr>' +
-    it('tpl', 'auto_awesome_mosaic', 'Insérer un modèle kiné') + it('course', 'school', 'Insérer depuis un cours') + it('import', 'playlist_add', 'Importer un plan (texte)') + '<hr>' +
-    it('png', 'image', 'Exporter en image (PNG)') + it('md', 'description', 'Télécharger le plan (Markdown)') + it('copy', 'content_paste_go', 'Copier le plan (texte)') + it('present', 'slideshow', 'Présenter la carte') + it('style', 'palette', 'Fond d’écran et couleurs') + it('tidy', 'auto_fix_high', 'Réaligner toutes les cartes') + it('fit', 'fit_screen', 'Tout afficher', 'Maj 1') + '<hr>' +
+    it('ai', 'auto_awesome', 'Avec une IA') + it('import', 'content_paste', 'Coller un plan ou une réponse d’IA') + it('course', 'school', 'Insérer depuis un cours') + '<hr>' +
+    it('png', 'download', 'Télécharger (image ou PDF)') + it('md', 'description', 'Télécharger le plan (Markdown)') + it('copy', 'content_paste_go', 'Copier le plan (texte)') + it('present', 'slideshow', 'Présenter la carte') + it('style', 'palette', 'Fond d’écran et couleurs') + it('tidy', 'auto_fix_high', 'Réaligner toutes les cartes') + it('fit', 'fit_screen', 'Tout afficher', 'Maj 1') + '<hr>' +
     it('help', 'keyboard', 'Raccourcis clavier', '?') + it('delete', 'delete', 'Supprimer la carte');
   m.classList.add('show');
   const r = btn.getBoundingClientRect(), ar = E.app.getBoundingClientRect();
@@ -2045,7 +2157,7 @@ function menuClick(b) {
     case 'list': closeEditor(); break;
     case 'rename': renameInline(); break;
     case 'dupb': { saveNow(); const id = duplicateBoard(B.id); if (id) { openBoard(id); toast('Carte dupliquée'); } break; }
-    case 'tpl': onUiClick({ target: E.app.querySelector('[data-act="templates"]') }); break;
+    case 'ai': onUiClick({ target: E.app.querySelector('[data-act="ai"]') }); break;
     case 'course': onUiClick({ target: E.app.querySelector('[data-act="fromcourse"]') }); break;
     case 'import': onUiClick({ target: E.app.querySelector('[data-act="import"]') }); break;
     case 'png': if (KM.exportPNG) KM.exportPNG(); break;
@@ -2145,12 +2257,13 @@ function renderOutline() {
     const ks = kids(n.id);
     return '<li><a data-ol-id="' + n.id + '" style="--c:' + col + '"' + (sel.has(n.id) ? ' class="on"' : '') + '><i></i><span>' + esc(n.t || 'Sans titre') + '</span>' + (n.note ? '<span class="ms">sticky_note_2</span>' : '') + '</a>' + (ks.length ? '<ul>' + ks.map(rec).join('') + '</ul>' : '') + '</li>';
   };
-  E.outline.innerHTML = '<div class="km-ol-h"><b>Plan de la carte</b><button class="km-ib sm" data-ol="copy" title="Copier le plan"><span class="ms">content_copy</span></button><button class="km-ib sm" data-ol="close" title="Fermer"><span class="ms">close</span></button></div>' +
+  E.outline.innerHTML = '<div class="km-ol-h"><b>Plan de la carte</b><button class="km-ib sm" data-ol="paste" title="Coller un plan ou la réponse d’une IA"><span class="ms">content_paste</span></button><button class="km-ib sm" data-ol="copy" title="Copier le plan"><span class="ms">content_copy</span></button><button class="km-ib sm" data-ol="close" title="Fermer"><span class="ms">close</span></button></div>' +
     '<div class="km-ol-b">' + (roots.length ? roots.map(r => '<ul class="km-ol-tree">' + rec(r) + '</ul>').join('') : '<p class="km-ol-empty">Aucune carte mentale sur ce tableau pour l’instant.<br>Double-clique sur le fond pour en créer une.</p>') + '</div>';
 }
 function outlineClick(b) {
   if (b.dataset.ol === 'close') { E.outline.classList.remove('open'); return; }
   if (b.dataset.ol === 'copy') { copyOutline(); return; }
+  if (b.dataset.ol === 'paste') { onUiClick({ target: E.app.querySelector('[data-act="import"]') }); return; }
   const id = b.dataset.olId;
   if (id && get(id)) { unfoldTo(id); sel = new Set([id]); onSel(); centerOn(id); renderOutline(); }
 }
@@ -2268,17 +2381,21 @@ function endRevision() {
   if (!REV.ended && (REV.ok.size || REV.ko.size)) { REV.ended = true; REV.last = null; render(); revSummary(); }
   else stopRevision();
 }
-function revXP(ok) {
-  if (typeof gamAward !== 'function' || ok <= 0) return 0;
-  const day = new Date().toISOString().slice(0, 10), st = readJSON(XP_KEY, {}) || {};
+/* v101 : 2 XP par idée retrouvée, 60 XP au plus par carte et par jour ; l'argent de la ville suit l'XP (× 20) */
+const XP_DAY = 60;
+function mapXP(id, want) {
+  if (typeof gamAward !== 'function' || want <= 0) return 0;
+  const d = new Date(), day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), st = readJSON(XP_KEY, {}) || {};
   if (st.day !== day) { st.day = day; st.b = {}; }
   st.b = st.b || {};
-  const done = st.b[B.id] || 0, xp = Math.min(Math.ceil(ok / 2), 15 - done);
+  const done = st.b[id] || 0, xp = Math.min(Math.round(want), XP_DAY - done);
   if (xp <= 0) return 0;
-  st.b[B.id] = done + xp; writeJSON(XP_KEY, st);
-  try { gamAward(xp, 'bonus', null, {}); } catch (e) { return 0; }
+  st.b[id] = done + xp; writeJSON(XP_KEY, st);
+  try { gamAward(xp, 'bonus', null, { silent: true }); } catch (e) { return 0; }
   return xp;
 }
+KM.mapXP = mapXP; KM.XP_DAY = XP_DAY;
+const revXP = ok => mapXP(B.id, ok * 2);
 function revSummary() {
   if (!REV) return;
   const tot = revTotal(), ok = REV.ok.size, ko = REV.ko.size, rated = ok + ko;
@@ -2286,7 +2403,7 @@ function revSummary() {
   const pct = rated ? Math.round(ok / rated * 100) : 0;
   dialog({
     title: 'Révision terminée',
-    html: '<div class="km-rv-sum"><div class="km-rv-ring" style="--p:' + pct + '"><b>' + (rated ? pct + '%' : '—') + '</b></div><div><p><b>' + ok + '</b> idée' + (ok > 1 ? 's' : '') + ' retrouvée' + (ok > 1 ? 's' : '') + ', <b>' + ko + '</b> à revoir' + (tot - rated > 0 ? ', ' + (tot - rated) + ' non notée' + (tot - rated > 1 ? 's' : '') : '') + '.</p>' + (xp > 0 ? '<p class="km-rv-xp">+' + xp + ' XP</p>' : '') + '</div></div>',
+    html: '<div class="km-rv-sum"><div class="km-rv-ring" style="--p:' + pct + '"><b>' + (rated ? pct + '%' : '—') + '</b></div><div><p><b>' + ok + '</b> idée' + (ok > 1 ? 's' : '') + ' retrouvée' + (ok > 1 ? 's' : '') + ', <b>' + ko + '</b> à revoir' + (tot - rated > 0 ? ', ' + (tot - rated) + ' non notée' + (tot - rated > 1 ? 's' : '') : '') + '.</p>' + (KM.gainHTML ? KM.gainHTML(xp) : xp > 0 ? '<p class="km-rv-xp">+' + xp + ' XP</p>' : '') + (KM.revDone && rated ? '<p class="km-rv-nx">' + KM.revDone(B.id, pct, rated) + '</p>' : '') + '</div></div>',
     foot: (ko ? '<button class="km-b2" data-k="ko">Revoir les ✗ (' + ko + ')</button>' : '') + '<button class="km-b2" data-k="again">Recommencer</button><button class="km-b2 pri" data-k="end">Terminer</button>',
     onMount(w, close) {
       w.addEventListener('click', e => {
@@ -2380,20 +2497,6 @@ let SELMODE = false, LASTSEL = null;
 const SEL = new Set();
 function setHubPref(k, v) { const d = hubPrefs(); d[k] = v; writeJSON(HUBK, d); }
 function courseName(id) { try { const c = id && typeof courses !== 'undefined' ? courses.find(x => x.id === id) : null; return c ? c.name : ''; } catch (e) { return ''; } }
-function tplPreview(t) {
-  const kids0 = ((t.tree && t.tree.kids) || []).slice(0, 6), n = kids0.length || 1, W = 200, H = 96, cx = 100, cy = 48;
-  let g = '';
-  kids0.forEach((k, i) => {
-    const left = i % 2 === 1, row = Math.floor(i / 2), rows = Math.ceil(n / 2);
-    const y = 14 + (rows === 1 ? 34 : row * (68 / Math.max(1, rows - 1)));
-    const x = left ? 22 : 178, c = BRANCH0[i % BRANCH0.length];
-    g += '<path d="M' + cx + ' ' + cy + ' C' + (cx + (left ? -40 : 40)) + ' ' + cy + ' ' + (x + (left ? 30 : -30)) + ' ' + y + ' ' + (x + (left ? 18 : -18)) + ' ' + y + '" fill="none" stroke="' + c + '" stroke-width="2.6" stroke-linecap="round"/>';
-    g += '<rect x="' + (left ? x - 18 : x - 18) + '" y="' + (y - 6) + '" width="36" height="12" rx="4" fill="' + c + '" opacity=".22" stroke="' + c + '" stroke-width="1.2"/>';
-  });
-  g += '<rect x="' + (cx - 30) + '" y="' + (cy - 11) + '" width="60" height="22" rx="7" fill="' + (t.color || '#2563eb') + '"/>';
-  return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + g + '</svg>';
-}
-const BRANCH0 = BRANCH.slice();
 function cardHTML(m, list) {
   const n = m.n || 0, cn = courseName(m.courseId);
   const thBg = m.bgc ? ' style="--km-thbg:' + esc(m.bgc).replace(/"/g, '') + '"' : '';
@@ -2424,7 +2527,7 @@ function drawHubList() {
   const box = document.getElementById('kmh-list'); if (!box) return;
   const pr = hubPrefs(), list = hubList(), all = index().length;
   const cnt = document.getElementById('kmh-count'); if (cnt) cnt.textContent = all;
-  if (!all) { box.className = 'kmh-list'; box.innerHTML = '<div class="km-empty"><span class="ms">account_tree</span><b>Aucune carte pour l’instant</b><p>Crée une carte vierge, pars d’un modèle ou génère-la depuis la fiche d’un de tes cours.</p><button class="km-hbtn pri" data-hub="new"><span class="ms">add</span>Ma première carte</button></div>'; return; }
+  if (!all) { box.className = 'kmh-list'; box.innerHTML = '<div class="km-empty"><span class="ms">account_tree</span><b>Aucune carte pour l’instant</b><p>Crée une carte vierge, colle la réponse d’une IA ou pars de la fiche d’un de tes cours.</p><button class="km-hbtn pri" data-hub="new"><span class="ms">add</span>Ma première carte</button></div>'; return; }
   drawFolders(); drawSelBar();
   if (!list.length) { box.className = 'kmh-list'; box.innerHTML = pr.d && !hubQ.trim() && pr.f === 'all' ? '<div class="km-empty sm"><span class="ms">folder_open</span><b>' + (pr.d === '__none' ? 'Toutes tes cartes sont rangées' : 'Ce dossier est vide') + '</b><p>Clique sur « Sélectionner », choisis des cartes puis « Ranger dans… » — ou glisse une carte sur le dossier.</p></div>' : '<div class="km-empty sm"><span class="ms">search_off</span><b>Aucune carte trouvée</b></div>'; return; }
   box.className = 'kmh-list ' + (pr.v === 'list' ? 'km-rows' : 'km-grid');
@@ -2432,7 +2535,7 @@ function drawHubList() {
 }
 window.renderMindMapHub = function () {
   const host = document.getElementById('km-hub'); if (!host) return;
-  const tpls = KM.TEMPLATES || [], pr = hubPrefs();
+  const pr = hubPrefs();
   const chip = (k, l, ic) => '<button class="kmh-chip' + (pr.f === k ? ' on' : '') + '" data-hub="filt" data-v="' + k + '">' + (ic ? '<span class="ms">' + ic + '</span>' : '') + l + '</button>';
   host.innerHTML =
     '<header class="kmh-head"><div class="kmh-ttl"><p class="kmh-kick">Réviser</p><h1>Cartes mentales</h1><p>Organise un cours en carte visuelle, relie les notions entre elles, puis révise en masquant les idées.</p></div>' +
@@ -2446,7 +2549,7 @@ window.renderMindMapHub = function () {
         '<button class="kmh-tile" data-hub="paste" style="--c:#1fa463"><span class="ms">playlist_add</span><b>Coller un plan</b><small>Titres, puces ou tableau → carte</small></button>' +
         '<button class="kmh-tile" data-hub="board" style="--c:#f2711c"><span class="ms">gesture</span><b>Tableau blanc</b><small>Post-it, formes, dessin libre</small></button>' +
       '</div></section>' +
-    (tpls.length ? '<div class="kmh-sec"><h2>Modèles kiné</h2><span>Clique pour partir d’une structure toute prête</span></div><div class="kmh-tpls">' + tpls.map(t => '<button class="kmh-tpl" data-hub="tpl" data-v="' + t.id + '" style="--c:' + t.color + '"><span class="kmh-tpl-pv">' + tplPreview(t) + '</span><span class="kmh-tpl-t"><span class="ms">' + t.icon + '</span><span><b>' + esc(t.name) + '</b><small>' + esc(t.desc) + '</small></span></span></button>').join('') + '</div>' : '') +
+    (typeof KM.hubReview === 'function' ? KM.hubReview() : '') +
     '<div class="kmh-sec kmh-sec-cards"><h2>Mes cartes <span id="kmh-count"></span></h2>' +
       '<div class="kmh-tools"><div class="kmh-chips">' + chip('all', 'Toutes') + chip('fav', 'Favorites', 'star') + chip('course', 'Liées à un cours', 'school') + '</div>' +
       '<select class="kmh-sort" data-hubsel="s" aria-label="Trier"><option value="recent"' + (pr.s === 'recent' ? ' selected' : '') + '>Plus récentes</option><option value="name"' + (pr.s === 'name' ? ' selected' : '') + '>Nom (A → Z)</option><option value="size"' + (pr.s === 'size' ? ' selected' : '') + '>Plus grandes</option></select>' +
@@ -2582,7 +2685,7 @@ function hubClick(e) {
     case 'ai': if (typeof window.kiaNew === 'function') window.kiaNew('map'); else toast('Atelier IA indisponible', 'error'); break;
     case 'course': if (KM.coursePicker) KM.coursePicker(c => KM.boardFromCourse(c)); break;
     case 'paste': if (KM.pasteDialog) KM.pasteDialog((tree, name) => { const id = KM.boardFromTree(name || tree.t || 'Plan importé', tree); if (id) openBoard(id); }); break;
-    case 'tpl': { const t = (KM.TEMPLATES || []).find(x => x.id === v); if (t) { const id = KM.boardFromTree(t.name, JSON.parse(JSON.stringify(t.tree))); if (id) openBoard(id); } break; }
+    case 'rev': if (KM.review) KM.review(v); break;
     case 'more': e.stopPropagation(); hubMenu(b, v); break;
     case 'fav': { e.stopPropagation(); const m = metaOf(v); if (m) { m.fav = !m.fav; saveIndex(); drawHubList(); toast(m.fav ? 'Ajoutée aux favoris' : 'Retirée des favoris'); } break; }
     case 'filt': setHubPref('f', v); document.querySelectorAll('#km-hub .kmh-chip').forEach(x => x.classList.toggle('on', x.dataset.v === v)); drawHubList(); break;
@@ -2594,7 +2697,7 @@ function hubMenu(btn, id) {
   closeHubMenu();
   const m = el('div', 'km-hubmenu km-menu show');
   const mm = metaOf(id);
-  m.innerHTML = '<button data-hm="open"><span class="ms">open_in_new</span><span>Ouvrir</span></button><button data-hm="fav"><span class="ms">' + (mm && mm.fav ? 'star' : 'star_outline') + '</span><span>' + (mm && mm.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</span></button><button data-hm="rename"><span class="ms">edit</span><span>Renommer</span></button><button data-hm="move"><span class="ms">drive_file_move</span><span>Ranger dans un dossier…</span></button><button data-hm="dup"><span class="ms">content_copy</span><span>Dupliquer</span></button><hr><button data-hm="del" class="danger"><span class="ms">delete</span><span>Supprimer</span></button>';
+  m.innerHTML = '<button data-hm="open"><span class="ms">open_in_new</span><span>Ouvrir</span></button><button data-hm="rev"><span class="ms">school</span><span>Réviser</span></button><button data-hm="fav"><span class="ms">' + (mm && mm.fav ? 'star' : 'star_outline') + '</span><span>' + (mm && mm.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</span></button><button data-hm="rename"><span class="ms">edit</span><span>Renommer</span></button><button data-hm="move"><span class="ms">drive_file_move</span><span>Ranger dans un dossier…</span></button><button data-hm="dup"><span class="ms">content_copy</span><span>Dupliquer</span></button><hr><button data-hm="del" class="danger"><span class="ms">delete</span><span>Supprimer</span></button>';
   document.body.appendChild(m);
   const r = btn.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, window.innerWidth - m.offsetWidth - 8)) + 'px';
@@ -2604,6 +2707,7 @@ function hubMenu(btn, id) {
     ev.stopPropagation(); m.remove();
     const meta = metaOf(id); if (!meta) return;
     if (b.dataset.hm === 'open') openBoard(id);
+    else if (b.dataset.hm === 'rev') { if (KM.review) KM.review(id); }
     else if (b.dataset.hm === 'move') moveMenu(btn, [id]);
     else if (b.dataset.hm === 'fav') { meta.fav = !meta.fav; saveIndex(); drawHubList(); }
     else if (b.dataset.hm === 'dup') { duplicateBoard(id); window.renderMindMapHub(); toast('Carte dupliquée'); }
@@ -2658,7 +2762,31 @@ const THEMES = {
 };
 function lumHex(h) { const c = hexRgb(h); return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }
 function bgPreset() { const bg = (B && B.bg) || {}; return BG_PRESETS.find(x => x[0] === (bg.p || 'auto')) || BG_PRESETS[0]; }
-function bgSwatch() { const bg = (B && B.bg) || {}; if (bg.p === 'custom' && bg.c) return bg.c; if (bg.p === 'img') return bg.imgC || '#334155'; const pr = bgPreset(); return pr[5] || pr[2] || ''; }
+function swatchOf(bg) { bg = bg || {}; if (bg.p === 'custom' && bg.c) return bg.c; if (bg.p === 'img') return bg.imgC || '#334155'; const pr = BG_PRESETS.find(x => x[0] === (bg.p || 'auto')) || BG_PRESETS[0]; return pr[5] || pr[2] || ''; }
+function bgSwatch() { return swatchOf(B && B.bg); }
+/* v101 : le fond, le motif et les couleurs choisis une fois servent à toutes les cartes créées ensuite */
+const STYLE_KEY = 'kcu_maps_style';
+function keepStyle() { if (B) writeJSON(STYLE_KEY, { bg: B.bg || null, theme: B.theme || 'arc' }); }
+function styleDef() {
+  const s = readJSON(STYLE_KEY, null); if (s) return s;
+  const a = index().slice().sort((x, y) => (y.updated || 0) - (x.updated || 0)).slice(0, 15);
+  for (const m of a) { const d = readJSON(MAP_PREFIX + m.id, null); if (d && (d.bg || d.theme)) return { bg: d.bg || null, theme: d.theme || 'arc' }; }
+  return null;
+}
+function styleAll() {
+  keepStyle();
+  let n = 0;
+  for (const m of index()) {
+    if (m.id === B.id) continue;
+    const d = readJSON(MAP_PREFIX + m.id, null); if (!d) continue;
+    if (B.bg) d.bg = JSON.parse(JSON.stringify(B.bg)); else delete d.bg;
+    if (B.theme && B.theme !== 'arc') d.theme = B.theme; else delete d.theme;
+    if (!writeJSON(MAP_PREFIX + m.id, d)) break;
+    m.bgc = swatchOf(B.bg); n++;
+  }
+  saveIndex();
+  toast(n ? 'Réglages mis sur ' + (n + 1) + ' cartes' : 'Tu n’as que cette carte');
+}
 function applyTheme() { const t = THEMES[B && B.theme] || THEMES.arc; BRANCH.splice(0, BRANCH.length, ...t[1]); }
 function applyBg(silent) {
   if (!E) return;
@@ -2680,7 +2808,13 @@ function applyBg(silent) {
   if (!silent) { markAllDirty(); render(); }
 }
 KM.applyBg = () => applyBg();
-function setBoardStyle(fn) { if (!B) return; fn(); applyBg(); dataDirty = true; scheduleSave(); drawStyle(); }
+/* dessine la carte un instant sur un autre fond (téléchargement « fond blanc ») sans rien enregistrer */
+KM.withBg = function (bg, fn) {
+  const old = B.bg; E.app.classList.add('km-still');
+  try { B.bg = bg; applyBg(true); markAllDirty(); render(); return fn(); }
+  finally { B.bg = old; applyBg(true); markAllDirty(); render(); E.app.offsetWidth; E.app.classList.remove('km-still'); }
+};
+function setBoardStyle(fn) { if (!B) return; fn(); applyBg(); dataDirty = true; scheduleSave(); keepStyle(); drawStyle(); }
 let styleAnchor = null;
 function openStyle(btn) { styleAnchor = btn; drawStyle(); E.stylepop.classList.add('show'); }
 function drawStyle() {
@@ -2699,7 +2833,9 @@ function drawStyle() {
     '<div class="km-sp-h"><b>Motif</b></div>' +
     '<div class="km-sp-pats">' + PATTERNS.map(([k, n, ic]) => '<button class="' + (pat === k ? 'on' : '') + '" data-pat="' + k + '"><span class="ms">' + ic + '</span>' + n + '</button>').join('') + '</div>' +
     '<div class="km-sp-h"><b>Couleurs des branches</b></div>' +
-    '<div class="km-sp-th">' + Object.entries(THEMES).map(([k, t]) => '<button class="' + ((B.theme || 'arc') === k ? 'on' : '') + '" data-th="' + k + '"><span class="km-sp-dots">' + t[1].slice(0, 6).map(c => '<i style="background:' + c + '"></i>').join('') + '</span>' + esc(t[0]) + '</button>').join('') + '</div>';
+    '<div class="km-sp-th">' + Object.entries(THEMES).map(([k, t]) => '<button class="' + ((B.theme || 'arc') === k ? 'on' : '') + '" data-th="' + k + '"><span class="km-sp-dots">' + t[1].slice(0, 6).map(c => '<i style="background:' + c + '"></i>').join('') + '</span>' + esc(t[0]) + '</button>').join('') + '</div>' +
+    '<div class="km-sp-keep"><span class="ms">check_circle</span><span>Gardé pour toutes tes prochaines cartes</span></div>' +
+    (index().length > 1 ? '<button class="km-sp-all" data-sp="all">Mettre aussi sur mes cartes existantes</button>' : '');
   const r = styleAnchor ? styleAnchor.getBoundingClientRect() : { right: window.innerWidth - 20, bottom: 60 }, ar = E.app.getBoundingClientRect();
   E.stylepop.style.right = Math.max(8, ar.right - r.right) + 'px';
   E.stylepop.style.top = (r.bottom - ar.top + 10) + 'px';
@@ -2708,7 +2844,8 @@ function styleClick(b) {
   if (b.dataset.sp === 'close') { E.stylepop.classList.remove('show'); return; }
   if (b.dataset.bg) { const v = b.dataset.bg; setBoardStyle(() => { B.bg = v === 'auto' ? null : { p: v, pat: (B.bg && B.bg.pat) || undefined }; }); return; }
   if (b.dataset.pat) { const v = b.dataset.pat; setBoardStyle(() => { B.bg = Object.assign({ p: 'auto' }, B.bg || {}, { pat: v }); }); return; }
-  if (b.dataset.th) { const v = b.dataset.th; B.theme = v; applyTheme(); markAllDirty(); render(); dataDirty = true; scheduleSave(); drawStyle(); return; }
+  if (b.dataset.th) { const v = b.dataset.th; B.theme = v; applyTheme(); markAllDirty(); render(); dataDirty = true; scheduleSave(); keepStyle(); drawStyle(); return; }
+  if (b.dataset.sp === 'all') { const go = () => { if (B) styleAll(); }; if (typeof kcConfirm === 'function') kcConfirm('Mettre ce fond, ce motif et ces couleurs sur toutes tes cartes mentales ?', { ok: 'Mettre partout' }).then(y => y && go()); else go(); return; }
   if (b.dataset.sp === 'rmimg') { setBoardStyle(() => { B.bg = { p: 'auto', pat: B.bg && B.bg.pat }; }); return; }
   if (b.dataset.sp === 'img') {
     const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
@@ -2719,7 +2856,7 @@ function styleClick(b) {
 function styleInput(e) {
   const t = e.target;
   if (t.dataset.sp === 'color') { const v = t.value; if (e.type === 'input') { B.bg = { p: 'custom', c: v, pat: B.bg && B.bg.pat }; applyBg(); } else setBoardStyle(() => { B.bg = { p: 'custom', c: v, pat: B.bg && B.bg.pat }; }); }
-  else if (t.dataset.sp === 'dim') { B.bg.dim = (+t.value) / 100; applyBg(true); if (e.type === 'change') { applyBg(); dataDirty = true; scheduleSave(); } }
+  else if (t.dataset.sp === 'dim') { B.bg.dim = (+t.value) / 100; applyBg(true); if (e.type === 'change') { applyBg(); dataDirty = true; scheduleSave(); keepStyle(); } }
 }
 function wallFromFile(file) {
   if (!/^image\//.test(file.type)) { toast('Choisis une image (JPG, PNG…).', 'error'); return; }

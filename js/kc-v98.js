@@ -4,7 +4,7 @@
    2. « Mes PDF » : bibliothèque de PDF seuls (même base que Cours ↔ Annales, P.solo=1), ouverts dans le même lecteur
       que Cours ↔ Annales → mêmes outils (modifier, surligner, traduire, chercher, télécharger)
    3. Combiner plusieurs PDF (choix des pages, ordre) — les modifications suivent et restent modifiables
-   4. Organiser les pages d'un PDF (déplacer, tourner, supprimer, ajouter un autre PDF)
+   4. Organiser les pages (déplacer, tourner, supprimer, extraire, insérer un PDF / une photo / une page blanche) ; v101 : aussi pour un cours relié (relink, P.pgMap)
    Utilise window._caEngine (cours-annales.js), window._k96 (pdf-lib, kc-v96.js), les menus de cobalt-plus.js.
    ═══════════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -75,11 +75,9 @@ window.kcAhList=function(tab,X,hit,empty){
   if(!X[tab].length)return !X.ready?'<div class="ah-empty"><small>Chargement…</small></div>':tab==='cours'?empty('link','Aucun cours relié','Choisis un cours et une annale en PDF : les passages déjà tombés à l’examen sont colorés dans ton cours.','<button class="btn btn-p" onclick="coursAnnalesOpen()">Relier un cours</button>')
     :empty('picture_as_pdf','Aucun PDF pour l’instant','Ouvre un PDF pour le lire, le surligner, le modifier ou le traduire. Tu peux aussi en combiner plusieurs en un seul.','<button class="btn btn-p" onclick="kcPdfPick()">Ouvrir un PDF</button>');
   if(!L.length)return empty('search_off','Rien trouvé','Essaie un autre mot.');
-  return `<section class="ah-card">${L.map(x=>{const s=x.st;
+  return `<section class="ah-card ah-grid">${L.map(x=>{const s=x.st;
     const meta=tab==='cours'?`${s.inC} question${s.inC>1?'s':''} dans ce cours${s.pend?` · ${s.pend} en attente`:''}`:[npg(x.n),size(x.size),x.ed?'modifié':'',when(x.at)].filter(Boolean).join(' · ');
-    return `<div class="ah-row" data-open="${esc(x.id)}" role="button" tabindex="0"><span class="ah-ic"><span class="ms">${tab==='cours'?'menu_book':'picture_as_pdf'}</span></span>
-      <span class="ah-tx"><b>${esc(x.name)}</b><small>${meta}</small></span>${tab==='cours'&&s.uns?`<span class="ah-tag">${s.uns} à vérifier</span>`:''}
-      <button type="button" class="ah-mb" data-ahm="${tab}" data-id="${esc(x.id)}" aria-label="Options"><span class="ms">more_horiz</span></button></div>`;}).join('')}</section>`;
+    return window.kcAhTile({id:x.id,ic:tab==='cours'?'menu_book':'picture_as_pdf',name:x.name,k:tab,meta:`<span>${meta}</span>${tab==='cours'&&s.uns?`<span class="fcx-due">${s.uns} à vérifier</span>`:''}`});}).join('')}</section>`;
 };
 window.kcAhMenuX=function(k,id,b){
   const x=AH[k]&&AH[k].find(y=>y.id===id);if(!x)return;
@@ -208,37 +206,88 @@ async function combine(ids){
 }
 window.kcPdfCombine=ids=>combine(Array.isArray(ids)?ids:null);
 
-/* ═════════ 4. Organiser les pages ═════════ */
-async function pagesOpen(id,addNow){
-  const open=E().isOpen();if(open&&open.id===id)await E().flush().catch(()=>{});
-  const P=await E().dbGet(id);if(!P||!P.solo)return;
+/* ═════════ 4. Organiser les pages (v101 : aussi pour un cours relié, et dans le lecteur comme un onglet) ═════════
+   o = {after:page, add:[sources], ask:bouton} ; dans le lecteur ouvert, la fenêtre prend la place du document (.kpd-in) */
+async function srcBlank(w,h){const L=await window._k96.pdfLib(),d=await L.PDFDocument.create();d.addPage([w,h]);const b=await d.save();return source('Page blanche',b);}
+async function srcImages(files,w,h){
+  const L=await window._k96.pdfLib(),d=await L.PDFDocument.create();
+  for(const f of files){const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight)),c=D.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+      const e=await d.embedJpg(await (await fetch(c.toDataURL('image/jpeg',.9))).arrayBuffer()),pg=d.addPage([w,h]),m=Math.min(w,h)*.04,s=Math.min((w-2*m)/c.width,(h-2*m)/c.height);pg.drawImage(e,{x:(w-c.width*s)/2,y:(h-c.height*s)/2,width:c.width*s,height:c.height*s});}
+    catch(e){notify(`« ${f.name} » : image illisible`,'err');}finally{URL.revokeObjectURL(u);}}
+  return d.getPageCount()?source('Image',await d.save()):null;
+}
+function chooseImg(cb){const i=D.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=()=>cb([...i.files].filter(f=>f.type.startsWith('image/')));i.click();}
+/* ce qu'on peut insérer : un PDF, une photo, une page blanche → cb(sources) */
+function insertMenu(btn,size,cb){
+  window.kcAhMenu(btn,[['upload_file','Un PDF de l’ordinateur',()=>choose(async f=>{if(f.length)cb(await srcFiles(f));})],['folder_open','Un PDF de City Work',async()=>{const s=await libPick(btn);if(s)cb([s]);}],
+    ['image','Une photo ou une capture',()=>chooseImg(async f=>{if(f.length){const s=await srcImages(f,...size());if(s)cb([s]);}})],['note_add','Une page blanche',async()=>cb([await srcBlank(...size())])]]);
+  const m=D.querySelector('.ah-menu');if(m)m.style.zIndex=10060;
+}
+/* cours relié à une annale : les passages suivent leur page, les questions restent reliées */
+async function relink(P,parts,buf,ed,S0,prog){
+  const R=await E().readCourse(new Uint8Array(buf.slice(0)),prog);E().addContext(R.segs,R.pages);
+  const to={},k=Date.now().toString(36);parts.forEach((x,i)=>{if(x.s===S0&&to[x.p]==null)to[x.p]={n:i+1,rot:x.rot};});
+  const old=P.segs.filter(s=>to[s.p]&&!to[s.p].rot),kept=new Set(old.map(s=>s.id)),pagesKept=new Set(old.map(s=>to[s.p].n));old.forEach(s=>{s.p=to[s.p].n;});
+  const neu=R.segs.filter(s=>!pagesKept.has(s.p));neu.forEach(s=>{s.id='N'+k+s.id;});
+  P.segs=old.concat(neu);P.pages=R.pages;P.course=buf;
+  [P.links,P.links0,P.linksD].forEach(L=>{if(L)Object.keys(L).forEach(q=>{const l=L[q];if(l&&l.segs)l.segs=l.segs.filter(s=>kept.has(s));});});
+  /* pages écrites dans l'annale (« Cours : p. 12 ») → où elles sont maintenant */
+  const m={};if(P.pgMap)Object.keys(P.pgMap).forEach(a=>{const z=to[P.pgMap[a]];m[a]=z?z.n:0;});else for(let a=1;a<=S0.n;a++)m[a]=to[a]?to[a].n:0;P.pgMap=m;
+  P.hist=[];P.temaR=null;P.ed=Object.assign({},P.ed,{course:ed});
+}
+async function pagesOpen(id,o){
+  if(o===true)o={ask:1};o=o||{};
+  const open=E().isOpen(),here=open&&open.id===id&&$('ca-viewer');if(open&&open.id===id)await E().flush().catch(()=>{});
+  const P=await E().dbGet(id);if(!P)return;const lk=!P.solo;
   let S0;try{S0=await source(P.name,P.course,(P.ed||{}).course);}catch(e){notify('Ouverture impossible : '+why(e),'err');return;}
   let L=Array.from({length:S0.n},(_,i)=>({s:S0,p:i+1,rot:0,id:rid('p')})),sel=new Set(),last=-1;const H=[];
-  const m=shell('kpd-p','Organiser les pages',`<div class="kpd-bar">${ADD}<span class="kpd-sp"></span><button type="button" class="btn btn-g" data-k="undo" disabled><span class="ms">undo</span>Annuler</button><button type="button" class="btn btn-g" data-k="rot" disabled><span class="ms">rotate_right</span>Tourner</button><button type="button" class="btn btn-g" data-k="del" disabled><span class="ms">delete</span>Supprimer</button></div><div class="kpd-grid"></div>`,
-    `<span class="kpd-i">Clique pour choisir des pages (Maj = plusieurs). Glisse une page pour la déplacer.</span><button type="button" class="btn btn-g" data-k="x">Fermer sans garder</button><button type="button" class="btn btn-p" data-k="go" disabled>Enregistrer</button>`);
-  const g=m.querySelector('.kpd-grid'),io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);const x=L.find(y=>y.id===e.target.dataset.id);if(x)thumb(e.target.querySelector('canvas'),x.s,x.p,150);}}),{root:g,rootMargin:'400px'});
-  const ui=()=>{m.querySelector('header small').textContent=npg(L.length)+(sel.size?` · ${sel.size} choisie${sel.size>1?'s':''}`:'');['rot','del'].forEach(k=>m.querySelector(`[data-k="${k}"]`).disabled=!sel.size);m.querySelector('[data-k="undo"]').disabled=!H.length;m.querySelector('[data-k="go"]').disabled=!H.length||!L.length;
+  /* questions reliées à chaque page */
+  const qn={};if(lk){const sp=new Map((P.segs||[]).map(s=>[s.id,s.p]));Object.values(P.links||{}).forEach(l=>new Set((l&&l.segs||[]).map(s=>sp.get(s))).forEach(p=>{if(p)qn[p]=(qn[p]||0)+1;}));}
+  const m=shell('kpd-p'+(here?' kpd-in':''),'Organiser les pages',`<div class="kpd-bar"><button type="button" class="btn btn-p" data-k="ins"><span class="ms">add</span>Insérer</button><span class="kpd-sp"></span><button type="button" class="btn btn-g" data-k="undo" disabled><span class="ms">undo</span>Annuler</button><button type="button" class="btn btn-g" data-k="rot" disabled><span class="ms">rotate_right</span>Tourner</button><button type="button" class="btn btn-g" data-k="ext" disabled title="Faire un nouveau PDF avec les pages choisies"><span class="ms">file_copy</span>Extraire</button><button type="button" class="btn btn-g" data-k="del" disabled><span class="ms">delete</span>Supprimer</button></div><div class="kpd-grid"></div>`,
+    `<span class="kpd-i">Clique pour choisir des pages (Maj = plusieurs). Glisse une page pour la déplacer.</span><button type="button" class="btn btn-g" data-k="x">${here?'Retour à la lecture':'Fermer'}</button><button type="button" class="btn btn-p" data-k="go" disabled>Enregistrer</button>`);
+  const g=m.querySelector('.kpd-grid'),io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);const x=L.find(y=>y.id===e.target.dataset.id);if(x)thumb(e.target.querySelector('canvas'),x.s,x.p,190);}}),{root:g,rootMargin:'400px'});
+  const fit=()=>{if(!m.isConnected){removeEventListener('resize',fit);return;}const b=D.querySelector('#ca-viewer .ca-docs');if(!here||!b)return;const r=b.getBoundingClientRect();m.style.left=r.left+'px';m.style.top=r.top+'px';m.style.right='0';m.style.bottom='0';};
+  if(here){fit();addEventListener('resize',fit);}
+  const rail=()=>{if(window.kcRailUi)window.kcRailUi();};
+  const c0=m._close;m._close=()=>{removeEventListener('resize',fit);io.disconnect();c0();rail();};
+  m._try=async()=>{if(H.length&&!(await kcConfirm('Quitter sans enregistrer ? Tes changements de pages seront perdus.',{ok:'Quitter',danger:true})))return false;m._close();return true;};
+  const ui=()=>{m.querySelector('header small').textContent=npg(L.length)+(sel.size?` · ${sel.size} choisie${sel.size>1?'s':''}`:'');['rot','del','ext'].forEach(k=>m.querySelector(`[data-k="${k}"]`).disabled=!sel.size);m.querySelector('[data-k="undo"]').disabled=!H.length;m.querySelector('[data-k="go"]').disabled=!H.length||!L.length;
     [...g.children].forEach((c,i)=>{c.classList.toggle('on',sel.has(c.dataset.id));c.querySelector('em').textContent=i+1;});};
-  const cell=x=>{const c=D.createElement('div');c.className='kpd-pg';c.dataset.id=x.id;c.innerHTML=`<span class="kpd-t"><canvas style="transform:rotate(${x.rot}deg)"></canvas></span><em></em>`;return c;};
+  const cell=x=>{const c=D.createElement('div'),n=x.s===S0?qn[x.p]:0;c.className='kpd-pg'+(x.s===S0?'':' new');c.dataset.id=x.id;c.innerHTML=`<span class="kpd-t"><canvas style="transform:rotate(${x.rot}deg)"></canvas></span><em></em>${n?`<u>${n} question${n>1?'s':''}</u>`:''}`;return c;};
   const draw=()=>{const old=new Map([...g.children].map(c=>[c.dataset.id,c]));const keep=new Set(L.map(x=>x.id));old.forEach((c,k)=>{if(!keep.has(k))c.remove();});
     L.forEach((x,i)=>{let c=old.get(x.id);if(!c){c=cell(x);io.observe(c);}c.querySelector('canvas').style.transform=`rotate(${x.rot}deg)`;if(g.children[i]!==c)g.insertBefore(c,g.children[i]||null);});ui();};
   const hist=()=>{H.push(L.map(x=>Object.assign({},x)));if(H.length>60)H.shift();};
-  const add=A=>{A=A.filter(Boolean);if(!A.length)return;hist();let at=L.length;if(sel.size)at=Math.max(...L.map((x,i)=>sel.has(x.id)?i+1:0));const N=A.flatMap(s=>Array.from({length:s.n},(_,i)=>({s,p:i+1,rot:0,id:rid('p')})));L.splice(at,0,...N);sel=new Set(N.map(x=>x.id));draw();const c=g.children[at];if(c)c.scrollIntoView({block:'center'});};
+  const add=(A,at)=>{A=(A||[]).filter(Boolean);if(!A.length)return;hist();if(at==null){at=L.length;if(sel.size)at=Math.max(...L.map((x,i)=>sel.has(x.id)?i+1:0));}at=clamp(at,0,L.length);const N=A.flatMap(s=>Array.from({length:s.n},(_,i)=>({s,p:i+1,rot:0,id:rid('p')})));L.splice(at,0,...N);sel=new Set(N.map(x=>x.id));draw();const c=g.children[at];if(c)c.scrollIntoView({block:'center'});const s=N.length>1?'s':'';notify(`${npg(N.length)} ajoutée${s} ${at?'après la page '+at:'au début'}. Vérifie la place, puis « Enregistrer ».`,'ok');};
+  const size=()=>{const q=(P.pages||[])[0];return q&&q.w?[q.w,q.h]:[595,842];};
   m._files=async f=>{m.classList.add('busy');add(await srcFiles(f));m.classList.remove('busy');};
   g.addEventListener('pointerdown',e=>{const c=e.target.closest('.kpd-pg');if(!c||e.pointerType==='touch')return;window.kcSortRow(c,e,{axis:'xy',done:o=>{hist();const M=new Map(L.map(x=>[x.id,x]));L=o.map(c=>M.get(c.dataset.id));ui();}});});
   m.addEventListener('click',async e=>{
     const c=e.target.closest('.kpd-pg');if(c){const i=[...g.children].indexOf(c),k=c.dataset.id;if(e.shiftKey&&last>=0){for(let z=Math.min(i,last);z<=Math.max(i,last);z++)sel.add(L[z].id);}else{sel.has(k)?sel.delete(k):sel.add(k);last=i;}ui();return;}
     const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
-    if(k==='x'){if(H.length&&!(await kcConfirm('Fermer sans garder ? Tes changements de pages seront perdus.',{ok:'Fermer',danger:true})))return;m._close();}
-    else if(k==='file')choose(f=>m._files(f));else if(k==='lib'){const s=await libPick(b);if(s)add([s]);}
+    if(k==='x')m._try();
+    else if(k==='ins')insertMenu(b,size,A=>add(A));
     else if(k==='undo'){if(H.length){L=H.pop();sel.clear();draw();}}
-    else if(k==='del'){if(sel.size>=L.length){notify('Il faut garder au moins une page','err');return;}hist();L=L.filter(x=>!sel.has(x.id));sel.clear();last=-1;draw();}
-    else if(k==='rot'){const no=L.filter(x=>sel.has(x.id)&&(x.s.ed||[]).some(o=>o.p===x.p));if(no.length)notify('Les pages que tu as modifiées ne peuvent pas être tournées','err');
+    else if(k==='del'){if(sel.size>=L.length){notify('Il faut garder au moins une page','err');return;}
+      const n=L.reduce((a,x)=>a+(sel.has(x.id)&&x.s===S0?qn[x.p]||0:0),0);if(n&&!(await kcConfirm(`${n>1?n+' questions de l’annale sont reliées':'Une question de l’annale est reliée'} à ces pages. Elle${n>1?'s':''} ne ser${n>1?'ont':'a'} plus reliée${n>1?'s':''} au cours.`,{ok:'Supprimer les pages',danger:true})))return;
+      hist();L=L.filter(x=>!sel.has(x.id));sel.clear();last=-1;draw();}
+    else if(k==='ext'){const A=L.filter(x=>sel.has(x.id)),w=wait('Préparation…');try{const r=await compose(A.map(x=>({s:x.s,p:x.p,rot:((x.rot%360)+360)%360})),w),Q=await make(P.name+' (extrait)',r.buf,r.ed,(t,f)=>w.set('Dernière lecture…',.7+f*.3));w.end();refresh();notify(`« ${Q.name} » est dans Mes PDF : ${npg(A.length)}`,'ok');}catch(x){console.error('[v101] extraire',x);w.end();notify('Impossible : '+why(x),'err');}}
+    else if(k==='rot'){const no=L.filter(x=>sel.has(x.id)&&((x.s.ed||[]).some(o=>o.p===x.p)||(x.s===S0&&qn[x.p])));if(no.length)notify(lk?'Les pages modifiées ou reliées à une question ne peuvent pas être tournées':'Les pages que tu as modifiées ne peuvent pas être tournées','err');
       const ok=L.filter(x=>sel.has(x.id)&&!no.includes(x));if(!ok.length)return;hist();L=L.map(x=>ok.includes(x)?Object.assign({},x,{rot:x.rot+90}):x);draw();}
-    else if(k==='go'){const w=wait('Préparation…');try{const r=await compose(L.map(x=>({s:x.s,p:x.p,rot:((x.rot%360)+360)%360})),w);
-        if(open)E().closeViewer(true);await readInto(P,r.buf,(t,f)=>w.set('Dernière lecture…',.7+f*.3));P.ed=Object.assign({},P.ed,{course:r.ed});P.updated=Date.now();await E().dbPut(P);w.end();m._close();refresh();notify('Pages enregistrées','ok');coursAnnalesView(id);}
+    else if(k==='go'){const w=wait('Préparation…'),parts=L.map(x=>({s:x.s,p:x.p,rot:((x.rot%360)+360)%360}));try{const r=await compose(parts,w),pr=(t,f)=>w.set('Dernière lecture…',.7+f*.3);
+        if(open)E().closeViewer(true);
+        if(lk)await relink(P,parts,r.buf,r.ed,S0,pr);else{await readInto(P,r.buf,pr);P.ed=Object.assign({},P.ed,{course:r.ed});}
+        P.updated=Date.now();await E().dbPut(P);w.end();m._close();refresh();notify('Pages enregistrées','ok');coursAnnalesView(id);}
       catch(x){console.error('[v98] pages',x);w.end();notify('Impossible : '+why(x),'err');}}});
-  draw();if(addNow)notify('Choisis le PDF à ajouter : il se place à la fin, ou après la page choisie','ok');
+  {const q=size();g.style.setProperty('--kh',Math.round(clamp(172*q[1]/q[0],96,210))+'px');}
+  draw();rail();
+  if(o.add)add(o.add,o.after);
+  else if(o.after&&g.children[o.after-1])g.children[o.after-1].scrollIntoView({block:'center'});
+  if(o.ask)setTimeout(()=>insertMenu(m.querySelector('[data-k="ins"]'),size,A=>add(A)),250);
+  return m;
 }
 window.kcPdfPages=pagesOpen;
+/* « Insérer » depuis le lecteur : on choisit quoi, puis les pages s'affichent avec l'ajout à la bonne place */
+window.kcPdfInsert=function(btn,id,after){
+  const P=E().isOpen();insertMenu(btn,()=>{const q=P&&(P.pages||[])[Math.max(0,after-1)];return q&&q.w?[q.w,q.h]:[595,842];},A=>{A=(A||[]).filter(Boolean);if(A.length)pagesOpen(id,{add:A,after});});
+};
 })();

@@ -89,8 +89,9 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v91.css?v=4">
 <link rel="stylesheet" href="kc-v94.css?v=2">
 <link rel="stylesheet" href="kc-v96.css?v=3">
-<link rel="stylesheet" href="kc-v98.css?v=2">
+<link rel="stylesheet" href="kc-v98.css?v=3">
 <link rel="stylesheet" href="kc-v100.css?v=1">
+<link rel="stylesheet" href="kc-v101.css?v=1">
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
 </head>
 <body data-screen="home">
@@ -114,10 +115,11 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
     <button class="kh-search" type="button" onclick="openSearch()"><span class="ms">search</span><span>Rechercher</span><kbd>/</kbd></button>
     <div class="kh-nav-label">Réviser</div>
     <a data-action="switchTab" data-target="home" data-nav="home" class="dl-active"><span class="ms">home</span>Accueil</a>
-    <a data-action="showScreen" data-target="modes-hub" data-nav="modes-hub"><span class="ms">quiz</span>Quiz &amp; modes</a>
-    <a data-action="openAllFlashcards" data-nav="all-flashcards"><span class="ms">style</span>Flashcards</a>
+    <a data-action="showScreen" data-target="qcm-hub" data-nav="qcm-hub"><span class="ms">quiz</span>QCM</a>
     <a data-action="showScreen" data-target="annales-hub" data-nav="annales-hub"><span class="ms">history_edu</span>Annales</a>
+    <a data-action="openAllFlashcards" data-nav="all-flashcards"><span class="ms">style</span>Flashcards</a>
     <a data-action="showScreen" data-target="mindmap" data-nav="mindmap"><span class="ms">account_tree</span>Cartes mentales</a>
+    <a data-action="showScreen" data-target="modes-hub" data-nav="modes-hub"><span class="ms">sports_esports</span>Quiz et jeux</a>
     <div class="kh-nav-label">Organiser</div>
     <a data-action="showScreen" data-target="matieres-hub" data-nav="matieres-hub"><span class="ms">folder_open</span>Mes matières</a>
     <a data-action="showScreen" data-target="agenda" data-nav="agenda"><span class="ms">calendar_month</span>Agenda</a>
@@ -578,7 +580,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
     <button class="hub-back" onclick="switchTab('home')" aria-label="Retour à l'accueil"><span class="ms" aria-hidden="true">arrow_back</span></button>
     <div>
       <p class="hub-kicker">S'entraîner</p>
-      <h1 class="hub-title">Modes de jeu</h1>
+      <h1 class="hub-title">Quiz et jeux</h1>
     </div>
   </div>
   <div class="bento">
@@ -618,45 +620,25 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       </div>
     </button>
 
-    <button class="bc bc-full" onclick="window.open('pdf-qcm.html','_blank')" style="background:linear-gradient(135deg,#7c3f00,#b45309)" aria-label="PDF vers QCM : générer des questions depuis tes cours PDF">
-      <div class="bc-icon"><span class="ms">picture_as_pdf</span></div>
-      <div class="bc-content">
-        <div style="display:inline-block;background:rgba(255,255,255,.2);color:#fff;border-radius:var(--r-full);padding:2px 10px;font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:7px">Nouveau</div>
-        <div class="hf" style="font-size:17px;font-weight:800;color:#fff;margin-bottom:2px">PDF → QCM</div>
-        <div style="font-size:11px;color:rgba(255,255,255,.75)">Génère des questions depuis tes cours PDF</div>
-      </div>
-    </button>
-
-    <button class="bc bc-full" onclick="startAllFlashcards()" style="background:linear-gradient(135deg,#2a5a8b,#1a3a6b)" aria-label="Flashcards : toutes les fiches concepts en révision libre">
-      <div class="bc-icon"><span class="ms">style</span></div>
-      <div class="bc-content" style="display:flex;align-items:center;justify-content:space-between">
-        <div>
-          <div class="hf" style="font-size:17px;font-weight:800;color:#fff;margin-bottom:2px">Flashcards</div>
-          <div style="font-size:11px;color:rgba(255,255,255,.75)">Toutes les fiches concepts en révision libre</div>
-        </div>
-        <span class="ms" style="color:rgba(255,255,255,.6);font-size:28px">chevron_right</span>
-      </div>
-    </button>
-
     <button class="bc bc-full bc-annales" onclick="showScreen('annales')" aria-label="Mode Annales : examens réels, note sur 20, pénalités activées">
       <div class="bc-icon"><span class="ms">history_edu</span></div>
       <div class="bc-content" style="display:flex;align-items:center;justify-content:space-between;width:100%">
         <div>
           <div style="display:inline-block;background:rgba(255,200,0,.2);color:#ffd54f;border-radius:var(--r-full);padding:2px 10px;font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:7px">Concours</div>
           <div class="hf" style="font-size:17px;font-weight:800;color:#fff;margin-bottom:2px">Mode Annales</div>
-          <div style="font-size:11px;color:rgba(255,255,255,.7)">Examens réels · note /20 · pénalités activées</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.7)">Examen blanc chronométré · note sur 20</div>
         </div>
         <span class="ms" style="color:rgba(255,255,255,.5);font-size:28px">chevron_right</span>
       </div>
     </button>
 
-    <button class="bc bc-full" onclick="startSmartReview()" style="background:linear-gradient(135deg,#0a6640,#12945a)" aria-label="Révision intelligente : l'IA t'interroge ou t'explique ton dossier, en partant de tes points faibles">
+    <button class="bc bc-full" onclick="startSmartReview()" style="background:linear-gradient(135deg,#0a6640,#12945a)" aria-label="Révision intelligente : tes points faibles d'abord">
       <div class="bc-icon"><span class="ms">psychology</span></div>
       <div class="bc-content" style="display:flex;align-items:center;justify-content:space-between;width:100%">
         <div>
-          <div style="display:inline-block;background:rgba(255,255,255,.2);color:#fff;border-radius:var(--r-full);padding:2px 10px;font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:7px">IA</div>
+          <div style="display:inline-block;background:rgba(255,255,255,.2);color:#fff;border-radius:var(--r-full);padding:2px 10px;font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:7px">Sur mesure</div>
           <div class="hf" style="font-size:17px;font-weight:800;color:#fff;margin-bottom:2px">Révision intelligente</div>
-          <div style="font-size:11px;color:rgba(255,255,255,.75)">Ton dossier en quiz interactif ou expliqué comme un cours, dans ta langue</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.75)">Tes points faibles d’abord ; une question ratée revient jusqu’à ce que tu la saches</div>
         </div>
         <span class="ms" style="color:rgba(255,255,255,.6);font-size:28px">chevron_right</span>
       </div>
@@ -1027,45 +1009,20 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <!-- ANNALES -->
 <div id="screen-annales-hub" class="screen">
 <div class="wrap hub-wrap ah">
-  <header class="ah-head">
+  <header class="hub-header kc-pagehead ah-head">
     <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
-    <h1 class="hub-title">Annales et PDF</h1>
+    <div style="flex:1;min-width:0"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Annales et PDF</h1></div>
     <div class="ah-act" id="ah-act"></div>
   </header>
+  <div id="ah-top"></div>
   <div class="ah-bar"><nav class="ah-tabs" id="ah-tabs" role="tablist"></nav>
     <label class="ah-q"><span class="ms">search</span><input type="search" id="ah-q" placeholder="Rechercher" autocomplete="off"></label></div>
   <div id="annales-hub-list"></div>
 </div>
 </div>
-<div id="screen-annales" class="screen">
-<div class="wrap">
-  <button class="btn btn-sm btn-g" onclick="switchTab('home')" style="margin-bottom:14px">← Retour</button>
-  <div style="margin-bottom:18px">
-    <p style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--on-sv);margin-bottom:4px">Mode Concours</p>
-    <h1 class="hero-dash-title" style="font-size:24px">Annales</h1>
-    <p class="muted" style="font-size:13px;margin-top:2px">Questions d'examens réels · notation concours</p>
-  </div>
-  <div style="background:var(--surf-low);border-radius:var(--r-lg);padding:14px 16px;margin-bottom:20px;border-left:3px solid var(--gold)">
-    <div style="font-size:13px;font-weight:700;margin-bottom:5px"><span class="ms" style="font-size:14px;vertical-align:middle">balance</span> Règles de notation</div>
-    <div style="font-size:12px;color:var(--on-sv);line-height:1.8">
-      <span class="ms" style="font-size:13px;vertical-align:middle;color:var(--tertiary)">check_circle</span> Bonne réponse : <strong>+1 pt</strong><br>
-      <span class="ms" style="font-size:13px;vertical-align:middle;color:var(--error)">cancel</span> Mauvaise réponse : <strong>−⅓ pt</strong><br>
-      <span class="ms" style="font-size:13px;vertical-align:middle;color:var(--on-sv)">arrow_forward</span> Question passée : <strong>0 pt</strong> (stratégique !)
-    </div>
-  </div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-    <span class="sl" style="margin:0">Mes matières</span>
-    <button class="btn btn-sm btn-g" onclick="openModal('modal-naf')" style="border-radius:var(--r-full)">+ Matière</button>
-  </div>
-  <div id="annales-list"></div>
-  <div id="annales-empty" class="empty" style="display:none">
-    <div class="empty-illu"><span class="ms">history_edu</span></div>
-    <div class="ettl">Aucune matière d'annales</div>
-    <p style="font-size:14px;line-height:1.7;margin-top:4px">Crée une matière, ajoute des examens et importe tes questions d'anciens examens.</p>
-    <button class="btn btn-p" onclick="openModal('modal-naf')" style="margin-top:18px"><span class="ms" style="font-size:16px">add</span> Créer ma première matière</button>
-  </div>
-</div>
-</div>
+<!-- v101 : Mode Annales (examen blanc) et page QCM, remplis par js/kc-v101.js -->
+<div id="screen-annales" class="screen"><div class="wrap hub-wrap kx-page" id="kx-exam"></div></div>
+<div id="screen-qcm-hub" class="screen"><div class="wrap hub-wrap kx-page" id="kx-qcm"></div></div>
 
 <!-- QUIZ -->
 <div id="screen-quiz" class="screen">
@@ -1547,6 +1504,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
     <div class="fc-counter"><span id="cfn">1 / 1</span></div>
     <div class="fcx-top-r">
       <div id="cfmeta" class="fc-meta"></div>
+      <span class="fcx-xp" id="fcx-xp" hidden><span class="ms f">bolt</span><b>0</b> XP</span>
       <button class="fcx-dir" id="fcx-dir" onclick="fcxToggleDir()" title="Sens des cartes (touche R)"><span class="ms">swap_horiz</span><span id="fcx-dir-lbl">Terme → Déf.</span></button>
     </div>
   </div>
@@ -1827,7 +1785,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <!-- BOTTOM NAV -->
 <nav class="bnav">
   <button class="ni active" id="nav-home" onclick="switchTab('home')"><span class="ms">home</span>Accueil</button>
-  <button class="ni" id="nav-modes" onclick="showScreen('modes-hub')"><span class="ms">quiz</span>Réviser</button>
+  <button class="ni" id="nav-modes" onclick="showScreen('qcm-hub')"><span class="ms">quiz</span>Réviser</button>
   <button class="ni" id="nav-agenda" onclick="showScreen('agenda')"><span class="ms">calendar_month</span>Agenda</button>
   <button class="ni" id="nav-social" onclick="showScreen('social')"><span class="ms">group</span>Amis</button>
   <button class="ni" id="nav-city" onclick="showScreen('city')"><span class="ms">location_city</span>Ville</button>
@@ -2952,58 +2910,60 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <script>KBoot([
   "js/data.js?v=14",
   "js/kc-lang.js?v=1",
-  "js/content.js?v=70",
+  "js/content.js?v=71",
   "js/quiz.js?v=13",
   "js/ui.js?v=32",
   "js/premium.js?v=9",
   "js/features.js?v=7",
   "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
   "js/imaging.js?v=4",
-  "js/mindmap.js?v=14",
-  "js/mindmap-extra.js?v=1",
+  "js/mindmap.js?v=15",
+  "js/mindmap-extra.js?v=2",
+  "js/mindmap-review.js?v=1",
   "js/integrations.js?v=13",
   "js/diagram.js?v=2",
   "js/friends.js?v=4",
   "js/audio.js?v=2",
   "js/datepicker.js?v=1",
-  "js/app.js?v=10",
+  "js/app.js?v=11",
   "js/spotify.js?v=11",
   "js/pdf-import.js?v=7",
   "js/annale-import.js?v=5",
-  "js/cours-annales.js?v=17",
+  "js/cours-annales.js?v=18",
   "js/home-v2.js?v=1",
   "js/config.js?v=3",
   "js/gamification.js?v=11",
   "js/agenda.js?v=2",
   "js/social.js?v=10",
   "js/city.js?v=40",
-  "js/home-cobalt.js?v=12",
-  "js/quiz-cobalt.js?v=5",
-  "js/flashcards-cobalt.js?v=6",
+  "js/home-cobalt.js?v=13",
+  "js/quiz-cobalt.js?v=6",
+  "js/flashcards-cobalt.js?v=7",
   "js/ai-gemini.js?v=3",
-  "js/fc-editor.js?v=7",
+  "js/fc-editor.js?v=8",
   "js/ultra-ai.js?v=5",
-  "js/cobalt-plus.js?v=2",
+  "js/cobalt-plus.js?v=3",
   "js/ux-cobalt.js?v=6",
   "js/kc-extras.js?v=4",
-  "js/atelier-ia.js?v=3",
+  "js/atelier-ia.js?v=4",
   "js/kc-home-plus.js?v=6",
-  "js/kc-layout.js?v=10",
+  "js/kc-layout.js?v=11",
   "js/kc-stats.js?v=6",
-  "js/kc-polish.js?v=5",
-  "js/kc-shortcuts.js?v=7",
+  "js/kc-polish.js?v=6",
+  "js/kc-shortcuts.js?v=8",
   "js/kc-v72.js?v=2",
   "js/kc-ambiance.js?v=4",
-  "js/kc-colors.js?v=3",
+  "js/kc-colors.js?v=4",
   "js/kc-import.js?v=2",
   "js/kc-drive.js?v=4",
-  "js/kc-onboard.js?v=2",
+  "js/kc-onboard.js?v=3",
   "js/kc-plan.js?v=2",
   "js/kc-buddy.js?v=2",
   "js/kc-imgedit.js?v=1",
   "js/kc-music.js?v=2",
   "js/kc-tts.js?v=1",
-  "js/kc-voice.js?v=2",
+  "js/kc-say.js?v=1",
+  "js/kc-voice.js?v=3",
   "js/kc-look.js?v=4",
   "js/kc-rooms.js?v=1",
   "js/kc-study.js?v=9",
@@ -3012,10 +2972,11 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-v88.js?v=5",
   "js/kc-v89.js?v=4",
   "js/kc-v90.js?v=5",
-  "js/kc-v91.js?v=7",
-  "js/kc-v96.js?v=2",
-  "js/kc-v98.js?v=1",
-  "js/kc-v100.js?v=1"
+  "js/kc-v91.js?v=8",
+  "js/kc-v96.js?v=3",
+  "js/kc-v98.js?v=2",
+  "js/kc-v100.js?v=1",
+  "js/kc-v101.js?v=1"
 ]);</script>
 
 <!-- ══════════ MODAL: RECHERCHE GLOBALE ══════════ -->
