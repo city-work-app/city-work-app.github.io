@@ -185,6 +185,11 @@ function parseAI(raw){
     const b=fromLabels(s);if(b)tries.push(Object.assign(b,{w:2.4}));
     const c=fromQBlocks(s);if(c)tries.push(Object.assign(c,{w:1.6}));
     const d=fromLines(s);if(d)tries.push(Object.assign(d,{w:1}));});
+  /* v111 : texte Knowt / Quizlet (cartes sur plusieurs lignes) */
+  if(window.fcParseKnowt&&!tries.some(x=>x.w>=2.4)){let k=null;try{k=window.fcParseKnowt(t,{loose:!/\t/.test(t)});}catch(e){}
+    let w=/\t/.test(t)?2.6:1.1;
+    if(w<2&&window.kcImportParse){try{const r=window.kcImportParse(t),nl=t.split('\n').filter(l=>l.trim()).length;if((r.dropped||0)>=nl*.2)w=2.2;}catch(e){}}
+    if(k&&k.cards.length>=2)tries.push({cards:k.cards.map(c=>({r:c.f,v:c.b})),fmt:k.fmt,w});}
   /* l'IA s'excuse ou demande le PDF : pas de cartes */
   const refuse=t.length<600&&/d[ée]sol[ée]|je ne (?:peux|vois|trouve)|joins ton pdf|aucun (?:fichier|document)|sorry|i can(?:no|')t|i don'?t see|please (?:upload|attach)|lo siento|no puedo|no veo/i.test(t);
   if(!tries.length)return {cards:[],fmt:'',refuse};

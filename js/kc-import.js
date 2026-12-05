@@ -22,7 +22,7 @@ const notify=(m,t)=>{if(typeof showNotif==='function')showNotif(m,t||'ok');};
 const SRC=[
   {id:'anki',n:'Anki',ic:'school',c:'#2563eb',acc:'.apkg,.colpkg,.txt',how:['Ouvre Anki sur ton ordinateur.','Fichier → <b>Exporter…</b>','Format : <b>Paquet Anki (.apkg)</b>, choisis le paquet (ou « Tous les paquets »).','Coche « Inclure les médias » si tu as des images.','Dépose le fichier .apkg ici.'],t:'Paquets, cartes à trous et images'},
   {id:'quizlet',n:'Quizlet',ic:'style',c:'#4255ff',acc:'.txt,.csv,.tsv',how:['Ouvre ton set Quizlet sur le site.','Clique sur <b>⋯</b> (plus) → <b>Exporter</b>.','Laisse « Tabulation » entre terme et définition et « Nouvelle ligne » entre les cartes.','Clique sur <b>Copier le texte</b>, puis colle-le ici.'],t:'Copier-coller du set'},
-  {id:'knowt',n:'Knowt',ic:'bolt',c:'#14b8a6',acc:'.txt,.csv',how:['Ouvre ton set de flashcards Knowt.','Menu <b>⋯</b> → <b>Exporter</b> (ou sélectionne toutes les cartes et copie-les).','Colle le texte ici (un terme et sa définition par ligne, séparés par une tabulation).'],t:'Flashcards Knowt'},
+  {id:'knowt',n:'Knowt',ic:'bolt',c:'#14b8a6',acc:'.txt,.csv',how:['Ouvre ton set de flashcards Knowt.','Menu <b>⋯</b> → <b>Exporter</b> → <b>Copier le texte</b>, puis colle-le ici. Les définitions sur plusieurs lignes (listes, notes « * ») sont reconnues.','Pour un résultat parfait : dans l’export, « Entre les cartes » → <b>Personnalisé</b> → tape <code>;;</code>'],t:'Flashcards Knowt'},
   {id:'brainscape',n:'Brainscape',ic:'psychology',c:'#7c3aed',acc:'.csv,.txt',how:['Sur brainscape.com, ouvre ton paquet.','<b>Options du paquet</b> → <b>Exporter en CSV</b>.','Dépose le fichier .csv ici.'],t:'Export CSV'},
   {id:'remnote',n:'RemNote',ic:'hub',c:'#0ea5e9',acc:'.md,.txt,.apkg',how:['Dans RemNote, sélectionne ton document.','<b>⋯</b> → <b>Exporter</b> → <b>Markdown</b> (ou <b>Anki</b> pour garder plus d’infos).','Dépose le fichier ici (les « recto :: verso » et « >> » sont reconnus).'],t:'Markdown ou Anki'},
   {id:'notion',n:'Notion',ic:'description',c:'#111827',acc:'.csv,.md,.txt,.zip',how:['Base de données de flashcards : <b>⋯</b> → <b>Exporter</b> → <b>Markdown & CSV</b>.','Dépose le fichier .csv (ou le .zip) ici : la 1re colonne devient le recto, la 2e le verso.','Une page avec des « question :: réponse » marche aussi en copier-coller.'],t:'Tableaux CSV ou texte'},
@@ -84,6 +84,13 @@ function parseText(raw,opt){
   if(!blocks&&ts==='auto'&&/^\s*---\s*$/m.test(text)&&!/\t/.test(text)){
     const parts=text.split(/\n(?=#{1,3}\s)|\n\s*\n(?=\S)/).map(p=>p.trim()).filter(p=>/\n\s*---\s*\n/.test('\n'+p+'\n'));
     if(parts.length){return{cards:parts.map(p=>{const [f,...b]=p.split(/\n\s*---\s*\n/);return{f:f.replace(/^#{1,3}\s*/,'').trim(),b:b.join('\n').trim()};}),fmt:'Markdown (---)'};}}
+  /* v111 : « ;; » entre les cartes (export Knowt / Quizlet personnalisé) */
+  if(!blocks&&cs==='auto'&&(text.match(/;;/g)||[]).length>=2)blocks=text.split(';;');
+  /* v111 : export Knowt / Quizlet avec tabulations dont les cartes tiennent sur plusieurs lignes */
+  if(!blocks&&ts==='auto'&&!ankiTxt&&window.fcParseKnowt){
+    const nl=text.split('\n').filter(l=>l.trim()),nt=nl.filter(l=>l.includes('\t')).length;
+    if(nt>=2&&nt<nl.length*.9&&!/(^|\t)"[^"\t]*\n/.test(text)){const k=window.fcParseKnowt(text);if(k&&k.cards.length)return{cards:k.cards,qcm:[],fmt:k.fmt,dropped:k.dropped||0};}
+  }
   if(!blocks){
     const d=ts==='auto'?guessDelim(text):ts==='tab'?'\t':ts===','||ts===';'?ts:null;
     if(d){const rows=parseDelim(text,d);const tb=fromRows(rows);if(tb&&(tb.cards.length||tb.qcm.length))return Object.assign(tb,{fmt:ankiTxt?'Texte Anki':d==='\t'?'Tabulations':d===';'?'Points-virgules':'CSV'});}
@@ -106,6 +113,14 @@ function parseSmart(text,opt){
   const r=parseText(text,opt);
   if(typeof window.fcParseAI!=='function'||(r&&r.qcm&&r.qcm.length)||opt&&((opt.ts&&opt.ts!=='auto')||(opt.cs&&opt.cs!=='auto')))return r;
   let a=null;try{a=window.fcParseAI(text);}catch(e){}
+  const strong=a&&a.cards&&a.cards.length&&/^(JSON|tableau|Recto \/ Verso)/.test(a.fmt||'');
+  /* v111 : texte copié depuis Knowt / Quizlet sans tabulation, cartes sur plusieurs lignes */
+  if(!strong&&!/\t/.test(text)&&window.fcParseKnowt&&!/Q: \/ A:|Markdown|GIFT|Moodle/.test(r&&r.fmt||'')){
+    let k=null;try{k=window.fcParseKnowt(text,{loose:true});}catch(e){}
+    const nl=text.split('\n').filter(l=>l.trim()).length,n=r&&r.cards?r.cards.length:0;
+    const kn=/^(knowt|quizlet)$/.test(ST.src||'');
+    if(k&&k.cards.length>=2&&((kn&&k.cards.length>=n*.25)||((r.dropped||0)>=nl*.2&&k.cards.length>=n*.3)))return{cards:k.cards,qcm:[],fmt:k.fmt,dropped:k.dropped||0};
+  }
   if(!a||!a.cards||!a.cards.length||!AIF.test(a.fmt||''))return r;
   const n=r&&r.cards?r.cards.length:0;
   if(/Tabulations|Texte Anki|Points-virgules|CSV/.test(r&&r.fmt||'')&&n>=a.cards.length)return r;
