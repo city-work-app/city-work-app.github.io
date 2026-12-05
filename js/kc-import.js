@@ -99,6 +99,18 @@ function parseText(raw,opt){
     const i=b.indexOf(s);cards.push({f:b.slice(0,i).trim(),b:b.slice(i+s.length).trim()});});
   return{cards:cards.filter(c=>c.f||c.b),dropped,fmt:'Texte'};
 }
+/* v102 : un texte écrit par une IA (« PREGUNTA : … / RESPUESTA : … », « Recto / Verso », JSON, tableau Markdown…)
+   est lu par fcParseAI (fc-import-ai.js) quand il le reconnaît mieux que la lecture « une carte par ligne » */
+const AIF=/^(JSON|tableau|Recto \/ Verso|questions \/ réponses)/;
+function parseSmart(text,opt){
+  const r=parseText(text,opt);
+  if(typeof window.fcParseAI!=='function'||(r&&r.qcm&&r.qcm.length)||opt&&((opt.ts&&opt.ts!=='auto')||(opt.cs&&opt.cs!=='auto')))return r;
+  let a=null;try{a=window.fcParseAI(text);}catch(e){}
+  if(!a||!a.cards||!a.cards.length||!AIF.test(a.fmt||''))return r;
+  const n=r&&r.cards?r.cards.length:0;
+  if(/Tabulations|Texte Anki|Points-virgules|CSV/.test(r&&r.fmt||'')&&n>=a.cards.length)return r;
+  return {cards:a.cards.map(c=>({f:c.r,b:c.v})),qcm:[],fmt:a.fmt};
+}
 /* Tableau (CSV, Excel) → flashcards ou QCM selon les colonnes */
 function fromRows(rows){
   rows=(rows||[]).map(r=>r.map(c=>c==null?'':String(c).trim())).filter(r=>r.some(Boolean));if(!rows.length)return null;
@@ -226,7 +238,7 @@ async function parseFile(file,progress){
   if(/\.(apkg|colpkg)$/.test(n))return parseApkg(file,progress);
   if(/\.(xlsx|xls|ods|numbers)$/.test(n))return parseSheet(file,progress);
   if(/\.zip$/.test(n))return parseZip(file,progress);
-  const t=await file.text();return parseText(t,ST.opt);
+  const t=await file.text();return parseSmart(t,ST.opt);
 }
 
 /* ───────── Fenêtre ───────── */
@@ -272,7 +284,7 @@ async function analyse(){
       ST.res={decks:[].concat(...parts.map(p=>p.decks)),qcm:[].concat(...parts.map(p=>p.qcm)),fmt:parts.map(p=>p.fmt).filter(Boolean).join(' + '),dropped:parts.reduce((a,p)=>a+p.dropped,0),noImg:parts.some(p=>p.noImg)};}
     catch(e){console.warn('[import]',e);ST.msg=e.message||String(e);}
     ST.busy=false;draw();return;}
-  if(ST.text.trim()){ST.res=norm(parseText(ST.text,ST.opt),'Import '+s.n.split(' ')[0]);}
+  if(ST.text.trim()){ST.res=norm(parseSmart(ST.text,ST.opt),'Import '+s.n.split(' ')[0]);}
   draw();
 }
 function doImport(){
@@ -295,6 +307,7 @@ function doImport(){
     R.qcm.forEach(q=>{const ans=q.answers.slice(0,6);qs.push({id:nid(),courseId:c.id,question:q.question,answers:ans,correct:Math.min(q.correct,ans.length-1),expl:q.expl||''});nq++;});
   }
   let ok=false;try{ok=saveAll()!==false;}catch(e){console.warn(e);}
+  if(window.kcLang&&kcLang.fresh)kcLang.fresh();
   if(!ok){notify('Import impossible : mémoire pleine','err');return;}
   if(DLG)DLG.close();
   notify(`Importé : ${nc?nc+' flashcard'+(nc>1?'s':''):''}${nc&&nq?' et ':''}${nq?nq+' QCM':''} 🎉`,'ok');

@@ -197,6 +197,33 @@ function parseAI(raw){
 }
 window.fcParseAI=parseAI;
 
+/* ═════ Réparer les cartes déjà coupées en deux (v102) ═════
+   Avant, l'import « autre appli » lisait « PREGUNTA: texte » / « RESPUESTA: texte » comme deux cartes
+   (recto « PREGUNTA », verso la question ; recto « RESPUESTA », verso la réponse). On les recolle : une seule carte
+   question → réponse. Seulement deux cartes qui se suivent, dans le même dossier, aux rectos exactement « étiquette ». */
+const LABQ=new RegExp('^(?:'+LF+')\\s*\\d*\\s*[:：]?$','i'),LABA=new RegExp('^(?:'+LB+')\\s*\\d*\\s*[:：]?$','i');
+function repairSplit(){
+  let C=null;try{C=eval('concepts');}catch(e){}
+  if(!Array.isArray(C)||!C.length)return 0;
+  const bare=c=>String(c&&c.term||'').replace(/[*_\s]+/g,' ').trim();
+  let n=0;
+  for(let i=0;i<C.length-1;i++){
+    const a=C[i],b=C[i+1];
+    if(!a||!b||(a.folderId||null)!==(b.folderId||null)||a.termHtml||b.termHtml)continue;
+    if(!LABQ.test(bare(a))||!LABA.test(bare(b))||!String(a.definition||'').trim()||!String(b.definition||'').trim())continue;
+    a.term=String(a.definition).trim();a.definition=String(b.definition).trim();
+    if(b.defHtml&&!a.defHtml)a.defHtml=b.defHtml;else if(a.defHtml)delete a.defHtml;
+    C.splice(i+1,1);n++;
+  }
+  if(n){try{if(typeof saveAll==='function')saveAll();}catch(e){}
+    if(window.kcLang&&kcLang.fresh)kcLang.fresh();
+    try{if(typeof renderAFCList==='function'&&document.getElementById('screen-all-flashcards')?.classList.contains('active'))renderAFCList();}catch(e){}
+    notify(n+' flashcard'+(n>1?'s':'')+' réparée'+(n>1?'s':'')+' (question et réponse remises ensemble)','ok');}
+  return n;
+}
+window.fcRepairSplit=repairSplit;
+setTimeout(repairSplit,2500);
+
 /* ═════════ 2. Fenêtre ═════════ */
 const AIS=[
   {id:'chatgpt',n:'ChatGPT',u:'https://chatgpt.com/',c:'#10a37f',ic:'chat'},
@@ -278,6 +305,7 @@ function add(){
   const sel=$('fia-dest'),dest=sel?sel.value:W.dest;
   if(!window.KIA||!KIA.addCards){notify('Impossible d’ajouter les cartes','err');return;}
   const n=KIA.addCards(cards,dest,title);if(!n)return;
+  if(window.kcLang&&kcLang.fresh)kcLang.fresh();
   const fid=KIA.addCards.fid;DLG.close();notify(n+' flashcards ajoutées','ok');
   if(typeof showScreen==='function')showScreen('all-flashcards');
   if(typeof window.renderAFCList==='function')try{renderAFCList();}catch(e){}

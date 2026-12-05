@@ -18,7 +18,7 @@ let LANG=LIST.some(l=>l[0]===LS('kp_lang',''))?LS('kp_lang',''):'fr',ON=false;
 let DIC=null,KEYS=null,LEARN={};
 
 /* ── ce qu'on ne touche jamais ── */
-const NO='.ms,title,.topbar .logo,script,style,noscript,template,textarea,code,pre,kbd,iframe,[contenteditable=""],[contenteditable="true"],[translate="no"],.notranslate,.ca-page,.kst-pg,#qq,#qopts,#qexpl,.apdf-q,.krm-msg,.sc-msg,#sp-track,#sp-artist,.kmu-dt,.kmu-pl-tx,#screen-mindmap-editor,#screen-diagram-editor,.ca-brand,.klg-list,.k91-tb-b,.k91-ts-b';
+const NO='.ms,title,.topbar .logo,script,style,noscript,template,textarea,code,pre,kbd,iframe,[contenteditable=""],[contenteditable="true"],[translate="no"],.notranslate,.ca-page,.kst-pg,#qq,#qopts,#qexpl,.apdf-q,.krm-msg,.sc-msg,#sp-track,#sp-artist,.kmu-dt,.kmu-pl-tx,#screen-mindmap-editor,#screen-diagram-editor,.ca-brand,.klg-list,.k91-tb-b,.k91-ts-b,.afc-faces,.afc-kws,#cfterm,#cfdef,#cdef-term,.fce-card,.fcd-row,.fcv-t,.fcv-desc,.fcx-fold-name,.fia-prev,.kim-prev,.cpt-card,.fc-card-item,.fcx-end-card ol,.kmr main';
 const INL={B:1,I:1,EM:1,STRONG:1,U:1};
 const WORD=/[A-Za-zÀ-ÿŒœ]{2,}/;
 /* contenu de l'utilisateur : égal, ou même début */
@@ -193,7 +193,7 @@ function card(){
   c.innerHTML=`<div class="settings-card-header"><span class="ms" style="font-size:18px;color:var(--primary)">language</span><div><div class="settings-card-title">Langue du site</div><div class="settings-card-desc">Les menus et les boutons changent de langue. Tes cours, tes questions et tes PDF restent comme tu les as écrits.</div></div></div>${chips()}`;
   const f=p.querySelector('.settings-card');if(f)f.before(c);else p.prepend(c);
 }
-window.kcLang={get:()=>LANG,set,list:LIST,guess,chipsHTML:chips,t:s=>ON?(tr(squeeze(String(s)))||s):s,
+window.kcLang={fresh:()=>{UT=0;},get:()=>LANG,set,list:LIST,guess,chipsHTML:chips,t:s=>ON?(tr(squeeze(String(s)))||s):s,
   _test:{pre,key,squeeze,pack,google,mixed,NO,WORD,learn:()=>LEARN,todo:()=>TODO.size,dic:()=>DIC}};
 card();if(!$('klg-card'))D.addEventListener('DOMContentLoaded',card);
 if(LANG!=='fr')start().then(paint);
