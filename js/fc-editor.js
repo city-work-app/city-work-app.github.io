@@ -483,6 +483,8 @@ function dlg(html,cls){
   return {el:bg.firstElementChild,close};
 }
 function parseList(txt){
+  /* v112 : lecteur du site (Knowt / Quizlet aux cartes sur plusieurs lignes, Anki, CSV, IA…) au lieu de « une ligne = une carte » */
+  if(window.kcImportSmart&&String(txt||'').trim()){try{const r=window.kcImportSmart(String(txt),'knowt');if(r&&r.cards&&r.cards.length)return r.cards.map(c=>[String(c.f||'').trim(),String(c.b||'').trim()]).filter(x=>x[0]&&x[1]);}catch(e){console.warn('[import liste]',e);}}
   return String(txt||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
     let m=l.split('\t');if(m.length>=2)return [m[0],m.slice(1).join(' ')];
     for(const sep of [' — ',' – ',' - ',' : ',' :: ',' | ',';',':']){const i=l.indexOf(sep);if(i>0)return [l.slice(0,i),l.slice(i+sep.length)];}
@@ -502,11 +504,13 @@ function addRows(pairs){
 window.fceImport=function(pre){
   const d=dlg(`<button class="fcd-x" data-close aria-label="Fermer"><span class="ms">close</span></button>
     <h2><span class="ms">download</span>Importer une liste</h2>
-    <p class="fcd-lead">Colle tes cartes : <b>une par ligne</b>, terme et définition séparés par une tabulation (export Anki / Quizlet), « - », « : » ou « ; ».</p>
+    <p class="fcd-lead">Colle tes cartes (Knowt, Quizlet, Anki, une IA…) : les définitions sur plusieurs lignes restent dans la même carte. Vérifie l’aperçu avant d’ajouter.</p>
     <textarea class="fi fcd-ta" rows="9" placeholder="Biceps brachial\tFléchisseur du coude, supinateur&#10;Deltoïde - Abducteur du bras"></textarea>
+    <div class="kim-prev fcd-prev" translate="no"></div>
     <div class="fcd-row"><span class="fcd-count">0 carte détectée</span><span class="fce-flex"></span><button class="btn btn-g" data-close>Annuler</button><button class="btn btn-p fcd-go" disabled><span class="ms">add</span>Ajouter</button></div>`,'fcd-sm');
   const ta=d.el.querySelector('textarea'),cn=d.el.querySelector('.fcd-count'),go=d.el.querySelector('.fcd-go');
-  const upd=()=>{const n=parseList(ta.value).length;cn.textContent=n+' carte'+(n>1?'s':'')+' détectée'+(n>1?'s':'');go.disabled=!n;go.innerHTML=`<span class="ms">add</span>Ajouter ${n||''}`;};
+  const pv=d.el.querySelector('.fcd-prev');
+  const upd=()=>{const P=parseList(ta.value),n=P.length;if(pv)pv.innerHTML=P.slice(0,3).map(([a,b])=>`<div><b>${esc(a.slice(0,90))}</b><span>${esc(b.slice(0,140))}${b.length>140?'…':''}</span></div>`).join('');cn.textContent=n+' carte'+(n>1?'s':'')+' détectée'+(n>1?'s':'');go.disabled=!n;go.innerHTML=`<span class="ms">add</span>Ajouter ${n||''}`;};
   ta.addEventListener('input',upd);if(typeof pre==='string'){ta.value=pre;upd();}
   go.onclick=()=>{const p=parseList(ta.value);d.close();addRows(p);showNotif(p.length+' cartes importées','ok');};
   setTimeout(()=>ta.focus(),40);

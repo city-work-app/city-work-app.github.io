@@ -356,6 +356,8 @@ window.kcImportOpen=function(src){
 };
 /* tests (console) : kcImportParse(texte) */
 window.kcImportParse=(t,o)=>parseText(t,o);
+/* v112 : même lecteur intelligent pour « Importer une liste » de l'éditeur de flashcards (fc-editor.js) */
+window.kcImportSmart=function(t,src){const o=ST.src;ST.src=src||o;try{return parseSmart(t,{ts:'auto',cs:'auto'});}finally{ST.src=o;}};
 window.kcImportRows=fromRows;
 window.kcImportFile=f=>parseFile(f,()=>{});
 })();
