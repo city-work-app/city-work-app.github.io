@@ -12,8 +12,8 @@
 'use strict';
 const D=document,$=id=>D.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}},SS=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
-const LIST=[['fr','Français','🇫🇷'],['es','Español','🇪🇸'],['en','English','🇬🇧'],['ca','Català','🏴'],['pt','Português','🇵🇹'],['it','Italiano','🇮🇹'],['de','Deutsch','🇩🇪'],['nl','Nederlands','🇳🇱'],['ro','Română','🇷🇴'],['pl','Polski','🇵🇱'],['ar','العربية','🇲🇦'],['tr','Türkçe','🇹🇷'],['uk','Українська','🇺🇦'],['ru','Русский','🇷🇺'],['zh-CN','中文','🇨🇳']];
-const FIX={es:[[/\banales\b/gi,'exámenes anteriores']],en:[[/\bannals?\b/gi,'past exams']],pt:[[/\banais\b/gi,'exames anteriores']],it:[[/\bannali\b/gi,'esami passati']],de:[[/\bAnnalen\b/g,'Altklausuren']],ca:[[/\banals\b/gi,'exàmens anteriors']],nl:[[/\bannalen\b/gi,'oude examens']],ro:[[/\banale(?:le)?\b/gi,'examene anterioare']],pl:[[/\b(?:annały|roczniki)\b/gi,'dawne egzaminy']]};
+const LIST=[['fr','Français','🇫🇷'],['es','Español','🇪🇸'],['en','English','🇬🇧'],['ca','Català','🏴'],['pt','Português','🇵🇹'],['it','Italiano','🇮🇹'],['de','Deutsch','🇩🇪'],['nl','Nederlands','🇳🇱'],['ro','Română','🇷🇴'],['pl','Polski','🇵🇱'],['ar','العربية','🇲🇦'],['tr','Türkçe','🇹🇷'],['uk','Українська','🇺🇦'],['ru','Русский','🇷🇺'],['sv','Svenska','🇸🇪'],['zh-CN','中文','🇨🇳']];
+const FIX={es:[[/\banales\b/gi,'exámenes anteriores']],en:[[/\bannals?\b/gi,'past exams']],pt:[[/\banais\b/gi,'exames anteriores']],it:[[/\bannali\b/gi,'esami passati']],de:[[/\bAnnalen\b/g,'Altklausuren']],ca:[[/\banals\b/gi,'exàmens anteriors']],nl:[[/\bannalen\b/gi,'oude examens']],ro:[[/\banale(?:le)?\b/gi,'examene anterioare']],pl:[[/\b(?:annały|roczniki)\b/gi,'dawne egzaminy']],sv:[[/\bannaler\b/gi,'gamla tentor']]};
 let LANG=LIST.some(l=>l[0]===LS('kp_lang',''))?LS('kp_lang',''):'fr',ON=false;
 let DIC=null,KEYS=null,LEARN={};
 
