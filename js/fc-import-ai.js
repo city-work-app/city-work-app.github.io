@@ -159,7 +159,9 @@ function fromLines(t){
   if(typeof window.kcImportParse!=='function')return null;
   let r=null;try{r=kcImportParse(t);}catch(e){}
   if(!r||!r.cards||!r.cards.length)return null;
-  const out=r.cards.map(c=>({r:front(c.f),v:md(c.b)})).filter(c=>c.r&&c.v&&c.r.length<400);
+  /* « PREGUNTA: … » / « RESPUESTA: … » lus comme des cartes « PREGUNTA → texte » : ce n'est pas une carte */
+  const lab=new RegExp('^(?:'+LF+'|'+LB+')\\s*\\d*$','i');
+  const out=r.cards.map(c=>({r:front(c.f),v:md(c.b)})).filter(c=>c.r&&c.v&&c.r.length<400&&!lab.test(c.r.replace(/[*_]/g,'').trim()));
   return out.length?{cards:out,fmt:r.fmt==='Texte'?'une carte par ligne':r.fmt||'texte'}:null;
 }
 /* phrases d'introduction / de conclusion des IA (« Voici tes flashcards : », « Bonne révision ! ») */
