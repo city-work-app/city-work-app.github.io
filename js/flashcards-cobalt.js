@@ -322,6 +322,7 @@ function renderHub(){
       <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
       <div style="flex:1;min-width:0"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Flashcards</h1></div>
       <button class="kc-hbtn" onclick="toggleAFCSearch()" aria-label="Rechercher dans les flashcards" title="Rechercher"><span class="ms">search</span></button>
+      <button class="btn btn-g fcx-new fcx-imp" onclick="fcxImportAI()" title="ChatGPT, Gemini ou Claude écrit les cartes, tu colles sa réponse"><span class="ms">auto_awesome</span>Importer avec une IA</button>
       <button class="btn btn-p fcx-new" onclick="fceCreate()"><span class="ms">add</span>Créer</button>
     </div>
     <section class="fcx-today">

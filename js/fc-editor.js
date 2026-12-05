@@ -535,7 +535,7 @@ window.fceFromQcm=function(){
 window.fceCreate=function(){
   const tiles=[
     ['edit_note','#3D63FF','Écrire mes cartes','Une par une, avec mise en forme et images',"fceNew()"],
-    ['auto_awesome','#8B5CF6','Avec une IA','Ton PDF, un cours ou un sujet : ChatGPT ou Gemini écrit les cartes, tu colles',"fcxAI()"],
+    ['auto_awesome','#8B5CF6','Avec une IA','Ton PDF ou un sujet : ChatGPT, Gemini ou Claude écrit les cartes, tu colles',"fcxImportAI()"],
     ['bolt','#F59E0B','Ajout rapide','Un recto, un verso, et on passe à la suivante',"fcxQuick()"],
     ['quiz','#10B981','Depuis mes QCM','Chaque question devient une carte',"fceNew({qcm:true})"],
     ['add_photo_alternate','#EF4444','Avec des images','Schémas, radios, anatomie au recto ou au verso',"fceNew({img:true})"],
@@ -549,6 +549,9 @@ window.fceCreate=function(){
 
 /* ───────── Avec une IA (Atelier IA) ───────── */
 window.fceAI=function(){
+  if(typeof window.fcxImportAI==='function'&&!(E.kind==='course'&&E.key)){fcxImportAI({onCards(cards,title){
+    if(!E.title&&E.kind==='folder'&&title){E.title=String(title).slice(0,80);const t=$('fce-title');if(t)t.value=E.title;}
+    addRows(cards.map(c=>[c.r,c.v]));}});return;}
   if(typeof window.kiaNew!=='function'){showNotif('Atelier IA non chargé','err');return;}
   kiaNew('cards',{courseId:E.kind==='course'&&E.key?E.key.slice(9):'',onCards(cards,title){
     if(!E.title&&E.kind==='folder'&&title){E.title=String(title).slice(0,80);const t=$('fce-title');if(t)t.value=E.title;}
@@ -558,6 +561,7 @@ window.fceAI=function(){
 window.fcxAI=function(folder){
   if(typeof window.kiaNew!=='function'){showNotif('Atelier IA non chargé','err');return;}
   if(folder&&folder.startsWith('__course_')){fceOpen(folder,null,{ai:true});return;}
+  if(typeof window.fcxImportAI==='function'){fcxImportAI(folder?{folder}:null);return;}
   kiaNew('cards',folder?{folder:folder==='__none__'?'':folder}:null);
 };
 /* ───────── Compléter une carte (16 nov. 2026) ─────────

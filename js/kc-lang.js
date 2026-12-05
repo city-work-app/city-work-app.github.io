@@ -170,7 +170,7 @@ function restore(){
 const cssv=()=>[['--kl-ta','Ta réponse'],['--kl-br','Bonne réponse']].forEach(([v,t])=>{const x=ON&&inDic(t);if(x)D.documentElement.style.setProperty(v,JSON.stringify(x));else D.documentElement.style.removeProperty(v);});
 async function start(){
   const l=LANG;
-  const [dic,es,le]=await Promise.all([fetch('lang/'+l+'.json?v=1').then(r=>r.ok?r.json():{}).catch(()=>({})),l==='es'?null:fetch('lang/es.json?v=1').then(r=>r.ok?r.json():{}).catch(()=>({})),getLearn(l)]);
+  const [dic,es,le]=await Promise.all([fetch('lang/'+l+'.json?v=2').then(r=>r.ok?r.json():{}).catch(()=>({})),l==='es'?null:fetch('lang/es.json?v=2').then(r=>r.ok?r.json():{}).catch(()=>({})),getLearn(l)]);
   if(l!==LANG)return;
   DIC=dic;LEARN=le;KEYS=new Set(Object.keys(es||dic));TODO.clear();BAD.clear();UT=0;ON=true;
   D.documentElement.lang=l;cssv();visit(D.documentElement);watch();

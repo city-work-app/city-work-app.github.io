@@ -932,5 +932,5 @@ function hook(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(hook,0));else setTimeout(hook,0);
 
-window.KIA={open:window.kiaNew,relay,parseJSON,normCourse,normCards,check:(kind,t)=>check({kind},t),prompt:o=>prompt(Object.assign(defaults(o.kind),o)),getItem,idx};
+window.KIA={open:window.kiaNew,relay,parseJSON,addCards,fcFolderOptions,normCourse,normCards,check:(kind,t)=>check({kind},t),prompt:o=>prompt(Object.assign(defaults(o.kind),o)),getItem,idx};
 })();

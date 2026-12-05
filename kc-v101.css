@@ -340,3 +340,56 @@ body.cobalt .ah.hub-wrap{max-width:1080px!important}
 @media (max-width:640px){.kpd-in .kpd-grid{grid-template-columns:1fr 1fr}.kpd-in .kpd-pg .kpd-t{height:104px}}
 /* QCM avec le cours à côté : l'icône du mode ne passe plus sous les boutons */
 #screen-quiz .kq-bar .kq-mode{overflow:hidden}
+
+/* ═════ v102 : importer des flashcards avec une IA (js/fc-import-ai.js), même allure que l'import de QCM ═════ */
+.fia-dlg .kc-dlg{width:min(720px,calc(100vw - 24px));max-width:none}
+.fia{display:flex;flex-direction:column;gap:0;padding-bottom:6px}
+.fia-step{display:flex;gap:13px;padding-bottom:20px}
+.fia-step>i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--kc-border);font:600 12px var(--kc-font);font-style:normal;color:var(--kc-ink-2)}
+.fia-in{flex:1;min-width:0}
+.fia-in>b{display:block;font:600 14px/24px var(--kc-font);color:var(--kc-ink)}
+.fia-in>small{display:block;font:500 13px/1.45 var(--kc-font);color:var(--kc-ink-2)}
+.fia-ais{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}
+.fia-ais button{display:flex;align-items:center;justify-content:center;gap:7px;height:46px;border:1px solid var(--kc-border);border-radius:12px;background:var(--kc-surface);color:var(--kc-ink);font:600 14px var(--kc-font);cursor:pointer;transition:border-color .15s,background .15s}
+.fia-ais button .ms{font-size:20px;color:var(--c)}
+.fia-ais button:hover{background:var(--kc-surface-2)}
+.fia-ais button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--kc-surface));box-shadow:0 0 0 1px var(--c) inset}
+.fia-opts{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.fia-opts>div{display:flex;align-items:center;gap:12px}
+.fia-opts>div>span{flex:0 0 84px;font:500 13px var(--kc-font);color:var(--kc-ink-2)}
+.fia-seg{display:flex;flex-wrap:wrap;gap:2px}
+.fia-seg button{height:29px;padding:0 10px;border:1px solid transparent;border-radius:9px;background:none;color:var(--kc-ink-2);font:500 13px var(--kc-font);cursor:pointer;white-space:nowrap}
+.fia-seg button:hover{background:var(--kc-surface-2)}
+.fia-seg button.on{background:color-mix(in srgb,var(--kc-ink) 10%,transparent);color:var(--kc-ink);font-weight:600}
+.fia-topic{margin:2px 0 0 96px;width:calc(100% - 96px);box-sizing:border-box}
+.fia-det{margin-top:10px}
+.fia-det summary{display:inline-flex;align-items:center;gap:4px;font:500 13px var(--kc-font);color:var(--kc-ink-2);cursor:pointer;list-style:none}
+.fia-det summary::-webkit-details-marker{display:none}.fia-det summary .ms{font-size:18px;transition:transform .16s}.fia-det[open] summary .ms{transform:rotate(180deg)}
+.fia-det textarea{width:100%;box-sizing:border-box;height:170px;margin-top:8px;font:12.5px/1.5 var(--kc-font);border-radius:11px;resize:vertical}
+body.cobalt .fia-go{margin-top:10px;height:42px;padding:0 16px;border-radius:11px;background:var(--c)!important;border-color:var(--c)!important;color:#fff!important;display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.fia-go .ms{font-size:19px}
+.fia-paste{position:relative;margin-top:9px}
+.fia-paste textarea{width:100%;box-sizing:border-box;height:130px;padding-right:96px;font:13px/1.5 var(--kc-font);border-radius:12px;resize:vertical}
+.fia-paste .btn{position:absolute;top:8px;right:8px}
+.fia-st{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:9px;padding:9px 12px;border-radius:11px;font:500 13px var(--kc-font)}
+.fia-st .ms{font-size:19px}.fia-st small{flex-basis:100%;padding-left:27px;color:var(--kc-ink-2)}
+.fia-st.ok{background:color-mix(in srgb,#16a34a 11%,transparent)}.fia-st.ok .ms{color:#16a34a}
+.fia-st.warn{background:color-mix(in srgb,#d97706 12%,transparent)}.fia-st.warn .ms{color:#d97706}
+.fia-st.err{background:color-mix(in srgb,#dc2626 10%,transparent)}.fia-st.err .ms{color:#dc2626}
+.fia-prev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}
+.fia-card{position:relative;display:flex;flex-direction:column;gap:5px;padding:10px 30px 10px 12px;border:1px solid var(--kc-border);border-radius:11px;background:var(--kc-surface);min-width:0}
+.fia-card b{font:600 13px/1.4 var(--kc-font);color:var(--kc-ink);white-space:pre-line;overflow-wrap:anywhere}
+.fia-card span{font:500 12.5px/1.45 var(--kc-font);color:var(--kc-ink-2);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.fia-card button{position:absolute;top:6px;right:6px;width:22px;height:22px;border:0;border-radius:6px;background:none;color:var(--kc-ink-3,var(--kc-ink-2));display:grid;place-items:center;cursor:pointer;opacity:.6}
+.fia-card button:hover{opacity:1;background:var(--kc-surface-2)}.fia-card button .ms{font-size:15px}
+.fia-more{grid-column:1/-1;height:34px;border:1px dashed var(--kc-border);border-radius:10px;background:none;color:var(--kc-primary-text,var(--kc-primary));font:600 13px var(--kc-font);cursor:pointer}
+.fia-dest{display:flex;align-items:center;gap:12px;margin-top:11px;font:500 13px var(--kc-font);color:var(--kc-ink-2)}
+.fia-dest select{flex:1;min-width:0}
+.fia-alt{margin:0 0 0 37px;font:500 12.5px var(--kc-font);color:var(--kc-ink-2)}
+.fia-alt button{border:0;background:none;padding:0;color:var(--kc-primary-text,var(--kc-primary));font:600 12.5px var(--kc-font);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+@media (max-width:640px){
+  .fia-ais{grid-template-columns:1fr 1fr 1fr}.fia-ais button{height:42px;font-size:13px;gap:4px}
+  .fia-opts>div{flex-direction:column;align-items:flex-start;gap:3px}.fia-topic{margin-left:0;width:100%}
+  .fia-prev{grid-template-columns:1fr}.fia-step{gap:9px}.fia-alt{margin-left:0}
+  #screen-all-flashcards .fcx-imp{order:9;flex:1 1 100%;justify-content:center}
+}
