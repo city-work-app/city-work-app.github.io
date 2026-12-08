@@ -1169,7 +1169,7 @@ function edDraw(el){
   L.forEach(o=>{
     const s=ED.selId===o.id?' sel':'',ed=ED.editId===o.id?' editing':'';
     /* v93 : surlignages sur un calque « multiplier » → le texte reste net et noir dessous ; une opacité par surlignage (deux bandes ne s'assombrissent plus) */
-    if(o.t==='hl')mk+=`<div class="k93-hlg" data-id="${o.id}" style="opacity:${o.o||.45}">${o.rects.map(r=>`<i style="${pos(r)};background:${o.c}"></i>`).join('')}</div>`;
+    if(o.t==='hl')mk+=`<div class="k93-hlg" data-id="${o.id}" style="opacity:${Math.min(1,(o.o||.45)*1.8).toFixed(2)}">${o.rects.map(r=>`<i style="${pos(r)};background:${o.c}"></i>`).join('')}</div>`;
     else if(o.t==='ul')mk+=o.rects.map(r=>`<i class="k91-ul" data-id="${o.id}" style="${pos(r)};--c:${o.c||'#e03131'}"></i>`).join('');
     else if(o.t==='st')mk+=o.rects.map(r=>`<i class="k91-st" data-id="${o.id}" style="${pos(r)};--c:${o.c||'#e03131'}"></i>`).join('');
     else if(o.t==='wo')wo+=o.rects.map(r=>`<i class="k91-o k91-wo" data-id="${o.id}" style="${pos(r)};background:${o.bg||'#fff'}"></i>`).join('');

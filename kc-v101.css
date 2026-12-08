@@ -415,3 +415,6 @@ body.cobalt .fia-go{margin-top:10px;height:42px;padding:0 16px;border-radius:11p
 .k91-ed-on[data-k91tool="ct"] .k91-tx:not(.sel):not(.editing){outline:1px solid rgba(47,123,255,.55)}
 .k91-ed-on[data-k91tool="ct"] .k91-img:not(.sel){outline:1px solid rgba(18,160,110,.7)}
 .k91-ed-on[data-k91tool="er"] .k91-o:hover{outline-style:solid}
+/* v122 : surlignages faits à la main dans le panneau du QCM = mots bien noirs (comme Cours ↔ Annales).
+   Le calque d'édition ne doit pas former un groupe isolé, sinon « multiply » ne se mélange pas avec le PDF et le texte paraît délavé. */
+#kst .kst-pg>.k91-ed{z-index:auto!important}
