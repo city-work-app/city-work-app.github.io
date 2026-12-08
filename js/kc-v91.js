@@ -32,9 +32,72 @@ let SV=null,SVT=null;
 function studyV(){
   const S=window._kstDebug&&window._kstDebug.ST;
   if(!S||!S.cid||!S.pdf||!D.body.classList.contains('kst-on')||!$('kst'))return null;
-  if(!SV||SV.cid!==S.cid)SV={cid:S.cid,P:{id:'kst:'+S.cid,ed:{study:stLoad(S.cid)},segs:[],hist:[]},pdf:{}};
+  if(!SV||SV.cid!==S.cid||SV.rec!==S.rec){SV={cid:S.cid,rec:S.rec,P:{id:'kst:'+S.cid,ed:{study:stLoad(S.cid)},segs:[],hist:[]},pdf:{}};}
+  if(!SV.lk&&S.rec&&S.rec.segs){SV.lk=1;lkStart(SV);}
   SV.pdf.study=S.pdf;return SV;
 }
+/* v121 : le PDF du QCM et le même PDF dans Cours ↔ Annales partagent leurs modifications.
+   On retrouve le projet Cours ↔ Annales qui contient ce PDF (même fichier, ou Tema découpé = pages a→b),
+   puis les modifications du panneau sont lues / écrites dans P.ed.course du projet (pages décalées de « off »). */
+const LKK='kp_k121_link';
+function caDb(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open('kineplus-cours-annales');}catch(e){rej(e);return;}
+  r.onsuccess=()=>{const d=r.result;if(!d.objectStoreNames.contains('projets')){d.close();rej(new Error('vide'));return;}res(d);};
+  r.onerror=()=>rej(r.error);r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){}rej(new Error('vide'));};});}
+async function caAll(){try{const d=await caDb();return await new Promise(res=>{const t=d.transaction('projets','readonly').objectStore('projets').getAll();t.onsuccess=()=>{res((t.result||[]).filter(p=>p&&p.course));d.close();};t.onerror=()=>{res([]);d.close();};});}catch(e){return [];}}
+async function caGet(id){const d=await caDb();return new Promise((res,rej)=>{const t=d.transaction('projets','readonly').objectStore('projets').get(id);t.onsuccess=()=>{res(t.result||null);d.close();};t.onerror=()=>{rej(t.error);d.close();};});}
+async function caPut(P){const d=await caDb();return new Promise((res,rej)=>{const t=d.transaction('projets','readwrite');t.objectStore('projets').put(P);t.oncomplete=()=>{res();d.close();};t.onerror=()=>{rej(t.error);d.close();};});}
+const sigN=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');
+function pageSigs(segs){const m=new Map();(segs||[]).forEach(g=>{if(!g||!g.p)return;const a=m.get(g.p)||'';if(a.length<160)m.set(g.p,a+sigN(g.t));});m.forEach((v,k)=>m.set(k,v.slice(0,160)));return m;}
+function recPages(rec){return (rec.pages&&rec.pages.length)||(rec.segs||[]).reduce((a,g)=>Math.max(a,g.p||0),0);}
+function lkFind(rec,PJ){
+  const n=recPages(rec);if(!n)return null;const out=[],F=rec.from,sz=rec.size||(rec.buf&&rec.buf.byteLength);
+  const R=pageSigs(rec.segs),r1=R.get(1),r2=R.get(2);
+  PJ.forEach(P=>{
+    if(F&&F.a&&F.name&&(P.courseName||P.name)===F.name){out.push({pid:P.id,off:F.a-1});return;}
+    if(!F&&P.course&&P.course.byteLength===sz){out.push({pid:P.id,off:0});return;}
+    /* sinon : on compare le début du texte de chaque page */
+    if(r1&&r1.length>=20){const S=pageSigs(P.segs);for(const [k,v] of S)if(v===r1&&(!r2||S.get(k+1)===r2)){out.push({pid:P.id,off:k-1});return;}}
+  });
+  return out.length?{t:out,n}:null;
+}
+function lkCache(){try{return JSON.parse(localStorage.getItem(LKK)||'{}')||{};}catch(e){return {};}}
+const cut=(L,T,P)=>((P.ed&&P.ed.course)||[]).filter(o=>o.p>T.off&&o.p<=T.off+L.n);
+async function lkStart(V){
+  const rec=V.rec;if(!rec||!rec.segs)return;
+  try{
+    const C=lkCache();let L=C[V.cid];if(L&&(L.size!==(rec.size||0)||!Array.isArray(L.t)))L=null;
+    const PJ=await caAll();
+    const f=lkFind(rec,PJ);if(!f){if(L){delete C[V.cid];try{localStorage.setItem(LKK,JSON.stringify(C));}catch(e){}}return;}
+    L=Object.assign({size:rec.size||0,m:L&&L.m},f);
+    if(SV!==V)return;
+    /* on lit le projet modifié le plus récemment */
+    const Ps=L.t.map(T=>({T,P:PJ.find(x=>x.id===T.pid)})).filter(x=>x.P).sort((x,y)=>(y.P.updated||0)-(x.P.updated||0));if(!Ps.length)return;
+    const {T,P}=Ps[0];const mine=cut(L,T,P).map(o=>Object.assign(JSON.parse(JSON.stringify(o)),{p:o.p-T.off}));
+    /* première fois : les modifications déjà faites dans le QCM sont ajoutées au projet */
+    let merged=false;
+    if(!L.m){const have=new Set(mine.map(o=>o.id));(V.P.ed.study||[]).forEach(o=>{if(o&&o.id&&!have.has(o.id)&&o.p>=1&&o.p<=L.n){mine.push(o);merged=true;}});L.m=1;}
+    /* les autres projets qui ont le même PDF mais pas les mêmes modifications sont remis à jour */
+    const key=x=>JSON.stringify(x.map(o=>o.id).sort());if(!merged&&Ps.some(x=>key(cut(L,x.T,x.P))!==key(cut(L,T,P))))merged=true;
+    V.link=L;V.P.ed.study=mine;C[V.cid]=L;try{localStorage.setItem(LKK,JSON.stringify(C));}catch(e){}
+    if(merged)lkSave(V);
+    if(VV()===V){edDrawDoc('study');try{edTbState();}catch(e){}}
+  }catch(e){console.warn('k121 lien',e);}
+}
+/* v121 : modifié dans Cours ↔ Annales ou Mes PDF → les autres projets qui ont exactement le même PDF reçoivent les mêmes modifications */
+let TWT=null;
+function caTwins(P){if(!P||!P.course||!P.id||String(P.id).startsWith('kst:'))return;clearTimeout(TWT);TWT=setTimeout(async()=>{try{
+  const sz=P.course.byteLength,ed=JSON.stringify((P.ed&&P.ed.course)||[]);
+  for(const X of await caAll()){if(X.id===P.id||!X.course||X.course.byteLength!==sz)continue;if(JSON.stringify((X.ed&&X.ed.course)||[])===ed)continue;
+    X.ed=X.ed||{course:[],annale:[]};X.ed.course=JSON.parse(ed);X.updated=Date.now();await caPut(X);}
+}catch(e){console.warn('k121 copie',e);}},1500);}
+let LKT=null;
+function lkSave(V){clearTimeout(LKT);const L=V&&V.link;if(!L)return;LKT=setTimeout(async()=>{
+  for(const T of L.t){try{
+    const P=await caGet(T.pid);if(!P)continue;P.ed=P.ed||{course:[],annale:[]};
+    P.ed.course=(P.ed.course||[]).filter(o=>!(o.p>T.off&&o.p<=T.off+L.n)).concat((V.P.ed.study||[]).map(o=>Object.assign(JSON.parse(JSON.stringify(o)),{p:o.p+T.off})));
+    P.updated=Date.now();await caPut(P);
+  }catch(e){console.warn('k121 enregistrement',e);}}
+},500);}
 function stLoad(cid){
   const k='kp_k94_st_'+cid;let L=null;try{const v=localStorage.getItem(k);if(v)L=JSON.parse(v);}catch(e){}
   if(Array.isArray(L))return L;
@@ -51,7 +114,7 @@ function stLoad(cid){
     else return;out.push(o);}catch(e){}});
   return out;
 }
-function stSave(){clearTimeout(SVT);const V=SV;if(!V)return;SVT=setTimeout(()=>{try{localStorage.setItem('kp_k94_st_'+V.cid,JSON.stringify(V.P.ed.study||[]));}catch(e){notify('Enregistrement impossible : mémoire pleine ?','err');}},300);}
+function stSave(){clearTimeout(SVT);const V=SV;if(!V)return;if(V.link)lkSave(V);SVT=setTimeout(()=>{try{localStorage.setItem('kp_k94_st_'+V.cid,JSON.stringify(V.P.ed.study||[]));}catch(e){notify('Enregistrement impossible : mémoire pleine ?','err');}},300);}
 const notify=(m,t)=>{if(typeof showNotif==='function')showNotif(m,t||'ok');};
 const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}};
 const SS=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
@@ -1070,7 +1133,7 @@ const ED={lastT:0,histN:0,on:false,tool:'sel',c:LS('kp_k91_c','#ffe066'),cl:LS('
   tx:Object.assign({ff:'sans',fs:.016,color:'#1f2328',bold:false,bg:null},J('kp_k93_tx',{})),nc:LS('kp_k93_nc',NOTEC[0]),obPush:null};
 function txSave(){SS('kp_k93_tx',JSON.stringify(ED.tx));}
 function edList(doc){const V=VV();if(!V)return [];const P=V.P;P.ed=P.ed||{course:[],annale:[]};P.ed[doc]=P.ed[doc]||[];return P.ed[doc];}
-function edSave(){const a=API();if($('ca-viewer')&&a)a.saveSoon();else if(SV&&VV()===SV)stSave();}
+function edSave(){const a=API();if($('ca-viewer')&&a){a.saveSoon();SV=null;caTwins(a.V&&a.V.P);}else if(SV&&VV()===SV)stSave();}
 function edPush(doc){ED.undo.push({doc,list:JSON.stringify(edList(doc))});if(ED.undo.length>80)ED.undo.shift();ED.redo=[];ED.lastT=Date.now();const V=VV();ED.histN=V&&V.P.hist?V.P.hist.length:0;edTbState();}
 function edAdd(doc,o,noPush){if(!noPush)edPush(doc);o.id=o.id||uid();edList(doc).push(o);edSave();edDrawPage(doc,o.p);return o;}
 function edDel(doc,id,quiet){const o=edList(doc).find(x=>x.id===id);if(!o)return;edPush(doc);VV().P.ed[doc]=edList(doc).filter(x=>x.id!==id&&!(o.t==='wo'&&o.g&&x.g===o.g));if(ED.selId===id){ED.selId=null;obarClose();}edSave();edDrawPage(doc,o.p);
@@ -1102,14 +1165,14 @@ function edDraw(el){
   const lay=el.querySelector('.k91-ed');if(!lay)return;
   const doc=el.dataset.doc,p=+el.dataset.p,L=edList(doc).filter(o=>o.p===p);
   const keepSel=lay.querySelector('.k91-sel');
-  let mk='',h='',svg='';
+  let mk='',h='',svg='',wo='';   /* v121 : les caches blancs (texte déplacé / photo détachée) toujours SOUS les images et textes ajoutés */
   L.forEach(o=>{
     const s=ED.selId===o.id?' sel':'',ed=ED.editId===o.id?' editing':'';
     /* v93 : surlignages sur un calque « multiplier » → le texte reste net et noir dessous ; une opacité par surlignage (deux bandes ne s'assombrissent plus) */
     if(o.t==='hl')mk+=`<div class="k93-hlg" data-id="${o.id}" style="opacity:${o.o||.45}">${o.rects.map(r=>`<i style="${pos(r)};background:${o.c}"></i>`).join('')}</div>`;
     else if(o.t==='ul')mk+=o.rects.map(r=>`<i class="k91-ul" data-id="${o.id}" style="${pos(r)};--c:${o.c||'#e03131'}"></i>`).join('');
     else if(o.t==='st')mk+=o.rects.map(r=>`<i class="k91-st" data-id="${o.id}" style="${pos(r)};--c:${o.c||'#e03131'}"></i>`).join('');
-    else if(o.t==='wo')h+=o.rects.map(r=>`<i class="k91-o k91-wo" data-id="${o.id}" style="${pos(r)};background:${o.bg||'#fff'}"></i>`).join('');
+    else if(o.t==='wo')wo+=o.rects.map(r=>`<i class="k91-o k91-wo" data-id="${o.id}" style="${pos(r)};background:${o.bg||'#fff'}"></i>`).join('');
     else if(o.t==='bd')h+=o.rects.map(r=>`<i class="k91-o k91-bdh" data-id="${o.id}" style="${pos(r)}"></i>`).join('');
     else if(o.t==='tx'){if(o.ff==='hand'||o.ff==='mono')handFont();if(o.fam)gFont(o.fam);h+=`<div class="k91-o k91-tx${s}${ed}${o.g?' k101-src':''}" data-id="${o.id}" style="left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;min-height:${o.h*100}%;font-size:${(o.fs*el.clientHeight).toFixed(1)}px;color:${o.color||'#222'};font-family:${(o.fam||ffCss(o.ff)).replace(/"/g,"'")};${o.lh?`line-height:${(o.lh*el.clientHeight).toFixed(1)}px;padding:0;`:''}${o.bold?`font-weight:${o.g?700:800};`:''}${o.bg?`background:${o.bg};`:''}">${o.rich?richHtml(o.rich):o.text?esc(o.text).replace(/\n/g,'<br>'):(ed?'':'<span class="k93-ph">Texte</span>')}${s&&!ed?hand('tx'):''}</div>`;}
     else if(o.t==='img')h+=`<div class="k91-o k91-img${s}${o.zoom?' zoomed':''}" data-id="${o.id}" style="left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;height:${o.h*100}%"><img src="${o.src}" alt="" draggable="false">${s?hand('img'):''}</div>`;
@@ -1119,14 +1182,14 @@ function edDraw(el){
   /* cadre pointillé autour de ce qui est sélectionné (surlignage, gras, trait…) */
   const so=L.find(o=>o.id===ED.selId);let sb='';
   if(so&&(so.rects||so.t==='pen')){const b=so.rects?bbox(so.rects):penBox(so);sb=`<div class="k93-selbox" style="${pos([b[0]-.005,b[1]-.004,b[2]+.005,b[3]+.004])}"></div>`;}
-  lay.innerHTML=(mk?`<div class="k93-mk">${mk}</div>`:'')+(svg?`<svg class="k91-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">${svg}</svg>`:'')+h+sb;
+  lay.innerHTML=wo+(mk?`<div class="k93-mk">${mk}</div>`:'')+(svg?`<svg class="k91-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">${svg}</svg>`:'')+h+sb;
   if(keepSel)lay.appendChild(keepSel);
   boldPaint(el,L.filter(o=>o.t==='bd'));
   if(so&&$('k93-obar'))requestAnimationFrame(obarPlace);
   if(ctOn())ctFr(el);
 }
 const pos=r=>`left:${(r[0]*100).toFixed(3)}%;top:${(r[1]*100).toFixed(3)}%;width:${((r[2]-r[0])*100).toFixed(3)}%;height:${((r[3]-r[1])*100).toFixed(3)}%`;
-const hand=t=>t==='img'?'<b class="k91-h" data-h="se"></b><b class="k91-h" data-h="nw"></b><b class="k91-h" data-h="ne"></b><b class="k91-h" data-h="sw"></b>':'<b class="k91-h k93-hw" data-h="e"></b><b class="k91-h k93-hw" data-h="w"></b>';
+const hand=t=>t==='img'?'<b class="k91-h" data-h="se"></b><b class="k91-h" data-h="nw"></b><b class="k91-h" data-h="ne"></b><b class="k91-h" data-h="sw"></b>':'<b class="k91-h k93-hw" data-h="e" title="Glisser pour élargir / rétrécir"></b><b class="k91-h k93-hw" data-h="w" title="Glisser pour élargir / rétrécir"></b><b class="k91-h k121-mv" data-h="mv" title="Glisser pour déplacer"><span class="ms">open_with</span><em>Déplacer</em></b>';
 /* gras : les lettres de la page sont redessinées un peu décalées (elles s'épaississent), sur un calque « darken » posé juste au-dessus de la page
    (v93 : SOUS les traductions → plus de texte en double quand un passage en gras est traduit) */
 function boldPaint(el,L){
@@ -1322,7 +1385,7 @@ D.addEventListener('pointermove',e=>{
   CTH=setTimeout(async()=>{const old=D.querySelector('.k96-hov');if(!el||!ED.on||ED.tool!=='ct'||e.target.closest('.k91-tx,.k91-img,.k91-note')){if(old)old.remove();return;}
     const pt=pagePt(el,e),L=await ctList(el),k=ctHit(L,pt.x,pt.y,'tx')||ctHit(L,pt.x,pt.y,'im');
     D.querySelectorAll('.k96-hov').forEach(x=>x.remove());if(!k||!ctOn())return;
-    const o=D.createElement('div');o.className='k96-hov'+(k.t==='tx'?'':' im');o.style.cssText=pos(ctBox(k));el.querySelector('.k91-ed').appendChild(o);},30);
+    const o=D.createElement('div');o.className='k96-hov'+(k.t==='tx'?'':' im');o.style.cssText=pos(ctBox(k));o.innerHTML=k.t==='tx'?'<em>Clic : écrire · Glisser : déplacer</em>':'<em>Glisser : déplacer · Clic : redimensionner</em>';el.querySelector('.k91-ed').appendChild(o);},30);
 },{passive:true});
 
 /* ── sélectionner ce qu'on a ajouté (surlignage, texte, note, trait, image) : cadre pointillé + petite barre (couleur, intensité, supprimer…) ── */
@@ -1551,7 +1614,7 @@ function onMove(e){
   if(!PD.moved){PD.moved=true;try{el.setPointerCapture(e.pointerId);}catch(_){}if(PD.k!=='obj'&&PD.k!=='er'){selClear();SEL.el=el;SEL.T=PD.T||null;if(ED.selId)edSelect(null);}}
   e.preventDefault();
   if(PD.k==='er'){eraseAt(el,e);return;}
-  if(PD.k==='obj'){const o=PD.o;if(!PD.pushed){edPush(PD.doc);PD.pushed=true;ED.obPush=o.id;}
+  if(PD.k==='obj'){const o=PD.o;delete o._t0;if(!PD.pushed){edPush(PD.doc);PD.pushed=true;ED.obPush=o.id;}
     const dx=pt.x-PD.x0,dy=pt.y-PD.y0;
     if(o.t==='pen'){o.pts=PD.pts0.map(q=>[q[0]+dx,q[1]+dy]);cancelAnimationFrame(OMR);OMR=requestAnimationFrame(()=>{edDraw(el);});return;}
     if(o.t==='note'){o.x=clamp(PD.ox+dx,0,.99);o.y=clamp(PD.oy+dy,0,.99);}
@@ -1649,6 +1712,7 @@ function txEdit(el,o){
   d.contentEditable='true';d.spellcheck=false;d.focus({preventScroll:true});caretEnd(d);
   /* v114 : poignées de largeur aussi pendant qu'on écrit, et la case s'élargit toute seule tant que le texte tenait sur ses lignes */
   d.insertAdjacentHTML('beforeend',hand('tx').replace(/<b /g,'<b contenteditable="false" '));
+  {const n=+(localStorage.getItem('kp_k121_hint')||0);if(n<3){try{localStorage.setItem('kp_k121_hint',String(n+1));}catch(_){}etoast('Écris directement · poignée ✥ en haut = déplacer · côtés = élargir',true);}}
   const fitW=()=>{const pw=el.clientWidth;if(!pw)return 0;const st=d.style,w0=st.width,ws=st.whiteSpace;st.width='max-content';st.whiteSpace='pre';const w=d.getBoundingClientRect().width;st.width=w0;st.whiteSpace=ws;return w/el.getBoundingClientRect().width;};
   const grow=fitW()<=o.w+.004;
   d.addEventListener('input',()=>{if(!grow)return;const need=fitW()+.004,mx=1-o.x-.004;if(need>o.w+.0005&&o.w<mx){o.w=Math.min(need,mx);d.style.width=o.w*100+'%';obarPlace();}});

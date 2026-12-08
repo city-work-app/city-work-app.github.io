@@ -291,7 +291,7 @@ body.cobalt .ah.hub-wrap{max-width:1080px!important}
 .k91-ed-on[data-k91tool="ct"] .k91-tx:not(.sel):not(.editing){outline:1px dashed rgba(47,123,255,.75);outline-offset:2px;cursor:text}
 .k91-ed-on[data-k91tool="ct"] .k91-img:not(.sel){outline:1px dashed rgba(18,160,110,.85)}
 .k91-ed-on[data-k91tool="ct"] :is(.ca-page,.kst-pg){cursor:default}
-.k91-ed-on[data-k91tool="ct"] :is(.ca-page,.kst-pg):has(.k96-hov){cursor:text}
+.k91-ed-on[data-k91tool="ct"] :is(.ca-page,.kst-pg):has(.k96-hov){cursor:move}
 .k91-ed-on[data-k91tool="ct"] :is(.ca-page,.kst-pg):has(.k96-hov.im){cursor:grab}
 #ca-viewer .k91-tx.k101-src.editing,#kst .k91-tx.k101-src.editing{background:transparent}
 /* organiser : dans le lecteur, à la place du document */
@@ -398,3 +398,20 @@ body.cobalt .fia-go{margin-top:10px;height:42px;padding:0 16px;border-radius:11p
 .k91-tx .k93-hw[data-h="e"]{right:-9px}.k91-tx .k93-hw[data-h="w"]{left:-9px}
 .k91-tx.editing .k93-hw{pointer-events:auto;user-select:none;-webkit-user-select:none}
 .k91-tx .k93-hw:hover{background:#2f7bff}
+/* v121 : poignée « Déplacer » au-dessus d'un texte sélectionné / en cours d'écriture ; poignées de largeur plus visibles */
+.k91-h.k121-mv{width:auto!important;height:22px!important;border-radius:11px!important;left:50%;top:-30px;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:0 9px 0 6px;background:#2f7bff;border:0!important;color:#fff;cursor:move;box-shadow:0 2px 8px rgba(0,0,0,.28);user-select:none;-webkit-user-select:none;z-index:3;font:650 11px var(--kc-font,system-ui);white-space:nowrap;line-height:1}
+.k91-h.k121-mv .ms{font-size:15px}
+.k91-h.k121-mv em{font-style:normal}
+.k91-h.k121-mv:hover{background:#1f63e0}
+.k91-tx.editing .k121-mv{pointer-events:auto}
+.k91-tx .k93-hw{background:#2f7bff!important;border-color:#fff!important}
+/* v121 : poignée « Déplacer » sous le texte (la barre de mise en forme est au-dessus) ; cadres en trait plein, plus de pointillés */
+.k91-h.k121-mv{top:auto!important;bottom:-30px}
+.k91-ed-on .k91-tx:hover,.k91-tx:hover{outline:1px solid rgba(47,123,255,.55)}
+.k91-o.sel,.k91-tx.sel{outline:2px solid #2f7bff}
+.k91-note.sel>.ms{outline:2px solid #2f7bff}
+.k93-selbox{border-style:solid}
+.k101-fl i{border:1px solid rgba(47,123,255,.4);background:rgba(47,123,255,.04)}
+.k91-ed-on[data-k91tool="ct"] .k91-tx:not(.sel):not(.editing){outline:1px solid rgba(47,123,255,.55)}
+.k91-ed-on[data-k91tool="ct"] .k91-img:not(.sel){outline:1px solid rgba(18,160,110,.7)}
+.k91-ed-on[data-k91tool="er"] .k91-o:hover{outline-style:solid}
