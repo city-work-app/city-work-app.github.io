@@ -232,19 +232,21 @@ window.addEventListener('message',e=>{
   if(m.event==='onReady'){ytCmd('addEventListener',['onStateChange']);applyVol();}
   /* volume changé dans le lecteur YouTube lui-même → on suit */
   if(typeof i.volume==='number'&&!CT.volLock){const s=st();if(s.vol!==Math.round(i.volume)||!!s.muted!==!!i.muted){s.vol=Math.round(i.volume);s.muted=!!i.muted;save(s);volUI();}}
-  if(typeof i.currentTime==='number'&&!(CT.resume&&i.currentTime<CT.resume-3))CT.pos=i.currentTime;
+  if(typeof i.currentTime==='number'){CT.raw=i.currentTime;if(!(CT.resume&&i.currentTime<CT.resume-3))CT.pos=i.currentTime;}
   if(i.videoData&&i.videoData.video_id)CT.vid=i.videoData.video_id;
   if(typeof i.playlistIndex==='number')CT.pidx=i.playlistIndex;
   if(typeof i.duration==='number'&&i.duration>0)CT.dur=i.duration;
   const ps=typeof i.playerState==='number'?i.playerState:(m.event==='onStateChange'?m.info:null);
   if(typeof ps==='number')CT.paused=ps!==1&&ps!==3;
-  if(CT.resume&&ps===1){const r=CT.resume;CT.resume=0;if(CT.pos<r-3)ytCmd('seekTo',[r,true]);}
+  /* v116 : YouTube ignore parfois « start= » (vidéo d'une playlist…) : au 1er lancement on va nous-mêmes à la bonne seconde, d'après le VRAI temps de YouTube (CT.raw) */
+  if(CT.resume&&ps===1){const r=CT.resume;CT.resume=0;if(!(CT.raw>=r-3))ytCmd('seekTo',[r,true]);
+    [900,2200,4000].forEach(ms=>setTimeout(()=>{if(CT.yt&&typeof CT.raw==='number'&&CT.raw<r-3){ytCmd('seekTo',[r,true]);CT.pos=r;syncUI();}},ms));}
   syncUI();
 });
 /* v115 : on retient où on en était (vidéo, place dans la playlist, seconde) pour reprendre au même endroit en revenant sur le site */
 function keyOf(it){return it?(it.id||it.eid):null;}
 function savePos(){if(!CT.yt||!CT.it||!(CT.pos>1))return;const s=st();s.at={key:keyOf(CT.it),t:Math.floor(CT.pos),v:CT.vid||null,i:typeof CT.pidx==='number'?CT.pidx:null,ts:Date.now()};save(s);}
-addEventListener('pagehide',savePos);
+addEventListener('pagehide',savePos);addEventListener('beforeunload',savePos);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)savePos();});
 function ctl(a){
   if(CT.ctl){
@@ -296,7 +298,7 @@ function play(it,fromUser){
     const org=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
     const at=st().at,rs=at&&at.key===keyOf(it)&&at.t>1?at:null;let src=e.src;
     if(rs){if(rs.v){const l=(it.eid.match(/l:(.+)$/)||[])[1];src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(rs.v)+'?rel=0&modestbranding=1&playsinline=1'+(l?'&list='+encodeURIComponent(l)+(rs.i!=null&&rs.i>=0?'&index='+(rs.i+1):''):'');}
-      src+=(src.includes('?')?'&':'?')+'start='+rs.t;CT.pos=rs.t;CT.vid=rs.v;CT.pidx=rs.i;CT.resume=rs.t;}
+      src+=(src.includes('?')?'&':'?')+'start='+rs.t;CT.pos=rs.t;CT.vid=rs.v;CT.pidx=rs.i;CT.resume=rs.t;CT.raw=null;}
     const f=plain();f.src=src+(src.includes('?')?'&':'?')+'enablejsapi=1'+org;CT.yt=f;CT.kind='youtube';
     f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'kmu',channel:'widget'}),'*');}catch(_){}ytCmd('addEventListener',['onStateChange']);applyVol();setTimeout(applyVol,1200);});
     let tk=0;CT.ytTimer=setInterval(()=>{if(CT.yt&&!CT.paused&&!CT.drag){CT.pos+=1;syncUI();if(++tk%3===0)savePos();}},1000);
