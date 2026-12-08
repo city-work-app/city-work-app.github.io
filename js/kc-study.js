@@ -479,16 +479,16 @@ function segById(id){return ST.rec&&ST.rec.segs?ST.rec.segs.find(s=>s.id===id):n
 function drawOverlay(el){
   if(!ST.rec||!ST.rec.segs)return;
   const n=+el.dataset.p,ov=el.querySelector('.kst-ov');if(!ov)return;
-  const hit=ST.hits[ST.hi],on=new Set(ST.hits.flatMap(h=>h.ids));
+  const hit=ST.hits[ST.hi],on=new Set(ST.hits.flatMap(h=>h.ids)),wk=new Set(ST.hits.filter(h=>h.weak||ST.weak&&!h.manual).flatMap(h=>h.ids));   /* v117 : passage peu sûr = surlignage en pointillés */
   const cur=new Set(hit?hit.ids:[]);
   const srch=new Set((ST.srch||[]).map(s=>s.id));
   let h='';
   const segs=ST.rec.segs.filter(s=>s.p===n);
   segs.forEach(s=>{
     const show=hlOn()||ST.reveal;
-    const cls=show&&cur.has(s.id)?'kst-hl cur':show&&on.has(s.id)?'kst-hl':srch.has(s.id)?'kst-hl srch':'';
+    const cls=(show&&cur.has(s.id)?'kst-hl cur':show&&on.has(s.id)?'kst-hl':srch.has(s.id)?'kst-hl srch':'')+(show&&on.has(s.id)&&wk.has(s.id)?' weak':'');
     if(!cls&&!ST.pick)return;
-    s.r.forEach(r=>{h+=`<i class="kst-seg ${cls}" data-id="${s.id}" style="left:${(r[0]*100).toFixed(2)}%;top:${(r[1]*100).toFixed(2)}%;width:${((r[2]-r[0])*100).toFixed(2)}%;height:${((r[3]-r[1])*100).toFixed(2)}%"></i>`;});
+    (cls&&ST.cut&&ST.cut[s.id]&&!srch.has(s.id)?ST.cut[s.id].map(i=>s.r[i]).filter(Boolean):s.r).forEach(r=>{h+=`<i class="kst-seg ${cls}" data-id="${s.id}" style="left:${(r[0]*100).toFixed(2)}%;top:${(r[1]*100).toFixed(2)}%;width:${((r[2]-r[0])*100).toFixed(2)}%;height:${((r[3]-r[1])*100).toFixed(2)}%"></i>`;});
   });
   ov.innerHTML=h;
 }
@@ -526,22 +526,42 @@ function refPages(q){
   if(!m)return [];const F=ST.rec.from,n=(ST.rec.pages||[]).length||1e4,out=[];
   (m[1].match(/\d+/g)||[]).forEach(x=>{let p=+x;if(F&&p>=F.a&&p<=F.b)p=p-F.a+1;else if(F&&p>n)return;if(p>=1&&p<=n&&!out.includes(p))out.push(p);});return out;
 }
+/* v117 : poids des mots (moteur de Cours ↔ Annales), calculés une fois par PDF */
+function pIdf(){const r=ST.rec;if(!r||!E()||!E().pinIndex)return null;if(ST.pidfRec!==r){ST.pidf=E().pinIndex({pages:r.pages||[],segs:r.segs||[]});ST.pidfRec=r;}return ST.pidf;}
+const explOf=q=>cleanExpl(q.expl).replace(/(?:cours|curso|apuntes|diapos?|course)\s*[:(,–—-]?\s*(?:tema\s*\d+\s*,?\s*)?p(?:ages?|[aá]g(?:ina)?s?)?\.?\s*[\d\s,+\/y&et.-]*/gi,' ');
+/* v117 : dans un passage de plusieurs lignes, seulement les lignes qui reprennent les mots de la question */
+function cutHits(q){
+  ST.cut={};const idf=pIdf();if(!idf||!E().lineCut)return;const eq=toEng(q),ex=explOf(q);
+  ST.hits.forEach(h=>{if(h.manual)return;h.ids.forEach(id=>{const k=E().lineCut(eq,segById(id),idf,ex);if(k)ST.cut[id]=k;});});
+}
+function hitRects(h){return h.ids.map(segById).filter(s=>s&&s.p===h.p).flatMap(s=>ST.cut&&ST.cut[s.id]?ST.cut[s.id].map(i=>s.r[i]).filter(Boolean):s.r);}
 function computeHits(q){
-  ST.hits=[];ST.hi=0;ST.weak=false;
+  ST.hits=[];ST.hi=0;ST.weak=false;ST.cut={};
   if(!ST.rec||!ST.rec.segs)return;
   const segs=ST.rec.segs,links=(ST.rec.links||{})[q.id];
   if(links&&links.length){const ids=links.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map(id=>({i:segs.findIndex(s=>s.id===id),sc:99})),true);return;}}
-  /* v96 : la question dit la page du cours (« Cours : p. 604 ») → on la suit, sans chercher ailleurs */
+  /* v96 : la question dit la page du cours (« Cours : p. 604 ») → on la suit, sans chercher ailleurs
+     v117 : dans cette page, les phrases choisies comme dans Cours ↔ Annales (bonne réponse ×2, mots rares, titres écartés),
+     puis seulement leurs lignes utiles. Mesuré sur PPG II : bonne ligne 39 % → 60 %, « que des lignes fausses » 60 % → 37 %. */
   const cp=refPages(q);
-  if(cp.length){const hs=[];cp.forEach(p=>{const on=segs.map((s,i)=>i).filter(i=>segs[i].p===p);if(!on.length)return;const L0=ST.ix&&E()?lexRank(q).find(x=>segs[x.i].p===p):null;hs.push({i:L0?L0.i:on[0],sc:90-hs.length});});if(hs.length){ST.hits=groupHits(hs,true);return;}}
+  if(cp.length){
+    const idf=pIdf(),eq=toEng(q),ex=explOf(q),hs=[];let weak=false;
+    cp.forEach((p,k)=>{
+      const pool=segs.filter(s=>s.p===p&&!s.user&&!s.hl&&s.t),pin=idf&&pool.length?E().pinIn(eq,pool,idf,ex):null;
+      if(pin&&pin.ids.length){if(!pin.sure)weak=true;const g=groupHits(pin.ids.map((id,j)=>({i:segs.findIndex(s=>s.id===id),sc:90-k-j*.1})),false);g.forEach(h=>{h.pg=true;if(!pin.sure)h.weak=true;hs.push(h);});Object.assign(ST.cut,pin.cut||{});}
+      else{weak=true;hs.push({p,y:0,ids:[],sc:90-k,pg:true,none:true});}   /* rien de sûr sur cette page : on l'ouvre, sans surligner une ligne au hasard */
+    });
+    if(hs.length){ST.hits=hs.slice(0,4);ST.weak=weak;return;}
+  }
   const ai=(ST.rec.ai||{})[q.id];
-  if(ai&&ai.length){const ids=ai.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map((id,k)=>({i:segs.findIndex(s=>s.id===id),sc:50-k})),false);ST.hits.forEach(h=>h.ai=true);return;}}
+  if(ai&&ai.length){const ids=ai.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map((id,k)=>({i:segs.findIndex(s=>s.id===id),sc:50-k})),false);ST.hits.forEach(h=>h.ai=true);cutHits(q);return;}}
   if(!ST.ix||!E())return;
   const L=lexRank(q);
   if(!L.length)return;
   const best=L[0].sc;
   ST.hits=groupHits(L.filter(x=>x.sc>=best*.62).slice(0,5),false);
   ST.weak=best<.5||(L[1]&&L[1].sc>best*.93&&segs[L[1].i].p!==segs[L[0].i].p);
+  cutHits(q);
   aiRefine(q,L);
 }
 /* ── IA du navigateur ── */
@@ -632,7 +652,7 @@ function renderHits(){
   const s=sess(),answered=!!(s&&s.answers&&s.answers[s.cur]);
   if(!hlOn()&&!ST.reveal){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">visibility_off</span><span>Surlignages cachés</span><button type="button" data-st="reveal">Montrer pour cette question</button></div>`;return;}
   if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button></div>`;return;}
-  el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].ai?'Passage vérifié par l’IA':'Passage trouvé par les mots'}">${ST.hits[0].manual?'push_pin':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}">p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button></div>`;
+  el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].pg?'Page indiquée par l’annale, lignes trouvées par les mots':ST.hits[0].ai?'Passage vérifié par l’IA':'Passage trouvé par les mots'}">${ST.hits[0].manual?'push_pin':ST.hits[0].pg?'menu_book':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}"${h.none?' title="Page indiquée par l’annale : aucune phrase n’y reprend assez les mots de la question"':''}>p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button></div>`;
 }
 /* v98 : amener un endroit de la page au tiers de l'écran. Avant, on utilisait offsetTop, qui se compte depuis le haut du PANNEAU :
    la hauteur des barres (« Retrouver la question », « Dans le cours : p. 2 »…) était comptée en trop → le passage finissait caché au-dessus. */
@@ -650,7 +670,7 @@ function showHit(scroll){
   if(!h||!scroll)return;
   const pg=ST.pages[h.p-1];if(!pg)return;
   renderPage(pg);
-  const rs=h.ids.map(segById).filter(s=>s&&s.p===h.p).flatMap(s=>s.r);
+  const rs=hitRects(h);
   spotGo(pg,rs.length?Math.min(...rs.map(r=>r[1])):h.y,rs.length?Math.max(...rs.map(r=>r[3])):h.y+.03);
   setTimeout(()=>{pg.querySelectorAll('.kst-hl.cur').forEach(x=>{x.classList.remove('pulse');void x.offsetWidth;x.classList.add('pulse');});},450);
 }
@@ -669,7 +689,7 @@ function setPick(v){
 }
 async function pickSeg(id){
   const q=curQ();if(!q||!ST.rec)return;
-  const L=ST.rec.links||(ST.rec.links={});const cur=new Set(L[q.id]&&L[q.id].length?L[q.id]:ST.hits.filter(h=>h.manual).flatMap(h=>h.ids));
+  const L=ST.rec.links||(ST.rec.links={});const cur=new Set(L[q.id]&&L[q.id].length?L[q.id]:ST.hits.filter(h=>h.manual||h.pg).flatMap(h=>h.ids));
   if(cur.has(id))cur.delete(id);else cur.add(id);
   if(cur.size)L[q.id]=[...cur];else delete L[q.id];
   recPut(ST.rec).catch(()=>{});

@@ -79,6 +79,9 @@ body.kst-rzing,body.kst-rzing *{cursor:col-resize!important;user-select:none!imp
 .kst-hl{background:#fde68a}
 .kst-hl.cur{background:#facc15;box-shadow:0 0 0 2px #facc1588}
 .kst-hl.srch{background:#bfdbfe}
+/* v117 : passage peu sûr (peu de mots en commun) = en pointillés, à vérifier */
+.kst-hl.weak{background:#fde68a99;outline:1.5px dashed #d97706;outline-offset:-1px}
+.kst-hl.cur.weak{background:#facc15a6;box-shadow:none}
 .kst-hl.cur.pulse{animation:kstPulse 1.2s ease 2}
 @keyframes kstPulse{50%{background:#fb923c;box-shadow:0 0 0 6px #fb923c55}}
 .kst.picking .kst-seg{cursor:pointer}

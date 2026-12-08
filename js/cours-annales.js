@@ -646,6 +646,16 @@ function isUnsure(l){if(l&&l.offTema&&!l.ok)return true;return !!l&&!l.ok&&l.src
 function counts(P){const m=new Map();P.qs.forEach(q=>{const l=linkOf(P,q.id);if(l)l.segs.forEach(s=>{const o=m.get(s)||{n:0,sure:0,g:new Set()};const g=q.dup||q.id;if(!o.g.has(g)){o.g.add(g);o.n++;}if(!isUnsure(l)&&!l.weak)o.sure++;m.set(s,o);});});return m;}   // une question recopiée en double dans le recueil compte 1 fois (19 nov. 2026)
 const nDistinct=qs=>new Set(qs.map(q=>q.dup||q.id)).size;
 function qsOfSeg(P,sid){return P.qs.filter(q=>{const l=linkOf(P,q.id);return l&&l.segs.includes(sid);});}
+/* v117 : seulement les lignes du passage qui répondent (lineCut) ; passage choisi ou validé à la main = en entier */
+function segShown(P,s){
+  if(!V||!s.r||s.r.length<2||s.hl||s.user)return s.r;
+  const qs=qsOfSeg(P,s.id);if(!qs.length)return s.r;
+  const key=s.id+'|'+qs.map(q=>{const l=linkOf(P,q.id);return q.id+(l.src==='main'||l.ok?'!':'');}).join(',');V.cutC=V.cutC||new Map();if(V.cutC.has(key))return V.cutC.get(key);
+  if(!V.pidf)V.pidf=pinIndex(P);
+  const keep=new Set();let all=false;
+  for(const q of qs){const l=linkOf(P,q.id);if(l.src==='main'||l.ok){all=true;break;}const k=lineCut(q,s,V.pidf);if(!k){all=true;break;}k.forEach(i=>keep.add(i));}
+  const out=all?s.r:s.r.filter((r,i)=>keep.has(i));V.cutC.set(key,out);return out;
+}
 function stats(P){const pend=new Set(P.pending||[]);let inC=0,uns=0,none=0;P.qs.forEach(q=>{const l=linkOf(P,q.id);if(!l){if(!pend.has(q.id))none++;}else{inC++;if(isUnsure(l))uns++;}});return{inC,uns,none,pend:pend.size};}
 const lvl=n=>n>=3?3:n;
 
@@ -1271,7 +1281,7 @@ function drawOverlays(){
         if(!c&&!V.placing)continue;
         const cls=(c?`ca-mk ca-c${lvl(c.n)}${c.sure?'':' unsure'}`:'ca-mk ca-hit')+(s.user?' user':'');
         const isSel=selSegs.includes(s.id)||selQSegs.includes(s.id),on=isSel?' sel':'';
-        h+=s.r.map(R=>`<div class="${cls}${on}" data-s="${s.id}" style="left:${(R[0]*100).toFixed(2)}%;top:${(R[1]*100).toFixed(2)}%;width:${((R[2]-R[0])*100).toFixed(2)}%;height:${((R[3]-R[1])*100).toFixed(2)}%"></div>`).join('');
+        h+=(c&&!V.placing?segShown(P,s):s.r).map(R=>`<div class="${cls}${on}" data-s="${s.id}" style="left:${(R[0]*100).toFixed(2)}%;top:${(R[1]*100).toFixed(2)}%;width:${((R[2]-R[0])*100).toFixed(2)}%;height:${((R[3]-R[1])*100).toFixed(2)}%"></div>`).join('');
         /* petite croix pour retirer le surlignage sélectionné (16 nov. 2026) */
         if(isSel&&c&&!V.placing){
           const R=s.r.reduce((m,r)=>r[1]<m[1]||(r[1]===m[1]&&r[2]>m[2])?r:m,s.r[0]);
@@ -1724,14 +1734,48 @@ function exactCheck(P){
 const PMETA=/^(todas|ninguna|ambas|las dos|toutes|aucune)|todas (las|son)|ninguna|anteriores|son correctas|\b[a-d] [yet]{1,2} [a-d]\b/i,PSTOP=new Set('siguientes siguiente afirmacion correcta correcto incorrecta incorrecto falsa falso verdadera cierta respuesta respuestas respecto señala indica cierto tambien tanto todo todas ninguna anteriores'.split(' ').map(w=>w.slice(0,5)));
 const ptk=t=>[...new Set((toks(t).map(w=>w.slice(0,5)).concat(String(t||'').match(/\b\d+(?:[.,]\d+)?\b/g)||[])).filter(w=>!PSTOP.has(w)))];
 function pinIndex(P){const n=P.pages.length,B={},df=new Map();P.segs.forEach(s=>{if(s.user||s.hl)return;const b=B[s.p]=B[s.p]||new Set();ptk(s.t).forEach(w=>b.add(w));});Object.values(B).forEach(b=>b.forEach(w=>df.set(w,(df.get(w)||0)+1)));return w=>Math.log(1+n/(1+(df.get(w)||0)));}
-function pinIn(q,pool,idf){
-  const ca=q.correct>=0&&q.answers[q.correct]||q.free&&q.answers[0]||'',meta=!ca||PMETA.test(ca),A=new Set(ptk(meta?q.answers.filter(a=>!PMETA.test(a)).join(' '):ca)),Q=new Set(ptk(q.text)),O=new Set(ptk(q.answers.join(' '))),U=new Set([...A,...Q,...O]);
+/* v117 : les mots de la question → poids (bonne réponse ×2, question ×1, explication ×1, autres réponses ×0,4) */
+function pinQ(q,expl){
+  const ca=q.correct>=0&&q.answers[q.correct]||q.free&&q.answers[0]||'',meta=!ca||PMETA.test(ca),A=new Set(ptk(meta?q.answers.filter(a=>!PMETA.test(a)).join(' '):ca)),Q=new Set(ptk(q.text+' '+(expl||''))),O=new Set(ptk(q.answers.join(' ')));
+  return {meta,A,Q,O,U:new Set([...A,...Q,...O]),g:w=>Math.max(A.has(w)?(meta?1:2):0,Q.has(w)?1:0,O.has(w)?.4:0)};
+}
+function pinIn(q,pool,idf,expl){
+  const K=pinQ(q,expl),{A,Q,U}=K;
   let tot=0;U.forEach(w=>{if(A.has(w)||Q.has(w))tot+=idf(w);});
   const sc=pool.map(s=>{const W=new Set(ptk(s.t)),C=new Set(ptk((s.sec||'')+' '+(s.ctx||'')));let v=0,c=0;
-    U.forEach(w=>{const g=Math.max(A.has(w)?(meta?1:2):0,Q.has(w)?1:0,O.has(w)?.4:0);if(W.has(w)){v+=idf(w)*g;if(g>=1)c+=idf(w);}else if(C.has(w))v+=idf(w)*g*.15;});
+    U.forEach(w=>{const g=K.g(w);if(W.has(w)){v+=idf(w)*g;if(g>=1)c+=idf(w);}else if(C.has(w))v+=idf(w)*g*.15;});
     if(s.hd||s.title)v*=.3;if(/et al|\b(19|20)\d\d\s?[;:]|\bcap\. ?\d/.test(s.t))v*=.3;return {v,c,s};}).sort((a,b)=>b.v-a.v);
   const b=sc[0];if(!b||b.v<=0||!b.c)return null;
-  return {ids:sc.filter(x=>x.c&&x.v>=b.v*.72).slice(0,2).map(x=>x.s.id),sure:b.c/Math.max(1,tot)>=.12};
+  const ids=sc.filter(x=>x.c&&x.v>=b.v*.72).slice(0,2).map(x=>x.s.id),cut={};
+  ids.forEach(id=>{const s=pool.find(x=>x.id===id),k=s&&lineCut(q,s,idf,expl,K);if(k)cut[id]=k;});
+  return {ids,cut,sure:b.c/Math.max(1,tot)>=.12};
+}
+/* v117 : un passage du PDF peut faire plusieurs lignes (une liste sans point = un seul bloc).
+   On ne garde que la ou les lignes qui reprennent vraiment les mots de la question (les autres ne sont plus surlignées).
+   Le texte de chaque ligne est retrouvé d'après la largeur des rectangles (mesuré : aussi juste qu'en relisant le PDF). */
+function rectTexts(s){
+  const R=s.r,ws=String(s.t||'').split(/\s+/).filter(Boolean);if(R.length<2)return [ws.join(' ')];
+  const tot=ws.reduce((a,w)=>a+w.length+1,0),W=R.map(r=>Math.max(.001,r[2]-r[0])),SW=W.reduce((a,b)=>a+b,0),bd=[];let acc=0;W.forEach(w=>{acc+=w/SW*tot;bd.push(acc);});
+  const out=R.map(()=>[]);let pos=0;ws.forEach(w=>{const mid=pos+w.length/2;let i=bd.findIndex(b=>mid<=b);if(i<0)i=R.length-1;out[i].push(w);pos+=w.length+1;});
+  return out.map(a=>a.join(' '));
+}
+/* lignes → phrases / points de liste : une ligne qui commence par une puce, ou par une majuscule après une ligne finie
+   (point, deux-points, ou sans mot de liaison à la fin), commence une nouvelle phrase */
+const CONT=/(?:→|->|[-–,\/(+=]|\b(?:y|e|o|u|de|del|la|el|los|las|en|con|por|para|que|a|al|sin|su|sus|un|una|et|ou|du|des|le|les|au|aux|un|une|and|or|of|the|to|with))$/i;
+const CAPS=t=>{const L=String(t||'').replace(/[^A-Za-zÀ-ÿ]/g,'');return L.length>=3&&L.replace(/[^A-ZÀ-Þ]/g,'').length/L.length>.8;};
+function lineUnits(T){
+  const u=[];T.forEach((t,i)=>{const p=T[i-1];
+    let nw=!i||RX_BULLET.test(t)||/[.!?:;]$/.test(p||'')&&/^[¿¡A-ZÁÉÍÓÚÑÀÈÊÇ0-9]/.test(t)||/^[¿¡A-ZÁÉÍÓÚÑÀÈÊÇ]/.test(t)&&!CONT.test(p||'');
+    if(nw&&i&&CAPS(p)&&CAPS(t)&&!/[.!?:;]$/.test(p))nw=false;   /* titre en majuscules sur 2 lignes */
+    if(nw)u.push([i]);else u[u.length-1].push(i);});
+  return u;
+}
+function lineCut(q,s,idf,expl,K){
+  if(!s||!s.r||s.r.length<2||!s.t||s.hl||s.user)return null;K=K||pinQ(q,expl);
+  const T=rectTexts(s),U=lineUnits(T);if(U.length<2)return null;
+  const v=U.map(us=>{let x=0;new Set(ptk(us.map(i=>T[i]).join(' '))).forEach(w=>{x+=idf(w)*K.g(w);});return x;}),mx=Math.max(...v);if(!(mx>0))return null;
+  const bi=v.indexOf(mx);let a=bi,b=bi;while(a>0&&v[a-1]>=mx*.5)a--;while(b<v.length-1&&v[b+1]>=mx*.5)b++;
+  if(a===0&&b===v.length-1)return null;const k=[];for(let i=a;i<=b;i++)k.push(...U[i]);return k;
 }
 /* rien à lire sur la page (schéma, photo) : une petite languette sur le bord, pas toute la page */
 const PTAB=[[0,.04,.012,.2]];
@@ -1859,5 +1903,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={dbGet,dbPut,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={dbGet,dbPut,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();
