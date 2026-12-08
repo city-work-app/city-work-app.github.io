@@ -1504,7 +1504,7 @@ async function onDown(e){
   const el=pageOf(e.target);if(!el)return;
   if(V.placing)return;   /* « Ajouter un passage » : c'est cours-annales.js qui trace */
   const seq=++DSEQ;
-  if(e.target.closest('.ca-mkx,#k91-selbar,#k93-obar,.k91-tx.editing,.k91-note.editing .k91-note-t'))return;
+  if(e.target.closest('.ca-mkx,#k91-selbar,#k93-obar,.k91-tx.editing,.k91-note.editing .k91-note-t')&&!e.target.closest('.k91-tx.editing .k91-h'))return;
   const doc=el.dataset.doc,pt=pagePt(el,e);
   /* gomme : un clic ou un glissé sur une modification la supprime */
   if(ED.on&&ED.tool==='er'){e.preventDefault();eraseAt(el,e);PD={k:'er',el,doc,id:e.pointerId,moved:false,x0:pt.x,y0:pt.y};return;}
@@ -1582,7 +1582,7 @@ function onUp(e){
     d.el.querySelectorAll('.k101-gh').forEach(x=>x.remove());
     if(d.fr){const mv=[d.x1-d.x0,d.y1-d.y0];if(d.fr.t==='tx')ctText(d.el,d.x0,d.y0,mv);else ctLift(d.el,d.fr.r,mv);return;}
     ctImgAt(d.el,d.x0,d.y0).then(im=>{if(im)ctLift(d.el,im,[x1-d.x0,y1-d.y0]);else if(r&&r[2]-r[0]>.02&&r[3]-r[1]>.012)ctLift(d.el,r);});return;}
-  if(d.k==='obj'){edSave();edDraw(d.el);obarShow();return;}
+  if(d.k==='obj'){if(ED.editId===d.o.id){edSave();const x=d.el.querySelector(`.k91-tx[data-id="${d.o.id}"]`);if(x)x.focus({preventScroll:true});return;}edSave();edDraw(d.el);obarShow();return;}
   if(d.k==='pen'){const s=d.el.querySelector('.k91-penlive');if(s)s.remove();if(d.pts.length>1)edAdd(d.doc,{t:'pen',p:+d.el.dataset.p,pts:d.pts.filter((q,i)=>i%2===0||i===d.pts.length-1),c:ED.cl,w:ED.w});return;}
   if(!SEL.words.length&&!SEL.rect){selClear();return;}
   if(SEL.rect&&((SEL.rect[2]-SEL.rect[0])<.01||(SEL.rect[3]-SEL.rect[1])<.006)){selClear();return;}
@@ -1645,7 +1645,12 @@ function txEdit(el,o){
   const d=el.querySelector(`.k91-tx[data-id="${o.id}"]`);if(!d){ED.editId=null;return;}
   d.querySelectorAll('.k91-h,.k93-ph').forEach(x=>x.remove());
   d.contentEditable='true';d.spellcheck=false;d.focus({preventScroll:true});caretEnd(d);
-  const done=()=>{if(ED.editId!==o.id)return;ED.editId=null;
+  /* v114 : poignées de largeur aussi pendant qu'on écrit, et la case s'élargit toute seule tant que le texte tenait sur ses lignes */
+  d.insertAdjacentHTML('beforeend',hand('tx').replace(/<b /g,'<b contenteditable="false" '));
+  const fitW=()=>{const pw=el.clientWidth;if(!pw)return 0;const st=d.style,w0=st.width,ws=st.whiteSpace;st.width='max-content';st.whiteSpace='pre';const w=d.getBoundingClientRect().width;st.width=w0;st.whiteSpace=ws;return w/el.getBoundingClientRect().width;};
+  const grow=fitW()<=o.w+.004;
+  d.addEventListener('input',()=>{if(!grow)return;const need=fitW()+.004,mx=1-o.x-.004;if(need>o.w+.0005&&o.w<mx){o.w=Math.min(need,mx);d.style.width=o.w*100+'%';obarPlace();}});
+  const done=()=>{if(ED.editId!==o.id)return;ED.editId=null;d.querySelectorAll('.k91-h').forEach(x=>x.remove());
     const t=d.innerText.replace(/ /g,' ').replace(/\n$/,'');d.contentEditable='false';
     if(t!==o.text){if(ED.obPush!==o.id){edPush(el.dataset.doc);ED.obPush=o.id;}o.text=t;if(o.rich)o.rich=richRead(d);}
     if(o.g&&o._t0!=null&&t===o._t0){   /* rien changé : on remet le texte d'origine du PDF */

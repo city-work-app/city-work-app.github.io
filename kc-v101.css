@@ -393,3 +393,8 @@ body.cobalt .fia-go{margin-top:10px;height:42px;padding:0 16px;border-radius:11p
   .fia-prev{grid-template-columns:1fr}.fia-step{gap:9px}.fia-alt{margin-left:0}
   #screen-all-flashcards .fcx-imp{order:9;flex:1 1 100%;justify-content:center}
 }
+/* v114 : poignées de largeur des textes modifiés, visibles aussi pendant qu'on écrit */
+.k91-tx .k93-hw{width:10px!important;height:26px!important;margin-top:-13px;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:2}
+.k91-tx .k93-hw[data-h="e"]{right:-9px}.k91-tx .k93-hw[data-h="w"]{left:-9px}
+.k91-tx.editing .k93-hw{pointer-events:auto;user-select:none;-webkit-user-select:none}
+.k91-tx .k93-hw:hover{background:#2f7bff}
