@@ -281,6 +281,8 @@ function onPanelClick(e){
   else if(a==='menu')menu(b);
   else if(a==='hit'){ST.hi=+b.dataset.i;showHit(true);}
   else if(a==='pick')setPick(!ST.pick);
+  else if(a==='unpick')clearPick();
+  else if(a==='undopick')undoPick();
   else if(a==='addpdf')choosePdf(ST.cid);
   else if(a==='ca')useCA(+b.dataset.i);
   else if(a==='fiche')openFiche();
@@ -648,11 +650,11 @@ function groupHits(list,manual){
 function renderHits(){
   const el=$('kst-hits');if(!el)return;
   if(ST.mode!=='pdf'||!ST.rec){el.innerHTML='';return;}
-  if(ST.pick){el.innerHTML=`<div class="kst-pickbar"><span class="ms">ads_click</span><span>Glisse la souris sur les mots pour surligner exactement la phrase, ou clique sur un passage pour le prendre en entier. Re-clique dessus pour l’enlever.</span><button type="button" class="btn btn-p btn-sm" data-st="pick">Terminé</button></div>`;return;}
+  if(ST.pick){el.innerHTML=`<div class="kst-pickbar"><span class="ms">ads_click</span><span>Glisse la souris sur les mots pour surligner exactement la phrase, ou clique sur un passage pour le prendre en entier. Re-clique dessus pour l’enlever.</span>${(()=>{const q=curQ();return q&&ST.rec&&((ST.rec.links||{})[q.id]||[]).length?'<button type="button" class="btn btn-g btn-sm" data-st="unpick" title="Effacer tout ce que tu as surligné pour cette question"><span class="ms">delete</span>Tout effacer</button>':'';})()}<button type="button" class="btn btn-p btn-sm" data-st="pick">Terminé</button></div>`;return;}
   const s=sess(),answered=!!(s&&s.answers&&s.answers[s.cur]);
   if(!hlOn()&&!ST.reveal){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">visibility_off</span><span>Surlignages cachés</span><button type="button" data-st="reveal">Montrer pour cette question</button></div>`;return;}
-  if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button></div>`;return;}
-  el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].pg?'Page indiquée par l’annale, lignes trouvées par les mots':ST.hits[0].ai?'Passage vérifié par l’IA':'Passage trouvé par les mots'}">${ST.hits[0].manual?'push_pin':ST.hits[0].pg?'menu_book':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}"${h.none?' title="Page indiquée par l’annale : aucune phrase n’y reprend assez les mots de la question"':''}>p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button></div>`;
+  if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button>${undoBtn()}</div>`;return;}
+  el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].pg?'Page indiquée par l’annale, lignes trouvées par les mots':ST.hits[0].ai?'Passage vérifié par l’IA':'Passage trouvé par les mots'}">${ST.hits[0].manual?'push_pin':ST.hits[0].pg?'menu_book':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}"${h.none?' title="Page indiquée par l’annale : aucune phrase n’y reprend assez les mots de la question"':''}>p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button>${ST.hits[0].manual?'<button type="button" class="kst-lnk kst-unpick" data-st="unpick" title="Effacer ma correction (le passage trouvé automatiquement revient)"><span class="ms">delete</span>Effacer</button>':''}${undoBtn()}</div>`;
 }
 /* v98 : amener un endroit de la page au tiers de l'écran. Avant, on utilisait offsetTop, qui se compte depuis le haut du PANNEAU :
    la hauteur des barres (« Retrouver la question », « Dans le cours : p. 2 »…) était comptée en trop → le passage finissait caché au-dessus. */
@@ -707,6 +709,21 @@ window._kstPickWords=function(el,rects,text){
   recPut(ST.rec).catch(()=>{});
   computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();return true;
 };
+/* v119 : effacer ma correction (passages choisis à la main pour cette question) ; « Annuler » la remet */
+function clearPick(){
+  const q=curQ();if(!q||!ST.rec)return;const L=ST.rec.links||(ST.rec.links={}),ids=(L[q.id]||[]).slice();if(!ids.length)return;
+  delete L[q.id];const used=new Set(Object.values(L).flat());
+  const gone=ST.rec.segs.filter(s=>s.mine&&ids.includes(s.id)&&!used.has(s.id));ST.rec.segs=ST.rec.segs.filter(s=>!gone.includes(s));
+  ST.undo={qid:q.id,ids,segs:gone,cid:ST.cid};
+  recPut(ST.rec).catch(()=>{});computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();
+  notify('Correction effacée','ok');
+}
+function undoPick(){
+  const u=ST.undo,q=curQ();if(!u||!q||u.qid!==q.id||u.cid!==ST.cid||!ST.rec)return;ST.undo=null;
+  u.segs.forEach(s=>{if(!segById(s.id))ST.rec.segs.push(s);});(ST.rec.links||(ST.rec.links={}))[q.id]=u.ids;
+  recPut(ST.rec).catch(()=>{});computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();
+}
+function undoBtn(){const u=ST.undo,q=curQ();return u&&q&&u.qid===q.id&&u.cid===ST.cid?'<button type="button" class="kst-lnk" data-st="undopick" title="Remettre ma correction"><span class="ms">undo</span>Annuler</button>':'';}
 /* ── recherche ── */
 const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 function doSearch(txt,dir){

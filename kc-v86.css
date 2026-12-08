@@ -476,3 +476,8 @@ body.cobalt .topbar .logo::before{box-shadow:inset 0 0 0 1px rgba(255,255,255,.1
 .kmu-vr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:#fff;border:2px solid var(--kc-primary);box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .kmu-vr::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--kc-primary)}
 .kmu-vp{flex:none;min-width:40px;text-align:right;font:500 11px var(--kc-mono);color:var(--kc-ink-2)}
+/* v119 : « Effacer » ma correction + « Annuler » à côté de « Corriger » */
+.kst-hitrow .kst-lnk+.kst-lnk,.kst-hitrow.none button+button{margin-left:0}
+.kst-hitrow .kst-lnk .ms,.kst-hitrow.none button .ms{font-size:16px;vertical-align:-3px;margin-right:2px}
+.kst-hitrow .kst-unpick{color:var(--kc-danger,#e11d48)}
+.kst-pickbar .btn .ms{font-size:16px}
