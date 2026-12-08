@@ -270,7 +270,7 @@ function panel(){
 }
 function onPanelClick(e){
   const b=e.target.closest('[data-st]');
-  if(!b){const seg=e.target.closest('.kst-seg');if(seg&&ST.pick)pickSeg(seg.dataset.id);return;}
+  if(!b){const seg=e.target.closest('.kst-seg');if(seg&&ST.pick&&Date.now()-(ST.dragT||0)>500)pickSeg(seg.dataset.id);return;}
   const a=b.dataset.st;
   if(a==='close')studyClose(true);
   else if(a==='zoomin'){ST.zoom=Math.min(2.6,+(ST.zoom+.2).toFixed(2));relayout();}
@@ -648,7 +648,7 @@ function groupHits(list,manual){
 function renderHits(){
   const el=$('kst-hits');if(!el)return;
   if(ST.mode!=='pdf'||!ST.rec){el.innerHTML='';return;}
-  if(ST.pick){el.innerHTML=`<div class="kst-pickbar"><span class="ms">ads_click</span><span>Clique sur le ou les passages qui répondent à la question.</span><button type="button" class="btn btn-p btn-sm" data-st="pick">Terminé</button></div>`;return;}
+  if(ST.pick){el.innerHTML=`<div class="kst-pickbar"><span class="ms">ads_click</span><span>Glisse la souris sur les mots pour surligner exactement la phrase, ou clique sur un passage pour le prendre en entier. Re-clique dessus pour l’enlever.</span><button type="button" class="btn btn-p btn-sm" data-st="pick">Terminé</button></div>`;return;}
   const s=sess(),answered=!!(s&&s.answers&&s.answers[s.cur]);
   if(!hlOn()&&!ST.reveal){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">visibility_off</span><span>Surlignages cachés</span><button type="button" data-st="reveal">Montrer pour cette question</button></div>`;return;}
   if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button></div>`;return;}
@@ -690,11 +690,23 @@ function setPick(v){
 async function pickSeg(id){
   const q=curQ();if(!q||!ST.rec)return;
   const L=ST.rec.links||(ST.rec.links={});const cur=new Set(L[q.id]&&L[q.id].length?L[q.id]:ST.hits.filter(h=>h.manual||h.pg).flatMap(h=>h.ids));
-  if(cur.has(id))cur.delete(id);else cur.add(id);
+  if(cur.has(id)){cur.delete(id);const sg=segById(id);if(sg&&sg.mine&&!Object.keys(L).some(k=>k!==q.id&&(L[k]||[]).includes(id)))ST.rec.segs=ST.rec.segs.filter(x=>x!==sg);}   /* v118 : phrase surlignée à la main puis enlevée = oubliée */
+  else cur.add(id);
   if(cur.size)L[q.id]=[...cur];else delete L[q.id];
   recPut(ST.rec).catch(()=>{});
   computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();
 }
+/* v118 : en mode « Corriger », glisser la souris sur les mots (sélection de kc-v91.js) = surligner exactement cette phrase.
+   Elle remplace les passages trouvés automatiquement ; les passages déjà choisis à la main restent. */
+window._kstPickWords=function(el,rects,text){
+  if(!ST.pick||!ST.rec||!rects||!rects.length)return false;const q=curQ();if(!q)return false;
+  ST.dragT=Date.now();
+  const s={id:'M'+Date.now().toString(36),p:+el.dataset.p,t:String(text||'').slice(0,600),r:rects.map(r=>r.map(v=>+(+v).toFixed(4))),user:true,mine:true};
+  ST.rec.segs.push(s);
+  const L=ST.rec.links||(ST.rec.links={}),cur=(L[q.id]||[]).filter(id=>segById(id));cur.push(s.id);L[q.id]=cur;
+  recPut(ST.rec).catch(()=>{});
+  computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();return true;
+};
 /* ── recherche ── */
 const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 function doSearch(txt,dir){

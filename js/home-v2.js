@@ -45,7 +45,7 @@ function update(){
   let m=0;
   try{
     const all=questions.filter(q=>!isBoycotted(q.id));
-    if(all.length)m=Math.round(all.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired';}).length/all.length*100);
+    if(all.length)m=Math.round(all.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired'||d==='medium';}).length/all.length*100);
   }catch(e){}
   const eva=$('kd-eva');if(eva)requestAnimationFrame(()=>eva.style.setProperty('--kd-m',m+'%'));
 

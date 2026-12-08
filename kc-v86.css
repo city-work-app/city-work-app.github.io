@@ -79,14 +79,14 @@ body.kst-rzing,body.kst-rzing *{cursor:col-resize!important;user-select:none!imp
 .kst-hl{background:#fde68a}
 .kst-hl.cur{background:#facc15;box-shadow:0 0 0 2px #facc1588}
 .kst-hl.srch{background:#bfdbfe}
-/* v117 : passage peu sûr (peu de mots en commun) = en pointillés, à vérifier */
-.kst-hl.weak{background:#fde68a99;outline:1.5px dashed #d97706;outline-offset:-1px}
+/* v117 : passage peu sûr (peu de mots en commun) = plus clair, « à vérifier » (v118 : sans pointillés)*/
+.kst-hl.weak{background:#fde68a99}
 .kst-hl.cur.weak{background:#facc15a6;box-shadow:none}
 .kst-hl.cur.pulse{animation:kstPulse 1.2s ease 2}
 @keyframes kstPulse{50%{background:#fb923c;box-shadow:0 0 0 6px #fb923c55}}
 .kst.picking .kst-seg{cursor:pointer}
-.kst.picking .kst-seg:not(.kst-hl){background:color-mix(in srgb,var(--kc-primary) 8%,transparent);outline:1px dashed color-mix(in srgb,var(--kc-primary) 40%,transparent)}
-.kst.picking .kst-seg:hover{background:#bbf7d0!important}
+/* v118 : plus de cadres en pointillés rouges en mode « Corriger » : seulement le survol */
+.kst.picking .kst-seg:hover{background:#bbf7d0a6!important}
 .kst-pn{position:absolute;right:6px;bottom:4px;font:600 10px var(--kc-mono);color:#64748b;background:#ffffffcc;padding:1px 5px;border-radius:5px}
 .kst-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;max-width:400px;margin:40px auto;padding:20px}
 .kst-empty b{font-size:16px}

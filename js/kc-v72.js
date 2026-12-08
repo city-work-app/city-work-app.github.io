@@ -54,7 +54,7 @@ function stat(list){
     const s=qst[q.id];if(s&&s.lastAskedAt&&s.lastAskedAt>last)last=s.lastAskedAt;
   });
   const n=list.length,seen=n-cnt.new;
-  return {n,cnt,seen,mast:n?Math.round((cnt.acquired+cnt.easy)/n*100):0,rate:at?Math.round((1-er/at)*100):null,last};
+  return {n,cnt,seen,mast:n?Math.round((cnt.acquired+cnt.easy+cnt.medium)/n*100):0,rate:at?Math.round((1-er/at)*100):null,last};
 }
 function subjects(){
   const qs=(G('questions',[])||[]).filter(q=>!boy(q.id)),cs=G('courses',[])||[],fs=(G('folders',[])||[]).filter(f=>f.type!=='annales');
@@ -112,7 +112,7 @@ function renderMastery(){
   const by={weak:(a,b)=>(a.seen?0:1)-(b.seen?0:1)||a.mast-b.mast,strong:(a,b)=>b.mast-a.mast,az:(a,b)=>a.f.name.localeCompare(b.f.name,'fr'),recent:(a,b)=>b.last-a.last};
   list.sort((a,b)=>(a.arch-b.arch)||by[sort](a,b));
   const act=all.filter(s=>!s.arch),T={n:0,m:0,at:0,ok:0,seen:0};
-  act.forEach(s=>{T.n+=s.n;T.m+=s.cnt.acquired+s.cnt.easy;T.seen+=s.seen;});
+  act.forEach(s=>{T.n+=s.n;T.m+=s.cnt.acquired+s.cnt.easy+s.cnt.medium;T.seen+=s.seen;});
   const gm=T.n?Math.round(T.m/T.n*100):0,col=mColor(gm,T.seen);
   const best=act.filter(s=>s.seen).sort((a,b)=>b.mast-a.mast)[0],weak=act.filter(s=>s.seen).sort((a,b)=>a.mast-b.mast)[0];
   el.innerHTML=`<div class="kmy">
@@ -130,7 +130,7 @@ function renderMastery(){
       ${done.length?`<button type="button" class="kmy-done-t${showDone?' on':''}" data-kmy="done"><span class="ms">${showDone?'visibility':'visibility_off'}</span>${showDone?'Cacher':'Voir'} les matières terminées (${done.length})</button>`:''}
     </div>
     ${list.length?`<div class="kmy-grid">${list.map(card).join('')}</div>`:`<div class="kmy-empty"><span class="ms">task_alt</span><b>Toutes tes matières sont terminées</b><small>Clique sur « Voir les matières terminées » pour les afficher.</small></div>`}
-    <p class="kmy-note"><span class="ms">info</span>Maîtrise = questions <b>acquises</b> ou <b>faciles</b> (réussies récemment). Les annales et les questions boycottées ne comptent pas.</p>
+    <p class="kmy-note"><span class="ms">info</span>Maîtrise = questions dont ta <b>dernière réponse est juste</b> (acquises, faciles, ou ratées avant puis réussies). Les annales et les questions boycottées ne comptent pas.</p>
   </div>`;
 }
 function launchFolder(fid){

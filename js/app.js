@@ -357,7 +357,7 @@ window.renderMatieresHub = function () {
     const a = byF[fid] || (byF[fid] = { n: 0, m: 0, h: 0 });
     a.n++;
     const d = typeof getDiff === 'function' ? getDiff(q.id) : 'new';
-    if (d === 'easy' || d === 'acquired') a.m++; else if (d === 'hard') a.h++;
+    if (d === 'easy' || d === 'acquired' || d === 'medium') a.m++; else if (d === 'hard') a.h++;
   });
   const nCourses = fid => Object.values(cById).filter(c => c.folderId === fid).length;
   const isDone = fid => typeof isFolderArchived === 'function' && isFolderArchived(fid);

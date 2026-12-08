@@ -195,7 +195,7 @@ function statOf(qs){
   });
   const n=qs.length,seen=Math.min(n,n-cnt.new+asked);
   const rate=at?Math.round((1-er/at)*100):qa?Math.round(qc/qa*100):null;
-  return {n,cnt,seen,mast:n?Math.round((cnt.acquired+cnt.easy)/n*100):0,rate,last,time,due};
+  return {n,cnt,seen,mast:n?Math.round((cnt.acquired+cnt.easy+cnt.medium)/n*100):0,rate,last,time,due};
 }
 function fmtTime(s){s=Math.round(s);if(s<60)return s?s+' s':'—';const m=Math.round(s/60);if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;return h+' h'+(r?' '+String(r).padStart(2,'0'):'');}
 function agoTxt(t){if(!t)return 'jamais';const d=Math.floor((Date.now()-t)/864e5);return d<=0?'aujourd’hui':d===1?'hier':d<30?'il y a '+d+' j':'il y a '+Math.floor(d/30)+' mois';}

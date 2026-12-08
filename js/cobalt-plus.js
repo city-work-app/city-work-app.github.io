@@ -52,7 +52,7 @@ const hit=n=>!Q||fold(n).includes(fold(Q));
 const pl=(n,w)=>n+' '+w+(n>1?'s':'');
 function qsOf(fid){const c=new Set((G('courses',[])||[]).filter(x=>x.folderId===fid).map(x=>x.id));return (G('questions',[])||[]).filter(q=>c.has(q.courseId));}
 function row(f){
-  const qs=qsOf(f.id),gd=typeof getDiff==='function'?getDiff:()=>'new';let seen=0,ok=0;qs.forEach(q=>{const d=gd(q.id);if(d!=='new')seen++;if(d==='easy'||d==='acquired')ok++;});
+  const qs=qsOf(f.id),gd=typeof getDiff==='function'?getDiff:()=>'new';let seen=0,ok=0;qs.forEach(q=>{const d=gd(q.id);if(d!=='new')seen++;if(d==='easy'||d==='acquired'||d==='medium')ok++;});
   return tile({id:f.id,ic:'history_edu',name:f.name,drag:f.id,k:'annale',play:qs.length>0,p:qs.length?Math.round(ok/qs.length*100):0,
     meta:`<span>${pl(qs.length,'question')}</span>${seen?`<span>${seen===qs.length?'toutes vues':seen+' vue'+(seen>1?'s':'')}</span>`:''}`});
 }

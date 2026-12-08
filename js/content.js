@@ -391,7 +391,7 @@ function renderHome(){
 
   // Maîtrise globale
   const _allQ=questions.filter(q=>!isBoycotted(q.id));
-  const _mastQ=_allQ.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'; }).length;
+  const _mastQ=_allQ.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
   const _mastPctGlobal=_allQ.length?Math.round((_mastQ/_allQ.length)*100):0;
   const _mastColor=_mastPctGlobal>=80?'#22c55e':'var(--primary)';
   const _mastPctEl=document.getElementById('dash-mastery-pct');
@@ -508,7 +508,7 @@ function renderHome(){
     const fq=questions.filter(q=>fc.some(c=>c.id===q.courseId));
     const total=fq.length;
     // Mastery calculation
-    const _fcEasyN=fq.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired';}).length;
+    const _fcEasyN=fq.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired'||d==='medium';}).length;
     const _fcMastPct=total?Math.round(_fcEasyN/total*100):0;
     const _fcMastColor=_fcMastPct>=80?'#22c55e':'var(--primary)';
     let progressHtml='';
@@ -737,7 +737,7 @@ function renderMatiere(){
   const allCourses=courses.filter(c=>c.folderId===curF);
   const fq=questions.filter(q=>allCourses.some(c=>c.id===q.courseId));
   // Calcul du pourcentage de maîtrise
-  const _masteredCount=fq.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'; }).length;
+  const _masteredCount=fq.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
   const _mastPct=fq.length?Math.round((_masteredCount/fq.length)*100):0;
   const _mastColor=_mastPct>=80?'#22c55e':'var(--primary)';
   document.getElementById('matiere-hdr').innerHTML=`
@@ -852,7 +852,7 @@ function renderSubFolder(){
   const f=folders.find(x=>x.id===sf.folderId);
   const sfCourses=courses.filter(c=>c.subFolderId===curSF);
   const sfQs=questions.filter(q=>sfCourses.some(c=>c.id===q.courseId));
-  const _sfMasteredCount=sfQs.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'; }).length;
+  const _sfMasteredCount=sfQs.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
   const _sfMastPct=sfQs.length?Math.round((_sfMasteredCount/sfQs.length)*100):0;
   const _sfMastColor=_sfMastPct>=80?'#22c55e':'var(--primary)';
   document.getElementById('subfolder-hdr').innerHTML=`
@@ -917,7 +917,7 @@ function renderCourse(){
   const cq=questions.filter(q=>q.courseId===curC);
   const breadcrumb=`${f?f.name:''}${sf?' › '+sf.name:''}`;
   // 15 nov. 2026 : même en-tête que les pages Matière / Dossier (fil d'Ariane cliquable, icône, titre, méta + maîtrise, partager)
-  const _cMast=cq.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired';}).length,_cPct=cq.length?Math.round(_cMast/cq.length*100):0,_cCol=_cPct>=80?'#22c55e':'var(--primary)';
+  const _cMast=cq.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired'||d==='medium';}).length,_cPct=cq.length?Math.round(_cMast/cq.length*100):0,_cCol=_cPct>=80?'#22c55e':'var(--primary)';
   const _cFc=getFlashcardsForCourse(curC).length,_cName=String(c.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
   document.getElementById('course-hdr').innerHTML=`
     <button class="kf-crumb" onclick="goBackFromCourse()"><span class="ms">arrow_back</span>${breadcrumb||'Retour'}</button>

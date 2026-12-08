@@ -1586,6 +1586,8 @@ function onUp(e){
   if(d.k==='pen'){const s=d.el.querySelector('.k91-penlive');if(s)s.remove();if(d.pts.length>1)edAdd(d.doc,{t:'pen',p:+d.el.dataset.p,pts:d.pts.filter((q,i)=>i%2===0||i===d.pts.length-1),c:ED.cl,w:ED.w});return;}
   if(!SEL.words.length&&!SEL.rect){selClear();return;}
   if(SEL.rect&&((SEL.rect[2]-SEL.rect[0])<.01||(SEL.rect[3]-SEL.rect[1])<.006)){selClear();return;}
+  /* v118 : panneau du QCM en mode « Corriger » → les mots glissés deviennent le passage de la question */
+  if(d.el.dataset.doc==='study'&&SEL.words.length&&typeof window._kstPickWords==='function'&&window._kstPickWords(d.el,selRects(SEL.words),selText())){selClear();return;}
   /* outil actif → appliqué tout de suite ; sinon barre d'actions (Traduire, Surligner…) */
   if(ED.on&&ED.tool!=='sel'){
     const map={hl:'hl',bd:'bd',ul:'ul',st:'st',wo:'wo',zoom:'zoom'};const a=map[ED.tool];

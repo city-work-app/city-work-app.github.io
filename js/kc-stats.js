@@ -173,7 +173,7 @@ function render(){
   const R=RANGES.find(r=>r[0]===range),per=R[1],perL=R[2];
   const allQ=D.qs.filter(q=>!D.boy(q.id));
   const cnt={acquired:0,easy:0,medium:0,hard:0,new:0};allQ.forEach(q=>{const d=D.gd(q.id);cnt[d in cnt?d:'new']++;});
-  const tot=allQ.length||1,mastPct=Math.round((cnt.acquired+cnt.easy)/tot*100),seenPct=Math.round((tot-cnt.new)/tot*100);
+  const tot=allQ.length||1,mastPct=Math.round((cnt.acquired+cnt.easy+cnt.medium)/tot*100),seenPct=Math.round((tot-cnt.new)/tot*100);
   const parts=[
     {k:'acquired',l:'Acquises',d:'Réussies 2 fois de suite, rapidement',n:cnt.acquired,c:'#22C55E'},
     {k:'easy',l:'Faciles',d:'Réussies 2 fois de suite, en prenant ton temps',n:cnt.easy,c:'#A3E635'},
@@ -183,7 +183,7 @@ function render(){
   const arch=id=>!!id&&typeof isFolderArchived==='function'&&isFolderArchived(id);
   const subj=D.fs.filter(f=>f.type!=='annales'&&!arch(f.id)).map(f=>{
     const cids=new Set(D.cs.filter(c=>c.folderId===f.id).map(c=>c.id)),fq=allQ.filter(q=>cids.has(q.courseId));
-    let at=0,er=0,seen=0,m=0,h=0;fq.forEach(q=>{const d=D.dd[q.id];if(d&&d.attempts){at+=d.attempts;er+=d.errors||0;seen++;}const g=D.gd(q.id);if(g==='acquired'||g==='easy')m++;if(g==='hard')h++;});
+    let at=0,er=0,seen=0,m=0,h=0;fq.forEach(q=>{const d=D.dd[q.id];if(d&&d.attempts){at+=d.attempts;er+=d.errors||0;seen++;}const g=D.gd(q.id);if(g==='acquired'||g==='easy'||g==='medium')m++;if(g==='hard')h++;});
     return {f,n:fq.length,seen,rate:at?Math.round((1-er/at)*100):null,mast:fq.length?Math.round(m/fq.length*100):0,hard:h};
   }).filter(x=>x.n>0).sort((a,b)=>a.mast-b.mast);
   const liveC=new Set(D.cs.filter(c=>!arch(c.folderId)&&!arch(c.subFolderId)).map(c=>c.id));

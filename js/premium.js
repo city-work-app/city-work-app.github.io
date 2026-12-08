@@ -102,7 +102,7 @@
     var easy = 0;
     activeQs.forEach(function (q) {
       var d = typeof getDiff === 'function' ? getDiff(q.id) : '';
-      if (d === 'easy' || d === 'acquired') easy++;   // même définition que la maîtrise de l'accueil
+      if (d === 'easy' || d === 'acquired' || d === 'medium') easy++;   // même définition que la maîtrise de l'accueil
     });
 
     var pct = Math.round((easy / total) * 100);
