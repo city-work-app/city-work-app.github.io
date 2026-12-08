@@ -212,9 +212,9 @@ function spApi(){
   return spApiP;
 }
 function destroyCtl(){
-  try{if(CT.ctl&&CT.ctl.destroy)CT.ctl.destroy();}catch(e){}
+  savePos();try{if(CT.ctl&&CT.ctl.destroy)CT.ctl.destroy();}catch(e){}
   clearInterval(CT.ytTimer);
-  Object.assign(CT,{kind:null,ctl:null,yt:null,paused:true,pos:0,dur:0});
+  Object.assign(CT,{kind:null,ctl:null,yt:null,paused:true,pos:0,dur:0,vid:null,pidx:null,resume:0});
 }
 function volUI(){const d=$('kmu-dock');if(!d)return;const s=st(),v=s.vol==null?80:s.vol,m=!!s.muted||v===0;
   const vr=d.querySelector('.kmu-vr');if(vr&&document.activeElement!==vr)vr.value=v;if(vr)vr.style.setProperty('--p',v+'%');
@@ -232,12 +232,20 @@ window.addEventListener('message',e=>{
   if(m.event==='onReady'){ytCmd('addEventListener',['onStateChange']);applyVol();}
   /* volume changé dans le lecteur YouTube lui-même → on suit */
   if(typeof i.volume==='number'&&!CT.volLock){const s=st();if(s.vol!==Math.round(i.volume)||!!s.muted!==!!i.muted){s.vol=Math.round(i.volume);s.muted=!!i.muted;save(s);volUI();}}
-  if(typeof i.currentTime==='number')CT.pos=i.currentTime;
+  if(typeof i.currentTime==='number'&&!(CT.resume&&i.currentTime<CT.resume-3))CT.pos=i.currentTime;
+  if(i.videoData&&i.videoData.video_id)CT.vid=i.videoData.video_id;
+  if(typeof i.playlistIndex==='number')CT.pidx=i.playlistIndex;
   if(typeof i.duration==='number'&&i.duration>0)CT.dur=i.duration;
   const ps=typeof i.playerState==='number'?i.playerState:(m.event==='onStateChange'?m.info:null);
   if(typeof ps==='number')CT.paused=ps!==1&&ps!==3;
+  if(CT.resume&&ps===1){const r=CT.resume;CT.resume=0;if(CT.pos<r-3)ytCmd('seekTo',[r,true]);}
   syncUI();
 });
+/* v115 : on retient où on en était (vidéo, place dans la playlist, seconde) pour reprendre au même endroit en revenant sur le site */
+function keyOf(it){return it?(it.id||it.eid):null;}
+function savePos(){if(!CT.yt||!CT.it||!(CT.pos>1))return;const s=st();s.at={key:keyOf(CT.it),t:Math.floor(CT.pos),v:CT.vid||null,i:typeof CT.pidx==='number'?CT.pidx:null,ts:Date.now()};save(s);}
+addEventListener('pagehide',savePos);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)savePos();});
 function ctl(a){
   if(CT.ctl){
     if(a==='play'){CT.ctl.togglePlay();return CT.paused;}
@@ -286,15 +294,18 @@ function play(it,fromUser){
   }else if(e.yt){
     const sep=e.src.includes('?')?'&':'?';
     const org=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
-    const f=plain();f.src=e.src+sep+'enablejsapi=1'+org;CT.yt=f;CT.kind='youtube';
+    const at=st().at,rs=at&&at.key===keyOf(it)&&at.t>1?at:null;let src=e.src;
+    if(rs){if(rs.v){const l=(it.eid.match(/l:(.+)$/)||[])[1];src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(rs.v)+'?rel=0&modestbranding=1&playsinline=1'+(l?'&list='+encodeURIComponent(l)+(rs.i!=null&&rs.i>=0?'&index='+(rs.i+1):''):'');}
+      src+=(src.includes('?')?'&':'?')+'start='+rs.t;CT.pos=rs.t;CT.vid=rs.v;CT.pidx=rs.i;CT.resume=rs.t;}
+    const f=plain();f.src=src+(src.includes('?')?'&':'?')+'enablejsapi=1'+org;CT.yt=f;CT.kind='youtube';
     f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'kmu',channel:'widget'}),'*');}catch(_){}ytCmd('addEventListener',['onStateChange']);applyVol();setTimeout(applyVol,1200);});
-    CT.ytTimer=setInterval(()=>{if(CT.yt&&!CT.paused&&!CT.drag){CT.pos+=1;syncUI();}},1000);
+    let tk=0;CT.ytTimer=setInterval(()=>{if(CT.yt&&!CT.paused&&!CT.drag){CT.pos+=1;syncUI();if(++tk%3===0)savePos();}},1000);
   }else plain();
   const s=st();s.cur=it.id||it.eid;save(s);
   syncUI();volUI();setMin(false);
   if(fromUser&&e.yt&&location.protocol==='file:')notify('YouTube peut refuser de jouer quand le site est ouvert depuis un fichier : utilise l’adresse en ligne du site','ok');
 }
-function stop(){destroyCtl();CT.it=null;const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';d.classList.remove('on');d.classList.add('min');}const s=st();s.cur=null;save(s);const p=$('kmu-pill');if(p)p.remove();syncUI();syncBtn();}
+function stop(){destroyCtl();CT.it=null;{const s0=st();delete s0.at;save(s0);}const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';d.classList.remove('on');d.classList.add('min');}const s=st();s.cur=null;save(s);const p=$('kmu-pill');if(p)p.remove();syncUI();syncBtn();}
 function syncBtn(){const b=$('kc-mus-btn');if(b)b.classList.toggle('kmu-live',!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')));}
 new MutationObserver(()=>{const d=$('kmu-dock');if(d&&!d.classList.contains('min'))place();syncUI();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 
@@ -367,6 +378,12 @@ window.kcMusicOpen=function(ev){
   setTimeout(()=>{const i=$('kmu-in');if(i&&matchMedia('(pointer:fine)').matches)i.focus();},60);
 };
 window.kcMusicParse=parse;
-/* Le lecteur ne se recharge pas tout seul au démarrage (pas d'iframe tierce sans action de l'utilisateur) :
-   la dernière playlist est en tête de « Mes playlists ». */
+/* v115 : en revenant sur le site, la dernière vidéo YouTube écoutée revient (repliée, en pause) à l'endroit exact où on l'avait laissée ;
+   il suffit d'appuyer sur lecture. (Fermer le lecteur avec ✕ = on oublie.) */
+setTimeout(function back(){try{
+  const s=st();if(!s.cur||!s.at||s.at.key!==s.cur||CT.it)return;
+  if(!$('sp-topbar')){if((back.n=(back.n||0)+1)<20)setTimeout(back,500);return;}
+  const it=s.list.find(x=>keyOf(x)===s.cur)||DEF.find(x=>keyOf(x)===s.cur);if(!it||it.svc!=='youtube')return;
+  play(it,false);setMin(true);
+}catch(e){console.warn('[musique] reprise',e);}},1200);
 })();
