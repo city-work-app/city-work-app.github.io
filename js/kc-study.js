@@ -297,7 +297,7 @@ function menu(btn){
   if(ST.rec&&ST.rec.ai&&Object.keys(ST.rec.ai).length)items.push(['aireset','refresh','Refaire la recherche des passages']);
   let m=$('kst-menu');if(m){m.remove();return;}
   m=document.createElement('div');m.id='kst-menu';m.className='kst-menu';
-  m.innerHTML=items.map(([k,ic,t])=>`<button type="button" data-m="${k}"><span class="ms">${ic}</span>${esc(t)}</button>`).join('');
+  m.innerHTML=items.map(([k,ic,t])=>`<button type="button" data-m="${k}"><span class="ms">${ic}</span>${esc(t)}</button>`).join('')+window.kcHlRow();
   document.body.appendChild(m);const r=btn.getBoundingClientRect();m.style.top=Math.round(r.bottom+6)+'px';m.style.left=Math.round(Math.max(8,r.right-280))+'px';
   m.addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b)return;m.remove();const k=b.dataset.m;
     if(k==='pick')setPick(!ST.pick);else if(k==='addpdf')choosePdf(ST.cid);else if(k==='fiche')openFiche();
@@ -312,6 +312,12 @@ function menu(btn){
     else if(k==='delpdf'){const ok=typeof kcConfirm==='function'?await kcConfirm('Retirer le PDF de ce cours ? (Tes questions ne changent pas.)',{danger:true,ok:'Retirer'}):true;if(!ok)return;await recDel(ST.cid);pdfNameSet(ST.cid,null);if(KEYS)KEYS.delete(ST.cid);ST.rec=null;ST.pdf=null;loadCourse(ST.cid,true);}});
   setTimeout(()=>document.addEventListener('pointerdown',function o(ev){if(!m.contains(ev.target)){m.remove();document.removeEventListener('pointerdown',o,true);}},true),0);
 }
+/* v120 : intensité des surlignages (cours du QCM + Cours ↔ Annales), réglable dans le menu ⋮ */
+function hlInt(){const v=+LS('kp_hl_int','85');return v>=20&&v<=100?v:85;}
+function hlIntApply(){document.documentElement.style.setProperty('--kp-hl',(hlInt()/100).toFixed(2));}
+hlIntApply();
+window.kcHlRow=function(){const v=hlInt();return `<div class="kp-hlrow"><span class="ms">opacity</span><label><span>Couleur des surlignages</span><input type="range" min="20" max="100" step="5" value="${v}" aria-label="Intensité de la couleur des surlignages"><small><i>Plus clair</i><i>Plus fort</i></small></label></div>`;};
+document.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest('.kp-hlrow input');if(!i)return;SS('kp_hl_int',String(i.value));hlIntApply();});
 const hlOn=()=>LS('kp_study_hl','1')!=='0';
 function syncHlBtn(){const b=document.querySelector('#kst .kst-hlb');if(!b)return;const on=hlOn();b.classList.toggle('off',!on);b.title=on?'Cacher les surlignages (pour ne pas voir la réponse)':'Montrer les surlignages';}
 /* v87 : bouton « Voir où c'est dans le cours » (à côté de Traduire) */

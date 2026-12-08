@@ -481,3 +481,15 @@ body.cobalt .topbar .logo::before{box-shadow:inset 0 0 0 1px rgba(255,255,255,.1
 .kst-hitrow .kst-lnk .ms,.kst-hitrow.none button .ms{font-size:16px;vertical-align:-3px;margin-right:2px}
 .kst-hitrow .kst-unpick{color:var(--kc-danger,#e11d48)}
 .kst-pickbar .btn .ms{font-size:16px}
+/* v120 : surlignages plus propres (pas de contour autour du passage en cours) + intensité réglable (--kp-hl, menu ⋮) */
+.kst-hl{opacity:var(--kp-hl,.85)}
+.kst-hl.cur{box-shadow:none}
+.kst-hl.cur.pulse{animation:kstPulse2 1.2s ease 2}
+@keyframes kstPulse2{50%{background:#fb923c}}
+#ca-pages-course .ca-ov .ca-mk.ca-c1,#ca-pages-course .ca-ov .ca-mk.ca-c2,#ca-pages-course .ca-ov .ca-mk.ca-c3{opacity:var(--kp-hl,.85)}
+.kp-hlrow{display:flex;align-items:flex-start;gap:10px;padding:9px 10px 6px;color:var(--kc-ink,inherit);font:550 13px var(--kc-font,inherit)}
+.kp-hlrow .ms{font-size:19px;color:var(--kc-ink-2,inherit);margin-top:1px}
+.kp-hlrow label{flex:1;display:flex;flex-direction:column;gap:4px;cursor:default}
+.kp-hlrow input{width:100%;accent-color:#eab308;margin:2px 0 0}
+.kp-hlrow small{display:flex;justify-content:space-between;font:500 11px var(--kc-font,inherit);color:var(--kc-ink-2,inherit)}
+.kp-hlrow small i{font-style:normal}

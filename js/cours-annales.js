@@ -1523,7 +1523,7 @@ function vClick(e){
       <button data-a="resetAll"${nCh?'':' disabled'}><span class="ms">restart_alt</span>Tout remettre par défaut</button>
       <hr>
       <button data-a="k91top"><span class="ms">tune</span>Personnaliser la barre du haut</button>
-      <button data-a="orig"><span class="ms">${P.showOrig?'check_box':'check_box_outline_blank'}</span>Afficher les surlignages d’origine du PDF</button>
+      <button data-a="orig"><span class="ms">${P.showOrig?'check_box':'check_box_outline_blank'}</span>Afficher les surlignages d’origine du PDF</button>${window.kcHlRow?window.kcHlRow():''}
       <button data-a="rerun"><span class="ms">refresh</span>Relancer la recherche automatique</button>
       <button data-a="rename"><span class="ms">edit</span>Renommer</button>
       <button data-a="del" class="ca-danger"><span class="ms">delete</span>Supprimer ce cours relié</button>`;
