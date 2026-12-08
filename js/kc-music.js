@@ -119,12 +119,24 @@ function dock(){
       <span class="kmu-tc">0:00</span>
       <input type="range" class="kmu-seek" min="0" max="1000" value="0" step="1" aria-label="Position dans le morceau">
       <span class="kmu-td">0:00</span>
+      <button type="button" data-m="vol" title="Volume" class="kmu-yt kmu-volb" aria-expanded="false"><span class="ms">volume_up</span></button>
+    </div>
+    <div class="kmu-vol" hidden>
+      <button type="button" data-m="mute" title="Couper / remettre le son"><span class="ms">volume_up</span></button>
+      <input type="range" class="kmu-vr" min="0" max="100" value="80" step="1" aria-label="Volume de la musique">
+      <span class="kmu-vp">80 %</span>
     </div>`;
   d.addEventListener('click',e=>{const b=e.target.closest('[data-m]');
     if(!b)return;
     e.stopPropagation();const a=b.dataset.m;
     if(a==='min')setMin(true);else if(a==='stop')stop();else if(a==='list'){setMin(true);window.kcMusicOpen();}
-    else if(a==='pp')ctl('play');else if(a==='next')ctl('next');else if(a==='prev')ctl('prev');});
+    else if(a==='pp')ctl('play');else if(a==='next')ctl('next');else if(a==='prev')ctl('prev');
+    else if(a==='vol'){const v=d.querySelector('.kmu-vol');v.hidden=!v.hidden;b.setAttribute('aria-expanded',String(!v.hidden));b.classList.toggle('on',!v.hidden);}
+    else if(a==='mute'){const s=st();s.muted=!s.muted;save(s);applyVol();}});
+  /* v113 : volume du site (le curseur de YouTube disparaît dès qu'on bouge la souris) */
+  const vr=d.querySelector('.kmu-vr');
+  vr.addEventListener('input',()=>{const s=st();s.vol=+vr.value;if(s.vol>0)s.muted=false;save(s);applyVol();});
+  d.querySelector('.kmu-volb').addEventListener('wheel',e=>{e.preventDefault();const s=st();s.vol=Math.max(0,Math.min(100,(s.vol==null?80:s.vol)+(e.deltaY<0?5:-5)));s.muted=false;save(s);applyVol();},{passive:false});
   const sk=d.querySelector('.kmu-seek');
   sk.addEventListener('input',()=>{CT.drag=true;d.querySelector('.kmu-tc').textContent=fmtT(sk.value/1000*CT.dur);paintSeek();});
   sk.addEventListener('change',()=>{seek(sk.value/1000*CT.dur);CT.drag=false;});
@@ -204,13 +216,22 @@ function destroyCtl(){
   clearInterval(CT.ytTimer);
   Object.assign(CT,{kind:null,ctl:null,yt:null,paused:true,pos:0,dur:0});
 }
+function volUI(){const d=$('kmu-dock');if(!d)return;const s=st(),v=s.vol==null?80:s.vol,m=!!s.muted||v===0;
+  const vr=d.querySelector('.kmu-vr');if(vr&&document.activeElement!==vr)vr.value=v;if(vr)vr.style.setProperty('--p',v+'%');
+  const ic=m?'volume_off':v<40?'volume_down':'volume_up';
+  d.querySelectorAll('.kmu-volb .ms,[data-m="mute"] .ms').forEach(x=>{x.textContent=ic;});
+  const vp=d.querySelector('.kmu-vp');if(vp)vp.textContent=m?'muet':v+' %';}
+let volT=0;
+function applyVol(){const s=st(),v=s.vol==null?80:s.vol;CT.volLock=true;clearTimeout(volT);volT=setTimeout(()=>{CT.volLock=false;},1500);if(CT.yt){ytCmd('setVolume',[v]);ytCmd(s.muted?'mute':'unMute');}volUI();}
 function ytCmd(func,args){try{CT.yt&&CT.yt.contentWindow.postMessage(JSON.stringify({event:'command',func,args:args||[]}),'*');}catch(e){}}
 window.addEventListener('message',e=>{
   if(!CT.yt||!/youtube(-nocookie)?\.com$/.test((()=>{try{return new URL(e.origin).hostname;}catch(_){return '';}})()))return;
   let m;try{m=typeof e.data==='string'?JSON.parse(e.data):e.data;}catch(_){return;}
   if(!m)return;
   const i=m.info||{};
-  if(m.event==='onReady'){ytCmd('addEventListener',['onStateChange']);}
+  if(m.event==='onReady'){ytCmd('addEventListener',['onStateChange']);applyVol();}
+  /* volume changé dans le lecteur YouTube lui-même → on suit */
+  if(typeof i.volume==='number'&&!CT.volLock){const s=st();if(s.vol!==Math.round(i.volume)||!!s.muted!==!!i.muted){s.vol=Math.round(i.volume);s.muted=!!i.muted;save(s);volUI();}}
   if(typeof i.currentTime==='number')CT.pos=i.currentTime;
   if(typeof i.duration==='number'&&i.duration>0)CT.dur=i.duration;
   const ps=typeof i.playerState==='number'?i.playerState:(m.event==='onStateChange'?m.info:null);
@@ -266,11 +287,11 @@ function play(it,fromUser){
     const sep=e.src.includes('?')?'&':'?';
     const org=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
     const f=plain();f.src=e.src+sep+'enablejsapi=1'+org;CT.yt=f;CT.kind='youtube';
-    f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'kmu',channel:'widget'}),'*');}catch(_){}ytCmd('addEventListener',['onStateChange']);});
+    f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'kmu',channel:'widget'}),'*');}catch(_){}ytCmd('addEventListener',['onStateChange']);applyVol();setTimeout(applyVol,1200);});
     CT.ytTimer=setInterval(()=>{if(CT.yt&&!CT.paused&&!CT.drag){CT.pos+=1;syncUI();}},1000);
   }else plain();
   const s=st();s.cur=it.id||it.eid;save(s);
-  syncUI();setMin(false);
+  syncUI();volUI();setMin(false);
   if(fromUser&&e.yt&&location.protocol==='file:')notify('YouTube peut refuser de jouer quand le site est ouvert depuis un fichier : utilise l’adresse en ligne du site','ok');
 }
 function stop(){destroyCtl();CT.it=null;const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';d.classList.remove('on');d.classList.add('min');}const s=st();s.cur=null;save(s);const p=$('kmu-pill');if(p)p.remove();syncUI();syncBtn();}

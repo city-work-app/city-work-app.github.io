@@ -460,3 +460,16 @@ body.cobalt .topbar .logo::before{box-shadow:inset 0 0 0 1px rgba(255,255,255,.1
 }
 @media (max-width:380px){#screen-quiz .kq-tools .kq-chip{display:none}}
 @media (max-width:900px){body.kst-on .kbd{display:none!important}}
+/* v113 : volume de la musique (YouTube) — s'ouvre au clic, ne disparaît pas quand on bouge la souris */
+.kmu-ctl .kmu-volb.on{background:var(--kc-surface-2);color:var(--kc-primary)}
+.kmu-vol{display:flex;align-items:center;gap:8px;padding:0 14px 10px}
+.kmu-vol[hidden],.kmu-dock:not(.yt) .kmu-vol{display:none}
+.kmu-vol button{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:none;color:var(--kc-ink);display:grid;place-items:center;cursor:pointer}
+.kmu-vol button:hover{background:var(--kc-surface-2)}
+.kmu-vr{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:22px;background:transparent;cursor:pointer;--p:80%}
+.kmu-vr::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--kc-primary) var(--p),var(--kc-border) var(--p))}
+.kmu-vr::-moz-range-track{height:6px;border-radius:6px;background:var(--kc-border)}
+.kmu-vr::-moz-range-progress{height:6px;border-radius:6px;background:var(--kc-primary)}
+.kmu-vr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:#fff;border:2px solid var(--kc-primary);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.kmu-vr::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--kc-primary)}
+.kmu-vp{flex:none;min-width:40px;text-align:right;font:500 11px var(--kc-mono);color:var(--kc-ink-2)}
