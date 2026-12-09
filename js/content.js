@@ -780,7 +780,7 @@ function renderMatiere(){
     /* v88 (27 nov. 2026) : les cours directs de la matière n'étaient jamais triés (seuls les dossiers l'étaient) */
     if(_folderSubSortMode==='alpha')directCourses.sort((a,b)=>_kcNameCmp(a.name,b.name));
     else if(_folderSubSortMode==='alpha-desc')directCourses.sort((a,b)=>_kcNameCmp(b.name,a.name));
-    const selBtn=`<button class="bico" onclick="toggleCourseSelectMode()" title="${_courseSelectMode?'Annuler':'Sélectionner'}" style="color:${_courseSelectMode?'var(--primary)':'var(--on-sv)'}"><span class="ms" style="font-size:18px">${_courseSelectMode?'cancel':'checklist'}</span></button>`;
+    const selBtn=`<button class="bico kc-selbtn${_courseSelectMode?' on':''}" onclick="toggleCourseSelectMode()" title="${_courseSelectMode?'Annuler':'Sélectionner plusieurs thèmes (supprimer, déplacer)'}"><span class="ms" style="font-size:18px">${_courseSelectMode?'close':'checklist'}</span><span>${_courseSelectMode?'Annuler':'Sélectionner'}</span></button>`;
     html+=`<div class="kf-toolbar${sfs.length?' kf-toolbar-gap':''}"><span class="kf-tl">Cours <em>${directCourses.length}</em></span><div class="kf-tools">${sfs.length?'':_sfSortPills}${selBtn}</div></div>`;
     html+=directCourses.map(c=>{
       const cq=questions.filter(q=>q.courseId===c.id);
@@ -867,7 +867,7 @@ function renderSubFolder(){
   let sortedCourses=[...sfCourses];
   if(_subFolderCourseSortMode==='alpha')sortedCourses.sort((a,b)=>_kcNameCmp(a.name,b.name));
   else if(_subFolderCourseSortMode==='alpha-desc')sortedCourses.sort((a,b)=>_kcNameCmp(b.name,a.name));
-  const selBtnSub=`<button class="bico" onclick="toggleCourseSelectMode()" title="${_courseSelectMode?'Annuler':'Sélectionner'}" style="color:${_courseSelectMode?'var(--primary)':'var(--on-sv)'}"><span class="ms" style="font-size:18px">${_courseSelectMode?'cancel':'checklist'}</span></button>`;
+  const selBtnSub=`<button class="bico kc-selbtn${_courseSelectMode?' on':''}" onclick="toggleCourseSelectMode()" title="${_courseSelectMode?'Annuler':'Sélectionner plusieurs thèmes (supprimer, déplacer)'}"><span class="ms" style="font-size:18px">${_courseSelectMode?'close':'checklist'}</span><span>${_courseSelectMode?'Annuler':'Sélectionner'}</span></button>`;
   let subHtml=`<div class="kf-toolbar"><span class="kf-tl">Cours <em>${sfCourses.length}</em></span><div class="kf-tools">${_subSortPills}${selBtnSub}</div></div>`;
   subHtml+=sortedCourses.map(c=>{
     const cq=questions.filter(q=>q.courseId===c.id);

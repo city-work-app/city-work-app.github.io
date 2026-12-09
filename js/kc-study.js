@@ -224,7 +224,9 @@ function pdfNames(){try{return JSON.parse(localStorage.getItem('kp_study_names')
 function pdfNameSet(cid,n,size){const o=pdfNames();if(n)o[cid]={n,s:size||0,at:Date.now()};else delete o[cid];try{localStorage.setItem('kp_study_names',JSON.stringify(o));}catch(e){}}
 async function pdfInfo(cid){const o=pdfNames();if(o[cid])return o[cid];if(!(await hasPdf(cid)))return null;const r=await recGet(cid);if(!r)return null;pdfNameSet(cid,r.name||'cours.pdf',r.size);return pdfNames()[cid];}
 window.kcStudyPdfInfo=pdfInfo;
-window.kcStudyRec=id=>recGet(id);   /* v89 : voir le PDF ajouté à un cours */
+window.kcStudyRec=id=>recGet(id);
+/* v125 : retirer le PDF de plusieurs thèmes d'un coup (kc-v125.js) */
+window.kcStudyDelPdf=async cid=>{try{await recDel(cid);}catch(e){}pdfNameSet(cid,null);if(KEYS)KEYS.delete(cid);if(ST.cid===cid){ST.rec=null;ST.pdf=null;}};   /* v89 : voir le PDF ajouté à un cours */
 const fmtSize=b=>b>=1e6?(b/1e6).toFixed(1).replace('.',',')+' Mo':Math.max(1,Math.round(b/1e3))+' Ko';
 const courseOf=id=>(G('courses',[])||[]).find(c=>c.id===id);
 const E=()=>window._caEngine;
@@ -884,7 +886,7 @@ wrapFn('launchWithBlocks',null,wantStudy);
 window.kcStartCourseStudy=function(){SS('kp_study_pref','1');if(typeof startCourse==='function')startCourse();};
 
 /* ═════════════ 6. Page d'un cours (TEMA) ═════════════ */
-const QF={f:'all',s:'',open:null};
+const QF={f:'all',s:'',open:null,pick:false,sel:new Set(),last:-1,cid:null,vis:[]};   /* v125 : pick = sélectionner plusieurs questions */
 function courseExtras(){
   const cid=G('curC',null);if(!cid)return;
   const act=document.querySelector('#screen-course .kf-actions');
@@ -903,6 +905,8 @@ function renderQList(){
   const el=$('course-ql');const cid=G('curC',null);if(!el||!cid)return;
   const all=(G('questions',[])||[]).filter(q=>q.courseId===cid);
   if(!all.length)return;   /* l'état vide de content.js reste */
+  if(QF.cid!==cid){QF.pick=false;QF.sel.clear();QF.last=-1;QF.cid=cid;}
+  {const ids=new Set(all.map(q=>q.id));[...QF.sel].forEach(id=>{if(!ids.has(id))QF.sel.delete(id);});}
   const gd=q=>{let d=typeof getDiff==='function'?getDiff(q.id):'new';return d==='acquired'?'easy':d;};
   const boy=q=>typeof isBoycotted==='function'&&isBoycotted(q.id),fav=q=>typeof isFavorite==='function'&&isFavorite(q.id);
   const C={all:all.length,new:0,hard:0,medium:0,easy:0,fav:0,boy:0};
@@ -913,14 +917,17 @@ function renderQList(){
   const list=all.map((q,i)=>({q,i})).filter(({q})=>(QF.f==='all'||(QF.f==='fav'?fav(q):QF.f==='boy'?boy(q):gd(q)===QF.f))&&(!s||fold(q.question+' '+q.answers.join(' ')+' '+(q.expl||'')).includes(s)));
   const L='ABCDEFGH';
   const DC={new:['Nouvelle','n'],easy:['Facile','e'],medium:['Moyenne','m'],hard:['Difficile','h']};
-  el.innerHTML=`<div class="kql">
+  QF.vis=list.map(x=>x.q.id);
+  const PK=QF.pick,nS=QF.sel.size,allV=QF.vis.length&&QF.vis.every(id=>QF.sel.has(id));
+  el.innerHTML=`<div class="kql${PK?' k125-pick':''}">
     <div class="kql-top"><h2 class="kql-h">Questions <em>${all.length}</em></h2>
+      <button type="button" class="btn btn-sm btn-g k125-tgl${PK?' on':''}" data-qp="mode" title="${PK?'':'Choisir plusieurs questions pour les supprimer'}"><span class="ms">${PK?'close':'checklist'}</span>${PK?'Terminer':'Sélectionner'}</button>
       <label class="kql-s"><span class="ms">search</span><input type="search" id="kql-q" placeholder="Rechercher une question…" value="${esc(QF.s)}"></label></div>
     <div class="kql-f">${F.filter(([k])=>k==='all'||C[k]).map(([k,n])=>`<button type="button" class="${QF.f===k?'on':''}${k!=='all'?' k-'+k:''}" data-qf="${k}">${n}<em>${C[k]}</em></button>`).join('')}</div>
-    <div class="kql-list">${list.length?list.map(({q,i})=>{const d=DC[gd(q)]||DC.new,o=QF.open===q.id,b=boy(q);
-      return `<div class="kql-it${o?' open':''}${b?' boy':''}" data-qid="${esc(q.id)}">
-        <div class="kql-row" data-qa="toggle">
-          <span class="kql-n">${i+1}</span>
+    <div class="kql-list">${list.length?list.map(({q,i})=>{const d=DC[gd(q)]||DC.new,o=!PK&&QF.open===q.id,b=boy(q),sl=PK&&QF.sel.has(q.id);
+      return `<div class="kql-it${o?' open':''}${b?' boy':''}${sl?' k125-sel':''}" data-qid="${esc(q.id)}">
+        <div class="kql-row" data-qa="${PK?'pick':'toggle'}">
+          ${PK?`<input type="checkbox" class="k125-cb" tabindex="-1" aria-label="Question ${i+1}"${sl?' checked':''}>`:''}<span class="kql-n">${i+1}</span>
           <div class="kql-tx"><div class="kql-q">${esc(q.question)}</div>
             <div class="kql-meta"><span class="kql-ok"><span class="ms">check</span>${esc(q.answers[q.correct]||'')}</span><span class="kql-d d-${d[1]}"><i></i>${d[0]}</span>${q.expl?'<span class="kql-ex" title="Avec explication"><span class="ms">lightbulb</span></span>':''}${b?'<span class="kql-boy"><span class="ms">block</span>Boycottée</span>':''}</div></div>
           <div class="kql-act">
@@ -933,12 +940,21 @@ function renderQList(){
         </div>
         ${o?`<div class="kql-body"><ol class="kql-ans">${q.answers.map((a,k)=>`<li class="${k===q.correct&&!bad(q)?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check_circle</span>':''}</li>`).join('')}</ol>${q.expl?`<div class="kql-expl"><span class="ms">lightbulb</span><div>${esc(q.expl)}</div></div>`:''}</div>`:''}
       </div>`;}).join(''):`<div class="kql-empty"><span class="ms">search_off</span>Aucune question ne correspond.</div>`}</div>
+    ${PK?`<div class="k125-bar"><b>${nS?nS+' question'+(nS>1?'s sélectionnées':' sélectionnée'):'Touche les questions à supprimer'}</b><small>Maj + clic : plusieurs d’affilée</small>
+      <button type="button" class="btn btn-sm btn-g" data-qp="all">${allV?'Aucune':'Toutes'}</button>
+      <button type="button" class="btn btn-sm k125-bad" data-qp="del"${nS?'':' disabled'}><span class="ms">delete</span>Supprimer</button>
+      <button type="button" class="btn btn-sm btn-g" data-qp="mode">Terminer</button></div>`:''}
   </div>`;
 }
 document.addEventListener('click',e=>{
   const f=e.target.closest('#course-ql [data-qf]');if(f){QF.f=f.dataset.qf;renderQList();return;}
+  const p=e.target.closest('#course-ql [data-qp]');if(p){e.stopPropagation();qPick(p.dataset.qp);return;}
   const a=e.target.closest('#course-ql [data-qa]');if(!a)return;
   const it=a.closest('.kql-it'),id=it&&it.dataset.qid,k=a.dataset.qa;if(!id)return;
+  if(k==='pick'){const i=QF.vis.indexOf(id);
+    if(e.shiftKey&&QF.last>=0&&i>=0){const a=Math.min(i,QF.last),z=Math.max(i,QF.last),add=!QF.sel.has(id);for(let j=a;j<=z;j++)add?QF.sel.add(QF.vis[j]):QF.sel.delete(QF.vis[j]);}
+    else QF.sel.has(id)?QF.sel.delete(id):QF.sel.add(id);
+    QF.last=i;renderQList();return;}
   if(k==='toggle'){if(e.target.closest('.kql-act button'))return;QF.open=QF.open===id?null:id;renderQList();return;}
   e.stopPropagation();
   if(k==='fav'){if(typeof toggleFavorite==='function')toggleFavorite(id);renderQList();}
@@ -947,6 +963,17 @@ document.addEventListener('click',e=>{
   else if(k==='unboy'){if(typeof unboycottQuestion==='function')unboycottQuestion(id);renderQList();}
 });
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='kql-q'){QF.s=e.target.value;const pos=e.target.selectionStart;renderQList();const i=$('kql-q');if(i){i.focus();try{i.setSelectionRange(pos,pos);}catch(_){}}}});
+/* v125 : sélectionner plusieurs questions → les supprimer d'un coup */
+async function qPick(a){
+  if(a==='mode'){QF.pick=!QF.pick;QF.sel.clear();QF.last=-1;QF.open=null;renderQList();}
+  else if(a==='all'){const allV=QF.vis.every(id=>QF.sel.has(id));QF.vis.forEach(id=>allV?QF.sel.delete(id):QF.sel.add(id));renderQList();}
+  else if(a==='del'){const n=QF.sel.size;if(!n)return;
+    const ok=typeof kcConfirm==='function'?await kcConfirm(`Supprimer ${n} question${n>1?'s':''} de ce thème ?\nJuste après, le bouton « Annuler » permet encore de les remettre.`,{danger:true,ok:'Supprimer'}):true;if(!ok)return;
+    const S=new Set(QF.sel);try{questions=questions.filter(q=>!S.has(q.id));}catch(e){return;}
+    QF.sel.clear();QF.pick=false;QF.last=-1;if(typeof saveAll==='function')saveAll();if(typeof renderCourse==='function')renderCourse();else renderQList();
+    if(typeof showNotif==='function')showNotif(`${n} question${n>1?'s supprimées':' supprimée'}`,'ok');}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&QF.pick&&document.body.dataset.screen==='course'&&!document.querySelector('.kc-dlg-bg')){e.preventDefault();QF.pick=false;QF.sel.clear();renderQList();}},true);
 wrapFn('renderCourse',()=>courseExtras());
 /* rafraîchir la liste quand une question est modifiée / supprimée */
 wrapFn('saveEQ',()=>{if(document.body.dataset.screen==='course')setTimeout(renderQList,30);});

@@ -437,3 +437,51 @@ body.cobalt .fia-go{margin-top:10px;height:42px;padding:0 16px;border-radius:11p
 .ksy-bk .ms{font-size:17px}
 .ksy-ban{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:10px 12px 10px 14px;border-radius:14px;background:var(--kc-surface,#1b1b1f);color:var(--kc-ink,#fff);border:1px solid var(--kc-border);box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:13.5px}
 .ksy-ban>.ms{color:var(--kc-primary-text,var(--kc-primary))}
+
+/* ═════════ v125 (9 déc. 2026) : supprimer plusieurs choses d'un coup (kc-v125.js) ═════════ */
+.bico.kc-selbtn{display:inline-flex;align-items:center;gap:6px;width:auto;height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--kc-border,rgba(127,127,127,.25));color:var(--kc-ink-2,var(--on-sv));font-size:13px;font-weight:650;white-space:nowrap}
+.bico.kc-selbtn:hover{color:var(--kc-ink);border-color:color-mix(in srgb,var(--kc-primary) 45%,transparent)}
+.bico.kc-selbtn.on{color:var(--kc-primary-text,var(--kc-primary));border-color:var(--kc-primary);background:color-mix(in srgb,var(--kc-primary) 10%,transparent)}
+.k125-tgl{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.k125-tgl .ms{font-size:17px}
+.k125-tgl.on{color:var(--kc-primary-text,var(--kc-primary));border-color:var(--kc-primary)}
+.btn.k125-bad{display:inline-flex;align-items:center;gap:6px;background:#e5484d;border-color:#e5484d;color:#fff}
+.btn.k125-bad:hover{background:#d13438}
+.btn.k125-bad:disabled{opacity:.4;cursor:not-allowed}
+.btn.k125-bad .ms{font-size:17px}
+/* fenêtre : que supprimer ? */
+.k125-opts{display:flex;flex-direction:column;gap:8px}
+.k125-opt{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--kc-border,rgba(127,127,127,.25));border-radius:14px;cursor:pointer;transition:border-color .15s,background .15s}
+.k125-opt input{position:absolute;opacity:0;pointer-events:none}
+.k125-opt>.ms{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;font-size:21px;background:color-mix(in srgb,var(--kc-primary) 12%,transparent);color:var(--kc-primary-text,var(--kc-primary))}
+.k125-opt:first-child>.ms{background:rgba(229,72,77,.13);color:#e5484d}
+.k125-opt b{display:block;font-size:14.5px;color:var(--kc-ink)}
+.k125-opt small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--kc-ink-2,var(--on-sv))}
+.k125-opt:hover{border-color:color-mix(in srgb,var(--kc-primary) 40%,transparent)}
+.k125-opt:has(input:checked){border-color:var(--kc-primary);background:color-mix(in srgb,var(--kc-primary) 8%,transparent)}
+.k125-opt:has(input:focus-visible){outline:2px solid var(--kc-primary);outline-offset:2px}
+.k125-opt.dis{opacity:.45;cursor:not-allowed}
+.k125-warn{display:flex;align-items:center;gap:6px;margin:12px 2px 0;font-size:12.5px;color:var(--kc-ink-2,var(--on-sv))}
+.k125-warn .ms{font-size:16px}
+/* questions d'un thème (kc-study.js renderQList, mode .k125-pick) */
+.kql.k125-pick .kql-row{cursor:pointer;user-select:none;-webkit-user-select:none}
+.kql.k125-pick .kql-act{display:none}
+.kql.k125-pick .kql-it.k125-sel{background:color-mix(in srgb,var(--kc-primary) 10%,var(--kc-surface,transparent));box-shadow:inset 3px 0 0 var(--kc-primary)}
+.kql .k125-cb{pointer-events:none;align-self:center;margin:0 2px 0 0!important}
+.kql-top .k125-tgl{margin-left:auto}
+.kql-top .k125-tgl+.kql-s{margin-left:0}
+/* barre du bas (questions et page Annales et PDF) */
+.k125-bar{position:sticky;bottom:16px;z-index:6;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding:10px 12px 10px 16px;border-radius:16px;background:var(--kc-surface,var(--surface));border:1px solid var(--kc-border,rgba(127,127,127,.25));box-shadow:0 12px 32px rgba(0,0,0,.22)}
+.k125-bar b{font-size:14px;color:var(--kc-ink)}
+.k125-bar small{flex:1;min-width:120px;font-size:12px;color:var(--kc-ink-2,var(--on-sv))}
+#annales-hub-list>.k125-bar{grid-column:1/-1}
+/* cartes de la page Annales et PDF */
+#annales-hub-list.k125-hon .ah-tile{position:relative;cursor:pointer;user-select:none;-webkit-user-select:none}
+#annales-hub-list.k125-hon .fcx-fold-acts{visibility:hidden}
+.k125-ck{display:none}
+#annales-hub-list.k125-hon .k125-ck{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--kc-ink) 32%,transparent);background:var(--kc-surface,var(--surface))}
+.k125-ck .ms{font-size:16px;color:#fff;opacity:0}
+#annales-hub-list .ah-tile.k125-sel{outline:2px solid var(--kc-primary);outline-offset:-2px;background:color-mix(in srgb,var(--kc-primary) 7%,var(--kc-surface,transparent))}
+#annales-hub-list .ah-tile.k125-sel .k125-ck{background:var(--kc-primary);border-color:var(--kc-primary)}
+#annales-hub-list .ah-tile.k125-sel .k125-ck .ms{opacity:1}
+@media (max-width:700px){.k125-bar small{display:none}.k125-bar b{flex:1 1 100%}}
