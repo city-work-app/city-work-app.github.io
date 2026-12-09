@@ -19,6 +19,8 @@ const SOCIAL_METRICS=[
 const SOCIAL_VIS={private:{name:'Privé',icon:'lock',desc:'Seulement les amis à qui tu l’envoies'},friends:{name:'Amis',icon:'group',desc:'Tous tes amis le voient'},public:{name:'Public',icon:'public',desc:'Tout le monde, dans le Drive commun'}};
 
 let _sb=null,_sbSession=null,_sbProfile=null,_sbInit=null,_sbAfterFor=null,_socialDemo=false;
+/* v124 : le client Supabase et le compte connecté, pour kc-sync.js (même client = un seul jeton) */
+window.kcSb=()=>_sb;window.kcSbUser=()=>(_sbSession&&_sbSession.user)||null;
 const _soc={scope:'all',metric:'xp',lb:null,champs:null,friends:null,courses:null,inbox:null,mine:null,ctab:'amis',loading:false,err:null};
 
 // Adresse de retour pour les e-mails (inutilisable si la page est ouverte en file://)
@@ -109,8 +111,10 @@ async function _socialAfterLogin(){
   if(typeof gamRefreshUI==='function')gamRefreshUI();
   _socialUpdateBadges();
   if(document.body.dataset.screen==='social')renderSocial();
+  try{document.dispatchEvent(new CustomEvent('kc-auth',{detail:{user}}));}catch(e){}   /* v124 : synchronisation des appareils */
 }
 function _socialOnLogout(){
+  try{document.dispatchEvent(new CustomEvent('kc-auth',{detail:{user:null}}));}catch(e){}
   Object.assign(_soc,{lb:null,champs:null,friends:null,courses:null,inbox:null,mine:null});
   if(typeof gamRefreshUI==='function')gamRefreshUI();
   _socialUpdateBadges();

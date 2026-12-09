@@ -418,3 +418,22 @@ body.cobalt .fia-go{margin-top:10px;height:42px;padding:0 16px;border-radius:11p
 /* v122 : surlignages faits à la main dans le panneau du QCM = mots bien noirs (comme Cours ↔ Annales).
    Le calque d'édition ne doit pas former un groupe isolé, sinon « multiply » ne se mélange pas avec le PDF et le texte paraît délavé. */
 #kst .kst-pg>.k91-ed{z-index:auto!important}
+/* v124 : synchronisation des appareils (kc-sync.js) */
+.ksy-over{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(10,10,14,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ksy-over>div{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:320px;padding:22px 26px;border-radius:18px;background:var(--kc-surface,#1b1b1f);color:var(--kc-ink,#fff);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.ksy-over .ms{font-size:34px;color:var(--kc-primary-text,var(--kc-primary));animation:ksySpin 1.4s linear infinite}
+.ksy-over b{font-size:15px;line-height:1.35}.ksy-over small{font-size:12.5px;color:var(--kc-ink-2)}
+@keyframes ksySpin{to{transform:rotate(360deg)}}
+.ksy-spin{animation:ksySpin 1.4s linear infinite}
+.ksy-p{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--kc-ink-2)}.ksy-p.ksy-s{font-size:12px;margin:0}
+.ksy-st{display:flex;align-items:center;gap:9px;padding:11px 13px;margin-bottom:12px;border-radius:12px;background:var(--kc-surface-2);font-weight:650;font-size:14px}
+.ksy-st .ms{color:var(--kc-primary-text,var(--kc-primary))}
+.ksy-warn{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border-radius:11px;background:color-mix(in srgb,#f5b731 16%,transparent);font-size:13px;line-height:1.45}
+.ksy-ch{display:flex;align-items:flex-start;gap:12px;width:100%;margin:0 0 9px;padding:13px 14px;border-radius:14px;border:1.5px solid var(--kc-border);background:var(--kc-surface-2);color:var(--kc-ink);text-align:left;cursor:pointer;font:inherit}
+.ksy-ch:hover{border-color:var(--kc-primary)}
+.ksy-ch>.ms{font-size:24px;color:var(--kc-primary-text,var(--kc-primary))}
+.ksy-ch b{display:block;font-size:14.5px;margin-bottom:2px}.ksy-ch small{font-size:12.5px;line-height:1.4;color:var(--kc-ink-2)}
+.ksy-bk{display:inline-flex;align-items:center;gap:6px;margin-top:2px;padding:6px 2px;border:0;background:none;color:var(--kc-primary-text,var(--kc-primary));font:600 13px var(--kc-font);cursor:pointer;text-decoration:underline}
+.ksy-bk .ms{font-size:17px}
+.ksy-ban{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:10px 12px 10px 14px;border-radius:14px;background:var(--kc-surface,#1b1b1f);color:var(--kc-ink,#fff);border:1px solid var(--kc-border);box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:13.5px}
+.ksy-ban>.ms{color:var(--kc-primary-text,var(--kc-primary))}

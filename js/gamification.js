@@ -857,6 +857,7 @@ function _gamRenderMenu(){
       <button onclick="_gamCloseMenu();showScreen('social')"><span class="ms">emoji_events</span><span><b>Amis & classement</b><small>défie ta promo, partage tes cours</small></span></button>
       <button onclick="_gamCloseMenu();showScreen('agenda')"><span class="ms">calendar_month</span><span><b>Agenda</b><small>révisions, examens, évènements</small></span></button>
       <button onclick="_gamCloseMenu();showScreen('profil-hub')"><span class="ms">person</span><span><b>Mon profil</b><small>statistiques, activité, réglages</small></span></button>
+      ${window.kcSyncRow?window.kcSyncRow():''}
       ${logged
         ?`<button onclick="_gamCloseMenu();socialSignOut()"><span class="ms">logout</span><span><b>Se déconnecter</b></span></button>`
         :`<button onclick="_gamCloseMenu();socialOpenAuth('signup')"><span class="ms">login</span><span><b>Créer un compte / se connecter</b><small>pour ajouter des amis et entrer au classement</small></span></button>`}

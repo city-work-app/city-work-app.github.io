@@ -343,7 +343,7 @@ async function exportData(){
     const raw={};
     const keys=window.KStore?KStore.keys():Object.keys(localStorage);
     // lsRaw (data.js) : données décompressées → la sauvegarde reste du JSON lisible
-    keys.forEach(k=>{if(/^sp_/.test(k)||/^sb-/.test(k)||k==='kineplus-auth')return;   /* jetons de connexion : jamais dans un fichier */
+    keys.forEach(k=>{if(/^sp_/.test(k)||/^sb-/.test(k)||/^kp_sync_/.test(k)||k==='kineplus-auth')return;   /* jetons de connexion : jamais dans un fichier */
       const v=typeof LZ_KEYS!=='undefined'&&LZ_KEYS.has(k)&&typeof lsRaw==='function'?lsRaw(k):localStorage.getItem(k);if(v!=null)raw[k]=v;});
     const parts=['{"_version":5,"_app":"City Work","_exportDate":'+JSON.stringify(new Date().toISOString())+',"_raw":',JSON.stringify(raw),',"_idb":{'];
     let nDb=0,nRows=0;
