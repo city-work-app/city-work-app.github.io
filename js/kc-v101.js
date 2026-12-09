@@ -135,10 +135,29 @@ const ACT={
   new(_,b){kcAhMenu(b,[['playlist_add','Importer des questions',()=>pickCourse('Importer des questions',addTo)],['menu_book','Nouveau cours',()=>newCourse(LS('kp_qcm_f',''))],['create_new_folder','Nouvelle matière',()=>openModal('modal-nf')],'-',['history_edu','Importer une annale en PDF',()=>annaleImportOpen()]]);},
   cm(id,b){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;const go=f=>()=>{setCur(c.folderId,id);f();};
     kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))]]);},
-  mm(id,b){kcAhMenu(b,[['shuffle','Réviser toute la matière',()=>ACT.all(id)],['format_list_numbered','Cours après cours, dans l’ordre',()=>{setCur(id);startMatiereSequential();}],['add','Nouveau cours',()=>newCourse(id)],'-',['open_in_full','Ouvrir la matière',()=>openFolder(id)]]);}
+  mm(id,b){kcAhMenu(b,[['shuffle','Réviser toute la matière',()=>ACT.all(id)],['format_list_numbered','Cours après cours, dans l’ordre',()=>{setCur(id);startMatiereSequential();}],['add','Nouveau cours',()=>newCourse(id)],'-',['sort_by_alpha','Ranger les cours de A à Z',()=>sortMat(id,1)],['swap_vert','Ranger les cours de Z à A',()=>sortMat(id,-1)],['drag_indicator','Choisir l’ordre à la main',()=>notif(LS('kp_qcm_f','')===id||!J('kp_qcm_col',{})[id]?'Glisse un cours avec la souris pour le mettre où tu veux':'Ouvre la matière, puis glisse un cours avec la souris','ok')],'-',['open_in_full','Ouvrir la matière',()=>openFolder(id)]]);}
 };
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#kx-qcm [data-kq]');if(!b)return;e.stopPropagation();const f=ACT[b.dataset.kq];if(f)f(b.dataset.id||'',b);});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target;if(b&&b.matches&&b.matches('#kx-qcm [role=button][data-kq]')){e.preventDefault();ACT[b.dataset.kq](b.dataset.id,b);}});
+/* v126 : choisir l'ordre des cours — glisser une carte (souris) ou « Ranger de A à Z / Z à A » (menu ⋯ de la matière).
+   L'ordre est celui du tableau courses (le même que « Ordre » sur la page de la matière) : seules les places des cours concernés changent. */
+function placeOrder(ids){
+  const cs=G('courses',[])||[],set=new Set(ids),pos=[];cs.forEach((c,i)=>{if(set.has(c.id))pos.push(i);});
+  const by=new Map(cs.filter(c=>set.has(c.id)).map(c=>[c.id,c]));const L=ids.map(id=>by.get(id)).filter(Boolean);
+  if(L.length!==pos.length)return false;pos.forEach((p,k)=>{cs[p]=L[k];});
+  if(typeof saveAll==='function')saveAll();return true;
+}
+function sortMat(fid,dir){
+  const L=(G('courses',[])||[]).filter(c=>c.folderId===fid);if(L.length<2)return;
+  const cmp=typeof _kcNameCmp==='function'?_kcNameCmp:(a,b)=>String(a).localeCompare(String(b),'fr',{numeric:true,sensitivity:'base'});
+  L.sort((a,b)=>dir*cmp(a.name,b.name));
+  if(placeOrder(L.map(c=>c.id))){renderQcm();notif(`Cours rangés de ${dir>0?'A à Z':'Z à A'} · tu peux aussi les glisser`,'ok');}
+}
+document.addEventListener('pointerdown',e=>{
+  const t=e.target.closest&&e.target.closest('#kx-qcm .kx-cs>.kx-c[data-id]');
+  if(!t||e.pointerType==='touch'||Q||!window.kcSortRow||e.target.closest('.kx-mb,.kx-res-b'))return;
+  window.kcSortRow(t,e,{axis:'xy',done:o=>{const ids=o.map(x=>x.dataset.id).filter(Boolean);if(placeOrder(ids)){renderQcm();notif('Ordre des cours enregistré','ok');}}});
+});
 let qt=0;
 document.addEventListener('input',e=>{if(!e.target||e.target.id!=='kx-q')return;Q=e.target.value;clearTimeout(qt);qt=setTimeout(()=>{const p=e.target.selectionStart;renderQcm();const i=$('kx-q');if(i){i.focus();try{i.setSelectionRange(p,p);}catch(_){}}},140);});
 window.kcQcmHub=()=>showScreen('qcm-hub');

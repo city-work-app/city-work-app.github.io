@@ -485,3 +485,5 @@ body.cobalt .fia-go{margin-top:10px;height:42px;padding:0 16px;border-radius:11p
 #annales-hub-list .ah-tile.k125-sel .k125-ck{background:var(--kc-primary);border-color:var(--kc-primary)}
 #annales-hub-list .ah-tile.k125-sel .k125-ck .ms{opacity:1}
 @media (max-width:700px){.k125-bar small{display:none}.k125-bar b{flex:1 1 100%}}
+/* v126 : glisser une carte de cours sur la page QCM (kc-v101.js) */
+#kx-qcm .kx-c.k98-drag{box-shadow:0 14px 34px rgba(0,0,0,.35);outline:2px solid var(--kc-primary);outline-offset:-2px;cursor:grabbing}
