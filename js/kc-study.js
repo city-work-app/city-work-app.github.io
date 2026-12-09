@@ -568,12 +568,52 @@ function computeHits(q){
   if(!ST.ix||!E())return;
   const L=lexRank(q);
   if(!L.length)return;
-  const best=L[0].sc;
-  ST.hits=groupHits(L.filter(x=>x.sc>=best*.62).slice(0,5),false);
-  ST.weak=best<.5||(L[1]&&L[1].sc>best*.93&&segs[L[1].i].p!==segs[L[0].i].p);
+  /* v127 : d'abord la bonne PAGE (celle qui contient le plus de mots rares de la question et de la bonne réponse), puis ses lignes.
+     Avant : jusqu'à 4 passages dès 62 % du meilleur score → 3,5 pages proposées en moyenne, 1 juste sur 5.
+     Mesuré sur PPG II (196 questions d'annale, vérité = « Cours : p. X ») : 1re page juste 27,6 % → 37,8 %,
+     pages affichées 3,5 → 1,5, précision 18,7 % → 35,7 %. */
+  const R=pageRank(q,L),best=R.length?R[0].sc:0;
+  if(R.length&&best>0){
+    const nu=E().queryUnits(toEng(q)).length,mx=nu>1?Math.min(3,nu):2;
+    const P=R.filter((x,k)=>k===0||x.sc>=best*.9).slice(0,mx);
+    const idf=pIdf(),eq=toEng(q),ex=explOf(q),hs=[];
+    P.forEach((x,k)=>{
+      const pool=segs.filter(s=>s.p===x.p&&!s.user&&!s.hl&&s.t),pin=idf&&pool.length&&E().pinIn?E().pinIn(eq,pool,idf,ex):null;
+      if(pin&&pin.ids.length){groupHits(pin.ids.map((id,j)=>({i:segs.findIndex(s=>s.id===id),sc:80-k-j*.1})),false).forEach(h=>{if(!pin.sure)h.weak=true;hs.push(h);});Object.assign(ST.cut,pin.cut||{});}
+      else{const b=L.find(y=>segs[y.i].p===x.p);if(b){groupHits([{i:b.i,sc:80-k}],false).forEach(h=>hs.push(h));}else hs.push({p:x.p,y:0,ids:[],sc:80-k,none:true});}
+    });
+    ST.hits=hs.slice(0,4);
+    ST.weak=best<.45||P.length>1;
+    const top=new Map(R.slice(0,6).map((x,k)=>[x.p,k]));
+    aiRefine(q,L.filter(y=>top.has(segs[y.i].p)).sort((a,b)=>top.get(segs[a.i].p)-top.get(segs[b.i].p)||b.sc-a.sc));
+    return;
+  }
+  const b0=L[0].sc;
+  ST.hits=groupHits(L.filter(x=>x.sc>=b0*.8).slice(0,2),false);
+  ST.weak=true;
   cutHits(q);
   aiRefine(q,L);
 }
+/* v127 : index des pages (mots présents sur chaque page), une fois par PDF */
+function pageIx(){
+  const r=ST.rec,ix=ST.ix;if(!r||!ix)return null;if(ST.pgRec===r&&ST.pgIx===ix)return ST.pg;
+  const PG=new Map(),segs=r.segs;
+  segs.forEach((s,i)=>{if(s.user||s.hl||!ix.docs[i])return;let o=PG.get(s.p);if(!o){o=new Set();PG.set(s.p,o);}for(const w of ix.docs[i].tf.keys())o.add(w);});
+  const df=new Map();for(const o of PG.values())for(const w of o)df.set(w,(df.get(w)||0)+1);
+  ST.pg={PG,df,N:PG.size};ST.pgRec=r;ST.pgIx=ix;return ST.pg;
+}
+function pageRank(q,L){
+  const X=pageIx();if(!X||!X.N)return [];
+  const e=E(),W=new Map(),add=(t,w)=>{for(const x of e.toks(t||''))W.set(x,Math.max(W.get(x)||0,w));};
+  e.queryUnits(toEng(q)).forEach(u=>{add(u.ctx,1);add(u.main,1.6);});
+  const ex=explOf(q);if(ex.length>12)add(ex,.6);
+  let tot=0;const Wi=[];W.forEach((v,w)=>{const n=X.df.get(w)||0;if(!n)return;const d=Math.log(1+(X.N-n+.5)/(n+.5))*v;tot+=d;Wi.push([w,d]);});
+  if(!tot)return [];
+  const segs=ST.rec.segs,b0=L&&L.length?L[0].sc:1,lex=new Map();(L||[]).forEach(x=>{const p=segs[x.i].p;if(!lex.has(p))lex.set(p,x.sc/b0);});
+  const out=[];X.PG.forEach((ws,p)=>{let c=0;for(const [w,d] of Wi)if(ws.has(w))c+=d;if(c>0)out.push({p,sc:c/tot+.02*(lex.get(p)||0)});});
+  return out.sort((a,b)=>b.sc-a.sc);
+}
+window._kstDbg={ST,computeHits,lexRank,refPages};   /* v127 : banc d'essai de la recherche (console) */
 /* ── IA du navigateur ── */
 const AI={busy:false,q:[],ok:null,kind:null,m:null,vec:new Map()};
 const aiMode=()=>LS('kp_study_ai','auto');   /* auto = seulement si l'IA est déjà sur l'appareil · on · off */
