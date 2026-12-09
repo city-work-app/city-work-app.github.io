@@ -859,7 +859,13 @@ function blocksResume(){
   const d=cid?resAll()['c:'+cid]:null;
   if(!d){box.hidden=true;return;}
   const left=d.qids.length-d.cur;box.hidden=false;
-  box.innerHTML=`<span class="mb2-r-ic"><span class="ms">play_circle</span></span><div><b>Reprendre là où tu t’es arrêté</b><small>Question ${d.cur+1} sur ${d.qids.length} · encore ${left} · ${d.correct||0} bonne${(d.correct||0)>1?'s':''}</small></div><button type="button" class="btn btn-p btn-sm" onclick="kcResume('${esc(d.key)}')">Reprendre</button>`;
+  /* v123 : carte sur deux lignes (texte puis boutons) + vrai choix « ne pas continuer » */
+  const pc=Math.round(d.cur/Math.max(1,d.qids.length)*100),ok=d.correct||0;
+  box.innerHTML=`<div class="kr3-top"><span class="mb2-r-ic"><span class="ms">play_circle</span></span><div class="kr3-tx"><b>QCM laissé en cours</b><small>Question ${d.cur+1} sur ${d.qids.length} · encore ${left} · ${ok} bonne${ok>1?'s':''}</small><i class="kr3-bar"><i style="width:${pc}%"></i></i></div></div>
+    <div class="kr3-act"><button type="button" class="btn btn-p btn-sm kr3-go" onclick="kcResume('${esc(d.key)}')"><span class="ms">play_arrow</span>Reprendre</button><button type="button" class="btn btn-g btn-sm k89-fresh kr3-no" data-k="${esc(d.key)}"><span class="ms">close</span>Ne pas continuer</button></div>
+    <p class="kr3-hint">« Ne pas continuer » oublie ce QCM en pause : tu choisis ensuite les questions que tu veux.</p>`;
+  box.querySelector('.kr3-no').onclick=e=>{e.stopPropagation();if(typeof window.kcForgetResume==='function')window.kcForgetResume(d);box.hidden=true;
+    try{const r=$('kc-course-resume');if(r)r.remove();}catch(_){}notify('QCM en pause oublié : choisis tes questions','ok');};
 }
 async function blocksStudyRow(){
   const row=$('mb2-study');if(!row)return;

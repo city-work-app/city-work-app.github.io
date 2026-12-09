@@ -493,3 +493,16 @@ body.cobalt .topbar .logo::before{box-shadow:inset 0 0 0 1px rgba(255,255,255,.1
 .kp-hlrow input{width:100%;accent-color:#eab308;margin:2px 0 0}
 .kp-hlrow small{display:flex;justify-content:space-between;font:500 11px var(--kc-font,inherit);color:var(--kc-ink-2,inherit)}
 .kp-hlrow small i{font-style:normal}
+/* v123 : carte « QCM laissé en cours » de la fenêtre Réviser, sur deux lignes */
+.mb3-resume:has(.kr3-top){flex-direction:column;align-items:stretch;gap:10px;padding:14px 16px}
+.kr3-top{display:flex;align-items:center;gap:12px}
+.kr3-top .mb2-r-ic{flex:none;display:grid;place-items:center}
+.mb3-resume .kr3-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mb3-resume .kr3-tx b{font-size:15px;line-height:1.25}
+.mb3-resume .kr3-tx small{font-size:12.5px;line-height:1.35}
+.kr3-bar{display:block;height:5px;border-radius:3px;background:color-mix(in srgb,var(--kc-ink) 12%,transparent);overflow:hidden;margin-top:3px}
+.kr3-bar>i{display:block;height:100%;border-radius:3px;background:var(--kc-primary)}
+.kr3-act{display:flex;gap:8px;flex-wrap:wrap}
+.kr3-act .btn{flex:1 1 140px;justify-content:center;display:inline-flex;align-items:center;gap:6px;margin:0!important;white-space:nowrap}
+.kr3-act .btn .ms{font-size:18px}
+.kr3-hint{margin:0;font-size:11.5px;line-height:1.35;color:var(--kc-ink-2)}
