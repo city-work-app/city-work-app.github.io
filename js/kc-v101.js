@@ -40,6 +40,7 @@ const Z={n:0,ok:0,mid:0,q:[]};
 
 /* ═════════════ 1. Page QCM ═════════════ */
 let Q='',DONE=false;
+const SEL={on:false,f:null,set:new Set(),last:-1};   /* v129 : sélection de cours à supprimer */
 function mats(B){
   const cs=G('courses',[])||[],sf=G('subFolders',[])||[];
   return (G('folders',[])||[]).filter(f=>!isAn(f)).map(f=>{
@@ -50,6 +51,7 @@ function mats(B){
   });
 }
 function cTile(x,rs){
+  if(SEL.on&&SEL.f===x.c.folderId){const on=SEL.set.has(x.c.id);return `<div class="kx-c k129-pk${on?' on':''}" role="button" tabindex="0" data-pk="${x.c.id}"><span class="k125-ck k129-ck" aria-hidden="true"><span class="ms">check</span></span><span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>${pl(x.s.n,'question')}</small></span></div>`;}
   const s=x.s,p=s.n?Math.round(s.ok/s.n*100):0,r=rs['c:'+x.c.id];
   if(!s.n)return `<button type="button" class="kx-c none" data-kq="add" data-id="${x.c.id}"><span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>Aucune question · <u>ajouter</u></small></span></button>`;
   return `<div class="kx-c" role="button" tabindex="0" data-kq="go" data-id="${x.c.id}">
@@ -98,13 +100,36 @@ function renderQcm(){
         <div><b translate="no">${esc(m.f.name)}</b><small>${pl(m.L.length,'cours','cours')} · ${pl(m.n,'question')}${m.n?` · ${p} % acquis`:''}</small></div>
         ${m.n?`<button type="button" class="btn btn-g" data-kq="all" data-id="${m.f.id}"><span class="ms">play_arrow</span>Tout</button>`:''}
         <button type="button" class="kx-mb" data-kq="mm" data-id="${m.f.id}" aria-label="Options de la matière"><span class="ms">more_horiz</span></button><span class="ms kx-chev">expand_more</span></header>
-      ${op?`<div class="kx-cs">${full.concat(showNone?none:[]).map(x=>cTile(x,rs)).join('')}${!m.L.length?`<button type="button" class="kx-c none" data-kq="nc" data-id="${m.f.id}"><span class="kx-c-t"><b>Créer un cours</b><small>Cette matière est vide</small></span></button>`:''}</div>${!showNone&&none.length?`<button type="button" class="kx-more" data-kq="f" data-id="${m.f.id}">${pl(none.length,'cours','cours')} sans question</button>`:''}`:''}</section>`;};
+      ${op?`<div class="kx-cs">${(SEL.on&&SEL.f===m.f.id?L:full.concat(showNone?none:[])).map(x=>cTile(x,rs)).join('')}${!m.L.length?`<button type="button" class="kx-c none" data-kq="nc" data-id="${m.f.id}"><span class="kx-c-t"><b>Créer un cours</b><small>Cette matière est vide</small></span></button>`:''}</div>${!showNone&&none.length?`<button type="button" class="kx-more" data-kq="f" data-id="${m.f.id}">${pl(none.length,'cours','cours')} sans question</button>`:''}`:''}</section>`;};
   const shown=sel?M.filter(m=>m.f.id===sel):live;
   let h=shown.map(sec).join('');
   if(!sel&&done.length){const dh=DONE||q||!live.some(m=>m.n)?done.map(sec).join(''):'';
     h+=`<button type="button" class="kx-done" data-kq="done"><span class="ms">${dh?'expand_less':'expand_more'}</span>Matières terminées <em>${done.length}</em></button>${dh}`;}
   list.innerHTML=h||(q?'<div class="ah-empty"><span class="ms">search_off</span><b>Rien trouvé</b><small>Essaie un autre mot.</small></div>':'');
+  if(SEL.on){const sec=list.querySelector(`.kx-mat[data-mid="${SEL.f}"]`);if(sec){sec.insertAdjacentHTML('beforeend',`<div class="k125-bar" id="k129-bar"><b></b><small>Maj + clic : plusieurs d’affilée</small><button type="button" class="btn btn-sm btn-g" data-sel="all"></button><button type="button" class="btn btn-sm k125-bad" data-sel="del"><span class="ms">delete</span>Supprimer…</button><button type="button" class="btn btn-sm btn-g" data-sel="end">Terminer</button></div>`);selBar();}else SEL.on=false;}
 }
+window.kcQcmRender=()=>{if($('kx-qcm'))renderQcm();};
+/* v129 : supprimer des cours depuis la page QCM (un seul : menu ⋯ ; plusieurs : « Sélectionner ») → fenêtre de kc-v125.js
+   (tout / seulement les questions / seulement les PDF) */
+const selIds=()=>[...document.querySelectorAll('#kx-qcm [data-pk]')].map(x=>x.dataset.pk);
+function selStart(fid,first){SEL.on=true;SEL.f=fid;SEL.set=new Set(first?[first]:[]);SEL.last=-1;Q='';const o=J('kp_qcm_col',{});if(o[fid]){delete o[fid];JS('kp_qcm_col',o);}renderQcm();if(first)SEL.last=selIds().indexOf(first);const sec=document.querySelector(`#kx-qcm .kx-mat[data-mid="${fid}"]`);if(sec)sec.scrollIntoView({block:'start',behavior:'smooth'});}
+function selEnd(){SEL.on=false;SEL.set.clear();renderQcm();}
+window.kcQcmEndSel=()=>{SEL.on=false;SEL.set.clear();};
+function selBar(){const b=$('k129-bar');if(!b)return;const n=SEL.set.size,t=selIds().length;b.querySelector('b').textContent=n?pl(n,'cours','cours')+' sélectionné'+(n>1?'s':''):'Touche les cours à supprimer';b.querySelector('[data-sel=all]').textContent=n===t?'Aucun':'Tout';b.querySelector('[data-sel=del]').disabled=!n;
+  document.querySelectorAll('#kx-qcm [data-pk]').forEach(x=>x.classList.toggle('on',SEL.set.has(x.dataset.pk)));}
+function delC(ids){if(typeof window.kcDeleteCourses==='function')window.kcDeleteCourses(ids);else notif('Recharge la page pour supprimer','err');}
+async function renameC(id){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c||typeof kcPrompt!=='function')return;const n=await kcPrompt('Nouveau nom du cours',c.name);if(!n||!n.trim())return;c.name=n.trim();if(typeof saveAll==='function')saveAll();renderQcm();notif('Cours renommé','ok');}
+document.addEventListener('click',e=>{
+  if(!SEL.on||!e.target.closest)return;
+  const b=e.target.closest('#kx-qcm [data-sel]');if(b){e.stopPropagation();const a=b.dataset.sel;
+    if(a==='end')selEnd();else if(a==='all'){const t=selIds();if(SEL.set.size===t.length)SEL.set.clear();else t.forEach(id=>SEL.set.add(id));selBar();}
+    else if(a==='del'&&SEL.set.size){const ids=[...SEL.set];delC(ids);}return;}
+  const t=e.target.closest('#kx-qcm [data-pk]');if(t){e.stopPropagation();const L=selIds(),i=L.indexOf(t.dataset.pk),id=t.dataset.pk;
+    if(e.shiftKey&&SEL.last>=0){const a=Math.min(i,SEL.last),z=Math.max(i,SEL.last),add=!SEL.set.has(id);for(let k=a;k<=z;k++)add?SEL.set.add(L[k]):SEL.set.delete(L[k]);}else SEL.set.has(id)?SEL.set.delete(id):SEL.set.add(id);
+    SEL.last=i;selBar();}
+},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SEL.on&&!document.querySelector('.kc-dlg-bg')&&document.body.dataset.screen==='qcm-hub'){e.preventDefault();selEnd();}},true);
+new MutationObserver(()=>{if(SEL.on&&document.body.dataset.screen!=='qcm-hub'){SEL.on=false;SEL.set.clear();}}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 const pickCourse=(title,ok)=>{
   const fs=(G('folders',[])||[]).filter(f=>!isAn(f)&&!arch(f.id)),cs=G('courses',[])||[],cf=LS('kp_qcm_f','');
   if(!cs.some(c=>fs.some(f=>f.id===c.folderId))){notif('Crée d’abord une matière et un cours','err');if(!fs.length)openModal('modal-nf');return;}
@@ -134,8 +159,8 @@ const ACT={
   nav(id){if(id==='all-flashcards'&&typeof openAllFlashcards==='function')openAllFlashcards();else showScreen(id);},
   new(_,b){kcAhMenu(b,[['playlist_add','Importer des questions',()=>pickCourse('Importer des questions',addTo)],['menu_book','Nouveau cours',()=>newCourse(LS('kp_qcm_f',''))],['create_new_folder','Nouvelle matière',()=>openModal('modal-nf')],'-',['history_edu','Importer une annale en PDF',()=>annaleImportOpen()]]);},
   cm(id,b){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;const go=f=>()=>{setCur(c.folderId,id);f();};
-    kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))]]);},
-  mm(id,b){kcAhMenu(b,[['shuffle','Réviser toute la matière',()=>ACT.all(id)],['format_list_numbered','Cours après cours, dans l’ordre',()=>{setCur(id);startMatiereSequential();}],['add','Nouveau cours',()=>newCourse(id)],'-',['sort_by_alpha','Ranger les cours de A à Z',()=>sortMat(id,1)],['swap_vert','Ranger les cours de Z à A',()=>sortMat(id,-1)],['drag_indicator','Choisir l’ordre à la main',()=>notif(LS('kp_qcm_f','')===id||!J('kp_qcm_col',{})[id]?'Glisse un cours avec la souris pour le mettre où tu veux':'Ouvre la matière, puis glisse un cours avec la souris','ok')],'-',['open_in_full','Ouvrir la matière',()=>openFolder(id)]]);}
+    kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))],['edit','Renommer',()=>renameC(id)],['checklist','Sélectionner plusieurs cours',()=>selStart(c.folderId,id)],'-',['delete','Supprimer…',()=>delC([id]),'bad']]);},
+  mm(id,b){kcAhMenu(b,[['shuffle','Réviser toute la matière',()=>ACT.all(id)],['format_list_numbered','Cours après cours, dans l’ordre',()=>{setCur(id);startMatiereSequential();}],['add','Nouveau cours',()=>newCourse(id)],'-',['sort_by_alpha','Ranger les cours de A à Z',()=>sortMat(id,1)],['swap_vert','Ranger les cours de Z à A',()=>sortMat(id,-1)],['checklist','Sélectionner des cours (supprimer)',()=>selStart(id)],['drag_indicator','Choisir l’ordre à la main',()=>notif(LS('kp_qcm_f','')===id||!J('kp_qcm_col',{})[id]?'Glisse un cours avec la souris pour le mettre où tu veux':'Ouvre la matière, puis glisse un cours avec la souris','ok')],'-',['open_in_full','Ouvrir la matière',()=>openFolder(id)]]);}
 };
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#kx-qcm [data-kq]');if(!b)return;e.stopPropagation();const f=ACT[b.dataset.kq];if(f)f(b.dataset.id||'',b);});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target;if(b&&b.matches&&b.matches('#kx-qcm [role=button][data-kq]')){e.preventDefault();ACT[b.dataset.kq](b.dataset.id,b);}});
@@ -155,7 +180,7 @@ function sortMat(fid,dir){
 }
 document.addEventListener('pointerdown',e=>{
   const t=e.target.closest&&e.target.closest('#kx-qcm .kx-cs>.kx-c[data-id]');
-  if(!t||e.pointerType==='touch'||Q||!window.kcSortRow||e.target.closest('.kx-mb,.kx-res-b'))return;
+  if(!t||e.pointerType==='touch'||Q||SEL.on||!window.kcSortRow||e.target.closest('.kx-mb,.kx-res-b'))return;
   window.kcSortRow(t,e,{axis:'xy',done:o=>{const ids=o.map(x=>x.dataset.id).filter(Boolean);if(placeOrder(ids)){renderQcm();notif('Ordre des cours enregistré','ok');}}});
 });
 let qt=0;

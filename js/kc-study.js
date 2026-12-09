@@ -544,8 +544,12 @@ function cutHits(q){
   ST.cut={};const idf=pIdf();if(!idf||!E().lineCut)return;const eq=toEng(q),ex=explOf(q);
   ST.hits.forEach(h=>{if(h.manual)return;h.ids.forEach(id=>{const k=E().lineCut(eq,segById(id),idf,ex);if(k)ST.cut[id]=k;});});
 }
+/* v129 : une page = un seul bouton « p. 20 » (avant : deux endroits de la même page → « p. 20 p. 20 ») */
+function onePerPage(H){const out=[];H.forEach(h=>{const g=out.find(o=>o.p===h.p);if(!g){out.push(Object.assign({},h,{ids:(h.ids||[]).slice()}));return;}
+  (h.ids||[]).forEach(id=>{if(!g.ids.includes(id))g.ids.push(id);});g.y=Math.min(g.y,h.y);g.sc=Math.max(g.sc,h.sc);if(g.none&&!h.none)g.none=false;if(!h.weak)g.weak=g.weak&&h.weak;});return out;}
 function hitRects(h){return h.ids.map(segById).filter(s=>s&&s.p===h.p).flatMap(s=>ST.cut&&ST.cut[s.id]?ST.cut[s.id].map(i=>s.r[i]).filter(Boolean):s.r);}
-function computeHits(q){
+function computeHits(q){computeHits0(q);if(ST.hits.length>1)ST.hits=onePerPage(ST.hits);}
+function computeHits0(q){
   ST.hits=[];ST.hi=0;ST.weak=false;ST.cut={};
   if(!ST.rec||!ST.rec.segs)return;
   const segs=ST.rec.segs,links=(ST.rec.links||{})[q.id];

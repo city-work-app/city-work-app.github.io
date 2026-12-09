@@ -271,6 +271,7 @@ function tbRun(id){
   if(id.startsWith('n:')){const n0=readNav(),it=n0&&n0.items[id.slice(2)];if(it)it.el.click();return;}
   if(id==='a:full'){
     const d=document,el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
+    if(!on&&window.kcFsSoft&&window.kcFsSoft()){if(window.kcFsSoftTip)window.kcFsSoftTip();return;}
     try{if(on)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(p&&p.catch)p.catch(()=>{});}}catch(e){if(typeof showNotif==='function')showNotif('Le navigateur a refusé le plein écran','err');}
     return;
   }

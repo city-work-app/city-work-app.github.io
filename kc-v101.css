@@ -487,3 +487,11 @@ body.cobalt .fia-go{margin-top:10px;height:42px;padding:0 16px;border-radius:11p
 @media (max-width:700px){.k125-bar small{display:none}.k125-bar b{flex:1 1 100%}}
 /* v126 : glisser une carte de cours sur la page QCM (kc-v101.js) */
 #kx-qcm .kx-c.k98-drag{box-shadow:0 14px 34px rgba(0,0,0,.35);outline:2px solid var(--kc-primary);outline-offset:-2px;cursor:grabbing}
+/* v129 : sélectionner des cours sur la page QCM */
+#kx-qcm .kx-c.k129-pk{position:relative;cursor:pointer;user-select:none;-webkit-user-select:none;padding-left:54px}
+#kx-qcm .k129-ck{position:absolute;left:16px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--kc-ink) 32%,transparent);background:transparent}
+#kx-qcm .k129-ck .ms{font-size:16px;color:#fff;opacity:0}
+#kx-qcm .kx-c.k129-pk.on{outline:2px solid var(--kc-primary);outline-offset:-2px;background:color-mix(in srgb,var(--kc-primary) 9%,var(--kc-surface,transparent))}
+#kx-qcm .kx-c.k129-pk.on .k129-ck{background:var(--kc-primary);border-color:var(--kc-primary)}
+#kx-qcm .kx-c.k129-pk.on .k129-ck .ms{opacity:1}
+#kx-qcm .kx-mat>.k125-bar{margin:12px 14px 14px}

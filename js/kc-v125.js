@@ -41,7 +41,7 @@ async function delCourses(ids){
     try{_selectedCourses.clear();_courseSelectMode=false;}catch(e){}
     saveAll();
     if(onScr('course')&&S.has(curC)){if(v==='all'){if(typeof goBackFromCourse==='function')goBackFromCourse();}else renderCourse();}
-    relist();
+    relist();if(D.body.dataset.screen==='qcm-hub'&&window.kcQcmRender){window.kcQcmEndSel&&window.kcQcmEndSel();window.kcQcmRender();}
     notif(v==='all'?`${pl(n,'thème')} supprimé${n>1?'s':''}`:v==='qs'?`${pl(nq,'question')} supprimée${nq>1?'s':''} (${n>1?'les thèmes restent':'le thème reste'})`:`${pl(np,'PDF','PDF')} retiré${np>1?'s':''}`);
   }
 }

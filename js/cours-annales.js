@@ -1737,8 +1737,12 @@ function pinIndex(P){const n=P.pages.length,B={},df=new Map();P.segs.forEach(s=>
 /* v117 : les mots de la question → poids (bonne réponse ×2, question ×1, explication ×1, autres réponses ×0,4) */
 function pinQ(q,expl){
   const ca=q.correct>=0&&q.answers[q.correct]||q.free&&q.answers[0]||'',meta=!ca||PMETA.test(ca),A=new Set(ptk(meta?q.answers.filter(a=>!PMETA.test(a)).join(' '):ca)),Q=new Set(ptk(q.text+' '+(expl||''))),O=new Set(ptk(q.answers.join(' ')));
-  return {meta,A,Q,O,U:new Set([...A,...Q,...O]),g:w=>Math.max(A.has(w)?(meta?1:2):0,Q.has(w)?1:0,O.has(w)?.4:0)};
+  /* v129 : bonne réponse en plusieurs morceaux (« la sustancia gris periacueductal y el núcleo rafe magno ») → chaque morceau doit avoir sa ligne */
+  const parts=meta?null:String(ca).split(/\s*(?:[,;\/+]|\s(?:y|e|et|and|ou|o|u)\s)\s*/i).map(t=>ptk(t)).filter(p=>p.length);
+  return {meta,A,Q,O,U:new Set([...A,...Q,...O]),g:w=>Math.max(A.has(w)?(meta?1:2):0,Q.has(w)?1:0,O.has(w)?.4:0),parts:parts&&parts.length>1?parts:null};
 }
+/* part d'un morceau de réponse (mots pondérés par leur rareté) présente dans un texte */
+function partCov(P,W,idf){let c=0,t=0;P.forEach(w=>{const d=idf(w);t+=d;if(W.has(w))c+=d;});return t?c/t:0;}
 function pinIn(q,pool,idf,expl){
   const K=pinQ(q,expl),{A,Q,U}=K;
   let tot=0;U.forEach(w=>{if(A.has(w)||Q.has(w))tot+=idf(w);});
@@ -1747,6 +1751,9 @@ function pinIn(q,pool,idf,expl){
     if(s.hd||s.title)v*=.3;if(/et al|\b(19|20)\d\d\s?[;:]|\bcap\. ?\d/.test(s.t))v*=.3;return {v,c,s};}).sort((a,b)=>b.v-a.v);
   const b=sc[0];if(!b||b.v<=0||!b.c)return null;
   const ids=sc.filter(x=>x.c&&x.v>=b.v*.72).slice(0,2).map(x=>x.s.id),cut={};
+  if(K.parts){const ws=new Map(sc.map(x=>[x.s.id,new Set(ptk(x.s.t))]));
+    K.parts.forEach(P=>{if(ids.some(id=>partCov(P,ws.get(id),idf)>=.6))return;let best=null,bv=0;sc.forEach(x=>{const c=partCov(P,ws.get(x.s.id),idf);if(c>bv){bv=c;best=x;}});
+      if(best&&bv>=.6&&!ids.includes(best.s.id)&&ids.length<4)ids.push(best.s.id);});}
   ids.forEach(id=>{const s=pool.find(x=>x.id===id),k=s&&lineCut(q,s,idf,expl,K);if(k)cut[id]=k;});
   return {ids,cut,sure:b.c/Math.max(1,tot)>=.12};
 }
@@ -1775,7 +1782,9 @@ function lineCut(q,s,idf,expl,K){
   const T=rectTexts(s),U=lineUnits(T);if(U.length<2)return null;
   const v=U.map(us=>{let x=0;new Set(ptk(us.map(i=>T[i]).join(' '))).forEach(w=>{x+=idf(w)*K.g(w);});return x;}),mx=Math.max(...v);if(!(mx>0))return null;
   const bi=v.indexOf(mx);let a=bi,b=bi;while(a>0&&v[a-1]>=mx*.5)a--;while(b<v.length-1&&v[b+1]>=mx*.5)b++;
-  if(a===0&&b===v.length-1)return null;const k=[];for(let i=a;i<=b;i++)k.push(...U[i]);return k;
+  const keep=new Set();for(let i=a;i<=b;i++)keep.add(i);
+  if(K.parts)U.forEach((us,i)=>{if(keep.has(i))return;const W=new Set(ptk(us.map(j=>T[j]).join(' ')));if(K.parts.some(P=>partCov(P,W,idf)>=.6))keep.add(i);});   /* v129 : chaque morceau de la réponse garde sa ligne */
+  if(keep.size===U.length)return null;const k=[];[...keep].sort((x,y)=>x-y).forEach(i=>k.push(...U[i]));return k;
 }
 /* rien à lire sur la page (schéma, photo) : une petite languette sur le bord, pas toute la page */
 const PTAB=[[0,.04,.012,.2]];

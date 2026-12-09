@@ -2229,7 +2229,8 @@ function toggleFocusMode(e){
   const active=document.body.classList.toggle('focus-mode'),byHand=!!e;
   if(active){
     _fmFs=false;
-    if(!_fsNow()){
+    if(!_fsNow()&&window.kcFsSoft&&window.kcFsSoft()){if(byHand&&window.kcFsSoftTip)window.kcFsSoftTip();}
+    else if(!_fsNow()){
       const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;
       let said=false;const no=()=>{said=true;if(typeof showNotif==='function')showNotif('Ton navigateur refuse le plein écran : j’ai quand même caché les menus','info');};
       if(!f)no();

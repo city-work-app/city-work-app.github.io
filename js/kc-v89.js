@@ -39,8 +39,19 @@ const fsEl=()=>D.fullscreenElement||D.webkitFullscreenElement||null;
 const fsReq=el=>{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(!f)return Promise.reject();try{return Promise.resolve(f.call(el));}catch(e){return Promise.reject(e);}};
 const fsExit=()=>{const f=D.exitFullscreen||D.webkitExitFullscreen;try{const p=f&&f.call(D);if(p&&p.catch)p.catch(()=>{});}catch(e){}};
 let FS_PICK=0,FS_RESTORE=false;
+/* v129 : « plein écran sans message » — le message « Pour quitter le plein écran, appuyez sur Échap » vient du navigateur
+   à CHAQUE demande de plein écran par le site (impossible à enlever). Réglage kp_fs_soft = '1' : le site ne le demande plus,
+   il cache seulement ses menus ; le plein écran de la FENÊTRE (Mac : bouton vert / ⌃⌘F) n'affiche pas ce message.
+   Aussi : fenêtre déjà aussi grande que l'écran → inutile de redemander (même rendu, pas de message). */
+const IS_MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'');
+const winFull=()=>innerWidth>=screen.width-1&&innerHeight>=screen.height-1;
+window.kcFsSoft=()=>LS('kp_fs_soft','0')==='1'||winFull();
+window.kcFsHow=()=>IS_MAC?'le bouton vert en haut à gauche de la fenêtre, ou ⌃ Ctrl + ⌘ Cmd + F':'la touche F11';
+function softTip(){if(winFull())return;notify('Menus cachés. Pour cacher aussi la barre du navigateur, sans message : '+window.kcFsHow(),'info');}
+window.kcFsSoftTip=softTip;
 /* un élément en plein écran qui disparaît (Ma ville quand on clique sur Accueil) = écran gris → tout le site passe en plein écran */
 function fsKeep(){
+  if(window.kcFsSoft())return;
   const f=fsEl();if(!f||f===H||f===D.body)return;
   const sc=f.closest&&f.closest('.screen');
   if(f.getClientRects().length&&(!sc||sc.classList.contains('active')))return;   /* encore visible : rien à faire */
@@ -62,6 +73,7 @@ D.addEventListener('fullscreenchange',()=>{
 });
 function fsTryRestore(e){
   if(!FS_RESTORE||fsEl())return;
+  if(window.kcFsSoft()){FS_RESTORE=false;return;}
   if(e&&e.type==='keydown'&&(e.key==='Escape'||e.key==='f'||e.key==='F'))return;
   FS_RESTORE=false;FS_PICK=0;fsReq(H).catch(()=>{});
 }
@@ -362,11 +374,13 @@ function settingsCard(){
   const host=$('kc-look-card');if(!host||$('k89-set-card'))return;
   const c=D.createElement('div');c.className='settings-card';c.id='k89-set-card';
   c.innerHTML=`<div class="settings-card-hd" style="display:flex;align-items:center;gap:10px"><span class="ms" style="font-size:18px;color:var(--primary)">tune</span>
-    <div><div class="settings-card-title">Accueil et musique</div><div class="settings-card-desc">Taille de l’accueil et apparence du lecteur Spotify</div></div></div>
+    <div><div class="settings-card-title">Accueil, plein écran et musique</div><div class="settings-card-desc">Taille de l’accueil, plein écran, apparence du lecteur Spotify</div></div></div>
     <label class="k89-sw"><input type="checkbox" id="k89-fit-sw"${LS(FITK,'1')!=='0'?' checked':''}><i></i><span>L’accueil tient dans l’écran (salutation discrète, cadres calés sur le bas)</span></label>
+    <label class="k89-sw"><input type="checkbox" id="k129-fs-sw"${LS('kp_fs_soft','0')==='1'?' checked':''}><i></i><span>Plein écran sans le message « Pour quitter le plein écran, appuyez sur Échap » : le site cache seulement ses menus, et tu mets la fenêtre en plein écran avec ${window.kcFsHow()}</span></label>
     <button type="button" class="btn btn-g btn-sm" onclick="kcMusicUiOpen()"><span class="ms">queue_music</span>Réglages du lecteur de musique</button>`;
   host.after(c);
   c.querySelector('#k89-fit-sw').addEventListener('change',e=>window.kcHomeFit(e.target.checked));
+  c.querySelector('#k129-fs-sw').addEventListener('change',e=>{SS('kp_fs_soft',e.target.checked?'1':'0');if(e.target.checked&&fsEl())fsExit();notify(e.target.checked?'Plein écran sans message activé · pour la fenêtre : '+window.kcFsHow():'Plein écran normal remis','ok');});
 }
 setTimeout(()=>{spPanelBtn();settingsCard();},1500);
 

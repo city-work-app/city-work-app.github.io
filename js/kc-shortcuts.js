@@ -227,6 +227,7 @@ function fsToggle(){
   const d=document,el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
   try{
     if(on){const ex=d.exitFullscreen||d.webkitExitFullscreen;const p=ex&&ex.call(d);if(p&&p.catch)p.catch(()=>{});spToast('fullscreen_exit','Plein écran désactivé');}
+    else if(window.kcFsSoft&&window.kcFsSoft()){if(typeof toggleFocusMode==='function'&&document.body.dataset.screen==='quiz'){toggleFocusMode(true);}else if(window.kcFsSoftTip)window.kcFsSoftTip();}
     else{const rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!rq){notify('Ton navigateur ne permet pas le plein écran','err');return;}
       const p=rq.call(el);if(p&&p.catch)p.catch(()=>notify('Le navigateur a refusé le plein écran','err'));spToast('fullscreen','Plein écran · F ou Échap pour sortir');}
   }catch(e){notify('Plein écran impossible ici','err');}
