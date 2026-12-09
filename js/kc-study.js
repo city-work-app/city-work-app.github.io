@@ -825,7 +825,12 @@ new MutationObserver(()=>{if(!inQuiz()){if(ST.open){document.body.classList.remo
 
 /* ═════════════ 4. Reprendre un QCM quitté en cours ═════════════ */
 const RES_KEY='kp_resumes',RES_MAX=12,RES_TTL=14*864e5;
-function resAll(){const o=J(RES_KEY,{}),now=Date.now();let ch=false;Object.keys(o).forEach(k=>{if(!o[k]||now-(o[k].savedAt||0)>RES_TTL){delete o[k];ch=true;}});if(ch)JS(RES_KEY,o);return o;}
+/* v128 : une sauvegarde dont toutes les questions restantes ont été faites APRÈS elle dans une session terminée
+   (questionStats.lastAskedAt, écrit à la fin d'une session) = QCM fini ailleurs → oubliée. Nettoie aussi les anciennes. */
+function resFinished(d,QS){if(!d||!Array.isArray(d.qids)||!d.qids.length||!QS)return false;const t=d.savedAt||0,rest=d.qids.slice(Math.max(0,d.cur|0));return rest.length>0&&rest.every(id=>QS[id]&&(QS[id].lastAskedAt||0)>t);}
+function resAll(){const o=J(RES_KEY,{}),now=Date.now(),QS=G('questionStats',null);let ch=false;Object.keys(o).forEach(k=>{if(!o[k]||now-(o[k].savedAt||0)>RES_TTL||resFinished(o[k],QS)){delete o[k];ch=true;}});if(ch)JS(RES_KEY,o);
+  const r=J('kcu_resume',null);if(r&&resFinished(r,QS)&&!(sess()&&sess().qs)){try{localStorage.removeItem('kcu_resume');}catch(e){}const b=$('resume-banner');if(b)b.style.display='none';}
+  return o;}
 let CURKEY=null;
 function resKeyAtLaunch(){
   try{const rb=G('rBack',''),cc=G('curC',null);
@@ -858,7 +863,18 @@ window.kcResume=function(key){
     if(LS('kp_study_pref','0')==='1'&&d.courseId)hasPdf(d.courseId).then(h=>{if(h&&inQuiz()&&!ST.open)studyOpen();});
     setTimeout(autoReopen,200);}
 };
-wrapFn('endSession',null,()=>{if(CURKEY)resDrop(CURKEY);});
+/* v128 : QCM fini → on oublie TOUTES les sauvegardes dont les questions restantes viennent d'être faites
+   (avant : seulement la clé de la session ; un QCM repris depuis le bandeau « Session interrompue » ou relancé par un autre chemin
+   avait une autre clé → « TEMA 3 · question 3 sur 15 » restait affiché alors qu'il était fini). */
+function resPruneDone(s){
+  if(!s||!s.qs)return;
+  const done=new Set((s.answers||[]).filter(a=>a&&a.q).map(a=>a.q.id));if(!done.size)return;
+  const fin=d=>{if(!d||!Array.isArray(d.qids)||!d.qids.length)return false;const rest=d.qids.slice(Math.max(0,d.cur|0));return rest.every(id=>done.has(id));};
+  const o=resAll();let ch=false;Object.keys(o).forEach(k=>{if(fin(o[k])){delete o[k];ch=true;}});if(ch)JS(RES_KEY,o);
+  const r=J('kcu_resume',null);if(r&&fin(r)){try{localStorage.removeItem('kcu_resume');}catch(e){}const b=$('resume-banner');if(b)b.style.display='none';}
+}
+window.kcResPruneDone=resPruneDone;
+wrapFn('endSession',null,()=>{if(CURKEY)resDrop(CURKEY);resPruneDone(sess());});
 wrapFn('doQuit',null,()=>{resSave();});
 
 /* ═════════════ 5. Fenêtre « Réviser » (blocs) ═════════════ */
