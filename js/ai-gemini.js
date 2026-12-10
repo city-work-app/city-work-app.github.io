@@ -5,7 +5,8 @@
      hasKey() / getKey() / setKey(k)
      ensureKey()               → Promise<bool> : ouvre la fenêtre d'activation si besoin
      openKeyDialog()           → fenêtre d'activation / gestion de la clé
-     stream({system, contents, onText, signal, temperature}) → texte complet (réponse en direct)
+     stream({system, contents, onText, signal, temperature, fast, maxTokens}) → texte complet (réponse en direct)
+                               fast:true (v130) = modèles 2.5 flash d'abord, sans « réflexion » → la réponse commence tout de suite
      ask({system, contents, json, schema, temperature})      → texte (ou objet si json)
      pdfPart(file)             → {inline_data} (≤ 14 Mo) sinon {text} extrait avec PDF.js
      md(text)                  → HTML (mini Markdown : titres, listes, gras, italique, code, tableaux, citations)
@@ -53,8 +54,11 @@ async function models(){
   try{sessionStorage.setItem('kai_models2',JSON.stringify(ms));}catch(e){}
   return ms;
 }
-function body(o){
+function body(o,m){
   const b={contents:o.contents,generationConfig:{temperature:o.temperature==null?.6:o.temperature}};
+  /* v130 : o.fast → pas de « réflexion » (réponse qui commence tout de suite) sur les modèles 2.5 flash / flash-lite */
+  if(o.fast&&m&&/^gemini-2\.5-flash/.test(m))b.generationConfig.thinkingConfig={thinkingBudget:0};
+  if(o.maxTokens)b.generationConfig.maxOutputTokens=o.maxTokens;
   if(o.system)b.systemInstruction={parts:[{text:o.system}]};
   if(o.json){b.generationConfig.responseMimeType='application/json';if(o.schema)b.generationConfig.responseSchema=o.schema;}
   return b;
@@ -69,6 +73,7 @@ async function withModels(fn,o){
   o=o||{};
   let ms=await models();
   if(goodModel&&ms.includes(goodModel))ms=[goodModel].concat(ms.filter(m=>m!==goodModel));
+  if(o.fast){const f=n=>/^gemini-2\.5-flash/.test(n)?0:1;ms=ms.slice().sort((a,b)=>f(a)-f(b));}   /* v130 : modèles rapides d'abord */
   let last=null,dead=new Set();
   for(let round=0;round<3;round++){
     if(round){
@@ -95,7 +100,7 @@ async function withModels(fn,o){
 }
 async function ask(o){
   return withModels(async m=>{
-    const j=await (await call('models/'+m+':generateContent',body(o),o.signal)).json();
+    const j=await (await call('models/'+m+':generateContent',body(o,m),o.signal)).json();
     const fb=j&&j.promptFeedback&&j.promptFeedback.blockReason;
     if(fb)throw Err('Gemini a refusé de répondre ('+fb+')','other');
     const t=textOf(j);
@@ -105,7 +110,7 @@ async function ask(o){
 }
 async function stream(o){
   return withModels(async m=>{
-    const r=await call('models/'+m+':streamGenerateContent?alt=sse',body(o),o.signal);
+    const r=await call('models/'+m+':streamGenerateContent?alt=sse',body(o,m),o.signal);
     const rd=r.body.getReader(),dec=new TextDecoder();let buf='',full='';
     for(;;){
       const {value,done}=await rd.read();if(done)break;

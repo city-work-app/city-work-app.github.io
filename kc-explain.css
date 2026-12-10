@@ -40,3 +40,25 @@
 .kex.kex-sheet{left:0!important;right:0;bottom:0;top:auto!important;width:100%;max-height:70vh;border-radius:18px 18px 0 0}
 .k91-selbar .k130-ex{background:#8b5cf6;padding:0 11px}
 .k91-selbar .k130-ex:hover{background:#9d74ff}
+/* v130 : réglages des réponses */
+.kex-setting .kex-body,.kex-setting .kex-chips,.kex-setting .kex-f{display:none}
+.kex-setting .kex-h [data-kx="set"]{background:color-mix(in srgb,#b98bff 25%,transparent);opacity:1}
+.kex-set{flex:1;overflow:auto;padding:0 14px 12px;font:500 13px var(--kc-font,'Manrope',sans-serif)}
+.kex-lab{display:block;font:800 10.5px var(--kc-font,'Manrope',sans-serif);text-transform:uppercase;letter-spacing:.07em;opacity:.6;margin:12px 2px 6px}
+.kex-lab small{text-transform:none;letter-spacing:0;font-weight:600}
+.kex-seg{display:flex;gap:3px;padding:3px;border-radius:11px;background:var(--kc-surface-2,rgba(255,255,255,.05))}
+.kex-seg button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;border:0;border-radius:8px;background:transparent;color:inherit;font:700 12px var(--kc-font,'Manrope',sans-serif);cursor:pointer;opacity:.75;white-space:nowrap}
+.kex-seg button .ms{font-size:16px}
+.kex-seg button:hover{opacity:1}
+.kex-seg button.on{background:#8b5cf6;color:#fff;opacity:1}
+.kex-tg{display:flex;flex-direction:column;gap:2px}
+.kex-tg button{display:flex;align-items:center;gap:8px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;font:600 13px var(--kc-font,'Manrope',sans-serif);cursor:pointer;opacity:.7}
+.kex-tg button:hover{background:color-mix(in srgb,var(--kc-ink,#fff) 7%,transparent)}
+.kex-tg button.on{opacity:1}
+.kex-tg button .ms{font-size:19px}
+.kex-tg button.on .ms{color:#b98bff}
+.kex-sel,.kex-perso{width:100%;box-sizing:border-box;padding:8px 11px;border-radius:10px;border:1px solid var(--kc-border,rgba(255,255,255,.14));background:var(--kc-surface-2,rgba(255,255,255,.05));color:inherit;font:500 13px var(--kc-font,'Manrope',sans-serif);outline:none}
+.kex-sel option{background:var(--kc-surface,#211a1f);color:var(--kc-ink,#fff)}
+.kex-perso{resize:vertical;min-height:44px}
+.kex-sel:focus,.kex-perso:focus{border-color:#b98bff}
+.kex-set .kex-acts{margin-top:14px}

@@ -23,18 +23,38 @@ function langName(c){try{return new Intl.DisplayNames(['fr'],{type:'language'}).
 function prof(){let p='';try{p=localStorage.getItem('kp_prof')||'';p=JSON.parse(p);}catch(e){}
   return ({kine:'kinésithérapie',med:'médecine',dent:'dentaire',veto:'vétérinaire',pharma:'pharmacie',sf:'maïeutique',infi:'soins infirmiers',ergo:'ergothérapie',ortho:'orthophonie',psychomot:'psychomotricité',podo:'podologie',osteo:'ostéopathie'})[p]||'santé';}
 
+/* ── v130 : réglages de la réponse (bouton « tune » de la fenêtre), gardés dans kp_kex ── */
+const PARTS=[['sens','Le sens','Ce que ça veut dire, en une ou deux phrases claires.'],
+  ['ref','À quoi ça renvoie ici','À quoi ça fait référence ICI, dans ce passage précis du cours (le sens dans ce contexte, et à quoi renvoient les mots comme « il », « celui-ci », « ce dernier », « cette structure »…).'],
+  ['ex','Un exemple','Un exemple concret (un patient, une situation clinique, un geste de kiné / de soin).'],
+  ['astuce','Une astuce pour retenir','Une astuce courte pour le retenir.'],
+  ['trad','La traduction','La traduction du mot / passage en français, en espagnol et en anglais (une ligne chacun).']];
+const LENS=[['tres','Résumé','40 mots au maximum : un vrai résumé en 1 ou 2 phrases, sans titres ni liste numérotée.'],
+  ['court','Court','110 mots au maximum.'],
+  ['long','Détaillé','250 mots au maximum, avec plus de détails et d’explications.']];
+const PRESETS=[['resume','Résumé',{len:'tres',parts:['sens','ref']}],['normal','Normal',{len:'court',parts:['sens','ref','astuce']}],
+  ['exemples','Exemples',{len:'court',parts:['ref','ex']}],['detail','Détaillé',{len:'long',parts:['sens','ref','ex','astuce']}]];
+const DEF={len:'court',parts:['sens','ref','astuce'],lang:'site',speed:'fast',perso:''};
+const ALANG=[['site','Langue du site'],['fr','Français'],['es','Español'],['en','English'],['pt','Português'],['it','Italiano'],['de','Deutsch'],['ar','العربية']];
+function cfg(){let c=null;try{c=JSON.parse(localStorage.getItem('kp_kex')||'null');}catch(e){}c=Object.assign({},DEF,c||{});if(!Array.isArray(c.parts))c.parts=DEF.parts.slice();return c;}
+function cfgSave(c){try{localStorage.setItem('kp_kex',JSON.stringify(c));}catch(e){}}
+function ansLang(){const c=cfg();return c.lang&&c.lang!=='site'?c.lang:lang();}
+
 function system(){
-  const L=langName(lang());
-  return `Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre son cours.
+  const c=cfg(),L=langName(ansLang());
+  let parts=PARTS.filter(p=>c.parts.includes(p[0]));if(!parts.length)parts=PARTS.slice(0,2);
+  const len=(LENS.find(l=>l[0]===c.len)||LENS[1])[2];
+  let s=`Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre son cours.
 On te donne un mot ou un passage qu'il ne comprend pas, avec le texte du cours autour.
-Réponds en ${L}, très simplement, comme à un ami :
-1. Ce que ça veut dire, en une ou deux phrases claires.
-2. À quoi ça fait référence ICI, dans ce passage précis du cours (le sens dans ce contexte, et à quoi renvoient les mots comme « il », « celui-ci », « ce dernier », « cette structure »…).
-3. Si c'est utile : un exemple concret ou une astuce pour retenir.
-Si le mot est dans une autre langue que le ${L}, donne d'abord sa traduction. Si c'est une abréviation ou un sigle, donne la forme complète.
-Pas d'introduction ni de formule de politesse. 130 mots au maximum (sauf si on te demande plus). Markdown simple : **gras** pour les mots importants, listes courtes.
+Réponds en ${L}, très simplement, comme à un ami. Donne UNIQUEMENT ${parts.length>1?'ces parties, dans cet ordre':'ceci'} :
+${parts.map((p,i)=>(parts.length>1?(i+1)+'. ':'- ')+p[2]).join('\n')}
+Si c'est une abréviation ou un sigle, donne la forme complète.
+Longueur : ${len}
+Pas d'introduction ni de formule de politesse. Markdown simple : **gras** pour les mots importants.
 N'invente rien : si le texte ne suffit pas pour savoir à quoi ça renvoie, dis-le et donne le sens le plus probable en médecine / santé.
-Pour les questions suivantes, reste sur ce passage du cours.`;
+Pour les questions suivantes, reste sur ce passage du cours (la longueur peut changer si on te le demande).`;
+  if(c.perso&&c.perso.trim())s+=`\nConsignes personnelles de l'étudiant (à respecter en priorité) : ${c.perso.trim().slice(0,600)}`;
+  return s;
 }
 function firstMsg(o){
   let s='';
@@ -47,6 +67,7 @@ function firstMsg(o){
 
 /* ── état de la fenêtre ── */
 let S=null;   /* {o, msgs:[{role,text}], eng, ctl, ses, busy} */
+const CACHE=new Map();   /* même question, mêmes réglages → réponse tout de suite */
 
 const CHIPS=[['simple','Plus simple','Explique-le encore plus simplement, avec des mots de tous les jours.'],
   ['ex','Un exemple','Donne-moi un exemple concret (un patient, une situation clinique, un geste).'],
@@ -60,6 +81,7 @@ function open(o){
   close();
   const p=D.createElement('div');p.id='kex';p.className='kex k91-pop';p.setAttribute('translate','no');p.setAttribute('role','dialog');p.setAttribute('aria-label','Explication');
   p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer"><span class="ms kex-ic">psychology_alt</span><b>Expliquer</b><span class="kex-eng"></span><span style="flex:1"></span>
+      <button class="k91-x" data-kx="set" title="Régler les réponses (résumé, exemples, longueur, langue…)"><span class="ms">tune</span></button>
       <button class="k91-x" data-kx="copy" title="Copier l’explication"><span class="ms">content_copy</span></button>
       <button class="k91-x" data-kx="x" title="Fermer (Échap)"><span class="ms">close</span></button></div>
     <div class="kex-term">« ${esc(o.term.length>160?o.term.slice(0,160)+'…':o.term)} »</div>
@@ -109,6 +131,9 @@ function onClick(e){
   const x=e.target.closest('[data-kx]');
   if(x){const a=x.dataset.kx;
     if(a==='x'){close();return;}
+    if(a==='set'){setToggle();return;}
+    if(a==='apply'){setToggle(false);redo();return;}
+    if(a==='reset'){cfgSave(Object.assign({},DEF));setDraw();return;}
     if(a==='copy'){const t=lastAnswer();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>note('Explication copiée')).catch(()=>{});return;}
     if(a==='key'){keyThenRetry();return;}
     if(a==='retry'){retry();return;}
@@ -116,6 +141,51 @@ function onClick(e){
     return;}
   const c=e.target.closest('[data-kc]');
   if(c&&!S.busy){const k=CHIPS.find(z=>z[0]===c.dataset.kc);if(k)ask(k[2],false,k[1]);}
+}
+/* panneau de réglages (remplace la conversation tant qu'il est ouvert) */
+function setToggle(on){
+  if(!S)return;const p=S.el;on=on==null?!p.classList.contains('kex-setting'):on;
+  p.classList.toggle('kex-setting',on);let box=p.querySelector('.kex-set');
+  if(!on){if(box)box.remove();return;}
+  if(!box){box=D.createElement('div');box.className='kex-set';p.querySelector('.kex-term').after(box);
+    box.addEventListener('click',setClick);box.addEventListener('change',setChange);
+    box.addEventListener('input',e=>{if(e.target.matches('.kex-perso')){const c=cfg();c.perso=e.target.value;cfgSave(c);}});
+    box.addEventListener('keydown',e=>e.stopPropagation());}
+  setDraw();
+}
+function setDraw(){
+  const box=S&&S.el.querySelector('.kex-set');if(!box)return;const c=cfg();
+  const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+  const pr=PRESETS.find(z=>z[2].len===c.len&&same(z[2].parts,c.parts));
+  box.innerHTML=`<div class="kex-lab">Style en un clic</div>
+    <div class="kex-seg">${PRESETS.map(z=>`<button data-ks="preset" data-v="${z[0]}" class="${pr&&pr[0]===z[0]?'on':''}">${z[1]}</button>`).join('')}</div>
+    <div class="kex-lab">Longueur</div>
+    <div class="kex-seg">${LENS.map(l=>`<button data-ks="len" data-v="${l[0]}" class="${c.len===l[0]?'on':''}">${l[0]==='tres'?'Très court':l[1]}</button>`).join('')}</div>
+    <div class="kex-lab">Dans la réponse</div>
+    <div class="kex-tg">${PARTS.map(x=>`<button data-ks="part" data-v="${x[0]}" class="${c.parts.includes(x[0])?'on':''}"><span class="ms">${c.parts.includes(x[0])?'check_box':'check_box_outline_blank'}</span>${x[1]}</button>`).join('')}</div>
+    <div class="kex-lab">Vitesse</div>
+    <div class="kex-seg"><button data-ks="speed" data-v="fast" class="${c.speed!=='smart'?'on':''}"><span class="ms">bolt</span>Rapide</button><button data-ks="speed" data-v="smart" class="${c.speed==='smart'?'on':''}"><span class="ms">psychology</span>Plus réfléchie</button></div>
+    <div class="kex-lab">Langue de la réponse</div>
+    <select class="kex-sel">${ALANG.map(l=>`<option value="${l[0]}"${c.lang===l[0]?' selected':''}>${l[0]==='site'?l[1]+' ('+esc(langName(lang()))+')':l[1]}</option>`).join('')}</select>
+    <div class="kex-lab">Mes consignes <small>(facultatif)</small></div>
+    <textarea class="kex-perso" rows="2" placeholder="Ex. : fais un petit tableau, compare avec ce qu’on voit en France, mets des émojis…">${esc(c.perso||'')}</textarea>
+    <div class="kex-acts"><button data-kx="reset"><span class="ms">restart_alt</span>Par défaut</button><span style="flex:1"></span><button class="kex-pri" data-kx="apply"><span class="ms">refresh</span>Réexpliquer</button></div>`;
+}
+function setClick(e){
+  const b=e.target.closest('[data-ks]');if(!b)return;const c=cfg(),v=b.dataset.v;
+  if(b.dataset.ks==='preset'){const z=PRESETS.find(x=>x[0]===v);if(z){c.len=z[2].len;c.parts=z[2].parts.slice();}}
+  else if(b.dataset.ks==='len')c.len=v;
+  else if(b.dataset.ks==='speed')c.speed=v;
+  else if(b.dataset.ks==='part'){c.parts=c.parts.includes(v)?c.parts.filter(x=>x!==v):PARTS.map(x=>x[0]).filter(x=>x===v||c.parts.includes(x));if(!c.parts.length)c.parts=[v];}
+  cfgSave(c);setDraw();
+}
+function setChange(e){if(e.target.matches('.kex-sel')){const c=cfg();c.lang=e.target.value;cfgSave(c);}}
+/* réexpliquer le même passage avec les nouveaux réglages (la conversation repart de zéro) */
+function redo(){
+  if(!S)return;try{S.ctl&&S.ctl.abort();}catch(e){}try{S.ses&&S.ses.destroy&&S.ses.destroy();}catch(e){}
+  S={o:S.o,msgs:[],eng:'',ctl:null,ses:null,busy:false,el:S.el};   /* nouvel état : une réponse encore en route ne s'écrit plus ici */
+  busy(false);S.el.querySelector('.kex-body').innerHTML='';setEng('');
+  ask(firstMsg(S.o),true);
 }
 function lastAnswer(){if(!S)return '';for(let i=S.msgs.length-1;i>=0;i--)if(S.msgs[i].role==='model')return S.msgs[i].text;return '';}
 
@@ -136,10 +206,12 @@ async function ask(text,first,label){
   const show=t=>{if(S!==me)return;a.innerHTML=md(t);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
   let out=null,err=null;
   /* 1. Gemini (clé gratuite) */
-  if(window.KAI&&KAI.hasKey()){
+  const ck=system()+'\u0001'+me.msgs.map(m=>m.role+':'+m.text).join('\u0001');
+  if(CACHE.has(ck)){out=CACHE.get(ck);setEng('déjà expliqué');}
+  if(!out&&window.KAI&&KAI.hasKey()){
     me.ctl=new AbortController();
     try{
-      out=await KAI.stream({system:system(),contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}]})),temperature:.4,signal:me.ctl.signal,
+      out=await KAI.stream({system:system(),contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}]})),temperature:.4,fast:cfg().speed!=='smart',signal:me.ctl.signal,
         onText:full=>show(full),onStatus:s=>{if(s&&S===me&&!a.textContent.trim())a.innerHTML=`<span class="kex-wait">${esc(s)}</span>`;}});
       if(S===me)setEng('Gemini, gratuit');
     }catch(e){if(e&&e.name==='AbortError')return;err=e;out=null;}
@@ -150,7 +222,7 @@ async function ask(text,first,label){
   }
   if(S!==me)return;
   busy(false);
-  if(out){me.msgs.push({role:'model',text:out});show(out);return;}
+  if(out){CACHE.set(ck,out);if(CACHE.size>80)CACHE.delete(CACHE.keys().next().value);me.msgs.push({role:'model',text:out});show(out);return;}
   me.msgs.pop();   /* la question reste à poser (bouton Réessayer / copier vers un autre site) */
   me.pending={text,first,label};
   await noAI(a,err,first);
@@ -167,7 +239,7 @@ async function browserAI(me,text,show){
     const av=LM.availability?await LM.availability():((await LM.capabilities()).available);
     if(!/^(available|readily)$/.test(String(av)))return null;
     const init={initialPrompts:[{role:'system',content:system()}]};
-    try{me.ses=await LM.create(Object.assign({expectedOutputs:[{type:'text',languages:[lang()]}]},init));}
+    try{me.ses=await LM.create(Object.assign({expectedOutputs:[{type:'text',languages:[ansLang()]}]},init));}
     catch(e){me.ses=await LM.create(init);}
     if(S!==me){try{me.ses.destroy();}catch(e){}return null;}
   }
