@@ -918,22 +918,37 @@ async function socialOpenCourse(id,inboxId,pub){   /* v75 : pub = cours du Drive
     const already=courses.some(x=>x.sharedFrom===c.id)||subFolders.some(x=>x.sharedFrom===c.id)||folders.some(x=>x.sharedFrom===c.id);
     body.innerHTML=`
       <div class="scm-head">
-        <div class="sc-ic big"><span class="ms">${p.kind==='subject'?'school':p.kind==='folder'?'folder':'menu_book'}</span></div>
+        <div class="sc-ic big"><span class="ms">${p.kind==='subject'?'school':p.kind==='folder'?'folder':p.kind==='map'?'account_tree':p.kind==='fcdeck'?'style':p.annale?'history_edu':'menu_book'}</span></div>
         <div style="min-width:0"><div class="mdttl" style="margin:0">${_socEsc(c.title)}</div>
           <div class="sc-from">${gamAvatarSVG(c.owner&&c.owner.avatar,22)}Partagé par ${_socEsc(_socName(c.owner))}${c.subject?' · '+_socEsc(c.subject):''}${pub?` · <span class="ms" style="font-size:14px;vertical-align:-2px">download</span> ${c.import_count|0}`:''}</div></div>
       </div>
       <div class="scm-stats">
-        ${Array.isArray(p.courses)?`<span><b>${p.courses.length}</b> cours</span>`:''}<span><b>${qs.length}</b> questions</span>
-        <span><b>${Array.isArray(p.courses)?p.courses.reduce((n,x)=>n+((x.flashcards||[]).length),0):(p.flashcards||[]).length}</b> flashcards</span>
-        <span>${p.fiche?'<b>Fiche</b> incluse':'Pas de fiche'}</span>
+        ${p.kind==='map'?`<span><b>Carte mentale</b> · ${((p.map&&p.map.items)||[]).filter(x=>x&&x.k==='node').length} idées</span>`:p.kind==='fcdeck'?`<span><b>${(p.cards||[]).length}</b> flashcards</span>`:`${p.annale?'<span><b>Annale</b></span>':''}${Array.isArray(p.courses)?`<span><b>${p.courses.length}</b> cours</span>`:''}<span><b>${qs.length}</b> questions</span>`}
+        ${p.kind==='map'||p.kind==='fcdeck'?'':`<span><b>${Array.isArray(p.courses)?p.courses.reduce((n,x)=>n+((x.flashcards||[]).length),0):(p.flashcards||[]).length}</b> flashcards</span>
+        <span>${p.fiche?'<b>Fiche</b> incluse':'Pas de fiche'}</span>`}
       </div>
       ${qs.length?`<div class="fl">Aperçu</div><div class="scm-qs">${qs.slice(0,3).map((q,i)=>`<div class="scm-q"><b>${i+1}. ${_socEsc(String(q.question).slice(0,180))}</b><small>✓ ${_socEsc(String((q.answers||[])[q.correct]||'').slice(0,120))}</small></div>`).join('')}${qs.length>3?`<div class="soc-empty">… et ${qs.length-3} autres</div>`:''}</div>`:''}
       ${already?'<div class="soc-note">Tu as déjà importé ce cours : l’importer à nouveau mettra à jour ta copie.</div>':''}
       <div class="fr" style="gap:8px;margin-top:16px">
-        <button class="btn btn-p" onclick="socialImportCourse()"><span class="ms" style="font-size:16px">download</span> ${already?'Mettre à jour ma copie':p.kind==='subject'?'Importer la matière':p.kind==='folder'?'Importer le dossier':'Importer dans mes cours'}</button>
+        <button class="btn btn-p" onclick="socialImportCourse()"><span class="ms" style="font-size:16px">download</span> ${p.kind==='map'?'Ajouter à mes cartes mentales':p.kind==='fcdeck'?'Ajouter à mes flashcards':already?'Mettre à jour ma copie':p.kind==='subject'?'Importer la matière':p.kind==='folder'?'Importer le dossier':p.annale?'Ajouter à mes annales':'Importer dans mes cours'}</button>
         <button class="btn btn-g" onclick="closeModal('modal-soc-course')">Fermer</button>
       </div>`;
   }catch(e){body.innerHTML=`<p class="soc-empty">${_socEsc(e.message)}</p><div class="fr"><button class="btn btn-g" onclick="closeModal('modal-soc-course')">Fermer</button></div>`;}
+}
+function _socialImportMap(c,p){
+  const KMx=window.KM;if(!KMx||typeof KMx.createBoard!=='function'){showNotif('Ouvre une fois « Cartes mentales » puis réessaie','err');return;}
+  const id=KMx.createBoard(String((p.map&&p.map.name)||c.title||'Carte reçue'),JSON.parse(JSON.stringify(p.map.items||[])),{style:false});
+  closeModal('modal-soc-course');
+  showNotif(id?`Carte mentale « ${c.title} » ajoutée`:'Impossible d’ajouter la carte','ok');
+}
+function _socialImportDeck(c,p){
+  const nm=String((p.deck&&p.deck.name)||c.title||'Flashcards reçues');
+  let f=conceptFolders.find(x=>x.sharedFrom===c.id);
+  if(!f){f={id:uid(),name:conceptFolders.some(x=>x.name===nm)?`${nm} (${_socName(c.owner)})`:nm,prompt:'',collapsed:false,sharedFrom:c.id};conceptFolders.push(f);}
+  else concepts=concepts.filter(x=>x.folderId!==f.id);
+  (p.cards||[]).filter(x=>x&&x.term).forEach(x=>concepts.push({id:uid(),term:String(x.term),questionId:null,state:'toExplain',definition:String(x.definition||''),keywords:Array.isArray(x.keywords)?x.keywords:[],masteryLevel:0,nextReview:null,lastReview:null,createdAt:new Date().toISOString(),folderId:f.id}));
+  saveAll();closeModal('modal-soc-course');
+  showNotif(`Flashcards « ${f.name} » ajoutées`,'ok');
 }
 function _socialAddQs(courseId,list){
   (list||[]).forEach(q=>{
@@ -1010,9 +1025,13 @@ function socialImportCourse(){
   /* v75 : import depuis le Drive commun → compteur d'imports (une fois par compte) + pastilles du drive */
   if(c._pub){if(socialIsLogged())_rpc('note_public_import',{p_id:c.id}).catch(()=>{});setTimeout(()=>{if(typeof kcDriveRefresh==='function')kcDriveRefresh();},50);}
   if(p.kind==='subject'&&Array.isArray(p.courses))return _socialImportSubject(c,p);
+  /* v133 : carte mentale, paquet de flashcards, annale envoyés en privé */
+  if(p.kind==='map'&&p.map)return _socialImportMap(c,p);
+  if(p.kind==='fcdeck')return _socialImportDeck(c,p);
   const subject=(p.subject&&p.subject.name)||c.subject||'Cours partagés';
-  let folder=folders.find(f=>f.name.toLowerCase()===subject.toLowerCase()&&f.type!=='annales');
-  if(!folder){folder={id:uid(),name:subject,color:(p.subject&&p.subject.color)||PAL[0]};folders.push(folder);}
+  const isAnn=f=>!!f&&(f.type==='annales'||f.isAnnale);
+  let folder=folders.find(f=>f.name.toLowerCase()===subject.toLowerCase()&&(p.annale?isAnn(f):!isAnn(f)));
+  if(!folder){folder=p.annale?{id:uid(),name:subject,color:(p.subject&&p.subject.color)||PAL[0],type:'annales'}:{id:uid(),name:subject,color:(p.subject&&p.subject.color)||PAL[0]};folders.push(folder);}
   if(p.kind==='folder'&&Array.isArray(p.courses))return _socialImportFolder(c,p,folder);
   let course=courses.find(x=>x.sharedFrom===c.id);
   if(course){

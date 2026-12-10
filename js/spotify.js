@@ -94,7 +94,7 @@
     const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
     let M = null; try { M = window.kcMusicState && window.kcMusicState(); } catch (e) {}
     _siteMus = !!(M && M.on && M.it && !kind);
-    const T = _siteMus ? [M.it.title || 'Ma playlist', 'YouTube · clique pour changer']
+    const T = _siteMus ? [M.vt || M.it.title || 'Ma playlist', M.vt ? 'YouTube · ' + (M.it.title || 'clique pour changer') : 'YouTube · clique pour changer']
       : kind === 'ad' ? ['Publicité Spotify', 'La musique revient juste après']
       : kind === 'on' ? ['Lecture en cours', 'Titre non communiqué par Spotify']
       : kind === 'deny' ? ['Accès refusé par Spotify', 'Ce compte n’est pas autorisé']

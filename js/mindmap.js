@@ -360,8 +360,11 @@ function updateEl(it, e) {
     case 'node': {
       const d = depth(it.id), lay = layOf(it), st = styleOf(it, d, lay);
       cls = 'km-it km-node ' + (d === 0 ? 'd0' : d === 1 ? 'd1' : 'dn') + ' s-' + st + (it.b ? ' km-b' : '') + (it.note ? ' has-note' : '') + (lay === 'down' ? ' lay-down' : '');
-      sig = cls + '|' + (it.fs || '');
-      if (e._sig !== sig) { e.className = cls; t.style.fontSize = (it.fs || defFs(it, d)) + 'px'; e.style.setProperty('--bw', th(d) + 'px'); e._sig = sig; DIRTY.add(it.id); }
+      sig = cls + '|' + (it.fs || '') + '|' + (it.nw || '') + '|' + (it.nh || '');
+      if (e._sig !== sig) { e.className = cls + (it.nw || it.nh ? ' km-fx' : ''); t.style.fontSize = (it.fs || defFs(it, d)) + 'px'; e.style.setProperty('--bw', th(d) + 'px');
+        /* v133 : taille choisie à la souris (poignées) — largeur fixe, hauteur minimale */
+        e.style.width = it.nw ? it.nw + 'px' : ''; e.style.minHeight = it.nh ? it.nh + 'px' : '';
+        e._sig = sig; DIRTY.add(it.id); }
       break;
     }
     case 'sticky':
@@ -762,7 +765,7 @@ function selBox() {
   for (const id of sel) { const r = itemBox(get(id)); if (!r) continue; x1 = Math.min(x1, r.x); y1 = Math.min(y1, r.y); x2 = Math.max(x2, r.x + r.w); y2 = Math.max(y2, r.y + r.h); }
   return x1 === Infinity ? null : { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
-const resizable = it => it && (it.k === 'sticky' || it.k === 'shape' || it.k === 'frame' || it.k === 'img' || it.k === 'text');
+const resizable = it => it && (it.k === 'sticky' || it.k === 'shape' || it.k === 'frame' || it.k === 'img' || it.k === 'text' || it.k === 'node');
 
 function drawOverlay() {
   if (!E) return;
@@ -783,7 +786,7 @@ function drawOverlay() {
   if (one && !busy && !REV) {
     const g = itemBox(one);
     if (g && resizable(one)) {
-      const r = toScr(g), hs = one.k === 'text' ? ['w', 'e'] : one.k === 'frame' || one.k === 'shape' ? ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] : ['nw', 'ne', 'se', 'sw'];
+      const r = toScr(g), hs = one.k === 'text' ? ['w', 'e'] : one.k === 'node' ? ['e', 's', 'se'] : one.k === 'frame' || one.k === 'shape' ? ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] : ['nw', 'ne', 'se', 'sw'];
       for (const k of hs) {
         const x = k.includes('w') ? r.x - 3 : k.includes('e') ? r.x + r.w + 3 : r.x + r.w / 2;
         const y = k.includes('n') ? r.y - 3 : k.includes('s') ? r.y + r.h + 3 : r.y + r.h / 2;
@@ -1550,7 +1553,8 @@ function onMove(e) {
       if (h.includes('s')) hh = Math.max(minH, o.h + dy);
       if (h.includes('n')) { hh = Math.max(minH, o.h - dy); y = o.y + o.h - hh; }
       if (it.k === 'img' || (e.shiftKey && it.k !== 'text')) { const ratio = o.w / o.h; hh = w / ratio; if (h.includes('n')) y = o.y + o.h - hh; }
-      if (it.k === 'text') { it.w = r1(w); it.x = r1(x); }
+      if (it.k === 'node') { if (h.includes('e')) it.nw = r1(Math.max(44, w)); if (h.includes('s')) it.nh = r1(Math.max(28, hh)); }
+      else if (it.k === 'text') { it.w = r1(w); it.x = r1(x); }
       else { it.x = r1(x); it.y = r1(y); it.w = r1(w); it.h = r1(hh); }
       DIRTY.add(it.id); req(); break;
     }

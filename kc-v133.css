@@ -1,0 +1,82 @@
+/* ═════════ Kiné+ v133 (10 déc. 2026) ═════════ */
+
+/* 1. Barre « Modifier » du panneau cours du QCM : sur 2 lignes si besoin, plus rien n'est caché sous Annuler / Terminé */
+#kst .k91-edtb{flex-wrap:wrap!important;justify-content:center!important;overflow:visible!important;row-gap:3px;width:max-content}
+#kst .k91-edtb [data-ea]{position:relative!important;right:auto!important;background:transparent!important}
+#kst .k91-edtb [data-ea="close"]{border-radius:10px!important;background:rgba(255,255,255,.1)!important}
+#kst .k91-edtb [data-ea][disabled]{background:transparent!important}
+#kst .k91-edtb .k91-pal [data-ec]{display:block!important}
+
+/* 2. Anneaux de maîtrise de la page QCM : rouge / orange / vert selon le % */
+.kx-c .kx-ring{background:radial-gradient(closest-side,var(--rb) calc(100% - var(--rw)),transparent calc(100% - var(--rw) + 1px)),conic-gradient(var(--rc,var(--kc-success,#12A35E)) calc(var(--p)*1%),color-mix(in srgb,var(--kc-ink) 14%,transparent) 0)!important}
+.kx-c .kx-ring i:not(.ms){color:var(--rc,var(--kc-ink-2));font-weight:700}
+
+/* 3. Barre du haut du QCM : Musique, Sons, Cours = 3 lignes */
+.kqb-mg{display:flex;flex-direction:column;border-radius:10px}
+.kqb-mg>.kqb-r{cursor:grab}
+.kqb-mg>.kqb-r>span:nth-child(2){flex:none}.kqb-mg>.kqb-r>span:nth-child(3){flex:1;text-align:left}
+
+/* 4. La bulle de message (#notif) restait invisible PAR-DESSUS la barre du bas après avoir disparu → les clics sur Annuler / les couleurs ne passaient pas */
+#notif{pointer-events:none!important}
+/* … et le petit message « Modification annulée » se posait sur la barre : il passe au-dessus */
+#kst.k91-ed-on .k93-toast,#ca-viewer.k91-ed-on .k93-toast{bottom:100px}
+
+/* 5. Cartes mentales : idée agrandie à la souris (poignées droite / bas / coin) */
+.km-node.km-fx{max-width:none!important;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center}
+.km-node.km-fx .km-t{width:100%}
+
+/* 6. Agenda : évènement modifiable */
+.ag-item.ag-edit{cursor:pointer;transition:background .15s}
+.ag-item.ag-edit:hover{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.ag-item .ag-pen{font-size:17px;opacity:0;color:var(--kc-ink-2);transition:opacity .15s;margin-left:auto}
+.ag-item.ag-edit:hover .ag-pen{opacity:.8}
+.ag-ed{display:flex;flex-direction:column;gap:12px}
+.ag-ed label{display:flex;flex-direction:column;gap:5px;font:600 12.5px var(--kc-font);color:var(--kc-ink-2)}
+.ag-ed-r{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ag-ed-ty{display:flex;flex-wrap:wrap;gap:7px}
+.ag-ty{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:99px;border:1.5px solid color-mix(in srgb,var(--c) 40%,transparent);background:transparent;color:var(--kc-ink);font:600 13px var(--kc-font);cursor:pointer}
+.ag-ty .ms{font-size:17px;color:var(--c)}
+.ag-ty.on{background:color-mix(in srgb,var(--c) 22%,transparent);border-color:var(--c)}
+.ag-ed-del{color:#ef4444!important}
+
+/* 7. Expliquer une zone (image → IA) */
+.k133-zone{position:fixed;z-index:2147482000;cursor:crosshair;background:rgba(20,40,90,.08);touch-action:none}
+.k133-zhint{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:14px;background:rgba(24,22,28,.95);color:#fff;font:600 13px var(--kc-font,'Manrope',sans-serif);box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:default;max-width:calc(100% - 24px)}
+.k133-zhint .ms{font-size:20px;color:#a78bfa}
+.k133-zhint button{border:0;border-radius:9px;padding:6px 10px;background:rgba(255,255,255,.12);color:#fff;font:700 12.5px var(--kc-font,'Manrope',sans-serif);cursor:pointer;white-space:nowrap}
+.k133-zhint button small{opacity:.6;font-weight:600;margin-left:4px}
+.k133-zbox{position:absolute;border:2px solid #7c5cff;background:rgba(124,92,255,.14);border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.18);pointer-events:none}
+.k133-zflash{position:fixed;z-index:2147482000;border:2px solid #7c5cff;border-radius:6px;background:rgba(124,92,255,.22);pointer-events:none;animation:k133fl .9s ease-out forwards}
+@keyframes k133fl{to{opacity:0;transform:scale(1.03)}}
+.kex-term.kex-img{padding:6px;display:flex;justify-content:center}
+.kex-term.kex-img img{max-width:100%;max-height:160px;border-radius:8px;object-fit:contain;background:#fff}
+
+/* 8. Menu clic droit */
+.k133-cm{position:fixed;z-index:2147483000;min-width:220px;max-width:300px;padding:6px;border-radius:14px;background:var(--kc-surface,#1f1a22);color:var(--kc-ink,#fff);border:1px solid color-mix(in srgb,var(--kc-ink,#fff) 12%,transparent);box-shadow:0 16px 44px rgba(0,0,0,.35);animation:k133cm .12s ease-out}
+@keyframes k133cm{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.k133-cm button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:inherit;font:500 13.5px var(--kc-font,'Manrope',sans-serif);text-align:left;cursor:pointer}
+.k133-cm button:hover,.k133-cm button:focus-visible{background:color-mix(in srgb,var(--kc-primary,#e11d48) 14%,transparent);outline:none}
+.k133-cm button .ms{font-size:19px;color:var(--kc-ink-2,#aaa)}
+.k133-cm button span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k133-cm small{font:600 11.5px var(--kc-font,'Manrope',sans-serif);color:var(--kc-ink-2,#aaa);border:1px solid color-mix(in srgb,var(--kc-ink,#fff) 16%,transparent);border-radius:6px;padding:1px 6px}
+.k133-cm hr{border:0;border-top:1px solid color-mix(in srgb,var(--kc-ink,#fff) 10%,transparent);margin:5px 4px}
+
+/* 9. Envoyer en privé : onglets */
+.k133-pkt{display:flex;flex-wrap:wrap;gap:6px;padding:2px 12px 10px}
+.k133-pkt button{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:99px;border:1.5px solid color-mix(in srgb,var(--kc-ink) 16%,transparent);background:transparent;color:var(--kc-ink);font:600 12.5px var(--kc-font);cursor:pointer}
+.k133-pkt button .ms{font-size:17px;color:var(--kc-ink-2)}
+.k133-pkt button.on{background:color-mix(in srgb,var(--kc-primary) 18%,transparent);border-color:var(--kc-primary);color:var(--kc-ink)}
+.k133-pkt button.on .ms{color:var(--kc-primary-text,var(--kc-primary))}
+.kch-pk.k133-pk{max-height:78%}
+
+/* 10. Fenêtre « Raccourcis clavier » */
+.k133-kbg{position:fixed;inset:0;z-index:2147481000;display:grid;place-items:center;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);animation:k133cm .15s ease-out}
+.k133-kd{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;border-radius:18px;background:var(--kc-surface);color:var(--kc-ink);border:1px solid color-mix(in srgb,var(--kc-ink) 10%,transparent);box-shadow:0 24px 70px rgba(0,0,0,.4)}
+.k133-kh{display:flex;align-items:center;gap:12px;padding:16px 16px 10px 18px}
+.k133-kh>.ms{font-size:24px;color:var(--kc-primary-text,var(--kc-primary));background:color-mix(in srgb,var(--kc-primary) 14%,transparent);border-radius:12px;padding:8px}
+.k133-kh div{flex:1;display:flex;flex-direction:column}
+.k133-kh b{font:700 17px var(--kc-font)}
+.k133-kh small{font:500 12.5px var(--kc-font);color:var(--kc-ink-2)}
+.k133-kx{border:0;background:transparent;color:var(--kc-ink-2);cursor:pointer;border-radius:10px;padding:6px}
+.k133-kx:hover{background:var(--kc-surface-2)}
+.k133-kb{padding:0 16px 16px}

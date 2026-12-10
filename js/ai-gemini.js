@@ -113,7 +113,39 @@ async function ask(o){
     try{return JSON.parse(t);}catch(e){const m2=t.match(/[\[{][\s\S]*[\]}]/);if(m2)return JSON.parse(m2[0]);throw Err('Réponse illisible, réessaie','other');}
   },o);
 }
+/* v133 : mode rapide = « course » entre modèles. Le 1er modèle part tout de suite ; s'il n'a rien écrit après 1,6 s
+   (ou s'il échoue), le suivant part EN MÊME TEMPS ; le premier qui écrit gagne, l'autre est arrêté.
+   Avant : on attendait la fin (ou l'échec) de l'un pour essayer l'autre, avec des pauses → jusqu'à 30 s. */
+function readSSE(r,o,onFirst,isWin){
+  return (async()=>{const rd=r.body.getReader(),dec=new TextDecoder();let buf='',full='';
+    for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;
+        let j=null;try{j=JSON.parse(line.slice(5));}catch(e){continue;}
+        if(j.error){const em=j.error.message||'erreur';if(!full)throw Err('Google est surchargé','busy',4);throw Err('Gemini : '+em,'other');}
+        const t=textOf(j);if(t){if(!full)onFirst();if(!isWin())return full;full+=t;o.onText&&o.onText(full,t);}}}
+    if(!full)throw Err('L’IA n’a rien répondu, réessaie','busy');return full;})();
+}
+function streamRace(o){
+  let c=null;try{c=JSON.parse(sessionStorage.getItem('kai_models2')||'null');}catch(e){}
+  const pool=['gemini-2.5-flash-lite','gemini-2.5-flash'].concat((c||[]).filter(n=>/^gemini-2\.5-flash/.test(n)));
+  let ms=[...new Set(pool)];if(goodModel&&ms.includes(goodModel))ms=[goodModel].concat(ms.filter(m=>m!==goodModel));ms=ms.slice(0,3);
+  return new Promise((resolve,reject)=>{
+    let win=null,i=0,active=0,last=null,over=false,hedge=0;const ctls=[];
+    const fin=(ok,v)=>{if(over)return;over=true;clearTimeout(hedge);ctls.forEach(x=>{if(x!==win)try{x.abort();}catch(e){}});ok?resolve(v):reject(v);};
+    if(o.signal)o.signal.addEventListener('abort',()=>{ctls.forEach(x=>{try{x.abort();}catch(e){}});const e=new Error('aborted');e.name='AbortError';fin(false,e);},{once:true});
+    const next=()=>{if(over||win)return;if(i>=ms.length){if(!active)fin(false,last||Err('Aucun modèle Gemini disponible','model'));return;}
+      const m=ms[i++],ctl=new AbortController();ctls.push(ctl);active++;
+      clearTimeout(hedge);hedge=setTimeout(next,1600);
+      call('models/'+m+':streamGenerateContent?alt=sse',body(o,m),ctl.signal)
+        .then(r=>readSSE(r,o,()=>{if(!win){win=ctl;goodModel=m;clearTimeout(hedge);ctls.forEach(x=>{if(x!==ctl)try{x.abort();}catch(e){}});}},()=>win===ctl))
+        .then(full=>{active--;if(win===ctl)fin(true,full);},e=>{active--;if(e&&e.name==='AbortError'&&win!==ctl){if(!win&&!active)next();return;}
+          if(win===ctl){fin(false,e);return;}last=e;if(e&&e.kind==='key'){fin(false,e);return;}next();if(!active&&i>=ms.length)fin(false,last);});
+    };
+    next();
+  });
+}
 async function stream(o){
+  if(o.fast&&!o.json){try{return await streamRace(o);}catch(e){if((e&&e.name==='AbortError')||(e&&e.kind==='key'))throw e;/* sinon : chemin normal (pauses + autres modèles) */}}
   return withModels(async m=>{
     const r=await call('models/'+m+':streamGenerateContent?alt=sse',body(o,m),o.signal);
     const rd=r.body.getReader(),dec=new TextDecoder();let buf='',full='';

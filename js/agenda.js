@@ -111,9 +111,10 @@ function renderAgenda(){
                 :`<span>${isFuture?'Jour à venir — planifie une révision ci-dessous.':'Pas de révision ce jour-là.'}</span>`}</div>
             </div>
             ${selItems.length?`<div class="ag-list">${selItems.map(it=>{const t=_agType(it.type);return `
-              <div class="ag-item" style="--c:${t.color}">
+              <div class="ag-item ag-edit" style="--c:${t.color}" role="button" tabindex="0" title="Cliquer pour modifier" onclick="if(!event.target.closest('.ag-del'))agEdit('${it.kind}','${it.id}')">
                 <span class="ag-item-ic"><span class="ms">${t.icon}</span></span>
                 <div class="ag-item-txt"><b>${_agEsc(it.title)}</b><small>${it.time?it.time+' · ':''}${t.name}</small></div>
+                <span class="ag-pen ms" aria-hidden="true">edit</span>
                 ${it.kind==='event'?`<button class="ag-del" onclick="agDelete('${it.id}')" aria-label="Supprimer"><span class="ms">delete</span></button>`
                   :`<button class="ag-del" onclick="agDeleteExam('${it.id}')" aria-label="Supprimer l’examen"><span class="ms">delete</span></button>`}
               </div>`;}).join('')}</div>`:''}
@@ -176,4 +177,38 @@ async function agDeleteExam(id){
   if(!ex||!(await kcConfirm(`Supprimer l’examen « ${ex.name} » ? Il disparaîtra aussi du compte à rebours.`)))return;
   if(typeof deleteExamV2==='function')deleteExamV2(id);else saveExamsV2(_agExams().filter(e=>e.id!==id));
   renderAgenda();
+}
+
+/* v133 (10 déc. 2026) : cliquer sur un évènement = le modifier (nom, jour, heure, type).
+   Passer à « Examen » le range avec les examens (compte à rebours) ; un examen passé à un autre type redevient un évènement. */
+function agEdit(kind,id){
+  const ex=kind==='exam'?_agExams().find(e=>e.id===id):null,ev=kind==='event'?agEvents.find(e=>e.id===id):null;
+  const it=ex?{title:ex.name,date:ex.date,time:ex.time||'',type:'examen'}:ev?{title:ev.title,date:ev.date,time:ev.time||'',type:ev.type||'autre'}:null;
+  if(!it||typeof kcDlg!=='function')return;
+  kcDlg({title:'Modifier l’évènement',icon:'edit_calendar',
+    body:`<div class="ag-ed"><label>Nom<input class="fi" id="age-t" value="${_agEsc(it.title)}" maxlength="120"></label>
+      <div class="ag-ed-r"><label>Jour<input class="fi" id="age-d" type="date" value="${_agEsc(it.date)}"></label><label>Heure<input class="fi" id="age-h" type="time" value="${_agEsc(it.time)}"></label></div>
+      <div class="ag-ed-ty">${AG_TYPES.map(t=>`<button type="button" class="ag-ty${t.id===it.type?' on':''}" data-ty="${t.id}" style="--c:${t.color}"><span class="ms">${t.icon}</span>${t.name}</button>`).join('')}</div></div>`,
+    foot:'<button class="btn btn-g ag-ed-del" data-del><span class="ms">delete</span>Supprimer</button><span style="flex:1"></span><button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Enregistrer</button>',
+    onOpen:bg=>{
+      bg.querySelector('.ag-ed-ty').addEventListener('click',e=>{const b=e.target.closest('[data-ty]');if(!b)return;bg.querySelectorAll('.ag-ty').forEach(x=>x.classList.toggle('on',x===b));});
+      bg.querySelector('[data-del]').addEventListener('click',()=>{bg.querySelector('[data-x]').click();if(kind==='exam')agDeleteExam(id);else agDelete(id);});
+      setTimeout(()=>{const i=bg.querySelector('#age-t');i.focus();i.select();},60);
+    },
+    onOk:bg=>{
+      const title=bg.querySelector('#age-t').value.trim(),date=bg.querySelector('#age-d').value||it.date,time=bg.querySelector('#age-h').value||'';
+      const type=(bg.querySelector('.ag-ty.on')||{}).dataset?.ty||it.type;
+      if(!title){showNotif('Donne un nom à ton évènement','error');return false;}
+      if(type==='examen'){
+        const list=_agExams();
+        if(ex){const e=list.find(x=>x.id===id);if(e){e.name=title;e.date=date;e.time=time;}saveExamsV2(list);}
+        else{agEvents=agEvents.filter(e=>e.id!==id);_agSave();saveExamsV2(list.concat([{id:uid(),name:title,date,time,folderIds:[]}]));}
+        if(typeof renderDesktopSidebar==='function')renderDesktopSidebar();
+      }else{
+        if(ex){if(typeof deleteExamV2==='function')deleteExamV2(id);else saveExamsV2(_agExams().filter(e=>e.id!==id));agEvents.push({id:uid(),date,time,title,type});if(typeof renderDesktopSidebar==='function')renderDesktopSidebar();}
+        else{const e=agEvents.find(x=>x.id===id);if(e){e.title=title;e.date=date;e.time=time;e.type=type;}}
+        _agSave();
+      }
+      _agSel=date;renderAgenda();showNotif(type==='examen'&&!ex?'C’est maintenant un examen (il apparaît dans ton compte à rebours)':'Évènement modifié','ok');
+    }});
 }

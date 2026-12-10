@@ -193,6 +193,7 @@ const TB=[
   {id:'theme',n:'Thème clair / sombre',ic:'light_mode'},
   {id:'search',n:'Recherche',ic:'search'},
   {id:'profil',n:'Mon profil',ic:'person'},
+  {id:'keys',n:'Raccourcis clavier',ic:'keyboard'},
   {id:'stats',n:'Statistiques',ic:'bar_chart'},
   {id:'manage',n:'Paramètres',ic:'settings'},
   {id:'collapse',n:'Masquer le menu',ic:'left_panel_close'}

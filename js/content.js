@@ -393,7 +393,7 @@ function renderHome(){
   const _allQ=questions.filter(q=>!isBoycotted(q.id));
   const _mastQ=_allQ.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
   const _mastPctGlobal=_allQ.length?Math.round((_mastQ/_allQ.length)*100):0;
-  const _mastColor=_mastPctGlobal>=80?'#22c55e':'var(--primary)';
+  const _mastColor=(_mastPctGlobal>=70?'#22c55e':_mastPctGlobal>=40?'#f59e0b':'#ef4444');
   const _mastPctEl=document.getElementById('dash-mastery-pct');
   const _mastBarEl=document.getElementById('dash-mastery-bar');
   const _mastTrendEl=document.getElementById('dash-mastery-trend');
@@ -739,7 +739,7 @@ function renderMatiere(){
   // Calcul du pourcentage de maîtrise
   const _masteredCount=fq.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
   const _mastPct=fq.length?Math.round((_masteredCount/fq.length)*100):0;
-  const _mastColor=_mastPct>=80?'#22c55e':'var(--primary)';
+  const _mastColor=(_mastPct>=70?'#22c55e':_mastPct>=40?'#f59e0b':'#ef4444');
   document.getElementById('matiere-hdr').innerHTML=`
     <div class="kf-title-row"><button class="kf-ic kf-ic-btn" onclick="openEditFolderColor()" title="Changer la couleur" style="--c:${f.color}"><span class="ms">school</span></button><h1 class="kf-title">${f.name}</h1><button class="bico" onclick="openRenameFolder('${f.id}')" title="Renommer"><span class="ms" style="font-size:18px">edit</span></button></div>
     <div class="kf-meta">${sfs.length?`<span>${sfs.length} dossier${sfs.length!==1?'s':''}</span>`:''}<span>${allCourses.length} cours</span><span>${fq.length} question${fq.length!==1?'s':''}</span>${fq.length>0?`<span class="kf-mast"><i><b style="width:${_mastPct}%;background:${_mastColor}"></b></i><strong style="color:${_mastColor}">${_mastPct} %</strong> maîtrisé</span>`:''}</div>`;
@@ -854,7 +854,7 @@ function renderSubFolder(){
   const sfQs=questions.filter(q=>sfCourses.some(c=>c.id===q.courseId));
   const _sfMasteredCount=sfQs.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
   const _sfMastPct=sfQs.length?Math.round((_sfMasteredCount/sfQs.length)*100):0;
-  const _sfMastColor=_sfMastPct>=80?'#22c55e':'var(--primary)';
+  const _sfMastColor=(_sfMastPct>=70?'#22c55e':_sfMastPct>=40?'#f59e0b':'#ef4444');
   document.getElementById('subfolder-hdr').innerHTML=`
     <button class="kf-crumb" onclick="showScreen('matiere')"><span class="ms">arrow_back</span>${f?f.name:'Retour'}</button>
     <div class="kf-title-row"><span class="kf-ic" style="--c:${f&&f.color?f.color:'var(--primary)'}"><span class="ms">folder</span></span><h1 class="kf-title">${sf.name}</h1><button class="bico" onclick="openRenameSubFolder('${sf.id}')" title="Renommer"><span class="ms" style="font-size:18px">edit</span></button></div>
@@ -917,7 +917,7 @@ function renderCourse(){
   const cq=questions.filter(q=>q.courseId===curC);
   const breadcrumb=`${f?f.name:''}${sf?' › '+sf.name:''}`;
   // 15 nov. 2026 : même en-tête que les pages Matière / Dossier (fil d'Ariane cliquable, icône, titre, méta + maîtrise, partager)
-  const _cMast=cq.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired'||d==='medium';}).length,_cPct=cq.length?Math.round(_cMast/cq.length*100):0,_cCol=_cPct>=80?'#22c55e':'var(--primary)';
+  const _cMast=cq.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired'||d==='medium';}).length,_cPct=cq.length?Math.round(_cMast/cq.length*100):0,_cCol=(_cPct>=70?'#22c55e':_cPct>=40?'#f59e0b':'#ef4444');
   const _cFc=getFlashcardsForCourse(curC).length,_cName=String(c.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
   document.getElementById('course-hdr').innerHTML=`
     <button class="kf-crumb" onclick="goBackFromCourse()"><span class="ms">arrow_back</span>${breadcrumb||'Retour'}</button>

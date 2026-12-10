@@ -1845,6 +1845,7 @@ D.addEventListener('contextmenu',async e=>{
     ${wd?`<button data-cx="trw"><span class="ms">dictionary</span>Traduire « ${esc(wd.length>22?wd.slice(0,21)+'…':wd)} »</button>`:''}
     ${SEL.el===el&&SEL.words.length?'<button data-cx="exsel"><span class="ms">psychology_alt</span>Expliquer la sélection (IA)</button>':wd?`<button data-cx="exw"><span class="ms">psychology_alt</span>Expliquer « ${esc(wd.length>22?wd.slice(0,21)+'…':wd)} » (IA)</button>`:''}
     ${b?'<button data-cx="ctt"><span class="ms">edit_square</span>Modifier ce texte</button>':''}${im0?'<button data-cx="cti"><span class="ms">photo_size_select_large</span>Déplacer / redimensionner cette photo</button><button data-cx="ctd" class="k91-danger"><span class="ms">hide_image</span>Supprimer cette photo</button>':''}
+    <button data-cx="zone"><span class="ms">crop_free</span>Expliquer une zone : tableau, schéma… (IA)</button>
     <button data-cx="paste"><span class="ms">content_paste</span>Coller une image ici<small>⌘/Ctrl + V</small></button>
     <button data-cx="img"><span class="ms">add_photo_alternate</span>Ajouter une image…</button>
     <button data-cx="tx"><span class="ms">title</span>Écrire du texte ici</button>
@@ -1853,7 +1854,7 @@ D.addEventListener('contextmenu',async e=>{
   D.body.appendChild(m);
   m.style.left=Math.round(clamp(e.clientX,8,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.round(clamp(e.clientY,8,innerHeight-m.offsetHeight-8))+'px';
   m.addEventListener('pointerdown',ev=>ev.stopPropagation());
-  m.addEventListener('click',async ev=>{const x=ev.target.closest('[data-cx]');if(!x)return;m.remove();const a=x.dataset.cx;
+  m.addEventListener('click',async ev=>{const x=ev.target.closest('[data-cx]');if(!x)return;m.remove();const a=x.dataset.cx;if(a==='zone'){if(window.kcZoneAsk)window.kcZoneAsk();return;}
     if(a==='sel'&&ob)edSelect(doc,ob.id);
     else if(a==='del'&&ob)edDel(doc,ob.id);
     else if(a==='ctt'){if(!ED.on){ED.on=true;}ED.tool='ct';edToolbar();edBtn();ctText(el,pt.x,pt.y);}
@@ -2132,7 +2133,11 @@ function fitQzNow(el,T){
       let bb=[Math.min(...ls.map(l=>l.x0)),Math.min(...ls.map(l=>l.y0)),Math.max(...ls.map(l=>l.x1)),Math.max(...ls.map(l=>l.y1))];
       const sn=X&&boxSnap(X,bb,bg);
       if(sn&&sn[3]-sn[1]<.6)o.box=[sn[0]-.004,sn[1]-.003,sn[2]+.004,sn[3]+.003],o.snap=1;
-      else{if(X){const cx=contentX(X,bb,bg);bb[0]=Math.min(bb[0],cx[0]);bb[2]=Math.max(bb[2],cx[1]);}o.box=[bb[0]-.014,bb[1]-.008,bb[2]+.014,bb[3]+.009];}
+      else{if(X){const cx=contentX(X,bb,bg);bb[0]=Math.min(bb[0],cx[0]);bb[2]=Math.max(bb[2],cx[1]);}
+        /* v133 : le cadre prend toute la largeur de la colonne (les autres lignes de la page qui commencent au même endroit), pas seulement la largeur du texte de CETTE question */
+        const qx=ls[0].x0,col=L.filter(l=>Math.abs(l.x0-qx)<.09&&l.x1-l.x0>.04);
+        if(col.length>2){const cr=Math.max(...col.map(l=>l.x1)),cl=Math.min(...col.map(l=>l.x0));bb[2]=Math.max(bb[2],cr);bb[0]=Math.min(bb[0],cl);}
+        o.box=[bb[0]-.014,bb[1]-.008,bb[2]+.014,bb[3]+.009];}
     });
     /* jamais deux cadres l'un sur l'autre */
     zs.forEach((o,k)=>{const n=zs.slice(k+1).find(x=>x.box);if(o.box&&n&&o.box[3]>n.box[1]-.003){const m=(o.box[3]+n.box[1])/2;o.box[3]=m-.0015;n.box[1]=m+.0015;}});

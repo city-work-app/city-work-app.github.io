@@ -212,6 +212,12 @@ const ACT=[
   {id:'g_agenda',grp:'Partout',n:'Agenda',def:''},
   {id:'g_city',grp:'Partout',n:'Ma ville',def:''},
   {id:'g_set',grp:'Partout',n:'Paramètres',def:''},
+  /* v133 (10 déc. 2026) */
+  {id:'keys',grp:'Partout',n:'Ouvrir mes raccourcis clavier',def:'?'},
+  {id:'g_qcm',grp:'Partout',n:'Page QCM',def:''},
+  {id:'g_stats',grp:'Partout',n:'Statistiques',def:''},
+  {id:'g_social',grp:'Partout',n:'Amis et messages',def:''},
+  {id:'zone',grp:'Partout',n:'PDF : demander à l’IA sur une zone (tableau, schéma…)',def:''},
   /* v72 : Spotify au clavier. « soft » = peut partager sa touche avec une touche du quiz (pendant un quiz, la
      touche du quiz gagne). Ne fait rien si Spotify n'est pas connecté (la touche garde son effet normal). */
   {id:'sp_play',grp:'Musique',n:'Musique : lecture / pause',def:'s',soft:1,sp:1},
@@ -254,6 +260,7 @@ const RUN={
   search:()=>{const ov=$('search-overlay');if(ov&&ov.classList.contains('open'))return;fn('openSearch');},
   g_home:()=>fn('switchTab','home'),g_flash:()=>fn('startFlash'),g_modes:()=>fn('showScreen','modes-hub'),g_fc:()=>fn('openAllFlashcards'),
   g_mat:()=>fn('showScreen','matieres-hub'),g_annales:()=>fn('showScreen','annales-hub'),g_mindmap:()=>fn('showScreen','mindmap'),
+  keys:()=>keysOpen(),g_qcm:()=>fn('showScreen','qcm-hub'),g_stats:()=>fn('_tbToggle','stats','profil'),g_social:()=>fn('showScreen','social'),zone:()=>{if(window.kcZoneAsk)window.kcZoneAsk();},
   g_agenda:()=>fn('showScreen','agenda'),g_city:()=>fn('showScreen','city'),g_set:()=>fn('showScreen','manage'),
   sp_play:()=>{if(mus('play'))return;const was=window.spGetState().playing;fn('spotifyPlayPause');spToast(was?'pause':'play_arrow',was?'Pause':'Lecture');},
   sp_next:()=>{if(mus('next','skip_next','Suivant'))return;fn('spotifyNext');spToast('skip_next','Morceau suivant');},
@@ -284,7 +291,7 @@ const inField=t=>t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='S
 let REC=null;/* action en cours d'enregistrement dans Paramètres */
 window.addEventListener('keydown',e=>{
   if(REC){recKey(e);return;}
-  if(inField(e.target)||$('kc-dlg')||$('kiv')||document.querySelector('.mdbg.open'))return;
+  if(inField(e.target)||$('kc-dlg')||$('kiv')||$('k133-keys')||document.querySelector('.mdbg.open'))return;
   const scr=document.body.dataset.screen,inQuiz=scr==='quiz'&&!!g('session');
   if(['mindmap-editor','city','diagram-editor'].includes(scr))return;/* ces écrans ont leurs propres raccourcis */
   const ov=$('search-overlay');if(ov&&ov.classList.contains('open'))return;
@@ -358,6 +365,20 @@ function railKeys(){
     +row('Cours à droite',K('crs'))+row('Favori',K('fav'))+row('Boycotter',K('boy'));
 }
 window.kcKeysDraw=drawKeys;
+/* v133 : « Raccourcis clavier » en un clic (bouton clavier en haut, clic droit, touche ?) — la même liste que dans Paramètres,
+   déplacée le temps de la fenêtre puis remise à sa place */
+function keysOpen(){
+  if($('k133-keys'))return;const box=$('kp-keys-body');if(!box)return;
+  const home=box.parentNode,next=box.nextSibling;
+  const bg=document.createElement('div');bg.id='k133-keys';bg.className='k133-kbg';
+  bg.innerHTML=`<div class="k133-kd" role="dialog" aria-label="Raccourcis clavier"><div class="k133-kh"><span class="ms">keyboard</span><div><b>Raccourcis clavier</b><small>Clique sur une touche, puis appuie sur celle que tu veux</small></div><button type="button" class="k133-kx" aria-label="Fermer"><span class="ms">close</span></button></div><div class="k133-kb"></div></div>`;
+  document.body.appendChild(bg);bg.querySelector('.k133-kb').appendChild(box);REC=null;drawKeys();
+  const close=()=>{REC=null;if(next&&next.parentNode===home)home.insertBefore(box,next);else home.appendChild(box);drawKeys();bg.remove();document.removeEventListener('keydown',esc2,true);};
+  const esc2=e=>{if(e.key==='Escape'&&!REC){e.preventDefault();close();}};
+  document.addEventListener('keydown',esc2,true);
+  bg.addEventListener('click',e=>{if(e.target===bg||e.target.closest('.k133-kx'))close();});
+}
+window.kcKeysOpen=keysOpen;
 
 /* ───────── Démarrage ───────── */
 function start(){

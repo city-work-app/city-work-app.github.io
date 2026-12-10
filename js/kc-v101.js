@@ -33,7 +33,7 @@ const isAn=f=>!!f&&(f.isAnnale||f.type==='annales');
 /* une seule passe sur les questions : {idCours:{n,ok,mid,q:[]}} */
 function byCourse(){
   const m={},gd=typeof getDiff==='function'?getDiff:()=>'new';
-  (G('questions',[])||[]).forEach(q=>{if(boy(q.id))return;const x=m[q.courseId]||(m[q.courseId]={n:0,ok:0,mid:0,q:[]});x.n++;x.q.push(q);const d=gd(q.id);if(d==='acquired'||d==='easy')x.ok++;else if(d!=='new')x.mid++;});
+  (G('questions',[])||[]).forEach(q=>{if(boy(q.id))return;const x=m[q.courseId]||(m[q.courseId]={n:0,ok:0,mid:0,q:[]});x.n++;x.q.push(q);const d=gd(q.id);if(d==='acquired'||d==='easy'||d==='medium')x.ok++;else if(d!=='new')x.mid++;/* v133 : même calcul que la page du cours (moyennes = sues) */});
   return m;
 }
 const Z={n:0,ok:0,mid:0,q:[]};
@@ -55,7 +55,7 @@ function cTile(x,rs){
   const s=x.s,p=s.n?Math.round(s.ok/s.n*100):0,r=rs['c:'+x.c.id];
   if(!s.n)return `<button type="button" class="kx-c none" data-kq="add" data-id="${x.c.id}"><span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>Aucune question · <u>ajouter</u></small></span></button>`;
   return `<div class="kx-c" role="button" tabindex="0" data-kq="go" data-id="${x.c.id}">
-    <span class="kx-ring" style="--p:${p}"><i>${p}</i></span>
+    <span class="kx-ring" style="--p:${p};--rc:${p>=70?'#22c55e':p>=40?'#f59e0b':'#ef4444'}"><i>${p}</i></span>
     <span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>${x.sf?`<span translate="no">${esc(x.sf.name)}</span> · `:''}${pl(s.n,'question')}</small></span>
     ${r?`<button type="button" class="kx-res-b" data-kq="res" data-id="c:${x.c.id}" title="Reprendre à la question ${r.cur+1}">${r.cur}/${r.qids.length}</button>`:''}
     <button type="button" class="kx-mb" data-kq="cm" data-id="${x.c.id}" aria-label="Options du cours"><span class="ms">more_horiz</span></button></div>`;

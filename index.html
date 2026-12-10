@@ -94,6 +94,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v101.css?v=9">
 <link rel="stylesheet" href="kc-explain.css?v=2">
 <link rel="stylesheet" href="kc-v132.css?v=1">
+<link rel="stylesheet" href="kc-v133.css?v=2">
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
 </head>
@@ -271,6 +272,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 </div>
     <button class="ib" data-tb="search" onclick="openSearch()" data-tooltip="Recherche (/)" aria-label="Rechercher"><span class="ms">search</span></button>
     <button class="ib" data-tb="profil" onclick="_tbToggle('profil-hub')" data-tooltip="Mon profil" aria-label="Mon profil"><span class="ms">person</span></button>
+    <button class="ib" data-tb="keys" onclick="kcKeysOpen&&kcKeysOpen()" data-tooltip="Raccourcis clavier" aria-label="Raccourcis clavier"><span class="ms">keyboard</span></button>
     <button class="ib" data-tb="stats" onclick="_tbToggle('stats','profil')" data-tooltip="Statistiques" aria-label="Statistiques"><span class="ms">bar_chart</span></button>
     <button class="ib" data-tb="manage" onclick="_tbToggle('manage')" data-tooltip="Paramètres" aria-label="Paramètres"><span class="ms">settings</span></button>
     <button class="ib topbar-collapse-btn" id="topbar-collapse-btn" data-tb="collapse" onclick="toggleTopbar()" data-tooltip="Masquer le menu" aria-label="Masquer le menu"><span class="ms" id="topbar-collapse-icon">left_panel_close</span></button>
@@ -2913,14 +2915,14 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <script>KBoot([
   "js/data.js?v=14",
   "js/kc-lang.js?v=4",
-  "js/content.js?v=74",
+  "js/content.js?v=75",
   "js/quiz.js?v=13",
   "js/ui.js?v=33",
   "js/premium.js?v=10",
   "js/features.js?v=7",
   "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
   "js/imaging.js?v=4",
-  "js/mindmap.js?v=16",
+  "js/mindmap.js?v=17",
   "js/mindmap-extra.js?v=3",
   "js/mindmap-review.js?v=1",
   "js/integrations.js?v=13",
@@ -2929,21 +2931,21 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/audio.js?v=2",
   "js/datepicker.js?v=1",
   "js/app.js?v=12",
-  "js/spotify.js?v=12",
+  "js/spotify.js?v=13",
   "js/pdf-import.js?v=7",
   "js/annale-import.js?v=5",
   "js/cours-annales.js?v=23",
   "js/home-v2.js?v=2",
   "js/config.js?v=3",
   "js/gamification.js?v=12",
-  "js/agenda.js?v=2",
-  "js/social.js?v=12",
+  "js/agenda.js?v=3",
+  "js/social.js?v=13",
   "js/kc-sync.js?v=1",
   "js/city.js?v=40",
   "js/home-cobalt.js?v=13",
   "js/quiz-cobalt.js?v=6",
   "js/flashcards-cobalt.js?v=8",
-  "js/ai-gemini.js?v=5",
+  "js/ai-gemini.js?v=6",
   "js/fc-editor.js?v=10",
   "js/ultra-ai.js?v=5",
   "js/cobalt-plus.js?v=4",
@@ -2951,10 +2953,10 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-extras.js?v=4",
   "js/atelier-ia.js?v=5",
   "js/kc-home-plus.js?v=6",
-  "js/kc-layout.js?v=12",
+  "js/kc-layout.js?v=13",
   "js/kc-stats.js?v=7",
   "js/kc-polish.js?v=6",
-  "js/kc-shortcuts.js?v=9",
+  "js/kc-shortcuts.js?v=10",
   "js/kc-v72.js?v=3",
   "js/kc-ambiance.js?v=5",
   "js/kc-colors.js?v=4",
@@ -2966,7 +2968,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-plan.js?v=2",
   "js/kc-buddy.js?v=2",
   "js/kc-imgedit.js?v=1",
-  "js/kc-music.js?v=5",
+  "js/kc-music.js?v=6",
   "js/kc-tts.js?v=1",
   "js/kc-say.js?v=1",
   "js/kc-voice.js?v=3",
@@ -2975,18 +2977,19 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-study.js?v=19",
   "js/kc-v86.js?v=3",
   "js/kc-v87.js?v=2",
-  "js/kc-v88.js?v=6",
+  "js/kc-v88.js?v=7",
   "js/kc-v89.js?v=6",
   "js/kc-v90.js?v=5",
-  "js/kc-v91.js?v=14",
+  "js/kc-v91.js?v=15",
   "js/kc-v96.js?v=4",
   "js/kc-v98.js?v=2",
   "js/kc-v100.js?v=1",
-  "js/kc-v101.js?v=3",
+  "js/kc-v101.js?v=4",
   "js/kc-v125.js?v=2",
-  "js/kc-explain.js?v=2",
-  "js/kc-chat.js?v=1",
-  "js/kc-v132.js?v=1"
+  "js/kc-explain.js?v=3",
+  "js/kc-chat.js?v=2",
+  "js/kc-v132.js?v=1",
+  "js/kc-v133.js?v=1"
 ]);</script>
 
 <!-- ══════════ MODAL: RECHERCHE GLOBALE ══════════ -->

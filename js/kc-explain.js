@@ -49,6 +49,7 @@ On te donne un mot ou un passage qu'il ne comprend pas, avec le texte du cours a
 Réponds en ${L}, très simplement, comme à un ami. Donne UNIQUEMENT ${parts.length>1?'ces parties, dans cet ordre':'ceci'} :
 ${parts.map((p,i)=>(parts.length>1?(i+1)+'. ':'- ')+p[2]).join('\n')}
 Si c'est une abréviation ou un sigle, donne la forme complète.
+Si on t'envoie une IMAGE (morceau de la page du cours : tableau, schéma, radio, graphique), lis-la attentivement : dis ce qu'elle montre, puis explique-la (pour un tableau : ce que comparent les lignes et les colonnes, et les valeurs importantes à retenir).
 Longueur : ${len}
 Pas d'introduction ni de formule de politesse. Markdown simple : **gras** pour les mots importants.
 N'invente rien : si le texte ne suffit pas pour savoir à quoi ça renvoie, dis-le et donne le sens le plus probable en médecine / santé.
@@ -58,6 +59,9 @@ Pour les questions suivantes, reste sur ce passage du cours (la longueur peut ch
 }
 function firstMsg(o){
   let s='';
+  if(o.img){if(o.course)s+=`Cours : ${o.course}\n`;if(o.question)s+=`Question du QCM que je suis en train de faire : ${o.question}\n`;
+    if(o.ctx)s+=`\nTexte de la page autour :\n"""\n${o.ctx}\n"""\n`;
+    return s+`\nVoici une zone de mon cours (image jointe${o.term&&o.term!=='Zone choisie'?' : '+o.term:''}). Explique-moi ce qu'elle montre et ce que je dois en comprendre.`;}
   if(o.course)s+=`Cours : ${o.course}\n`;
   if(o.question)s+=`Question du QCM que je suis en train de faire : ${o.question}\n`;
   if(o.ctx&&o.ctx.replace(/\s+/g,' ').trim()!==o.term.trim())s+=`\nTexte du cours autour :\n"""\n${o.ctx}\n"""\n`;
@@ -76,6 +80,7 @@ const CHIPS=[['simple','Plus simple','Explique-le encore plus simplement, avec d
 
 function open(o){
   o=Object.assign({term:'',ctx:'',course:'',question:'',rect:null,box:null},o||{});
+  if(o.img&&!o.term)o.term='Zone choisie';
   o.term=String(o.term||'').replace(/\s+/g,' ').trim().slice(0,400);if(!o.term)return;
   o.ctx=String(o.ctx||'').replace(/[ \t]+/g,' ').trim().slice(0,2600);
   close();
@@ -84,7 +89,7 @@ function open(o){
       <button class="k91-x" data-kx="set" title="Régler les réponses (résumé, exemples, longueur, langue…)"><span class="ms">tune</span></button>
       <button class="k91-x" data-kx="copy" title="Copier l’explication"><span class="ms">content_copy</span></button>
       <button class="k91-x" data-kx="x" title="Fermer (Échap)"><span class="ms">close</span></button></div>
-    <div class="kex-term">« ${esc(o.term.length>160?o.term.slice(0,160)+'…':o.term)} »</div>
+    ${o.img?`<div class="kex-term kex-img"><img src="${o.img}" alt="Zone envoyée à l’IA"></div>`:`<div class="kex-term">« ${esc(o.term.length>160?o.term.slice(0,160)+'…':o.term)} »</div>`}
     <div class="kex-body"></div>
     <div class="kex-chips">${CHIPS.map(c=>`<button data-kc="${c[0]}">${c[1]}</button>`).join('')}</div>
     <form class="kex-f"><input class="kex-in" type="text" placeholder="Une autre question sur ce passage…" autocomplete="off" spellcheck="true"><button class="kex-go" type="submit" title="Demander"><span class="ms">arrow_upward</span></button></form>`;
@@ -97,7 +102,7 @@ function open(o){
   p.querySelector('.kex-f').addEventListener('submit',e=>{e.preventDefault();const i=p.querySelector('.kex-in'),v=i.value.trim();if(!v||S.busy)return;i.value='';ask(v);});
   p.querySelector('.kex-in').addEventListener('keydown',e=>e.stopPropagation());
   drag(p);
-  ask(firstMsg(o),true);
+  ask(firstMsg(o),true,'',o.img||'');
 }
 function close(){
   if(S){try{S.ctl&&S.ctl.abort();}catch(e){}try{S.ses&&S.ses.destroy&&S.ses.destroy();}catch(e){}}
@@ -185,7 +190,7 @@ function redo(){
   if(!S)return;try{S.ctl&&S.ctl.abort();}catch(e){}try{S.ses&&S.ses.destroy&&S.ses.destroy();}catch(e){}
   S={o:S.o,msgs:[],eng:'',ctl:null,ses:null,busy:false,el:S.el};   /* nouvel état : une réponse encore en route ne s'écrit plus ici */
   busy(false);S.el.querySelector('.kex-body').innerHTML='';setEng('');
-  ask(firstMsg(S.o),true);
+  ask(firstMsg(S.o),true,'',S.o.img||'');
 }
 function lastAnswer(){if(!S)return '';for(let i=S.msgs.length-1;i>=0;i--)if(S.msgs[i].role==='model')return S.msgs[i].text;return '';}
 
@@ -199,35 +204,35 @@ function turn(label){
 function setEng(t){S.eng=t;const e=S.el.querySelector('.kex-eng');if(e)e.textContent=t?'· '+t:'';}
 function busy(on){S.busy=on;S.el.classList.toggle('kex-busy',on);}
 
-async function ask(text,first,label){
+async function ask(text,first,label,img){
   if(!S)return;const me=S;
-  me.msgs.push({role:'user',text});
+  me.msgs.push({role:'user',text,img:img||''});
   const a=turn(first?'':(label||text));busy(true);
   const show=t=>{if(S!==me)return;a.innerHTML=md(t);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
   let out=null,err=null;
   /* 1. Gemini (clé gratuite) */
-  const ck=system()+'\u0001'+me.msgs.map(m=>m.role+':'+m.text).join('\u0001');
+  const ck=system()+'\u0001'+me.msgs.map(m=>m.role+':'+m.text+(m.img?':'+m.img.length+m.img.slice(-40):'')).join('\u0001');
   if(CACHE.has(ck)){out=CACHE.get(ck);setEng('déjà expliqué');}
   if(!out&&window.KAI&&KAI.hasKey()){
     me.ctl=new AbortController();
     try{
-      out=await KAI.stream({system:system(),contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}]})),temperature:.4,fast:cfg().speed!=='smart',signal:me.ctl.signal,
+      out=await KAI.stream({system:system(),contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}].concat(m.img?[{inlineData:{mimeType:(m.img.match(/^data:([^;]+)/)||[])[1]||'image/jpeg',data:m.img.split(',')[1]}}]:[])})),temperature:.4,fast:cfg().speed!=='smart',signal:me.ctl.signal,
         onText:full=>show(full),onStatus:s=>{if(s&&S===me&&!a.textContent.trim())a.innerHTML=`<span class="kex-wait">${esc(s)}</span>`;}});
       if(S===me)setEng('Gemini, gratuit');
     }catch(e){if(e&&e.name==='AbortError')return;err=e;out=null;}
   }
   /* 2. IA intégrée du navigateur */
   if(!out&&S===me){
-    try{out=await browserAI(me,text,show);if(out&&S===me)setEng('IA du navigateur, gratuite');}catch(e){if(!err)err=e;out=null;}
+    if(!img)try{out=await browserAI(me,text,show);if(out&&S===me)setEng('IA du navigateur, gratuite');}catch(e){if(!err)err=e;out=null;}
   }
   if(S!==me)return;
   busy(false);
   if(out){CACHE.set(ck,out);if(CACHE.size>80)CACHE.delete(CACHE.keys().next().value);me.msgs.push({role:'model',text:out});show(out);return;}
   me.msgs.pop();   /* la question reste à poser (bouton Réessayer / copier vers un autre site) */
-  me.pending={text,first,label};
+  me.pending={text,first,label,img};
   await noAI(a,err,first);
 }
-async function retry(){if(!S||!S.pending||S.busy)return;const p=S.pending;S.pending=null;const a=S.el.querySelector('.kex-body .kex-a:last-child');if(a){const q=a.previousElementSibling;a.remove();if(q&&q.classList.contains('kex-q'))q.remove();}ask(p.text,p.first,p.label);}
+async function retry(){if(!S||!S.pending||S.busy)return;const p=S.pending;S.pending=null;const a=S.el.querySelector('.kex-body .kex-a:last-child');if(a){const q=a.previousElementSibling;a.remove();if(q&&q.classList.contains('kex-q'))q.remove();}ask(p.text,p.first,p.label,p.img);}
 async function keyThenRetry(){if(!window.KAI||!S)return;const me=S;me.el.style.visibility='hidden';   /* la fenêtre de la clé (z-index 9800) passe devant */
   let ok=false;try{ok=await KAI.openKeyDialog();}catch(e){}
   if(S!==me)return;me.el.style.visibility='';if(ok&&KAI.hasKey())retry();}

@@ -128,7 +128,8 @@ function qbMenu(btn){
   const draw=()=>{const h=qbHidden(),o=qoGet();
     m.innerHTML=`<div class="kqb-h"><b>Barre du haut</b><small>Glisse une ligne pour changer l’ordre</small></div><div class="kqb-list">`
       +o.map(k=>{const d=QO.find(x=>x[0]===k);
-        if(k==='media')return `<div class="kqb-r kqb-o" data-k="media"><span class="ms kqb-grip" title="Glisser pour ranger">drag_indicator</span><span class="ms">${d[1]}</span><span>Musique · Sons · Cours</span><span class="kqb-chips">${[['mus','queue_music','Musique (ta playlist)'],['amb','graphic_eq','Sons d’ambiance'],['crs','menu_book','Cours à côté']].map(([kk,ic,n])=>`<label class="kqb-chip${h.includes(kk)?'':' on'}" title="${esc(n)}"><input type="checkbox" data-qb="${kk}"${h.includes(kk)?'':' checked'}><span class="ms">${ic}</span></label>`).join('')}</span></div>`;
+        /* v133 : Musique, Sons et Cours = 3 lignes séparées avec un interrupteur chacune (comme Cours ↔ Annales) */
+        if(k==='media')return `<div class="kqb-o kqb-mg" data-k="media">${[['mus','queue_music','Musique (ma playlist)'],['amb','graphic_eq','Sons d’ambiance'],['crs','menu_book','Cours à côté']].map(([kk,ic,n])=>`<div class="kqb-r"><span class="ms kqb-grip" title="Glisser pour ranger">drag_indicator</span><span class="ms">${ic}</span><span>${esc(n)}</span>${sw(kk,h)}</div>`).join('')}</div>`;
         return `<div class="kqb-r kqb-o" data-k="${k}"><span class="ms kqb-grip" title="Glisser pour ranger">drag_indicator</span><span class="ms">${d[1]}</span><span>${esc(d[2])}</span>${sw(k,h)}</div>`;}).join('')
       +`</div><div class="kqb-f"><button type="button" class="btn btn-g btn-sm" data-qbr>Tout remettre</button><button type="button" class="btn btn-p btn-sm" data-qbx>Terminé</button></div>`;};
   draw();document.body.appendChild(m);

@@ -147,7 +147,8 @@ function drawThread() {
 }
 function courseCard(c, mine) {
   if (!c) return '<div class="kch-cc gone"><span class="ms">block</span><span>Ce cours n’est plus partagé.</span></div>';
-  return `<div class="kch-cc"><span class="kch-cci"><span class="ms">menu_book</span></span><span class="kch-cct"><b>${esc(c.title)}</b><small>${c.subject ? esc(c.subject) + ' · ' : ''}${c.question_count || 0} question${(c.question_count || 0) > 1 ? 's' : ''}${c.has_fiche ? ' · fiche' : ''}</small></span>${mine ? '' : `<button class="kch-btn pri" data-k="course" data-id="${esc(c.id)}">Ouvrir</button>`}</div>`;
+  const sp = /^(Cartes mentales|Carte mentale)$/.test(c.subject || '') ? 'map' : /^Flashcards$/.test(c.subject || '') ? 'fc' : '';
+  return `<div class="kch-cc"><span class="kch-cci"><span class="ms">${sp === 'map' ? 'account_tree' : sp === 'fc' ? 'style' : 'menu_book'}</span></span><span class="kch-cct"><b>${esc(c.title)}</b><small>${c.subject ? esc(c.subject) : ''}${sp ? '' : (c.subject ? ' · ' : '') + (c.question_count || 0) + ' question' + ((c.question_count || 0) > 1 ? 's' : '')}${c.has_fiche ? ' · fiche' : ''}</small></span>${mine ? '' : `<button class="kch-btn pri" data-k="course" data-id="${esc(c.id)}">Ouvrir</button>`}</div>`;
 }
 function drawMsgs(toBottom) {
   const box = D.querySelector('#kch .kch-msgs'); if (!box) return;
@@ -178,57 +179,103 @@ async function send(text, courseObj, pendId) {
   const id = pendId || 'p' + Date.now().toString(36);
   const list = C.out[to] = C.out[to] || [];
   let pm = list.find(x => x.id === id);
-  if (!pm) { pm = { id, from: me(), body: text, created_at: new Date().toISOString(), _pend: 1, _course: courseObj ? { title: courseObj.name, subject: '', question_count: courseObj.n } : null, _src: courseObj }; list.push(pm); }
+  if (!pm) { pm = { id, from: me(), body: text, created_at: new Date().toISOString(), _pend: 1, _course: courseObj ? { title: courseObj.name, subject: ({ subject: 'Matière', annale: 'Annale', fc: 'Flashcards', map: 'Carte mentale' }[courseObj.kind] || ''), question_count: courseObj.kind === 'fc' || courseObj.kind === 'map' ? 0 : courseObj.n } : null, _src: courseObj }; list.push(pm); }
   pm._pend = 1; pm._fail = 0; drawMsgs(true);
   try {
     let cid = null;
-    if (courseObj) cid = await publishPrivate(courseObj.id);
+    if (courseObj) cid = await publishPrivate(courseObj);
     const m = await rpc('send_message', { p_to: to, p_body: text, p_course_id: cid });
     C.out[to] = (C.out[to] || []).filter(x => x !== pm);
     if (m) C.msgs.push(m);
     if (C.other === to) drawMsgs(true);
     ping(to);
-    if (courseObj && typeof showNotif === 'function') showNotif('Cours envoyé en privé à ' + nameOf(C.friend), 'ok');
+    if (courseObj && typeof showNotif === 'function') showNotif(({ subject: 'Matière', annale: 'Annale', fc: 'Flashcards', map: 'Carte mentale' }[courseObj.kind] || 'Cours') + ' envoyé' + (courseObj.kind === 'fc' || courseObj.kind === 'subject' || courseObj.kind === 'annale' || courseObj.kind === 'map' ? (courseObj.kind === 'fc' ? 'es' : 'e') : '') + ' en privé à ' + nameOf(C.friend), 'ok');
   } catch (e) {
     pm._pend = 0; pm._fail = 1; if (C.other === to) drawMsgs(true);
     if (isMissing(e)) { C.missing = true; drawMsgs(true); }
     else if (typeof showNotif === 'function') showNotif(errTxt(e), 'err');
   }
 }
-/* publie le cours pour l'envoyer : « Privé », sauf s'il est déjà partagé (on garde alors sa visibilité) */
-async function publishPrivate(courseId) {
-  const c = (typeof courses !== 'undefined' ? courses : []).find(x => x.id === courseId);
-  const payload = typeof _socialCoursePayload === 'function' ? _socialCoursePayload(courseId) : null;
-  if (!c || !payload) throw new Error('Cours introuvable');
-  if (!payload.questions.length && !payload.fiche && !(payload.flashcards || []).length) throw new Error('Ce cours est vide (pas de questions, fiche ni flashcards).');
-  if (JSON.stringify(payload).length > 1900000) throw new Error('Ce cours est trop gros pour être envoyé (beaucoup d’images ?).');
+/* publie ce qu'on envoie : « Privé », sauf si c'est déjà partagé (on garde alors sa visibilité).
+   v133 : un cours, une annale, une matière entière, un paquet de flashcards ou une carte mentale */
+function payloadOf(o) {
+  const K = o.kind || 'course', fs = typeof folders !== 'undefined' ? folders : [];
+  if (K === 'subject') { const p = typeof _socialSubjectPayload === 'function' ? _socialSubjectPayload(o.id) : null; return p && { cid: 'mt_' + o.id, title: o.name, subject: o.name, p }; }
+  if (K === 'fc') {
+    const cs = (typeof concepts !== 'undefined' ? concepts : []).filter(c => o.id === '__none__' ? !c.folderId : c.folderId === o.id).filter(c => c.term);
+    return { cid: 'fc_' + o.id, title: o.name, subject: 'Flashcards', p: { v: 4, kind: 'fcdeck', deck: { name: o.name }, course: { name: o.name }, subject: { name: 'Flashcards' }, questions: [], fiche: '', flashcards: [], cards: cs.map(c => ({ term: c.term, definition: c.definition || '', keywords: c.keywords || [] })) } };
+  }
+  if (K === 'map') {
+    let d = null; try { d = typeof ls === 'function' ? ls('kcu_map_' + o.id, null) : JSON.parse(localStorage.getItem('kcu_map_' + o.id) || 'null'); } catch (e) { d = null; }
+    if (!d || !Array.isArray(d.items)) return null;
+    return { cid: 'map_' + o.id, title: o.name, subject: 'Cartes mentales', p: { v: 4, kind: 'map', map: { name: o.name, items: d.items }, course: { name: o.name }, subject: { name: 'Cartes mentales' }, questions: [], fiche: '', flashcards: [] } };
+  }
+  const c = (typeof courses !== 'undefined' ? courses : []).find(x => x.id === o.id);
+  const p = typeof _socialCoursePayload === 'function' ? _socialCoursePayload(o.id) : null;
+  if (!c || !p) return null;
+  if (K === 'annale') { const f = fs.find(x => x.id === c.folderId); p.annale = { name: f ? f.name : '' }; }
+  return { cid: c.id, title: c.name, subject: p.subject.name, p };
+}
+async function publishPrivate(o) {
+  if (typeof o === 'string') o = { kind: 'course', id: o };
+  const x = payloadOf(o);
+  if (!x) throw new Error('Introuvable (supprimé ?)');
+  const p = x.p;
+  const empty = o.kind === 'map' ? !(p.map.items || []).length : o.kind === 'fc' ? !(p.cards || []).length : (!p.questions.length && !p.fiche && !(p.flashcards || []).length && !(p.courses || []).length);
+  if (empty) throw new Error('C’est vide : rien à envoyer.');
+  if (JSON.stringify(p).length > 1900000) throw new Error('Trop gros pour être envoyé (beaucoup d’images ?).');
   let vis = 'private';
-  try { const mine = await rpc('list_my_shared_courses'); const ex = (mine || []).find(x => x.client_id === c.id); if (ex && ex.visibility) vis = ex.visibility; } catch (e) { /* rien */ }
-  const card = await rpc('publish_course', { p_client_id: c.id, p_title: c.name, p_subject: payload.subject.name, p_visibility: vis, p_payload: payload });
+  try { const mine = await rpc('list_my_shared_courses'); const ex = (mine || []).find(y => y.client_id === x.cid); if (ex && ex.visibility) vis = ex.visibility; } catch (e) { /* rien */ }
+  const card = await rpc('publish_course', { p_client_id: x.cid, p_title: x.title, p_subject: x.subject, p_visibility: vis, p_payload: p });
   try { if (typeof _soc !== 'undefined') _soc.mine = null; } catch (e) { /* rien */ }
   return card.id;
 }
 
-/* ───────── choisir un cours à envoyer ───────── */
-let PK = null;
+/* ───────── choisir quoi envoyer (v133 : onglets bien visibles) ───────── */
+let PK = null, PKT = 'course';
+const PTABS = [['course', 'menu_book', 'Un cours (QCM)'], ['subject', 'folder', 'Une matière entière'], ['annale', 'history_edu', 'Une annale'], ['fc', 'style', 'Des flashcards'], ['map', 'account_tree', 'Une carte mentale']];
+const PNOTE = { course: 'ses questions, sa fiche et ses flashcards', subject: 'tous les cours de la matière, rangés dans leurs dossiers', annale: 'les questions de l’annale (elle arrive dans ses Annales)', fc: 'toutes les cartes du dossier', map: 'la carte mentale entière' };
 function openPicker() {
   const p = $('kch'); if (!p) return;
-  const old = p.querySelector('.kch-pk'); if (old) { old.remove(); return; }
-  const k = D.createElement('div'); k.className = 'kch-pk';
-  k.innerHTML = `<div class="kch-pkh"><b>Envoyer un cours en privé</b><button class="kch-ib" data-k="pkx" aria-label="Fermer"><span class="ms">close</span></button></div>
-    <label class="kch-pks"><span class="ms">search</span><input class="kch-pk-q" placeholder="Chercher un cours…" autocomplete="off"></label>
-    <div class="kch-pkl"></div><p class="kch-pkn">Seul ${esc(nameOf(C.friend))} le reçoit (questions, fiche et flashcards). Ton éventuel petit mot part avec.</p>`;
+  const old = p.querySelector('.kch-pk'); if (old) { old.remove(); PK = null; return; }
+  const k = D.createElement('div'); k.className = 'kch-pk k133-pk';
+  k.innerHTML = `<div class="kch-pkh"><b>Envoyer à ${esc(nameOf(C.friend))}</b><button class="kch-ib" data-k="pkx" aria-label="Fermer"><span class="ms">close</span></button></div>
+    <div class="k133-pkt" role="tablist">${PTABS.map(t => `<button type="button" role="tab" data-k="pkt" data-t="${t[0]}"><span class="ms">${t[1]}</span>${t[2]}</button>`).join('')}</div>
+    <label class="kch-pks"><span class="ms">search</span><input class="kch-pk-q" placeholder="Chercher…" autocomplete="off"></label>
+    <div class="kch-pkl"></div><p class="kch-pkn"></p>`;
   p.appendChild(k); PK = k; drawPicker('');
   setTimeout(() => { const q = k.querySelector('.kch-pk-q'); if (q) q.focus(); }, 50);
 }
+function pkItems(q) {
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const has = t => !q || norm(t).includes(norm(q));
+  const qs = typeof questions !== 'undefined' ? questions : [], fs = typeof folders !== 'undefined' ? folders : [], cs = typeof courses !== 'undefined' ? courses : [];
+  const isA = f => !!f && (f.type === 'annales' || f.isAnnale);
+  const cnt = {}; qs.forEach(x => { cnt[x.courseId] = (cnt[x.courseId] || 0) + 1; });
+  const pl = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+  if (PKT === 'course' || PKT === 'annale') {
+    return cs.filter(c => { const f = fs.find(x => x.id === c.folderId); return (PKT === 'annale') === isA(f) && has(c.name + ' ' + (f ? f.name : '')); })
+      .sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0)).slice(0, 120)
+      .map(c => { const f = fs.find(x => x.id === c.folderId); return { id: c.id, name: c.name, n: cnt[c.id] || 0, ic: PKT === 'annale' ? 'history_edu' : 'menu_book', sub: (f ? f.name + ' · ' : '') + pl(cnt[c.id] || 0, 'question') }; });
+  }
+  if (PKT === 'subject') {
+    return fs.filter(f => !isA(f) && has(f.name)).map(f => { const L = cs.filter(c => c.folderId === f.id), n = L.reduce((t, c) => t + (cnt[c.id] || 0), 0); return { id: f.id, name: f.name, n, ic: 'folder', sub: pl(L.length, 'cours').replace('courss', 'cours') + ' · ' + pl(n, 'question') }; }).filter(x => x.n > 0 || true);
+  }
+  if (PKT === 'fc') {
+    const cf = typeof conceptFolders !== 'undefined' ? conceptFolders : [], cc = typeof concepts !== 'undefined' ? concepts : [];
+    const L = cf.map(f => ({ id: f.id, name: f.name || 'Dossier', n: cc.filter(c => c.folderId === f.id).length }));
+    const none = cc.filter(c => !c.folderId || !cf.some(f => f.id === c.folderId)).length; if (none) L.push({ id: '__none__', name: 'Sans dossier', n: none });
+    return L.filter(x => x.n && has(x.name)).map(x => Object.assign(x, { ic: 'style', sub: pl(x.n, 'carte') }));
+  }
+  let idx = []; try { idx = typeof ls === 'function' ? ls('kcu_maps', []) : JSON.parse(localStorage.getItem('kcu_maps') || '[]'); } catch (e) { idx = []; }
+  return (idx || []).filter(m => m && has(m.name)).sort((a, b) => (b.updated || 0) - (a.updated || 0)).map(m => ({ id: m.id, name: m.name || 'Carte', n: m.n || 0, ic: 'account_tree', sub: pl(m.n || 0, 'idée') }));
+}
 function drawPicker(q) {
   if (!PK) return;
-  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const qs = typeof questions !== 'undefined' ? questions : [], fs = typeof folders !== 'undefined' ? folders : [];
-  const cnt = {}; qs.forEach(x => { cnt[x.courseId] = (cnt[x.courseId] || 0) + 1; });
-  const list = (typeof courses !== 'undefined' ? courses : []).filter(c => !q || norm(c.name + ' ' + ((fs.find(f => f.id === c.folderId) || {}).name || '')).includes(norm(q)))
-    .sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0)).slice(0, 80);
-  PK.querySelector('.kch-pkl').innerHTML = list.length ? list.map(c => { const f = fs.find(x => x.id === c.folderId); return `<button class="kch-pki" data-k="pick" data-id="${esc(c.id)}"><span class="ms">menu_book</span><span><b>${esc(c.name)}</b><small>${f ? esc(f.name) + ' · ' : ''}${cnt[c.id] || 0} question${(cnt[c.id] || 0) > 1 ? 's' : ''}</small></span><span class="ms">send</span></button>`; }).join('') : '<p class="kch-pkn">Aucun cours trouvé.</p>';
+  PK.querySelectorAll('[data-k="pkt"]').forEach(b => b.classList.toggle('on', b.dataset.t === PKT));
+  const list = pkItems(q);
+  PK.querySelector('.kch-pkl').innerHTML = list.length ? list.map(c => `<button class="kch-pki" data-k="pick" data-id="${esc(c.id)}" data-n="${c.n}" data-nm="${esc(c.name)}"><span class="ms">${c.ic}</span><span><b translate="no">${esc(c.name)}</b><small>${esc(c.sub)}</small></span><span class="ms">send</span></button>`).join('') : '<p class="kch-pkn">Rien à envoyer ici.</p>';
+  PK.querySelector('.kch-pkn:last-child').textContent = `Seul ${nameOf(C.friend)} le reçoit : ${PNOTE[PKT]}. Il peut l’ajouter chez lui en un clic. Ton éventuel petit mot part avec.`;
 }
 
 /* ───────── clics / clavier ───────── */
@@ -244,12 +291,12 @@ function onClick(e) {
   else if (k === 'send') { const t = D.querySelector('#kch .kch-in'); if (!t) return; const v = t.value; t.value = ''; grow(t); send(v); t.focus(); }
   else if (k === 'att') openPicker();
   else if (k === 'pkx') { if (PK) PK.remove(); PK = null; }
+  else if (k === 'pkt') { PKT = b.dataset.t; const q = PK && PK.querySelector('.kch-pk-q'); drawPicker(q ? q.value : ''); }
   else if (k === 'pick') {
-    const c = (typeof courses !== 'undefined' ? courses : []).find(x => x.id === b.dataset.id); if (!c) return;
-    const n = (typeof questions !== 'undefined' ? questions : []).filter(q => q.courseId === c.id).length;
+    const o = { kind: PKT, id: b.dataset.id, name: b.dataset.nm, n: +b.dataset.n || 0 };
     const t = D.querySelector('#kch .kch-in'), v = t ? t.value : ''; if (t) { t.value = ''; grow(t); }
     if (PK) PK.remove(); PK = null;
-    send(v, { id: c.id, name: c.name, n });
+    send(v, o);
   }
   else if (k === 'course') { if (typeof socialOpenCourse === 'function') socialOpenCourse(b.dataset.id); }
   else if (k === 'resend') { const pm = (C.out[C.other] || []).find(x => x.id === b.dataset.id); if (pm) send(pm.body, pm._src, pm.id); }
