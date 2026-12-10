@@ -1,0 +1,42 @@
+/* v130 : « Expliquer » — fenêtre de l'IA qui explique un mot du cours (js/kc-explain.js) */
+.kex{width:min(400px,94vw);max-height:min(560px,74vh);display:flex;flex-direction:column;padding:0;overflow:hidden;z-index:10062}
+.kex-h{display:flex;align-items:center;gap:7px;padding:9px 8px 6px 14px;cursor:grab;user-select:none;font:800 14.5px var(--kc-font,'Manrope',sans-serif)}
+.kex-h:active{cursor:grabbing}
+.kex-ic{font-size:20px;color:#b98bff}
+.kex-eng{font:600 11.5px var(--kc-font,'Manrope',sans-serif);opacity:.55;white-space:nowrap}
+.kex-term{margin:0 14px 8px;padding:7px 10px;border-radius:10px;background:color-mix(in srgb,#b98bff 14%,transparent);font:700 13px/1.4 var(--kc-font,'Manrope',sans-serif);max-height:64px;overflow:auto}
+.kex-body{flex:1;min-height:60px;overflow:auto;padding:2px 14px 10px;font:500 13.5px/1.55 var(--kc-font,'Manrope',sans-serif)}
+.kex-body p{margin:0 0 7px}.kex-body ul,.kex-body ol{margin:4px 0 8px;padding-left:20px}.kex-body li{margin:2px 0}
+.kex-body strong,.kex-body b{color:color-mix(in srgb,#b98bff 55%,var(--kc-ink,#fff))}
+.kex-q{margin:12px 0 6px auto;width:fit-content;max-width:85%;padding:6px 11px;border-radius:12px 12px 3px 12px;background:#2f7bff;color:#fff;font-weight:700;font-size:12.5px}
+.kex-a{min-height:22px}
+.kex-a+.kex-q{margin-top:14px}
+.kex-dots{display:inline-flex;gap:4px;padding:6px 0}
+.kex-dots i{width:7px;height:7px;border-radius:50%;background:#b98bff;opacity:.35;animation:kexd 1s infinite}
+.kex-dots i:nth-child(2){animation-delay:.15s}.kex-dots i:nth-child(3){animation-delay:.3s}
+@keyframes kexd{0%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.kex-wait{opacity:.6;font-size:12.5px}
+.kex-chips{display:flex;flex-wrap:wrap;gap:5px;padding:0 14px 8px}
+.kex-chips button{border:1px solid var(--kc-border,rgba(255,255,255,.14));background:transparent;color:inherit;border-radius:99px;padding:4px 10px;font:700 11.5px var(--kc-font,'Manrope',sans-serif);cursor:pointer}
+.kex-chips button:hover{background:color-mix(in srgb,#b98bff 18%,transparent);border-color:#b98bff}
+.kex-busy .kex-chips button,.kex-busy .kex-go{opacity:.4;pointer-events:none}
+.kex-f{display:flex;gap:6px;padding:8px 10px 10px;border-top:1px solid var(--kc-border,rgba(255,255,255,.1))}
+.kex-in{flex:1;min-width:0;padding:8px 12px;border-radius:99px;border:1px solid var(--kc-border,rgba(255,255,255,.14));background:var(--kc-surface-2,rgba(255,255,255,.05));color:inherit;font:500 13px var(--kc-font,'Manrope',sans-serif);outline:none}
+.kex-in:focus{border-color:#b98bff}
+.kex-go{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:50%;background:#8b5cf6;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.kex-go .ms{font-size:19px}
+.kex-no{display:flex;gap:8px;align-items:flex-start;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,#ffb020 14%,transparent);font-size:13px}
+.kex-no .ms{font-size:18px;color:#ffb020;margin-top:1px}
+.kex-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.kex-acts button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--kc-border,rgba(255,255,255,.14));background:transparent;color:inherit;font:700 12.5px var(--kc-font,'Manrope',sans-serif);cursor:pointer}
+.kex-acts button:hover{background:color-mix(in srgb,var(--kc-ink,#fff) 8%,transparent)}
+.kex-acts .kex-pri{background:#8b5cf6;border-color:#8b5cf6;color:#fff}
+.kex-acts .kex-pri:hover{background:#9d74ff}
+.kex-acts .ms{font-size:17px}
+.kex-or{margin-top:10px;font-size:12px;opacity:.6}
+.kex-wiki:not(:empty){margin-top:12px;padding-top:10px;border-top:1px dashed var(--kc-border,rgba(255,255,255,.14));font-size:13px}
+.kex-wt{display:flex;align-items:center;gap:6px;font:800 10.5px var(--kc-font,'Manrope',sans-serif);text-transform:uppercase;letter-spacing:.06em;opacity:.6;margin-bottom:5px}
+.kex-wt .ms{font-size:15px}
+.kex.kex-sheet{left:0!important;right:0;bottom:0;top:auto!important;width:100%;max-height:70vh;border-radius:18px 18px 0 0}
+.k91-selbar .k130-ex{background:#8b5cf6;padding:0 11px}
+.k91-selbar .k130-ex:hover{background:#9d74ff}

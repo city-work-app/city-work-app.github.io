@@ -1,0 +1,231 @@
+/* ═════ v130 : « Expliquer » — une IA gratuite explique un mot / un passage du cours ═════
+   Où : barre de sélection du PDF (Cours ↔ Annales et panneau cours du QCM, kc-v91.js `selBar` → data-sa="ex")
+        + bouton dans la petite fenêtre de traduction (kc-v91.js `trPop` → data-tp="ex").
+   API : window.kcExplain({term, ctx, course, question, rect}) — term = mots choisis, ctx = texte du cours autour,
+         rect = {left,top,right,bottom} de la sélection (pour placer la fenêtre).
+   IA (toujours gratuite), dans l'ordre :
+     1. Gemini (clé gratuite Google, `KAI` de ai-gemini.js), réponse qui s'écrit au fur et à mesure ;
+     2. IA intégrée du navigateur (Chrome, `LanguageModel`, hors ligne) ;
+     3. sinon / en cas d'erreur : définition Wikipédia + boutons « Activer l'IA gratuite » et « Demander à ChatGPT / Gemini / Claude »
+        (la question est copiée, on la colle sur le site).
+   On peut poser d'autres questions sur le même passage (l'IA garde la conversation).
+   Fenêtre #kex (classes .kex-*), translate="no" (le site traduit ne touche pas à la réponse de l'IA). */
+(function(){
+'use strict';
+const D=document,$=id=>D.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md=t=>window.KAI&&KAI.md?KAI.md(t):esc(t).replace(/\n/g,'<br>');
+const note=(m,k)=>{try{typeof notify==='function'&&notify(m,k||'ok');}catch(e){}};
+
+/* langue de la réponse = langue du site */
+function lang(){const c=(window.kcLang&&kcLang.get&&kcLang.get())||'fr';return c;}
+function langName(c){try{return new Intl.DisplayNames(['fr'],{type:'language'}).of(c)||'français';}catch(e){return 'français';}}
+function prof(){let p='';try{p=localStorage.getItem('kp_prof')||'';p=JSON.parse(p);}catch(e){}
+  return ({kine:'kinésithérapie',med:'médecine',dent:'dentaire',veto:'vétérinaire',pharma:'pharmacie',sf:'maïeutique',infi:'soins infirmiers',ergo:'ergothérapie',ortho:'orthophonie',psychomot:'psychomotricité',podo:'podologie',osteo:'ostéopathie'})[p]||'santé';}
+
+function system(){
+  const L=langName(lang());
+  return `Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre son cours.
+On te donne un mot ou un passage qu'il ne comprend pas, avec le texte du cours autour.
+Réponds en ${L}, très simplement, comme à un ami :
+1. Ce que ça veut dire, en une ou deux phrases claires.
+2. À quoi ça fait référence ICI, dans ce passage précis du cours (le sens dans ce contexte, et à quoi renvoient les mots comme « il », « celui-ci », « ce dernier », « cette structure »…).
+3. Si c'est utile : un exemple concret ou une astuce pour retenir.
+Si le mot est dans une autre langue que le ${L}, donne d'abord sa traduction. Si c'est une abréviation ou un sigle, donne la forme complète.
+Pas d'introduction ni de formule de politesse. 130 mots au maximum (sauf si on te demande plus). Markdown simple : **gras** pour les mots importants, listes courtes.
+N'invente rien : si le texte ne suffit pas pour savoir à quoi ça renvoie, dis-le et donne le sens le plus probable en médecine / santé.
+Pour les questions suivantes, reste sur ce passage du cours.`;
+}
+function firstMsg(o){
+  let s='';
+  if(o.course)s+=`Cours : ${o.course}\n`;
+  if(o.question)s+=`Question du QCM que je suis en train de faire : ${o.question}\n`;
+  if(o.ctx&&o.ctx.replace(/\s+/g,' ').trim()!==o.term.trim())s+=`\nTexte du cours autour :\n"""\n${o.ctx}\n"""\n`;
+  s+=`\nJe ne comprends pas : « ${o.term} ». Ça veut dire quoi, et ça fait référence à quoi ici ?`;
+  return s;
+}
+
+/* ── état de la fenêtre ── */
+let S=null;   /* {o, msgs:[{role,text}], eng, ctl, ses, busy} */
+
+const CHIPS=[['simple','Plus simple','Explique-le encore plus simplement, avec des mots de tous les jours.'],
+  ['ex','Un exemple','Donne-moi un exemple concret (un patient, une situation clinique, un geste).'],
+  ['mem','Pour retenir','Donne-moi une astuce courte pour le retenir.'],
+  ['tr','Traduction','Traduis ce mot / ce passage en français, en espagnol et en anglais, en une ligne chacun.']];
+
+function open(o){
+  o=Object.assign({term:'',ctx:'',course:'',question:'',rect:null,box:null},o||{});
+  o.term=String(o.term||'').replace(/\s+/g,' ').trim().slice(0,400);if(!o.term)return;
+  o.ctx=String(o.ctx||'').replace(/[ \t]+/g,' ').trim().slice(0,2600);
+  close();
+  const p=D.createElement('div');p.id='kex';p.className='kex k91-pop';p.setAttribute('translate','no');p.setAttribute('role','dialog');p.setAttribute('aria-label','Explication');
+  p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer"><span class="ms kex-ic">psychology_alt</span><b>Expliquer</b><span class="kex-eng"></span><span style="flex:1"></span>
+      <button class="k91-x" data-kx="copy" title="Copier l’explication"><span class="ms">content_copy</span></button>
+      <button class="k91-x" data-kx="x" title="Fermer (Échap)"><span class="ms">close</span></button></div>
+    <div class="kex-term">« ${esc(o.term.length>160?o.term.slice(0,160)+'…':o.term)} »</div>
+    <div class="kex-body"></div>
+    <div class="kex-chips">${CHIPS.map(c=>`<button data-kc="${c[0]}">${c[1]}</button>`).join('')}</div>
+    <form class="kex-f"><input class="kex-in" type="text" placeholder="Une autre question sur ce passage…" autocomplete="off" spellcheck="true"><button class="kex-go" type="submit" title="Demander"><span class="ms">arrow_upward</span></button></form>`;
+  D.body.appendChild(p);
+  S={o,msgs:[],eng:'',ctl:null,ses:null,busy:false,el:p};
+  place(p,o.rect);
+  p.addEventListener('pointerdown',e=>e.stopPropagation());
+  p.addEventListener('mousedown',e=>e.stopPropagation());
+  p.addEventListener('click',onClick);
+  p.querySelector('.kex-f').addEventListener('submit',e=>{e.preventDefault();const i=p.querySelector('.kex-in'),v=i.value.trim();if(!v||S.busy)return;i.value='';ask(v);});
+  p.querySelector('.kex-in').addEventListener('keydown',e=>e.stopPropagation());
+  drag(p);
+  ask(firstMsg(o),true);
+}
+function close(){
+  if(S){try{S.ctl&&S.ctl.abort();}catch(e){}try{S.ses&&S.ses.destroy&&S.ses.destroy();}catch(e){}}
+  S=null;const p=$('kex');if(p)p.remove();
+}
+function place(p,r){
+  if(innerWidth<640){p.classList.add('kex-sheet');return;}
+  r=r||{left:innerWidth/2,right:innerWidth/2,top:innerHeight/3,bottom:innerHeight/3};
+  /* du côté opposé au mot choisi (la phrase reste lisible) ; hauteur maximale prévue pour qu'elle ne dépasse jamais en bas */
+  const w=p.offsetWidth,hMax=Math.min(560,innerHeight*.74),cx=(r.left+r.right)/2;
+  /* panneau cours du QCM : la fenêtre reste dans le panneau (la question et les réponses restent visibles), sous ou au-dessus du mot */
+  const bx=S&&S.o.box;
+  if(bx&&bx.right-bx.left>=w+16){
+    const x=Math.max(bx.left+8,Math.min(cx-w/2,bx.right-w-8));
+    const hE=Math.min(hMax,340);   /* hauteur probable d'une première réponse (fit() la remonte si elle grandit) */
+    let y=r.bottom+12;if(y+hE>innerHeight-10){y=r.top-hE-12;if(y<64)y=innerHeight-hE-10;}
+    p.style.left=Math.round(x)+'px';p.style.top=Math.round(Math.max(64,y))+'px';return;}
+  let x=cx<innerWidth/2?Math.max(r.right+16,innerWidth-w-18):Math.min(r.left-w-16,18);
+  if(x+w>innerWidth-8||x<8)x=cx<innerWidth/2?innerWidth-w-18:18;
+  p.style.left=Math.round(Math.max(8,Math.min(x,innerWidth-w-8)))+'px';
+  p.style.top=Math.round(Math.max(64,Math.min(r.top-40,innerHeight-hMax-10)))+'px';
+}
+function fit(p){if(!p||p.classList.contains('kex-sheet'))return;const b=p.getBoundingClientRect();if(b.bottom>innerHeight-8)p.style.top=Math.round(Math.max(8,innerHeight-8-b.height))+'px';}
+function drag(p){
+  const h=p.querySelector('.kex-h');let st=null;
+  h.addEventListener('pointerdown',e=>{if(e.target.closest('button')||p.classList.contains('kex-sheet'))return;const r=p.getBoundingClientRect();st={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId};h.setPointerCapture(e.pointerId);e.preventDefault();});
+  h.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;p.style.left=Math.round(Math.max(0,Math.min(e.clientX-st.x,innerWidth-80)))+'px';p.style.top=Math.round(Math.max(0,Math.min(e.clientY-st.y,innerHeight-40)))+'px';});
+  const end=e=>{if(st&&e.pointerId===st.id)st=null;};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+}
+function onClick(e){
+  const x=e.target.closest('[data-kx]');
+  if(x){const a=x.dataset.kx;
+    if(a==='x'){close();return;}
+    if(a==='copy'){const t=lastAnswer();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>note('Explication copiée')).catch(()=>{});return;}
+    if(a==='key'){keyThenRetry();return;}
+    if(a==='retry'){retry();return;}
+    if(a==='gpt'||a==='gem'||a==='cl'){relay(a);return;}
+    return;}
+  const c=e.target.closest('[data-kc]');
+  if(c&&!S.busy){const k=CHIPS.find(z=>z[0]===c.dataset.kc);if(k)ask(k[2],false,k[1]);}
+}
+function lastAnswer(){if(!S)return '';for(let i=S.msgs.length-1;i>=0;i--)if(S.msgs[i].role==='model')return S.msgs[i].text;return '';}
+
+/* ── affichage de la conversation ── */
+function turn(label){
+  const b=S.el.querySelector('.kex-body');
+  if(label){const q=D.createElement('div');q.className='kex-q';q.textContent=label;b.appendChild(q);}
+  const a=D.createElement('div');a.className='kex-a';a.innerHTML='<span class="kex-dots"><i></i><i></i><i></i></span>';b.appendChild(a);
+  a.scrollIntoView({block:'nearest'});return a;
+}
+function setEng(t){S.eng=t;const e=S.el.querySelector('.kex-eng');if(e)e.textContent=t?'· '+t:'';}
+function busy(on){S.busy=on;S.el.classList.toggle('kex-busy',on);}
+
+async function ask(text,first,label){
+  if(!S)return;const me=S;
+  me.msgs.push({role:'user',text});
+  const a=turn(first?'':(label||text));busy(true);
+  const show=t=>{if(S!==me)return;a.innerHTML=md(t);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
+  let out=null,err=null;
+  /* 1. Gemini (clé gratuite) */
+  if(window.KAI&&KAI.hasKey()){
+    me.ctl=new AbortController();
+    try{
+      out=await KAI.stream({system:system(),contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}]})),temperature:.4,signal:me.ctl.signal,
+        onText:full=>show(full),onStatus:s=>{if(s&&S===me&&!a.textContent.trim())a.innerHTML=`<span class="kex-wait">${esc(s)}</span>`;}});
+      if(S===me)setEng('Gemini, gratuit');
+    }catch(e){if(e&&e.name==='AbortError')return;err=e;out=null;}
+  }
+  /* 2. IA intégrée du navigateur */
+  if(!out&&S===me){
+    try{out=await browserAI(me,text,show);if(out&&S===me)setEng('IA du navigateur, gratuite');}catch(e){if(!err)err=e;out=null;}
+  }
+  if(S!==me)return;
+  busy(false);
+  if(out){me.msgs.push({role:'model',text:out});show(out);return;}
+  me.msgs.pop();   /* la question reste à poser (bouton Réessayer / copier vers un autre site) */
+  me.pending={text,first,label};
+  await noAI(a,err,first);
+}
+async function retry(){if(!S||!S.pending||S.busy)return;const p=S.pending;S.pending=null;const a=S.el.querySelector('.kex-body .kex-a:last-child');if(a){const q=a.previousElementSibling;a.remove();if(q&&q.classList.contains('kex-q'))q.remove();}ask(p.text,p.first,p.label);}
+async function keyThenRetry(){if(!window.KAI||!S)return;const me=S;me.el.style.visibility='hidden';   /* la fenêtre de la clé (z-index 9800) passe devant */
+  let ok=false;try{ok=await KAI.openKeyDialog();}catch(e){}
+  if(S!==me)return;me.el.style.visibility='';if(ok&&KAI.hasKey())retry();}
+
+/* IA intégrée de Chrome (gratuite, hors ligne) : la session garde la conversation */
+async function browserAI(me,text,show){
+  const LM=window.LanguageModel||(window.ai&&window.ai.languageModel);if(!LM)return null;
+  if(!me.ses){
+    const av=LM.availability?await LM.availability():((await LM.capabilities()).available);
+    if(!/^(available|readily)$/.test(String(av)))return null;
+    const init={initialPrompts:[{role:'system',content:system()}]};
+    try{me.ses=await LM.create(Object.assign({expectedOutputs:[{type:'text',languages:[lang()]}]},init));}
+    catch(e){me.ses=await LM.create(init);}
+    if(S!==me){try{me.ses.destroy();}catch(e){}return null;}
+  }
+  let full='';
+  if(me.ses.promptStreaming){
+    const st=me.ses.promptStreaming(text);
+    for await(const ch of st){if(S!==me)return null;const c=String(ch);full=c.startsWith(full)&&full?c:full+c;show(full);}
+  }else{full=String(await me.ses.prompt(text)||'');}
+  return full.trim()||null;
+}
+
+/* pas d'IA disponible (ou erreur) : définition Wikipédia + comment avoir une vraie explication, gratuite */
+async function noAI(a,err,first){
+  const noKey=!(window.KAI&&KAI.hasKey()),bad=err&&err.kind==='key';
+  const why=bad?'Ta clé Google gratuite est refusée : remets-en une (c’est gratuit).'
+    :noKey?'Pour que l’IA t’explique ce passage, active l’IA gratuite de Google (une seule fois, 1 minute, sans carte bancaire).'
+    :esc((err&&err.message)||'L’IA n’a pas pu répondre.');
+  a.innerHTML=`<div class="kex-no"><span class="ms">info</span><div>${why}</div></div>
+    <div class="kex-acts">${noKey||bad?'<button class="kex-pri" data-kx="key"><span class="ms">key</span>Activer l’IA gratuite</button>':'<button class="kex-pri" data-kx="retry"><span class="ms">refresh</span>Réessayer</button>'}</div>
+    <div class="kex-or">ou copie la question et colle-la sur :</div>
+    <div class="kex-acts"><button data-kx="gpt">ChatGPT</button><button data-kx="gem">Gemini</button><button data-kx="cl">Claude</button></div>
+    <div class="kex-wiki"></div>`;
+  setEng('');fit(S&&S.el);
+  if(first&&S&&S.o.term.split(/\s+/).length<=5){
+    const w=await wiki(S.o.term);const box=a.querySelector('.kex-wiki');
+    if(w&&box&&box.isConnected)box.innerHTML=`<div class="kex-wt"><span class="ms">menu_book</span>Wikipédia (définition générale, pas liée à ton cours)</div><div>${esc(w.t)}</div>`;
+  }
+}
+async function wiki(term){
+  const t=String(term||'').trim().replace(/[«»"“”.,;:!?()]/g,'').trim();if(!t||t.length>80)return null;
+  const title=t.charAt(0).toUpperCase()+t.slice(1);
+  const L=[...new Set([lang(),'fr','es','en'])];
+  for(const l of L){
+    try{
+      const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),5000);
+      const r=await fetch(`https://${l}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}?redirect=true`,{signal:ctl.signal});clearTimeout(tm);
+      if(!r.ok)continue;const j=await r.json();
+      if(j.type!=='standard'||!j.extract)continue;
+      const s=j.extract.split(/(?<=[.!?])\s+/).slice(0,3).join(' ');if(s.length>20)return {t:s,l};
+    }catch(e){}
+  }
+  return null;
+}
+/* copier toute la question (consignes + passage + conversation) puis ouvrir le site choisi */
+async function relay(k){
+  if(!S)return;
+  const msgs=S.msgs.slice();if(S.pending)msgs.push({role:'user',text:S.pending.text});
+  const txt=system()+'\n\n'+msgs.map(m=>(m.role==='model'?'Réponse : ':'')+m.text).join('\n\n');
+  let ok=false;try{await navigator.clipboard.writeText(txt);ok=true;}catch(e){}
+  const url={gpt:'https://chatgpt.com/',gem:'https://gemini.google.com/app',cl:'https://claude.ai/new'}[k];
+  window.open(url,'_blank','noopener');
+  note(ok?'Question copiée : colle-la sur le site (Ctrl + V ou ⌘ + V)':'Copie impossible : sélectionne le texte à la main',ok?'ok':'warn');
+}
+
+D.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('kex')){const t=e.target;if(t&&t.closest&&t.closest('.kai-dlg-bg'))return;close();e.stopPropagation();}},true);
+addEventListener('resize',()=>{const p=$('kex');if(!p)return;p.classList.toggle('kex-sheet',innerWidth<640);if(innerWidth>=640){const r=p.getBoundingClientRect();if(r.right>innerWidth||r.bottom>innerHeight)place(p,null);}});
+
+window.kcExplain=open;
+window.kcExplain.close=close;
+window._kexDbg={system,firstMsg,state:()=>S,wiki};
+})();

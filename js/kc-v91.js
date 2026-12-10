@@ -904,7 +904,7 @@ function selBar(){
   b=D.createElement('div');b.id='k91-selbar';b.className='k91-selbar';
   const txt=!!SEL.words.length,st=txt?covState(SEL.el,SEL.words):{},doc=SEL.el.dataset.doc,S=tdState();
   const tdOn=!!(S&&S[doc]),tsHit=txt&&tsAt(SEL.el,SEL.words).length;
-  b.innerHTML=`${txt?'<button data-sa="tr" class="k91-pri"><span class="ms">translate</span>Traduire</button>':''}
+  b.innerHTML=`${txt?'<button data-sa="tr" class="k91-pri"><span class="ms">translate</span>Traduire</button><button data-sa="ex" class="k130-ex" title="L’IA t’explique ce mot ou ce passage, et à quoi il fait référence ici (gratuit)"><span class="ms">psychology_alt</span>Expliquer</button>':''}
     ${tsHit?'<button data-sa="tsx" class="k93-orig" title="Enlever la traduction de ce passage"><span class="ms">undo</span>Remettre l’original</button>':''}
     ${tdOn&&txt&&!tsHit?'<button data-sa="tdo" title="Voir le texte d’origine de ce passage (le reste reste traduit)"><span class="ms">visibility</span>Original ici</button>':''}
     ${txt?'<button data-sa="copy" title="Copier le texte"><span class="ms">content_copy</span></button>':''}<span class="k91-sep"></span>
@@ -950,6 +950,7 @@ async function selAct(a,c){
   if(!SEL.el)return;
   const el=SEL.el,doc=el.dataset.doc,p=+el.dataset.p,R=SEL.rect?[SEL.rect]:selRects(SEL.words),txt=selText(),ws=SEL.words.slice();
   if(a==='tr'){trSel();return;}
+  if(a==='ex'){exWords(el,SEL.T||TXTR.get(tkey(el)),ws);selClear();return;}
   if(a==='more'){palPop($('k91-selbar'),'hl',ED.c,col=>{ED.c=col;SS('kp_k91_c',col);selAct('hl',col);},{closeOnPick:true});return;}
   if(a==='copy'){try{await navigator.clipboard.writeText(txt);notify('Texte copié','ok');}catch(e){}selClear();return;}
   if(a==='tsx'){tsAt(el,ws).forEach(it=>tsRemove(it));selClear();return;}
@@ -969,6 +970,19 @@ async function selAct(a,c){
   else if(a==='zoom'){await zoomZone(el,R[0]);}
   else if(a==='note'){const r=R[R.length-1];selClear();newNote(el,Math.min(.97,r[2]+.012),r[1]);return;}
   selClear();
+}
+/* v130 : « Expliquer » → l'IA explique les mots choisis avec le texte du cours autour (js/kc-explain.js) */
+function exCourse(el){const V=VV();return el&&el.dataset.doc==='study'?(($('kst-name')||{}).textContent||'').trim():((V&&V.P&&V.P.name)||'');}
+function exWords(el,T,ws){
+  if(typeof window.kcExplain!=='function'||!el||!T||!ws||!ws.length)return;
+  const W=ws.slice().sort((a,b)=>a.i-b.i),lo=W[0].i,hi=W[W.length-1].i;
+  const raw=fixText(W.map(w=>w.t).join(' ')),term=raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,'')||raw;
+  const ctx=fixText(T.words.filter(w=>w.i>=lo-130&&w.i<=hi+130).sort((a,b)=>a.i-b.i).map(w=>w.t).join(' '));
+  const qq=el.dataset.doc==='study'&&$('qq')?$('qq').textContent.replace(/\s+/g,' ').trim().slice(0,400):'';
+  const R=selRects(W),pr=el.getBoundingClientRect();
+  const rect={left:pr.left+Math.min(...R.map(r=>r[0]))*pr.width,right:pr.left+Math.max(...R.map(r=>r[2]))*pr.width,top:pr.top+Math.min(...R.map(r=>r[1]))*pr.height,bottom:pr.top+Math.max(...R.map(r=>r[3]))*pr.height};
+  const kst=el.dataset.doc==='study'&&$('kst'),box=kst?kst.getBoundingClientRect():null;
+  window.kcExplain({term,ctx,course:exCourse(el),question:qq,rect,box});
 }
 function bgOf(el,R){const cv=el.querySelector('canvas');if(!cv||!cv.width)return '#fff';const r=R[0];return sampleColors(cv,{x0:clamp(r[0]-.01,0,1),y0:clamp(r[1]-.004,0,1),x1:clamp(r[2]+.01,0,1),y1:clamp(r[3]+.004,0,1)}).bg;}
 function fgOf(el,R){const cv=el.querySelector('canvas');if(!cv||!cv.width)return '#222';return sampleColors(cv,{x0:R[0][0],y0:R[0][1],x1:R[0][2],y1:R[0][3]}).fg;}
@@ -1089,7 +1103,7 @@ D.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('#ca-v
 async function trPop(text,anchor,word){
   let p=$('k91-trpop');if(p)p.remove();
   p=D.createElement('div');p.id='k91-trpop';p.className='k91-trpop k91-pop';
-  p.innerHTML=`<div class="k91-trh"><span class="ms">translate</span><button class="k91-trl" title="Changer de langue">${esc(LN(TRS.lang).replace(/\s*\(.*\)/,''))}<span class="ms">expand_more</span></button><span style="flex:1"></span><button class="k91-x" data-tp="copy" title="Copier la traduction"><span class="ms">content_copy</span></button><button class="k91-x" data-tp="say" title="Écouter"><span class="ms">volume_up</span></button><button class="k91-x k101-vc" data-tp="voice" title="Choisir la voix"><span class="ms">expand_more</span></button><button class="k91-x" data-tp="x" title="Fermer"><span class="ms">close</span></button></div>
+  p.innerHTML=`<div class="k91-trh"><span class="ms">translate</span><button class="k91-trl" title="Changer de langue">${esc(LN(TRS.lang).replace(/\s*\(.*\)/,''))}<span class="ms">expand_more</span></button><span style="flex:1"></span><button class="k91-x k130-tpx" data-tp="ex" title="L’IA t’explique ce passage (gratuit)"><span class="ms">psychology_alt</span></button><button class="k91-x" data-tp="copy" title="Copier la traduction"><span class="ms">content_copy</span></button><button class="k91-x" data-tp="say" title="Écouter"><span class="ms">volume_up</span></button><button class="k91-x k101-vc" data-tp="voice" title="Choisir la voix"><span class="ms">expand_more</span></button><button class="k91-x" data-tp="x" title="Fermer"><span class="ms">close</span></button></div>
     <div class="k91-tro">${esc(text.length>600?text.slice(0,600)+'…':text)}</div><div class="k91-trt"><span class="k91-load"></span></div><div class="k91-tra"></div>`;
   D.body.appendChild(p);
   const pos=()=>{const r=anchor&&anchor.getBoundingClientRect?anchor.getBoundingClientRect():{left:innerWidth/2,right:innerWidth/2,top:innerHeight/2,bottom:innerHeight/2};
@@ -1110,6 +1124,10 @@ async function trPop(text,anchor,word){
   p.addEventListener('click',e=>{
     const b=e.target.closest('[data-tp]');
     if(b){const a=b.dataset.tp;if(a==='x'){p.remove();spkUi(!!SPK.key);return;}
+      if(a==='ex'){const r=p.getBoundingClientRect(),el=SEL.el,T=SEL.T,ws=SEL.words.slice();p.remove();spkUi(!!SPK.key);
+        if(el&&T&&ws.length){exWords(el,T,ws);selClear();}
+        else if(window.kcExplain){const pg=anchor&&anchor.closest&&anchor.closest('[data-doc]');window.kcExplain({term:text,ctx:text,course:exCourse(pg),rect:{left:r.left,right:r.right,top:r.top,bottom:r.top+40}});}
+        return;}
       const t=p.querySelector('.k91-trt').textContent;
       if(a==='copy'){navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>notify('Traduction copiée','ok')).catch(()=>{});}
       if(a==='say')spkToggle(b,t,TRS.lang,null);
@@ -1782,6 +1800,7 @@ D.addEventListener('contextmenu',async e=>{
   const m=D.createElement('div');m.className='k91-ctx k91-pop';
   m.innerHTML=`${ob?`<button data-cx="sel"><span class="ms">tune</span>Modifier ${NM[ob.t]||''}</button><button data-cx="del" class="k91-danger"><span class="ms">delete</span>${ob.t==='wo'?'Remettre le texte':'Enlever '+(NM[ob.t]||'')}</button><hr>`:''}${SEL.words.length?`<button data-cx="trsel"><span class="ms">translate</span>Traduire la sélection</button>`:''}${b?`<button data-cx="trb"><span class="ms">translate</span>Traduire ce paragraphe</button>`:''}
     ${wd?`<button data-cx="trw"><span class="ms">dictionary</span>Traduire « ${esc(wd.length>22?wd.slice(0,21)+'…':wd)} »</button>`:''}
+    ${SEL.el===el&&SEL.words.length?'<button data-cx="exsel"><span class="ms">psychology_alt</span>Expliquer la sélection (IA)</button>':wd?`<button data-cx="exw"><span class="ms">psychology_alt</span>Expliquer « ${esc(wd.length>22?wd.slice(0,21)+'…':wd)} » (IA)</button>`:''}
     ${b?'<button data-cx="ctt"><span class="ms">edit_square</span>Modifier ce texte</button>':''}${im0?'<button data-cx="cti"><span class="ms">photo_size_select_large</span>Déplacer / redimensionner cette photo</button><button data-cx="ctd" class="k91-danger"><span class="ms">hide_image</span>Supprimer cette photo</button>':''}
     <button data-cx="paste"><span class="ms">content_paste</span>Coller une image ici<small>⌘/Ctrl + V</small></button>
     <button data-cx="img"><span class="ms">add_photo_alternate</span>Ajouter une image…</button>
@@ -1797,6 +1816,8 @@ D.addEventListener('contextmenu',async e=>{
     else if(a==='ctt'){if(!ED.on){ED.on=true;}ED.tool='ct';edToolbar();edBtn();ctText(el,pt.x,pt.y);}
     else if(a==='cti'||a==='ctd'){await ctLift(el,im0);if(a==='ctd'){const s=selObj();if(s&&s.o.t==='img')edDel(s.doc,s.o.id);}}
     else if(a==='trsel')trSel();
+    else if(a==='exsel'){exWords(SEL.el,SEL.T||TXTR.get(tkey(SEL.el)),SEL.words.slice());selClear();}
+    else if(a==='exw'){exWords(el,T,[T.words[wi.i]]);}
     else if(a==='trw'){selClear();SEL.el=el;SEL.T=T;SEL.words=[T.words[wi.i]];selDraw();trPop(wd,el.querySelector('.k91-sel i')||el,true);}
     else if(a==='trb'){const ws=b.lines.flatMap(l=>l.w);selClear();SEL.el=el;SEL.T=T;SEL.words=ws;trSel();}
     else if(a==='paste'){
@@ -1890,7 +1911,7 @@ new MutationObserver(()=>{if(SP_EL&&!$('ca-viewer'))spBack();const tb=$('sp-topb
 new MutationObserver(ms=>{
   for(const m of ms){
     m.addedNodes.forEach(n=>{if(n.id==='ca-viewer')setTimeout(()=>{header();},30);});
-    m.removedNodes.forEach(n=>{if(n.id==='ca-viewer'){spBack();ED.on=false;selClear();TS.length=0;NAV.back=[];NAV.fwd=[];NAV.settled={};NAV.last={};D.querySelectorAll('#k91-tsbar,.k91-topm,.k91-cpop').forEach(x=>x.remove());clearInterval(TT);D.querySelectorAll('.k91-pop,.k91-selbar,.k91-trpop').forEach(x=>x.remove());}});
+    m.removedNodes.forEach(n=>{if(n.id==='ca-viewer'){spBack();ED.on=false;selClear();TS.length=0;NAV.back=[];NAV.fwd=[];NAV.settled={};NAV.last={};D.querySelectorAll('#k91-tsbar,.k91-topm,.k91-cpop,#kex').forEach(x=>x.remove());clearInterval(TT);D.querySelectorAll('.k91-pop,.k91-selbar,.k91-trpop').forEach(x=>x.remove());}});
   }
 }).observe(D.body,{childList:true});
 /* chaque page dessinée → traduction + modifications */
