@@ -381,23 +381,34 @@ function rowHTML(s){
 }
 function listHTML(){let g='',h='';SOUNDS.forEach(s=>{if(s.g!==g){g=s.g;h+=`<div class="kamb-grp">${esc(g)}</div>`;}h+=rowHTML(s);});return h;}
 function presetOn(p){return SOUNDS.every(s=>Math.abs(vol(s.id)-(p.v[s.id]||0))<.02);}
+/* v132 : panneau plus simple — 3 onglets (Ambiances / Sons / Mes mélanges), une seule chose à la fois, et ce qui joue en haut */
+let TAB=(()=>{try{return localStorage.getItem('kp_amb_tab')||'pre';}catch(e){return 'pre';}})();
+function tileHTML(s){
+  const v=Math.round(vol(s.id)*100);
+  return `<div class="kamb2-t${v?' on':''}${LOADING[s.id]?' ld':''}" data-id="${s.id}">
+    <button type="button" class="kamb2-tb" data-am="tog" data-id="${s.id}" aria-pressed="${v?'true':'false'}" title="${v?'Couper':'Ajouter'} : ${esc(s.n)}"><span class="ms">${s.ic}</span><span>${esc(s.n)}</span></button>
+    ${v?`<input type="range" min="0" max="100" step="1" value="${v}" data-am="vol" data-id="${s.id}" aria-label="Volume : ${esc(s.n)}" style="--p:${v}%">`:''}
+  </div>`;
+}
 function panelHTML(){
-  const m=Math.round(st.m*100);
-  return `<div class="kamb-h"><span class="kamb-ic${PLAY?' on':''}"><span class="ms">graphic_eq</span></span><div><b>Sons d’ambiance</b><small>Vrais enregistrements · sans pub · mélange-les</small></div>
+  const m=Math.round(st.m*100),on=SOUNDS.filter(s=>vol(s.id)>0);
+  const tab=(id,ic,n)=>`<button type="button" class="${TAB===id?'on':''}" data-am="tab" data-v="${id}" role="tab" aria-selected="${TAB===id}"><span class="ms">${ic}</span>${n}</button>`;
+  let body='';
+  if(TAB==='pre')body=`<div class="kamb2-pres">${PRESETS.map(p=>`<button type="button" class="kamb2-p${presetOn(p)?' on':''}" data-am="pre" data-id="${p.id}"><span class="ms">${p.ic}</span><b>${esc(p.n)}</b></button>`).join('')}</div>`;
+  else if(TAB==='snd'){let g='';SOUNDS.forEach(x=>{if(x.g!==g){if(g)body+='</div>';g=x.g;body+=`<div class="kamb2-g">${esc(g)}</div><div class="kamb2-ts">`;}body+=tileHTML(x);});body+='</div>';}
+  else body=`${st.u.length?`<div class="kamb2-my">${st.u.map(p=>`<div class="kamb2-mr${presetOn(p)?' on':''}"><button type="button" class="kamb2-mb" data-am="upre" data-id="${esc(p.id)}"><span class="ms">${esc(p.ic||'graphic_eq')}</span><b>${esc(p.n)}</b><small>${Object.keys(p.v).map(k=>SBY[k]?SBY[k].n:'').filter(Boolean).slice(0,3).join(' · ')}</small></button><button type="button" class="kamb-del" data-am="udel" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.n)}" title="Supprimer"><span class="ms">delete</span></button></div>`).join('')}</div>`
+      :`<p class="kamb2-empty"><span class="ms">bookmark</span>Aucun mélange pour l’instant.<br>Choisis des sons, puis enregistre-les ici : il suffira ensuite d’un clic.</p>`}
+    <button type="button" class="kamb2-save" data-am="save"${on.length?'':' disabled'}><span class="ms">bookmark_add</span>Enregistrer ce qui joue</button>`;
+  return `<div class="kamb-h"><span class="kamb-ic${PLAY?' on':''}"><span class="ms">graphic_eq</span></span><div><b>Sons d’ambiance</b><small>${on.length?esc(on.map(x=>x.n).join(' · ')):'Choisis une ambiance pour commencer'}</small></div>
       <button type="button" class="kamb-x" data-am="close" aria-label="Fermer"><span class="ms">close</span></button></div>
     <div class="kamb-main">
-      <button type="button" class="kamb-play${PLAY?' on':''}" data-am="play" aria-label="${PLAY?'Pause':'Lecture'}"><span class="ms">${PLAY?'pause':'play_arrow'}</span></button>
+      <button type="button" class="kamb-play${PLAY?' on':''}" data-am="play" aria-label="${PLAY?'Pause':'Lecture'}"${on.length?'':' disabled'}><span class="ms">${PLAY?'pause':'play_arrow'}</span></button>
       <div class="kamb-mv"><span class="ms">${m?'volume_up':'volume_off'}</span><input type="range" min="0" max="100" value="${m}" data-am="master" aria-label="Volume général" style="--p:${m}%"></div>
+      <button type="button" class="kamb2-tm${st.t?' on':''}" data-am="tcyc" title="Arrêter tout seul après…"><span class="ms">timer</span>${st.t?st.t+' min':'Sans fin'}</button>
     </div>
-    <div class="kamb-my"><div class="kamb-myh"><span class="ms">bookmark</span>Mes mélanges<button type="button" class="kamb-save" data-am="save" title="Enregistrer les sons et volumes actuels"><span class="ms">bookmark_add</span>Enregistrer ce mélange</button></div>
-      ${st.u.length?`<div class="kamb-pre">${st.u.map(p=>`<span class="kamb-chip kamb-uchip${presetOn(p)?' on':''}" data-am="upre" data-id="${esc(p.id)}" role="button" tabindex="0"><span class="ms">${esc(p.ic||'graphic_eq')}</span>${esc(p.n)}<button type="button" class="kamb-del" data-am="udel" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.n)}"><span class="ms">close</span></button></span>`).join('')}</div>`
-        :`<p class="kamb-hint">Règle les sons comme tu aimes, puis « Enregistrer ce mélange » : il suffira ensuite d’un clic.</p>`}</div>
-    <div class="kamb-grp kamb-g0">Ambiances toutes prêtes</div>
-    <div class="kamb-pre">${PRESETS.map(p=>`<button type="button" class="kamb-chip${presetOn(p)?' on':''}" data-am="pre" data-id="${p.id}"><span class="ms">${p.ic}</span>${esc(p.n)}</button>`).join('')}</div>
-    <div class="kamb-list">${listHTML()}</div>
-    <div class="kamb-foot"><span class="kamb-fl"><span class="ms">timer</span>Arrêt auto</span>
-      <div class="kamb-seg">${TIMERS.map(t=>`<button type="button" class="${st.t===t?'on':''}" data-am="timer" data-v="${t}">${t?t+' min':'Non'}</button>`).join('')}</div>
-      <span class="kamb-left" id="kamb-left">${leftTxt()}</span></div>`;
+    ${st.t&&PLAY?`<div class="kamb2-left" id="kamb-left">${leftTxt()}</div>`:'<span id="kamb-left" hidden></span>'}
+    <div class="kamb2-tabs" role="tablist">${tab('pre','auto_awesome','Ambiances')}${tab('snd','tune','Sons')}${tab('my','bookmark','Mes mix')}</div>
+    <div class="kamb-list kamb2-body">${body}</div>`;
 }
 function ui(){
   try{fabSync();}catch(e){}
@@ -440,6 +451,8 @@ document.addEventListener('click',e=>{
     ask.then(n=>{n=String(n||'').trim().slice(0,30);if(!n)return;st.u.push({id:'u'+Date.now().toString(36),n,ic,v});if(st.u.length>24)st.u.shift();save();ui();if(typeof showNotif==='function')showNotif('Mélange « '+n+' » enregistré','ok');});}
   else if(a==='pre'){const p=PRESETS.find(x=>x.id===b.dataset.id);if(!p)return;st.v=Object.assign({},p.v);save();if(PLAY)SOUNDS.forEach(s=>applyVol(s.id));else play();ui();}
   else if(a==='tog'){const id=b.dataset.id;st.v[id]=vol(id)>0?0:.5;save();if(PLAY)applyVol(id);else if(st.v[id])play();ui();}
+  else if(a==='tab'){TAB=b.dataset.v;try{localStorage.setItem('kp_amb_tab',TAB);}catch(_){}const l0=$('kc-amb')&&$('kc-amb').querySelector('.kamb-list');ui();const l=$('kc-amb')&&$('kc-amb').querySelector('.kamb-list');if(l)l.scrollTop=0;}
+  else if(a==='tcyc'){const i=TIMERS.indexOf(st.t);st.t=TIMERS[(i+1)%TIMERS.length];save();endAt=PLAY&&st.t?Date.now()+st.t*60000:0;startTick.fading=false;if(PLAY&&ctx)master.gain.setTargetAtTime(st.m*st.m,ctx.currentTime,.3);ui();}
   else if(a==='timer'){st.t=+b.dataset.v||0;save();endAt=PLAY&&st.t?Date.now()+st.t*60000:0;startTick.fading=false;if(PLAY&&ctx)master.gain.setTargetAtTime(st.m*st.m,ctx.currentTime,.3);ui();}
 });
 document.addEventListener('input',e=>{

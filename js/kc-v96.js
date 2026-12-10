@@ -228,7 +228,7 @@ function parsePages(t,n){const s=new Set();String(t||'').replace(/(\d+)\s*(?:[-�
 const npg=n=>n+' page'+(n>1?'s':'');
 function dlOpen(btn){
   const k=K(),V=k.VV();if(!V)return;D.querySelectorAll('.k96-dl').forEach(x=>x.remove());
-  let doc=curDoc(),sel=new Set(),busy=false;const ca=inCA()&&!V.P.solo;
+  const ca=inCA()&&!V.P.solo;let doc=ca?'course':curDoc(),sel=new Set(),busy=false;   /* v132 : toujours « Le cours » d'abord */
   const m=D.createElement('div');m.className='k91-pop k96-dl';D.body.appendChild(m);
   const draw=()=>{const T=themesOf(doc).filter(t=>!t.flat||themesOf(doc).length<60),n=pagesN(doc),cur=k.curP(doc),ci=T.reduce((a,t,i)=>t.p<=cur?i:a,-1),P=prompts_(),ps=LS('kp_k96_pr','');
     m.innerHTML=`<div class="k91-ph"><span class="ms">download</span>Télécharger / extraire</div>

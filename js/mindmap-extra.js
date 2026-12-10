@@ -547,6 +547,16 @@ function convertV3(d) {
   }
   return items;
 }
+/* v132 : liste des cartes de l'ancienne version (jamais effacées), pour « Anciennes cartes » */
+KM.oldMaps = function () {
+  const out = [], done = new Set(KM.index().map(m => m.old).filter(Boolean));
+  const v3 = KM.readJSON('lmm_maps_v3', null);
+  if (v3 && typeof v3 === 'object') Object.keys(v3).forEach(k => { const m = v3[k]; try { const d = typeof m.data === 'string' ? JSON.parse(m.data) : m.data; const items = convertV3(d); if (items.length) out.push({ key: 'v3:' + k, name: m.title, items, n: items.filter(i => i.k === 'node').length, updated: m.modified || m.created }); } catch (e) { /* rien */ } });
+  const old = KM.readJSON('kcu_mm', null);
+  if (Array.isArray(old)) old.forEach((m, i) => { try { if (m && Array.isArray(m.nodes)) { const items = convertV3({ nodes: m.nodes, edges: m.edges }); if (items.length) out.push({ key: 'mm:' + (m.id || i), name: m.title || m.name, items, n: items.filter(x => x.k === 'node').length, updated: m.modified || m.updated || m.created }); } } catch (e) { /* rien */ } });
+  out.forEach(x => { x.done = done.has(x.key); });
+  return out;
+};
 KM.migrate = function () {
   const out = [];
   const add = (name, items, created, updated) => {

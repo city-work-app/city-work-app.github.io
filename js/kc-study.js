@@ -465,6 +465,24 @@ function relayout(){
   ST.pages.forEach(p=>{const r=p.getBoundingClientRect(),sr=sc.getBoundingClientRect();if(r.bottom>sr.top-600&&r.top<sr.bottom+600)renderPage(p);});
 }
 addEventListener('resize',()=>{if(ST.open)relayout();});
+/* v132 : pincer le pavé tactile / Ctrl (⌘) + molette = zoom du cours seulement (plus toute la page) */
+let kzT=null;
+function kstZoomAt(f,cy){
+  const sc=$('kst-sc');if(!sc||!ST.pages.length)return;
+  const z=Math.max(.6,Math.min(3,+(ST.zoom*f).toFixed(3)));if(Math.abs(z-ST.zoom)<.002)return;
+  const sr=sc.getBoundingClientRect(),y0=cy!=null?cy:sr.top+sc.clientHeight/2;let ap=null,af=0;
+  for(const p of ST.pages){const r=p.getBoundingClientRect();if(r.bottom>y0){ap=p;af=(y0-r.top)/Math.max(1,r.height);break;}}
+  ST.zoom=z;const w=Math.round((sc.clientWidth-28)*z);
+  ST.pages.forEach(p=>{p.style.width=w+'px';});
+  if(ap){const r=ap.getBoundingClientRect();sc.scrollTop+=r.top+af*r.height-y0;}
+  clearTimeout(kzT);kzT=setTimeout(()=>{if(ST.open)relayout();},200);
+}
+document.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;const sc=e.target.closest&&e.target.closest('#kst-sc');if(!sc)return;e.preventDefault();e.stopPropagation();kstZoomAt(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.0045),e.clientY);},{passive:false,capture:true});
+/* Safari (Mac) : le pincement arrive en « gesture » */
+let kgS=1;
+document.addEventListener('gesturestart',e=>{if(e.target.closest&&e.target.closest('#kst-sc')){e.preventDefault();kgS=1;}},{passive:false});
+document.addEventListener('gesturechange',e=>{if(!(e.target.closest&&e.target.closest('#kst-sc')))return;e.preventDefault();const f=e.scale/kgS;kgS=e.scale;kstZoomAt(f,e.clientY);},{passive:false});
+document.addEventListener('gestureend',e=>{if(e.target.closest&&e.target.closest('#kst-sc'))e.preventDefault();},{passive:false});
 /* v91 : le panneau change de largeur sans que la fenêtre change (mode focus, plein écran du QCM, poignée) → même page */
 (function kstRO(){if(!window.ResizeObserver)return;let w0=0,t=null;const ro=new ResizeObserver(es=>{const w=Math.round(es[0].contentRect.width);if(!w||Math.abs(w-w0)<2)return;w0=w;clearTimeout(t);t=setTimeout(()=>{if(ST.open)relayout();},60);});
   (function watch(){const sc=$('kst-sc');if(sc&&!sc._k91ro){sc._k91ro=1;ro.observe(sc);}setTimeout(watch,1500);})();})();

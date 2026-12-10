@@ -94,7 +94,7 @@
     const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
     let M = null; try { M = window.kcMusicState && window.kcMusicState(); } catch (e) {}
     _siteMus = !!(M && M.on && M.it && !kind);
-    const T = _siteMus ? [M.it.title || 'Ma playlist', 'Lecteur du site']
+    const T = _siteMus ? [M.it.title || 'Ma playlist', 'YouTube · clique pour changer']
       : kind === 'ad' ? ['Publicité Spotify', 'La musique revient juste après']
       : kind === 'on' ? ['Lecture en cours', 'Titre non communiqué par Spotify']
       : kind === 'deny' ? ['Accès refusé par Spotify', 'Ce compte n’est pas autorisé']
@@ -103,8 +103,12 @@
     const tip = T[0] === 'Rien en lecture' ? 'Ta musique joue quand même ? Vérifie que l’appli Spotify utilise le même compte que celui connecté ici.' : T[0];
     const play = _siteMus ? !M.paused : kind === 'on' || kind === 'ad';
     if (tEl && tEl.textContent === T[0] && aEl && aEl.textContent === T[1] && _isPlaying === play && img && img.style.display === 'none') return;
-    if (tEl) { tEl.textContent = T[0]; tEl.title = tip; tEl.onclick = null; tEl.style.cursor = ''; }
-    if (aEl) { aEl.textContent = T[1]; aEl.title = tip; aEl.onclick = null; aEl.style.cursor = ''; }
+    /* v132 : la musique du site (YouTube) n'est pas Spotify → logo YouTube, et un clic ouvre « Ma musique » pour changer de morceau / playlist */
+    const pl = document.getElementById('sp-player'); if (pl) pl.classList.toggle('sp-site', _siteMus);
+    const goMus = _siteMus ? (e => { if (e) e.stopPropagation(); if (window.kcMusicOpen) window.kcMusicOpen(); }) : null;
+    if (tEl) { tEl.textContent = T[0]; tEl.title = _siteMus ? 'Musique YouTube du site · clique pour changer de morceau ou de playlist' : tip; tEl.onclick = goMus; tEl.style.cursor = _siteMus ? 'pointer' : ''; }
+    if (aEl) { aEl.textContent = T[1]; aEl.title = _siteMus ? 'Changer de musique' : tip; aEl.onclick = goMus; aEl.style.cursor = _siteMus ? 'pointer' : ''; }
+    if (ph) { ph.innerHTML = _siteMus ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-label="YouTube"><rect x="1.5" y="5" width="21" height="14" rx="4.2" fill="#ff0033"/><path d="M10 9.2v5.6l4.8-2.8z" fill="#fff"/></svg>' : '<span class="ms" style="font-size:15px">music_note</span>'; ph.onclick = goMus; ph.style.cursor = _siteMus ? 'pointer' : ''; }
     if (img) { img.style.cssText = ''; img.style.display = 'none'; }
     if (ph) ph.style.display = 'flex';
     _isPlaying = play; spSetPlayIcon(play); clearInterval(_spProgressTimer);
@@ -337,7 +341,9 @@
       spShowIdle(data.is_playing ? (data.currently_playing_type === 'ad' ? 'ad' : 'on') : undefined);
       return;
     }
-    _idleN = 0; _siteMus = false;
+    _idleN = 0;
+    if (_siteMus) { const ph = document.querySelector('.sp-cover-placeholder'); if (ph) { ph.innerHTML = '<span class="ms" style="font-size:15px">music_note</span>'; ph.onclick = null; } ['sp-track', 'sp-artist'].forEach(i => { const x = document.getElementById(i); if (x) { x.onclick = null; x.style.cursor = ''; } }); }
+    _siteMus = false; player.classList.remove('sp-site');
     player.classList.remove('sp-idle');
 
     const track = data.item;
@@ -669,6 +675,7 @@
 
   /* ── NEXT ── */
   window.spotifyNext = function () {
+    if (_siteMus && !_currentTrackId && window.kcMusicCtl && window.kcMusicCanCtl && window.kcMusicCanCtl()) { window.kcMusicCtl('next'); return; }
     // 1. Instant UI (v88 : le morceau suivant est déjà connu → affiché tout de suite)
     _isPlaying = true;
     spSetPlayIcon(true);
@@ -696,6 +703,7 @@
 
   /* ── PREV ── */
   window.spotifyPrev = function () {
+    if (_siteMus && !_currentTrackId && window.kcMusicCtl && window.kcMusicCanCtl && window.kcMusicCanCtl()) { window.kcMusicCtl('prev'); return; }
     // 1. Instant UI (v88 : après 3 s de lecture, Spotify recommence le même morceau)
     const restart = _progressMs > 3500;
     _isPlaying = true;

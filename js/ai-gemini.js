@@ -71,9 +71,14 @@ const sleep=(ms,signal)=>new Promise((res,rej)=>{const t=setTimeout(res,ms);if(s
 let goodModel='';/* dernier modèle qui a répondu : essayé en premier */
 async function withModels(fn,o){
   o=o||{};
-  let ms=await models();
+  /* v132 : en mode rapide, on n'attend pas la liste des modèles (un aller-retour de moins) : flash-lite (le plus rapide) puis flash */
+  let ms;
+  if(o.fast){let c=null;try{c=JSON.parse(sessionStorage.getItem('kai_models2')||'null');}catch(e){}
+    if(c&&c.length)ms=c;else{ms=['gemini-2.5-flash-lite','gemini-2.5-flash'];models().catch(()=>{});}}
+  else ms=await models();
   if(goodModel&&ms.includes(goodModel))ms=[goodModel].concat(ms.filter(m=>m!==goodModel));
-  if(o.fast){const f=n=>/^gemini-2\.5-flash/.test(n)?0:1;ms=ms.slice().sort((a,b)=>f(a)-f(b));}   /* v130 : modèles rapides d'abord */
+  if(o.fast){const f=n=>/^gemini-2\.5-flash-lite$/.test(n)?0:/^gemini-2\.5-flash$/.test(n)?1:/^gemini-2\.5-flash/.test(n)?2:3;ms=ms.slice().sort((a,b)=>f(a)-f(b));
+    if(!ms.includes('gemini-2.5-flash'))ms.push('gemini-2.5-flash');}   /* v130 : modèles rapides d'abord */
   let last=null,dead=new Set();
   for(let round=0;round<3;round++){
     if(round){
@@ -233,5 +238,10 @@ function openKeyDialog(){
 }
 async function ensureKey(){if(getKey())return true;return openKeyDialog();}
 
-window.KAI={hasKey:()=>!!getKey(),getKey,setKey,models,ask,stream,pdfPart,pdfText,md,esc,ensureKey,openKeyDialog};
+/* v132 : « réchauffer » la connexion à Google (DNS + TLS) dès qu'une explication devient possible → la réponse arrive plus vite */
+let warmT=0;
+function warm(){if(!getKey()||Date.now()-warmT<45000)return;warmT=Date.now();
+  try{fetch(BASE+'models?pageSize=1',{headers:{'x-goog-api-key':getKey()},cache:'no-store'}).then(r=>{if(r.ok)return r.json();}).catch(()=>{});}catch(e){}
+  try{if(!sessionStorage.getItem('kai_models2'))models().catch(()=>{});}catch(e){}}
+window.KAI={hasKey:()=>!!getKey(),getKey,setKey,models,ask,stream,pdfPart,pdfText,md,esc,ensureKey,openKeyDialog,warm};
 })();

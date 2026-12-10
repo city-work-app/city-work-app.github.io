@@ -45,7 +45,7 @@ let FS_PICK=0,FS_RESTORE=false;
    Aussi : fenêtre déjà aussi grande que l'écran → inutile de redemander (même rendu, pas de message). */
 const IS_MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'');
 const winFull=()=>innerWidth>=screen.width-1&&innerHeight>=screen.height-1;
-window.kcFsSoft=()=>LS('kp_fs_soft','0')==='1'||winFull();
+window.kcFsSoft=()=>LS('kp_fs_soft','1')==='1'||winFull();
 window.kcFsHow=()=>IS_MAC?'le bouton vert en haut à gauche de la fenêtre, ou ⌃ Ctrl + ⌘ Cmd + F':'la touche F11';
 function softTip(){if(winFull())return;notify('Menus cachés. Pour cacher aussi la barre du navigateur, sans message : '+window.kcFsHow(),'info');}
 window.kcFsSoftTip=softTip;
@@ -376,7 +376,7 @@ function settingsCard(){
   c.innerHTML=`<div class="settings-card-hd" style="display:flex;align-items:center;gap:10px"><span class="ms" style="font-size:18px;color:var(--primary)">tune</span>
     <div><div class="settings-card-title">Accueil, plein écran et musique</div><div class="settings-card-desc">Taille de l’accueil, plein écran, apparence du lecteur Spotify</div></div></div>
     <label class="k89-sw"><input type="checkbox" id="k89-fit-sw"${LS(FITK,'1')!=='0'?' checked':''}><i></i><span>L’accueil tient dans l’écran (salutation discrète, cadres calés sur le bas)</span></label>
-    <label class="k89-sw"><input type="checkbox" id="k129-fs-sw"${LS('kp_fs_soft','0')==='1'?' checked':''}><i></i><span>Plein écran sans le message « Pour quitter le plein écran, appuyez sur Échap » : le site cache seulement ses menus, et tu mets la fenêtre en plein écran avec ${window.kcFsHow()}</span></label>
+    <label class="k89-sw"><input type="checkbox" id="k129-fs-sw"${LS('kp_fs_soft','1')==='1'?' checked':''}><i></i><span>Plein écran sans le message « Pour quitter le plein écran, appuyez sur Échap » : le site cache seulement ses menus, et tu mets la fenêtre en plein écran avec ${window.kcFsHow()}</span></label>
     <button type="button" class="btn btn-g btn-sm" onclick="kcMusicUiOpen()"><span class="ms">queue_music</span>Réglages du lecteur de musique</button>`;
   host.after(c);
   c.querySelector('#k89-fit-sw').addEventListener('change',e=>window.kcHomeFit(e.target.checked));

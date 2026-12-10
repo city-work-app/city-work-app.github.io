@@ -277,7 +277,7 @@ async function pageText(doc,p){
 /* ═════════════════════ 1. Traduction ═════════════════════ */
 const LANGS=[['fr','Français'],['es','Español'],['en','English'],['pt','Português'],['it','Italiano'],['de','Deutsch'],['ar','العربية (arabe)'],['nl','Nederlands'],['ca','Català'],['eu','Euskara (basque)'],['gl','Galego'],['ro','Română'],['pl','Polski'],['tr','Türkçe'],['ru','Русский (russe)'],['uk','Українська (ukrainien)'],['zh-CN','中文 (chinois)'],['ja','日本語 (japonais)'],['ko','한국어 (coréen)'],['hi','हिन्दी (hindi)'],['bn','বাংলা (bengali)'],['ur','اردو (ourdou)'],['fa','فارسی (persan)'],['he','עברית (hébreu)'],['el','Ελληνικά (grec)'],['sv','Svenska'],['no','Norsk'],['da','Dansk'],['fi','Suomi'],['cs','Čeština'],['sk','Slovenčina'],['hu','Magyar'],['bg','Български (bulgare)'],['sr','Српски (serbe)'],['hr','Hrvatski'],['sl','Slovenščina'],['sq','Shqip (albanais)'],['lt','Lietuvių'],['lv','Latviešu'],['et','Eesti'],['vi','Tiếng Việt'],['th','ไทย (thaï)'],['id','Bahasa Indonesia'],['ms','Bahasa Melayu'],['tl','Filipino'],['sw','Kiswahili'],['am','አማርኛ (amharique)'],['yo','Yorùbá'],['wo','Wolof'],['ber','Tamazight (berbère)'],['hy','Հայերեն (arménien)'],['ka','ქართული (géorgien)'],['az','Azərbaycan'],['kk','Қазақ'],['uz','Oʻzbek'],['ta','தமிழ் (tamoul)'],['te','తెలుగు (télougou)'],['pa','ਪੰਜਾਬੀ (pendjabi)'],['ht','Kreyòl ayisyen'],['la','Latina']];
 const LN=c=>(LANGS.find(l=>l[0]===c)||[c,c])[1];
-const TRS={lang:LS('kp_k91_lang','fr'),eng:LS('kp_k91_eng','google'),hover:LS('kp_k91_hover','0')==='1'};
+const TRS={lang:LS('kp_k91_lang','fr'),eng:LS('kp_k91_eng','google'),hover:(()=>{try{if(!localStorage.getItem('kp_v132_hv')){localStorage.setItem('kp_v132_hv','1');localStorage.setItem('kp_k91_hover','0');}}catch(e){}return LS('kp_k91_hover','0')==='1';})()};   /* v132 : la traduction au survol est remise sur « non » une fois (elle se déclenchait en sélectionnant) */
 function hkey(to,s,eng){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (eng==='gemini'?'g:':'')+to+':'+h.toString(36)+':'+s.length;}
 const MEM=new Map();
 async function gtx(text,to){
@@ -820,9 +820,31 @@ function lineRects(T,ws){
   for(let i=1;i<out.length;i++){const a=out[i-1],b=out[i];if(b[1]<a[3]&&b[0]<a[2]&&b[2]>a[0]){const m=(a[3]+b[1])/2;a[3]=m;b[1]=m;}}
   return out.map(r=>r.map(v=>clamp(v,0,1)));
 }
+/* v132 : sur un passage traduit, le texte affiché n'a pas la place des mots d'origine → on prend les lignes du texte traduit */
+function trFix(el,rects){
+  if(!el||!rects||!rects.length)return rects;
+  const bs=[...el.querySelectorAll('.k91-ts-b,.k91-tb-b')].filter(d=>!d.classList.contains('k93-off')&&!d.closest('.k91-off')&&d.offsetWidth);
+  if(!bs.length)return rects;
+  const pr=el.getBoundingClientRect();if(!pr.width||!pr.height)return rects;
+  const fr=b=>[(b.left-pr.left)/pr.width,(b.top-pr.top)/pr.height,(b.right-pr.left)/pr.width,(b.bottom-pr.top)/pr.height];
+  const out=[],used=new Set();
+  rects.forEach(r=>{
+    const cy=(r[1]+r[3])/2;
+    const hit=bs.filter(d=>{const b=fr(d.getBoundingClientRect());return cy>=b[1]-.004&&cy<=b[3]+.004&&r[2]>b[0]&&r[0]<b[2];});
+    if(!hit.length){out.push(r);return;}
+    hit.forEach(d=>{if(used.has(d))return;used.add(d);
+      const rg=D.createRange();rg.selectNodeContents(d);const L=[];
+      [...rg.getClientRects()].forEach(c=>{if(c.width<1||c.height<1)return;const m=c.top+c.height/2;let a=L.find(x=>m>x[1]&&m<x[3]);
+        if(!a)L.push([c.left,c.top,c.right,c.bottom]);else{a[0]=Math.min(a[0],c.left);a[1]=Math.min(a[1],c.top);a[2]=Math.max(a[2],c.right);a[3]=Math.max(a[3],c.bottom);}});
+      if(!L.length)L.push([...[d.getBoundingClientRect()].map(b=>[b.left,b.top,b.right,b.bottom])[0]]);
+      L.forEach(a=>{const f=fr({left:a[0],top:a[1],right:a[2],bottom:a[3]});out.push([f[0]-.002,f[1],f[2]+.002,f[3]].map(v=>clamp(v,0,1)));});
+    });
+  });
+  return out;
+}
 function selRects(words){
   const T=SEL.T||(SEL.el&&TXTR.get(tkey(SEL.el)));
-  if(T&&words.length)return lineRects(T,words);
+  if(T&&words.length)return trFix(SEL.el,lineRects(T,words));
   const by=new Map();words.forEach(w=>{const k=w.li;const r=by.get(k);if(r){r[0]=Math.min(r[0],w.x0);r[1]=Math.min(r[1],w.y0);r[2]=Math.max(r[2],w.x1);r[3]=Math.max(r[3],w.y1);}else by.set(k,[w.x0,w.y0,w.x1,w.y1]);});
   return [...by.values()];
 }
@@ -909,12 +931,13 @@ function selBar(){
     ${tdOn&&txt&&!tsHit?'<button data-sa="tdo" title="Voir le texte d’origine de ce passage (le reste reste traduit)"><span class="ms">visibility</span>Original ici</button>':''}
     ${txt?'<button data-sa="copy" title="Copier le texte"><span class="ms">content_copy</span></button>':''}<span class="k91-sep"></span>
     ${st.hl?'<button data-sa="hlx" class="k93-on" title="Enlever le surlignage"><span class="ms">format_color_reset</span>Enlever</button>':`<button data-sa="hl" data-c="${ED.c}" title="Surligner"><span class="ms">ink_highlighter</span></button>`}
-    ${swatchHtml('hl',st.hl?null:ED.c,'data-sc')}
+    ${swatchHtml('hl',st.hl?null:ED.c,'data-sc')}${lvlHtml('data-sl')}
     ${txt?`<span class="k91-sep"></span><button data-sa="bd" class="${st.bd?'k93-on':''}" title="${st.bd?'Enlever le gras':'Mettre en gras'}"><span class="ms">format_bold</span></button><button data-sa="ul" class="${st.ul?'k93-on':''}" title="${st.ul?'Enlever le soulignement':'Souligner'}"><span class="ms">format_underlined</span></button><button data-sa="st" class="${st.st?'k93-on':''}" title="${st.st?'Ne plus barrer':'Barrer'}"><span class="ms">strikethrough_s</span></button>`:''}
     <span class="k91-sep"></span><button data-sa="wo" title="Effacer (cacher ces mots)"><span class="ms">ink_eraser</span></button>
     ${txt?'<button data-sa="rp" title="Remplacer par mon texte"><span class="ms">edit_note</span></button>':'<button data-sa="zoom" title="Agrandir cette zone (image)"><span class="ms">zoom_out_map</span></button>'}
     <button data-sa="note" title="Ajouter une note"><span class="ms">sticky_note_2</span></button>`;
   D.body.appendChild(b);
+  if(txt&&window.KAI&&KAI.warm)KAI.warm();   /* v132 : connexion à l'IA préparée → « Expliquer » répond plus vite */
   const R=SEL.rect?[SEL.rect]:selRects(SEL.words),pr=SEL.el.getBoundingClientRect();
   const top=Math.min(...R.map(r=>r[1])),bot=Math.max(...R.map(r=>r[3])),l=Math.min(...R.map(r=>r[0])),r=Math.max(...R.map(r=>r[2]));
   const dh=SEL.el.closest('.ca-scroll')&&SEL.el.closest('.ca-scroll').querySelector('.ca-dh'),minY=Math.max(60,dh&&dh.offsetHeight?dh.getBoundingClientRect().bottom+6:60);
@@ -926,6 +949,7 @@ function selBar(){
     const x=e.target.closest('[data-ccx]');if(x){e.stopPropagation();ccDel(x.dataset.cck,x.dataset.ccx);selBar();return;}
     const add=e.target.closest('[data-cpal]');if(add){e.stopPropagation();palPop(add,'hl',ED.c,c=>{ED.c=c;SS('kp_k91_c',c);selAct('hl',c);},{closeOnPick:true});return;}
     const sc=e.target.closest('[data-sc]');if(sc){e.stopPropagation();ED.c=sc.dataset.sc;SS('kp_k91_c',ED.c);selAct('hl',ED.c);return;}
+    const sl=e.target.closest('[data-sl]');if(sl){e.stopPropagation();setLvl(+sl.dataset.sl);const S3=covState(SEL.el,SEL.words);if(S3.hl&&SEL.words.length){lvlOnWords(SEL.el,SEL.words);selBar();}else selAct('hl',ED.c);return;}
     const a=e.target.closest('[data-sa]');if(!a)return;e.stopPropagation();selAct(a.dataset.sa,a.dataset.c);});
 }
 /* ajoute un effet (surligner, gras, souligner, barrer) sur des mots ; s'il couvre déjà tout → il s'enlève (comme Ctrl + B) */
@@ -941,7 +965,7 @@ function applyMark(el,type,ws,c,o){
   over.forEach(m=>{const mw=T.words.filter(w=>hitW(m,w));const rest=mw.filter(w=>!set.has(w.i));if(rest.length)m.rects=lineRects(T,rest);else m._del=1;});
   VV().P.ed[doc]=edList(doc).filter(m=>!m._del);
   let made=null;
-  if(!off){made={id:uid(),t:type,p,rects:lineRects(T,ws),tw:1};if(type==='hl'){made.c=c||ED.c;made.o=o||ED.o;}else if(type!=='bd')made.c=c||ED.cl;edList(doc).push(made);}
+  if(!off){made={id:uid(),t:type,p,rects:type==='hl'?trFix(el,lineRects(T,ws)):lineRects(T,ws),tw:1};if(type==='hl'){made.c=c||ED.c;made.o=o||ED.o;}else if(type!=='bd')made.c=c||ED.cl;edList(doc).push(made);ED.lastMk={doc,id:made.id,t:Date.now()};}
   edSave();edDrawPage(doc,p);
   if(off)etoast(type==='hl'?'Surlignage enlevé':type==='bd'?'Gras enlevé':type==='ul'?'Soulignement enlevé':'Texte plus barré');
   return made;
@@ -955,7 +979,7 @@ async function selAct(a,c){
   if(a==='copy'){try{await navigator.clipboard.writeText(txt);notify('Texte copié','ok');}catch(e){}selClear();return;}
   if(a==='tsx'){tsAt(el,ws).forEach(it=>tsRemove(it));selClear();return;}
   if(a==='tdo'){tdOrig(el,ws);selClear();return;}
-  if(a==='hl'){if(ws.length)applyMark(el,'hl',ws,c||ED.c,ED.o);else edAdd(doc,{t:'hl',p,rects:R,c:c||ED.c,o:ED.o,zone:1});}
+  if(a==='hl'){if(ws.length)applyMark(el,'hl',ws,c||ED.c,ED.o);else{const z=edAdd(doc,{t:'hl',p,rects:R,c:c||ED.c,o:ED.o,zone:1});ED.lastMk={doc,id:z.id,t:Date.now()};}}
   else if(a==='hlx'){const S2=covState(el,ws);if(S2.hl)applyMark(el,'hl',ws,null);}
   else if(a==='bd'||a==='ul'||a==='st'){if(ws.length)applyMark(el,a,ws,a==='bd'?null:ED.cl);}
   else if(a==='wo'){edAdd(doc,{t:'wo',p,rects:R.map(r=>[r[0]-.002,r[1]-.002,r[2]+.002,r[3]+.002]),bg:bgOf(el,R)});}
@@ -1358,9 +1382,18 @@ async function pageImgs(doc,p){
 function cutRects(L){const out=[];L.forEach(r=>{let P=[r.slice()];out.forEach(o=>{P=P.flatMap(a=>{if(a[0]>=o[2]||a[2]<=o[0]||a[1]>=o[3]||a[3]<=o[1])return [a];const z=[];
   if(a[1]<o[1])z.push([a[0],a[1],a[2],o[1]]);if(a[3]>o[3])z.push([a[0],o[3],a[2],a[3]]);const t=Math.max(a[1],o[1]),b=Math.min(a[3],o[3]);
   if(a[0]<o[0])z.push([a[0],t,o[0],b]);if(a[2]>o[2])z.push([o[2],t,a[2],b]);return z;});});out.push(...P.filter(a=>a[2]-a[0]>.002&&a[3]-a[1]>.002));});return out;}
+/* v132 : seules les vraies photos gardent leurs couleurs ; un fond d'image clair (bandeau de diapo, schéma sur fond blanc, cadre blanc) passe en sombre comme le reste */
+function photoLike(cv,r){
+  if(!cv||!cv.width)return true;let d;
+  try{const x=Math.floor(r[0]*cv.width),y=Math.floor(r[1]*cv.height),w=Math.max(1,Math.floor((r[2]-r[0])*cv.width)),h=Math.max(1,Math.floor((r[3]-r[1])*cv.height));d=cv.getContext('2d').getImageData(x,y,w,h);}catch(e){return true;}
+  const W=d.width,H=d.height,A=d.data,n=24;let light=0,tot=0,sat=0;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=(Math.floor((j+.5)/n*H)*W+Math.floor((i+.5)/n*W))*4,R=A[k],G=A[k+1],B=A[k+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B);tot++;if(mn>205)light++;sat+=mx-mn;}
+  return light/tot<.55&&!(light/tot>.4&&sat/tot<18);
+}
 async function nightCut(el){
   if(!el||!el.isConnected||!el.closest('.k91-night'))return;
-  const L=cutRects((await pageImgs(el.dataset.doc||'study',+el.dataset.p)).filter(r=>!r.mask)).slice(0,60),c=v=>(v*1000).toFixed(1);
+  const cv=el.querySelector('canvas');
+  const L=cutRects((await pageImgs(el.dataset.doc||'study',+el.dataset.p)).filter(r=>!r.mask&&photoLike(cv,r))).slice(0,60),c=v=>(v*1000).toFixed(1);
   /* masque en SVG : « clip-path: polygon » troué n'est pas respecté par backdrop-filter dans Chrome */
   if(!L.length)el.style.removeProperty('--k100-cut');
   else el.style.setProperty('--k100-cut',`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000' viewBox='0 0 1000 1000' preserveAspectRatio='none'><path fill-rule='evenodd' d='M0 0H1000V1000H0Z${L.map(r=>`M${c(r[0])} ${c(r[1])}H${c(r[2])}V${c(r[3])}H${c(r[0])}Z`).join('')}'/></svg>`).replace(/'/g,'%27')}")`);
@@ -1523,6 +1556,7 @@ function edToolbar(){
       const add=e.target.closest('[data-cpal]');if(add){const kind=add.dataset.cpal;const cur=ED.tool==='tx'?ED.tx.color:kind==='ink'?ED.cl:ED.c;
         palPop(add,kind,cur,c=>{tbColor(c);},kind==='hl'?{o:ED.o,onInt:v=>{ED.o=v;SS('kp_k91_o',v);}}:ED.tool==='pen'?{w:ED.w,onW:w=>{ED.w=w;SS('kp_k91_w',w);}}:{});return;}
       const ec=e.target.closest('[data-ec]');if(ec){tbColor(ec.dataset.ec);return;}
+      const elv=e.target.closest('[data-el]');if(elv){setLvl(+elv.dataset.el);const s=selObj(),lm=lastMk();const o=s&&s.o.t==='hl'?s.o:lm;if(o){o.o=ED.o;edSave();edDrawAll();}edToolbar();if(s)obarShow();return;}
       const b=e.target.closest('[data-et],[data-ea]');if(!b||b.disabled)return;
       /* v94 : re-cliquer sur l'outil déjà choisi = le lâcher (retour à « Sélectionner ») */
       if(b.dataset.et){if(b.dataset.et==='img'){pickImage();return;}const t=b.dataset.et;ED.tool=ED.tool===t&&t!=='sel'?'sel':t;if(ED.selId)edSelect(null);D.querySelectorAll('.k94-pal').forEach(x=>x.remove());edToolbar();}
@@ -1532,7 +1566,7 @@ function edToolbar(){
   const kind=ED.tool==='note'?'note':isInk()?'ink':'hl',cur=kind==='note'?ED.nc:ED.tool==='tx'?ED.tx.color:kind==='ink'?ED.cl:ED.c;
   tb.classList.toggle('k91-fresh',fresh);
   /* v94 : intensité et épaisseur sont dans la palette → barre plus simple */
-  const extra='';
+  const extra=kind==='hl'&&!['tx','note'].includes(ED.tool)?lvlHtml('data-el'):'';
   tb.innerHTML=TOOLS.map((t,k)=>`<button data-et="${t[0]}" class="${ED.tool===t[0]?'on':''}" title="${t[2]}" style="--i:${k}"><span class="ms">${t[1]}</span></button>`).join('')
     +`<span class="k91-sep"></span><span class="k91-pal" title="${kind==='ink'?'Couleur de l’encre':kind==='note'?'Couleur des notes':'Couleur du surligneur'}">${swatchHtml(kind,cur,'data-ec')}</span>${extra}
     <span class="k91-sep"></span><button data-ea="undo" title="Annuler (Ctrl/⌘ + Z)"><span class="ms">undo</span></button><button data-ea="redo" title="Rétablir (Ctrl/⌘ + Maj + Z)"><span class="ms">redo</span></button>
@@ -1546,8 +1580,16 @@ function tbColor(c){
   else{ED.c=c;SS('kp_k91_c',c);if(!['hl'].includes(ED.tool))ED.tool='hl';}
   /* une couleur choisie alors qu'un de mes effets est sélectionné → il prend cette couleur */
   const s=selObj(),k=ED.tool==='note'?['note']:isInk()?['ul','st','pen','tx']:['hl'];if(s&&k.includes(s.o.t)){setColor(s,c);obarShow();}
+  /* v132 : rien de sélectionné → c'est le dernier surlignage / trait qu'on vient de faire qui change de couleur */
+  else{const lm=lastMk();if(lm&&k.includes(lm.t)){edPush(ED.lastMk.doc);if(lm.t==='tx')lm.color=c;else lm.c=c;edSave();edDrawAll();}}
   edToolbar();
 }
+function lastMk(){const L=ED.lastMk;if(!L||Date.now()-L.t>180000)return null;return edList(L.doc).find(x=>x.id===L.id)||null;}
+function edDrawAll(){D.querySelectorAll(PGSEL).forEach(p=>{if(p.dataset.doc&&p.querySelector('.k91-ed'))edDraw(p);});}
+const LVLS=[[.25,'Léger'],[.45,'Normal'],[.65,'Foncé'],[.9,'Très foncé']];
+function lvlHtml(attr){return `<span class="k132-lv" title="Intensité de la couleur">${LVLS.map(([v,n])=>`<button type="button" ${attr}="${v}" class="${Math.abs(ED.o-v)<.08?'on':''}" title="${n}" aria-label="${n}" style="--o:${Math.min(1,v*1.8)};--c:${ED.c}"><i></i></button>`).join('')}</span>`;}
+function setLvl(v){ED.o=v;SS('kp_k91_o',v);}
+function lvlOnWords(el,ws){const doc=el.dataset.doc,p=+el.dataset.p;edPush(doc);edList(doc).filter(m=>m.p===p&&m.t==='hl'&&m.rects&&ws.some(w=>hitW(m,w))).forEach(m=>{m.o=ED.o;});edSave();edDrawPage(doc,p);}
 function intPop(btn){
   D.querySelectorAll('.k93-ipop').forEach(x=>x.remove());
   const m=D.createElement('div');m.className='k91-pop k93-ipop';
@@ -1704,6 +1746,7 @@ D.addEventListener('dblclick',e=>{
 /* traduction au survol (option) */
 function hoverTr(e){
   if(!TRS.hover||PD||ED.on)return;   /* v101 : jamais de traduction pendant qu'on modifie */
+  if(SEL.el||$('k91-selbar')||e.buttons){clearTimeout(HV&&HV.t);return;}   /* v132 : jamais pendant / juste après une sélection de mots */
   const el=pageOf(e.target);
   clearTimeout(HV&&HV.t);
   if(!el){const o=D.querySelector('.k91-hvb');if(o)o.remove();return;}

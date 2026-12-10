@@ -1579,6 +1579,13 @@ function zoomBy(f,doc,clientY,live){
   zoomChip();
 }
 function wheelZoom(e,d){if(!V||!(e.ctrlKey||e.metaKey))return;e.preventDefault();V.focusDoc=d;zoomBy(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.0045),d,e.clientY,true);}
+/* v132 : Safari (Mac) envoie le pincement du pavé tactile en « gesture » → zoom du document sous les doigts seulement */
+let caGS=1;
+['gesturestart','gesturechange','gestureend'].forEach(k=>document.addEventListener(k,e=>{
+  const S=e.target.closest&&e.target.closest('#ca-viewer .ca-scroll');if(!S||!V)return;e.preventDefault();
+  const d=S.id==='ca-pages-annale'||S.dataset.doc==='annale'||(S.closest('[data-doc]')||{}).dataset?.doc==='annale'?'annale':'course';
+  if(k==='gesturestart'){caGS=1;return;}if(k==='gestureend')return;
+  const f=e.scale/caGS;caGS=e.scale;V.focusDoc=d;zoomBy(f,d,e.clientY,true);},{passive:false}));
 /* largeur du cours / de l'annale : séparateur à glisser + bouton « agrandir » */
 /* v93 : deux sens — côte à côte (largeur, kp_ca_split) ou l'un au-dessus de l'autre (hauteur, kp_ca_split_v) */
 const splitKey=()=>V&&V.dir==='col'?'kp_ca_split_v':'kp_ca_split';

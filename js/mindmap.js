@@ -109,8 +109,12 @@ KM.createBoard = function (name, items, o) {
   saveIndex();
   return id;
 };
+const TRASH_KEY = 'kcu_maps_trash';
+function trashList() { const t = readJSON(TRASH_KEY, []); return Array.isArray(t) ? t.filter(x => x && x.m && Date.now() - (x.at || 0) < 60 * 864e5) : []; }
 function deleteBoard(id) {
   const a = index(), i = a.findIndex(m => m.id === id);
+  /* v132 : la carte va dans « Anciennes cartes » (60 jours) au lieu d'être perdue */
+  if (i >= 0) { const d = readJSON(MAP_PREFIX + id, null); if (d) { const t = trashList(); t.unshift({ m: a[i], d, at: Date.now() }); if (!writeJSON(TRASH_KEY, t.slice(0, 40))) writeJSON(TRASH_KEY, t.slice(0, 8)); } }
   if (i >= 0) a.splice(i, 1);
   saveIndex();
   try { localStorage.removeItem(MAP_PREFIX + id); } catch (e) { /* rien */ }
@@ -999,7 +1003,7 @@ function commitEdit() {
   if (document.activeElement === ed.el) ed.el.blur();
   try { window.getSelection().removeAllRanges(); } catch (e) { /* rien */ }
   if (!it) { req(); return; }
-  if (!txt.trim() && ed.isNew && (it.k === 'node' || it.k === 'text')) {
+  if (!txt.trim() && ed.isNew && it.k === 'text') {
     const par = it.p;
     removeItems([it.id]);
     sel = new Set(par && byId.has(par) ? [par] : []); onSel();
@@ -1382,7 +1386,12 @@ function onDown(e) {
   if (tool === 'pen') { beginInk(e, pt); return; }
   if (tool === 'eraser') { beginErase(e, pt); return; }
   if (tool === 'line') { beginLine(e, pt); return; }
-  if (tool !== 'select') { beginCreate(e, pt); return; }
+  if (tool !== 'select') {
+    /* v132 : l'outil reste choisi ; un clic sur un élément existant le sélectionne / le déplace */
+    let hid = t.closest('[data-h],[data-add],[data-end],[data-fold],[data-note]') ? '_ui' : hitTest(pt, t);
+    if (hid && hid !== '_ui' && get(hid) && get(hid).k === 'frame' && !t.closest('.km-frame-title')) hid = null;
+    if (!hid) { beginCreate(e, pt); return; }
+  }
   const hEl = t.closest('[data-h]'); if (hEl) { beginResize(e, pt, hEl.dataset.h); return; }
   const aEl = t.closest('[data-add]'); if (aEl) { const one = [...sel][0]; if (one) addChild(one, aEl.dataset.add); return; }
   const eEl = t.closest('[data-end]'); if (eEl) { beginLineEnd(e, eEl.dataset.end); return; }
@@ -1492,7 +1501,7 @@ function finishLine(pt) {
   if (bid && bid === aid) { P = null; render(); return; }
   const ln = addItem({ id: uid(), k: 'line', a: P.a, b, st: 'curve', w: 2, eb: 1 });
   P = null;
-  sel = new Set([ln.id]); onSel(); setTool('select'); commit(); render();
+  sel = new Set([ln.id]); onSel(); commit(); render();
 }
 function beginLineEnd(e, end) {
   const ln = get([...sel][0]); if (!ln || ln.k !== 'line') return;
@@ -1629,7 +1638,7 @@ function onUp(e) {
 function createFromTool(c) {
   const pt = c.start, t = c.tool;
   let it = null;
-  if (t === 'node') { setTool('select'); createRootAt(pt); return; }
+  if (t === 'node') { createRootAt(pt); return; }
   if (t === 'sticky') it = { id: uid(), k: 'sticky', x: r1(pt.x - 100), y: r1(pt.y - 100), w: 200, h: 200, t: '', c: opt.stickyC };
   else if (t === 'text') it = { id: uid(), k: 'text', x: r1(pt.x), y: r1(pt.y - 14), t: '' };
   else if (t === 'shape' || t === 'frame') {
@@ -1642,7 +1651,7 @@ function createFromTool(c) {
   }
   if (!it) return;
   if (it.k === 'frame') B.items.unshift(it), byId.set(it.id, it); else addItem(it);
-  sel = new Set([it.id]); onSel(); setTool('select');
+  sel = new Set([it.id]); onSel();
   if (it.k === 'sticky' || it.k === 'text') startEdit(it.id, { isNew: true });
   else { commit(); render(); }
 }
@@ -1689,7 +1698,58 @@ function onDblClick(e) {
 }
 
 /* ───────────────────────── Clavier & presse-papiers ───────────────────────── */
-const TOOLKEYS = { v: 'select', h: 'hand', m: 'node', t: 'text', n: 'sticky', s: 'sticky', r: 'shape', o: 'shape', l: 'line', f: 'frame', p: 'pen', e: 'eraser' };
+const TOOLKEYS0 = { v: 'select', h: 'hand', m: 'node', t: 'text', n: 'sticky', s: 'sticky', r: 'shape', o: 'shape', l: 'line', f: 'frame', p: 'pen', e: 'eraser' };
+/* v132 : raccourcis personnalisables (kcu_maps_keys = { touche: 'select' | 'act:zen' … }) */
+const KEY_ACTS = [
+  ['select', 'Sélection'], ['hand', 'Main (se déplacer)'], ['node', 'Nouvelle carte'], ['text', 'Texte'], ['sticky', 'Post-it'], ['shape', 'Forme'],
+  ['line', 'Connecteur'], ['frame', 'Cadre'], ['pen', 'Stylo'], ['eraser', 'Gomme'], ['act:image', 'Ajouter une image'], ['act:outline', 'Plan de la carte'],
+  ['act:fit', 'Tout afficher'], ['act:zen', 'Mode zen'], ['act:present', 'Présentation'], ['act:mini', 'Mini-carte'], ['act:revise', 'Réviser la carte'], ['act:export', 'Télécharger']
+];
+let TOOLKEYS = TOOLKEYS0;
+function loadKeys() { const u = readJSON('kcu_maps_keys', null); TOOLKEYS = u && typeof u === 'object' ? u : TOOLKEYS0; }
+loadKeys();
+function keyOf(a) { return Object.keys(TOOLKEYS).filter(k => TOOLKEYS[k] === a); }
+function runKeyAct(a) {
+  if (a.indexOf('act:') !== 0) { setTool(a); return; }
+  const n = a.slice(4);
+  if (n === 'fit') { fit(true); return; }
+  const b = E && E.app.querySelector('[data-act="' + n + '"]');
+  if (b) { b.click(); return; }
+  if (n === 'zen') E.app.classList.toggle('km-zen');
+  else if (n === 'present') PR ? stopPresent() : startPresent();
+  else if (n === 'image') E.file.click();
+}
+function keysEditor() {
+  const cur = Object.assign({}, TOOLKEYS);
+  const lab = k => k === ' ' ? 'Espace' : k.toUpperCase();
+  const rowsH = () => KEY_ACTS.map(([a, l]) => { const ks = Object.keys(cur).filter(k => cur[k] === a); return '<div class="km-kr"><span>' + esc(l) + '</span><button class="km-kb" data-ka="' + a + '">' + (ks.length ? ks.map(k => '<kbd>' + esc(lab(k)) + '</kbd>').join('') : '<i>aucun</i>') + '</button></div>'; }).join('');
+  const d = dialog({ title: 'Mes raccourcis', wide: true, html: '<p class="km-kp">Clique sur un raccourci puis appuie sur la touche de ton choix (une lettre ou un chiffre). <b>Suppr</b> = aucun raccourci.</p><div class="km-krs">' + rowsH() + '</div>', foot: '<button class="km-b2" data-kk="reset">Remettre par défaut</button><button class="km-b2 pri" data-kk="ok">Enregistrer</button>' });
+  const card = d && d.el && d.el.querySelector('.km-dlg-card');
+  if (!card) return;
+  let wait = null;
+  const draw = () => { card.querySelector('.km-krs').innerHTML = rowsH(); };
+  card.addEventListener('click', ev => {
+    const kb = ev.target.closest('[data-ka]');
+    if (kb) { card.querySelectorAll('.km-kb.wait').forEach(x => x.classList.remove('wait')); wait = kb.dataset.ka; kb.classList.add('wait'); kb.innerHTML = '<i>Appuie sur une touche…</i>'; kb.focus(); return; }
+    const kk = ev.target.closest('[data-kk]'); if (!kk) return;
+    if (kk.dataset.kk === 'reset') { Object.keys(cur).forEach(k => delete cur[k]); Object.assign(cur, TOOLKEYS0); draw(); return; }
+    writeJSON('kcu_maps_keys', cur); loadKeys(); toast('Raccourcis enregistrés');
+    d.close();
+  });
+  card.addEventListener('keydown', ev => {
+    if (!wait) return;
+    const k = ev.key;
+    if (k === 'Escape') { wait = null; draw(); ev.preventDefault(); ev.stopPropagation(); return; }
+    ev.preventDefault(); ev.stopPropagation();
+    if (k === 'Delete' || k === 'Backspace') { Object.keys(cur).forEach(x => { if (cur[x] === wait) delete cur[x]; }); wait = null; draw(); return; }
+    const kl = k.length === 1 ? k.toLowerCase() : '';
+    if (!/^[a-z0-9]$/.test(kl)) { toast('Choisis une lettre ou un chiffre.', 'error'); return; }
+    const was = cur[kl];
+    Object.keys(cur).forEach(x => { if (cur[x] === wait) delete cur[x]; });
+    cur[kl] = wait; wait = null; draw();
+    if (was && was !== cur[kl]) { const w = KEY_ACTS.find(z => z[0] === was); toast('« ' + kl.toUpperCase() + ' » ne fait plus : ' + (w ? w[1] : was)); }
+  }, true);
+}
 function onKeyDown(e) {
   if (!isActive()) return;
   if (PR && !document.querySelector('.km-dlg, .mdbg.open')) {
@@ -1745,7 +1805,7 @@ function onKeyDown(e) {
   if (one && hasText(one) && !e.altKey && (k.length === 1 || k === 'Dead')) { startEdit(one.id, { replace: true }); return; }
   if (k === '+' || k === '=') { zoomBy(1.25); return; }
   if (k === '-') { zoomBy(0.8); return; }
-  if (TOOLKEYS[kl]) { e.preventDefault(); setTool(TOOLKEYS[kl]); }
+  if (!e.metaKey && !e.ctrlKey && TOOLKEYS[kl]) { e.preventDefault(); runKeyAct(TOOLKEYS[kl]); }
 }
 function onKeyUp(e) { if (e.key === ' ' && spaceDown) { spaceDown = false; if (E) E.app.classList.remove('km-space'); } }
 function typingTarget(e) { const t = e.target; return t && t.matches && (t.matches('input, textarea') || t.isContentEditable); }
@@ -2294,10 +2354,15 @@ function showHelp() {
     ['Maj + Entrée', 'Retour à la ligne pendant l’écriture'], ['Flèches', 'Passer d’une idée à l’autre'], ['Glisser une idée sur une autre', 'La rattacher (haut/bas : la placer avant/après)'],
     ['Espace + glisser · clic droit + glisser', 'Se déplacer'], ['Ctrl + molette · pincer', 'Zoomer'], ['Maj + 1', 'Tout afficher'],
     ['Ctrl Z · Ctrl Maj Z', 'Annuler · rétablir'], ['Ctrl C · Ctrl V · Ctrl D', 'Copier · coller · dupliquer'], ['Coller un plan sur une idée', 'Crée toutes les sous-idées d’un coup'],
-    ['V H M T N R L F P E', 'Sélection, main, carte, texte, post-it, forme, connecteur, cadre, stylo, gomme'], ['Ctrl F', 'Rechercher'], ['Suppr', 'Supprimer'],
+    ['Ctrl F', 'Rechercher'], ['Suppr', 'Supprimer'],
     ['Présentation : → ← Espace', 'Branche suivante / précédente · Échap pour quitter']
   ];
-  dialog({ title: 'Raccourcis clavier', wide: true, html: '<div class="km-keys">' + rows.map(([k, d]) => '<div><kbd>' + esc(k) + '</kbd><span>' + esc(d) + '</span></div>').join('') + '</div>' });
+  KEY_ACTS.forEach(([a, l]) => { const ks = keyOf(a); if (ks.length) rows.push([ks.map(k => k.toUpperCase()).join(' · '), l]); });
+  dialog({ title: 'Raccourcis clavier', wide: true, html: '<div class="km-keys">' + rows.map(([k, d]) => '<div><kbd>' + esc(k) + '</kbd><span>' + esc(d) + '</span></div>').join('') + '</div>',
+    foot: '<button class="km-b2 pri" data-kk="edit"><span class="ms">keyboard</span>Créer mes raccourcis</button>' });
+  const c = [...document.querySelectorAll('.km-dlg')].pop();
+  const eb = c && c.querySelector('[data-kk="edit"]');
+  if (eb) eb.addEventListener('click', () => { const x = c.querySelector('[data-dlg="x"]'); if (x) x.click(); keysEditor(); });
 }
 function showHint() {
   if (!E) return;
@@ -2554,7 +2619,8 @@ window.renderMindMapHub = function () {
       '<div class="kmh-tools"><div class="kmh-chips">' + chip('all', 'Toutes') + chip('fav', 'Favorites', 'star') + chip('course', 'Liées à un cours', 'school') + '</div>' +
       '<select class="kmh-sort" data-hubsel="s" aria-label="Trier"><option value="recent"' + (pr.s === 'recent' ? ' selected' : '') + '>Plus récentes</option><option value="name"' + (pr.s === 'name' ? ' selected' : '') + '>Nom (A → Z)</option><option value="size"' + (pr.s === 'size' ? ' selected' : '') + '>Plus grandes</option></select>' +
       '<div class="kmh-view"><button class="' + (pr.v === 'grid' ? 'on' : '') + '" data-hub="view" data-v="grid" title="Grille" aria-label="Grille"><span class="ms">grid_view</span></button><button class="' + (pr.v === 'list' ? 'on' : '') + '" data-hub="view" data-v="list" title="Liste" aria-label="Liste"><span class="ms">view_list</span></button></div>' +
-      '<button class="kmh-selbtn" data-hub="sel" title="Sélectionner plusieurs cartes (ou Ctrl / Maj + clic)"><span class="ms">checklist</span><span>Sélectionner</span></button></div></div>' +
+      '<button class="kmh-selbtn" data-hub="sel" title="Sélectionner plusieurs cartes (ou Ctrl / Maj + clic)"><span class="ms">checklist</span><span>Sélectionner</span></button>' +
+      '<button class="kmh-selbtn" data-hub="old" title="Ramener une carte supprimée ou une carte de l’ancienne version"><span class="ms">history</span><span>Anciennes cartes</span></button></div></div>' +
     '<div class="kmh-folders" id="kmh-folders"></div>' +
     '<div id="kmh-list"></div>';
   SELMODE = false; SEL.clear(); host.classList.remove('kmh-selecting');
@@ -2637,10 +2703,45 @@ function moveMenu(btn, ids) {
     if (b.dataset.mv === '__new') newFolder(f => moveMaps(ids, f.id)); else moveMaps(ids, b.dataset.mv);
   });
 }
+/* v132 : ramener une carte supprimée ou une carte de l'ancienne version */
+function oldMapsDlg() {
+  const ago2 = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'aujourd’hui' : d === 1 ? 'hier' : 'il y a ' + d + ' jours'; };
+  const html = () => {
+    const tr = trashList(), old = KM.oldMaps ? KM.oldMaps() : [];
+    let h = '<p class="km-kp">Les cartes supprimées restent ici <b>60 jours</b>. Les cartes de l’ancienne version de l’appli sont gardées aussi : ramène celles que tu veux.</p>';
+    h += '<h4 class="km-oh"><span class="ms">delete</span>Supprimées</h4>';
+    h += tr.length ? tr.map((x, i) => '<div class="km-or"><span class="ms">account_tree</span><div><b>' + esc(x.m.name || 'Carte') + '</b><small>' + (x.m.n || 0) + ((x.m.n || 0) > 1 ? ' idées' : ' idée') + ' · supprimée ' + ago2(x.at) + '</small></div><button class="km-b2 pri" data-or="t" data-i="' + i + '"><span class="ms">restore</span>Ramener</button><button class="km-b2" data-or="x" data-i="' + i + '" title="Supprimer pour de bon" aria-label="Supprimer pour de bon"><span class="ms">delete_forever</span></button></div>').join('') : '<p class="km-oe">Aucune carte supprimée.</p>';
+    h += '<h4 class="km-oh"><span class="ms">history</span>Ancienne version de l’appli</h4>';
+    h += old.length ? old.map((x, i) => '<div class="km-or"><span class="ms">schema</span><div><b>' + esc(x.name || 'Carte') + '</b><small>' + x.n + (x.n > 1 ? ' idées' : ' idée') + (x.updated ? ' · ' + new Date(x.updated).toLocaleDateString() : '') + (x.done ? ' · déjà ramenée' : '') + '</small></div><button class="km-b2' + (x.done ? '' : ' pri') + '" data-or="o" data-i="' + i + '"><span class="ms">' + (x.done ? 'content_copy' : 'restore') + '</span>' + (x.done ? 'Encore une copie' : 'Ramener') + '</button></div>').join('') : '<p class="km-oe">Aucune carte de l’ancienne version.</p>';
+    return h;
+  };
+  const d = dialog({ title: 'Anciennes cartes', wide: true, html: '<div class="km-old">' + html() + '</div>' });
+  const box = d.el.querySelector('.km-old');
+  box.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-or]'); if (!b) return;
+    const i = +b.dataset.i;
+    if (b.dataset.or === 't' || b.dataset.or === 'x') {
+      const tr = trashList(), x = tr[i]; if (!x) return;
+      if (b.dataset.or === 't') {
+        const id = metaOf(x.m.id) ? uid() : x.m.id;
+        if (!writeJSON(MAP_PREFIX + id, x.d)) { toast('Mémoire pleine : impossible de ramener la carte.', 'error'); return; }
+        index().unshift(Object.assign({}, x.m, { id, updated: Date.now() })); saveIndex();
+        toast('« ' + (x.m.name || 'Carte') + ' » est revenue');
+      }
+      tr.splice(i, 1); writeJSON(TRASH_KEY, tr);
+    } else {
+      const old = KM.oldMaps ? KM.oldMaps() : [], x = old[i]; if (!x) return;
+      const id = KM.createBoard(x.name || 'Carte', x.items);
+      if (id) { const m = metaOf(id); if (m) { m.old = x.key; saveIndex(); } toast('« ' + (x.name || 'Carte') + ' » est revenue'); }
+    }
+    box.innerHTML = html();
+    drawHubList();
+  });
+}
 function delMaps(ids) {
   if (!ids.length) return;
   const n = ids.length, doDel = () => { ids.forEach(deleteBoard); setSelMode(false); toast(n + ' carte' + (n > 1 ? 's' : '') + ' supprimée' + (n > 1 ? 's' : '')); };
-  const t = 'Supprimer ' + (n > 1 ? 'ces ' + n + ' cartes' : 'cette carte') + ' ?', msg = (n > 1 ? 'Elles seront définitivement supprimées.' : '« ' + ((metaOf(ids[0]) || {}).name || '') + ' » sera définitivement supprimée.');
+  const t = 'Supprimer ' + (n > 1 ? 'ces ' + n + ' cartes' : 'cette carte') + ' ?', msg = (n > 1 ? 'Tu pourras les ramener pendant 60 jours avec « Anciennes cartes ».' : '« ' + ((metaOf(ids[0]) || {}).name || '') + ' » pourra être ramenée pendant 60 jours avec « Anciennes cartes ».');
   if (typeof showConfirm === 'function') showConfirm(t, msg, 'Supprimer', doDel); else if (confirm(t)) doDel();
 }
 /* glisser une carte (ou toute la sélection) sur un dossier */
@@ -2686,6 +2787,7 @@ function hubClick(e) {
     case 'course': if (KM.coursePicker) KM.coursePicker(c => KM.boardFromCourse(c)); break;
     case 'paste': if (KM.pasteDialog) KM.pasteDialog((tree, name) => { const id = KM.boardFromTree(name || tree.t || 'Plan importé', tree); if (id) openBoard(id); }); break;
     case 'rev': if (KM.review) KM.review(v); break;
+    case 'old': oldMapsDlg(); break;
     case 'more': e.stopPropagation(); hubMenu(b, v); break;
     case 'fav': { e.stopPropagation(); const m = metaOf(v); if (m) { m.fav = !m.fav; saveIndex(); drawHubList(); toast(m.fav ? 'Ajoutée aux favoris' : 'Retirée des favoris'); } break; }
     case 'filt': setHubPref('f', v); document.querySelectorAll('#km-hub .kmh-chip').forEach(x => x.classList.toggle('on', x.dataset.v === v)); drawHubList(); break;
