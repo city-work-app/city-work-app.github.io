@@ -72,17 +72,20 @@
   let _trackUrl = '', _albumUrl = '', _artistUrl = '';
   /* v88 (27 nov. 2026) : moins de latence — morceau suivant préparé à l'avance (_nextUp),
      et les réponses « en retard » de Spotify juste après un clic sont ignorées (_expect…) */
-  let _nextUp = null, _nextUpFor = null;
+  let _nextUp = null, _nextUpFor = null, _nextUp2 = null, _nextUpAt = 0;
+  /* v134 : morceaux déjà passés (pour « précédent » affiché tout de suite) + morceau en cours */
+  let _hist = [], _curInfo = null, _fastRun = 0, _acceptAt = 0;
   let _expectNotId = null, _expectTrackUntil = 0;
   let _expectPlay = null, _expectPlayUntil = 0;
   function spPrefetchNext(forId) {
-    if (!spToken || _nextUpFor === forId) return;
+    if (!spToken || (_nextUpFor === forId && Date.now() - _nextUpAt < 30000)) return;   /* v134 : file relue toutes les 30 s (on a pu ajouter un titre) */
     _nextUpFor = forId;
     spFetch('/me/player/queue').then(d => {
       const t = d && d.queue && d.queue[0];
       if (_nextUpFor !== forId) return;
-      _nextUp = t ? { id: t.id, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', '),
-                      cover: (t.album && t.album.images && (t.album.images[1] || t.album.images[0]) || {}).url || '' } : null;
+      const mk = t => t ? { id: t.id, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', ') || (t.show && t.show.name) || '',
+                      cover: (t.album && t.album.images && (t.album.images[1] || t.album.images[0]) || (t.images && t.images[0]) || {}).url || '' } : null;
+      _nextUp = mk(t); _nextUp2 = mk(d && d.queue && d.queue[1]); _nextUpAt = Date.now();
     }).catch(() => {});
   }
   /* v91b : rien en lecture (Spotify fermé ou en pause depuis longtemps) → message clair, pas d'image cassée */
@@ -351,7 +354,7 @@
     /* v88 : réponse encore « d'avant le clic » → on garde l'affichage immédiat */
     if (Date.now() < _expectTrackUntil && newId === _expectNotId) return;
     if (Date.now() < _expectPlayUntil && _expectPlay !== null && !!data.is_playing !== _expectPlay) return;
-    _expectTrackUntil = 0; _expectPlayUntil = 0;
+    _expectTrackUntil = 0; _expectPlayUntil = 0; _acceptAt = Date.now();
     _trackUrl = track.uri  || '';
     _albumUrl = track.album?.uri || track.show?.uri || '';
     _artistUrl = track.artists?.[0]?.uri || '';
@@ -407,11 +410,27 @@
     spStartProgressTimer();
 
     if (newId !== _currentTrackId) {
+      if (_curInfo && _curInfo.id === _currentTrackId && _curInfo.id) { _hist.push(_curInfo); if (_hist.length > 20) _hist.shift(); }
       _currentTrackId = newId;
       if (_spPanelOpen) spLoadQueue();
     }
+    _curInfo = { id: newId, name: track.name, artist: (track.artists || []).map(a => a.name).join(', ') || (track.show && track.show.name) || 'Podcast', cover: coverUrl };
     spPrefetchNext(newId);
     try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
+  }
+
+  /* v134 : après « suivant » / « précédent », on redemande à Spotify toutes les 0,3 s jusqu'au nouveau morceau
+     (avant : 3 essais seulement, puis le suivi normal toutes les 3 s → « ça prend beaucoup trop de temps ») */
+  function spFastResync() {
+    const run = ++_fastRun, t0 = Date.now(); let n = 0;
+    const tick = async () => {
+      if (run !== _fastRun) return;
+      _pollSuspendUntil = 0;
+      try { await _pollNowPlayingOriginal(); } catch (e) {}
+      if (run !== _fastRun || _acceptAt >= t0) return;   /* Spotify a donné le nouveau morceau */
+      if (++n < 12) setTimeout(tick, n < 6 ? 300 : 700);
+    };
+    tick();
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -680,25 +699,28 @@
     _isPlaying = true;
     spSetPlayIcon(true);
     _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 4000;
-    if (_nextUp && _nextUpFor === _currentTrackId) spShowTrackNow(_nextUp); else spSetTrackLoading();
-    _nextUpFor = null;
+    /* v134 : 2e appui rapide → le titre d'après est aussi connu (_nextUp2) */
+    if (_nextUp && _nextUpFor === _currentTrackId) {
+      spShowTrackNow(_nextUp);
+      if (_curInfo) { _hist.push(_curInfo); if (_hist.length > 20) _hist.shift(); }
+      _curInfo = _nextUp; _currentTrackId = _nextUp.id;   /* le suivi compare avec ce nouveau morceau */
+      _nextUp = _nextUp2; _nextUp2 = null; _nextUpFor = _nextUp ? _currentTrackId : null; _nextUpAt = Date.now() - 25000;
+    } else { spSetTrackLoading(); _nextUpFor = null; }
     spResetProgressUI();
     clearInterval(_spProgressTimer);
     spStartProgressTimer();
 
     // 2. Courte pause du suivi (les réponses « d'avant » sont ignorées)
-    spSuspendPoll(400);
+    spSuspendPoll(250);
 
-    // 3. Background API
+    // 3. Background API — dès que Spotify a répondu, on redemande vite le morceau en cours
     spFetch('/me/player/next', 'POST').then(res => {
       if (res === null) {
         // On error, force immediate resync
         _pollSuspendUntil = 0; _expectTrackUntil = 0;
         pollNowPlaying();
-      }
+      } else spFastResync();
     });
-
-    spScheduleResync(400);
   };
 
   /* ── PREV ── */
@@ -708,23 +730,26 @@
     const restart = _progressMs > 3500;
     _isPlaying = true;
     spSetPlayIcon(true);
-    if (!restart) { spSetTrackLoading(); _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 4000; _nextUpFor = null; }
+    if (!restart) {
+      _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 4000; _nextUpFor = null;
+      const h = _hist.pop();   /* v134 : le morceau d'avant est connu → affiché tout de suite */
+      if (h) spShowTrackNow(h); else spSetTrackLoading();
+    }
     spResetProgressUI();
     clearInterval(_spProgressTimer);
     spStartProgressTimer();
 
     // 2. Courte pause du suivi
-    spSuspendPoll(400);
+    spSuspendPoll(250);
 
     // 3. Background API
     spFetch('/me/player/previous', 'POST').then(res => {
       if (res === null) {
         _pollSuspendUntil = 0; _expectTrackUntil = 0;
         pollNowPlaying();
-      }
+      } else if (restart) spScheduleResync(0);
+      else spFastResync();
     });
-
-    spScheduleResync(400);
   };
 
   /* ═══════════════════════════════════════════════════════════════

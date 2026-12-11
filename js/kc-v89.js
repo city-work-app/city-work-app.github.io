@@ -47,7 +47,10 @@ const IS_MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'')
 const winFull=()=>innerWidth>=screen.width-1&&innerHeight>=screen.height-1;
 window.kcFsSoft=()=>LS('kp_fs_soft','1')==='1'||winFull();
 window.kcFsHow=()=>IS_MAC?'le bouton vert en haut à gauche de la fenêtre, ou ⌃ Ctrl + ⌘ Cmd + F':'la touche F11';
-function softTip(){if(winFull())return;notify('Menus cachés. Pour cacher aussi la barre du navigateur, sans message : '+window.kcFsHow(),'info');}
+function softTip(){if(winFull())return;
+  /* v134 : ce message seulement les 2 premières fois (« je suis obligé d'appuyer sur Ctrl Cmd F pour pas qu'il y ait de message ») */
+  let n=0;try{n=+(localStorage.getItem('kp_k134_fstip')||0);localStorage.setItem('kp_k134_fstip',String(n+1));}catch(e){}if(n>=2)return;
+  notify('Menus cachés. Pour cacher aussi la barre du navigateur, sans message : '+window.kcFsHow(),'info');}
 window.kcFsSoftTip=softTip;
 /* un élément en plein écran qui disparaît (Ma ville quand on clique sur Accueil) = écran gris → tout le site passe en plein écran */
 function fsKeep(){

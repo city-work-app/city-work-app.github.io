@@ -1105,7 +1105,7 @@ async function openViewer(id){
   const el=document.createElement('div');el.id='ca-viewer';el.className='ca-v'+(P.solo?' ca-solo':'');
   el.innerHTML=`<header class="ca-top">
       <button class="ca-ib" data-a="close" title="Retour"><span class="ms">arrow_back</span></button>
-      <div class="ca-ttl"><b>${esc(P.name)}</b><small id="ca-sub"></small></div>
+      <div class="ca-ttl"><b>${esc(P.name)}</b><small class="ca-subl"><button type="button" class="ca-pgi" id="ca-pgi" data-a="gopage" title="Aller à une page"></button><span id="ca-sub"></span></small></div>
       <div class="ca-seg ca-seg-doc" role="tablist"><button data-a="doc" data-d="course" class="on">Cours</button><button data-a="doc" data-d="annale">Annale</button></div>
       <div class="ca-lay" role="radiogroup" aria-label="Disposition">
         <button class="ca-ib" data-a="lay" data-l="single" title="Un document + questions"><span class="ms">vertical_split</span></button>
@@ -1127,7 +1127,7 @@ async function openViewer(id){
   el.addEventListener('click',vClick);
   el.addEventListener('pointerdown',vDown);el.addEventListener('pointermove',vMove);el.addEventListener('pointerup',vUp);el.addEventListener('pointercancel',()=>{if(DR&&DR.box)DR.box.remove();DR=null;});
   ['course','annale'].forEach(d=>{const S=sc(d);
-    S.addEventListener('scroll',()=>{if(!V)return;V.scrollPos[d]=S.scrollTop;if(!V.lockA)anchorSave(d);},{passive:true});
+    S.addEventListener('scroll',()=>{if(!V)return;V.scrollPos[d]=S.scrollTop;if(!V.lockA)anchorSave(d);pgInd(d);},{passive:true});
     S.addEventListener('wheel',e=>wheelZoom(e,d),{passive:false});
     S.addEventListener('pointerenter',()=>{if(V)V.focusDoc=d;});
   });
@@ -1314,8 +1314,30 @@ function drawOverlays(){
     });
   }
 }
+/* v134 : « page 12 / 266 » dans l'en-tête (le document qu'on fait défiler), clic = aller à une page */
+function pgCount(d){return d==='course'?((V.P.pages||[]).length||$('ca-pages-course').children.length):$('ca-pages-annale').children.length;}
+function pgInd(d){
+  if(!V)return;const b=$('ca-pgi');if(!b)return;
+  if(d)V.pgDoc=d;
+  let doc=V.pgDoc||V.doc;if(!isSplit()&&doc!==V.doc)doc=V.doc;
+  const vis=d=>{const x=sc(d);return !!(x&&!x.hidden&&x.clientWidth);};
+  if(!vis(doc))doc=vis(V.doc)?V.doc:(doc==='course'?'annale':'course');
+  const a=anchorAt(doc,(sc(doc)||{}).clientHeight*.4||A_Y),n=pgCount(doc);if(!n){b.hidden=true;return;}
+  const p=a&&a.p?a.p:1,two=!V.P.solo&&isSplit();
+  const t=two?`${doc==='course'?'Cours':'Annale'} p. ${p} / ${n}`:`Page ${p} / ${n}`;
+  if(b.textContent!==t)b.textContent=t;b.hidden=false;b.dataset.d=doc;
+}
+async function goPagePrompt(){
+  const doc=($('ca-pgi')&&$('ca-pgi').dataset.d)||V.doc,n=pgCount(doc);
+  const v=await kcPrompt(`Aller à quelle page ? (1 à ${n})`,'',{ok:'Aller',icon:'menu_book'});
+  const p=parseInt(v,10);if(!V||!p)return;const q=Math.max(1,Math.min(n,p));
+  if(doc==='annale'){if(V.doc!=='annale'&&!isSplit())await showDoc('annale');const el=document.querySelector(`#ca-pages-annale .ca-page[data-p="${q}"]`),S=sc('annale');if(el){prime('annale',q);S.scrollTo({top:Math.max(0,pTop(el,S)-10),behavior:'auto'});}}
+  else{const el=document.querySelector(`#ca-pages-course .ca-page[data-p="${q}"]`),S=sc('course');if(V.doc!=='course'&&!isSplit())await showDoc('course');if(el){prime('course',q);S.scrollTo({top:Math.max(0,pTop(el,S)-10),behavior:'auto'});}}
+  setTimeout(()=>pgInd(doc),80);
+}
 function renderAll(){
   if(!V)return;
+  setTimeout(()=>pgInd(),0);
   const st=stats(V.P);
   if(V.P.solo){const n=(V.P.pages||[]).length;$('ca-sub').textContent=`${n} page${n>1?'s':''}`;}
   else $('ca-sub').textContent=`${st.inC} question${st.inC>1?'s':''} sur ${V.P.qs.length} dans ce cours${st.uns?` · ${st.uns} à vérifier`:''}`;
@@ -1481,6 +1503,7 @@ function vClick(e){
   if(qz){const l=linkOf(V.P,qz.dataset.q),sib=sibQs(qz.dataset.q);V.sel={type:'q',id:qz.dataset.q};V.selCur=null;if(l){goToSeg(l.segs[0],true).then(()=>{if(V){renderAll();if(sib.length>1)flashQs(sib,120);}});}else renderAll();openSheet(true);return;}
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,P=V.P,qid=b.dataset.q;
+  if(a==='gopage'){goPagePrompt();return;}
   if(a==='close')closeViewer();
   else if(a==='doc'){if(isSplit()){V.doc=b.dataset.d;document.querySelectorAll('#ca-viewer .ca-seg-doc button').forEach(x=>x.classList.toggle('on',x.dataset.d===V.doc));}else showDoc(b.dataset.d).then(drawOverlays);}
   else if(a==='lay')setLay(b.dataset.l);

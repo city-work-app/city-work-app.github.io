@@ -227,13 +227,16 @@ const ACT=[
   {id:'sp_down',grp:'Musique',n:'Spotify : baisser le son',def:'',soft:1,sp:1},
   {id:'amb',grp:'Musique',n:'Sons d’ambiance : lecture / pause',def:''},
   /* v76 (20 nov. 2026) : F = plein écran partout (pendant un quiz, F reste « Réponse D » ; Ma ville a déjà son propre F) */
-  {id:'fs',grp:'Partout',n:'Plein écran',def:'f',soft:1}
+  {id:'fs',grp:'Partout',n:'Plein écran',def:'f',soft:1,also:'Pendant un quiz'}   /* v134 : visible aussi dans l'onglet du quiz */
 ];
 function fsToggle(){
   const d=document,el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
   try{
     if(on){const ex=d.exitFullscreen||d.webkitExitFullscreen;const p=ex&&ex.call(d);if(p&&p.catch)p.catch(()=>{});spToast('fullscreen_exit','Plein écran désactivé');}
-    else if(window.kcFsSoft&&window.kcFsSoft()){if(typeof toggleFocusMode==='function'&&document.body.dataset.screen==='quiz'){toggleFocusMode(true);}else if(window.kcFsSoftTip)window.kcFsSoftTip();}
+    else if(window.kcFsSoft&&window.kcFsSoft()){
+      /* v134 : sans message = les menus du site se cachent / reviennent, partout (avant : hors quiz, seulement un message) */
+      if(typeof toggleFocusMode==='function'&&!document.getElementById('ca-viewer'))toggleFocusMode();   /* sans argument = sans le message d'aide */
+      else if(window.kcFsSoftTip)window.kcFsSoftTip();}
     else{const rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!rq){notify('Ton navigateur ne permet pas le plein écran','err');return;}
       const p=rq.call(el);if(p&&p.catch)p.catch(()=>notify('Le navigateur a refusé le plein écran','err'));spToast('fullscreen','Plein écran · F ou Échap pour sortir');}
   }catch(e){notify('Plein écran impossible ici','err');}
@@ -329,17 +332,29 @@ function drawKeys(){
   const box=$('kp-keys-body');if(!box)return;
   const grps=[...new Set(ACT.map(a=>a.grp))],cu=custom();
   let tab=(()=>{try{return localStorage.getItem(KTAB)||grps[0];}catch(e){return grps[0];}})();
-  if(REC){const ra=ACT.find(a=>a.id===REC);if(ra)tab=ra.grp;}
+  if(REC){const ra=ACT.find(a=>a.id===REC);if(ra&&ra.grp!==tab&&ra.also!==tab)tab=ra.grp;}
   if(!grps.includes(tab))tab=grps[0];
   const nChg=g=>ACT.filter(a=>a.grp===g&&Object.prototype.hasOwnProperty.call(cu,a.id)).length;
-  box.innerHTML=`<div class="kpk-top"><div class="kpk-tabs" role="tablist">${grps.map(g=>`<button type="button" role="tab" class="${g===tab?'on':''}" data-ktab="${esc(g)}">${esc(g)}<small>${ACT.filter(a=>a.grp===g).length}</small>${nChg(g)?'<i title="Touches modifiées"></i>':''}</button>`).join('')}</div>
+  const inTab=(a,g)=>a.grp===g||a.also===g;
+  const soft=(()=>{try{return (localStorage.getItem('kp_fs_soft')||'1')==='1';}catch(e){return true;}})();
+  /* v134 : sous « Plein écran », le choix sans message / vrai plein écran */
+  const fsMode=()=>`<div class="k134-fsm"><span class="ms">fit_screen</span><span class="k134-fsl">Plein écran avec la touche</span>
+      <span class="k134-fst"><button type="button" data-kfs="1" class="${soft?'on':''}" title="Le site cache ses menus. Aucun message.">Sans message<small>menus cachés</small></button><button type="button" data-kfs="0" class="${soft?'':'on'}" title="Cache aussi la barre du navigateur, mais le navigateur affiche « Échap pour quitter » 2 à 3 secondes (impossible à enlever pour un site)">Vrai plein écran<small>message du navigateur 2-3 s</small></button></span></div>`;
+  box.innerHTML=`<div class="kpk-top"><div class="kpk-tabs" role="tablist">${grps.map(g=>`<button type="button" role="tab" class="${g===tab?'on':''}" data-ktab="${esc(g)}">${esc(g)}<small>${ACT.filter(a=>inTab(a,g)).length}</small>${nChg(g)?'<i title="Touches modifiées"></i>':''}</button>`).join('')}</div>
       <button type="button" class="kpk-reset" data-kall title="Remettre toutes les touches d’origine"><span class="ms">restart_alt</span><span>Touches d’origine</span></button></div>
-    <div class="kpk-rows">${ACT.filter(a=>a.grp===tab).map(a=>{const k=keyOf(a),rec=REC===a.id,chg=Object.prototype.hasOwnProperty.call(cu,a.id);
+    <div class="kpk-rows">${ACT.filter(a=>inTab(a,tab)).map(a=>{const k=keyOf(a),rec=REC===a.id,chg=Object.prototype.hasOwnProperty.call(cu,a.id);
       return `<div class="kpk-row${rec?' rec':''}"><span class="kpk-n" title="${esc(a.n)}">${esc(a.n)}</span>
         <button type="button" class="kpk-key${k?'':' none'}" data-kk="${a.id}" title="Clique puis appuie sur la touche voulue">${rec?'<span class="kpk-wait">Appuie…</span>':k?kbd(k,'kq-kbd'):'Aucune'}</button>
         ${chg?`<button type="button" class="kpk-undo" data-kr="${a.id}" title="Touche d’origine${a.def?' : '+esc(pretty(a.def).join(' + ')):' : aucune'}"><span class="ms">undo</span></button>`:'<span class="kpk-undo-ph"></span>'}</div>`;}).join('')}</div>
+    ${ACT.some(a=>a.id==='fs'&&inTab(a,tab))?fsMode():''}
     <p class="kpk-hint"><span class="ms">info</span><span>Clique sur une touche puis appuie sur la nouvelle (Ctrl, Alt, Maj possibles) · <b>Retour</b> = aucune · <b>Échap</b> = annuler. 1–5, Entrée et → marchent toujours pendant un quiz.${tab==='Musique'?' Spotify : seulement s’il est connecté ; pendant un quiz, une réponse sur la même touche gagne.':''}</span></p>`;
 }
+document.addEventListener('click',e=>{
+  const f=e.target.closest('#kp-keys-body [data-kfs]');if(!f)return;
+  const on=f.dataset.kfs==='1';try{localStorage.setItem('kp_fs_soft',on?'1':'0');}catch(err){}
+  const sw=document.getElementById('k129-fs-sw');if(sw)sw.checked=on;
+  drawKeys();notify(on?'Plein écran sans message : la touche cache les menus du site':'Vrai plein écran : le navigateur affichera son message 2-3 s (il ne peut pas être enlevé)','ok');
+});
 document.addEventListener('click',e=>{
   const t=e.target.closest('#kp-keys-body [data-ktab]');if(!t)return;
   try{localStorage.setItem(KTAB,t.dataset.ktab);}catch(err){}REC=null;drawKeys();

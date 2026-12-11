@@ -600,7 +600,21 @@ function ruleBetween(X,a,b,bg){
   for(let y=ya;y<=yb;y++){let n=0,k=0;for(let x=xa;x<=xb;x+=2){const i=(y*W+x)*4;k++;if(Math.abs(X.d[i]-bg[0])+Math.abs(X.d[i+1]-bg[1])+Math.abs(X.d[i+2]-bg[2])>90)n++;}if(k&&n/k>.8)return true;}
   return false;
 }
-function splitBlocks(T,X){
+function splitBlocks(T,X,doc){
+  const out0=splitBlocks0(T,X);if(doc!=='annale')return out0;
+  /* v134 : annale — une réponse = un bloc (avant : « C … ⏎ D … » traduits ensemble → réponses collées sur une ligne),
+     la lettre A/B/C… et le numéro Q017 restent ceux du PDF (Google faisait « A » → « À »), la ligne « Cours : p. 31 » n'est pas traduite (« Parcours ») */
+  const res=[];
+  out0.forEach(b=>{let cur=[];const flush=()=>{if(cur.length)res.push({lines:cur});cur=[];};
+    b.lines.forEach(l=>{const ws=l.w||[],t0=((ws[0]&&ws[0].t)||'').trim(),txt=ws.map(w=>w.t).join(' ').trim();
+      if(/^(📖\s*)?(Cours|Curso|Course)\s*:/i.test(txt)||(t0==='📖'&&/^(Cours|Curso|Course)$/i.test(((ws[1]&&ws[1].t)||'').trim()))){flush();return;}
+      if(ws.length>1&&(/^[A-H][.)]?$/.test(t0)||/^Q\d{2,4}$/i.test(t0))){flush();cur.push(Object.assign({},l,{w:ws.slice(1)}));return;}
+      if(ws.length===1&&/^Q\d{2,4}$/i.test(t0)){flush();return;}
+      cur.push(l);});
+    flush();});
+  return res;
+}
+function splitBlocks0(T,X){
   const bg=X&&X.d?modeColor(boxPx(X,.02,.02,.98,.98,900)):null,out=[];
   T.blocks.forEach(b=>{if(!bg||b.lines.length<2){out.push(b);return;}let cur=[];
     b.lines.forEach((l,i)=>{if(i&&ruleBetween(X,b.lines[i-1],l,bg)){out.push({lines:cur});cur=[];}cur.push(l);});out.push(cur.length===b.lines.length?b:{lines:cur});});
@@ -667,7 +681,7 @@ async function tdPage(el){
   webFonts();tdPrefetch();
   const St=await wordStyles(el,doc,p,T);if(!St){lay.dataset.k='';return;}
   const X=pxData(cv);
-  const G=splitBlocks(T,X).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w),St,X)).filter(Boolean);
+  const G=splitBlocks(T,X,doc).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w),St,X)).filter(Boolean);
   const live=()=>VV()&&S[doc]&&lay.dataset.k===key&&el.isConnected;
   const draw=()=>{lay._G=G;drawGroups(el,lay,G,T,X,'k91-tb-b');sgSync(el);};
   const first=!lay.childElementCount;
@@ -1035,7 +1049,7 @@ async function tsDraw(it,anim){
   const T=await pageText(it.doc,it.p);if(!T)return;webFonts();
   const St=await wordStyles(el,it.doc,it.p,T);if(!St)return;
   const X=pxData(cv),set=new Set(it.idx);
-  const G=splitBlocks(T,X).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w).filter(w=>set.has(w.i)),St,X)).filter(Boolean);
+  const G=splitBlocks(T,X,it.doc).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w).filter(w=>set.has(w.i)),St,X)).filter(Boolean);
   try{await translateGroups(G,it.lang,it.doc==='annale'?'d’une annale (questions d’examen)':'d’un cours');}catch(e){box.innerHTML='';notify('Traduction impossible (pas d’internet ?)','err');return;}
   if(!TS.includes(it)||!box.isConnected)return;
   /* v93 : tout le passage est posé (même les morceaux qui ne changent pas) → plus jamais un seul mot traduit au milieu */
@@ -2203,5 +2217,5 @@ new MutationObserver(()=>{
 
 /* v101 : barre d'onglets du lecteur (kc-v101.js) : null = lire, 'ct' = modifier, 'hl' = surligner… */
 function edMode(t){edFinish();if(ED.selId)edSelect(null);if(SEL.el)selClear();ED.on=!!t;if(t)ED.tool=t;edToolbar();edBtn();}
-window._k91={edMode,gFont,VV,studyV,pageEl,pagesOf,scrollerOf,curP,edDraw,edDrawDoc,tdPage,tdUi,trMenu,place,outsideClose,htoast,topCfg,TOPX,ffCss,famCss,ctText,ctLift,ctImgAt,pageImgs,tkeyOf,LN,get SV(){return SV;},pageText,translate,fixText,ED,SEL,edList,tdState,tdRefresh,TS,NAV,topApply,fitQzNow,lineRects,applyMark,edSelect,selObj,marksAt,covers,fontOk,TXTR,boxSnap};
+window._k91={tdSave,tdPrefetch,get TRS(){return TRS;},edMode,gFont,VV,studyV,pageEl,pagesOf,scrollerOf,curP,edDraw,edDrawDoc,tdPage,tdUi,trMenu,place,outsideClose,htoast,topCfg,TOPX,ffCss,famCss,ctText,ctLift,ctImgAt,pageImgs,tkeyOf,LN,get SV(){return SV;},pageText,translate,fixText,ED,SEL,edList,tdState,tdRefresh,TS,NAV,topApply,fitQzNow,lineRects,applyMark,edSelect,selObj,marksAt,covers,fontOk,TXTR,boxSnap};
 })();

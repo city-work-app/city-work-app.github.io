@@ -1,0 +1,48 @@
+/* kc-v134.css — retours du 11 décembre 2026 */
+
+/* ── Cours ↔ Annales : « page 12 / 266 » dans l'en-tête ── */
+#ca-viewer .ca-subl{display:flex;align-items:center;gap:7px;min-width:0}
+#ca-viewer .ca-pgi{flex:0 0 auto;display:inline-flex;align-items:center;height:19px;padding:0 8px;border:0;border-radius:99px;cursor:pointer;
+  font:700 11.5px var(--kc-font,'Manrope',sans-serif);font-variant-numeric:tabular-nums;color:var(--kc-ink,inherit);
+  background:color-mix(in srgb,var(--kc-ink,#fff) 10%,transparent)}
+#ca-viewer .ca-pgi:hover{background:color-mix(in srgb,var(--kc-primary,#3b82f6) 30%,transparent)}
+#ca-viewer .ca-pgi[hidden]{display:none}
+#ca-viewer #ca-sub{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── Annale : l'étiquette « p. 31 » ne recouvre plus l'énoncé → en bas à droite du cadre,
+   à cheval sur le bas du cadre : à droite de la ligne « Cours : p. … » (courte, à gauche) et dans l'espace avant la question suivante ── */
+#ca-viewer .ca-qtag{top:auto!important;bottom:0;transform:translateY(50%)!important;z-index:2}
+#ca-viewer .ca-qz.k93-fit .ca-qtag{right:8px}
+
+/* ── Traduire en un clic : en-têtes des documents ── */
+#ca-viewer .k134-trq{order:8;margin-left:auto;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:99px;cursor:pointer;flex:0 0 auto;
+  border:1px solid color-mix(in srgb,var(--kc-ink,#fff) 16%,transparent);background:transparent;color:inherit;font:700 11.5px var(--kc-font,'Manrope',sans-serif)}
+#ca-viewer .k134-trq .ms{font-size:15px}
+#ca-viewer .k134-trq:hover{background:color-mix(in srgb,var(--kc-ink,#fff) 10%,transparent)}
+#ca-viewer .k134-trq.on{background:var(--kc-primary,#3b82f6);border-color:transparent;color:#fff}
+#ca-viewer .k134-trq~.ca-dmax{margin-left:4px}
+
+/* ── Traduire la liste des questions ── */
+.k134-ptr{margin-left:auto;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:99px;cursor:pointer;flex:0 0 auto;
+  border:1px solid color-mix(in srgb,var(--kc-ink,#fff) 16%,transparent);background:transparent;color:inherit;font:700 12px var(--kc-font,'Manrope',sans-serif)}
+.k134-ptr .ms{font-size:16px}
+.k134-ptr:hover{background:color-mix(in srgb,var(--kc-ink,#fff) 10%,transparent)}
+.k134-ptr.on{background:var(--kc-primary,#3b82f6);border-color:transparent;color:#fff}
+.k134-trw{opacity:.55;transition:opacity .2s}
+#ca-panel.k134-ptr-on [data-k134o]{cursor:help}
+
+/* ── Raccourcis : choix du plein écran ── */
+#kp-keys-body .k134-fsm{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:10px 0 0;padding:10px 12px;border-radius:12px;
+  background:color-mix(in srgb,var(--kc-ink,#fff) 5%,transparent);border:1px solid color-mix(in srgb,var(--kc-border,#fff3) 70%,transparent)}
+#kp-keys-body .k134-fsm>.ms{font-size:18px;opacity:.8}
+#kp-keys-body .k134-fsl{font-size:13px;font-weight:600}
+#kp-keys-body .k134-fst{display:inline-flex;gap:4px;margin-left:auto;padding:3px;border-radius:11px;background:color-mix(in srgb,var(--kc-ink,#fff) 7%,transparent)}
+#kp-keys-body .k134-fst button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 11px;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;font:600 12.5px var(--kc-font,'Manrope',sans-serif);opacity:.7}
+#kp-keys-body .k134-fst button small{font-size:10.5px;font-weight:500;opacity:.75}
+#kp-keys-body .k134-fst button.on{background:var(--kc-surface-2,#ffffff1a);opacity:1;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+
+/* ── Dossiers des cours reliés / PDF ── */
+#annales-hub-list .k134-dir .ah-gl>.ah-grid{margin:0}
+#annales-hub-list .k134-loose.an-over{outline:2px dashed var(--kc-primary,#3b82f6);outline-offset:4px;border-radius:14px}
+/* le titre garde un peu de place pour « Page 12 / 266 · 134 questions… » */
+#ca-viewer .ca-top>.ca-ttl{min-width:min(210px,19vw)}
