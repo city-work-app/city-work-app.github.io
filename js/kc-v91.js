@@ -820,6 +820,8 @@ function wordAt(T,x,y){
 function lineAt(T,y){let best=null,bd=1e9;T.lines.forEach(l=>{const d=y<l.y0?l.y0-y:y>l.y1?y-l.y1:0;if(d<bd){bd=d;best=l;}});return bd<.0035?best:null;}
 function wordOnLine(T,l,x){let best=-1,bd=1e9;l.w.forEach(w=>{const d=x<w.x0?w.x0-x:x>w.x1?x-w.x1:0;if(d<bd){bd=d;best=w.i;}});return best;}
 /* v93 : mots entre deux mots, dans la même colonne (une page à deux colonnes ne mélange plus les colonnes) */
+/* v135 : texte des mots dont le centre est dans le cadre r = [x0,y0,x1,y1] */
+function rectText(T,r){if(!T||!T.words||!r)return '';let li=null,o='';T.words.forEach(w=>{const cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;if(cx<r[0]||cx>r[2]||cy<r[1]||cy>r[3])return;o+=(li===null?'':w.li!==li?'\n':' ')+w.t;li=w.li;});return fixText(o);}
 function wordsBetween(T,a,b){
   if(a<0||b<0)return [];const i0=Math.min(a,b),i1=Math.max(a,b),A=T.words[i0],B=T.words[i1],la=T.lines[A.li],lb=T.lines[B.li];
   const c0=Math.min(la.x0,lb.x0)-.02,c1=Math.max(la.x1,lb.x1)+.02;
@@ -866,7 +868,7 @@ function selDraw(){
   D.querySelectorAll('.k91-sel').forEach(x=>x.remove());
   if(!SEL.el)return;
   const lay=SEL.el.querySelector('.k91-ed');if(!lay)return;
-  const box=D.createElement('div');box.className='k91-sel';
+  const box=D.createElement('div');box.className='k91-sel'+(SEL.rect?' k135-zone':'');
   const R=SEL.rect?[SEL.rect]:selRects(SEL.words);
   box.innerHTML=R.map(r=>`<i style="${pos(r)}"></i>`).join('');
   lay.appendChild(box);
@@ -940,7 +942,7 @@ function selBar(){
   b=D.createElement('div');b.id='k91-selbar';b.className='k91-selbar';
   const txt=!!SEL.words.length,st=txt?covState(SEL.el,SEL.words):{},doc=SEL.el.dataset.doc,S=tdState();
   const tdOn=!!(S&&S[doc]),tsHit=txt&&tsAt(SEL.el,SEL.words).length;
-  b.innerHTML=`${txt?'<button data-sa="tr" class="k91-pri"><span class="ms">translate</span>Traduire</button><button data-sa="ex" class="k130-ex" title="L’IA t’explique ce mot ou ce passage, et à quoi il fait référence ici (gratuit)"><span class="ms">psychology_alt</span>Expliquer</button>':''}
+  b.innerHTML=`${!txt?'<button data-sa="zex" class="k130-ex" title="L’IA t’explique ce que tu as entouré (tableau, schéma, image…), gratuit"><span class="ms">psychology_alt</span>Expliquer</button><button data-sa="ztr" class="k91-pri" title="Traduire tout ce que tu as entouré"><span class="ms">translate</span>Traduire</button>':''}${txt?'<button data-sa="tr" class="k91-pri"><span class="ms">translate</span>Traduire</button><button data-sa="ex" class="k130-ex" title="L’IA t’explique ce mot ou ce passage, et à quoi il fait référence ici (gratuit)"><span class="ms">psychology_alt</span>Expliquer</button>':''}
     ${tsHit?'<button data-sa="tsx" class="k93-orig" title="Enlever la traduction de ce passage"><span class="ms">undo</span>Remettre l’original</button>':''}
     ${tdOn&&txt&&!tsHit?'<button data-sa="tdo" title="Voir le texte d’origine de ce passage (le reste reste traduit)"><span class="ms">visibility</span>Original ici</button>':''}
     ${txt?'<button data-sa="copy" title="Copier le texte"><span class="ms">content_copy</span></button>':''}<span class="k91-sep"></span>
@@ -951,7 +953,7 @@ function selBar(){
     ${txt?'<button data-sa="rp" title="Remplacer par mon texte"><span class="ms">edit_note</span></button>':'<button data-sa="zoom" title="Agrandir cette zone (image)"><span class="ms">zoom_out_map</span></button>'}
     <button data-sa="note" title="Ajouter une note"><span class="ms">sticky_note_2</span></button>`;
   D.body.appendChild(b);
-  if(txt&&window.KAI&&KAI.warm)KAI.warm();   /* v132 : connexion à l'IA préparée → « Expliquer » répond plus vite */
+  if(window.KAI&&KAI.warm&&KAI.hasKey&&KAI.hasKey())KAI.warm();if(window.KFAST)KFAST.warm();   /* v132 : connexion à l'IA préparée → « Expliquer » répond plus vite */
   const R=SEL.rect?[SEL.rect]:selRects(SEL.words),pr=SEL.el.getBoundingClientRect();
   const top=Math.min(...R.map(r=>r[1])),bot=Math.max(...R.map(r=>r[3])),l=Math.min(...R.map(r=>r[0])),r=Math.max(...R.map(r=>r[2]));
   const dh=SEL.el.closest('.ca-scroll')&&SEL.el.closest('.ca-scroll').querySelector('.ca-dh'),minY=Math.max(60,dh&&dh.offsetHeight?dh.getBoundingClientRect().bottom+6:60);
@@ -989,6 +991,8 @@ async function selAct(a,c){
   const el=SEL.el,doc=el.dataset.doc,p=+el.dataset.p,R=SEL.rect?[SEL.rect]:selRects(SEL.words),txt=selText(),ws=SEL.words.slice();
   if(a==='tr'){trSel();return;}
   if(a==='ex'){exWords(el,SEL.T||TXTR.get(tkey(el)),ws);selClear();return;}
+  /* v135 : zone entourée à la souris → l'IA l'explique / la traduit (kc-v133.js) */
+  if(a==='zex'||a==='ztr'){const r=SEL.rect;selClear();if(r&&window.kcZoneDo)window.kcZoneDo(el,r,a==='ztr'?'tr':'ex');return;}
   if(a==='more'){palPop($('k91-selbar'),'hl',ED.c,col=>{ED.c=col;SS('kp_k91_c',col);selAct('hl',col);},{closeOnPick:true});return;}
   if(a==='copy'){try{await navigator.clipboard.writeText(txt);notify('Texte copié','ok');}catch(e){}selClear();return;}
   if(a==='tsx'){tsAt(el,ws).forEach(it=>tsRemove(it));selClear();return;}
@@ -1185,6 +1189,8 @@ const CNAME={'#ffe066':'Jaune','#b2f2a0':'Vert','#a5d8ff':'Bleu','#ffc0d6':'Rose
 const TXF=[['sans','Moderne',"'Manrope','Segoe UI',Arial,sans-serif"],['doc','Comme le cours',"Arial,'Helvetica Neue',Helvetica,sans-serif"],['serif','Classique',"Georgia,'Times New Roman',serif"],['hand','Manuscrite',"'Caveat','Segoe Print','Bradley Hand','Comic Sans MS',cursive"],['mono','Machine à écrire',"'Courier Prime','Courier New',monospace"]];
 const ffCss=k=>(TXF.find(f=>f[0]===k)||TXF[0])[2];
 let HANDF=false;function handFont(){if(HANDF)return;HANDF=true;try{const l=D.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Courier+Prime:wght@400;700&display=swap';D.head.appendChild(l);}catch(e){}}
+/* v135 : plus de carrés d'intensité → intensité « Normal » remise une fois pour tout le monde */
+try{if(!localStorage.getItem('kp_k135_o')){localStorage.setItem('kp_k91_o','.45');localStorage.setItem('kp_k135_o','1');}}catch(e){}
 const ED={lastT:0,histN:0,on:false,tool:'sel',c:LS('kp_k91_c','#ffe066'),cl:LS('kp_k91_cl','#e03131'),o:+LS('kp_k91_o','.45'),w:+LS('kp_k91_w','.0035'),undo:[],redo:[],selId:null,editId:null,
   tx:Object.assign({ff:'sans',fs:.016,color:'#1f2328',bold:false,bg:null},J('kp_k93_tx',{})),nc:LS('kp_k93_nc',NOTEC[0]),obPush:null};
 function txSave(){SS('kp_k93_tx',JSON.stringify(ED.tx));}
@@ -1601,7 +1607,8 @@ function tbColor(c){
 function lastMk(){const L=ED.lastMk;if(!L||Date.now()-L.t>180000)return null;return edList(L.doc).find(x=>x.id===L.id)||null;}
 function edDrawAll(){D.querySelectorAll(PGSEL).forEach(p=>{if(p.dataset.doc&&p.querySelector('.k91-ed'))edDraw(p);});}
 const LVLS=[[.25,'Léger'],[.45,'Normal'],[.65,'Foncé'],[.9,'Très foncé']];
-function lvlHtml(attr){return `<span class="k132-lv" title="Intensité de la couleur">${LVLS.map(([v,n])=>`<button type="button" ${attr}="${v}" class="${Math.abs(ED.o-v)<.08?'on':''}" title="${n}" aria-label="${n}" style="--o:${Math.min(1,v*1.8)};--c:${ED.c}"><i></i></button>`).join('')}</span>`;}
+function lvlHtml(attr){return '';   /* v135 : « enlève les carrés bleus » (4 niveaux d'intensité) — l'intensité reste réglable dans la palette */
+  return `<span class="k132-lv" title="Intensité de la couleur">${LVLS.map(([v,n])=>`<button type="button" ${attr}="${v}" class="${Math.abs(ED.o-v)<.08?'on':''}" title="${n}" aria-label="${n}" style="--o:${Math.min(1,v*1.8)};--c:${ED.c}"><i></i></button>`).join('')}</span>`;}
 function setLvl(v){ED.o=v;SS('kp_k91_o',v);}
 function lvlOnWords(el,ws){const doc=el.dataset.doc,p=+el.dataset.p;edPush(doc);edList(doc).filter(m=>m.p===p&&m.t==='hl'&&m.rects&&ws.some(w=>hitW(m,w))).forEach(m=>{m.o=ED.o;});edSave();edDrawPage(doc,p);}
 function intPop(btn){
@@ -1725,6 +1732,8 @@ function onUp(e){
   if(SEL.rect&&((SEL.rect[2]-SEL.rect[0])<.01||(SEL.rect[3]-SEL.rect[1])<.006)){selClear();return;}
   /* v118 : panneau du QCM en mode « Corriger » → les mots glissés deviennent le passage de la question */
   if(d.el.dataset.doc==='study'&&SEL.words.length&&typeof window._kstPickWords==='function'&&window._kstPickWords(d.el,selRects(SEL.words),selText())){selClear();return;}
+  /* v135 : … ou un cadre tracé (tableau, encadré, texte dessiné sans vraies lettres) = ce cadre devient le passage */
+  if(d.el.dataset.doc==='study'&&!SEL.words.length&&SEL.rect&&(SEL.rect[2]-SEL.rect[0])>.02&&(SEL.rect[3]-SEL.rect[1])>.01&&typeof window._kstPickWords==='function'&&window._kstPickWords(d.el,[SEL.rect],rectText(SEL.T||TXTR.get(tkey(d.el)),SEL.rect)||'(zone choisie)')){selClear();return;}
   /* outil actif → appliqué tout de suite ; sinon barre d'actions (Traduire, Surligner…) */
   if(ED.on&&ED.tool!=='sel'){
     const map={hl:'hl',bd:'bd',ul:'ul',st:'st',wo:'wo',zoom:'zoom'};const a=map[ED.tool];

@@ -237,6 +237,8 @@ function fsToggle(){
       /* v134 : sans message = les menus du site se cachent / reviennent, partout (avant : hors quiz, seulement un message) */
       if(typeof toggleFocusMode==='function'&&!document.getElementById('ca-viewer'))toggleFocusMode();   /* sans argument = sans le message d'aide */
       else if(window.kcFsSoftTip)window.kcFsSoftTip();}
+    /* v135 : pendant un quiz, F = vrai plein écran + menus cachés (comme le bouton plein écran du quiz) */
+    else if(document.body.dataset.screen==='quiz'&&typeof toggleFocusMode==='function'&&!document.body.classList.contains('focus-mode')){toggleFocusMode({key:'f'});spToast('fullscreen','Plein écran · F ou Échap pour sortir');}
     else{const rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!rq){notify('Ton navigateur ne permet pas le plein écran','err');return;}
       const p=rq.call(el);if(p&&p.catch)p.catch(()=>notify('Le navigateur a refusé le plein écran','err'));spToast('fullscreen','Plein écran · F ou Échap pour sortir');}
   }catch(e){notify('Plein écran impossible ici','err');}
@@ -336,7 +338,7 @@ function drawKeys(){
   if(!grps.includes(tab))tab=grps[0];
   const nChg=g=>ACT.filter(a=>a.grp===g&&Object.prototype.hasOwnProperty.call(cu,a.id)).length;
   const inTab=(a,g)=>a.grp===g||a.also===g;
-  const soft=(()=>{try{return (localStorage.getItem('kp_fs_soft')||'1')==='1';}catch(e){return true;}})();
+  const soft=(()=>{try{return (localStorage.getItem('kp_fs_soft')||'0')==='1';}catch(e){return false;}})();
   /* v134 : sous « Plein écran », le choix sans message / vrai plein écran */
   const fsMode=()=>`<div class="k134-fsm"><span class="ms">fit_screen</span><span class="k134-fsl">Plein écran avec la touche</span>
       <span class="k134-fst"><button type="button" data-kfs="1" class="${soft?'on':''}" title="Le site cache ses menus. Aucun message.">Sans message<small>menus cachés</small></button><button type="button" data-kfs="0" class="${soft?'':'on'}" title="Cache aussi la barre du navigateur, mais le navigateur affiche « Échap pour quitter » 2 à 3 secondes (impossible à enlever pour un site)">Vrai plein écran<small>message du navigateur 2-3 s</small></button></span></div>`;

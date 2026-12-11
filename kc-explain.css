@@ -62,3 +62,13 @@
 .kex-perso{resize:vertical;min-height:44px}
 .kex-sel:focus,.kex-perso:focus{border-color:#b98bff}
 .kex-set .kex-acts{margin-top:14px}
+/* v135 : IA ultra-rapide (Groq) */
+.kex .kex-fb .ms{color:#f5b301}
+.kex .kex-fb:not(.kex-fon){animation:kexFb 2.4s ease-in-out 2}
+.kex .kex-fb.kex-fon .ms{color:#22c55e}
+@keyframes kexFb{0%,100%{transform:none}50%{transform:scale(1.18)}}
+.kex-fast{display:flex;align-items:center;gap:8px;margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:rgba(245,179,1,.10);font-size:12.5px;line-height:1.35}
+.kex-fast .ms{color:#f5b301;font-size:18px}
+.kex-fast span:nth-child(2){flex:1}
+.kex-fast button{flex:none;border:0;border-radius:8px;padding:5px 10px;font:700 12px inherit;cursor:pointer;background:rgba(255,255,255,.12);color:inherit}
+.kex-fast button.kex-pri{background:#f5b301;color:#1a1200}

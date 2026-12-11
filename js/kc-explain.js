@@ -42,6 +42,10 @@ function ansLang(){const c=cfg();return c.lang&&c.lang!=='site'?c.lang:lang();}
 
 function system(){
   const c=cfg(),L=langName(ansLang());
+  /* v135 : « Traduire » une zone entourée à la souris (tableau, schéma, encadré…) */
+  if(S&&S.o&&S.o.mode==='tr')return `Tu traduis des morceaux de cours de santé (${prof()}) pour un étudiant. Traduis en ${L} TOUT le texte qu'on te donne (ou tout le texte visible sur l'image jointe), fidèlement, sans rien expliquer ni ajouter.
+Garde la mise en forme : un tableau reste un tableau Markdown (mêmes lignes et colonnes), une liste reste une liste, les titres restent des titres, les chiffres et unités ne changent pas.
+Garde les termes médicaux exacts. Pas d'introduction. Si on te pose ensuite une question, réponds-y simplement en ${L}.`;
   let parts=PARTS.filter(p=>c.parts.includes(p[0]));if(!parts.length)parts=PARTS.slice(0,2);
   const len=(LENS.find(l=>l[0]===c.len)||LENS[1])[2];
   let s=`Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre son cours.
@@ -59,6 +63,8 @@ Pour les questions suivantes, reste sur ce passage du cours (la longueur peut ch
 }
 function firstMsg(o){
   let s='';
+  if(o.mode==='tr'){if(o.img)return (o.ctx?`Texte lu dans la zone (peut aider) :\n"""\n${o.ctx}\n"""\n\n`:'')+'Traduis tout le texte de cette zone de mon cours (image jointe).';
+    return `Traduis ce morceau de mon cours :\n"""\n${o.term}\n"""`;}
   if(o.img){if(o.course)s+=`Cours : ${o.course}\n`;if(o.question)s+=`Question du QCM que je suis en train de faire : ${o.question}\n`;
     if(o.ctx)s+=`\nTexte de la page autour :\n"""\n${o.ctx}\n"""\n`;
     return s+`\nVoici une zone de mon cours (image jointe${o.term&&o.term!=='Zone choisie'?' : '+o.term:''}). Explique-moi ce qu'elle montre et ce que je dois en comprendre.`;}
@@ -78,20 +84,24 @@ const CHIPS=[['simple','Plus simple','Explique-le encore plus simplement, avec d
   ['mem','Pour retenir','Donne-moi une astuce courte pour le retenir.'],
   ['tr','Traduction','Traduis ce mot / ce passage en français, en espagnol et en anglais, en une ligne chacun.']];
 
+const CHIPS_TR=[['xp','Explique-le','Maintenant, explique-moi simplement ce que ce passage veut dire et ce que je dois en retenir.'],
+  ['simple','Plus simple','Reformule cette traduction avec des mots plus simples.'],
+  ['mem','Pour retenir','Donne-moi une astuce courte pour retenir ce passage.']];
 function open(o){
   o=Object.assign({term:'',ctx:'',course:'',question:'',rect:null,box:null},o||{});
   if(o.img&&!o.term)o.term='Zone choisie';
-  o.term=String(o.term||'').replace(/\s+/g,' ').trim().slice(0,400);if(!o.term)return;
+  o.term=o.mode==='tr'&&!o.img?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,3000):String(o.term||'').replace(/\s+/g,' ').trim().slice(0,400);if(!o.term)return;
   o.ctx=String(o.ctx||'').replace(/[ \t]+/g,' ').trim().slice(0,2600);
   close();
   const p=D.createElement('div');p.id='kex';p.className='kex k91-pop';p.setAttribute('translate','no');p.setAttribute('role','dialog');p.setAttribute('aria-label','Explication');
-  p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer"><span class="ms kex-ic">psychology_alt</span><b>Expliquer</b><span class="kex-eng"></span><span style="flex:1"></span>
+  p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
+      <button class="k91-x kex-fb${window.KFAST&&KFAST.hasKey()?' kex-fon':''}" data-kx="fast" title="IA ultra-rapide (Groq, gratuite) : réponses presque instantanées"><span class="ms">bolt</span></button>
       <button class="k91-x" data-kx="set" title="Régler les réponses (résumé, exemples, longueur, langue…)"><span class="ms">tune</span></button>
       <button class="k91-x" data-kx="copy" title="Copier l’explication"><span class="ms">content_copy</span></button>
       <button class="k91-x" data-kx="x" title="Fermer (Échap)"><span class="ms">close</span></button></div>
     ${o.img?`<div class="kex-term kex-img"><img src="${o.img}" alt="Zone envoyée à l’IA"></div>`:`<div class="kex-term">« ${esc(o.term.length>160?o.term.slice(0,160)+'…':o.term)} »</div>`}
     <div class="kex-body"></div>
-    <div class="kex-chips">${CHIPS.map(c=>`<button data-kc="${c[0]}">${c[1]}</button>`).join('')}</div>
+    <div class="kex-chips">${(o.mode==='tr'?CHIPS_TR:CHIPS).map(c=>`<button data-kc="${c[0]}">${c[1]}</button>`).join('')}</div>
     <form class="kex-f"><input class="kex-in" type="text" placeholder="Une autre question sur ce passage…" autocomplete="off" spellcheck="true"><button class="kex-go" type="submit" title="Demander"><span class="ms">arrow_upward</span></button></form>`;
   D.body.appendChild(p);
   S={o,msgs:[],eng:'',ctl:null,ses:null,busy:false,el:p};
@@ -141,11 +151,12 @@ function onClick(e){
     if(a==='reset'){cfgSave(Object.assign({},DEF));setDraw();return;}
     if(a==='copy'){const t=lastAnswer();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>note('Explication copiée')).catch(()=>{});return;}
     if(a==='key'){keyThenRetry();return;}
+    if(a==='fast'){fastThenRetry();return;}
     if(a==='retry'){retry();return;}
     if(a==='gpt'||a==='gem'||a==='cl'){relay(a);return;}
     return;}
   const c=e.target.closest('[data-kc]');
-  if(c&&!S.busy){const k=CHIPS.find(z=>z[0]===c.dataset.kc);if(k)ask(k[2],false,k[1]);}
+  if(c&&!S.busy){const k=(S.o.mode==='tr'?CHIPS_TR:CHIPS).find(z=>z[0]===c.dataset.kc);if(k)ask(k[2],false,k[1]);}
 }
 /* panneau de réglages (remplace la conversation tant qu'il est ouvert) */
 function setToggle(on){
@@ -170,6 +181,7 @@ function setDraw(){
     <div class="kex-tg">${PARTS.map(x=>`<button data-ks="part" data-v="${x[0]}" class="${c.parts.includes(x[0])?'on':''}"><span class="ms">${c.parts.includes(x[0])?'check_box':'check_box_outline_blank'}</span>${x[1]}</button>`).join('')}</div>
     <div class="kex-lab">Vitesse</div>
     <div class="kex-seg"><button data-ks="speed" data-v="fast" class="${c.speed!=='smart'?'on':''}"><span class="ms">bolt</span>Rapide</button><button data-ks="speed" data-v="smart" class="${c.speed==='smart'?'on':''}"><span class="ms">psychology</span>Plus réfléchie</button></div>
+    <div class="kex-fast">${window.KFAST&&KFAST.hasKey()?'<span class="ms">bolt</span><span>IA ultra-rapide <b>activée</b> (Groq)</span><button data-kx="fast">Gérer</button>':'<span class="ms">bolt</span><span>Réponses presque instantanées avec l’IA ultra-rapide <b>Groq</b> (gratuite)</span><button class="kex-pri" data-kx="fast">Activer</button>'}</div>
     <div class="kex-lab">Langue de la réponse</div>
     <select class="kex-sel">${ALANG.map(l=>`<option value="${l[0]}"${c.lang===l[0]?' selected':''}>${l[0]==='site'?l[1]+' ('+esc(langName(lang()))+')':l[1]}</option>`).join('')}</select>
     <div class="kex-lab">Mes consignes <small>(facultatif)</small></div>
@@ -210,20 +222,17 @@ async function ask(text,first,label,img){
   const a=turn(first?'':(label||text));busy(true);
   const show=t=>{if(S!==me)return;a.innerHTML=md(t);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
   let out=null,err=null;
-  /* 1. Gemini (clé gratuite) */
   const ck=system()+'\u0001'+me.msgs.map(m=>m.role+':'+m.text+(m.img?':'+m.img.length+m.img.slice(-40):'')).join('\u0001');
   if(CACHE.has(ck)){out=CACHE.get(ck);setEng('déjà expliqué');}
-  if(!out&&window.KAI&&KAI.hasKey()){
-    me.ctl=new AbortController();
-    try{
-      out=await KAI.stream({system:system(),contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}].concat(m.img?[{inlineData:{mimeType:(m.img.match(/^data:([^;]+)/)||[])[1]||'image/jpeg',data:m.img.split(',')[1]}}]:[])})),temperature:.4,fast:cfg().speed!=='smart',signal:me.ctl.signal,
-        onText:full=>show(full),onStatus:s=>{if(s&&S===me&&!a.textContent.trim())a.innerHTML=`<span class="kex-wait">${esc(s)}</span>`;}});
-      if(S===me)setEng('Gemini, gratuit');
-    }catch(e){if(e&&e.name==='AbortError')return;err=e;out=null;}
+  /* v135 : COURSE entre les IA gratuites — Groq (ultra-rapide), Gemini, et l'IA sans clé (Pollinations) partent
+     ensemble ; la première qui écrit gagne, les autres sont coupées. Avant : l'une après l'autre (jusqu'à 30 s). */
+  if(!out){
+    try{out=await race(me,show,a);}
+    catch(e){if(e&&e.name==='AbortError')return;err=e;out=null;}
   }
-  /* 2. IA intégrée du navigateur */
-  if(!out&&S===me){
-    if(!img)try{out=await browserAI(me,text,show);if(out&&S===me)setEng('IA du navigateur, gratuite');}catch(e){if(!err)err=e;out=null;}
+  /* dernier recours : IA intégrée du navigateur */
+  if(!out&&S===me&&!img){
+    try{out=await browserAI(me,text,show);if(out&&S===me)setEng('IA du navigateur, gratuite');}catch(e){if(!err)err=e;out=null;}
   }
   if(S!==me)return;
   busy(false);
@@ -232,7 +241,41 @@ async function ask(text,first,label,img){
   me.pending={text,first,label,img};
   await noAI(a,err,first);
 }
+/* les moteurs de la course. Avec une image : seul Gemini la voit ; sans clé Gemini, les autres reçoivent le texte lu dans la zone */
+function engines(me){
+  const hasImg=me.msgs.some(m=>m.img),gem=!!(window.KAI&&KAI.hasKey()),gq=!!(window.KFAST&&KFAST.hasKey());
+  const textMsgs=me.msgs.map(m=>({role:m.role,text:m.text}));
+  const zoneText=/\[Texte lu dans la zone\]/.test((me.msgs[0]&&me.msgs[0].text)||'');
+  const L=[];
+  if(gem)L.push({name:'Gemini',delay:0,run:(signal,onText,onStatus)=>KAI.stream({system:system(),contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}].concat(m.img?[{inlineData:{mimeType:(m.img.match(/^data:([^;]+)/)||[])[1]||'image/jpeg',data:m.img.split(',')[1]}}]:[])})),temperature:.4,fast:cfg().speed!=='smart',signal,onText,onStatus})});
+  /* une image : Gemini la voit, il répond seul ; sans clé Gemini, les autres reçoivent le texte lu dans la zone */
+  if(hasImg&&(gem||!zoneText))return L;
+  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:system(),msgs:textMsgs,signal,onText,maxTokens:cfg().len==='long'?1400:800})});
+  if(window.KFAST)L.push({name:'IA sans clé',delay:(gem||gq)?2600:0,run:(signal,onText)=>KFAST.free({system:system(),msgs:textMsgs,signal,onText})});
+  return L;
+}
+function race(me,show,a){
+  const L=engines(me);
+  if(!L.length)return Promise.reject(Object.assign(new Error('Aucune IA'),{kind:window.KAI&&KAI.hasKey()?'other':'nokey'}));
+  return new Promise((resolve,reject)=>{
+    let win=null,over=false,left=L.length;const errs=[],ctls=new Map(),timers=[];
+    const fin=(v,e)=>{if(over)return;over=true;timers.forEach(clearTimeout);ctls.forEach((c,x)=>{if(x!==win)try{c.abort();}catch(_){}});v!=null?resolve(v):reject(e);};
+    me.ctl={abort(){ctls.forEach(c=>{try{c.abort();}catch(_){}});const e=new Error('aborted');e.name='AbortError';fin(null,e);}};
+    const startNow=()=>{timers.forEach(clearTimeout);L.forEach(x=>{if(!x.on)start(x);});};
+    const start=x=>{if(over||win||x.on)return;x.on=true;const c=new AbortController();ctls.set(x,c);
+      x.run(c.signal,full=>{if(over||S!==me)return;if(!win){win=x;setEng(x.name+', gratuit');ctls.forEach((cc,y)=>{if(y!==x)try{cc.abort();}catch(_){}});timers.forEach(clearTimeout);}if(win===x)show(full);},
+        s=>{if(s&&S===me&&!win&&!a.textContent.trim())a.innerHTML=`<span class="kex-wait">${esc(s)}</span>`;})
+       .then(full=>{if(over)return;if(!win&&full){win=x;setEng(x.name+', gratuit');}if(win===x){fin(full);return;}left--;if(!left&&!win)fin(null,errs[0]||new Error('Aucune réponse'));},
+             e=>{if(over)return;if(win===x){fin(null,e);return;}if(!(e&&e.name==='AbortError'))errs.push(e);left--;
+               if(!left&&!win){const k=errs.find(z=>z&&z.kind==='key');fin(null,k||errs.find(z=>z&&z.kind!=='nokey')||errs[0]);}else if(!win)startNow();});};
+    L.forEach(x=>{if(x.delay)timers.push(setTimeout(()=>start(x),x.delay));else start(x);});
+  });
+}
 async function retry(){if(!S||!S.pending||S.busy)return;const p=S.pending;S.pending=null;const a=S.el.querySelector('.kex-body .kex-a:last-child');if(a){const q=a.previousElementSibling;a.remove();if(q&&q.classList.contains('kex-q'))q.remove();}ask(p.text,p.first,p.label,p.img);}
+async function fastThenRetry(){if(!window.KFAST||!S)return;const me=S;me.el.style.visibility='hidden';
+  let ok=false;try{ok=await KFAST.openKeyDialog();}catch(e){}
+  if(S!==me)return;me.el.style.visibility='';fastBtn();setDraw();if(ok&&KFAST.hasKey()){if(S.pending)retry();else note('IA ultra-rapide activée : la prochaine explication sera instantanée');}}
+function fastBtn(){const b=S&&S.el.querySelector('[data-kx="fast"].k91-x');if(b)b.classList.toggle('kex-fon',!!(window.KFAST&&KFAST.hasKey()));}
 async function keyThenRetry(){if(!window.KAI||!S)return;const me=S;me.el.style.visibility='hidden';   /* la fenêtre de la clé (z-index 9800) passe devant */
   let ok=false;try{ok=await KAI.openKeyDialog();}catch(e){}
   if(S!==me)return;me.el.style.visibility='';if(ok&&KAI.hasKey())retry();}
@@ -258,17 +301,18 @@ async function browserAI(me,text,show){
 
 /* pas d'IA disponible (ou erreur) : définition Wikipédia + comment avoir une vraie explication, gratuite */
 async function noAI(a,err,first){
-  const noKey=!(window.KAI&&KAI.hasKey()),bad=err&&err.kind==='key';
-  const why=bad?'Ta clé Google gratuite est refusée : remets-en une (c’est gratuit).'
+  const noKey=!(window.KAI&&KAI.hasKey()),bad=err&&err.kind==='key'&&!/Groq/.test(err.message||''),badG=err&&err.kind==='key'&&/Groq/.test(err.message||'');
+  const noFast=!(window.KFAST&&KFAST.hasKey());
+  const why=badG?'Ta clé Groq est refusée : remets-en une (c’est gratuit).':bad?'Ta clé Google gratuite est refusée : remets-en une (c’est gratuit).'
     :noKey?'Pour que l’IA t’explique ce passage, active l’IA gratuite de Google (une seule fois, 1 minute, sans carte bancaire).'
     :esc((err&&err.message)||'L’IA n’a pas pu répondre.');
   a.innerHTML=`<div class="kex-no"><span class="ms">info</span><div>${why}</div></div>
-    <div class="kex-acts">${noKey||bad?'<button class="kex-pri" data-kx="key"><span class="ms">key</span>Activer l’IA gratuite</button>':'<button class="kex-pri" data-kx="retry"><span class="ms">refresh</span>Réessayer</button>'}</div>
+    <div class="kex-acts">${noFast||badG?'<button class="kex-pri" data-kx="fast"><span class="ms">bolt</span>Activer l’IA ultra-rapide</button>':''}${noKey||bad?'<button class="'+(noFast?'':'kex-pri')+'" data-kx="key"><span class="ms">key</span>Activer Gemini</button>':''}<button data-kx="retry"><span class="ms">refresh</span>Réessayer</button></div>
     <div class="kex-or">ou copie la question et colle-la sur :</div>
     <div class="kex-acts"><button data-kx="gpt">ChatGPT</button><button data-kx="gem">Gemini</button><button data-kx="cl">Claude</button></div>
     <div class="kex-wiki"></div>`;
   setEng('');fit(S&&S.el);
-  if(first&&S&&S.o.term.split(/\s+/).length<=5){
+  if(first&&S&&!S.o.img&&S.o.mode!=='tr'&&S.o.term.split(/\s+/).length<=5){
     const w=await wiki(S.o.term);const box=a.querySelector('.kex-wiki');
     if(w&&box&&box.isConnected)box.innerHTML=`<div class="kex-wt"><span class="ms">menu_book</span>Wikipédia (définition générale, pas liée à ton cours)</div><div>${esc(w.t)}</div>`;
   }

@@ -1,0 +1,10 @@
+/* kc-v135.css — Kiné+ v135 (11 déc. 2026) */
+/* plus de carrés d'intensité (au cas où une ancienne barre serait encore affichée) */
+.k132-lv{display:none!important}
+/* zone entourée à la souris : cadre en pointillés (plus le grand carré bleu plein) */
+.k91-sel.k135-zone i{background:rgba(255,92,138,.07)!important;box-shadow:none!important;mix-blend-mode:normal!important;outline:2px dashed #ff5c8a;outline-offset:0;border-radius:6px!important}
+/* bulle Expliquer / Traduire d'une zone : les deux boutons bien visibles */
+#k91-selbar [data-sa="zex"],#k91-selbar [data-sa="ztr"]{font-weight:700}
+/* plus de cadre bleu / violet plein pendant et après le tracé d'une zone : pointillés roses légers */
+.k133-zbox{border:2px dashed #ff5c8a!important;background:rgba(255,92,138,.06)!important}
+.k133-zflash{border:2px dashed #ff5c8a!important;background:transparent!important}
