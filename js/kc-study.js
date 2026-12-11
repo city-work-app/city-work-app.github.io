@@ -837,6 +837,9 @@ wrapFn('selAns',()=>{
     resSave();
   },60);
 });
+/* v137 : mode liste (kc-v137.js) → le panneau suit la question qu'on vient de répondre */
+window.kcStudyFollow=function(){const q=curQ();if(!ST.open||!q)return;if(q.courseId!==ST.cid){loadCourse(q.courseId);return;}
+  if(LS('kp_study_auto','1')!=='0'&&hlOn()){if(ST.mode==='fiche')ficheHit(q,true);else goTo(q,false);}resSave();};
 /* le panneau s'ouvre si on l'a demandé au lancement (fenêtre Réviser) */
 wrapFn('launchS',()=>{
   const want=ST.want;ST.want=false;TR.sticky=null;

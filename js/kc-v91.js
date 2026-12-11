@@ -1020,6 +1020,7 @@ function selBar(){
     ${txt?'<button data-sa="rp" title="Remplacer par mon texte"><span class="ms">edit_note</span></button>':'<button data-sa="zoom" title="Agrandir cette zone (image)"><span class="ms">zoom_out_map</span></button>'}
     <button data-sa="note" title="Ajouter une note"><span class="ms">sticky_note_2</span></button>`;
   D.body.appendChild(b);
+  {const exb=b.querySelector('[data-sa="ex"]');if(exb){const go=()=>{try{if(SEL.el&&SEL.words.length)exWords(SEL.el,SEL.T||TXTR.get(tkey(SEL.el)),SEL.words.slice(),true);}catch(e){}};exb.addEventListener('pointerenter',go,{once:true});exb.addEventListener('pointerdown',go,{once:true});}}   /* v137 : l'IA démarre dès le survol */
   if(window.KAI&&KAI.warm&&KAI.hasKey&&KAI.hasKey())KAI.warm();if(window.KFAST)KFAST.warm();   /* v132 : connexion à l'IA préparée → « Expliquer » répond plus vite */
   const R=SEL.rect?[SEL.rect]:selRects(SEL.words),pr=SEL.el.getBoundingClientRect();
   const top=Math.min(...R.map(r=>r[1])),bot=Math.max(...R.map(r=>r[3])),l=Math.min(...R.map(r=>r[0])),r=Math.max(...R.map(r=>r[2]));
@@ -1082,8 +1083,9 @@ async function selAct(a,c){
 }
 /* v130 : « Expliquer » → l'IA explique les mots choisis avec le texte du cours autour (js/kc-explain.js) */
 function exCourse(el){const V=VV();return el&&el.dataset.doc==='study'?(($('kst-name')||{}).textContent||'').trim():((V&&V.P&&V.P.name)||'');}
-function exWords(el,T,ws){
+function exWords(el,T,ws,pre){
   if(typeof window.kcExplain!=='function'||!el||!T||!ws||!ws.length)return;
+  if(pre&&typeof window.kcExplain.prefetch!=='function')return;
   const W=ws.slice().sort((a,b)=>a.i-b.i),lo=W[0].i,hi=W[W.length-1].i;
   const raw=fixText(W.map(w=>w.t).join(' ')),term=raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,'')||raw;
   const ctx=fixText(T.words.filter(w=>w.i>=lo-130&&w.i<=hi+130).sort((a,b)=>a.i-b.i).map(w=>w.t).join(' '));
@@ -1091,7 +1093,7 @@ function exWords(el,T,ws){
   const R=selRects(W),pr=el.getBoundingClientRect();
   const rect={left:pr.left+Math.min(...R.map(r=>r[0]))*pr.width,right:pr.left+Math.max(...R.map(r=>r[2]))*pr.width,top:pr.top+Math.min(...R.map(r=>r[1]))*pr.height,bottom:pr.top+Math.max(...R.map(r=>r[3]))*pr.height};
   const kst=el.dataset.doc==='study'&&$('kst'),box=kst?kst.getBoundingClientRect():null;
-  window.kcExplain({term,ctx,course:exCourse(el),question:qq,rect,box});
+  (pre?window.kcExplain.prefetch:window.kcExplain)({term,ctx,course:exCourse(el),question:qq,rect,box});
 }
 function bgOf(el,R){const cv=el.querySelector('canvas');if(!cv||!cv.width)return '#fff';const r=R[0];return sampleColors(cv,{x0:clamp(r[0]-.01,0,1),y0:clamp(r[1]-.004,0,1),x1:clamp(r[2]+.01,0,1),y1:clamp(r[3]+.004,0,1)}).bg;}
 function fgOf(el,R){const cv=el.querySelector('canvas');if(!cv||!cv.width)return '#222';return sampleColors(cv,{x0:R[0][0],y0:R[0][1],x1:R[0][2],y1:R[0][3]}).fg;}

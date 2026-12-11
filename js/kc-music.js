@@ -81,8 +81,8 @@ function embed(it,dark){
   if(it.svc==='apple')return {src:'https://embed.music.apple.com/'+it.eid,h:it.kind==='song'?175:450,allow:'autoplay *; encrypted-media *; fullscreen *; clipboard-write',sandbox:'allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation'};
   if(it.svc==='deezer')return {src:`https://widget.deezer.com/widget/${dark?'dark':'light'}/${it.eid}`,h:it.kind==='track'?150:300,allow:'encrypted-media; clipboard-write'};
   if(it.svc==='youtube'){const v=(it.eid.match(/v:([^|]+)/)||[])[1],l=(it.eid.match(/l:(.+)$/)||[])[1];
-    const q='?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3'+(l?'&list='+encodeURIComponent(l):'');
-    return {src:'https://www.youtube-nocookie.com/embed/'+(v?encodeURIComponent(v):'videoseries')+q,h:200,allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',yt:true};}
+    const q='?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&controls=0&fs=0'+(l?'&list='+encodeURIComponent(l):'');
+    return {src:'https://www.youtube-nocookie.com/embed/'+(v?encodeURIComponent(v):'videoseries')+q,h:200,allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen',yt:true};}
   if(it.svc==='soundcloud')return {src:'https://w.soundcloud.com/player/?url='+encodeURIComponent(it.eid)+'&color=%23ff5500&auto_play=false&hide_related=true&show_comments=false&show_user=true&visual='+(it.kind==='set'?'true':'false'),h:it.kind==='set'?300:166,allow:'autoplay'};
   return null;
 }
@@ -134,6 +134,7 @@ function dock(){
     else if(a==='pp')ctl('play');else if(a==='next')ctl('next');else if(a==='prev')ctl('prev');
     else if(a==='vol'){const v=d.querySelector('.kmu-vol');v.hidden=!v.hidden;b.setAttribute('aria-expanded',String(!v.hidden));b.classList.toggle('on',!v.hidden);}
     else if(a==='mute'){const s=st();s.muted=!s.muted;save(s);applyVol();}
+    else if(a==='fs'){const f=CT.yt;if(f){const r=f.requestFullscreen||f.webkitRequestFullscreen;if(r)try{const x=r.call(f);if(x&&x.catch)x.catch(()=>{});}catch(_){}}}
     else if(a==='view'){const s=st();s.ytc=!s.ytc;save(s);syncUI();requestAnimationFrame(place);}});
   /* v113 : volume du site (le curseur de YouTube disparaît dès qu'on bouge la souris) */
   const vr=d.querySelector('.kmu-vr');
@@ -202,6 +203,7 @@ function syncUI(){
   const can=!!(CT.ctl||CT.yt);
   document.querySelectorAll('.kmu-pl-pp,.kmu-ppb').forEach(b=>{b.hidden=!can;b.querySelector('.ms').textContent=CT.paused?'play_arrow':'pause';});
   if(p)p.classList.toggle('playing',can&&!CT.paused);
+  {const dd=$('kmu-dock');if(dd)dd.classList.toggle('kmu-playing',!!CT.yt&&!CT.paused);}   /* v137 : pendant la lecture, YouTube ne réaffiche plus ses gros boutons au survol */
   const qb=$('kq-mus-btn');if(qb)qb.classList.toggle('kmu-live',on);
   const d=$('kmu-dock');if(d){const c=d.querySelector('.kmu-ctl');c.hidden=!can;d.classList.toggle('yt',!!CT.yt);
     if(!CT.drag){d.querySelector('.kmu-tc').textContent=fmtT(CT.pos);d.querySelector('.kmu-td').textContent=fmtT(CT.dur);const sk=d.querySelector('.kmu-seek');sk.value=CT.dur?Math.round(CT.pos/CT.dur*1000):0;sk.disabled=!CT.dur;paintSeek();}}
@@ -317,9 +319,12 @@ function play(it,fromUser){
     const sep=e.src.includes('?')?'&':'?';
     const org=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
     const at=st().at,rs=at&&at.key===keyOf(it)&&at.t>1?at:null;let src=e.src;
-    if(rs){if(rs.v){const l=(it.eid.match(/l:(.+)$/)||[])[1];src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(rs.v)+'?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3'+(l?'&list='+encodeURIComponent(l)+(rs.i!=null&&rs.i>=0?'&index='+(rs.i+1):''):'');}
+    if(rs){if(rs.v){const l=(it.eid.match(/l:(.+)$/)||[])[1];src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(rs.v)+'?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&controls=0&fs=0'+(l?'&list='+encodeURIComponent(l)+(rs.i!=null&&rs.i>=0?'&index='+(rs.i+1):''):'');}
       src+=(src.includes('?')?'&':'?')+'start='+rs.t;CT.pos=rs.t;CT.vid=rs.v;CT.pidx=rs.i;CT.resume=rs.t;CT.raw=null;}
-    const f=plain();f.src=src+(src.includes('?')?'&':'?')+'enablejsapi=1'+org;CT.yt=f;CT.kind='youtube';
+    const f=plain();
+    /* v137 : les gros boutons de YouTube sont cachés (controls=0) : lecture / suivant sont sous la vidéo, ici seulement un petit bouton plein écran */
+    {const ov=document.createElement('div');ov.className='kmu-ov';ov.innerHTML='<button type="button" data-m="fs" title="Vidéo en plein écran"><span class="ms">fullscreen</span></button>';fr.appendChild(ov);const cl=document.createElement('div');cl.className='kmu-cl';cl.dataset.m='pp';cl.title='Pause';fr.insertBefore(cl,ov);}
+    f.src=src+(src.includes('?')?'&':'?')+'enablejsapi=1'+org;CT.yt=f;CT.kind='youtube';
     f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'kmu',channel:'widget'}),'*');}catch(_){}ytCmd('addEventListener',['onStateChange']);applyVol();setTimeout(applyVol,1200);});
     let tk=0;CT.ytTimer=setInterval(()=>{if(CT.yt&&!CT.paused&&!CT.drag){CT.pos+=1;syncUI();if(++tk%3===0)savePos();}},1000);
   }else plain();

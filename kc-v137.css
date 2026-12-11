@@ -1,0 +1,88 @@
+/* v137 (11 déc. 2026) — petits boutons sur la vidéo YouTube, fermeture sans flash, QCM : passages, affichage, favoris */
+
+/* ── Lecteur YouTube : on cache les gros boutons de YouTube (controls=0), petits boutons à nous au survol ── */
+.kmu-dock .kmu-fr{position:relative}
+.kmu-dock .kmu-ov{position:absolute;right:6px;bottom:6px;display:flex;pointer-events:auto}
+.kmu-dock .kmu-ov button{width:26px;height:26px;border:0;border-radius:7px;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;opacity:.6;transition:opacity .15s,background .15s}
+.kmu-dock .kmu-ov button:hover{opacity:1;background:rgba(0,0,0,.7)}
+.kmu-dock .kmu-ov .ms{font-size:17px}
+.kmu-dock.ytc .kmu-ov,.kmu-dock:not(.yt) .kmu-ov{display:none}
+/* fermer / replier : tout de suite, sans l'image qui « clignote » pendant le fondu */
+.kmu-dock.on.min,.kmu-dock:not(.on){transition:none!important;opacity:0!important;visibility:hidden!important}
+.kmu-dock.min .kmu-ov{display:none}
+
+/* ── Page QCM : combien de fois le QCM a été fini ── */
+.k137-pass{display:inline-flex;align-items:center;gap:2px;margin-left:7px;padding:1px 7px 1px 5px;border-radius:99px;background:var(--kc-primary-soft);color:var(--kc-primary-text,var(--kc-primary));font:800 11px/1.5 var(--kc-font);vertical-align:1px}
+.k137-pass .ms{font-size:13px}
+.k137-pass-m{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 12px;border-radius:99px;background:var(--kc-primary-soft);color:var(--kc-ink);font:600 12.5px var(--kc-font)}
+.k137-pass-m .ms{font-size:16px;color:var(--kc-primary)}
+.k137-pass-m[hidden]{display:none}
+#qbadges .k137-round{background:var(--kc-primary-soft);color:var(--kc-primary-text,var(--kc-primary))}
+#qbadges .k137-round .ms{font-size:12px;vertical-align:-1px;margin-right:2px}
+
+/* ── Fenêtre Réviser : choix de l'affichage ── */
+.k137-view{margin:12px 0 16px}
+.k137-view .mb3-sec{margin-top:0}
+.k137-vs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.k137-vs button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:12px;border:1px solid var(--kc-border);background:var(--kc-surface-2);color:var(--kc-ink-2);font:700 11.5px/1.2 var(--kc-font);cursor:pointer;text-align:center}
+.k137-vs button small{display:none}
+.k137-vs button .ms{font-size:20px}
+.k137-vs button:hover{border-color:var(--kc-primary);color:var(--kc-ink)}
+.k137-vs button.on{border-color:var(--kc-primary);background:var(--kc-primary-soft);color:var(--kc-ink)}
+.k137-vs button.on .ms{color:var(--kc-primary)}
+#k137-fav-row[hidden]{display:none}
+
+/* ── Quiz : réponses en grille (une par une) ── */
+@media (min-width:760px){#screen-quiz .kq.k137-grid .kq-answers{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #screen-quiz .kq.k137-grid .kq-answers .ob{height:100%;margin:0!important}}
+
+/* ── Quiz : liste / feuille d'examen ── */
+#screen-quiz .kq.k137-lst .kq-col>:not(#k137-L){display:none!important}
+#screen-quiz .kq:not(.k137-lst) #k137-L{display:none}
+.k137-L{display:flex;flex-direction:column;gap:14px;padding-bottom:40px;font-size:calc(16px * var(--qs,1))}
+.k137-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--kc-surface-2);color:var(--kc-ink-2);font:500 13px var(--kc-font)}
+.k137-top .ms{color:var(--kc-primary)}
+.k137-top b{color:var(--kc-ink)}
+.k137-q{padding:16px 18px 14px;border-radius:16px;background:var(--kc-surface);border:1px solid var(--kc-border);scroll-margin:90px;transition:border-color .2s}
+.k137-q.good{border-color:color-mix(in srgb,var(--kc-success,#22c55e) 55%,transparent)}
+.k137-q.wrong{border-color:color-mix(in srgb,var(--kc-danger,#ef4444) 55%,transparent)}
+.k137-q.picked{border-color:color-mix(in srgb,var(--kc-primary) 50%,transparent)}
+.k137-qh{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px}
+.k137-n{flex:none;min-width:28px;height:28px;padding:0 6px;border-radius:9px;display:grid;place-items:center;background:var(--kc-surface-2);color:var(--kc-ink-2);font:800 13px var(--kc-mono,var(--kc-font))}
+.k137-q.good .k137-n{background:var(--kc-success-soft,rgba(34,197,94,.15));color:var(--kc-success-text,#22c55e)}
+.k137-q.wrong .k137-n{background:var(--kc-danger-soft,rgba(239,68,68,.15));color:var(--kc-danger-text,#ef4444)}
+.k137-qt{flex:1;min-width:0;color:var(--kc-ink);font:700 1.08em/1.4 var(--kc-font);padding-top:2px;white-space:pre-wrap}
+.k137-fav{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--kc-ink-2);cursor:pointer;display:grid;place-items:center;opacity:.55}
+.k137-fav:hover,.k137-fav.on{opacity:1}
+.k137-fav.on{color:#f5c518}
+.k137-os{display:flex;flex-direction:column;gap:6px;padding-left:40px}
+.k137-o{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;border-radius:11px;border:1px solid transparent;background:var(--kc-surface-2);color:var(--kc-ink);font:500 .95em/1.4 var(--kc-font);text-align:left;cursor:pointer;transition:background .12s,border-color .12s}
+.k137-o>b{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--kc-surface);color:var(--kc-ink-2);font:800 12px var(--kc-font)}
+.k137-o>span:not(.ms){flex:1;min-width:0}
+.k137-o:not(:disabled):hover{border-color:var(--kc-primary)}
+.k137-o:disabled{cursor:default}
+.k137-o.sel{border-color:var(--kc-primary);background:var(--kc-primary-soft)}
+.k137-o.sel>b{background:var(--kc-primary);color:#fff}
+.k137-o.ok,.k137-o.rev{border-color:color-mix(in srgb,var(--kc-success,#22c55e) 60%,transparent);background:var(--kc-success-soft,rgba(34,197,94,.14))}
+.k137-o.ok>b{background:var(--kc-success,#22c55e);color:#fff}
+.k137-o.bad{border-color:color-mix(in srgb,var(--kc-danger,#ef4444) 60%,transparent);background:var(--kc-danger-soft,rgba(239,68,68,.14))}
+.k137-o.bad>b{background:var(--kc-danger,#ef4444);color:#fff}
+.k137-oi{flex:none;font-size:20px}
+.k137-o.ok .k137-oi,.k137-o.rev .k137-oi{color:var(--kc-success,#22c55e)}
+.k137-o.bad .k137-oi{color:var(--kc-danger,#ef4444)}
+.k137-o:disabled:not(.ok):not(.rev):not(.bad){opacity:.6}
+.k137-ex{display:flex;gap:8px;margin:10px 0 0 40px;padding:9px 12px;border-radius:11px;background:var(--kc-surface-2);color:var(--kc-ink-2);font:500 .88em/1.45 var(--kc-font)}
+.k137-ex .ms{font-size:17px;color:var(--kc-amber,#f59e0b)}
+.k137-sk{margin:8px 0 0 40px;color:var(--kc-ink-2);font:600 12px var(--kc-font)}
+.k137-foot{position:sticky;bottom:10px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 18px;border-radius:14px;background:var(--kc-surface);border:1px solid var(--kc-border);box-shadow:0 10px 30px rgba(0,0,0,.25);color:var(--kc-ink-2);font:600 13px var(--kc-font)}
+.k137-foot.all{border-color:var(--kc-primary)}
+.k137-score{display:flex;align-items:baseline;gap:12px;padding:14px 18px;border-radius:14px;background:var(--kc-primary-soft);font:500 13px var(--kc-font);color:var(--kc-ink-2)}
+.k137-score b{font:800 24px var(--kc-font);color:var(--kc-ink)}
+@media (max-width:640px){.k137-os,.k137-ex,.k137-sk{padding-left:0;margin-left:0}.k137-q{padding:14px 12px}}
+/* en liste, la colonne de droite (faite pour « une par une ») laisse la place */
+#screen-quiz .kq.k137-lst .kq-rail{display:none!important}
+#screen-quiz .kq.k137-lst .kq-main{grid-template-columns:minmax(0,920px)!important;justify-content:center}
+/* pendant la lecture : la souris ne « réveille » plus les gros boutons de YouTube ; un clic sur la vidéo = pause */
+.kmu-dock .kmu-cl{position:absolute;inset:0;display:none;cursor:pointer}
+.kmu-dock.yt.kmu-playing:not(.ytc) .kmu-cl{display:block}
+.kmu-dock.yt.kmu-playing:not(.ytc) .kmu-fr iframe{pointer-events:none}

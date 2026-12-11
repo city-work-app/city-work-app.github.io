@@ -35,9 +35,34 @@ function saveDirty(){clearTimeout(dT);dT=setTimeout(()=>wr('kp_sync_dirty',DIRTY
 function saveBins(){wr('kp_sync_bins',[...BINS].slice(-3000));}
 const linked=()=>!!(M&&M.uid);
 let freeze=false,applying=false;
+/* v137 : compteurs (objectif du jour, stats, jours, semaines) FUSIONNÉS entre appareils au lieu d'être écrasés.
+   Avant : à l'ouverture, un appareil remettait son « objectif du jour » à 0 (nouveau jour pour lui) et l'ENVOYAIT
+   avant d'avoir reçu les données de l'autre appareil → 110 questions sur le Mac, 0/30 sur le PC.
+   Maintenant : on reçoit d'abord, puis on envoie ; les compteurs gardent le plus grand des deux. */
+const mx=(a,b)=>Math.max(+a||0,+b||0);
+const dOf=s=>{const t=Date.parse(s||'');return isNaN(t)?0:t;};
+function mArr(a,b){if(!Array.isArray(a))return Array.isArray(b)?b.slice():a;if(!Array.isArray(b))return a.slice();const n=Math.max(a.length,b.length),o=[];for(let i=0;i<n;i++)o.push(typeof a[i]==='number'||typeof b[i]==='number'?mx(a[i],b[i]):(a[i]!==undefined?a[i]:b[i]));return o;}
+function mStats(a,b){
+  const o=Object.assign({},b,a);
+  for(const k of Object.keys(o)){if(typeof a[k]==='number'&&typeof b[k]==='number')o[k]=mx(a[k],b[k]);else if(Array.isArray(a[k])||Array.isArray(b[k]))o[k]=mArr(a[k],b[k]);}
+  const ta=dOf(a.todayDate),tb=dOf(b.todayDate);
+  if(ta===tb){o.todayQ=mx(a.todayQ,b.todayQ);o.todaySecs=mx(a.todaySecs,b.todaySecs);}
+  else{const w=ta>tb?a:b;o.todayDate=w.todayDate;o.todayQ=+w.todayQ||0;o.todaySecs=+w.todaySecs||0;}
+  if(dOf(b.lastDate)>dOf(a.lastDate))o.lastDate=b.lastDate;
+  return o;
+}
+function mMap(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o)){if(typeof a[k]==='number'&&typeof b[k]==='number')o[k]=mx(a[k],b[k]);else if(Array.isArray(a[k])||Array.isArray(b[k]))o[k]=mArr(a[k],b[k]);}return o;}
+const MERGE={kcu_s:mStats,kcu_daily:mMap,kcu_weekly_h:mMap};
+const LIVE={kcu_s:'stats',kcu_daily:'dailyCounts',kcu_weekly_h:'weeklyHistory'};
+/* met aussi à jour la variable déjà en mémoire (data.js), sinon le prochain saveAll() réécrirait l'ancienne valeur */
+function live(k,o){try{const g=(0,eval)(LIVE[k]);if(g&&typeof g==='object'){for(const x of Object.keys(g))if(!(x in o))delete g[x];Object.assign(g,o);}}catch(e){}}
+let liveT=0;function liveUI(){clearTimeout(liveT);liveT=setTimeout(()=>{try{const sc=D.body&&D.body.dataset.screen;if((!sc||sc==='home')&&typeof W.renderHome==='function')W.renderHome();}catch(e){}},300);}
+let pulledOnce=false,acted=false;const BOOT={};
+/* une seule fois : renvoyer les compteurs d'ici pour que l'autre appareil les fusionne (réparation du 0/30) */
+try{if(M&&M.uid&&!SP.getItem.call(LS,'kp_sync_v137')){Object.keys(MERGE).forEach(k=>{if(M.sh)delete M.sh[k];DIRTY[k]=Date.now();});wr('kp_sync_meta',M);wr('kp_sync_dirty',DIRTY);_set.call(LS,'kp_sync_v137','1');}}catch(e){}   /* BOOT : écrit par l'appli à l'ouverture, avant toute réception et tout clic */
 
 /* ── 1. repérer chaque modification ── */
-function dirty(k){if(freeze||!linked())return;DIRTY[k]=Date.now();saveDirty();schedule(6000);}
+function dirty(k){if(freeze||!linked())return;if(!pulledOnce&&!acted)BOOT[k]=1;DIRTY[k]=Date.now();saveDirty();schedule(6000);}
 SP.setItem=function(k,v){
   if(this!==LS||applying||!linked())return _set.call(this,k,v);
   k=String(k);if(SKIP.test(k))return _set.call(this,k,v);
@@ -159,7 +184,7 @@ let sT=null,busy=false,stopped=false;
 function schedule(ms){clearTimeout(sT);sT=setTimeout(()=>run(),ms||6000);}
 async function push(){
   const c=sb(),u=me();if(!c||!u||!linked()||M.uid!==u.id)return false;
-  const keys=Object.keys(DIRTY);if(!keys.length)return true;
+  const keys=Object.keys(DIRTY).filter(k=>pulledOnce||!(BOOT[k]||MERGE[k]));if(!keys.length)return true;
   const big=keys.filter(k=>k.startsWith('idb|')),small=keys.filter(k=>!k.startsWith('idb|'));
   let n=0;
   for(const grp of [small,big]){
@@ -230,8 +255,23 @@ async function pull(all){
     for(const r of L){
       since=r.updated_at;
       if(M.seen[r.k]===r.updated_at){if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
-      if(DIRTY[r.k]){continue;}                                   /* changé ici aussi, pas encore envoyé : celui d'ici gagne */
-      if(r.dev===DEV||(r.sha&&M.sh[r.k]===r.sha)){M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
+      if(r.dev===DEV||(r.sha&&M.sh[r.k]===r.sha)){if(DIRTY[r.k])continue;M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
+      const mg=MERGE[r.k];
+      if(mg&&!r.deleted&&typeof r.v==='string'&&!r.v.startsWith('\u0001F:')){
+        let lv=null,L=null,R=null;try{lv=LS.getItem(r.k);}catch(e){}
+        try{R=JSON.parse(r.v);}catch(e){}try{L=lv?JSON.parse(lv):null;}catch(e){}
+        if(R&&typeof R==='object'&&!Array.isArray(R)){
+          const out=L&&typeof L==='object'&&!Array.isArray(L)?mg(L,R):R,sv=JSON.stringify(out);
+          if(sv!==lv){applying=true;try{LS.setItem(r.k,sv);}finally{applying=false;}live(r.k,out);liveUI();}   /* sans recharger la page */
+          M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;
+          if(sv!==r.v)DIRTY[r.k]=Date.now();else delete DIRTY[r.k];saveDirty();
+          if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;
+        }
+      }
+      if(DIRTY[r.k]){
+        if(!BOOT[r.k])continue;                                   /* changé ici par toi, pas encore envoyé : celui d'ici gagne */
+        delete DIRTY[r.k];delete BOOT[r.k];saveDirty();           /* écrit tout seul à l'ouverture : celui du compte gagne */
+      }
       try{if(await applyRow(r)&&!QUIET.test(r.k))changed++;M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;}
       catch(e){console.warn('[sync] réception',r.k,e);fail=true;}
     }
@@ -244,16 +284,21 @@ async function pull(all){
 
 /* ── 5. boucle ── */
 let lastPull=0,lastInput=Date.now(),setupMissing=false;
-['pointerdown','keydown','wheel','touchstart'].forEach(e=>D.addEventListener(e,()=>{lastInput=Date.now();},{passive:true,capture:true}));
+['pointerdown','keydown','wheel','touchstart'].forEach(e=>D.addEventListener(e,()=>{lastInput=Date.now();if(e!=='wheel')acted=true;},{passive:true,capture:true}));
 const busyScreen=()=>{const s=D.body&&D.body.dataset.screen;return s==='quiz'||D.body.classList.contains('kst-on')||!!D.getElementById('ca-viewer')||!!D.querySelector('.kc-dlg-bg.open')||!!D.querySelector('.modal.open,.modal-overlay.open');};
 async function run(opt){
   opt=opt||{};if(busy||stopped||setupMissing)return;const u=me();if(!u||!linked()||M.uid!==u.id)return;
   busy=true;
   try{
+    const wantPull=opt.pull||!pulledOnce||(Date.now()-lastPull>85000&&Date.now()-lastInput>25000);
+    let n=0;
+    if(wantPull&&(!busyScreen()||!pulledOnce)){       /* v137 : on reçoit AVANT d'envoyer */
+      lastPull=Date.now();n=await pull(false);
+      if(!pulledOnce){pulledOnce=true;for(const k in BOOT)delete BOOT[k];}
+    }
     if(Object.keys(DIRTY).length){status('busy','Envoi de tes changements…');await push();}
-    const wantPull=opt.pull||(Date.now()-lastPull>85000&&Date.now()-lastInput>25000);
-    if(wantPull&&!busyScreen()){
-      lastPull=Date.now();const n=await pull(false);
+    if(n&&busyScreen()){banner();n=0;}
+    {
       if(n){let t=0;try{t=+sessionStorage.getItem('kp_sync_rl')||0;}catch(e){}
         if(Date.now()-t>60000){try{sessionStorage.setItem('kp_sync_rl',Date.now());}catch(e){}reloadWith('Tes données ont été mises à jour depuis ton autre appareil…');return;}
         banner();}   /* déjà rechargé il y a moins d'une minute : on propose seulement (jamais de boucle) */

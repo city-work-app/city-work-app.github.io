@@ -87,11 +87,41 @@ const CHIPS=[['simple','Plus simple','Explique-le encore plus simplement, avec d
 const CHIPS_TR=[['xp','Explique-le','Maintenant, explique-moi simplement ce que ce passage veut dire et ce que je dois en retenir.'],
   ['simple','Plus simple','Reformule cette traduction avec des mots plus simples.'],
   ['mem','Pour retenir','Donne-moi une astuce courte pour retenir ce passage.']];
-function open(o){
+function norm(o){
   o=Object.assign({term:'',ctx:'',course:'',question:'',rect:null,box:null},o||{});
   if(o.img&&!o.term)o.term='Zone choisie';
-  o.term=o.mode==='tr'&&!o.img?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,3000):String(o.term||'').replace(/\s+/g,' ').trim().slice(0,400);if(!o.term)return;
+  o.term=o.mode==='tr'&&!o.img?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,3000):String(o.term||'').replace(/\s+/g,' ').trim().slice(0,400);if(!o.term)return null;
   o.ctx=String(o.ctx||'').replace(/[ \t]+/g,' ').trim().slice(0,2600);
+  return o;
+}
+const ckOf=msgs=>system()+'\u0001'+msgs.map(m=>m.role+':'+m.text+(m.img?':'+m.img.length+m.img.slice(-40):'')).join('\u0001');
+/* v137 : l'IA démarre AVANT le clic — dès que la souris arrive sur « Expliquer » / « Traduire » (≈ 0,3 à 1 s gagnées).
+   Seulement les IA avec clé (Gemini, Groq) ; la réponse qui arrive est reprise telle quelle au clic, sinon jetée après 20 s. */
+const PRE=new Map();
+function prefetch(o){
+  try{
+    o=norm(o);if(!o||o.img)return;
+    const msgs=[{role:'user',text:firstMsg(o),img:''}],ck=ckOf(msgs);
+    if(CACHE.has(ck)||PRE.has(ck))return;
+    const L=engines({msgs}).filter(x=>x.name!=='IA sans clé');if(!L.length)return;
+    const P={full:'',eng:'',subs:new Set(),ctls:[],used:false};
+    P.p=new Promise((res,rej)=>{let win=null,left=L.length;const errs=[];
+      L.forEach(x=>{const c=new AbortController();P.ctls.push(c);
+        x.run(c.signal,full=>{if(!win){win=x;P.eng=x.name;P.ctls.forEach(cc=>{if(cc!==c)try{cc.abort();}catch(_){}});}if(win===x){P.full=full;P.subs.forEach(f=>{try{f(full);}catch(_){}});}},()=>{})
+          .then(full=>{if(!win&&full){win=x;P.eng=x.name;}if(win===x){res(full);return;}if(--left<=0&&!win)rej(errs[0]||new Error('Aucune réponse'));},
+                e=>{if(win===x){rej(e);return;}errs.push(e);if(--left<=0&&!win)rej(errs.find(z=>z&&z.name!=='AbortError')||e);});});});
+    P.p.then(full=>{if(full){CACHE.set(ck,full);keep();}},()=>{});
+    P.p.catch(()=>{}).finally(()=>setTimeout(()=>{if(PRE.get(ck)===P)PRE.delete(ck);},30000));
+    PRE.set(ck,P);
+    setTimeout(()=>{if(!P.used&&PRE.get(ck)===P){P.ctls.forEach(c=>{try{c.abort();}catch(_){}});PRE.delete(ck);}},20000);
+  }catch(e){}
+}
+/* v137 : explications gardées d'une visite à l'autre (60 dernières) → le même mot s'explique instantanément */
+const KCACHE='kp_kex_cache';
+try{const o=JSON.parse(localStorage.getItem(KCACHE)||'null');if(o&&Array.isArray(o))o.forEach(([k,v])=>{if(k&&v)CACHE.set(k,v);});}catch(e){}
+let keepT=0;function keep(){clearTimeout(keepT);keepT=setTimeout(()=>{try{localStorage.setItem(KCACHE,JSON.stringify([...CACHE.entries()].slice(-60)));}catch(e){}},800);}
+function open(o){
+  o=norm(o);if(!o)return;
   close();
   const p=D.createElement('div');p.id='kex';p.className='kex k91-pop';p.setAttribute('translate','no');p.setAttribute('role','dialog');p.setAttribute('aria-label','Explication');
   p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
@@ -222,8 +252,15 @@ async function ask(text,first,label,img){
   const a=turn(first?'':(label||text));busy(true);
   const show=t=>{if(S!==me)return;a.innerHTML=md(t);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
   let out=null,err=null;
-  const ck=system()+'\u0001'+me.msgs.map(m=>m.role+':'+m.text+(m.img?':'+m.img.length+m.img.slice(-40):'')).join('\u0001');
+  const ck=ckOf(me.msgs);
   if(CACHE.has(ck)){out=CACHE.get(ck);setEng('déjà expliqué');}
+  else if(PRE.has(ck)){   /* v137 : réponse déjà en route depuis le survol du bouton */
+    const P=PRE.get(ck);P.used=true;if(P.full)show(P.full);if(P.eng)setEng(P.eng+', gratuit');
+    const sub=t=>{show(t);if(P.eng)setEng(P.eng+', gratuit');};P.subs.add(sub);
+    me.ctl={abort(){P.ctls.forEach(c=>{try{c.abort();}catch(_){}});}};
+    try{out=await P.p;}catch(e){out=null;}P.subs.delete(sub);PRE.delete(ck);
+    if(S!==me)return;
+  }
   /* v135 : COURSE entre les IA gratuites — Groq (ultra-rapide), Gemini, et l'IA sans clé (Pollinations) partent
      ensemble ; la première qui écrit gagne, les autres sont coupées. Avant : l'une après l'autre (jusqu'à 30 s). */
   if(!out){
@@ -236,7 +273,7 @@ async function ask(text,first,label,img){
   }
   if(S!==me)return;
   busy(false);
-  if(out){CACHE.set(ck,out);if(CACHE.size>80)CACHE.delete(CACHE.keys().next().value);me.msgs.push({role:'model',text:out});show(out);return;}
+  if(out){CACHE.set(ck,out);if(CACHE.size>80)CACHE.delete(CACHE.keys().next().value);keep();me.msgs.push({role:'model',text:out});show(out);return;}
   me.msgs.pop();   /* la question reste à poser (bouton Réessayer / copier vers un autre site) */
   me.pending={text,first,label,img};
   await noAI(a,err,first);
@@ -348,5 +385,6 @@ addEventListener('resize',()=>{const p=$('kex');if(!p)return;p.classList.toggle(
 
 window.kcExplain=open;
 window.kcExplain.close=close;
+window.kcExplain.prefetch=prefetch;
 window._kexDbg={system,firstMsg,state:()=>S,wiki};
 })();
