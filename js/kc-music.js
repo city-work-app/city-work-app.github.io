@@ -81,7 +81,7 @@ function embed(it,dark){
   if(it.svc==='apple')return {src:'https://embed.music.apple.com/'+it.eid,h:it.kind==='song'?175:450,allow:'autoplay *; encrypted-media *; fullscreen *; clipboard-write',sandbox:'allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation'};
   if(it.svc==='deezer')return {src:`https://widget.deezer.com/widget/${dark?'dark':'light'}/${it.eid}`,h:it.kind==='track'?150:300,allow:'encrypted-media; clipboard-write'};
   if(it.svc==='youtube'){const v=(it.eid.match(/v:([^|]+)/)||[])[1],l=(it.eid.match(/l:(.+)$/)||[])[1];
-    const q='?rel=0&modestbranding=1&playsinline=1'+(l?'&list='+encodeURIComponent(l):'');
+    const q='?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3'+(l?'&list='+encodeURIComponent(l):'');
     return {src:'https://www.youtube-nocookie.com/embed/'+(v?encodeURIComponent(v):'videoseries')+q,h:200,allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',yt:true};}
   if(it.svc==='soundcloud')return {src:'https://w.soundcloud.com/player/?url='+encodeURIComponent(it.eid)+'&color=%23ff5500&auto_play=false&hide_related=true&show_comments=false&show_user=true&visual='+(it.kind==='set'?'true':'false'),h:it.kind==='set'?300:166,allow:'autoplay'};
   return null;
@@ -103,19 +103,20 @@ async function fetchTitle(it){
    Raccourcis clavier (kc-shortcuts.js) : kcMusicCanCtl() / kcMusicCtl('play'|'next'|'prev'|'fwd'|'back'). */
 function dark(){return document.body.classList.contains('dark');}
 const CT={kind:null,ctl:null,yt:null,paused:true,pos:0,dur:0,drag:false,it:null,ytTimer:0};
-const fmtT=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+const fmtT=s=>{s=Math.max(0,Math.round(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,z=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+z:m+':'+z;};   /* v136 : 1:03:42 au lieu de 63:42 */
 function dock(){
   let d=$('kmu-dock');if(d)return d;
   d=document.createElement('div');d.id='kmu-dock';d.className='kmu-dock min';
-  d.innerHTML=`<div class="kmu-dh"><span class="kmu-dl"></span><b class="kmu-dt"></b>
+  d.innerHTML=`<div class="kmu-dh"><span class="kmu-dl"></span><span class="kmu-dtx"><b class="kmu-dt"></b><small class="kmu-ds"></small></span>
+      <button type="button" data-m="view" class="kmu-yt kmu-viewb" title="Lecteur compact (la vidéo devient une vignette)"><span class="ms">compress</span></button>
       <button type="button" data-m="list" title="Changer de playlist"><span class="ms">queue_music</span></button>
       <button type="button" data-m="min" title="Replier (la musique continue)"><span class="ms">expand_less</span></button>
       <button type="button" data-m="stop" title="Arrêter et fermer"><span class="ms">close</span></button></div>
     <div class="kmu-fr"></div>
     <div class="kmu-ctl" hidden>
-      <button type="button" data-m="prev" title="Précédent" class="kmu-yt"><span class="ms">skip_previous</span></button>
+      <span class="kmu-btns"><button type="button" data-m="prev" title="Précédent" class="kmu-yt"><span class="ms">skip_previous</span></button>
       <button type="button" data-m="pp" class="kmu-ppb" title="Lecture / pause"><span class="ms f">play_arrow</span></button>
-      <button type="button" data-m="next" title="Suivant" class="kmu-yt"><span class="ms">skip_next</span></button>
+      <button type="button" data-m="next" title="Suivant" class="kmu-yt"><span class="ms">skip_next</span></button></span>
       <span class="kmu-tc">0:00</span>
       <input type="range" class="kmu-seek" min="0" max="1000" value="0" step="1" aria-label="Position dans le morceau">
       <span class="kmu-td">0:00</span>
@@ -132,7 +133,8 @@ function dock(){
     if(a==='min')setMin(true);else if(a==='stop')stop();else if(a==='list'){setMin(true);window.kcMusicOpen();}
     else if(a==='pp')ctl('play');else if(a==='next')ctl('next');else if(a==='prev')ctl('prev');
     else if(a==='vol'){const v=d.querySelector('.kmu-vol');v.hidden=!v.hidden;b.setAttribute('aria-expanded',String(!v.hidden));b.classList.toggle('on',!v.hidden);}
-    else if(a==='mute'){const s=st();s.muted=!s.muted;save(s);applyVol();}});
+    else if(a==='mute'){const s=st();s.muted=!s.muted;save(s);applyVol();}
+    else if(a==='view'){const s=st();s.ytc=!s.ytc;save(s);syncUI();requestAnimationFrame(place);}});
   /* v113 : volume du site (le curseur de YouTube disparaît dès qu'on bouge la souris) */
   const vr=d.querySelector('.kmu-vr');
   vr.addEventListener('input',()=>{const s=st();s.vol=+vr.value;if(s.vol>0)s.muted=false;save(s);applyVol();});
@@ -191,7 +193,12 @@ function syncUI(){
     p.querySelector('.kmu-pl-tx small').textContent=CT.yt&&CT.vt&&it.title?it.title:SVC[it.svc].n;}
   /* pastille « musique » de la barre du haut (spotify.js, lecteur du site) : titre tout de suite */
   {const sp=$('sp-player');if(sp&&sp.classList.contains('sp-site')&&CT.yt&&CT.vt){const t=$('sp-track'),a=$('sp-artist');if(t&&t.textContent!==CT.vt)t.textContent=CT.vt;if(a&&CT.it){const x='YouTube · '+(CT.it.title||'clique pour changer');if(a.textContent!==x)a.textContent=x;}}}
-  {const d=$('kmu-dock'),dt=d&&d.querySelector('.kmu-dt');if(dt&&CT.yt&&CT.vt&&dt.textContent!==CT.vt)dt.textContent=CT.vt;}
+  {const d=$('kmu-dock'),dt=d&&d.querySelector('.kmu-dt');if(dt&&CT.yt&&CT.vt&&dt.textContent!==CT.vt)dt.textContent=CT.vt;
+    /* v136 : 2e ligne = nom de la playlist · place du morceau ; vue vidéo / compacte */
+    const ds=d&&d.querySelector('.kmu-ds');if(ds&&CT.it){const it=CT.it,L=CT.pl,i=CT.pidx;
+      const x=CT.yt?[CT.vt&&it.title&&it.title!==CT.vt?it.title:'YouTube',Array.isArray(L)&&L.length>1&&typeof i==='number'?`${i+1} / ${L.length}`:''].filter(Boolean).join(' · '):(SVC[it.svc]||{}).n||'';
+      if(ds.textContent!==x)ds.textContent=x;}
+    if(d){const c=!!(CT.yt&&st().ytc);d.classList.toggle('ytc',c);const vb=d.querySelector('.kmu-viewb');if(vb){vb.querySelector('.ms').textContent=c?'smart_display':'compress';vb.title=c?'Afficher la vidéo en grand':'Lecteur compact (la vidéo devient une vignette)';}}}
   const can=!!(CT.ctl||CT.yt);
   document.querySelectorAll('.kmu-pl-pp,.kmu-ppb').forEach(b=>{b.hidden=!can;b.querySelector('.ms').textContent=CT.paused?'play_arrow':'pause';});
   if(p)p.classList.toggle('playing',can&&!CT.paused);
@@ -310,7 +317,7 @@ function play(it,fromUser){
     const sep=e.src.includes('?')?'&':'?';
     const org=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
     const at=st().at,rs=at&&at.key===keyOf(it)&&at.t>1?at:null;let src=e.src;
-    if(rs){if(rs.v){const l=(it.eid.match(/l:(.+)$/)||[])[1];src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(rs.v)+'?rel=0&modestbranding=1&playsinline=1'+(l?'&list='+encodeURIComponent(l)+(rs.i!=null&&rs.i>=0?'&index='+(rs.i+1):''):'');}
+    if(rs){if(rs.v){const l=(it.eid.match(/l:(.+)$/)||[])[1];src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(rs.v)+'?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3'+(l?'&list='+encodeURIComponent(l)+(rs.i!=null&&rs.i>=0?'&index='+(rs.i+1):''):'');}
       src+=(src.includes('?')?'&':'?')+'start='+rs.t;CT.pos=rs.t;CT.vid=rs.v;CT.pidx=rs.i;CT.resume=rs.t;CT.raw=null;}
     const f=plain();f.src=src+(src.includes('?')?'&':'?')+'enablejsapi=1'+org;CT.yt=f;CT.kind='youtube';
     f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'kmu',channel:'widget'}),'*');}catch(_){}ytCmd('addEventListener',['onStateChange']);applyVol();setTimeout(applyVol,1200);});

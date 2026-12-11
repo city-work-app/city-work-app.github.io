@@ -197,6 +197,63 @@ const TXT=new Map();   /* clé doc:page → {words,lines,blocks} */
 let PDFN=0;
 function tkeyOf(V,doc,p){const pdf=V&&V.pdf&&V.pdf[doc];const did=pdf?(pdf._k94id||(pdf._k94id='d'+(++PDFN))):'x';return V.P.id+':'+doc+':'+did+':'+p;}
 const TXTR=new Map();  /* v92 : mêmes données, déjà prêtes (lecture immédiate, sans attendre) */
+/* v136 : mots écrits DANS les images (tableau en photo, schéma, titre dessiné) → lus gratuitement par Tesseract
+   quand on passe la souris / appuie dessus ; ensuite on peut les sélectionner, surligner, traduire, remplacer comme du vrai texte */
+const OCRI=new Map(),OCRB=new Set(),OCRS=new WeakMap();let OCRW=null,OCRN=0;
+function ocrWorker(){
+  if(!OCRW)OCRW=(async()=>{
+    if(!window.Tesseract)await new Promise((ok,ko)=>{const s=D.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>ko(new Error('net'));D.head.appendChild(s);});
+    return await window.Tesseract.createWorker(['spa','fra'],1);
+  })().catch(e=>{OCRW=null;throw e;});
+  return OCRW;
+}
+const inZ=(w,r)=>{const cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;return cx>r[0]&&cx<r[2]&&cy>r[1]&&cy<r[3];};
+/* images de la page sans (presque) aucun vrai mot dedans */
+async function ocrZones(doc,p){
+  const T=await pageText(doc,p);if(!T)return [];
+  if(!T.words.length)return [[0,0,1,1]];   /* page scannée */
+  return (await pageImgs(doc,p)).filter(r=>!r.mask&&(r[2]-r[0])>.06&&(r[3]-r[1])>.025&&T.words.filter(w=>!w.ocr&&inZ(w,r)).length<3).slice(0,8);
+}
+function ocrSoon(el,pt){
+  if(!el||!pt)return;clearTimeout(OCRS.get(el));
+  OCRS.set(el,setTimeout(async()=>{
+    const doc=el.dataset.doc||'study',p=+el.dataset.p,Z=await ocrZones(doc,p);
+    if(Z.some(r=>pt.x>=r[0]&&pt.x<=r[2]&&pt.y>=r[1]&&pt.y<=r[3]))ocrPage(el,Z);
+  },220));
+}
+async function ocrPage(el,Z){
+  const V=VV(),doc=el.dataset.doc||'study',p=+el.dataset.p;if(!V||!V.pdf[doc]||!Z.length)return;
+  const key=tkeyOf(V,doc,p);if(OCRB.has(key))return;OCRB.add(key);
+  el.classList.add('k136-ocr');
+  try{
+    const page=await V.pdf[doc].getPage(p),vp1=page.getViewport({scale:1}),sc=Math.min(3.2,Math.max(1.6,2200/vp1.width)),vp=page.getViewport({scale:sc});
+    const cv=D.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+    const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+    await page.render({canvasContext:ctx,viewport:vp,intent:'print'}).promise;
+    const wk=await ocrWorker(),items=[];
+    for(const r of Z){
+      const x=Math.max(0,Math.floor(r[0]*cv.width)),y=Math.max(0,Math.floor(r[1]*cv.height)),cw=Math.min(cv.width-x,Math.ceil((r[2]-r[0])*cv.width)),ch=Math.min(cv.height-y,Math.ceil((r[3]-r[1])*cv.height));
+      if(cw<24||ch<14)continue;
+      const c2=D.createElement('canvas');c2.width=cw;c2.height=ch;c2.getContext('2d').drawImage(cv,x,y,cw,ch,0,0,cw,ch);
+      const {data}=await wk.recognize(c2,{},{blocks:true,text:true});
+      const L=data.lines||(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(g=>g.lines||[]));
+      L.forEach(l=>{
+        const ws=(l.words||[]).filter(o=>{const t=(o.text||'').trim();return t&&/[\p{L}\d]/u.test(t)&&o.confidence>(t.length<3?78:52);});if(!ws.length)return;
+        const hs=ws.map(o=>o.bbox.y1-o.bbox.y0).sort((a,b)=>a-b),h=Math.max(6,hs[hs.length>>1]*1.15),bl=l.baseline&&l.baseline.y1>l.baseline.y0-50?(l.baseline.y0+l.baseline.y1)/2:l.bbox.y1-h*.15;
+        ws.forEach(o=>items.push({s:o.text.trim(),x:(x+o.bbox.x0)/sc,y:(y+bl)/sc,w:(o.bbox.x1-o.bbox.x0)/sc,h:h/sc,f:'Arial, sans-serif',fn:null,sb:true,ocr:1}));
+      });
+    }
+    /* un mot déjà écrit en vrai dans le PDF (titre au-dessus d'une image…) n'est pas ajouté une 2e fois */
+    {const T0=await pageText(doc,p),W=vp1.width,H=vp1.height,P=T0?T0.words.filter(w=>!w.ocr):[];
+      for(let k=items.length-1;k>=0;k--){const o=items[k],b=[o.x/W,(o.y-o.h*.86)/H,(o.x+o.w)/W,(o.y+o.h*.24)/H],a=(b[2]-b[0])*(b[3]-b[1])||1e-9;
+        if(P.some(w=>{const ix=Math.min(b[2],w.x1)-Math.max(b[0],w.x0),iy=Math.min(b[3],w.y1)-Math.max(b[1],w.y0);return ix>0&&iy>0&&ix*iy>a*.3;}))items.splice(k,1);}}
+    if(items.length){OCRI.set(key,items);TXT.delete(key);TXTR.delete(key);
+      if(OCRN++<2)htoast('Mots de l’image reconnus : tu peux les sélectionner, surligner ou traduire',3200);
+      el.classList.add('k136-ocrok');setTimeout(()=>el.classList.remove('k136-ocrok'),1600);
+      if(TDon(doc))tdPage(el);}
+  }catch(e){OCRB.delete(key);}
+  finally{el.classList.remove('k136-ocr');}
+}
 async function pageText(doc,p){
   const V=VV();if(!V)return null;
   const pdf=V.pdf[doc];if(!pdf)return null;
@@ -214,13 +271,14 @@ async function pageText(doc,p){
       const w=(it.width||0)*(vp.scale||1)||h*it.str.length*.5;
       items.push({s:it.str,x:t[4],y:t[5],w,h,f:(tc.styles[it.fontName]||{}).fontFamily||'sans-serif',fn:it.fontName,sb});
     }
+    (OCRI.get(key)||[]).forEach(o=>items.push(o));   /* v136 : mots lus dans les images (Tesseract) */
     /* mots, avec une largeur mesurée (proportionnelle) */
     const words=[],miss=new Set();
     items.forEach(it=>{
       const emb=fontOk(it.fn);if(!emb&&it.fn)miss.add(it.fn);
       MC.font=`${Math.max(4,Math.round(it.h*2)/2)}px ${emb?`"${it.fn}", `:''}${it.f}`;const tot=MC.measureText(it.s).width||1,k=it.w/tot;let x=it.x;
       const parts=it.s.split(/(\s+)/);let sb=it.sb;
-      parts.forEach(pt=>{const w=MC.measureText(pt).width*k;if(pt&&!pt.trim())sb=true;if(pt.trim())words.push({sb:sb&&!(sb=false),t:pt,x0:x/W,y0:(it.y-it.h*.86)/H,x1:(x+w)/W,y1:(it.y+it.h*.24)/H,h:it.h/H,bl:it.y/H,fn:it.fn});x+=w;});
+      parts.forEach(pt=>{const w=MC.measureText(pt).width*k;if(pt&&!pt.trim())sb=true;if(pt.trim())words.push({sb:sb&&!(sb=false),t:pt,x0:x/W,y0:(it.y-it.h*.86)/H,x1:(x+w)/W,y1:(it.y+it.h*.24)/H,h:it.h/H,bl:it.y/H,fn:it.fn,ocr:it.ocr||0});x+=w;});
     });
     /* lignes : même hauteur de base (v92 : rangées d'abord, puis coupées aux grands écarts — une puce un peu plus basse reste avec son texte) */
     words.sort((a,b)=>a.bl-b.bl||a.x0-b.x0);
@@ -818,6 +876,15 @@ function wordAt(T,x,y){
 }
 /* v93 : un appui dans la marge, à hauteur d'une ligne de texte, part quand même de cette ligne (avant : cadre libre → mots oubliés) */
 function lineAt(T,y){let best=null,bd=1e9;T.lines.forEach(l=>{const d=y<l.y0?l.y0-y:y>l.y1?y-l.y1:0;if(d<bd){bd=d;best=l;}});return bd<.0035?best:null;}
+/* v136 : un appui dans une case de tableau / un paragraphe (même entre deux lignes, dans la marge de la case) part des mots de ce bloc */
+function nearWord(T,x,y){
+  if(!T||!T.words||!T.words.length)return -1;
+  const w=wordAt(T,x,y);if(w.i>=0&&w.d<.02)return w.i;
+  const l=lineAt(T,y);if(l){const i=wordOnLine(T,l,x);if(i>=0)return i;}
+  const b=T.blocks.filter(b=>x>=b.x0-.01&&x<=b.x1+.01&&y>=b.y0-.007&&y<=b.y1+.007).sort((a,c)=>(a.x1-a.x0)*(a.y1-a.y0)-(c.x1-c.x0)*(c.y1-c.y0))[0];
+  if(b){const r=wordAt({words:b.lines.flatMap(l=>l.w)},x,y);if(r.i>=0)return b.lines.flatMap(l=>l.w)[r.i].i;}
+  return -1;
+}
 function wordOnLine(T,l,x){let best=-1,bd=1e9;l.w.forEach(w=>{const d=x<w.x0?w.x0-x:x>w.x1?x-w.x1:0;if(d<bd){bd=d;best=w.i;}});return best;}
 /* v93 : mots entre deux mots, dans la même colonne (une page à deux colonnes ne mélange plus les colonnes) */
 /* v135 : texte des mots dont le centre est dans le cadre r = [x0,y0,x1,y1] */
@@ -1044,7 +1111,7 @@ async function trSel(){
   if(TS.includes(it))tsBar(it);
 }
 async function tsDraw(it,anim){
-  const el=tsPage(it);if(!el||!el.dataset.r)return;
+  const el=tsPage(it);if(!el||!(el.dataset.r||el.dataset.done))return;   /* v136 : panneau du QCM = data-done (avant : rien ne se traduisait) */
   const cv=el.querySelector('canvas');if(!cv||!cv.width)return;
   const lay=tsLayer(el);let box=lay.querySelector(`[data-ts="${it.id}"]`);
   if(!box){box=D.createElement('div');box.className='k91-tsg';box.dataset.ts=it.id;lay.appendChild(box);}
@@ -1413,10 +1480,34 @@ function photoLike(cv,r){
 async function nightCut(el){
   if(!el||!el.isConnected||!el.closest('.k91-night'))return;
   const cv=el.querySelector('canvas');
-  const L=cutRects((await pageImgs(el.dataset.doc||'study',+el.dataset.p)).filter(r=>!r.mask&&photoLike(cv,r))).slice(0,60),c=v=>(v*1000).toFixed(1);
+  /* v136 : les surlignages aussi sont « percés » dans le voile → ils restent lumineux, comme sur le papier (texte noir sur couleur vive) */
+  nightWatch(el);
+  const L=cutRects((await pageImgs(el.dataset.doc||'study',+el.dataset.p)).filter(r=>!r.mask&&photoLike(cv,r)).slice(0,60).concat(hlRects(el))).slice(0,400),c=v=>(v*1000).toFixed(1);
   /* masque en SVG : « clip-path: polygon » troué n'est pas respecté par backdrop-filter dans Chrome */
   if(!L.length)el.style.removeProperty('--k100-cut');
   else el.style.setProperty('--k100-cut',`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000' viewBox='0 0 1000 1000' preserveAspectRatio='none'><path fill-rule='evenodd' d='M0 0H1000V1000H0Z${L.map(r=>`M${c(r[0])} ${c(r[1])}H${c(r[2])}V${c(r[3])}H${c(r[0])}Z`).join('')}'/></svg>`).replace(/'/g,'%27')}")`);
+}
+const HLSEL='.k93-hlg>i:not(.k91-trx),.kst-seg.kst-hl,.ca-mk';
+function hlRects(el){
+  const b=el.getBoundingClientRect();if(!b.width||!b.height)return [];const out=[];
+  const seen=(x)=>{for(let n=x;n&&n!==el;n=n.parentElement){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<.05)return false;}return true;};
+  el.querySelectorAll(HLSEL).forEach(x=>{const r=x.getBoundingClientRect();if(r.width<2||r.height<2||!seen(x))return;
+    out.push([(r.left-b.left)/b.width,(r.top-b.top)/b.height,(r.right-b.left)/b.width,(r.bottom-b.top)/b.height].map(v=>clamp(v,0,1)));});
+  return out;
+}
+/* surlignages ajoutés / enlevés / cachés → le voile de nuit est recalculé (une fois par page, 120 ms après) */
+const NWR=new WeakSet(),NWT=new WeakMap();
+function nightSoon(el){clearTimeout(NWT.get(el));NWT.set(el,setTimeout(()=>{if(el.isConnected)nightCut(el);},120));}
+function nightWatch(el){
+  const root=el.closest('.k91-night');if(!root||NWR.has(root))return;NWR.add(root);
+  new MutationObserver(ms=>{if(!root.classList.contains('k91-night'))return;const pg=new Set();let all=false;
+    ms.forEach(m=>{const t=m.target;if(!t||t.nodeType!==1)return;
+      if(t.matches(PGSEL)){if(m.type==='childList')pg.add(t);return;}   /* classes de la page elle-même (curseur…) : rien à refaire */
+      const p=t.closest(PGSEL);if(p){pg.add(p);return;}
+      if(m.type==='attributes'&&t.querySelector&&t.querySelector(PGSEL))all=true;});
+    if(all)root.querySelectorAll(PGSEL).forEach(p=>{if(p.dataset.r||p.dataset.done)pg.add(p);});
+    pg.forEach(nightSoon);
+  }).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
 }
 const nightAll=root=>root.querySelectorAll('.ca-page,.kst-pg').forEach(el=>{if(el.dataset.r||el.dataset.done)nightCut(el);});
 ['ca-rendered','kst-rendered'].forEach(n=>D.addEventListener(n,e=>nightCut(e.target)));
@@ -1534,11 +1625,31 @@ function obarClick(e){
     delete o._t0;
     if(a==='ff'){ffPop(bt,o,d);return;}
     obPush(s);
-    if(a==='fs-'||a==='fs+'){o.fs=clamp(o.fs*(a==='fs+'?1.15:1/1.15),.006,.09);ED.tx.fs=o.fs;if(d)d.style.fontSize=(o.fs*el.clientHeight).toFixed(1)+'px';}
+    if(a==='fs-'||a==='fs+'){const f0=o.fs;o.fs=clamp(o.fs*(a==='fs+'?1.15:1/1.15),.006,.09);ED.tx.fs=o.fs;if(d)d.style.fontSize=(o.fs*el.clientHeight).toFixed(1)+'px';txFit(el,o,d,o.fs/f0);}
     else if(a==='b'){o.bold=o.rich?!o.rich.every(r=>r.b):!o.bold;ED.tx.bold=o.bold;if(d)d.style.fontWeight=o.bold?(o.g?'700':'800'):'';richAll(o,d,'b',o.bold);}
     else if(a==='bg'){o.bg=o.bg?null:'#ffffff';ED.tx.bg=o.bg;if(d)d.style.background=o.bg||'';}
     txSave();edSave();if(ED.editId!==o.id)edDraw(el);obarShow();refocus(o);
   }
+}
+/* v136 : A− / A+ → le cadre du texte suit la taille des lettres (plus de grand cadre vide autour d'un petit mot) */
+function txFit(el,o,d,k){
+  if(!el||!o||!(k>0))return;
+  if(o.lh)o.lh*=k;
+  if(!d){o.h=Math.max(.008,o.h*k);return;}
+  if(o.lh)d.style.lineHeight=(o.lh*el.clientHeight).toFixed(1)+'px';
+  const pb=el.getBoundingClientRect(),st=d.style,w0=st.width,ws=st.whiteSpace,mh=st.minHeight;
+  if(!pb.width||!pb.height)return;
+  const hs=[...d.querySelectorAll('.k91-h,.k93-ph')];hs.forEach(x=>x.style.display='none');
+  st.width='max-content';st.whiteSpace='pre';const nat=d.getBoundingClientRect().width/pb.width;st.width=w0;st.whiteSpace=ws;
+  const txt=(d.innerText||'').trim(),mx=Math.max(.02,1-o.x-.004);
+  /* le texte tenait sur ses lignes → le cadre colle au texte ; sinon (texte qui passe à la ligne) il grandit / rétrécit avec les lettres */
+  if(txt&&nat/k<=o.w+.006)o.w=clamp(nat+.004,.02,mx);
+  else o.w=clamp(o.w*k,.02,mx);
+  st.width=o.w*100+'%';st.minHeight='0';
+  const h=d.getBoundingClientRect().height/pb.height;
+  o.h=Math.max(.008,h||o.h*k);st.minHeight=o.h*100+'%';
+  hs.forEach(x=>x.style.display='');
+  if($('k93-obar'))requestAnimationFrame(obarPlace);
 }
 function refocus(o){if(ED.editId!==o.id)return;const d=D.querySelector(`.k91-o[data-id="${o.id}"]`),t=d&&(o.t==='note'?d.querySelector('.k91-note-t'):d);if(t)setTimeout(()=>{t.focus({preventScroll:true});caretEnd(t);},0);}
 function caretEnd(t){try{const r=D.createRange();r.selectNodeContents(t);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);}catch(e){}}
@@ -1678,18 +1789,44 @@ async function onDown(e){
   if(USEQ>=seq||(PD&&PD.id===e.pointerId))return;   /* le bouton est déjà relâché : pas de sélection fantôme */
   const free=e.altKey||(ED.on&&(ED.tool==='zoom'||ED.tool==='pen'));
   PD={k:ED.on&&ED.tool==='pen'?'pen':free?'rect':'txt',el,doc,T,x0:pt.x,y0:pt.y,moved:false,id:e.pointerId,pts:[[pt.x,pt.y]],up:false};
-  if(PD.k==='txt'&&T){const w=wordAt(T,pt.x,pt.y);PD.i0=w.i;PD.near=w.i>=0&&w.d<.02;
-    if(!PD.near){const l=lineAt(T,pt.y);if(l){PD.i0=wordOnLine(T,l,pt.x);PD.near=PD.i0>=0;}}
-    if(!PD.near)PD.k='rect';}
+  if(PD.k==='txt'&&T){PD.i0=nearWord(T,pt.x,pt.y);PD.near=PD.i0>=0;
+    if(!PD.near){PD.k='rect';ocrSoon(el,pt);}}
   else if(PD.k==='txt')PD.k='rect';
 }
 D.addEventListener('pointerdown',onDown);
 D.addEventListener('pointermove',onMove,{passive:false});
 D.addEventListener('pointerup',onUp);
 D.addEventListener('pointercancel',()=>{PD=null;});
+/* v136 : le curseur dit ce qui va se passer — sur des mots : barre de texte (on sélectionne des phrases) ;
+   ailleurs : flèche (on trace un cadre rectangulaire) */
+const CURT=['sel','hl','bd','ul','st'];let CURP=null,CURQ=0;
+function curOff(el){if(el)el.classList.remove('k136-tx','k136-fr');}
+function curHover(e){
+  if(e.pointerType==='touch'||e.buttons)return;
+  const el=pageOf(e.target);
+  if(CURP&&CURP!==el)curOff(CURP);CURP=el;
+  if(!el)return;
+  if((ED.on&&!CURT.includes(ED.tool))||!(el.dataset.r||el.dataset.done)||e.target.closest('.k91-o,.k91-h,.k91-selbar')){curOff(el);return;}
+  const pt=pagePt(el,e),q=++CURQ;
+  pageText(el.dataset.doc||'study',+el.dataset.p).then(T=>{
+    if(q!==CURQ||CURP!==el||!T)return;
+    const on=e.altKey?false:nearWord(T,pt.x,pt.y)>=0;
+    el.classList.toggle('k136-tx',on);el.classList.toggle('k136-fr',!on);
+    if(!on)ocrSoon(el,pt);
+  });
+}
+/* v136 : PDF zoomé + glisser à deux doigts vers la gauche / droite → on ne revient plus à la page d'avant (geste « retour » du navigateur) */
+function hScroller(t,stop){for(let n=t;n&&n!==stop.parentElement;n=n.parentElement){if(n.nodeType!==1)continue;if(n.scrollWidth>n.clientWidth+1){const ox=getComputedStyle(n).overflowX;if(ox==='auto'||ox==='scroll')return n;}}return null;}
+D.addEventListener('wheel',e=>{
+  if(e.ctrlKey||Math.abs(e.deltaX)<=Math.abs(e.deltaY)*.6||!e.deltaX)return;
+  const host=e.target&&e.target.closest&&e.target.closest('#ca-viewer,#kst');if(!host)return;
+  const sc=hScroller(e.target,host);
+  if(sc){const max=sc.scrollWidth-sc.clientWidth;if(e.deltaX<0&&sc.scrollLeft>0.5)return;if(e.deltaX>0&&sc.scrollLeft<max-.5)return;}
+  e.preventDefault();   /* au bord (ou rien à faire défiler) : le geste s'arrête ici */
+},{passive:false,capture:true});
 let OMR=0;
 function onMove(e){
-  if(!PD||e.pointerId!==PD.id){hoverTr(e);return;}
+  if(!PD||e.pointerId!==PD.id){hoverTr(e);curHover(e);return;}
   const {el}=PD,pt=pagePt(el,e);
   if(!PD.moved&&Math.abs(pt.x-PD.x0)*pt.b.width<5&&Math.abs(pt.y-PD.y0)*pt.b.height<5)return;
   if(!PD.moved){PD.moved=true;try{el.setPointerCapture(e.pointerId);}catch(_){}if(PD.k!=='obj'&&PD.k!=='er'){selClear();SEL.el=el;SEL.T=PD.T||null;if(ED.selId)edSelect(null);}}
