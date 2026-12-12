@@ -1244,14 +1244,16 @@ async function renderPage(el){
   const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
   const AM=pdfjsLib.AnnotationMode||{};
   const showAnn=doc==='annale'||V.P.showOrig;
+  const AN=window.kcAnn?await window.kcAnn.prep(pdf,page,doc==='course'&&showAnn):null;if(el.dataset.r!==key)return;   /* v140 : surlignages du PDF sur un calque, découpés sous les miens */
   /* v93 : un rendu remplacé par un plus récent ne remet plus la page à « pas dessinée » (avant : r='' alors que la page était bien dessinée) */
   let task=null;
   try{
-    task=page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:showAnn?(AM.ENABLE!=null?AM.ENABLE:1):(AM.DISABLE!=null?AM.DISABLE:0)});
+    task=page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:AN?AN.mode:showAnn?(AM.ENABLE!=null?AM.ENABLE:1):(AM.DISABLE!=null?AM.DISABLE:0)});
     el._task=task;
     await task.promise;
     if(el._task!==task)return;
     const old=el.querySelector('canvas:not(.k91-bdc)');if(old)old.replaceWith(cv);
+    if(window.kcAnn)window.kcAnn.paint(el,AN);
     el.dispatchEvent(new CustomEvent('ca-rendered',{bubbles:true}));
   }catch(e){if(!e||e.name!=='RenderingCancelledException')console.warn('[cours-annales] rendu',e);if(!task||el._task===task){el.dataset.r='';el._task=null;}return;}
   el._task=null;
@@ -1290,7 +1292,7 @@ function drawOverlays(){
           x+=`<button class="ca-mkx" data-a="${selQ?'unlink':'rmSeg'}" data-s="${s.id}"${selQ?` data-q="${selQ}"`:''} title="${tip}" style="left:${(Math.max(.16,Math.min(R[2],.985))*100).toFixed(2)}%;top:${((R[1]<.045?Math.min(.97,R[3]+.004):R[1])*100).toFixed(2)}%"${R[1]<.045?' data-below="1"':''}><span class="ms">link_off</span><em>${selQ?'Pas ici':'Retirer'}</em></button>`;
         }
       }
-      el.querySelector('.ca-ov').innerHTML=h;
+      el.querySelector('.ca-ov').innerHTML=h;if(window.kcHlCut)window.kcHlCut(el);
       const o2=el.querySelector('.ca-ov2');if(o2)o2.innerHTML=x;
     });
   }

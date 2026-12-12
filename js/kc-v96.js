@@ -171,7 +171,7 @@ function txImg(o,W,H){
   const h=Math.max(o.h*H,lines.length*lh+pad*2);c.width=Math.ceil(o.w*W*S);c.height=Math.ceil(h*S);
   if(o.bg){x.fillStyle=o.bg;x.fillRect(0,0,c.width,c.height);}
   x.textBaseline='alphabetic';const text=[];
-  lines.forEach((L,i)=>{let px=pad;const top=pad+i*lh,y=top+lh/2+fs*.34;text.push({y,t:L.map(k=>k.t).join('')});L.forEach(k=>{x.font=font(k.r);if(k.r.h){x.fillStyle=k.r.h;x.fillRect(px*S,top*S,k.w*S,lh*S);}x.fillStyle=k.r.c||o.color||'#222';x.fillText(k.t,px*S,y*S);if(k.r.u)x.fillRect(px*S,(y+fs*.12)*S,k.w*S,Math.max(1,fs*.06*S));px+=k.w;});});
+  lines.forEach((L,i)=>{let px=pad;const top=pad+i*lh,y=top+lh/2+fs*.34;text.push({y,t:L.map(k=>k.t).join('')});L.forEach(k=>{x.font=font(k.r);if(k.r.h){x.fillStyle=k.r.h;x.fillRect(px*S,top*S,k.w*S,lh*S);}x.fillStyle=k.r.c||o.color||'#222';x.fillText(k.t,px*S,y*S);if(k.r.u){if(typeof k.r.u==='string')x.fillStyle=k.r.u;x.fillRect(px*S,(y+fs*.12)*S,k.w*S,Math.max(1,fs*.08*S));}if(k.r.s){x.fillStyle=typeof k.r.s==='string'?k.r.s:k.r.c||o.color||'#222';x.fillRect(px*S,(y-fs*.28)*S,k.w*S,Math.max(1,fs*.08*S));}px+=k.w;});});
   return {src:c.toDataURL('image/png'),h,text,fs};
 }
 async function pageCanvas(pdf,p,w){const pg=await pdf.getPage(p),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/v1.width}),c=D.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c;}
@@ -200,9 +200,18 @@ async function bake(L,out,page,doc,p,list,font){
     }else wo.forEach(o=>o.rects.forEach(r=>page.drawRectangle(Object.assign(box(r),{color:col(o.bg)}))));
   }
   const bd=list.filter(o=>o.t==='bd');
-  if(bd.length){const c=await pageCanvas(pdf,p,Math.min(2600,W*2.5));for(const o of bd)for(const r of o.rects){const sx=r[0]*c.width,sy=r[1]*c.height,sw=(r[2]-r[0])*c.width,sh=(r[3]-r[1])*c.height;if(sw<2||sh<2)continue;const z=D.createElement('canvas');z.width=Math.round(sw);z.height=Math.round(sh);const x=z.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,z.width,z.height);x.globalCompositeOperation='darken';const k=Math.max(.8,sh*.05);[-.5,-.25,0,.25,.5].forEach(d=>x.drawImage(c,sx,sy,sw,sh,d*k,0,sw,sh));await img(z.toDataURL('image/png'),r,{blendMode:L.BlendMode.Multiply});}}
+  const bold=bd.length&&K().boldRender?await pageCanvas(pdf,p,Math.min(2600,W*2.5)).then(c=>K().boldRender(pdf,p,c.width,c.height)):null;
+  if(bold){for(const o of bd)for(const r of o.rects){const sx=r[0]*bold.width,sy=r[1]*bold.height,sw=(r[2]-r[0])*bold.width,sh=(r[3]-r[1])*bold.height;if(sw<2||sh<2)continue;const z=D.createElement('canvas');z.width=Math.round(sw);z.height=Math.round(sh);z.getContext('2d').drawImage(bold,sx,sy,sw,sh,0,0,z.width,z.height);await img(z.toDataURL('image/png'),r);}}
+  else if(bd.length){const c=await pageCanvas(pdf,p,Math.min(2600,W*2.5));for(const o of bd)for(const r of o.rects){const sx=r[0]*c.width,sy=r[1]*c.height,sw=(r[2]-r[0])*c.width,sh=(r[3]-r[1])*c.height;if(sw<2||sh<2)continue;const z=D.createElement('canvas');z.width=Math.round(sw);z.height=Math.round(sh);const x=z.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,z.width,z.height);x.globalCompositeOperation='darken';const k=Math.max(.8,sh*.05);[-.5,-.25,0,.25,.5].forEach(d=>x.drawImage(c,sx,sy,sw,sh,d*k,0,sw,sh));await img(z.toDataURL('image/png'),r,{blendMode:L.BlendMode.Multiply});}}
+  /* v140 : même couleur qu'à l'écran, jamais deux surlignages l'un sur l'autre (le plus récent gagne, celui du PDF dessous est retiré) */
+  const HL=list.filter(o=>o.t==='hl'),top=HL.flatMap(o=>o.rects),HR=new Map();
+  if(K().rSub){let t=[];for(let i=HL.length-1;i>=0;i--){HR.set(HL[i],K().rSub(HL[i].rects,t));t=t.concat(HL[i].rects);}}
+  if(top.length)try{const as=page.node.Annots();if(as)for(let i=as.size()-1;i>=0;i--){const a=as.lookup(i);if(!a||!a.get||String(a.get(L.PDFName.of('Subtype')))!=='/Highlight')continue;
+      const q=a.lookup(L.PDFName.of('QuadPoints')),n=q&&q.size?q.asArray().map(v=>v.asNumber()):[];let tot=0,cov=0;
+      for(let k=0;k+7<n.length;k+=8){const P=[0,2,4,6].map(j=>vp.convertToViewportPoint(n[k+j],n[k+j+1])),X=P.map(t=>t[0]/W),Y=P.map(t=>t[1]/H),r=[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)],ar=z=>(z[2]-z[0])*(z[3]-z[1]);tot+=ar(r);cov+=ar(r)-K().rSub([r],top).reduce((s,z)=>s+ar(z),0);}
+      if(tot>0&&cov/tot>.5)as.remove(i);}}catch(e){console.warn('[v140] annotations',e);}
   for(const o of list){
-    if(o.t==='hl')o.rects.forEach(r=>page.drawRectangle(Object.assign(box(r),{color:col(o.c),opacity:o.o||.45,blendMode:L.BlendMode.Multiply})));
+    if(o.t==='hl')(HR.get(o)||o.rects).forEach(r=>page.drawRectangle(Object.assign(box(r),{color:col(o.c),opacity:Math.min(1,(o.o||.45)*1.8),blendMode:L.BlendMode.Multiply})));
     else if(o.t==='ul'||o.t==='st')o.rects.forEach(r=>{const y=o.t==='ul'?r[3]-.001:(r[1]+r[3])/2,a=pt(r[0],y),b=pt(r[2],y);page.drawLine({start:{x:a[0],y:a[1]},end:{x:b[0],y:b[1]},thickness:Math.max(.8,W*.0016),color:col(o.c||'#e03131')});});
     else if(o.t==='pen'){for(let i=1;i<o.pts.length;i++){const a=pt(...o.pts[i-1]),b=pt(...o.pts[i]);page.drawLine({start:{x:a[0],y:a[1]},end:{x:b[0],y:b[1]},thickness:Math.max(.6,(o.w||.0035)*W),color:col(o.c),opacity:o.o||1,lineCap:L.LineCapStyle.Round});}}
     else if(o.t==='img')await img(o.src,[o.x,o.y,o.x+o.w,o.y+o.h]);

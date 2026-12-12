@@ -101,7 +101,7 @@ const QB=[
 ];
 const QBK='kp_qbar_hide';
 function qbHidden(){const a=J(QBK,[]);return Array.isArray(a)?a:[];}
-function qbApply(){const h=qbHidden(),b=document.body;QB.forEach(([k])=>b.classList.toggle('kqh-'+k,h.includes(k)));}
+function qbApply(){const h=qbHidden(),b=document.body;QB.concat([['view'],['title'],['prog'],['count'],['score'],['badges'],['mtr'],['mcr'],['mfav'],['mboy']]).forEach(([k])=>b.classList.toggle('kqh-'+k,h.includes(k)));}
 function qbButton(){
   const t=document.querySelector('#screen-quiz .kq-tools');if(!t||$('kq-edit-btn'))return;
   const b=document.createElement('button');b.id='kq-edit-btn';b.type='button';b.className='kq-ib kq-edit';
@@ -111,14 +111,17 @@ function qbButton(){
   qoApply();
 }
 /* v94 (2 déc. 2026) : on choisit aussi l'ORDRE des éléments (glisser la poignée ⋮⋮), Spotify compris — kp_qbar_order */
-const QO=[['sp','music_note','Spotify',':scope>#sp-topbar'],['voice','volume_up','Lecture à voix haute',':scope>#kv-qbtn'],['timer','timer','Minuteur',':scope>.kq-chip'],['ts','format_size','Taille du texte (A− / A+)',':scope>#quiz-zoom-ctrl'],['media','queue_music','Musique · Sons · Cours à côté',':scope>.kq-media-grp'],['pal','palette','Couleurs du QCM',':scope>[onclick*="kcColorsOpen"]'],['focus','fullscreen','Mode focus',':scope>#focus-btn']];
+const QO=[['view','crop_portrait','Affichage des questions',':scope>#k137-vb'],['sp','music_note','Spotify',':scope>#sp-topbar'],['voice','volume_up','Lecture à voix haute',':scope>#kv-qbtn'],['timer','timer','Minuteur',':scope>.kq-chip'],['ts','format_size','Taille du texte (A− / A+)',':scope>#quiz-zoom-ctrl'],['mus','queue_music','Musique (ma playlist)','#kq-mus-btn'],['amb','graphic_eq','Sons d’ambiance','#kq-amb-btn'],['crs','menu_book','Cours à côté','#kq-study-btn'],['pal','palette','Couleurs du QCM',':scope>[onclick*="kcColorsOpen"]'],['focus','fullscreen','Mode focus',':scope>#focus-btn'],['quit','close','Quitter',':scope>.kq-quit']];
+/* v140 : éléments hors des boutons (pas déplaçables) : on choisit seulement de les montrer ou non */
+const QF=[['title','title','Nom du cours'],['prog','linear_scale','Barre de progression'],['count','tag','Numéro de la question'],['score','check_circle','Bonnes réponses'],['badges','label','Étiquettes (Révision, difficulté, thème)'],['mtr','translate','Traduire la question'],['mcr','my_location','Voir dans le cours'],['mfav','star','Favori'],['mboy','do_not_disturb_on','Boycotter']];
+const QLOCK=['quit'];
 const QOK='kp_qbar_order';
-function qoGet(){const a=J(QOK,[]);const o=(Array.isArray(a)?a:[]).filter(k=>QO.some(x=>x[0]===k));QO.forEach((x,i)=>{if(!o.includes(x[0]))o.splice(Math.min(i,o.length),0,x[0]);});return o;}
+function qoGet(){const a=J(QOK,[]);const o=(Array.isArray(a)?a:[]).flatMap(k=>k==='media'?['mus','amb','crs']:[k]).filter(k=>QO.some(x=>x[0]===k));QO.forEach((x,i)=>{if(!o.includes(x[0]))o.splice(Math.min(i,o.length),0,x[0]);});return o;}
 function qoApply(){
   const t=document.querySelector('#screen-quiz .kq-tools');if(!t)return;const o=qoGet();
   QO.forEach(([k,,,sel])=>{let el=null;try{el=t.querySelector(sel);}catch(e){}if(el)el.style.order=String(1+o.indexOf(k));});
   const ts2=t.querySelector(':scope>[onclick*="show-ts"]');if(ts2)ts2.style.order=String(1+o.indexOf('ts'));
-  const ed=$('kq-edit-btn');if(ed)ed.style.order='60';const q=t.querySelector(':scope>.kq-quit');if(q)q.style.order='61';
+  const ed=$('kq-edit-btn');if(ed)ed.style.order=String(o[o.length-1]==='quit'?o.length:60);
 }
 window.kcQbarApply=qoApply;
 function qbMenu(btn){
@@ -128,9 +131,9 @@ function qbMenu(btn){
   const draw=()=>{const h=qbHidden(),o=qoGet();
     m.innerHTML=`<div class="kqb-h"><b>Barre du haut</b><small>Glisse une ligne pour changer l’ordre</small></div><div class="kqb-list">`
       +o.map(k=>{const d=QO.find(x=>x[0]===k);
-        /* v133 : Musique, Sons et Cours = 3 lignes séparées avec un interrupteur chacune (comme Cours ↔ Annales) */
-        if(k==='media')return `<div class="kqb-o kqb-mg" data-k="media">${[['mus','queue_music','Musique (ma playlist)'],['amb','graphic_eq','Sons d’ambiance'],['crs','menu_book','Cours à côté']].map(([kk,ic,n])=>`<div class="kqb-r"><span class="ms kqb-grip" title="Glisser pour ranger">drag_indicator</span><span class="ms">${ic}</span><span>${esc(n)}</span>${sw(kk,h)}</div>`).join('')}</div>`;
-        return `<div class="kqb-r kqb-o" data-k="${k}"><span class="ms kqb-grip" title="Glisser pour ranger">drag_indicator</span><span class="ms">${d[1]}</span><span>${esc(d[2])}</span>${sw(k,h)}</div>`;}).join('')
+        return `<div class="kqb-r kqb-o" data-k="${k}"><span class="ms kqb-grip" title="Glisser pour ranger">drag_indicator</span><span class="ms">${d[1]}</span><span>${esc(d[2])}</span>${QLOCK.includes(k)?'<small class="kqb-lk">toujours là</small>':sw(k,h)}</div>`;}).join('')
+      +`</div><div class="kqb-h kqb-h2"><b>Autour de la question</b></div><div class="kqb-list2">`
+      +QF.map(d=>`<div class="kqb-r"><span class="ms">${d[1]}</span><span>${esc(d[2])}</span>${sw(d[0],h)}</div>`).join('')
       +`</div><div class="kqb-f"><button type="button" class="btn btn-g btn-sm" data-qbr>Tout remettre</button><button type="button" class="btn btn-p btn-sm" data-qbx>Terminé</button></div>`;};
   draw();document.body.appendChild(m);
   const r=btn.getBoundingClientRect();m.style.top=Math.round(r.bottom+8)+'px';m.style.right=Math.max(8,Math.round(innerWidth-r.right))+'px';

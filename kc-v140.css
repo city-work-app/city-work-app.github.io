@@ -1,0 +1,53 @@
+/* =========================================================
+   kc-v140.css — 12 déc. 2026
+   §1 PDF : une seule couleur de surlignage à la fois (kc-v91.js, hlCut / kcAnn), même jaune partout, gras net
+   §2 Barre d'un texte : surligner, souligner, barrer
+   §3 Fenêtre « Réviser » : les niveaux toujours visibles
+   §4 Barre du haut (QCM et Cours ↔ Annales) : tout se range
+   ========================================================= */
+:root{--kp-ref:#ffe066}
+/* §1 — la transparence est sur le calque entier : deux rectangles qui se touchent ne font plus de bande foncée */
+.k140-an{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:var(--kp-hl,.81)}
+.k140-an>i{position:absolute;display:block;border-radius:3px}
+.k140-an>i.k91-trx{opacity:0}
+.k96-hlhid .k140-an{opacity:0!important}
+#kst .kst-ov{opacity:var(--kp-hl,.81)}
+#kst .kst-ov .kst-seg{border-radius:3px}
+#kst .kst-ov .kst-hl,#kst .kst-ov .kst-hl.cur,#kst .kst-ov .kst-hl.weak,#kst .kst-ov .kst-hl.cur.weak{background:var(--kp-ref);opacity:1;box-shadow:none}
+#kst .kst-ov .kst-hl.srch{background:#a5d8ff}
+.ca-v{--ca-hy:var(--kp-ref);--ca-sy:var(--kp-ref)}
+#ca-pages-course .ca-ov{opacity:var(--kp-hl,.81)}
+#ca-pages-course .ca-ov .ca-mk.ca-c1,#ca-pages-course .ca-ov .ca-mk.ca-c2,#ca-pages-course .ca-ov .ca-mk.ca-c3{opacity:1}
+#ca-pages-course .ca-ov .ca-mk.user:not(.sel):not(:hover){box-shadow:none}
+#ca-pages-course .ca-ov .ca-mk.user.sel,#ca-pages-course .ca-ov .ca-mk.user:hover{box-shadow:inset 0 0 0 2px #e0b400}
+.k91-bdc.net{mix-blend-mode:normal}
+/* §2 */
+.k93-obar{flex-wrap:wrap;max-width:calc(100vw - 16px);justify-content:center}
+.k140-hlt{display:inline-grid;place-items:center;width:24px;opacity:.75}
+.k140-hlt .ms{font-size:18px}
+/* §3 */
+.mb3 .diff-pill:disabled{opacity:.38;cursor:default}
+.k140-dh{margin:-4px 2px 14px;font-size:12px;line-height:1.45;color:var(--kc-ink-2);text-align:left}
+.k140-dh[hidden]{display:none}
+/* §4 */
+#screen-quiz .kq-tools>.kq-media-grp{display:contents}
+body.kqh-view #k137-vb{display:none!important}
+body.kqh-title #screen-quiz .kq-mode{visibility:hidden}
+body.kqh-prog #screen-quiz .kq-pbar{display:none!important}
+body.kqh-count #screen-quiz #qn{visibility:hidden}
+body.kqh-score #screen-quiz #qsc{visibility:hidden}
+body.kqh-count.kqh-score #screen-quiz .kq-pmeta{display:none!important}
+.kq-qb-pop{max-height:calc(100vh - 90px);overflow-y:auto;overscroll-behavior:contain}
+.kqb-h2{padding-top:12px}
+.kqb-list2 .kqb-r{cursor:default}
+.kqb-list2 .kqb-r>span:nth-child(1){flex:none}
+.kqb-lk{font-size:11.5px;color:var(--kc-ink-2)}
+body.kqh-badges #screen-quiz .kq-badges>*,body.kqh-mtr #screen-quiz .kq-mini .k138-trw,body.kqh-mcr #screen-quiz #kq-crs-btn,body.kqh-mfav #screen-quiz .kq-mini .kq-fav,body.kqh-mboy #screen-quiz .kq-mini .kq-boy{display:none!important}
+.k91-topm{max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}
+.k140-ph2{margin:12px 0 4px!important;font-size:13.5px!important}
+.k140-xl{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+.k91-topm .k140-xl .k91-ti{cursor:default;touch-action:auto}
+body.k140h-ttl #ca-viewer .ca-ttl>b,body.k140h-pgi #ca-viewer #ca-pgi,body.k140h-sub #ca-viewer #ca-sub,body.k140h-dtr #ca-viewer .k134-trq,body.k140h-dmx #ca-viewer .ca-dmax,body.k140h-rail #ca-viewer .kx-rail{display:none!important}
+body.k140h-toc #ca-viewer .ca-dh .k90-toc{visibility:hidden}
+body.k140h-find #kst .kst-find,body.k140h-srch #kst .kst-srch,body.k140h-stoc #kst .k90-toc,body.k140h-shits #kst .kst-hits{display:none!important}
+body.k140h-find.k140h-srch #kst .kst-bar{display:none!important}

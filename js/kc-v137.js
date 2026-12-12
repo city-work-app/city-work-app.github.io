@@ -186,7 +186,7 @@ function headBtn(){
   let b=$('k137-vb');
   if(!b){b=document.createElement('button');b.type='button';b.id='k137-vb';b.className='kq-ib';b.setAttribute('aria-label','Affichage des questions');
     b.addEventListener('click',e=>{e.stopPropagation();viewMenu(b);});
-    const pal=t.querySelector('[onclick^="kcColorsOpen"]');if(pal)t.insertBefore(b,pal);else t.prepend(b);}
+    const pal=t.querySelector('[onclick^="kcColorsOpen"]');if(pal)t.insertBefore(b,pal);else t.prepend(b);if(window.kcQbarApply)window.kcQbarApply();}
   const v=VIEWS.find(x=>x[0]===view());b.innerHTML=`<span class="ms">${v[1]}</span>`;b.title='Affichage : '+v[2]+' (cliquer pour changer)';
 }
 function setView(v){

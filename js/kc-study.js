@@ -327,7 +327,7 @@ function menu(btn){
   setTimeout(()=>document.addEventListener('pointerdown',function o(ev){if(!m.contains(ev.target)){m.remove();document.removeEventListener('pointerdown',o,true);}},true),0);
 }
 /* v120 : intensité des surlignages (cours du QCM + Cours ↔ Annales), réglable dans le menu ⋮ */
-function hlInt(){const v=+LS('kp_hl_int','85');return v>=20&&v<=100?v:85;}
+function hlInt(){const v=+LS('kp_hl_int','81');return v>=20&&v<=100?v:81;}
 function hlIntApply(){document.documentElement.style.setProperty('--kp-hl',(hlInt()/100).toFixed(2));}
 hlIntApply();
 window.kcHlRow=function(){const v=hlInt();return `<div class="kp-hlrow"><span class="ms">opacity</span><label><span>Couleur des surlignages</span><input type="range" min="20" max="100" step="5" value="${v}" aria-label="Intensité de la couleur des surlignages"><small><i>Plus clair</i><i>Plus fort</i></small></label></div>`;};
@@ -504,13 +504,16 @@ async function renderPage(el){
   try{
     const page=await pdf.getPage(n);if(pdf!==ST.pdf)return;
     const v1=page.getViewport({scale:1}),dpr=Math.min(2,devicePixelRatio||1),sc=w/v1.width,vp=page.getViewport({scale:sc*dpr});
-    const cv=el.querySelector('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+    const cv=el.querySelector('canvas'),tk={};cv._busy=tk;cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
     if(el._task)try{el._task.cancel();}catch(e){}
     /* v88 : surlignages cachés → on cache aussi les surlignages / notes faits dans le PDF lui-même (annotations) */
     const ro={canvasContext:cv.getContext('2d'),viewport:vp};
     const hide=!hlOn()&&!ST.reveal;el.dataset.ann=hide?'0':'1';
     try{if(hide&&pdfjsLib.AnnotationMode)ro.annotationMode=pdfjsLib.AnnotationMode.DISABLE;}catch(e){}
-    el._task=page.render(ro);await el._task.promise;
+    /* v140 : les surlignages du PDF lui-même sont posés sur un calque (même jaune que les miens, jamais deux couches) */
+    const AN=!hide&&window.kcAnn?await window.kcAnn.prep(pdf,page,true):null;if(AN)ro.annotationMode=AN.mode;
+    el._task=page.render(ro);await el._task.promise;if(cv._busy===tk){cv._busy=null;cv._k91px=null;}
+    if(window.kcAnn)window.kcAnn.paint(el,AN);
     el.dispatchEvent(new CustomEvent('kst-rendered',{bubbles:true}));   /* v94 : l'éditeur du PDF (kc-v91.js) redessine mes modifications */
   }catch(e){}
   drawOverlay(el);
@@ -530,7 +533,7 @@ function drawOverlay(el){
     if(!cls&&!ST.pick)return;
     (cls&&ST.cut&&ST.cut[s.id]&&!srch.has(s.id)?ST.cut[s.id].map(i=>s.r[i]).filter(Boolean):s.r).forEach(r=>{h+=`<i class="kst-seg ${cls}" data-id="${s.id}" style="left:${(r[0]*100).toFixed(2)}%;top:${(r[1]*100).toFixed(2)}%;width:${((r[2]-r[0])*100).toFixed(2)}%;height:${((r[3]-r[1])*100).toFixed(2)}%"></i>`;});
   });
-  ov.innerHTML=h;
+  ov.innerHTML=h;if(window.kcHlCut)window.kcHlCut(el);
 }
 function redrawAll(){
   /* v88 : si l'affichage des annotations du PDF doit changer, on redessine les pages */
@@ -916,16 +919,20 @@ wrapFn('doQuit',null,()=>{resSave();});
 
 /* ═════════════ 5. Fenêtre « Réviser » (blocs) ═════════════ */
 const DL={new:'Nouvelles',hard:'Difficiles',medium:'Moyennes',easy:'Faciles',acquired:'Acquises'};   /* v138 : « Acquises » (réussies 2 fois d'affilée) séparées des faciles */
+const DT={new:'Jamais faites',hard:'Ratées la dernière fois',medium:'Réussies après une erreur',easy:'Réussies une fois',acquired:'Réussies 2 fois de suite'};
 function diffCounts(){const o={acquired:0,easy:0,medium:0,hard:0,new:0};(window._blockQs||[]).forEach(q=>{const d=typeof getDiff==='function'?getDiff(q.id):'new';if(o[d]!=null)o[d]++;});return o;}
 window._initBlocksModal=function(n){
   const tc=$('total-count');if(tc)tc.textContent=n;
   const C=diffCounts(),kinds=Object.keys(C).filter(k=>C[k]>0);
   document.querySelectorAll('#modal-blocks .diff-pill').forEach(p=>{const k=p.dataset.diff,c=C[k]||0;
-    p.classList.toggle('diff-pill-active',c>0);p.style.opacity='';p.hidden=!c;p.disabled=!c;
+    /* v140 : les niveaux sont toujours tous affichés (0 = grisé) → on comprend où sont passées les « Faciles » */
+    p.classList.toggle('diff-pill-active',c>0);p.style.opacity='';p.hidden=k==='new'&&!c;p.disabled=!c;p.title=DT[k];
     p.innerHTML=`${DL[k]}<em>${c}</em>`;});
+  let hp=$('k140-dh');const rw=$('mb2-diff-row');if(rw&&!hp){hp=document.createElement('p');hp.id='k140-dh';hp.className='k140-dh';hp.textContent='Facile = réussie 1 fois. Réussie 2 fois de suite, elle devient acquise.';rw.after(hp);}
+  if(hp)hp.hidden=C.new===n;
   const row=$('mb2-diff-row'),one=$('mb2-one');
-  if(row)row.hidden=kinds.length<2;
-  if(one){one.hidden=kinds.length!==1;
+  if(row)row.hidden=C.new===n;
+  if(one){one.hidden=C.new!==n;
     if(kinds.length===1){const k=kinds[0];one.innerHTML=k==='new'?`<span class="ms">fiber_new</span><span>Ces ${n} questions sont <b>nouvelles</b> : tu ne les as encore jamais faites. Les filtres Facile / Moyen / Difficile apparaîtront quand tu y auras répondu.</span>`:`<span class="ms">info</span><span>Toutes ces questions sont <b>${DL[k].toLowerCase()}</b> pour toi.</span>`;}}
   const pre=$('mb2-prog');
   if(pre){const tot=n||1;pre.innerHTML=Object.keys(C).map(k=>C[k]?`<i class="mb2-pg-${k}" style="width:${(C[k]/tot*100).toFixed(1)}%" title="${DL[k]} : ${C[k]}"></i>`:'').join('');}

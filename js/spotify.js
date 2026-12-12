@@ -145,7 +145,21 @@
     if (tEl) tEl.textContent = t.name; if (aEl) aEl.textContent = t.artist;
     if (img && t.cover) { img.src = t.cover; img.style.cssText = 'display:block!important;width:34px;height:34px;object-fit:cover;border-radius:7px;opacity:1;transition:opacity .2s;'; if (ph) ph.style.display = 'none'; }
     try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
+    /* v140 : artistes écoutés récemment (pour l'habitant aux écouteurs de « Ma ville ») — reste sur l'appareil */
+    try { if (t.artist && t.name) { const L = JSON.parse(localStorage.getItem('kp_mus_seen') || '[]').filter(q => q[1] !== t.name); L.unshift([t.artist, t.name]); localStorage.setItem('kp_mus_seen', JSON.stringify(L.slice(0, 60))); } } catch (e) {}
   }
+  /* v140 : goûts = file d'attente (la playlist en cours) + titres aimés ; puis ajout d'un titre à la file */
+  window.spTaste = async function () {
+    if (!spToken) return null;
+    const q = await spFetch('/me/player/queue'), l = await spFetch('/me/tracks?limit=50');
+    const T = [].concat((q && q.currently_playing) || [], (q && q.queue) || [], ((l && l.items) || []).map(i => i.track)).filter(t => t && t.artists);
+    return { artists: T.map(t => t.artists[0] && t.artists[0].name).filter(Boolean), tracks: T.map(t => t.name) };
+  };
+  window.spAddTrack = async function (name, artist) {
+    if (!spToken) return false;
+    const r = await spFetch('/search?type=track&limit=1&q=' + encodeURIComponent(`track:${name} artist:${artist}`)), t = r && r.tracks && r.tracks.items[0];
+    return t ? !!(await spFetch('/me/player/queue?uri=' + encodeURIComponent(t.uri), 'POST')) : false;
+  };
 
   /* ═══════════════════════════════════════════════════════════════
      CRYPTO — PKCE helpers
