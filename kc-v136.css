@@ -10,7 +10,7 @@
 @keyframes k136blink{from{opacity:.55}to{opacity:1}}
 
 /* zoom au pavé tactile : le défilement horizontal ne « passe » plus au navigateur (geste retour) */
-#ca-viewer,#ca-viewer [id^="ca-scroll-"],#kst,#kst-sc{overscroll-behavior-x:none}
+#kst,#kst-sc{overscroll-behavior-x:none}   /* v138 : plus dans #ca-viewer — non zoomé, le geste « retour » ferme le lecteur (js/kc-v138.js) */
 
 /* ── Lecteur YouTube plus lisible ── */
 .kmu-dock .kmu-dtx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}

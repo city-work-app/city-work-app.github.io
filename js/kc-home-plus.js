@@ -44,30 +44,30 @@ window.kcDlg=kcDlg;
 /* ───────── Objectif du jour ───────── */
 window.kcGoalDialog=function(){
   let cur=10;try{cur=dailyGoal||10;}catch(e){}
-  const chips=[10,20,30,50,80,100];
+  const chips=[20,50,100,150,200,300,500];
   kcDlg({title:'Objectif du jour',sub:'Combien de questions veux-tu faire chaque jour ?',icon:'flag',
     body:`<div class="kc-goal">
       <button class="kc-goal-b" data-d="-5" aria-label="Moins"><span class="ms">remove</span></button>
-      <div class="kc-goal-v"><input id="kc-goal-in" type="number" min="1" max="500" value="${cur}" data-no-step inputmode="numeric"><small>questions / jour</small></div>
+      <div class="kc-goal-v"><input id="kc-goal-in" type="number" min="1" max="5000" value="${cur}" data-no-step inputmode="numeric"><small>questions / jour</small></div>
       <button class="kc-goal-b" data-d="5" aria-label="Plus"><span class="ms">add</span></button></div>
-      <input id="kc-goal-r" class="kc-range" type="range" min="5" max="150" step="5" value="${Math.min(150,cur)}">
+      <input id="kc-goal-r" class="kc-range" type="range" min="5" max="500" step="5" value="${Math.min(500,cur)}">
       <div class="kc-goal-chips">${chips.map(n=>`<button class="kc-chip${n===cur?' on':''}" data-n="${n}">${n}</button>`).join('')}</div>
       <p class="kc-goal-hint" id="kc-goal-hint"></p>`,
     foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok><span class="ms">check</span>Enregistrer</button>',
     onOpen(bg){
       const inp=bg.querySelector('#kc-goal-in'),rg=bg.querySelector('#kc-goal-r'),hint=bg.querySelector('#kc-goal-hint');
-      const set=n=>{n=Math.max(1,Math.min(500,Math.round(n)||1));inp.value=n;rg.value=Math.min(150,n);
+      const set=n=>{n=Math.max(1,Math.min(5000,Math.round(n)||1));if(+inp.value!==n)inp.value=n;rg.value=Math.min(500,n);rg.style.setProperty('--p',Math.min(100,(n-5)/495*100)+'%');
         bg.querySelectorAll('.kc-chip').forEach(c=>c.classList.toggle('on',+c.dataset.n===n));
         const min=Math.round(n*0.6);hint.textContent=`≈ ${min<60?min+' min':Math.floor(min/60)+' h '+String(min%60).padStart(2,'0')} par jour${n<=20?' · parfait pour garder le rythme':n<=60?' · un bon rythme de révision':' · rythme intensif, pense aux pauses'}`;};
       set(cur);
-      inp.addEventListener('input',()=>set(+inp.value));
+      inp.addEventListener('input',()=>{if(inp.value.trim())set(+inp.value);});   /* v138 : on peut vider la case pour taper un autre nombre */
       rg.addEventListener('input',()=>set(+rg.value));
-      bg.addEventListener('click',e=>{const c=e.target.closest('.kc-chip');if(c)set(+c.dataset.n);const b=e.target.closest('.kc-goal-b');if(b)set(+inp.value+ +b.dataset.d);});
+      bg.addEventListener('click',e=>{const c=e.target.closest('.kc-chip');if(c)set(+c.dataset.n);const b=e.target.closest('.kc-goal-b');if(b){const v=+inp.value,st=v>=300?50:v>=100?10:5;set(v+Math.sign(+b.dataset.d)*st);}});
       /* v69 : plus de sélection automatique du nombre à l'ouverture (surlignage gênant) */
     },
     onOk(bg){
-      const n=Math.max(1,Math.min(500,parseInt(bg.querySelector('#kc-goal-in').value,10)||0));
-      if(!n){notify('Entre un nombre de questions (1 à 500).','err');return false;}
+      const n=Math.max(1,Math.min(5000,parseInt(bg.querySelector('#kc-goal-in').value,10)||0));
+      if(!n){notify('Entre un nombre de questions (1 à 5000).','err');return false;}
       try{dailyGoal=n;}catch(e){}
       if(typeof saveAll==='function')saveAll();
       notify(`Objectif : ${n} questions par jour`,'ok');

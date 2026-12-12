@@ -326,7 +326,7 @@ window.khEditGoal=function(){
   if(v==null)return;
   const n=parseInt(v,10);
   if(!n||n<1){if(typeof showNotif==='function')showNotif('Entre un nombre de questions (1 à 500).','err');return;}
-  try{dailyGoal=Math.max(1,Math.min(500,n));}catch(e){}
+  try{dailyGoal=Math.max(1,Math.min(5000,n));}catch(e){}
   if(typeof saveAll==='function')saveAll();
   if(typeof showNotif==='function')showNotif(`Objectif mis à jour : ${Math.max(1,Math.min(500,n))} questions/jour ✓`,'ok');
   if(typeof renderHome==='function')renderHome();

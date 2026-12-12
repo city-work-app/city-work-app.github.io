@@ -96,6 +96,7 @@
       .filter(function(c){ return typeof isFolderArchived === 'function' ? !isFolderArchived(c.folderId) : true; })
       .map(function(c){ return c.id; });
     var activeQs = questions.filter(function(q){ return activeCourseIds.indexOf(q.courseId) !== -1; });
+    if (window.kcStatQs) activeQs = kcStatQs(activeQs);
     var total = activeQs.length;
     if (total === 0) { card.style.display = 'none'; return; }
 

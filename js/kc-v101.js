@@ -32,9 +32,9 @@ const isAn=f=>!!f&&(f.isAnnale||f.type==='annales');
 
 /* une seule passe sur les questions : {idCours:{n,ok,mid,q:[]}} */
 function byCourse(){
-  const m={},gd=typeof getDiff==='function'?getDiff:()=>'new';
+  const m={},ns=new Set((G('courses',[])||[]).filter(c=>c.nostat).map(c=>c.id)),gd=typeof getDiff==='function'?getDiff:()=>'new';
   const DD=G('diffData',{})||{};
-  (G('questions',[])||[]).forEach(q=>{if(boy(q.id))return;const x=m[q.courseId]||(m[q.courseId]={n:0,ok:0,mid:0,q:[],pa:Infinity});x.n++;x.q.push(q);{const at=(DD[q.id]&&DD[q.id].attempts)|0;if(at<x.pa)x.pa=at;}/* v137 : nb de fois fini = minimum des passages */const d=gd(q.id);if(d==='acquired'||d==='easy'||d==='medium')x.ok++;else if(d!=='new')x.mid++;/* v133 : même calcul que la page du cours (moyennes = sues) */});
+  (G('questions',[])||[]).forEach(q=>{if(boy(q.id))return;const x=m[q.courseId]||(m[q.courseId]={n:0,ok:0,mid:0,q:[],pa:Infinity});x.n++;x.q.push(q);{const at=(DD[q.id]&&DD[q.id].attempts)|0;if(at<x.pa)x.pa=at;}/* v137 : nb de fois fini = minimum des passages */const d=gd(q.id);x.ns=ns.has(q.courseId);if(d==='acquired'||d==='easy'||d==='medium')x.ok++;else if(d!=='new')x.mid++;/* v133 : même calcul que la page du cours (moyennes = sues) */});
   return m;
 }
 const Z={n:0,ok:0,mid:0,q:[]};
@@ -48,19 +48,35 @@ function mats(B){
     const L=cs.filter(c=>c.folderId===f.id).map(c=>({c,s:B[c.id]||Z,sf:c.subFolderId?sf.find(x=>x.id===c.subFolderId):null}));
     const ord={};sf.filter(x=>x.folderId===f.id).forEach((x,i)=>{ord[x.id]=i+1;});
     L.sort((a,b)=>(a.sf?ord[a.sf.id]||99:0)-(b.sf?ord[b.sf.id]||99:0));
-    return {f,L,n:L.reduce((t,x)=>t+x.s.n,0),ok:L.reduce((t,x)=>t+x.s.ok,0),mid:L.reduce((t,x)=>t+x.s.mid,0),arch:arch(f.id)};
+    return {f,L,n:L.reduce((t,x)=>t+x.s.n,0),ok:L.reduce((t,x)=>t+x.s.ok,0),...(()=>{const C=L.filter(x=>!x.c.nostat&&x.s.n),K=C.length?C:L;return {sn:K.reduce((t,x)=>t+x.s.n,0),sok:K.reduce((t,x)=>t+x.s.ok,0)};})(),mid:L.reduce((t,x)=>t+x.s.mid,0),arch:arch(f.id)};
   });
 }
 function cTile(x,rs){
   if(SEL.on&&SEL.f===x.c.folderId){const on=SEL.set.has(x.c.id);return `<div class="kx-c k129-pk${on?' on':''}" role="button" tabindex="0" data-pk="${x.c.id}"><span class="k125-ck k129-ck" aria-hidden="true"><span class="ms">check</span></span><span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>${pl(x.s.n,'question')}</small></span></div>`;}
   const s=x.s,p=s.n?Math.round(s.ok/s.n*100):0,r=rs['c:'+x.c.id];
   if(!s.n)return `<button type="button" class="kx-c none" data-kq="add" data-id="${x.c.id}"><span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>Aucune question · <u>ajouter</u></small></span></button>`;
-  return `<div class="kx-c" role="button" tabindex="0" data-kq="go" data-id="${x.c.id}">
+  return `<div class="kx-c${x.c.nostat?' k138-ns':''}" role="button" tabindex="0" data-kq="go" data-id="${x.c.id}">
     <span class="kx-ring" style="--p:${p};--rc:${p>=70?'#22c55e':p>=40?'#f59e0b':'#ef4444'}"><i>${p}</i></span>
-    <span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>${x.sf?`<span translate="no">${esc(x.sf.name)}</span> · `:''}${pl(s.n,'question')}${s.pa>0&&s.pa<1e9?`<span class="k137-pass" title="QCM fini ${s.pa} fois (chaque question faite au moins ${s.pa} fois) : la prochaine sera ta ${s.pa+1}e fois"><span class="ms">replay</span>${s.pa}×</span>`:''}</small></span>
+    <span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>${pl(s.n,'question')}${s.pa>0&&s.pa<1e9?`<span class="k137-pass" title="QCM déjà fini ${s.pa} fois"> · ${s.pa}×</span>`:''}${x.c.nostat?'<span class="k138-nsl" title="Ce cours ne compte pas dans tes pourcentages"> · hors stats</span>':''}</small></span>
     ${r?`<button type="button" class="kx-res-b" data-kq="res" data-id="c:${x.c.id}" title="Reprendre à la question ${r.cur+1}">${r.cur}/${r.qids.length}</button>`:''}
     <button type="button" class="kx-mb" data-kq="cm" data-id="${x.c.id}" aria-label="Options du cours"><span class="ms">more_horiz</span></button></div>`;
 }
+/* v138 : les cours rangés dans des dossiers (professeur, sujet…) sont affichés dossier par dossier, avec le % et un bouton « Tout ».
+   Repliés : kp_qcm_gcol ({idDossier:1}). */
+function groups(m,L,rs,q){
+  const row=A=>`<div class="kx-cs">${A.map(x=>cTile(x,rs)).join('')}</div>`;
+  if(!L.length)return '';
+  if(!L.some(x=>x.sf))return row(L);
+  const by=new Map();L.forEach(x=>{const k=x.sf?x.sf.id:'';if(!by.has(k))by.set(k,[]);by.get(k).push(x);});
+  const order=(G('subFolders',[])||[]).filter(x=>x.folderId===m.f.id).map(x=>x.id).filter(k=>by.has(k));
+  [...by.keys()].forEach(k=>{if(k&&!order.includes(k))order.push(k);});if(by.has(''))order.push('');
+  const col=J('kp_qcm_gcol',{});
+  return order.map(k=>{const A=by.get(k),sf=k?A[0].sf:null,C=A.filter(x=>!x.c.nostat&&x.s.n),n=C.reduce((t,x)=>t+x.s.n,0),ok=C.reduce((t,x)=>t+x.s.ok,0),tq=A.reduce((t,x)=>t+x.s.n,0),p=n?Math.round(ok/n*100):0,cl=!q&&!(SEL.on&&SEL.f===m.f.id)&&col[k||'x'+m.f.id];
+    return `<div class="k138-g${cl?' shut':''}"><div class="k138-gh" data-kq="gfold" data-id="${k||'x'+m.f.id}" role="button" tabindex="0" aria-expanded="${!cl}"><span class="ms">${sf?'folder_open':'description'}</span><b${sf?' translate="no"':''}>${sf?esc(sf.name):'Sans dossier'}</b><small>${pl(A.length,'cours','cours')} · ${pl(tq,'question')}</small>${n?`<em style="--rc:${p>=70?'#22c55e':p>=40?'#f59e0b':'#ef4444'}">${p} %</em>`:''}${sf&&tq?`<button type="button" class="k138-gp" data-kq="gall" data-id="${k}" title="Réviser tout ce dossier"><span class="ms">play_arrow</span>Tout</button>`:''}<span class="ms k138-gc">expand_more</span></div>${cl?'':row(A)}</div>`;}).join('');
+}
+function noStat(ids,v){(G('courses',[])||[]).forEach(c=>{if(ids.includes(c.id)){if(v)c.nostat=1;else delete c.nostat;}});if(typeof saveAll==='function')saveAll();renderQcm();
+  notif(v?pl(ids.length,'cours','cours')+' : plus compté'+(ids.length>1?'s':'')+' dans tes pourcentages':'De nouveau compté dans tes stats','ok');}
+window.kcNoStat=noStat;
 function renderQcm(){
   const el=$('kx-qcm');if(!el)return;
   const B=byCourse(),M=mats(B),live=M.filter(m=>!m.arch),done=M.filter(m=>m.arch&&m.n);
@@ -94,20 +110,20 @@ function renderQcm(){
   const sec=m=>{
     let L=m.L;if(q&&!fold(m.f.name).includes(q))L=L.filter(x=>fold(x.c.name+' '+(x.sf?x.sf.name:'')).includes(q));
     if(q&&!L.length)return '';
-    const full=L.filter(x=>x.s.n),none=L.filter(x=>!x.s.n),op=q||sel===m.f.id||!col[m.f.id],p=m.n?Math.round(m.ok/m.n*100):0;
+    const full=L.filter(x=>x.s.n),none=L.filter(x=>!x.s.n),op=q||sel===m.f.id||!col[m.f.id],p=m.sn?Math.round(m.sok/m.sn*100):0;
     const showNone=sel===m.f.id||none.length<3||q;
     return `<section class="kx-mat${op?' open':''}" data-mid="${m.f.id}">
       <header data-kq="fold" data-id="${m.f.id}" role="button" tabindex="0" aria-expanded="${!!op}"><span class="fcx-fold-ic" style="--c:${esc(m.f.color||'var(--kc-primary)')}"><span class="ms">folder</span></span>
         <div><b translate="no">${esc(m.f.name)}</b><small>${pl(m.L.length,'cours','cours')} · ${pl(m.n,'question')}${m.n?` · ${p} % acquis`:''}</small></div>
         ${m.n?`<button type="button" class="btn btn-g" data-kq="all" data-id="${m.f.id}"><span class="ms">play_arrow</span>Tout</button>`:''}
         <button type="button" class="kx-mb" data-kq="mm" data-id="${m.f.id}" aria-label="Options de la matière"><span class="ms">more_horiz</span></button><span class="ms kx-chev">expand_more</span></header>
-      ${op?`<div class="kx-cs">${(SEL.on&&SEL.f===m.f.id?L:full.concat(showNone?none:[])).map(x=>cTile(x,rs)).join('')}${!m.L.length?`<button type="button" class="kx-c none" data-kq="nc" data-id="${m.f.id}"><span class="kx-c-t"><b>Créer un cours</b><small>Cette matière est vide</small></span></button>`:''}</div>${!showNone&&none.length?`<button type="button" class="kx-more" data-kq="f" data-id="${m.f.id}">${pl(none.length,'cours','cours')} sans question</button>`:''}`:''}</section>`;};
+      ${op?`${groups(m,SEL.on&&SEL.f===m.f.id?L:full.concat(showNone?none:[]),rs,q)}${!m.L.length?'<div class="kx-cs">':''}${!m.L.length?`<button type="button" class="kx-c none" data-kq="nc" data-id="${m.f.id}"><span class="kx-c-t"><b>Créer un cours</b><small>Cette matière est vide</small></span></button></div>`:''}${!showNone&&none.length?`<button type="button" class="kx-more" data-kq="f" data-id="${m.f.id}">${pl(none.length,'cours','cours')} sans question</button>`:''}`:''}</section>`;};
   const shown=sel?M.filter(m=>m.f.id===sel):live;
   let h=shown.map(sec).join('');
   if(!sel&&done.length){const dh=DONE||q||!live.some(m=>m.n)?done.map(sec).join(''):'';
     h+=`<button type="button" class="kx-done" data-kq="done"><span class="ms">${dh?'expand_less':'expand_more'}</span>Matières terminées <em>${done.length}</em></button>${dh}`;}
   list.innerHTML=h||(q?'<div class="ah-empty"><span class="ms">search_off</span><b>Rien trouvé</b><small>Essaie un autre mot.</small></div>':'');
-  if(SEL.on){const sec=list.querySelector(`.kx-mat[data-mid="${SEL.f}"]`);if(sec){sec.insertAdjacentHTML('beforeend',`<div class="k125-bar" id="k129-bar"><b></b><small>Maj + clic : plusieurs d’affilée</small><button type="button" class="btn btn-sm btn-g" data-sel="all"></button><button type="button" class="btn btn-sm k125-bad" data-sel="del"><span class="ms">delete</span>Supprimer…</button><button type="button" class="btn btn-sm btn-g" data-sel="end">Terminer</button></div>`);selBar();}else SEL.on=false;}
+  if(SEL.on){const sec=list.querySelector(`.kx-mat[data-mid="${SEL.f}"]`);if(sec){sec.insertAdjacentHTML('beforeend',`<div class="k125-bar" id="k129-bar"><b></b><small>Maj + clic : plusieurs d’affilée</small><button type="button" class="btn btn-sm btn-g" data-sel="all"></button><button type="button" class="btn btn-sm btn-g" data-sel="ns" title="Compter ou non ces cours dans tes pourcentages"><span class="ms">bar_chart_off</span>Hors stats</button><button type="button" class="btn btn-sm k125-bad" data-sel="del"><span class="ms">delete</span>Supprimer…</button><button type="button" class="btn btn-sm btn-g" data-sel="end">Terminer</button></div>`);selBar();}else SEL.on=false;}
 }
 window.kcQcmRender=()=>{if($('kx-qcm'))renderQcm();};
 /* v129 : supprimer des cours depuis la page QCM (un seul : menu ⋯ ; plusieurs : « Sélectionner ») → fenêtre de kc-v125.js
@@ -116,7 +132,7 @@ const selIds=()=>[...document.querySelectorAll('#kx-qcm [data-pk]')].map(x=>x.da
 function selStart(fid,first){SEL.on=true;SEL.f=fid;SEL.set=new Set(first?[first]:[]);SEL.last=-1;Q='';const o=J('kp_qcm_col',{});if(o[fid]){delete o[fid];JS('kp_qcm_col',o);}renderQcm();if(first)SEL.last=selIds().indexOf(first);const sec=document.querySelector(`#kx-qcm .kx-mat[data-mid="${fid}"]`);if(sec)sec.scrollIntoView({block:'start',behavior:'smooth'});}
 function selEnd(){SEL.on=false;SEL.set.clear();renderQcm();}
 window.kcQcmEndSel=()=>{SEL.on=false;SEL.set.clear();};
-function selBar(){const b=$('k129-bar');if(!b)return;const n=SEL.set.size,t=selIds().length;b.querySelector('b').textContent=n?pl(n,'cours','cours')+' sélectionné'+(n>1?'s':''):'Touche les cours à supprimer';b.querySelector('[data-sel=all]').textContent=n===t?'Aucun':'Tout';b.querySelector('[data-sel=del]').disabled=!n;
+function selBar(){const b=$('k129-bar');if(!b)return;const n=SEL.set.size,t=selIds().length;b.querySelector('b').textContent=n?pl(n,'cours','cours')+' sélectionné'+(n>1?'s':''):'Touche les cours à choisir';b.querySelector('[data-sel=all]').textContent=n===t?'Aucun':'Tout';b.querySelector('[data-sel=del]').disabled=!n;b.querySelector('[data-sel=ns]').disabled=!n;
   document.querySelectorAll('#kx-qcm [data-pk]').forEach(x=>x.classList.toggle('on',SEL.set.has(x.dataset.pk)));}
 function delC(ids){if(typeof window.kcDeleteCourses==='function')window.kcDeleteCourses(ids);else notif('Recharge la page pour supprimer','err');}
 async function renameC(id){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c||typeof kcPrompt!=='function')return;const n=await kcPrompt('Nouveau nom du cours',c.name);if(!n||!n.trim())return;c.name=n.trim();if(typeof saveAll==='function')saveAll();renderQcm();notif('Cours renommé','ok');}
@@ -124,6 +140,7 @@ document.addEventListener('click',e=>{
   if(!SEL.on||!e.target.closest)return;
   const b=e.target.closest('#kx-qcm [data-sel]');if(b){e.stopPropagation();const a=b.dataset.sel;
     if(a==='end')selEnd();else if(a==='all'){const t=selIds();if(SEL.set.size===t.length)SEL.set.clear();else t.forEach(id=>SEL.set.add(id));selBar();}
+    else if(a==='ns'&&SEL.set.size){const ids=[...SEL.set],cs=(G('courses',[])||[]).filter(c=>ids.includes(c.id));noStat(ids,!cs.every(c=>c.nostat));}
     else if(a==='del'&&SEL.set.size){const ids=[...SEL.set];delC(ids);}return;}
   const t=e.target.closest('#kx-qcm [data-pk]');if(t){e.stopPropagation();const L=selIds(),i=L.indexOf(t.dataset.pk),id=t.dataset.pk;
     if(e.shiftKey&&SEL.last>=0){const a=Math.min(i,SEL.last),z=Math.max(i,SEL.last),add=!SEL.set.has(id);for(let k=a;k<=z;k++)add?SEL.set.add(L[k]):SEL.set.delete(L[k]);}else SEL.set.has(id)?SEL.set.delete(id):SEL.set.add(id);
@@ -157,10 +174,12 @@ const ACT={
   f(id){SS('kp_qcm_f',id);renderQcm();},
   fold(id){const o=J('kp_qcm_col',{});if(LS('kp_qcm_f','')===id){SS('kp_qcm_f','');}else if(o[id])delete o[id];else o[id]=1;JS('kp_qcm_col',o);renderQcm();},
   done(){DONE=!DONE;renderQcm();},
+  gfold(id){const o=J('kp_qcm_gcol',{});if(o[id])delete o[id];else o[id]=1;JS('kp_qcm_gcol',o);renderQcm();},
+  gall(id){const sf=(G('subFolders',[])||[]).find(x=>x.id===id);if(!sf)return;setCur(sf.folderId);try{curSF=id;}catch(e){}if(typeof startSubFolder==='function')startSubFolder();},
   nav(id){if(id==='all-flashcards'&&typeof openAllFlashcards==='function')openAllFlashcards();else showScreen(id);},
   new(_,b){kcAhMenu(b,[['playlist_add','Importer des questions',()=>pickCourse('Importer des questions',addTo)],['menu_book','Nouveau cours',()=>newCourse(LS('kp_qcm_f',''))],['create_new_folder','Nouvelle matière',()=>openModal('modal-nf')],'-',['history_edu','Importer une annale en PDF',()=>annaleImportOpen()]]);},
   cm(id,b){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;const go=f=>()=>{setCur(c.folderId,id);f();};
-    kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))],['edit','Renommer',()=>renameC(id)],['checklist','Sélectionner plusieurs cours',()=>selStart(c.folderId,id)],'-',['delete','Supprimer…',()=>delC([id]),'bad']]);},
+    kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))],['edit','Renommer',()=>renameC(id)],['checklist','Sélectionner plusieurs cours',()=>selStart(c.folderId,id)],[c.nostat?'bar_chart':'bar_chart_off',c.nostat?'Compter dans les stats':'Ne pas compter dans les stats',()=>noStat([id],!c.nostat)],'-',['delete','Supprimer…',()=>delC([id]),'bad']]);},
   mm(id,b){kcAhMenu(b,[['shuffle','Réviser toute la matière',()=>ACT.all(id)],['format_list_numbered','Cours après cours, dans l’ordre',()=>{setCur(id);startMatiereSequential();}],['add','Nouveau cours',()=>newCourse(id)],'-',['sort_by_alpha','Ranger les cours de A à Z',()=>sortMat(id,1)],['swap_vert','Ranger les cours de Z à A',()=>sortMat(id,-1)],['checklist','Sélectionner des cours (supprimer)',()=>selStart(id)],['drag_indicator','Choisir l’ordre à la main',()=>notif(LS('kp_qcm_f','')===id||!J('kp_qcm_col',{})[id]?'Glisse un cours avec la souris pour le mettre où tu veux':'Ouvre la matière, puis glisse un cours avec la souris','ok')],'-',['open_in_full','Ouvrir la matière',()=>openFolder(id)]]);}
 };
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#kx-qcm [data-kq]');if(!b)return;e.stopPropagation();const f=ACT[b.dataset.kq];if(f)f(b.dataset.id||'',b);});

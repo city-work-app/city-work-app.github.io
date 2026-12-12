@@ -119,10 +119,8 @@ body.cobalt .km-app .km-t:focus, body.cobalt .km-app .km-t:focus-visible, body.c
 .kdr-cats.k132-start.k132-end, .kpl-tabs.k132-start.k132-end { -webkit-mask-image: none; mask-image: none; }
 
 /* ── Fenêtre Réviser : la carte « reprendre » ne s'écrase plus en colonne ── */
-.mb3-resume { flex-wrap: wrap; }
-.mb3-resume > div, .mb3-resume .kr3-tx { flex: 1 1 220px; min-width: 200px; }
+/* v138 : « flex:1 1 220px » retiré — la carte est en colonne depuis v123, 220px devenait une HAUTEUR (carte géante) */
 .mb3-resume b, .mb3-resume small { white-space: normal; overflow-wrap: normal; word-break: normal; }
-.mb3-resume .kr3-act, .mb3-resume > .btn { flex-wrap: wrap; }
 
 /* ── Sélection du PDF : niveaux d'intensité ── */
 .k132-lv { display: inline-flex; align-items: center; gap: 3px; margin: 0 4px; padding: 3px; border-radius: 9px; background: rgba(255, 255, 255, .06); }

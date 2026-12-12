@@ -229,7 +229,7 @@ function modalExtras(){
   let pc=$('k137-pass-m');const p=passes(qs);
   const host=m.querySelector('.mb2-head');
   if(host){if(!pc){pc=document.createElement('div');pc.id='k137-pass-m';pc.className='k137-pass-m';host.appendChild(pc);}
-    pc.hidden=!p;if(p)pc.innerHTML=`<span class="ms">replay</span>Déjà fini ${p} fois · ce sera ta <b>${ord(p+1)} fois</b>`;}
+    pc.hidden=!p;if(p)pc.textContent=`Déjà fait ${p} fois`;}
 }
 function paintView(){const vr=$('k137-view');if(!vr)return;const v=view();
   vr.innerHTML=`<div class="mb3-sec">Affichage des questions</div><div class="k137-vs">${VIEWS.map(x=>`<button type="button" data-v="${x[0]}" class="${x[0]===v?'on':''}" title="${esc(x[3])}"><span class="ms">${x[1]}</span><b>${esc(x[2])}</b><small>${esc(x[3])}</small></button>`).join('')}</div>`;}
@@ -238,7 +238,7 @@ wrapFn('_initBlocksModal',()=>{setTimeout(modalExtras,0);});
   const g=function(){const r=f.apply(this,arguments);return FAV.on&&Array.isArray(r)?r.filter(q=>isFavorite(q.id)):r;};g._k137f=true;window._getFilteredBlockQs=g;};w();})();
 (function(){const w=()=>{const f=window._updateDiffCount;if(typeof f!=='function'){setTimeout(w,300);return;}if(f._k137f)return;
   const g=function(){const r=f.apply(this,arguments);try{if(FAV.on&&window._blockQs){const sel=typeof _getSelectedDiffs==='function'?_getSelectedDiffs():[];
-    const n=window._blockQs.filter(q=>{let d=getDiff(q.id);if(d==='acquired')d='easy';return sel.includes(d)&&isFavorite(q.id);}).length;
+    const n=window._blockQs.filter(q=>sel.includes(getDiff(q.id))&&isFavorite(q.id)).length;
     const go=$('mb2-go-n');if(go)go.textContent=n+' question'+(n>1?'s':'');const el=$('blocks-diff-count');if(el)el.textContent=n+' en favori';}}catch(e){}return r;};
   g._k137f=true;window._updateDiffCount=g;};w();})();
 

@@ -356,6 +356,7 @@ window.renderMatieresHub = function () {
     if (typeof isBoycotted === 'function' && isBoycotted(q.id)) return;
     const a = byF[fid] || (byF[fid] = { n: 0, m: 0, h: 0 });
     a.n++;
+    if (c.nostat) { a.x = (a.x || 0) + 1; return; }   // v138 : cours pas compté dans les stats
     const d = typeof getDiff === 'function' ? getDiff(q.id) : 'new';
     if (d === 'easy' || d === 'acquired' || d === 'medium') a.m++; else if (d === 'hard') a.h++;
   });
@@ -368,7 +369,7 @@ window.renderMatieresHub = function () {
   const done = regular.filter(f => isDone(f.id));
   const row = (f, sec) => {
     const a = byF[f.id] || { n: 0, m: 0, h: 0 };
-    const pct = a.n ? Math.round(a.m / a.n * 100) : 0;
+    const pct = a.n ? Math.round(a.m / Math.max(1, a.n - (a.x || 0)) * 100) : 0;
     const nc = nCourses(f.id);
     const fid   = f.id;
     const fname = f.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');

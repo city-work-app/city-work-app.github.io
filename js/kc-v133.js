@@ -169,7 +169,7 @@ function openCardMenu(b,x,y){
     place(m,x,y);
   });
 }
-const skip=t=>!!t.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""],#ca-viewer,#kst,.km-app,#screen-city,#screen-house,canvas,video,iframe,.k91-pop,#kex,#kch,.kc-dlg-bg,.mdbg.open,.k133-cm');
+const skip=t=>!!t.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""],#ca-viewer,#kst,.km-app,#screen-city,#screen-house,canvas,video,iframe,.k91-pop,.kex,#kch,.kc-dlg-bg,.mdbg.open,.k133-cm');
 addEventListener('contextmenu',e=>{
   if(e.defaultPrevented||e.shiftKey)return;   /* Maj + clic droit = menu habituel du navigateur */
   const t=e.target;if(!(t instanceof Element)||skip(t))return;

@@ -390,7 +390,7 @@ function renderHome(){
   const dtcTotal=document.getElementById('dtc-total');if(dtcTotal)dtcTotal.textContent=questions.filter(q=>!isBoycotted(q.id)).length;
 
   // Maîtrise globale
-  const _allQ=questions.filter(q=>!isBoycotted(q.id));
+  const _allQ=kcStatQs(questions.filter(q=>!isBoycotted(q.id)));
   const _mastQ=_allQ.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
   const _mastPctGlobal=_allQ.length?Math.round((_mastQ/_allQ.length)*100):0;
   const _mastColor=(_mastPctGlobal>=70?'#22c55e':_mastPctGlobal>=40?'#f59e0b':'#ef4444');
@@ -508,8 +508,8 @@ function renderHome(){
     const fq=questions.filter(q=>fc.some(c=>c.id===q.courseId));
     const total=fq.length;
     // Mastery calculation
-    const _fcEasyN=fq.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired'||d==='medium';}).length;
-    const _fcMastPct=total?Math.round(_fcEasyN/total*100):0;
+    const _fcSt=kcStatQs(fq),_fcEasyN=_fcSt.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired'||d==='medium';}).length;
+    const _fcMastPct=total?Math.round(_fcEasyN/_fcSt.length*100):0;
     const _fcMastColor=_fcMastPct>=80?'#22c55e':'var(--primary)';
     let progressHtml='';
     if(total>0&&!archived){
@@ -737,8 +737,8 @@ function renderMatiere(){
   const allCourses=courses.filter(c=>c.folderId===curF);
   const fq=questions.filter(q=>allCourses.some(c=>c.id===q.courseId));
   // Calcul du pourcentage de maîtrise
-  const _masteredCount=fq.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
-  const _mastPct=fq.length?Math.round((_masteredCount/fq.length)*100):0;
+  const _stQ=kcStatQs(fq),_masteredCount=_stQ.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
+  const _mastPct=fq.length?Math.round((_masteredCount/_stQ.length)*100):0;
   const _mastColor=(_mastPct>=70?'#22c55e':_mastPct>=40?'#f59e0b':'#ef4444');
   document.getElementById('matiere-hdr').innerHTML=`
     <div class="kf-title-row"><button class="kf-ic kf-ic-btn" onclick="openEditFolderColor()" title="Changer la couleur" style="--c:${f.color}"><span class="ms">school</span></button><h1 class="kf-title">${f.name}</h1><button class="bico" onclick="openRenameFolder('${f.id}')" title="Renommer"><span class="ms" style="font-size:18px">edit</span></button></div>
@@ -852,8 +852,8 @@ function renderSubFolder(){
   const f=folders.find(x=>x.id===sf.folderId);
   const sfCourses=courses.filter(c=>c.subFolderId===curSF);
   const sfQs=questions.filter(q=>sfCourses.some(c=>c.id===q.courseId));
-  const _sfMasteredCount=sfQs.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
-  const _sfMastPct=sfQs.length?Math.round((_sfMasteredCount/sfQs.length)*100):0;
+  const _sfSt=kcStatQs(sfQs),_sfMasteredCount=_sfSt.filter(q=>{ const d=getDiff(q.id); return d==='easy'||d==='acquired'||d==='medium'; }).length;
+  const _sfMastPct=sfQs.length?Math.round((_sfMasteredCount/_sfSt.length)*100):0;
   const _sfMastColor=(_sfMastPct>=70?'#22c55e':_sfMastPct>=40?'#f59e0b':'#ef4444');
   document.getElementById('subfolder-hdr').innerHTML=`
     <button class="kf-crumb" onclick="showScreen('matiere')"><span class="ms">arrow_back</span>${f?f.name:'Retour'}</button>

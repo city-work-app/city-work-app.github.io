@@ -433,9 +433,16 @@ function getDiff(qid){
   }
   if(!d.lastCorrect)return 'hard';
   if(d.prevCorrect===false)return 'medium';
-  if((d.lastTimeSpent||0)>FAST_THRESHOLD_SECS)return 'easy';
-  return 'acquired';
+  /* v138 : acquise = réussie 2 fois d'affilée (le temps de réponse ne compte plus) ; facile = réussie du premier coup, à confirmer */
+  return d.prevCorrect===true?'acquired':'easy';
 }
+/* v138 : cours « pas comptés dans les stats » (c.nostat) → retirés de tous les pourcentages de maîtrise.
+   Si tout est exclu (on regarde juste ce cours-là), on garde la liste telle quelle. */
+function kcStatQs(qs){
+  const x=new Set((courses||[]).filter(c=>c.nostat).map(c=>c.id));if(!x.size)return qs;
+  const r=(qs||[]).filter(q=>!x.has(q.courseId));return r.length?r:qs;
+}
+window.kcStatQs=kcStatQs;
 function getDiffBadge(diff){
   if(diff==='hard')return{text:'Difficile',cls:'diff-hard'};
   if(diff==='medium')return{text:'Moyen',cls:'diff-med'};

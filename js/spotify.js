@@ -821,17 +821,22 @@
     /* Seek drag */
     const seekTrack = document.getElementById('sp-seek-track');
     if (seekTrack) {
+      /* v138 : toute la bande autour de la barre (≈ 26 px de haut) sert à la saisir ; temps visé affiché au survol */
+      const tip = document.createElement('span'); tip.className = 'k138-seek-tip'; seekTrack.appendChild(tip);
+      const ft = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+      const showTip = ev => { const r = seekTrack.getBoundingClientRect(), p = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); tip.style.left = p * 100 + '%'; tip.textContent = ft(p * _durationMs); };
+      seekTrack.addEventListener('mousemove', showTip);
+      document.addEventListener('mousemove', ev => { if (_seekDragging) showTip(ev); });
       seekTrack.addEventListener('mousedown', function (e) {
-        _seekDragging = true;
+        _seekDragging = true; seekTrack.classList.add('drag'); e.preventDefault();
         clearInterval(_spProgressTimer);
         spSeekFromEvent(e, this);
         const onMove = ev => {
           if (!_seekDragging) return;
-          spSeekFromEvent(ev, document.getElementById('sp-seek-track'));
-          spSendSeek();
+          spSeekFromEvent(ev, document.getElementById('sp-seek-track'));   // v138 : l'ordre part au relâchement (moins d'appels à Spotify)
         };
         const onUp = () => {
-          _seekDragging = false;
+          _seekDragging = false; seekTrack.classList.remove('drag');
           document.removeEventListener('mousemove', onMove);
           document.removeEventListener('mouseup',   onUp);
           spSendSeek();

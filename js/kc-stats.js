@@ -171,12 +171,12 @@ function render(){
   root.classList.add('ks3');
   const D=data(),days=+range,P=periodStats(D,days,0),Q=periodStats(D,days,1),S=streaks(D);
   const R=RANGES.find(r=>r[0]===range),per=R[1],perL=R[2];
-  const allQ=D.qs.filter(q=>!D.boy(q.id));
+  const allQ=(window.kcStatQs||(x=>x))(D.qs.filter(q=>!D.boy(q.id)));
   const cnt={acquired:0,easy:0,medium:0,hard:0,new:0};allQ.forEach(q=>{const d=D.gd(q.id);cnt[d in cnt?d:'new']++;});
   const tot=allQ.length||1,mastPct=Math.round((cnt.acquired+cnt.easy+cnt.medium)/tot*100),seenPct=Math.round((tot-cnt.new)/tot*100);
   const parts=[
-    {k:'acquired',l:'Acquises',d:'Réussies 2 fois de suite, rapidement',n:cnt.acquired,c:'#22C55E'},
-    {k:'easy',l:'Faciles',d:'Réussies 2 fois de suite, en prenant ton temps',n:cnt.easy,c:'#A3E635'},
+    {k:'acquired',l:'Acquises',d:'Réussies 2 fois de suite',n:cnt.acquired,c:'#22C55E'},
+    {k:'easy',l:'Faciles',d:'Réussies du premier coup, à confirmer une 2e fois',n:cnt.easy,c:'#A3E635'},
     {k:'medium',l:'Moyennes',d:'Réussies la dernière fois, ratées juste avant',n:cnt.medium,c:'#F59E0B'},
     {k:'hard',l:'Difficiles',d:'Ratées la dernière fois',n:cnt.hard,c:'#EF4444'},
     {k:'new',l:'Jamais vues',d:'Pas encore rencontrées en QCM',n:cnt.new,c:'color-mix(in srgb,var(--kc-ink-2) 30%,transparent)'}];

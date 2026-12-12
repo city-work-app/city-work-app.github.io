@@ -1713,8 +1713,8 @@ function tbColor(c){
   else{ED.c=c;SS('kp_k91_c',c);if(!['hl'].includes(ED.tool))ED.tool='hl';}
   /* une couleur choisie alors qu'un de mes effets est sélectionné → il prend cette couleur */
   const s=selObj(),k=ED.tool==='note'?['note']:isInk()?['ul','st','pen','tx']:['hl'];if(s&&k.includes(s.o.t)){setColor(s,c);obarShow();}
-  /* v132 : rien de sélectionné → c'est le dernier surlignage / trait qu'on vient de faire qui change de couleur */
-  else{const lm=lastMk();if(lm&&k.includes(lm.t)){edPush(ED.lastMk.doc);if(lm.t==='tx')lm.color=c;else lm.c=c;edSave();edDrawAll();}}
+  /* v138 : sinon la couleur sert au PROCHAIN surlignage — celui déjà fait garde la sienne (avant, v132 : le dernier changeait aussi).
+     Pour recolorer une marque déjà posée : flèche « Sélectionner », clic dessus, puis la couleur. */
   edToolbar();
 }
 function lastMk(){const L=ED.lastMk;if(!L||Date.now()-L.t>180000)return null;return edList(L.doc).find(x=>x.id===L.id)||null;}
@@ -1823,6 +1823,8 @@ D.addEventListener('wheel',e=>{
   if(e.ctrlKey||Math.abs(e.deltaX)<=Math.abs(e.deltaY)*.6||!e.deltaX)return;
   const host=e.target&&e.target.closest&&e.target.closest('#ca-viewer,#kst');if(!host)return;
   const sc=hScroller(e.target,host);
+  /* v138 : PDF pas zoomé (rien à faire défiler de côté) → le geste « retour » marche : il ramène à la liste, dans le site */
+  if(host.id==='ca-viewer'&&(!sc||sc.scrollWidth-sc.clientWidth<24))return;
   if(sc){const max=sc.scrollWidth-sc.clientWidth;if(e.deltaX<0&&sc.scrollLeft>0.5)return;if(e.deltaX>0&&sc.scrollLeft<max-.5)return;}
   e.preventDefault();   /* au bord (ou rien à faire défiler) : le geste s'arrête ici */
 },{passive:false,capture:true});
@@ -2117,7 +2119,7 @@ new MutationObserver(()=>{if(SP_EL&&!$('ca-viewer'))spBack();const tb=$('sp-topb
 new MutationObserver(ms=>{
   for(const m of ms){
     m.addedNodes.forEach(n=>{if(n.id==='ca-viewer')setTimeout(()=>{header();},30);});
-    m.removedNodes.forEach(n=>{if(n.id==='ca-viewer'){spBack();ED.on=false;selClear();TS.length=0;NAV.back=[];NAV.fwd=[];NAV.settled={};NAV.last={};D.querySelectorAll('#k91-tsbar,.k91-topm,.k91-cpop,#kex').forEach(x=>x.remove());clearInterval(TT);D.querySelectorAll('.k91-pop,.k91-selbar,.k91-trpop').forEach(x=>x.remove());}});
+    m.removedNodes.forEach(n=>{if(n.id==='ca-viewer'){spBack();ED.on=false;selClear();TS.length=0;NAV.back=[];NAV.fwd=[];NAV.settled={};NAV.last={};D.querySelectorAll('#k91-tsbar,.k91-topm,.k91-cpop,.kex').forEach(x=>x.remove());clearInterval(TT);D.querySelectorAll('.k91-pop,.k91-selbar,.k91-trpop').forEach(x=>x.remove());}});
   }
 }).observe(D.body,{childList:true});
 /* chaque page dessinée → traduction + modifications */

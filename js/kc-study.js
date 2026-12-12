@@ -49,14 +49,20 @@ function quizButtons(){
   const m=document.querySelector('#screen-quiz .kq-mini');
   if(m&&!$('kq-tr-btn')){
     const b=document.createElement('button');b.id='kq-tr-btn';b.type='button';b.className='kq-ib kq-tr';b.title='Traduire la question';b.setAttribute('aria-label','Traduire la question');
-    b.innerHTML='<span class="ms">translate</span>';b.addEventListener('click',e=>{e.stopPropagation();trMenu(b);});
-    m.insertBefore(b,m.firstChild);
+    b.innerHTML='<span class="ms">translate</span>';
+    /* v138 : la langue choisie est retenue → un clic = traduire, re-clic = l'original. Changer de langue : petite flèche ou clic droit. */
+    b.addEventListener('click',e=>{e.stopPropagation();const p=$('kq-tr-pop');if(p){p.remove();return;}trGo(b);});
+    b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const p=$('kq-tr-pop');if(p)p.remove();trMenu(b);});
+    const w=document.createElement('span');w.className='k138-trw';
+    const v=document.createElement('button');v.id='kq-tr-more';v.type='button';v.className='k138-trv';v.title='Changer la langue de traduction';v.setAttribute('aria-label','Changer la langue de traduction');
+    v.innerHTML='<span class="ms">expand_more</span>';v.addEventListener('click',e=>{e.stopPropagation();trMenu(v);});
+    w.append(b,v);m.insertBefore(w,m.firstChild);
   }
   /* v87 : bouton « Voir où c'est dans le cours » juste à côté de Traduire */
   if(m&&!$('kq-crs-btn')){
     const b=document.createElement('button');b.id='kq-crs-btn';b.type='button';b.className='kq-ib kq-crs';b.title='Voir où c’est dans le cours';b.setAttribute('aria-label','Voir où c’est dans le cours');
     b.innerHTML='<span class="ms">find_in_page</span>';b.addEventListener('click',e=>{e.stopPropagation();findInCourse();});
-    const tr=$('kq-tr-btn');if(tr&&tr.parentNode===m)tr.after(b);else m.insertBefore(b,m.firstChild);
+    const tr=$('kq-tr-btn'),tw=tr&&tr.closest('.k138-trw')||tr;if(tw&&tw.parentNode===m)tw.after(b);else m.insertBefore(b,m.firstChild);
   }
   syncAmb();
 }
@@ -182,7 +188,13 @@ function trNote(){
   n.querySelector('[data-tr]').onclick=()=>{TR.sticky=null;trRestore();};
   setTrBtn();
 }
-function setTrBtn(){const b=$('kq-tr-btn');if(!b)return;b.classList.toggle('on',!!TR.shown);b.classList.toggle('busy',TR.busy);b.querySelector('.ms').textContent=TR.busy?'progress_activity':'translate';}
+function trGo(btn){
+  if(TR.busy)return;
+  if(TR.shown){TR.sticky=null;trRestore();return;}
+  if(LS('kp_tr_lang','')===''){trMenu(btn);return;}   /* 1re fois : on choisit la langue */
+  const l=trCfg().lang;TR.sticky=l;trApply(l);trPrefetch(l);
+}
+function setTrBtn(){const b=$('kq-tr-btn');if(!b)return;{const L=LANGS.find(x=>x[0]===trCfg().lang);b.title=TR.shown?'Revenir à l’original':LS('kp_tr_lang','')?'Traduire en '+(L?L[1].toLowerCase():'')+' (flèche : autre langue)':'Traduire la question';}b.classList.toggle('on',!!TR.shown);b.classList.toggle('busy',TR.busy);b.querySelector('.ms').textContent=TR.busy?'progress_activity':'translate';}
 function trMenu(btn){
   let m=$('kq-tr-pop');if(m){m.remove();return;}
   const c=trCfg();
@@ -903,8 +915,8 @@ wrapFn('endSession',null,()=>{if(CURKEY)resDrop(CURKEY);resPruneDone(sess());});
 wrapFn('doQuit',null,()=>{resSave();});
 
 /* ═════════════ 5. Fenêtre « Réviser » (blocs) ═════════════ */
-const DL={new:'Nouvelles',easy:'Faciles',medium:'Moyennes',hard:'Difficiles'};
-function diffCounts(){const o={new:0,easy:0,medium:0,hard:0};(window._blockQs||[]).forEach(q=>{let d=typeof getDiff==='function'?getDiff(q.id):'new';if(d==='acquired')d='easy';if(o[d]!=null)o[d]++;});return o;}
+const DL={new:'Nouvelles',hard:'Difficiles',medium:'Moyennes',easy:'Faciles',acquired:'Acquises'};   /* v138 : « Acquises » (réussies 2 fois d'affilée) séparées des faciles */
+function diffCounts(){const o={acquired:0,easy:0,medium:0,hard:0,new:0};(window._blockQs||[]).forEach(q=>{const d=typeof getDiff==='function'?getDiff(q.id):'new';if(o[d]!=null)o[d]++;});return o;}
 window._initBlocksModal=function(n){
   const tc=$('total-count');if(tc)tc.textContent=n;
   const C=diffCounts(),kinds=Object.keys(C).filter(k=>C[k]>0);
@@ -923,7 +935,7 @@ window._initBlocksModal=function(n){
 window._updateDiffCount=function(){
   if(!window._blockQs)return;
   const sel=typeof _getSelectedDiffs==='function'?_getSelectedDiffs():[];
-  const count=window._blockQs.filter(q=>{let d=getDiff(q.id);if(d==='acquired')d='easy';return sel.includes(d);}).length;
+  const count=window._blockQs.filter(q=>sel.includes(getDiff(q.id))).length;
   const el=$('blocks-diff-count');if(el)el.textContent=count!==window._blockQs.length?count+' choisie'+(count>1?'s':''):'';
   const go=$('mb2-go-n');if(go)go.textContent=count+' question'+(count>1?'s':'');
 };
@@ -933,9 +945,8 @@ window.toggleDiffPill=function(diff){
   if(pill.classList.contains('diff-pill-active')&&active.length===1)return;
   pill.classList.toggle('diff-pill-active');window._updateDiffCount();
 };
-/* « acquired » compte comme « easy » dans le filtre */
 (function fb(){const f=window._getFilteredBlockQs;if(typeof f!=='function'){setTimeout(fb,300);return;}
-  window._getFilteredBlockQs=function(){if(!window._blockQs)return[];const sel=_getSelectedDiffs();return window._blockQs.filter(q=>{let d=getDiff(q.id);if(d==='acquired')d='easy';return sel.includes(d);});};})();
+  window._getFilteredBlockQs=function(){if(!window._blockQs)return[];const sel=_getSelectedDiffs();return window._blockQs.filter(q=>sel.includes(getDiff(q.id)));};})();
 function blocksResume(){
   const box=$('mb2-resume');if(!box)return;
   const cid=window._blockMode==='course'?G('curC',null):null;
@@ -988,11 +999,11 @@ function renderQList(){
   if(!all.length)return;   /* l'état vide de content.js reste */
   if(QF.cid!==cid){QF.pick=false;QF.sel.clear();QF.last=-1;QF.cid=cid;}
   {const ids=new Set(all.map(q=>q.id));[...QF.sel].forEach(id=>{if(!ids.has(id))QF.sel.delete(id);});}
-  const gd=q=>{let d=typeof getDiff==='function'?getDiff(q.id):'new';return d==='acquired'?'easy':d;};
+  const gd=q=>typeof getDiff==='function'?getDiff(q.id):'new';
   const boy=q=>typeof isBoycotted==='function'&&isBoycotted(q.id),fav=q=>typeof isFavorite==='function'&&isFavorite(q.id);
-  const C={all:all.length,new:0,hard:0,medium:0,easy:0,fav:0,boy:0};
+  const C={all:all.length,new:0,hard:0,medium:0,easy:0,acquired:0,fav:0,boy:0};
   all.forEach(q=>{C[gd(q)]++;if(fav(q))C.fav++;if(boy(q))C.boy++;});
-  const F=[['all','Toutes'],['new','Nouvelles'],['hard','Difficiles'],['medium','Moyennes'],['easy','Faciles'],['fav','Favoris'],['boy','Boycottées']];
+  const F=[['all','Toutes'],['new','Nouvelles'],['hard','Difficiles'],['medium','Moyennes'],['easy','Faciles'],['acquired','Acquises'],['fav','Favoris'],['boy','Boycottées']];
   if(!C[QF.f])QF.f='all';
   const s=fold(QF.s);
   const list=all.map((q,i)=>({q,i})).filter(({q})=>(QF.f==='all'||(QF.f==='fav'?fav(q):QF.f==='boy'?boy(q):gd(q)===QF.f))&&(!s||fold(q.question+' '+q.answers.join(' ')+' '+(q.expl||'')).includes(s)));

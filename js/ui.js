@@ -255,7 +255,7 @@ function hideWbarTip(){
 }
 function saveGoal(){
   const v=parseInt(document.getElementById('goal-input').value)||10;
-  dailyGoal=Math.max(1,Math.min(500,v));
+  dailyGoal=Math.max(1,Math.min(5000,v));
   saveAll();showNotif(`Objectif mis à jour : ${dailyGoal} questions/jour ✓`,'ok');renderHome();
 }
 function resetStats(){showConfirm('Réinitialiser les statistiques ?','Streak, sessions et progression quotidienne seront effacés.','Réinitialiser',()=>{stats={streak:0,lastDate:'',sessions:0,totalAnswered:0,totalCorrect:0,weekly:[0,0,0,0,0,0,0],todayQ:0,todayDate:'',todaySecs:0};saveAll();renderProfil();showNotif('Stats réinitialisées.','');},{icon:'restart_alt'});}
@@ -727,7 +727,7 @@ function _initMgSettings(){
 }
 function saveGoalMg(){
   const v=parseInt(document.getElementById('goal-input-mg').value)||10;
-  dailyGoal=Math.max(1,Math.min(500,v));
+  dailyGoal=Math.max(1,Math.min(5000,v));
   saveAll();showNotif(`Objectif mis à jour : ${dailyGoal} questions/jour ✓`,'ok');renderHome();
 }
 function saveMgIdentity(){

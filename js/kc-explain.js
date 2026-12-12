@@ -40,10 +40,11 @@ function cfg(){let c=null;try{c=JSON.parse(localStorage.getItem('kp_kex')||'null
 function cfgSave(c){try{localStorage.setItem('kp_kex',JSON.stringify(c));}catch(e){}}
 function ansLang(){const c=cfg();return c.lang&&c.lang!=='site'?c.lang:lang();}
 
-function system(){
+function system(o){
+  o=o||(S&&S.o)||{};
   const c=cfg(),L=langName(ansLang());
   /* v135 : « Traduire » une zone entourée à la souris (tableau, schéma, encadré…) */
-  if(S&&S.o&&S.o.mode==='tr')return `Tu traduis des morceaux de cours de santé (${prof()}) pour un étudiant. Traduis en ${L} TOUT le texte qu'on te donne (ou tout le texte visible sur l'image jointe), fidèlement, sans rien expliquer ni ajouter.
+  if(o.mode==='tr')return `Tu traduis des morceaux de cours de santé (${prof()}) pour un étudiant. Traduis en ${L} TOUT le texte qu'on te donne (ou tout le texte visible sur l'image jointe), fidèlement, sans rien expliquer ni ajouter.
 Garde la mise en forme : un tableau reste un tableau Markdown (mêmes lignes et colonnes), une liste reste une liste, les titres restent des titres, les chiffres et unités ne changent pas.
 Garde les termes médicaux exacts. Pas d'introduction. Si on te pose ensuite une question, réponds-y simplement en ${L}.`;
   let parts=PARTS.filter(p=>c.parts.includes(p[0]));if(!parts.length)parts=PARTS.slice(0,2);
@@ -94,16 +95,16 @@ function norm(o){
   o.ctx=String(o.ctx||'').replace(/[ \t]+/g,' ').trim().slice(0,2600);
   return o;
 }
-const ckOf=msgs=>system()+'\u0001'+msgs.map(m=>m.role+':'+m.text+(m.img?':'+m.img.length+m.img.slice(-40):'')).join('\u0001');
+const ckOf=(msgs,o)=>system(o)+'\u0001'+msgs.map(m=>m.role+':'+m.text+(m.img?':'+m.img.length+m.img.slice(-40):'')).join('\u0001');
 /* v137 : l'IA démarre AVANT le clic — dès que la souris arrive sur « Expliquer » / « Traduire » (≈ 0,3 à 1 s gagnées).
    Seulement les IA avec clé (Gemini, Groq) ; la réponse qui arrive est reprise telle quelle au clic, sinon jetée après 20 s. */
 const PRE=new Map();
 function prefetch(o){
   try{
     o=norm(o);if(!o||o.img)return;
-    const msgs=[{role:'user',text:firstMsg(o),img:''}],ck=ckOf(msgs);
+    const msgs=[{role:'user',text:firstMsg(o),img:''}],ck=ckOf(msgs,o);
     if(CACHE.has(ck)||PRE.has(ck))return;
-    const L=engines({msgs}).filter(x=>x.name!=='IA sans clé');if(!L.length)return;
+    const L=engines({msgs,o}).filter(x=>x.name!=='IA sans clé');if(!L.length)return;
     const P={full:'',eng:'',subs:new Set(),ctls:[],used:false};
     P.p=new Promise((res,rej)=>{let win=null,left=L.length;const errs=[];
       L.forEach(x=>{const c=new AbortController();P.ctls.push(c);
@@ -122,7 +123,8 @@ try{const o=JSON.parse(localStorage.getItem(KCACHE)||'null');if(o&&Array.isArray
 let keepT=0;function keep(){clearTimeout(keepT);keepT=setTimeout(()=>{try{localStorage.setItem(KCACHE,JSON.stringify([...CACHE.entries()].slice(-60)));}catch(e){}},800);}
 function open(o){
   o=norm(o);if(!o)return;
-  close();
+  /* v138 : plusieurs explications côte à côte (réglage « nw ») ; au-delà, la plus ancienne laisse sa place */
+  {const mx=innerWidth<640?1:Math.max(1,Math.min(4,cfg().nw||2));const W=wins();while(W.length>=mx)closeW(W.shift());}
   const p=D.createElement('div');p.id='kex';p.className='kex k91-pop';p.setAttribute('translate','no');p.setAttribute('role','dialog');p.setAttribute('aria-label','Explication');
   p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
       <button class="k91-x kex-fb${window.KFAST&&KFAST.hasKey()?' kex-fon':''}" data-kx="fast" title="IA ultra-rapide (Groq, gratuite) : réponses presque instantanées"><span class="ms">bolt</span></button>
@@ -134,8 +136,11 @@ function open(o){
     <div class="kex-chips">${(o.mode==='tr'?CHIPS_TR:CHIPS).map(c=>`<button data-kc="${c[0]}">${c[1]}</button>`).join('')}</div>
     <form class="kex-f"><input class="kex-in" type="text" placeholder="Une autre question sur ce passage…" autocomplete="off" spellcheck="true"><button class="kex-go" type="submit" title="Demander"><span class="ms">arrow_upward</span></button></form>`;
   D.body.appendChild(p);
-  S={o,msgs:[],eng:'',ctl:null,ses:null,busy:false,el:p};
-  place(p,o.rect);
+  S={o,msgs:[],eng:'',ctl:null,ses:null,busy:false,el:p};p._kx=S;
+  /* chaque fenêtre garde sa propre conversation : S = celle qu'on est en train de toucher */
+  ['pointerdown','click','submit','input','change','keydown','focusin'].forEach(t=>p.addEventListener(t,()=>{if(p._kx)S=p._kx;},true));
+  p.addEventListener('pointerdown',()=>{wins().forEach(w=>w.classList.toggle('kex-top',w===p));},true);
+  place(p,o.rect);tile();
   p.addEventListener('pointerdown',e=>e.stopPropagation());
   p.addEventListener('mousedown',e=>e.stopPropagation());
   p.addEventListener('click',onClick);
@@ -144,9 +149,26 @@ function open(o){
   drag(p);
   ask(firstMsg(o),true,'',o.img||'');
 }
-function close(){
-  if(S){try{S.ctl&&S.ctl.abort();}catch(e){}try{S.ses&&S.ses.destroy&&S.ses.destroy();}catch(e){}}
-  S=null;const p=$('kex');if(p)p.remove();
+const wins=()=>[...D.querySelectorAll('.kex')];
+const live=me=>!!me&&me.el._kx===me&&me.el.isConnected;
+function closeW(p){
+  const me=p&&p._kx;if(me){try{me.ctl&&me.ctl.abort();}catch(e){}try{me.ses&&me.ses.destroy&&me.ses.destroy();}catch(e){}p._kx=null;}
+  if(p)p.remove();const W=wins();S=W.length?W[W.length-1]._kx:null;tile();
+}
+function close(){wins().forEach(closeW);}
+/* v138 : partage de la place — 2, 3 ou 4 fenêtres rangées côte à côte en bas, sans cacher toute la page.
+   Une fenêtre déplacée à la main (p._mv) reste où on l'a mise ; seule sa hauteur est limitée. */
+function tile(){
+  const W=wins().filter(p=>!p.classList.contains('kex-sheet'));if(!W.length)return;
+  if(W.length===1){const p=W[0];if(p.classList.contains('kex-tl')){p.classList.remove('kex-tl','kex-sm');p.style.width=p.style.maxHeight='';if(!p._mv){p.style.top=p.style.bottom='';place(p,p._kx&&p._kx.o.rect);}fit(p);}return;}
+  const A=W.filter(p=>!p._mv);W.forEach(p=>{p.classList.add('kex-tl');if(p._mv){p.style.maxHeight='46vh';fit(p);}});if(!A.length)return;
+  const bx=A.map(p=>p._kx&&p._kx.o.box).filter(Boolean).pop(),g=10;
+  let L=8,Rr=innerWidth-8;if(bx&&bx.right-bx.left>=560){L=bx.left+8;Rr=bx.right-8;}
+  const n=A.length,per=Math.max(1,Math.min(n,Math.floor((Rr-L+g)/(270+g)))),rows=Math.ceil(n/per);
+  const w=Math.min(400,Math.floor((Rr-L-g*(per-1))/per)),hm=Math.floor(Math.min(innerHeight*(rows>1?.36:.48),rows>1?300:420));
+  A.forEach((p,i)=>{const c=i%per,rw=Math.floor(i/per),inRow=Math.min(per,n-rw*per),tw=inRow*w+(inRow-1)*g;
+    p.classList.toggle('kex-sm',w<340);p.style.width=w+'px';p.style.maxHeight=hm+'px';p.style.top='auto';
+    p.style.left=Math.round(L+(Rr-L-tw)/2+c*(w+g))+'px';p.style.bottom=(12+(rows-1-rw)*(hm+g))+'px';});
 }
 function place(p,r){
   if(innerWidth<640){p.classList.add('kex-sheet');return;}
@@ -165,17 +187,17 @@ function place(p,r){
   p.style.left=Math.round(Math.max(8,Math.min(x,innerWidth-w-8)))+'px';
   p.style.top=Math.round(Math.max(64,Math.min(r.top-40,innerHeight-hMax-10)))+'px';
 }
-function fit(p){if(!p||p.classList.contains('kex-sheet'))return;const b=p.getBoundingClientRect();if(b.bottom>innerHeight-8)p.style.top=Math.round(Math.max(8,innerHeight-8-b.height))+'px';}
+function fit(p){if(!p||p.classList.contains('kex-sheet')||(p.classList.contains('kex-tl')&&!p._mv))return;const b=p.getBoundingClientRect();if(b.bottom>innerHeight-8)p.style.top=Math.round(Math.max(8,innerHeight-8-b.height))+'px';}
 function drag(p){
   const h=p.querySelector('.kex-h');let st=null;
-  h.addEventListener('pointerdown',e=>{if(e.target.closest('button')||p.classList.contains('kex-sheet'))return;const r=p.getBoundingClientRect();st={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId};h.setPointerCapture(e.pointerId);e.preventDefault();});
-  h.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;p.style.left=Math.round(Math.max(0,Math.min(e.clientX-st.x,innerWidth-80)))+'px';p.style.top=Math.round(Math.max(0,Math.min(e.clientY-st.y,innerHeight-40)))+'px';});
+  h.addEventListener('pointerdown',e=>{if(e.target.closest('button')||p.classList.contains('kex-sheet'))return;const r=p.getBoundingClientRect();st={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId,x0:e.clientX,y0:e.clientY};h.setPointerCapture(e.pointerId);e.preventDefault();});
+  h.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;if(!st.on){if(Math.abs(e.clientX-st.x0)+Math.abs(e.clientY-st.y0)<5)return;st.on=true;if(!p._mv){p._mv=true;p.style.bottom='';tile();}}p.style.left=Math.round(Math.max(0,Math.min(e.clientX-st.x,innerWidth-80)))+'px';p.style.top=Math.round(Math.max(0,Math.min(e.clientY-st.y,innerHeight-40)))+'px';});
   const end=e=>{if(st&&e.pointerId===st.id)st=null;};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
 }
 function onClick(e){
   const x=e.target.closest('[data-kx]');
   if(x){const a=x.dataset.kx;
-    if(a==='x'){close();return;}
+    if(a==='x'){closeW(S.el);return;}
     if(a==='set'){setToggle();return;}
     if(a==='apply'){setToggle(false);redo();return;}
     if(a==='reset'){cfgSave(Object.assign({},DEF));setDraw();return;}
@@ -212,6 +234,8 @@ function setDraw(){
     <div class="kex-lab">Vitesse</div>
     <div class="kex-seg"><button data-ks="speed" data-v="fast" class="${c.speed!=='smart'?'on':''}"><span class="ms">bolt</span>Rapide</button><button data-ks="speed" data-v="smart" class="${c.speed==='smart'?'on':''}"><span class="ms">psychology</span>Plus réfléchie</button></div>
     <div class="kex-fast">${window.KFAST&&KFAST.hasKey()?'<span class="ms">bolt</span><span>IA ultra-rapide <b>activée</b> (Groq)</span><button data-kx="fast">Gérer</button>':'<span class="ms">bolt</span><span>Réponses presque instantanées avec l’IA ultra-rapide <b>Groq</b> (gratuite)</span><button class="kex-pri" data-kx="fast">Activer</button>'}</div>
+    <div class="kex-lab">Fenêtres côte à côte</div>
+    <div class="kex-seg">${[1,2,3,4].map(n=>`<button data-ks="nw" data-v="${n}" class="${(c.nw||2)===n?'on':''}">${n}</button>`).join('')}</div>
     <div class="kex-lab">Langue de la réponse</div>
     <select class="kex-sel">${ALANG.map(l=>`<option value="${l[0]}"${c.lang===l[0]?' selected':''}>${l[0]==='site'?l[1]+' ('+esc(langName(lang()))+')':l[1]}</option>`).join('')}</select>
     <div class="kex-lab">Mes consignes <small>(facultatif)</small></div>
@@ -223,6 +247,7 @@ function setClick(e){
   if(b.dataset.ks==='preset'){const z=PRESETS.find(x=>x[0]===v);if(z){c.len=z[2].len;c.parts=z[2].parts.slice();}}
   else if(b.dataset.ks==='len')c.len=v;
   else if(b.dataset.ks==='speed')c.speed=v;
+  else if(b.dataset.ks==='nw')c.nw=+v;
   else if(b.dataset.ks==='part'){c.parts=c.parts.includes(v)?c.parts.filter(x=>x!==v):PARTS.map(x=>x[0]).filter(x=>x===v||c.parts.includes(x));if(!c.parts.length)c.parts=[v];}
   cfgSave(c);setDraw();
 }
@@ -230,36 +255,36 @@ function setChange(e){if(e.target.matches('.kex-sel')){const c=cfg();c.lang=e.ta
 /* réexpliquer le même passage avec les nouveaux réglages (la conversation repart de zéro) */
 function redo(){
   if(!S)return;try{S.ctl&&S.ctl.abort();}catch(e){}try{S.ses&&S.ses.destroy&&S.ses.destroy();}catch(e){}
-  S={o:S.o,msgs:[],eng:'',ctl:null,ses:null,busy:false,el:S.el};   /* nouvel état : une réponse encore en route ne s'écrit plus ici */
-  busy(false);S.el.querySelector('.kex-body').innerHTML='';setEng('');
+  S={o:S.o,msgs:[],eng:'',ctl:null,ses:null,busy:false,el:S.el};S.el._kx=S;   /* nouvel état : une réponse encore en route ne s'écrit plus ici */
+  busy(S,false);S.el.querySelector('.kex-body').innerHTML='';setEng(S,'');
   ask(firstMsg(S.o),true,'',S.o.img||'');
 }
 function lastAnswer(){if(!S)return '';for(let i=S.msgs.length-1;i>=0;i--)if(S.msgs[i].role==='model')return S.msgs[i].text;return '';}
 
 /* ── affichage de la conversation ── */
-function turn(label){
-  const b=S.el.querySelector('.kex-body');
+function turn(me,label){
+  const b=me.el.querySelector('.kex-body');
   if(label){const q=D.createElement('div');q.className='kex-q';q.textContent=label;b.appendChild(q);}
   const a=D.createElement('div');a.className='kex-a';a.innerHTML='<span class="kex-dots"><i></i><i></i><i></i></span>';b.appendChild(a);
   a.scrollIntoView({block:'nearest'});return a;
 }
-function setEng(t){S.eng=t;const e=S.el.querySelector('.kex-eng');if(e)e.textContent=t?'· '+t:'';}
-function busy(on){S.busy=on;S.el.classList.toggle('kex-busy',on);}
+function setEng(me,t){if(!me)return;me.eng=t;const e=me.el.querySelector('.kex-eng');if(e)e.textContent=t?'· '+t:'';}
+function busy(me,on){me.busy=on;me.el.classList.toggle('kex-busy',on);}
 
 async function ask(text,first,label,img){
   if(!S)return;const me=S;
   me.msgs.push({role:'user',text,img:img||''});
-  const a=turn(first?'':(label||text));busy(true);
-  const show=t=>{if(S!==me)return;a.innerHTML=md(t);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
+  const a=turn(me,first?'':(label||text));busy(me,true);
+  const show=t=>{if(!live(me))return;a.innerHTML=md(t);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
   let out=null,err=null;
-  const ck=ckOf(me.msgs);
-  if(CACHE.has(ck)){out=CACHE.get(ck);setEng('déjà expliqué');}
+  const ck=ckOf(me.msgs,me.o);
+  if(CACHE.has(ck)){out=CACHE.get(ck);setEng(me,'déjà expliqué');}
   else if(PRE.has(ck)){   /* v137 : réponse déjà en route depuis le survol du bouton */
-    const P=PRE.get(ck);P.used=true;if(P.full)show(P.full);if(P.eng)setEng(P.eng+', gratuit');
-    const sub=t=>{show(t);if(P.eng)setEng(P.eng+', gratuit');};P.subs.add(sub);
+    const P=PRE.get(ck);P.used=true;if(P.full)show(P.full);if(P.eng)setEng(me,P.eng+', gratuit');
+    const sub=t=>{show(t);if(P.eng)setEng(me,P.eng+', gratuit');};P.subs.add(sub);
     me.ctl={abort(){P.ctls.forEach(c=>{try{c.abort();}catch(_){}});}};
     try{out=await P.p;}catch(e){out=null;}P.subs.delete(sub);PRE.delete(ck);
-    if(S!==me)return;
+    if(!live(me))return;
   }
   /* v135 : COURSE entre les IA gratuites — Groq (ultra-rapide), Gemini, et l'IA sans clé (Pollinations) partent
      ensemble ; la première qui écrit gagne, les autres sont coupées. Avant : l'une après l'autre (jusqu'à 30 s). */
@@ -268,27 +293,27 @@ async function ask(text,first,label,img){
     catch(e){if(e&&e.name==='AbortError')return;err=e;out=null;}
   }
   /* dernier recours : IA intégrée du navigateur */
-  if(!out&&S===me&&!img){
-    try{out=await browserAI(me,text,show);if(out&&S===me)setEng('IA du navigateur, gratuite');}catch(e){if(!err)err=e;out=null;}
+  if(!out&&live(me)&&!img){
+    try{out=await browserAI(me,text,show);if(out&&live(me))setEng(me,'IA du navigateur, gratuite');}catch(e){if(!err)err=e;out=null;}
   }
-  if(S!==me)return;
-  busy(false);
+  if(!live(me))return;
+  busy(me,false);
   if(out){CACHE.set(ck,out);if(CACHE.size>80)CACHE.delete(CACHE.keys().next().value);keep();me.msgs.push({role:'model',text:out});show(out);return;}
   me.msgs.pop();   /* la question reste à poser (bouton Réessayer / copier vers un autre site) */
   me.pending={text,first,label,img};
-  await noAI(a,err,first);
+  await noAI(me,a,err,first);
 }
 /* les moteurs de la course. Avec une image : seul Gemini la voit ; sans clé Gemini, les autres reçoivent le texte lu dans la zone */
 function engines(me){
   const hasImg=me.msgs.some(m=>m.img),gem=!!(window.KAI&&KAI.hasKey()),gq=!!(window.KFAST&&KFAST.hasKey());
   const textMsgs=me.msgs.map(m=>({role:m.role,text:m.text}));
   const zoneText=/\[Texte lu dans la zone\]/.test((me.msgs[0]&&me.msgs[0].text)||'');
-  const L=[];
-  if(gem)L.push({name:'Gemini',delay:0,run:(signal,onText,onStatus)=>KAI.stream({system:system(),contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}].concat(m.img?[{inlineData:{mimeType:(m.img.match(/^data:([^;]+)/)||[])[1]||'image/jpeg',data:m.img.split(',')[1]}}]:[])})),temperature:.4,fast:cfg().speed!=='smart',signal,onText,onStatus})});
+  const L=[],sys=system(me.o);
+  if(gem)L.push({name:'Gemini',delay:0,run:(signal,onText,onStatus)=>KAI.stream({system:sys,contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}].concat(m.img?[{inlineData:{mimeType:(m.img.match(/^data:([^;]+)/)||[])[1]||'image/jpeg',data:m.img.split(',')[1]}}]:[])})),temperature:.4,fast:cfg().speed!=='smart',signal,onText,onStatus})});
   /* une image : Gemini la voit, il répond seul ; sans clé Gemini, les autres reçoivent le texte lu dans la zone */
   if(hasImg&&(gem||!zoneText))return L;
-  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:system(),msgs:textMsgs,signal,onText,maxTokens:cfg().len==='long'?1400:800})});
-  if(window.KFAST)L.push({name:'IA sans clé',delay:(gem||gq)?2600:0,run:(signal,onText)=>KFAST.free({system:system(),msgs:textMsgs,signal,onText})});
+  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:sys,msgs:textMsgs,signal,onText,maxTokens:cfg().len==='long'?1400:800})});
+  if(window.KFAST)L.push({name:'IA sans clé',delay:(gem||gq)?2600:0,run:(signal,onText)=>KFAST.free({system:sys,msgs:textMsgs,signal,onText})});
   return L;
 }
 function race(me,show,a){
@@ -300,9 +325,9 @@ function race(me,show,a){
     me.ctl={abort(){ctls.forEach(c=>{try{c.abort();}catch(_){}});const e=new Error('aborted');e.name='AbortError';fin(null,e);}};
     const startNow=()=>{timers.forEach(clearTimeout);L.forEach(x=>{if(!x.on)start(x);});};
     const start=x=>{if(over||win||x.on)return;x.on=true;const c=new AbortController();ctls.set(x,c);
-      x.run(c.signal,full=>{if(over||S!==me)return;if(!win){win=x;setEng(x.name+', gratuit');ctls.forEach((cc,y)=>{if(y!==x)try{cc.abort();}catch(_){}});timers.forEach(clearTimeout);}if(win===x)show(full);},
-        s=>{if(s&&S===me&&!win&&!a.textContent.trim())a.innerHTML=`<span class="kex-wait">${esc(s)}</span>`;})
-       .then(full=>{if(over)return;if(!win&&full){win=x;setEng(x.name+', gratuit');}if(win===x){fin(full);return;}left--;if(!left&&!win)fin(null,errs[0]||new Error('Aucune réponse'));},
+      x.run(c.signal,full=>{if(over||!live(me))return;if(!win){win=x;setEng(me,x.name+', gratuit');ctls.forEach((cc,y)=>{if(y!==x)try{cc.abort();}catch(_){}});timers.forEach(clearTimeout);}if(win===x)show(full);},
+        s=>{if(s&&live(me)&&!win&&!a.textContent.trim())a.innerHTML=`<span class="kex-wait">${esc(s)}</span>`;})
+       .then(full=>{if(over)return;if(!win&&full){win=x;setEng(me,x.name+', gratuit');}if(win===x){fin(full);return;}left--;if(!left&&!win)fin(null,errs[0]||new Error('Aucune réponse'));},
              e=>{if(over)return;if(win===x){fin(null,e);return;}if(!(e&&e.name==='AbortError'))errs.push(e);left--;
                if(!left&&!win){const k=errs.find(z=>z&&z.kind==='key');fin(null,k||errs.find(z=>z&&z.kind!=='nokey')||errs[0]);}else if(!win)startNow();});};
     L.forEach(x=>{if(x.delay)timers.push(setTimeout(()=>start(x),x.delay));else start(x);});
@@ -311,11 +336,11 @@ function race(me,show,a){
 async function retry(){if(!S||!S.pending||S.busy)return;const p=S.pending;S.pending=null;const a=S.el.querySelector('.kex-body .kex-a:last-child');if(a){const q=a.previousElementSibling;a.remove();if(q&&q.classList.contains('kex-q'))q.remove();}ask(p.text,p.first,p.label,p.img);}
 async function fastThenRetry(){if(!window.KFAST||!S)return;const me=S;me.el.style.visibility='hidden';
   let ok=false;try{ok=await KFAST.openKeyDialog();}catch(e){}
-  if(S!==me)return;me.el.style.visibility='';fastBtn();setDraw();if(ok&&KFAST.hasKey()){if(S.pending)retry();else note('IA ultra-rapide activée : la prochaine explication sera instantanée');}}
+  if(!live(me))return;me.el.style.visibility='';S=me;fastBtn();setDraw();if(ok&&KFAST.hasKey()){if(S.pending)retry();else note('IA ultra-rapide activée : la prochaine explication sera instantanée');}}
 function fastBtn(){const b=S&&S.el.querySelector('[data-kx="fast"].k91-x');if(b)b.classList.toggle('kex-fon',!!(window.KFAST&&KFAST.hasKey()));}
 async function keyThenRetry(){if(!window.KAI||!S)return;const me=S;me.el.style.visibility='hidden';   /* la fenêtre de la clé (z-index 9800) passe devant */
   let ok=false;try{ok=await KAI.openKeyDialog();}catch(e){}
-  if(S!==me)return;me.el.style.visibility='';if(ok&&KAI.hasKey())retry();}
+  if(!live(me))return;me.el.style.visibility='';S=me;if(ok&&KAI.hasKey())retry();}
 
 /* IA intégrée de Chrome (gratuite, hors ligne) : la session garde la conversation */
 async function browserAI(me,text,show){
@@ -323,21 +348,21 @@ async function browserAI(me,text,show){
   if(!me.ses){
     const av=LM.availability?await LM.availability():((await LM.capabilities()).available);
     if(!/^(available|readily)$/.test(String(av)))return null;
-    const init={initialPrompts:[{role:'system',content:system()}]};
+    const init={initialPrompts:[{role:'system',content:system(me.o)}]};
     try{me.ses=await LM.create(Object.assign({expectedOutputs:[{type:'text',languages:[ansLang()]}]},init));}
     catch(e){me.ses=await LM.create(init);}
-    if(S!==me){try{me.ses.destroy();}catch(e){}return null;}
+    if(!live(me)){try{me.ses.destroy();}catch(e){}return null;}
   }
   let full='';
   if(me.ses.promptStreaming){
     const st=me.ses.promptStreaming(text);
-    for await(const ch of st){if(S!==me)return null;const c=String(ch);full=c.startsWith(full)&&full?c:full+c;show(full);}
+    for await(const ch of st){if(!live(me))return null;const c=String(ch);full=c.startsWith(full)&&full?c:full+c;show(full);}
   }else{full=String(await me.ses.prompt(text)||'');}
   return full.trim()||null;
 }
 
 /* pas d'IA disponible (ou erreur) : définition Wikipédia + comment avoir une vraie explication, gratuite */
-async function noAI(a,err,first){
+async function noAI(me,a,err,first){
   const noKey=!(window.KAI&&KAI.hasKey()),bad=err&&err.kind==='key'&&!/Groq/.test(err.message||''),badG=err&&err.kind==='key'&&/Groq/.test(err.message||'');
   const noFast=!(window.KFAST&&KFAST.hasKey());
   const why=badG?'Ta clé Groq est refusée : remets-en une (c’est gratuit).':bad?'Ta clé Google gratuite est refusée : remets-en une (c’est gratuit).'
@@ -348,9 +373,9 @@ async function noAI(a,err,first){
     <div class="kex-or">ou copie la question et colle-la sur :</div>
     <div class="kex-acts"><button data-kx="gpt">ChatGPT</button><button data-kx="gem">Gemini</button><button data-kx="cl">Claude</button></div>
     <div class="kex-wiki"></div>`;
-  setEng('');fit(S&&S.el);
-  if(first&&S&&!S.o.img&&S.o.mode!=='tr'&&S.o.term.split(/\s+/).length<=5){
-    const w=await wiki(S.o.term);const box=a.querySelector('.kex-wiki');
+  setEng(me,'');fit(me.el);
+  if(first&&!me.o.img&&me.o.mode!=='tr'&&me.o.term.split(/\s+/).length<=5){
+    const w=await wiki(me.o.term);const box=a.querySelector('.kex-wiki');
     if(w&&box&&box.isConnected)box.innerHTML=`<div class="kex-wt"><span class="ms">menu_book</span>Wikipédia (définition générale, pas liée à ton cours)</div><div>${esc(w.t)}</div>`;
   }
 }
@@ -380,8 +405,8 @@ async function relay(k){
   note(ok?'Question copiée : colle-la sur le site (Ctrl + V ou ⌘ + V)':'Copie impossible : sélectionne le texte à la main',ok?'ok':'warn');
 }
 
-D.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('kex')){const t=e.target;if(t&&t.closest&&t.closest('.kai-dlg-bg'))return;close();e.stopPropagation();}},true);
-addEventListener('resize',()=>{const p=$('kex');if(!p)return;p.classList.toggle('kex-sheet',innerWidth<640);if(innerWidth>=640){const r=p.getBoundingClientRect();if(r.right>innerWidth||r.bottom>innerHeight)place(p,null);}});
+D.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('kex')){const t=e.target;if(t&&t.closest&&t.closest('.kai-dlg-bg'))return;const W=wins();closeW(W[W.length-1]);e.stopPropagation();}},true);
+addEventListener('resize',()=>{if(wins().length>1){if(innerWidth>=640){wins().forEach(p=>{p._mv=false;});tile();return;}while(wins().length>1)closeW(wins()[0]);}const p=$('kex');if(!p)return;p.classList.toggle('kex-sheet',innerWidth<640);if(innerWidth>=640){const r=p.getBoundingClientRect();if(r.right>innerWidth||r.bottom>innerHeight)place(p,null);}});
 
 window.kcExplain=open;
 window.kcExplain.close=close;
