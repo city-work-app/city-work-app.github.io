@@ -426,7 +426,7 @@ function renderCard(){
   const w=wall(),f=festNow(),tr=sessionStorage.getItem('kp_season_try');
   const tile=(t,g,label,bg)=>`<button type="button" class="kcl-t${w.t===t&&(!g||w.g===g)?' on':''}" data-wt="${t}"${g?` data-wg="${g}"`:''} style="${bg?'background:'+bg:''}"><span>${esc(label)}</span></button>`;
   c.innerHTML=`<div class="settings-card-hd" style="display:flex;align-items:center;gap:10px"><span class="ms" style="font-size:18px;color:var(--primary)">wallpaper</span>
-      <div><div class="settings-card-title">Fond d’écran et ambiance</div><div class="settings-card-desc">Avec les couleurs du site : fond d’écran, thèmes de saison (derrière l’écran) et ton personnage pendant le quiz</div></div></div>
+      <div><div class="settings-card-title">Fond d’écran et ambiance</div><div class="settings-card-desc">Avec les couleurs du site : fond d’écran, thèmes de saison (derrière l’écran)</div></div></div>
     <div class="kcl-l">Fond d’écran</div>
     <div class="kcl-walls">
       ${tile('none','','Aucun','var(--kc-surface-2)')}
@@ -441,9 +441,7 @@ function renderCard(){
       <label class="kcl-sw"><input type="checkbox" data-k="schar"${LS('kp_season_char','1')!=='0'?' checked':''}><i></i><span>Mon personnage s’habille pour l’occasion</span></label></div>
     <div class="kcl-try"><span>Essayer :</span>${Object.entries(FEST).map(([k,v])=>`<button type="button" class="${tr===k?'on':''}" data-try="${k}"><span class="ms">${v.ic}</span>${v.n}</button>`).join('')}${tr?'<button type="button" data-try=""><span class="ms">close</span>Arrêter l’essai</button>':''}
       <small>${f&&!tr?'En ce moment : '+FEST[f].n:''}</small></div>
-    <div class="kcl-l">Pendant le quiz</div>
-    <div class="kcl-row"><label class="kcl-sw"><input type="checkbox" data-k="buddy"${LS('kp_buddy','1')!=='0'?' checked':''}><i></i><span>Mon personnage réagit à mes réponses</span></label></div>
-    <div class="kcl-row"><button type="button" class="btn btn-g btn-sm" onclick="kcVitrineEdit()"><span class="ms" style="font-size:16px">badge</span>Ma vitrine (profil pour mes amis)</button></div>`;
+`;   /* v141 : personnage → onglet QCM, vitrine → Profil */
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('#kc-look-card [data-wt],#kc-look-card [data-try]');if(!b)return;

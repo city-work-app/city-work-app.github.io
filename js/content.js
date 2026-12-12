@@ -2225,6 +2225,17 @@ function _fmPaint(){
   btn.title=active?'Quitter le plein écran (Échap)':'Plein écran (mode focus)';btn.setAttribute('aria-label',btn.title);
 }
 function _fmExitFs(){const f=document.exitFullscreen||document.webkitExitFullscreen;try{const p=_fsNow()&&f&&f.call(document);if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+/* v141 : QCM fini ou quitté → les menus reviennent mais on RESTE en plein écran ; le QCM suivant reprend tout seul en mode focus */
+let _fmKeep=false;
+const _fmSoft=()=>!!(window.kcFsSoft&&window.kcFsSoft());
+function _fmLeave(){
+  if(!document.body.classList.contains('focus-mode'))return;
+  _fmKeep=!!_fsNow()||_fmSoft();document.body.classList.remove('focus-mode');_fmFs=false;_fmPaint();
+}
+new MutationObserver(()=>{
+  if(document.body.dataset.screen!=='quiz'||!_fmKeep)return;_fmKeep=false;
+  if((_fsNow()||_fmSoft())&&!document.body.classList.contains('focus-mode')){document.body.classList.add('focus-mode');_fmFs=!!_fsNow();_fmPaint();}
+}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 function toggleFocusMode(e){
   const active=document.body.classList.toggle('focus-mode'),byHand=!!e;
   if(active){
@@ -2240,6 +2251,7 @@ function toggleFocusMode(e){
   _fmPaint();
 }
 ['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>{   /* Échap : on ressort aussi du mode focus */
+  if(!_fsNow()&&!_fmSoft())_fmKeep=false;
   if(_fsNow()||!document.body.classList.contains('focus-mode'))return;
   setTimeout(()=>{if(!_fsNow()&&document.body.classList.contains('focus-mode')){document.body.classList.remove('focus-mode');_fmFs=false;_fmPaint();}},350);
 }));
@@ -2555,7 +2567,7 @@ function prevQ(){if(!session||session.cur<=0)return;session.cur--;renderQ();}
 function endSession(){
   clearResumeSession();
   clearInterval(timerInterval);
-  if(document.body.classList.contains('focus-mode'))toggleFocusMode();
+  _fmLeave();
   document.getElementById('topbar-timer').style.display='none';
   const duration=Math.floor((Date.now()-sessionStart)/1000);
   /* v89 : les réponses sont déjà comptées au moment où on répond ; ici seulement celles d'avant (ancienne reprise) ou passées */

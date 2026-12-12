@@ -510,7 +510,7 @@ body.cobalt .screen>.topbar+.wrap,body.cobalt .screen>.topbar~.wrap{padding-top:
 .kp-switch input:focus-visible+span{outline:2px solid var(--kc-primary);outline-offset:2px;}
 
 /* Spotify : masqué tant qu'il n'est pas activé dans Paramètres */
-body:not(.sp-on) #sp-topbar,body:not(.sp-on) #sp-panel{display:none!important;}
+body:not(.sp-on) #sp-topbar,body:not(.sp-on) #sp-panel:not(.sp-any){display:none!important;}
 
 /* Couleur d'accent libre (presets supplémentaires + couleur perso) */
 body.cobalt[data-accent-custom]{--kc-primary:var(--kc-acc);--kc-primary-hover:color-mix(in oklch,var(--kc-acc) 86%,#000);--kc-primary-text:color-mix(in oklch,var(--kc-acc) 80%,#000);--kc-primary-soft:color-mix(in srgb,var(--kc-acc) 8%,#fff);}

@@ -81,7 +81,7 @@ new MutationObserver(()=>setTimeout(spMove,40)).observe(document.body,{attribute
   if(p.parentNode!==document.body)document.body.appendChild(p);
   new MutationObserver(()=>{
     if(p.style.display==='none')return;
-    const b=$('sp-expand-btn');if(!b)return;const r=b.getBoundingClientRect();if(!r.height)return;
+    if(p.classList.contains('sp-any'))return;const b=$('sp-expand-btn');if(!b)return;const r=b.getBoundingClientRect();if(!r.height)return;
     const top=Math.round(r.bottom+8)+'px';if(p.style.top!==top)p.style.top=top;
   }).observe(p,{attributes:true,attributeFilter:['style','class']});
 })();
@@ -123,7 +123,7 @@ function qoApply(){
   const ts2=t.querySelector(':scope>[onclick*="show-ts"]');if(ts2)ts2.style.order=String(1+o.indexOf('ts'));
   const ed=$('kq-edit-btn');if(ed)ed.style.order=String(o[o.length-1]==='quit'?o.length:60);
 }
-window.kcQbarApply=qoApply;
+window.kcQbarApply=qoApply;window.kcQbarMenu=b=>qbMenu(b);   /* v141 : aussi depuis Paramètres > QCM */
 function qbMenu(btn){
   let m=$('kq-qb-pop');if(m){m.remove();return;}
   m=document.createElement('div');m.id='kq-qb-pop';m.className='kq-qb-pop';m.setAttribute('role','dialog');
@@ -136,7 +136,7 @@ function qbMenu(btn){
       +QF.map(d=>`<div class="kqb-r"><span class="ms">${d[1]}</span><span>${esc(d[2])}</span>${sw(d[0],h)}</div>`).join('')
       +`</div><div class="kqb-f"><button type="button" class="btn btn-g btn-sm" data-qbr>Tout remettre</button><button type="button" class="btn btn-p btn-sm" data-qbx>Terminé</button></div>`;};
   draw();document.body.appendChild(m);
-  const r=btn.getBoundingClientRect();m.style.top=Math.round(r.bottom+8)+'px';m.style.right=Math.max(8,Math.round(innerWidth-r.right))+'px';
+  const r=btn.getBoundingClientRect(),mh=m.offsetHeight;m.style.top=Math.round(Math.max(8,Math.min(r.bottom+8,innerHeight-mh-8)))+'px';m.style.maxHeight='calc(100dvh - 16px)';m.style.overflowY='auto';m.style.right=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,Math.round(innerWidth-r.right)))+'px';
   m.addEventListener('change',e=>{const i=e.target.closest('[data-qb]');if(!i)return;let h=qbHidden().filter(x=>x!==i.dataset.qb);if(!i.checked)h.push(i.dataset.qb);SS(QBK,JSON.stringify(h));qbApply();const c=i.closest('.kqb-chip');if(c)c.classList.toggle('on',i.checked);});
   m.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('[data-qbx]'))m.remove();else if(e.target.closest('[data-qbr]')){SS(QBK,'[]');SS(QOK,'[]');qbApply();qoApply();draw();}});
   /* ranger en glissant la poignée : la barre change en direct */

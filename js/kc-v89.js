@@ -379,10 +379,9 @@ function settingsCard(){
   const host=$('kc-look-card');if(!host||$('k89-set-card'))return;
   const c=D.createElement('div');c.className='settings-card';c.id='k89-set-card';
   c.innerHTML=`<div class="settings-card-hd" style="display:flex;align-items:center;gap:10px"><span class="ms" style="font-size:18px;color:var(--primary)">tune</span>
-    <div><div class="settings-card-title">Accueil, plein écran et musique</div><div class="settings-card-desc">Taille de l’accueil, plein écran, apparence du lecteur Spotify</div></div></div>
+    <div><div class="settings-card-title">Accueil et plein écran</div><div class="settings-card-desc">Taille de l’accueil, façon de passer en plein écran</div></div></div>
     <label class="k89-sw"><input type="checkbox" id="k89-fit-sw"${LS(FITK,'1')!=='0'?' checked':''}><i></i><span>L’accueil tient dans l’écran (salutation discrète, cadres calés sur le bas)</span></label>
-    <label class="k89-sw"><input type="checkbox" id="k129-fs-sw"${LS('kp_fs_soft','0')==='1'?' checked':''}><i></i><span>Plein écran sans le message « Pour quitter le plein écran, appuyez sur Échap » : le site cache seulement ses menus, et tu mets la fenêtre en plein écran avec ${window.kcFsHow()}</span></label>
-    <button type="button" class="btn btn-g btn-sm" onclick="kcMusicUiOpen()"><span class="ms">queue_music</span>Réglages du lecteur de musique</button>`;
+    <label class="k89-sw"><input type="checkbox" id="k129-fs-sw"${LS('kp_fs_soft','0')==='1'?' checked':''}><i></i><span>Plein écran sans le message « Pour quitter le plein écran, appuyez sur Échap » : le site cache seulement ses menus, et tu mets la fenêtre en plein écran avec ${window.kcFsHow()}</span></label>`;
   host.after(c);
   c.querySelector('#k89-fit-sw').addEventListener('change',e=>window.kcHomeFit(e.target.checked));
   c.querySelector('#k129-fs-sw').addEventListener('change',e=>{SS('kp_fs_soft',e.target.checked?'1':'0');if(e.target.checked&&fsEl())fsExit();notify(e.target.checked?'Plein écran sans message activé · pour la fenêtre : '+window.kcFsHow():'Plein écran normal remis','ok');});

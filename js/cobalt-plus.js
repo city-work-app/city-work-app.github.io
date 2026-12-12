@@ -78,7 +78,7 @@ function menu(btn,items){
 window.kcAhMenu=menu;
 function rowMenu(b){
   const k=b.dataset.ahm,id=b.dataset.id;
-  if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],['open_in_full','Ouvrir',()=>openRow(id)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],['edit','Renommer',()=>_annaleRename(id)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
+  if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],['open_in_full','Ouvrir',()=>openRow(id)],['timer','Examen blanc',()=>window.kcExamFor&&window.kcExamFor(id)],...(()=>{const f=annales().find(x=>x.id===id);return f&&f.caId?[['picture_as_pdf','Lire l’annale (PDF)',()=>window.kcAnnRead(f.caId)]]:[];})(),['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],['edit','Renommer',()=>_annaleRename(id)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
   else if(k==='group')menu(b,[['edit','Renommer le dossier',()=>anRenameGroup(id)],...(window.kcDirColor?[['palette','Couleur du dossier…',()=>{const l=groups(),i=l.findIndex(x=>x.id===id);if(i<0)return;kcDirColor(kcDirCol(l[i],i),b,(c,fin)=>{const g=groups(),x=g.find(y=>y.id===id);if(!x)return;x.color=c;saveGroups(g);if(fin)renderAnnalesHub();else{const el=document.querySelector(`.ah-grp[data-gid="${id}"]`);if(el)el.style.setProperty('--dc',c);}});}]]:[]),'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
   else if(window.kcAhMenuX)window.kcAhMenuX(k,id,b);
 }
@@ -87,7 +87,7 @@ function empty(ic,t,s,btn){return `<div class="ah-empty"><span class="ms">${ic}<
 window.renderAnnalesHub=function(){
   const list=$('annales-hub-list'),tb=$('ah-tabs'),act=$('ah-act');if(!list||!tb)return;
   const X=window.kcAhData?window.kcAhData():{cours:[],pdf:[],ready:true},all=annales();
-  const N={annales:all.length,cours:X.cours.length,pdf:X.pdf.length};
+  const LK=window.kcAnnLinked?window.kcAnnLinked():[],N={annales:all.length+LK.length,cours:X.cours.length,pdf:X.pdf.length};
   tb.innerHTML=TABS.map(([k,n])=>`<button type="button" role="tab" aria-selected="${k===TAB}" class="${k===TAB?'on':''}" onclick="kcAhGo('${k}')">${n}${N[k]?`<em>${N[k]}</em>`:''}</button>`).join('');
   act.innerHTML=TAB==='annales'?`<button class="btn btn-g" onclick="anNewGroup()"><span class="ms">create_new_folder</span>Nouveau dossier</button><button class="btn btn-p" onclick="annaleImportOpen()"><span class="ms">add</span>Importer une annale</button>`
     :TAB==='cours'?`<button class="btn btn-p" onclick="coursAnnalesOpen()"><span class="ms">add</span>Relier un cours</button>`
@@ -97,7 +97,8 @@ window.renderAnnalesHub=function(){
   if(top)top.innerHTML=nq?`<section class="fcx-today"><div class="fcx-today-t"><b>Examen blanc</b><small>${pl(nq,'question')} d’annales · chronomètre, aucune correction pendant l’épreuve, note sur 20</small></div><button class="btn btn-p" onclick="showScreen('annales')"><span class="ms">play_arrow</span>Préparer un examen</button></section>`:'';
   if(TAB!=='annales'){list.innerHTML=window.kcAhList?window.kcAhList(TAB,X,hit,empty):'';bind(list);return;}
   const gs=groups(),valid=new Set(gs.map(g=>g.id));
-  if(!all.length&&!gs.length){list.innerHTML=empty('quiz','Aucune annale pour l’instant','Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.','<button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button>');return;}
+  const lk=LK.filter(x=>hit(x.name)),lkHTML=lk.length?`<h2 class="ah-h2">Reliées à un cours</h2><section class="ah-card ah-grid">${lk.map(x=>tile({id:'ca:'+x.id,ic:'link',name:x.name,k:'lann',play:x.nk>0,meta:`<span>${pl(x.nq,'question')}</span><span translate="no" title="${esc(x.cours)}">${esc(x.cours)}</span>`})).join('')}</section>`:'';
+  if(!all.length&&!gs.length&&!lkHTML){list.innerHTML=empty('quiz','Aucune annale pour l’instant','Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.','<button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button>');return;}
   let html='';
   gs.forEach((g,gi)=>{
     const items=all.filter(f=>f.annaleGroup===g.id),vis=hit(g.name)?items:items.filter(f=>hit(f.name));if(Q&&!vis.length&&!hit(g.name))return;
@@ -111,14 +112,15 @@ window.renderAnnalesHub=function(){
       <div class="ah-gl ah-grid">${vis.map(row).join('')||'<div class="ah-gempty">Dossier vide. Glisse une annale ici.</div>'}</div></section>`;
   });
   const loose=all.filter(f=>(!f.annaleGroup||!valid.has(f.annaleGroup))&&hit(f.name));
-  if(loose.length||(gs.length&&!Q))html+=`${gs.length?'<h2 class="ah-h2">Sans dossier</h2>':''}<section class="ah-card ah-grid${loose.length?'':' none'}" data-drop="">${loose.map(row).join('')||'<div class="ah-gempty">Toutes tes annales sont rangées.</div>'}</section>`;
+  if(loose.length||(gs.length&&!Q&&all.length))html+=`${gs.length?'<h2 class="ah-h2">Sans dossier</h2>':''}<section class="ah-card ah-grid${loose.length?'':' none'}" data-drop="">${loose.map(row).join('')||'<div class="ah-gempty">Toutes tes annales sont rangées.</div>'}</section>`;
+  html+=lkHTML;   /* v141 : annales des cours reliés, pas encore transformées en QCM (kc-v141.js) */
   list.innerHTML=html||empty('search_off','Rien trouvé','Essaie un autre mot.');
   bind(list);initDnD(list);
 };
 function bind(list){
-  list.querySelectorAll('[data-ahplay]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();try{curF=b.dataset.ahplay;curSF=null;}catch(x){}startMatiere();}));
+  list.querySelectorAll('[data-ahplay]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();if(b.dataset.ahplay.startsWith('ca:')){window.kcAnnTest(b.dataset.ahplay.slice(3));return;}try{curF=b.dataset.ahplay;curSF=null;}catch(x){}startMatiere();}));
   list.querySelectorAll('.ah-mb').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();rowMenu(b);}));
-  list.querySelectorAll('[data-open]').forEach(el=>{const go=()=>{if(TAB==='annales')openRow(el.dataset.open);else if(typeof coursAnnalesView==='function')coursAnnalesView(el.dataset.open);};
+  list.querySelectorAll('[data-open]').forEach(el=>{const go=()=>{if(el.dataset.open.startsWith('ca:'))window.kcAnnRead(el.dataset.open.slice(3));else if(TAB==='annales')openRow(el.dataset.open);else if(typeof coursAnnalesView==='function')coursAnnalesView(el.dataset.open);};
     el.addEventListener('click',go);el.addEventListener('keydown',e=>{if(e.target===el&&e.key==='Enter')go();});});
 }
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='ah-q'){Q=e.target.value.trim();renderAnnalesHub();}});

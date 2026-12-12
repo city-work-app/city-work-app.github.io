@@ -59,6 +59,7 @@ function cTile(x,rs){
     <span class="kx-ring" style="--p:${p};--rc:${p>=70?'#22c55e':p>=40?'#f59e0b':'#ef4444'}"><i>${p}</i></span>
     <span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>${pl(s.n,'question')}${s.pa>0&&s.pa<1e9?`<span class="k137-pass" title="QCM déjà fini ${s.pa} fois"> · ${s.pa}×</span>`:''}${x.c.nostat?'<span class="k138-nsl" title="Ce cours ne compte pas dans tes pourcentages"> · hors stats</span>':''}</small></span>
     ${r?`<button type="button" class="kx-res-b" data-kq="res" data-id="c:${x.c.id}" title="Reprendre à la question ${r.cur+1}">${r.cur}/${r.qids.length}</button>`:''}
+    <button type="button" class="kx-mb k141-st${x.c.fav?' on':''}" data-kq="fav" data-id="${x.c.id}" aria-pressed="${!!x.c.fav}" title="${x.c.fav?'Retirer de tes favoris':'Mettre en favori'}" aria-label="${x.c.fav?'Retirer de tes favoris':'Mettre en favori'}"><span class="ms">star</span></button>
     <button type="button" class="kx-mb" data-kq="cm" data-id="${x.c.id}" aria-label="Options du cours"><span class="ms">more_horiz</span></button></div>`;
 }
 /* v138 : les cours rangés dans des dossiers (professeur, sujet…) sont affichés dossier par dossier, avec le % et un bouton « Tout ».
@@ -103,6 +104,8 @@ function renderQcm(){
       <div class="fcx-leg"><span><i class="m"></i>${nf(ok)} acquise${ok>1?'s':''}</span><span><i class="l"></i>${nf(mid)} en cours</span><span><i class="n"></i>${nf(nw)} jamais vue${nw>1?'s':''}</span></div>`:''}
     </section>
     ${RL.length?`<div class="fcx-sec"><h2>À reprendre</h2></div><div class="kx-res">${RL.map(d=>`<button type="button" data-kq="res" data-id="${esc(d.key)}"><span class="kx-ring" style="--p:${Math.round(d.cur/d.qids.length*100)}"><i class="ms">play_arrow</i></span><span class="kx-c-t"><b translate="no">${esc(d.label||'QCM')}</b><small>Question ${d.cur+1} sur ${d.qids.length}${d.folderName?` · <span translate="no">${esc(d.folderName)}</span>`:''}</small></span></button>`).join('')}</div>`:''}
+    ${(()=>{const FV=[].concat(...live.map(m=>m.L.filter(x=>x.c.fav&&x.s.n).map(x=>({...x,m}))));if(!FV.length)return '';const n=FV.reduce((t,x)=>t+x.s.n,0);
+      return `<div class="fcx-sec k141-fh"><h2><span class="ms">star</span>Tes favoris</h2><button type="button" class="k138-gp" data-kq="favall" title="Réviser tous tes favoris ensemble"><span class="ms">play_arrow</span>Tout · ${pl(n,'question')}</button></div><div class="kx-cs k141-fav" id="k141-fav">${FV.map(x=>cTile(x,rs).replace('<small>',`<small><span translate="no">${esc(x.m.f.name)}</span> · `)).join('')}</div>`;})()}
     ${any||M.length?`<div class="kx-bar"><div class="kx-chips" role="tablist"><button type="button" class="${sel?'':'on'}" data-kq="f" data-id="">Toutes</button>${live.concat(sel&&done.some(m=>m.f.id===sel)?done.filter(m=>m.f.id===sel):[]).map(m=>`<button type="button" class="${sel===m.f.id?'on':''}" data-kq="f" data-id="${m.f.id}"><i style="background:${esc(m.f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(m.f.name)}</span></button>`).join('')}</div>
       <label class="kx-q"><span class="ms">search</span><input type="search" id="kx-q" placeholder="Chercher un cours" autocomplete="off" value="${esc(Q)}"></label></div>`:''}
     <div id="kx-list"></div>`;
@@ -164,7 +167,13 @@ function newCourse(fid){
   kcDlg({title:'Nouveau cours',icon:'menu_book',body:`<label class="kx-lab">Dans quelle matière ?<select id="kx-pf" class="fcx-sel" style="width:100%;max-width:none">${fs.map(f=>`<option value="${f.id}"${f.id===LS('kp_qcm_f','')?' selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`,
     foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Continuer</button>',onOk(bg){const id=bg.querySelector('#kx-pf').value;setTimeout(()=>go(id),200);}});
 }
+function favSet(id){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;if(c.fav)delete c.fav;else c.fav=1;if(typeof saveAll==='function')saveAll();const y=window.scrollY;renderQcm();window.scrollTo(0,y);
+  notif(c.fav?`« ${c.name} » est en haut de la page, dans tes favoris`:`« ${c.name} » n’est plus dans tes favoris`,'ok');}
 const ACT={
+  fav:favSet,
+  favall(){const ar=new Set((G('folders',[])||[]).filter(f=>isAn(f)||arch(f.id)).map(f=>f.id)),ids=new Set((G('courses',[])||[]).filter(c=>c.fav&&!ar.has(c.folderId)).map(c=>c.id));
+    const qs=(G('questions',[])||[]).filter(q=>ids.has(q.courseId)&&!boy(q.id));if(!qs.length)return;
+    window._blockQs=qs;window._blockTopic='Tes favoris';window._blockMode='matiere';window._blockIsAnnales=false;document.getElementById('blocks-topic').textContent='Tes favoris';_initBlocksModal(qs.length);openModal('modal-blocks');},
   go(id){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;setCur(c.folderId,id);startCourse();},
   add:addTo,
   nc:newCourse,
@@ -179,7 +188,7 @@ const ACT={
   nav(id){if(id==='all-flashcards'&&typeof openAllFlashcards==='function')openAllFlashcards();else showScreen(id);},
   new(_,b){kcAhMenu(b,[['playlist_add','Importer des questions',()=>pickCourse('Importer des questions',addTo)],['menu_book','Nouveau cours',()=>newCourse(LS('kp_qcm_f',''))],['create_new_folder','Nouvelle matière',()=>openModal('modal-nf')],'-',['history_edu','Importer une annale en PDF',()=>annaleImportOpen()]]);},
   cm(id,b){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;const go=f=>()=>{setCur(c.folderId,id);f();};
-    kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))],['edit','Renommer',()=>renameC(id)],['checklist','Sélectionner plusieurs cours',()=>selStart(c.folderId,id)],[c.nostat?'bar_chart':'bar_chart_off',c.nostat?'Compter dans les stats':'Ne pas compter dans les stats',()=>noStat([id],!c.nostat)],'-',['delete','Supprimer…',()=>delC([id]),'bad']]);},
+    kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['star',c.fav?'Retirer de tes favoris':'Mettre en favori',()=>favSet(id)],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))],['edit','Renommer',()=>renameC(id)],['checklist','Sélectionner plusieurs cours',()=>selStart(c.folderId,id)],[c.nostat?'bar_chart':'bar_chart_off',c.nostat?'Compter dans les stats':'Ne pas compter dans les stats',()=>noStat([id],!c.nostat)],'-',['delete','Supprimer…',()=>delC([id]),'bad']]);},
   mm(id,b){kcAhMenu(b,[['shuffle','Réviser toute la matière',()=>ACT.all(id)],['format_list_numbered','Cours après cours, dans l’ordre',()=>{setCur(id);startMatiereSequential();}],['add','Nouveau cours',()=>newCourse(id)],'-',['sort_by_alpha','Ranger les cours de A à Z',()=>sortMat(id,1)],['swap_vert','Ranger les cours de Z à A',()=>sortMat(id,-1)],['checklist','Sélectionner des cours (supprimer)',()=>selStart(id)],['drag_indicator','Choisir l’ordre à la main',()=>notif(LS('kp_qcm_f','')===id||!J('kp_qcm_col',{})[id]?'Glisse un cours avec la souris pour le mettre où tu veux':'Ouvre la matière, puis glisse un cours avec la souris','ok')],'-',['open_in_full','Ouvrir la matière',()=>openFolder(id)]]);}
 };
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#kx-qcm [data-kq]');if(!b)return;e.stopPropagation();const f=ACT[b.dataset.kq];if(f)f(b.dataset.id||'',b);});
@@ -200,7 +209,7 @@ function sortMat(fid,dir){
 }
 document.addEventListener('pointerdown',e=>{
   const t=e.target.closest&&e.target.closest('#kx-qcm .kx-cs>.kx-c[data-id]');
-  if(!t||e.pointerType==='touch'||Q||SEL.on||!window.kcSortRow||e.target.closest('.kx-mb,.kx-res-b'))return;
+  if(!t||e.pointerType==='touch'||Q||SEL.on||!window.kcSortRow||e.target.closest('.kx-mb,.kx-res-b')||t.closest('#k141-fav'))return;
   window.kcSortRow(t,e,{axis:'xy',done:o=>{const ids=o.map(x=>x.dataset.id).filter(Boolean);if(placeOrder(ids)){renderQcm();notif('Ordre des cours enregistré','ok');}}});
 });
 let qt=0;
@@ -278,6 +287,7 @@ const EA={
 };
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#kx-exam [data-ke]');if(!b)return;if(EA[b.dataset.ke](b.dataset.v)===false)return;JS('kp_exam_cfg',EX);const y=window.scrollY;renderExam();window.scrollTo(0,y);});
 window.renderAnnales=renderExam;
+window.kcExamFor=fid=>{EX.src=[fid];JS('kp_exam_cfg',EX);showScreen('annales');window.scrollTo(0,0);};   /* v141 : examen blanc sur UNE annale */
 /* compte à rebours */
 setInterval(()=>{
   const S=G('session',null);let c=$('kx-cd');

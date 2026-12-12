@@ -71,12 +71,12 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="desktop.css?v=19">
 <link rel="stylesheet" href="gamification.css?v=4">
 <link rel="stylesheet" href="social.css?v=2">
-<link rel="stylesheet" href="city.css?v=31">
+<link rel="stylesheet" href="city.css?v=32">
 <link rel="stylesheet" href="annale-import.css?v=2">
 <link rel="stylesheet" href="cours-annales.css?v=4">
 <link rel="stylesheet" href="home-v2.css?v=1">
 <link rel="stylesheet" href="mindmap.css?v=3">
-<link rel="stylesheet" href="cobalt.css?v=7">
+<link rel="stylesheet" href="cobalt.css?v=8">
 <link rel="stylesheet" href="cobalt-plus.css?v=4">
 <link rel="stylesheet" href="atelier-ia.css?v=1">
 <link rel="stylesheet" href="cobalt-more.css?v=10">
@@ -102,6 +102,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v138.css?v=1">
 <link rel="stylesheet" href="kc-v139.css?v=1">
 <link rel="stylesheet" href="kc-v140.css?v=1">
+<link rel="stylesheet" href="kc-v141.css?v=1">
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://api.groq.com" crossorigin>
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
@@ -182,6 +183,12 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   <!-- Panneau Spotify étendu -->
   <div id="sp-panel" class="sp-panel" style="display:none">
     <div class="sp-panel-inner">
+      <!-- v141 : morceau en cours (le même panneau sert au site et à la ville) -->
+      <div class="sp-now" id="sp-now" translate="no">
+        <div class="sp-now-cv"><img id="sp-now-img" alt=""><span class="ms">music_note</span></div>
+        <div class="sp-now-tx"><b id="sp-now-t">—</b><small id="sp-now-a">—</small></div>
+        <div class="sp-now-ct"><button type="button" onclick="spotifyPrev()" aria-label="Morceau précédent"><span class="ms">skip_previous</span></button><button type="button" onclick="spotifyNext()" aria-label="Morceau suivant"><span class="ms">skip_next</span></button></div>
+      </div>
       <!-- Barre de progression -->
       <div class="sp-seek-row">
         <span id="sp-time-cur" class="sp-time">0:00</span>
@@ -1297,6 +1304,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
         </div>
         <label class="kp-switch"><input type="checkbox" id="kp-spotify-toggle" onchange="setSpotifyEnabled(this.checked)"><span></span></label>
       </div>
+      <div class="k141-bt"><button type="button" class="btn btn-g btn-sm" onclick="kcMusicUiOpen()"><span class="ms">queue_music</span>Apparence du lecteur</button></div>
     </div>
 
     <!-- Mise en page (v66) — js/kc-layout.js -->
@@ -1384,7 +1392,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
         <input class="fi" id="mg-firstname" type="text" placeholder="Ton prénom">
         <input class="fi" id="mg-promo" type="text" placeholder="Ta promotion (ex: P2 2025)">
-        <button class="btn btn-p" onclick="saveMgIdentity()">Sauvegarder</button>
+        <div class="k141-bt" style="margin-top:2px"><button class="btn btn-p" onclick="saveMgIdentity()">Sauvegarder</button><button type="button" class="btn btn-g" onclick="kcVitrineEdit()"><span class="ms">badge</span>Ma vitrine (pour mes amis)</button></div>
       </div>
     </div>
 
@@ -2924,8 +2932,8 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <script>KBoot([
   "js/data.js?v=15",
   "js/kc-lang.js?v=4",
-  "js/content.js?v=76",
-  "js/quiz.js?v=13",
+  "js/content.js?v=77",
+  "js/quiz.js?v=14",
   "js/ui.js?v=34",
   "js/premium.js?v=11",
   "js/features.js?v=7",
@@ -2940,24 +2948,24 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/audio.js?v=2",
   "js/datepicker.js?v=1",
   "js/app.js?v=13",
-  "js/spotify.js?v=16",
+  "js/spotify.js?v=17",
   "js/pdf-import.js?v=7",
   "js/annale-import.js?v=5",
-  "js/cours-annales.js?v=25",
+  "js/cours-annales.js?v=26",
   "js/home-v2.js?v=3",
   "js/config.js?v=3",
   "js/gamification.js?v=12",
   "js/agenda.js?v=3",
   "js/social.js?v=13",
   "js/kc-sync.js?v=2",
-  "js/city.js?v=43",
+  "js/city.js?v=44",
   "js/home-cobalt.js?v=15",
   "js/quiz-cobalt.js?v=6",
   "js/flashcards-cobalt.js?v=8",
   "js/ai-gemini.js?v=6",
   "js/fc-editor.js?v=10",
   "js/ultra-ai.js?v=5",
-  "js/cobalt-plus.js?v=5",
+  "js/cobalt-plus.js?v=6",
   "js/ux-cobalt.js?v=6",
   "js/kc-extras.js?v=4",
   "js/atelier-ia.js?v=5",
@@ -2981,19 +2989,19 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-tts.js?v=1",
   "js/kc-say.js?v=1",
   "js/kc-voice.js?v=3",
-  "js/kc-look.js?v=4",
+  "js/kc-look.js?v=5",
   "js/kc-rooms.js?v=1",
-  "js/kc-study.js?v=22",
+  "js/kc-study.js?v=23",
   "js/kc-v86.js?v=3",
   "js/kc-v87.js?v=2",
-  "js/kc-v88.js?v=9",
-  "js/kc-v89.js?v=8",
+  "js/kc-v88.js?v=10",
+  "js/kc-v89.js?v=9",
   "js/kc-v90.js?v=5",
   "js/kc-v91.js?v=21",
   "js/kc-v96.js?v=5",
-  "js/kc-v98.js?v=2",
+  "js/kc-v98.js?v=3",
   "js/kc-v100.js?v=1",
-  "js/kc-v101.js?v=7",
+  "js/kc-v101.js?v=8",
   "js/kc-v125.js?v=2",
   "js/kai-fast.js?v=1",
   "js/kc-explain.js?v=6",
@@ -3002,7 +3010,8 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-v133.js?v=3",
   "js/kc-v134.js?v=2",
   "js/kc-v137.js?v=3",
-  "js/kc-v138.js?v=1"
+  "js/kc-v138.js?v=1",
+  "js/kc-v141.js?v=1"
 ]);</script>
 
 <!-- ══════════ MODAL: RECHERCHE GLOBALE ══════════ -->

@@ -509,31 +509,59 @@
      PANEL (hover expand)
   ═══════════════════════════════════════════════════════════════ */
 
-  function spOpenPanel() {
-    if (_spPanelOpen) return;
-    _spPanelOpen = true;
-    const btn    = document.getElementById('sp-expand-btn');
-    const panel  = document.getElementById('sp-panel');
-    const rect   = btn.getBoundingClientRect();
-    const panelW = 300;
-    let left = rect.left + rect.width / 2 - panelW / 2;
-    left = Math.max(8, Math.min(left, window.innerWidth - panelW - 8));
-    panel.style.left    = left + 'px';
+  /* v141 : un seul panneau pour tout le site. La ville (et tout autre lecteur) l'ouvre sous SON bouton avec spOpenAt(bouton). */
+  let _spAnchor = null, _spLeaveT = null;
+  const spBtn = () => (_spAnchor && _spAnchor.isConnected ? _spAnchor : document.getElementById('sp-expand-btn'));
+  function spPlacePanel() {
+    const btn = spBtn(), panel = document.getElementById('sp-panel'); if (!btn || !panel) return;
+    const r = btn.getBoundingClientRect(); if (!r.height) return;
+    const w = 320, left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)), top = Math.round(r.bottom + 8) + 'px';
+    if (panel.style.left !== left + 'px') panel.style.left = left + 'px';
+    if (panel.style.top !== top) panel.style.top = top;
+  }
+  function spNowUI() {
+    const g = id => document.getElementById(id), t = g('sp-now-t'); if (!t) return;
+    const st = window.spGetState(), im = g('sp-now-img');
+    t.textContent = st.track || '—'; t.title = st.track || ''; g('sp-now-a').textContent = st.artist || '';
+    if (st.cover) { if (im.src !== st.cover) im.src = st.cover; im.style.display = ''; } else im.style.display = 'none';
+  }
+  function spOpenPanel(anchor) {
+    const a = anchor && anchor.nodeType === 1 ? anchor : null;
+    clearTimeout(_spLeaveT);
+    if (_spPanelOpen && (a || null) === (_spAnchor || null)) return;
+    if (_spPanelOpen) spBtn().classList.remove('open');
+    _spAnchor = a; _spPanelOpen = true;
+    const panel = document.getElementById('sp-panel');
+    /* en plein écran (la ville), seul ce qui est dans l'élément agrandi est visible */
+    const host = document.fullscreenElement && document.fullscreenElement !== document.documentElement ? document.fullscreenElement : document.body;
+    if (panel.parentNode !== host) host.appendChild(panel);
+    panel.classList.toggle('sp-any', !!a); panel.classList.toggle('sp-tiny', !!(a && a.closest('.tiny')));
+    spNowUI(); spPlacePanel();
     panel.style.display = 'block';
     /* v84 : petite animation d'ouverture (le panneau se déroule, puis « À suivre » défile titre par titre) */
     panel.classList.remove('sp-closing'); void panel.offsetWidth; panel.classList.add('sp-opening');
-    btn.classList.add('open');
+    spBtn().classList.add('open');
     spLoadQueue();
   }
 
   function spClosePanel() {
-    _spPanelOpen = false;
-    const panel = document.getElementById('sp-panel');
-    document.getElementById('sp-expand-btn').classList.remove('open');
+    clearTimeout(_spLeaveT); _spPanelOpen = false;
+    const panel = document.getElementById('sp-panel'), b = spBtn();
+    if (b) b.classList.remove('open');
     if (!panel || panel.style.display === 'none') return;
     panel.classList.remove('sp-opening'); panel.classList.add('sp-closing');
     setTimeout(() => { if (!_spPanelOpen) { panel.style.display = 'none'; panel.classList.remove('sp-closing'); } }, 190);
   }
+  const spLeaveSoon = () => { clearTimeout(_spLeaveT); _spLeaveT = setTimeout(() => { if (_seekDragging || _volDragging) { spLeaveSoon(); return; } spClosePanel(); }, 180); };
+  window.spOpenAt = el => spOpenPanel(el);
+  window.spCloseSoon = spLeaveSoon;
+  window.spCloseNow = () => { if (!_spPanelOpen) return false; spClosePanel(); return true; };
+  window.spIsOpen = () => _spPanelOpen;
+  document.addEventListener('kc-sp-change', () => { if (_spPanelOpen) setTimeout(spNowUI, 0); });
+  document.addEventListener('pointerdown', e => {   /* au doigt : toucher à côté ferme */
+    if (!_spPanelOpen) return; const p = document.getElementById('sp-panel'), b = spBtn();
+    if (!(p && p.contains(e.target)) && !(b && b.contains(e.target))) spClosePanel();
+  }, true);
 
   window.spTogglePanel = spOpenPanel;
 
@@ -773,15 +801,27 @@
   /* v89 : « À suivre » apparaît titre par titre (1, 2, 3, 4) — la dernière liste connue s'affiche tout de suite,
      4 lignes fantômes pendant le chargement (le panneau ne change plus de taille), pas de nouveau rendu si la file n'a pas changé */
   let _qLast = null, _qLastKey = '';
+  const QN = 12;
+  const qMap = q => (q || []).slice(0, QN).map(t => ({ id: t.id, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', ') || (t.show && t.show.name) || '',
+    cover: ((t.album && t.album.images) || t.images || []).slice(-1).map(i => i.url)[0] || '' }));
   function spQueueHTML(items) {
     const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    return items.map((t, i) => `<div class="sp-queue-item" style="--i:${i}">
-        <span class="sp-queue-num">${i + 1}</span>
-        <div class="sp-queue-info">
-          <div class="sp-queue-name">${e(t.name)}</div>
-          <div class="sp-queue-artist">${e(t.artist)}</div>
-        </div>
-      </div>`).join('');
+    return items.map((t, i) => `<button type="button" class="sp-queue-item" data-qi="${i}" style="--i:${Math.min(i, 6)}" title="Passer à ce titre">
+        <span class="sp-queue-cv">${t.cover ? `<img src="${e(t.cover)}" alt="" loading="lazy">` : '<span class="ms">music_note</span>'}</span>
+        <span class="sp-queue-info">
+          <span class="sp-queue-name">${e(t.name)}</span>
+          <span class="sp-queue-artist">${e(t.artist)}</span>
+        </span>
+        <span class="ms sp-queue-go">play_arrow</span>
+      </button>`).join('');
+  }
+  /* v141 : cliquer un titre de la file → on y va directement */
+  async function spJump(i) {
+    const t = _qLast && _qLast[i]; if (!t) return;
+    _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 5000; _nextUpFor = null; _isPlaying = true; spSetPlayIcon(true);
+    spShowTrackNow({ name: t.name, artist: t.artist, cover: t.cover }); spResetProgressUI(); spSuspendPoll(1500);
+    for (let k = 0; k <= i; k++) { if (await spFetch('/me/player/next', 'POST') === null) break; }
+    spFastResync();
   }
   async function spLoadQueue() {
     const list = document.getElementById('sp-queue-list');
@@ -794,11 +834,11 @@
       list.innerHTML = '<div class="sp-queue-loading">File vide</div>';
       return;
     }
-    const items = data.queue.slice(0, 4).map(t => ({ id: t.id, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', ') }));
+    const items = qMap(data.queue);
     const key = items.map(t => t.id).join('|');
     if (key === _qLastKey && list.querySelector('.sp-queue-item')) return;
     _qLast = items; _qLastKey = key;
-    list.innerHTML = spQueueHTML(items);
+    list.innerHTML = spQueueHTML(items); list.scrollTop = 0;
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -809,27 +849,22 @@
     /* Panel hover */
     const expandBtn = document.getElementById('sp-expand-btn');
     const panel     = document.getElementById('sp-panel');
-    let _spLeaveTimer = null;
 
     if (expandBtn && panel) {
-      expandBtn.addEventListener('mouseenter', spOpenPanel);
+      const openTop = () => spOpenPanel(null);
+      expandBtn.addEventListener('mouseenter', openTop); expandBtn.addEventListener('click', openTop);
       /* v84 : survoler la pochette ou le titre ouvre aussi le panneau (après un court instant) */
       let _spHoverT = null;
       document.querySelectorAll('#sp-player .sp-cover-wrap, #sp-player .sp-info, #sp-player .sp-track-info').forEach(el => {
-        el.addEventListener('mouseenter', () => { clearTimeout(_spHoverT); _spHoverT = setTimeout(spOpenPanel, 350); });
-        el.addEventListener('mouseleave', () => { clearTimeout(_spHoverT); if (_spPanelOpen) _spLeaveTimer = setTimeout(spClosePanel, 250); });
+        el.addEventListener('mouseenter', () => { clearTimeout(_spHoverT); _spHoverT = setTimeout(openTop, 350); });
+        el.addEventListener('mouseleave', () => { clearTimeout(_spHoverT); if (_spPanelOpen) spLeaveSoon(); });
       });
-      expandBtn.addEventListener('mouseleave', () => {
-        _spLeaveTimer = setTimeout(spClosePanel, 200);
-      });
-      panel.addEventListener('mouseleave', () => {
-        _spLeaveTimer = setTimeout(spClosePanel, 200);
-      });
-      document.addEventListener('mouseover', e => {
-        if (panel.contains(e.target) || expandBtn.contains(e.target)) {
-          clearTimeout(_spLeaveTimer);
-        }
-      });
+      expandBtn.addEventListener('mouseleave', spLeaveSoon);
+      panel.addEventListener('mouseenter', () => clearTimeout(_spLeaveT));
+      panel.addEventListener('mouseleave', spLeaveSoon);
+      const ql = document.getElementById('sp-queue-list');
+      if (ql) ql.addEventListener('click', e => { const b = e.target.closest('[data-qi]'); if (b) spJump(+b.dataset.qi); });
+      window.addEventListener('resize', () => { if (_spPanelOpen) spPlacePanel(); });
     }
 
     /* Seek drag */
@@ -879,8 +914,7 @@
   window.spGetQueue = async function () {
     if (!spToken) return [];
     const data = await spFetch('/me/player/queue');
-    return ((data && data.queue) || []).slice(0, 4).map(t => ({
-      name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', ') }));
+    return qMap(data && data.queue);
   };
   window.spSeekTo = function (frac) {
     if (!spToken || !_durationMs) return;

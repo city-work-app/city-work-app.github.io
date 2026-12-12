@@ -59,12 +59,13 @@ function readAll(){return new Promise(res=>{let r;try{r=indexedDB.open('kineplus
   r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){}};r.onerror=()=>res([]);
   r.onsuccess=()=>{const d=r.result,out=[];if(!d.objectStoreNames.contains('projets')){d.close();res([]);return;}
     const q=d.transaction('projets','readonly').objectStore('projets').openCursor();q.onerror=()=>{d.close();res(out);};
-    q.onsuccess=()=>{const c=q.result;if(!c){d.close();res(out);return;}const P=c.value;try{let st=null;if(!P.solo)st=E().stats(P);out.push({id:P.id,solo:!!P.solo,name:P.name||'Sans nom',n:(P.pages||[]).length,size:P.course?P.course.byteLength:0,at:P.updated||P.created||0,ann:!!P.annale,ed:((P.ed||{}).course||[]).length,st});}catch(e){}c.continue();};};});}
+    q.onsuccess=()=>{const c=q.result;if(!c){d.close();res(out);return;}const P=c.value;try{let st=null;if(!P.solo)st=E().stats(P);out.push({id:P.id,solo:!!P.solo,name:P.name||'Sans nom',n:(P.pages||[]).length,size:P.course?P.course.byteLength:0,at:P.updated||P.created||0,ann:!!P.annale,...(P.solo||!P.annale?{}:{ak:(P.annaleName||'')+'|'+P.annale.byteLength,an:(P.annaleName||P.name||'Annale').replace(/\.pdf$/i,'').replace(/_+/g,' ').trim(),nq:(P.qs||[]).filter(q=>!q.dup).length,nk:(P.qs||[]).filter(q=>!q.dup&&q.correct>=0&&(q.answers||[]).length>1).length,tx:(P.qs||[]).slice(0,60).map(q=>String(q.text||'').toLowerCase().replace(/[^a-zà-ÿ0-9]/g,'').slice(0,50))}),ed:((P.ed||{}).course||[]).length,st});}catch(e){}c.continue();};};});}
 async function refresh(){
   if(AH.busy){AH.again=true;return;}AH.busy=true;const sig=JSON.stringify([AH.cours,AH.pdf]);
   const L=(await readAll()).sort((a,b)=>b.at-a.at);AH.cours=L.filter(x=>!x.solo);AH.pdf=L.filter(x=>x.solo);const was=AH.ready;AH.ready=true;AH.busy=false;
-  if(AH.again){AH.again=false;refresh();return;}
-  if((!was||JSON.stringify([AH.cours,AH.pdf])!==sig)&&D.body.dataset.screen==='annales-hub')window.renderAnnalesHub();
+  const ch=AH.dirty||!was||JSON.stringify([AH.cours,AH.pdf])!==sig;
+  if(AH.again){AH.again=false;AH.dirty=ch;refresh();return;}AH.dirty=false;   /* v141 : lecture relancée pendant la première → la page n'était jamais redessinée */
+  if(ch&&D.body.dataset.screen==='annales-hub')window.renderAnnalesHub();
 }
 window.kcAhTouch=()=>{if(AH.ready||AH.busy)refresh();};
 window.kcAhData=()=>{if(!AH.ready&&!AH.busy)refresh();return AH;};
@@ -83,7 +84,7 @@ window.kcAhMenuX=function(k,id,b){
   const x=AH[k]&&AH[k].find(y=>y.id===id);if(!x)return;
   const ren=async()=>{const n=await kcPrompt('Nouveau nom',x.name);if(!n||!n.trim())return;const P=await E().dbGet(id);if(!P)return;P.name=n.trim();await E().dbPut(P);refresh();};
   const del=()=>E().delProject(id,x.name,false,x.solo);
-  window.kcAhMenu(b,[['open_in_full','Ouvrir',()=>coursAnnalesView(id)]].concat(k==='pdf'?[['view_module','Organiser les pages',()=>pagesOpen(id)],['merge','Combiner avec un autre PDF',()=>combine([id])]]:[],[['edit','Renommer',ren],'-',['delete','Supprimer',del,'bad']]));
+  window.kcAhMenu(b,[['open_in_full','Ouvrir',()=>coursAnnalesView(id)]].concat(k==='cours'&&x.ann?[['quiz','Me tester sur l’annale',()=>window.kcAnnTest(id)],['history_edu','Lire l’annale',()=>window.kcAnnRead(id)]]:[],k==='pdf'?[['view_module','Organiser les pages',()=>pagesOpen(id)],['merge','Combiner avec un autre PDF',()=>combine([id])]]:[],[['edit','Renommer',ren],'-',['delete','Supprimer',del,'bad']]));
 };
 window.kcPdfHub=function(){if(typeof showScreen==='function')showScreen('annales-hub');window.kcAhGo('pdf');};
 

@@ -147,7 +147,7 @@ function doQuit(){
   closeModal('modal-quit');
   clearInterval(timerInterval);
   document.getElementById('topbar-timer').style.display='none';
-  if(document.body.classList.contains('focus-mode'))toggleFocusMode();
+  _fmLeave();
   // Sauvegarder pour le banner de reprise sur le dashboard
   if(session && session.cur >= 1) saveResumeSession();
   else clearResumeSession();

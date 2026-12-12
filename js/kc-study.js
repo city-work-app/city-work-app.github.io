@@ -224,12 +224,22 @@ function db(){
   return dbP;
 }
 async function tx(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('pdfs',mode),s=t.objectStore('pdfs');let out;const r=fn(s);if(r)r.onsuccess=()=>{out=r.result;};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('mémoire pleine ?'));});}
-const recGet=id=>tx('readonly',s=>s.get(id)).catch(()=>null);
-const recPut=o=>tx('readwrite',s=>s.put(o));
+const recRaw=id=>tx('readonly',s=>s.get(id)).catch(()=>null);
+/* v141 : cours venant d'une annale reliée (course.caId) → le PDF, ses passages et les liens du projet Cours ↔ Annales, sans recopier le PDF ;
+   seuls les choix faits ici (liens à la main, IA) sont gardés, sous « cal:<cours> ». */
+async function recGet(id){
+  const r=await recRaw(id);if(r)return r;
+  const c=courseOf(id);if(!c||!c.caId||!window._caEngine)return null;
+  const P=await window._caEngine.dbGet(c.caId).catch(()=>null);if(!P||!P.course)return null;
+  const o=await recRaw('cal:'+id)||{},links={},ai={};
+  (G('questions',[])||[]).forEach(q=>{if(q.courseId!==id||!q.ca)return;const l=(P.links||{})[q.ca];if(!l||!l.segs||!l.segs.length)return;(l.src==='main'||l.ok?links:ai)[q.id]=l.segs.slice();});
+  return {id,virt:1,ca:P.id,name:P.courseName||(P.name+'.pdf'),size:P.course.byteLength,at:P.created||0,buf:P.course,segs:P.segs,pages:P.pages,lineV:P.lineV,links:Object.assign(links,o.links),ai:Object.assign(ai,o.ai)};
+}
+const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links||{},ai:o.ai||{}})):tx('readwrite',s=>s.put(o));
 const recDel=id=>tx('readwrite',s=>s.delete(id));
 const recKeys=()=>tx('readonly',s=>s.getAllKeys()).catch(()=>[]);
 let KEYS=null;
-async function hasPdf(cid){if(!KEYS)KEYS=new Set(await recKeys());return KEYS.has(cid);}
+async function hasPdf(cid){if(!KEYS)KEYS=new Set(await recKeys());const c=KEYS.has(cid)?null:courseOf(cid);return KEYS.has(cid)||!!(c&&c.caId);}
 window.kcStudyHas=hasPdf;
 /* v88 : nom du PDF de chaque cours (pour voir QUEL cours on a ajouté) — kp_study_names {cid:{n,s,at}} */
 function pdfNames(){try{return JSON.parse(localStorage.getItem('kp_study_names')||'{}')||{};}catch(e){return {};}}
@@ -255,7 +265,7 @@ function panel(){
   p.innerHTML=`<div class="kst-rz" title="Glisser pour élargir"></div>
     <header class="kst-h">
       <span class="kst-hic"><span class="ms">menu_book</span></span>
-      <div class="kst-ht"><b id="kst-name">Cours</b><small id="kst-sub"></small></div>
+      <div class="kst-ht"><div class="k141-tt"><b id="kst-name">Cours</b><span id="kst-title" translate="no"></span></div><small id="kst-sub"></small></div>
       <button type="button" class="kst-b kst-hlb" data-st="hl" title="Cacher / montrer les surlignages"><span class="ms">format_ink_highlighter</span></button>
       <button type="button" class="kst-b" data-st="zoomout" title="Plus petit"><span class="ms">zoom_out</span></button>
       <button type="button" class="kst-b" data-st="zoomin" title="Plus grand"><span class="ms">zoom_in</span></button>
@@ -366,11 +376,35 @@ function studyClose(user){
 }
 window.kcStudyOpen=studyOpen;window.kcStudyClose=studyClose;
 function sub(t){const s=$('kst-sub');if(s)s.textContent=t||'';}
+/* v141 : « TEMA 28 · Corrientes interferenciales » — le vrai titre du document, à côté du nom du cours.
+   1) le thème du même numéro dans un PDF groupé ; 2) les plus grandes lettres des 2 premières pages ; 3) le nom du fichier. */
+const ttN=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const TT_N=/^\s*(tema|th[eè]me|chapitre|cap[ií]tulo|unidad|lecci[oó]n|le[cç]on|bloque|m[oó]dul[eo]|module|cours|ue|partie|parte)\s*n?[°º.]?\s*(\d+|[ivxl]+)\b[\s.:·–—-]*/i;
+function setTitle(t){const e=$('kst-title'),n=$('kst-name');if(!e)return;const a=ttN(n&&n.textContent),b=ttN(t);const same=!b||a===b||a.includes(b)||(a.length>14&&b.includes(a));e.textContent=same?'':t;const h=e.closest('.k141-tt');if(h)h.title=(n?n.textContent:'')+(same?'':' — '+t);}
+const ttClean=t=>{t=String(t||'').replace(/\s+/g,' ').replace(TT_N,'').replace(/^[\s.:·–—-]+|[\s.:·–—-]+$/g,'');if(t.length>6&&t===t.toUpperCase())t=t.charAt(0)+t.slice(1).toLowerCase();return t.length>110?t.slice(0,108).replace(/\s\S*$/,'')+'…':t;};
+async function docTitle(pdf,rec,name){
+  const num=(String(name).match(/(\d+)/)||[])[1];
+  if(window.kcTocDetect&&rec.segs&&num){try{const T=window.kcTocDetect(rec.segs,rec.pages,pdf.numPages)||[],t=T.length>1&&T.find(x=>x.n===+num&&x.title);if(t)return ttClean(t.title);}catch(e){}}
+  for(let p=1;p<=Math.min(2,pdf.numPages);p++){
+    const pg=await pdf.getPage(p),H=pg.getViewport({scale:1}).height,tc=await pg.getTextContent(),L=[];
+    for(const it of tc.items){const s=it.str;if(!s||!s.trim())continue;const h=Math.hypot(it.transform[2],it.transform[3])||it.height,y=it.transform[5],l=L.find(q=>Math.abs(q.y-y)<h*.45&&Math.abs(q.h-h)<h*.3);if(l)l.s.push([it.transform[4],s,it.width]);else L.push({y,h,s:[[it.transform[4],s,it.width]]});}
+    for(const l of L){l.s.sort((a,b)=>a[0]-b[0]);let t='',x=null;for(const q of l.s){if(x!=null&&q[0]-x>l.h*.18)t+=' ';t+=q[1];x=q[0]+q[2];}l.t=t.replace(/\s+/g,' ').trim();}
+    const ok=L.filter(l=>l.t.replace(/[^A-Za-zÀ-ÿ]/g,'').length>2&&!/universidad|universit|facult|grado en|departamento|profesor|www\.|@|^p[aá]gina|^\d+$|copyright|©|^(índice|indice|sommaire|contenidos?|objetivos|table des mati)/i.test(l.t));
+    const R=ok.filter(l=>ttClean(l.t).length>3);if(!R.length)continue;
+    const M=Math.max(...R.map(l=>l.h)),all=ok.map(l=>l.h).sort((a,b)=>a-b),med=all[all.length>>1];
+    if(R.length>4&&M<med*1.18)continue;
+    const B=R.filter(l=>l.h>M*.86).sort((a,b)=>b.y-a.y),G=[B[0]];for(const l of B.slice(1)){if(G.length<4&&G[G.length-1].y-l.y<M*2.1)G.push(l);else break;}
+    const t=ttClean(G.map(l=>l.t).join(' '));if(t.length>3&&t.length<140)return t;
+  }
+  const f=ttClean(String((rec&&rec.name)||'').replace(/\.pdf$/i,'').replace(/[_]+/g,' ').replace(/\s*\(\d+\)$/,'').replace(/^.*\b(?:tema|unidad|chapitre|cap[ií]tulo)\s*\d+[\s.:·–—-]+(?=\S{3})/i,''));
+  return /^(cours|apuntes|document|scan|sans titre|untitled|file|pdf)?\s*\d*$/i.test(f)?'':f;
+}
+window._kstTitle=docTitle;
 async function loadCourse(cid,force){
   if(!ST.open)return;
   if(!force&&cid===ST.cid&&(ST.pdf||ST.mode==='fiche'||ST.loading))return afterLoad();
   ST.cid=cid;ST.rec=null;ST.pdf=null;ST.ix=null;ST.pages=[];ST.hits=[];ST.mode='pdf';
-  const c=courseOf(cid);$('kst-name').textContent=c?c.name:'Cours';
+  const c=courseOf(cid);$('kst-name').textContent=c?c.name:'Cours';setTitle('');
   const box=$('kst-pages');box.innerHTML='';$('kst-hits').innerHTML='';sub('');
   if(!cid){box.innerHTML=emptyHTML(null);return;}
   const my=ST.loading=Symbol();
@@ -384,13 +418,16 @@ async function loadCourse(cid,force){
     if(!rec.segs){
       if(!E())throw new Error('moteur Cours ↔ Annales absent');
       const C=await E().readCourse(rec.buf.slice(0),(t)=>sub(t.replace('Lecture du cours','Lecture')));
-      E().addContext(C.segs,C.pages);rec.segs=C.segs;rec.pages=C.pages;recPut(rec).catch(()=>{});
+      E().addContext(C.segs,C.pages);rec.segs=C.segs;rec.pages=C.pages;rec.lineV=1;recPut(rec).catch(()=>{});
+    }else if(rec.lineV!==1&&E()&&E().refreshLines){   /* v141 : cours déjà enregistré → lignes relues une fois, en arrière-plan */
+      setTimeout(()=>E().refreshLines(rec.segs,rec.buf.slice(0)).then(n=>{rec.lineV=1;recPut(rec).catch(()=>{});if(n&&ST.rec===rec){ST.pidfRec=null;ST.pg=null;ST.ix=E().buildIndex(rec.segs);const q=curQ();if(q&&q.courseId===ST.cid&&ST.mode==='pdf'){computeHits(q);renderHits(false);ST.pages.forEach(p=>{if(p.dataset.done)drawOverlay(p);});}}}).catch(()=>{}),1200);
     }
     ST.pdf=await pdfjsLib.getDocument({data:rec.buf.slice(0)}).promise;
     if(ST.loading!==my||ST.cid!==cid)return;
     ST.ix=E()?E().buildIndex(rec.segs):null;
     await buildPages();
     ST.loading=null;
+    docTitle(ST.pdf,rec,c?c.name:'').then(t=>{if(ST.cid===cid)setTitle(t);}).catch(()=>{});
     afterLoad();
   }catch(e){ST.loading=null;box.innerHTML=`<div class="kst-empty"><span class="ms">error</span><b>Impossible d’ouvrir ce PDF</b><small>${esc(e&&e.message||e)}</small><button class="btn btn-g btn-sm" data-st="addpdf">Choisir un autre PDF</button></div>`;}
 }
@@ -575,7 +612,10 @@ const explOf=q=>cleanExpl(q.expl).replace(/(?:cours|curso|apuntes|diapos?|course
 /* v117 : dans un passage de plusieurs lignes, seulement les lignes qui reprennent les mots de la question */
 function cutHits(q){
   ST.cut={};const idf=pIdf();if(!idf||!E().lineCut)return;const eq=toEng(q),ex=explOf(q);
-  ST.hits.forEach(h=>{if(h.manual)return;h.ids.forEach(id=>{const k=E().lineCut(eq,segById(id),idf,ex);if(k)ST.cut[id]=k;});});
+  ST.hits.forEach(h=>{if(h.manual)return;
+    if(E().rowPick&&h.ids.length){const pool=ST.rec.segs.filter(s=>s.p===h.p&&!s.user&&!s.hl&&s.t),rp=E().rowPick(eq,pool,idf,ex);   /* v141 : passage dans un tableau → la bonne ligne du tableau */
+      if(rp&&h.ids.some(id=>rp.tb.has(id))){h.ids=rp.ids.concat(h.ids.filter(id=>!rp.tb.has(id)&&0));Object.assign(ST.cut,rp.cut);return;}}
+    h.ids.forEach(id=>{const k=E().lineCut(eq,segById(id),idf,ex);if(k)ST.cut[id]=k;});});
 }
 /* v129 : une page = un seul bouton « p. 20 » (avant : deux endroits de la même page → « p. 20 p. 20 ») */
 function onePerPage(H){const out=[];H.forEach(h=>{const g=out.find(o=>o.p===h.p);if(!g){out.push(Object.assign({},h,{ids:(h.ids||[]).slice()}));return;}

@@ -56,7 +56,7 @@ async function readCourse(bytes,prog){
     for(const b of blocks){
       for(const part of splitSentences(b.lines)){
         if(part.t.replace(/[^a-zA-ZÀ-ÿ]/g,'').length<4)continue;
-        segs.push({id:'S'+(segs.length+1),p,t:part.t,
+        segs.push({id:'S'+(segs.length+1),p,t:part.t,...(part.lt.length>1?{lt:part.lt}:{}),
           r:part.r.map(R=>[+(R[0]/W).toFixed(4),+((R[1]-R[3]*.86)/H).toFixed(4),+(R[2]/W).toFixed(4),+((R[1]+R[3]*.24)/H).toFixed(4)]),
           big:b.lines[0].h,x0:b.x0/W,y0:b.lines[0].y/H,
           hd:part.r.length<=2&&b.lines[0].y<H*.3&&part.t.length<130&&!/[.:;!?]$/.test(part.t)&&!RX_BULLET.test(part.t)});   // sous-titre de diapo
@@ -122,6 +122,14 @@ function hlImport(C,qs){
   });
   return {segs,links,nHl:C.hl.length,nCodes:codes.size,nOk:ok};
 }
+/* v141 : met à jour les passages déjà enregistrés (exposants, texte ligne par ligne) sans toucher aux numéros ni aux liens */
+async function refreshLines(segs,bytes){
+  const C=await readCourse(bytes),by={};C.segs.forEach(s=>{(by[s.p]=by[s.p]||[]).push(s);});let n=0;
+  segs.forEach(s=>{if(s.user||s.hl||s.wide||s.pg||!s.r||!s.r.length)return;
+    const c=(by[s.p]||[]).find(x=>x.r.length===s.r.length&&Math.abs(x.r[0][0]-s.r[0][0])<.006&&Math.abs(x.r[0][1]-s.r[0][1])<.006);if(!c)return;
+    s.t=c.t;s.r=c.r;if(c.lt)s.lt=c.lt;n++;});
+  return n;
+}
 function pageLines(tc,vp){
   const its=[];
   for(const it of tc.items){
@@ -146,6 +154,11 @@ function pageLines(tc,vp){
       L.t+=it.s;L.x1=Math.max(L.x1,it.x+it.w);L.h=Math.max(L.h,it.h);
     }else lines.push({t:it.s,x0:it.x,x1:it.x+it.w,y:it.y,h:it.h});
   }
+  /* v141 : petit chiffre surélevé ou abaissé collé à une ligne (« W/cm² », « CO₂ ») → dans la ligne, plus oublié à côté du surlignage */
+  const SUP={1:'¹',2:'²',3:'³'};
+  for(let i=lines.length-1;i>=0;i--){const l=lines[i],t=l.t.trim();if(t.length>4||!/^[\d+\-−–ºª°*ªa-z()]{1,4}$/i.test(t))continue;
+    const c=lines.find(c=>c!==l&&l.h<c.h*.86&&Math.abs(l.y-c.y)<c.h*.8&&l.x0>c.x0&&l.x0-c.x1<c.h*.35&&l.x0-c.x1>-c.h*.4);
+    if(c){c.t=c.t.replace(/\s+$/,'')+(l.y<c.y-c.h*.12&&/^[123]$/.test(t)?SUP[t]:t);c.x1=Math.max(c.x1,l.x1);lines.splice(i,1);}}
   lines.forEach(l=>{l.t=clean(l.t);});
   return lines.filter(l=>l.t).sort((a,b)=>a.y-b.y||a.x0-b.x0);
 }
@@ -171,7 +184,7 @@ function pageBlocks(lines){
 /* Un long paragraphe → une phrase par passage (rectangles coupés au bon endroit de la ligne) */
 function splitSentences(ls){
   const whole=joinLines(ls),box=l=>[l.x0,l.y,l.x1,l.h];
-  if(whole.length<220||ls.length<2)return[{t:whole,r:ls.map(box)}];
+  if(whole.length<220||ls.length<2)return[{t:whole,r:ls.map(box),lt:ls.map(l=>l.t)}];
   const chars=[];   // pour chaque caractère : sa ligne et sa position dans la ligne
   ls.forEach((l,li)=>{if(chars.length){if(/[a-zà-ÿ]-$/.test(ls[li-1].t))chars.pop();else chars.push({li:-1});}for(let k=0;k<l.t.length;k++)chars.push({li,k});});
   const txt=chars.map(c=>c.li<0?' ':ls[c.li].t[c.k]).join('');
@@ -185,17 +198,17 @@ function splitSentences(ls){
     if(parts.length&&t.length<40){const P=parts[parts.length-1];P.t+=' '+t;P.b=b;continue;}   // trop court : on recolle
     parts.push({t,a,b});
   }
-  if(parts.length<2)return[{t:whole,r:ls.map(box)}];
+  if(parts.length<2)return[{t:whole,r:ls.map(box),lt:ls.map(l=>l.t)}];
   return parts.map(P=>{
-    const r=[];
+    const r=[],lt=[];
     ls.forEach((l,li)=>{
       let k0=Infinity,k1=-1;
       for(let c=P.a;c<P.b;c++){const ch=chars[c];if(ch&&ch.li===li){k0=Math.min(k0,ch.k);k1=Math.max(k1,ch.k);}}
       if(k1<0)return;
       const n=Math.max(1,l.t.length),w=l.x1-l.x0;
-      r.push([l.x0+w*k0/n,l.y,l.x0+w*(k1+1)/n,l.h]);
+      r.push([l.x0+w*k0/n,l.y,l.x0+w*(k1+1)/n,l.h]);lt.push(l.t.slice(k0,k1+1).trim());
     });
-    return{t:P.t,r};
+    return{t:P.t,r,lt};
   });
 }
 function joinLines(ls){let s='';for(const l of ls){if(!s)s=l.t;else if(/[a-zà-ÿ]-$/.test(s))s=s.slice(0,-1)+l.t;else s+=' '+l.t;}return clean(s);}
@@ -647,13 +660,18 @@ function counts(P){const m=new Map();P.qs.forEach(q=>{const l=linkOf(P,q.id);if(
 const nDistinct=qs=>new Set(qs.map(q=>q.dup||q.id)).size;
 function qsOfSeg(P,sid){return P.qs.filter(q=>{const l=linkOf(P,q.id);return l&&l.segs.includes(sid);});}
 /* v117 : seulement les lignes du passage qui répondent (lineCut) ; passage choisi ou validé à la main = en entier */
+function tbRow(P,q,s){
+  V.tbC=V.tbC||new Map();if(!V.pgS){V.pgS={};P.segs.forEach(x=>{if(!x.user&&!x.hl&&x.t)(V.pgS[x.p]=V.pgS[x.p]||[]).push(x);});}
+  const pool=V.pgS[s.p];if(!pool)return null;if(!V.tbC.has('p'+s.p)){const t=tableOf(pool);V.tbC.set('p'+s.p,t?t.ids:null);}
+  const T=V.tbC.get('p'+s.p);if(!T||!T.has(s.id))return null;const k=q.id+'|'+s.p;if(!V.tbC.has(k))V.tbC.set(k,rowPick(q,pool,V.pidf));return V.tbC.get(k);
+}
 function segShown(P,s){
   if(!V||!s.r||s.r.length<2||s.hl||s.user)return s.r;
   const qs=qsOfSeg(P,s.id);if(!qs.length)return s.r;
   const key=s.id+'|'+qs.map(q=>{const l=linkOf(P,q.id);return q.id+(l.src==='main'||l.ok?'!':'');}).join(',');V.cutC=V.cutC||new Map();if(V.cutC.has(key))return V.cutC.get(key);
   if(!V.pidf)V.pidf=pinIndex(P);
   const keep=new Set();let all=false;
-  for(const q of qs){const l=linkOf(P,q.id);if(l.src==='main'||l.ok){all=true;break;}const k=lineCut(q,s,V.pidf);if(!k){all=true;break;}k.forEach(i=>keep.add(i));}
+  for(const q of qs){const l=linkOf(P,q.id);if(l.src==='main'||l.ok){all=true;break;}const rp=tbRow(P,q,s),k=rp&&rp.cut[s.id]||lineCut(q,s,V.pidf);if(!k){all=true;break;}k.forEach(i=>keep.add(i));}
   const out=all?s.r:s.r.filter((r,i)=>keep.has(i));V.cutC.set(key,out);return out;
 }
 function stats(P){const pend=new Set(P.pending||[]);let inC=0,uns=0,none=0;P.qs.forEach(q=>{const l=linkOf(P,q.id);if(!l){if(!pend.has(q.id))none++;}else{inC++;if(isUnsure(l))uns++;}});return{inC,uns,none,pend:pend.size};}
@@ -1101,6 +1119,7 @@ async function openViewer(id){
   closeViewer(true);
   V={P,doc:'course',pdf:{},dims:{},zoom:1,zoomD:P.solo?{course:1,annale:1}:zoomLoad(),sel:null,filter:'in',placing:null,scrollPos:{},anchor:posLoad(P.id),rendered:new Map(),rq:[],io:{},lay:P.solo?'focus':getLay(),sort:(()=>{try{return localStorage.getItem('kp_ca_sort')||'annale';}catch(e){return 'annale';}})(),focusDoc:'course',dir:(()=>{try{return localStorage.getItem('kp_ca_dir')==='col'?'col':'row';}catch(e){return 'row';}})()};
   if(!P.links0){P.links0=JSON.parse(JSON.stringify(P.links||{}));save(P).catch(()=>{});}
+  if(P.lineV!==1&&P.course&&P.segs.length)setTimeout(()=>refreshLines(P.segs,copyBuf(P.course)).then(n=>{P.lineV=1;save(P).catch(()=>{});if(n&&V&&V.P===P){V.cutC=V.tbC=V.pgS=V.pidf=null;drawOverlays();}}).catch(()=>{}),2500);
   V.segById=new Map(P.segs.map(s=>[s.id,s]));V.qById=new Map(P.qs.map(q=>[q.id,q]));
   const el=document.createElement('div');el.id='ca-viewer';el.className='ca-v'+(P.solo?' ca-solo':'');
   el.innerHTML=`<header class="ca-top">
@@ -1775,6 +1794,72 @@ function pinQ(q,expl){
 }
 /* part d'un morceau de réponse (mots pondérés par leur rareté) présente dans un texte */
 function partCov(P,W,idf){let c=0,t=0;P.forEach(w=>{const d=idf(w);t+=d;if(W.has(w))c+=d;});return t?c/t:0;}
+/* v141 : tableau dessiné dans la page (le PDF le donne colonne par colonne) → lignes du tableau retrouvées d'après les hauteurs.
+   rend {ids:Set(passages du tableau), rows:[{t, cells:[{s,i}], head}]} ou null. Les textes sur 2 colonnes et les listes à puces ne comptent pas. */
+function tableOf(pool){
+  const L=[];pool.forEach(s=>{if(s.user||s.hl||s.wide||s.pg||s.title||!s.r)return;const T=rectTexts(s);s.r.forEach((r,i)=>{if(T[i])L.push({s,i,t:T[i],x0:r[0],x1:r[2],y:(r[1]+r[3])/2,h:r[3]-r[1]});});});
+  if(L.length<6||L.length>160||L.filter(l=>CAPS(l.t)).length>L.length*.5)return null;   /* schéma en majuscules */
+  return tblBands(L)||tblLines(L);
+}
+/* cases sur plusieurs lignes : une ligne du tableau = tout ce qui se touche en hauteur, séparé de la suivante par un blanc dans TOUTES les colonnes */
+function tblBands(L){
+  const top=l=>l.y-l.h/2,bot=l=>l.y+l.h/2,S=L.slice().sort((a,b)=>top(a)-top(b)),R=[];
+  S.forEach(l=>{const r=R[R.length-1];if(r&&top(l)<r.bot+l.h*.28){r.c.push(l);r.bot=Math.max(r.bot,bot(l));}else R.push({c:[l],top:top(l),bot:bot(l)});});
+  R.forEach(r=>{r.col=[];r.c.slice().sort((a,b)=>a.x0-b.x0).forEach(l=>{const k=r.col.find(k=>Math.min(k.x1,l.x1)-Math.max(k.x0,l.x0)>0);if(k){k.x0=Math.min(k.x0,l.x0);k.x1=Math.max(k.x1,l.x1);k.l.push(l);}else r.col.push({x0:l.x0,x1:l.x1,l:[l]});});
+    r.col.forEach(k=>{k.l.sort((a,b)=>a.y-b.y);k.t=k.l.map(l=>l.t).join(' ');});});
+  const M=R.filter(r=>r.col.length>1);if(M.length<3)return null;
+  const nc=Math.max(...M.map(r=>r.col.length)),ref=M.find(r=>r.col.length===nc),K=M.flatMap(r=>r.col),av=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  if(M.filter(r=>RX_BULLET.test(r.col[0].t)&&!/^\d/.test(r.col[0].t)).length>1)return null;
+  if(K.filter(k=>/^[a-zà-ÿ(]/.test(k.t)).length>K.length*.25||av(K.map(k=>k.t.length))>95||av(M.map(r=>r.col[0].t.length))>(nc<3?28:48))return null;
+  const ov=(a,b)=>Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>0;
+  if(M.filter(r=>r.col.filter(c=>ref.col.some(k=>ov(c,k))).length>=Math.min(2,r.col.length)).length<M.length*.6)return null;
+  const a=R.indexOf(M[0]),b=R.indexOf(M[M.length-1]),rows=R.slice(a,b+1);
+  if(rows.some(r=>r.c.length>24))return null;
+  return tblOut(rows.map(r=>r.col.flatMap(k=>k.l)));
+}
+function tblOut(rows){
+  const G=rows.map(c=>{const g=[];c.slice().sort((a,b)=>a.x0-b.x0).forEach(l=>{let k=g.find(k=>Math.min(k.x1,l.x1)-Math.max(k.x0,l.x0)>0);if(k){k.x0=Math.min(k.x0,l.x0);k.x1=Math.max(k.x1,l.x1);}else g.push(k={x0:l.x0,x1:l.x1,t:''});l.g=k;});c.forEach(l=>{l.g.t+=' '+l.t;l.j=g.indexOf(l.g);});return g.map(k=>k.t);});
+  const nc=Math.max(...G.map(g=>g.length)),reg=nc>2&&G.filter(g=>g.length===nc).length>=G.length*.6;
+  const O=rows.map((c,i)=>({cols:G[i],t:c.map(l=>l.t).join(' '),c0:(x0=>c.filter(l=>l.x0<x0+.06).map(l=>l.t).join(' '))(Math.min(...c.map(l=>l.x0))),cells:c.map(l=>({s:l.s.id,i:l.i,j:l.j}))}));
+  if(CAPS(O[0].t)||!/\d/.test(O[0].t)&&O.slice(1).filter(r=>/\d/.test(r.t)).length>=O.length-2)O[0].head=true;
+  return {ids:new Set(rows.flatMap(c=>c.map(l=>l.s.id))),rows:O,reg,nc};
+}
+function tblLines(L){
+  L.sort((a,b)=>a.y-b.y);const R=[];
+  L.forEach(l=>{const r=R[R.length-1];if(r&&Math.abs(l.y-r.y)<Math.min(l.h,r.h)*.45&&r.c.every(c=>l.x0>=c.x1-.004||l.x1<=c.x0+.004))r.c.push(l);else R.push({y:l.y,h:l.h,c:[l]});});
+  R.forEach(r=>r.c.sort((a,b)=>a.x0-b.x0));
+  const multi=R.filter(r=>r.c.length>1&&r.c.some((c,i)=>i&&c.x0-r.c[i-1].x1>.015));if(multi.length<3)return null;
+  const nc=Math.max(...multi.map(r=>r.c.length)),cells=multi.flatMap(r=>r.c);
+  if(cells.filter(c=>RX_BULLET.test(c.t)&&!/^\d/.test(c.t)).length>cells.length*.3)return null;
+  if(R.some(r=>RX_BULLET.test(r.c[0].t)&&!/^\d/.test(r.c[0].t)&&r.y>multi[0].y-.02&&r.y<multi[multi.length-1].y+.02))return null;   /* liste à puces sur 2 colonnes, pas un tableau */
+  if(cells.filter(c=>/^[a-zà-ÿ(]/.test(c.t)).length>cells.length*.25)return null;   /* textes coupés en colonnes */
+  const av=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  if(av(cells.map(c=>c.t.length))>46)return null;
+  if(nc<3){const f=multi.map(r=>r.c[0]);if(av(f.map(c=>c.t.length))>24||f.filter(c=>CONT.test(c.t)).length>1)return null;}
+  /* mêmes colonnes d'une ligne à l'autre */
+  const ov=(a,b)=>Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>0,ref=multi.find(r=>r.c.length===nc);
+  if(multi.filter(r=>r.c.filter(c=>ref.c.some(k=>ov(c,k))).length>=Math.min(2,r.c.length)).length<multi.length*.6)return null;
+  const a=R.indexOf(multi[0]),b=R.indexOf(multi[multi.length-1]),x1c=ref.c[0].x1+.01,rows=[];
+  for(let k=a;k<R.length;k++){const r=R[k],p=rows[rows.length-1];
+    if(k>b&&(r.c.length>1||r.y-R[k-1].y>r.h*2.4||r.c[0].x0<x1c))break;
+    const gap=p?r.y-r.h/2-p.bot:1;
+    if(p&&r.c.length<=nc&&(!r.c.some(c=>c.x0<x1c)||/^[a-zà-ÿ(]/.test(r.c[0].t))&&gap<r.h*.45){p.c.push(...r.c);p.bot=r.y+r.h/2;}else rows.push({c:r.c.slice(),bot:r.y+r.h/2});}
+  if(rows.length<3)return null;
+  return tblOut(rows.map(r=>r.c));
+}
+/* la ou les lignes du tableau qui répondent → {cut:{idPassage:[lignes]}, v} (null = pas un tableau, ou rien de net) */
+function rowPick(q,pool,idf,expl,K){
+  const TB=tableOf(pool);if(!TB)return null;K=K||pinQ(q,expl);
+  const W=TB.rows.map(r=>new Set(ptk(r.t))),v=TB.rows.map((r,k)=>{if(r.head)return 0;let x=0;W[k].forEach(w=>{x+=idf(w)*K.g(w)*(/^\d$/.test(w)?.35:1);});
+    new Set(ptk(r.c0||'')).forEach(w=>{if(K.Q.has(w)&&!/^\d$/.test(w))x+=idf(w);});return x;}),mx=Math.max(...v);if(!(mx>0))return null;
+  const keep=new Set();v.forEach((x,k)=>{if(x>=mx*.9&&keep.size<2)keep.add(k);});
+  if(K.parts){const seen=P=>[...keep].some(k=>partCov(P,W[k],idf)>=.6);K.parts.forEach(P=>{if(seen(P))return;let b=-1,bv=.6;v.forEach((x,k)=>{if(TB.rows[k].head)return;const c=partCov(P,W[k],idf);if(v[k]>=mx*.4&&c>=bv&&(b<0||c>bv)){bv=c;b=k;}});if(b>=0&&keep.size<4)keep.add(b);});}
+  /* tableau irrégulier ou à 2 colonnes : seulement les cases de la ligne qui parlent de la réponse (pas sa voisine) */
+  const part=k=>{const r=TB.rows[k],C=r.cells;if(TB.reg||(TB.nc>2&&r.cols.length===TB.nc&&C.length===TB.nc))return C;
+    const v=r.cols.map(t=>{let x=0;new Set(ptk(t)).forEach(w=>{if(!/^\d$/.test(w))x+=idf(w)*K.g(w);});return x;}),b=Math.max(...v);return b>0?C.filter(c=>v[c.j]>=b*(TB.nc<3?.75:.5)):C;};
+  const cut={};[...keep].sort((a,b)=>a-b).forEach(k=>part(k).forEach(c=>{const a=cut[c.s]=cut[c.s]||[];if(!a.includes(c.i))a.push(c.i);}));
+  return {cut,ids:Object.keys(cut),tb:TB.ids,v:mx};
+}
 function pinIn(q,pool,idf,expl){
   const K=pinQ(q,expl),{A,Q,U}=K;
   let tot=0;U.forEach(w=>{if(A.has(w)||Q.has(w))tot+=idf(w);});
@@ -1783,6 +1868,9 @@ function pinIn(q,pool,idf,expl){
     if(s.hd||s.title)v*=.3;if(/et al|\b(19|20)\d\d\s?[;:]|\bcap\. ?\d/.test(s.t))v*=.3;return {v,c,s};}).sort((a,b)=>b.v-a.v);
   const b=sc[0];if(!b||b.v<=0||!b.c)return null;
   const ids=sc.filter(x=>x.c&&x.v>=b.v*.72).slice(0,2).map(x=>x.s.id),cut={};
+  const tb0=tableOf(pool);
+  if(tb0&&(tb0.ids.has(b.s.id)||ids.some(id=>tb0.ids.has(id)))){const rp=rowPick(q,pool,idf,expl,K);   /* v141 : la réponse est dans un tableau → sa ligne entière, rien d'autre */
+    if(rp&&(tb0.ids.has(b.s.id)||rp.v>=b.v*.8))return {ids:rp.ids,cut:rp.cut,sure:b.c/Math.max(1,tot)>=.12,table:true};}
   if(K.parts){const ws=new Map(sc.map(x=>[x.s.id,new Set(ptk(x.s.t))]));
     K.parts.forEach(P=>{if(ids.some(id=>partCov(P,ws.get(id),idf)>=.6))return;let best=null,bv=0;sc.forEach(x=>{const c=partCov(P,ws.get(x.s.id),idf);if(c>bv){bv=c;best=x;}});
       if(best&&bv>=.6&&!ids.includes(best.s.id)&&ids.length<4)ids.push(best.s.id);});}
@@ -1793,6 +1881,7 @@ function pinIn(q,pool,idf,expl){
    On ne garde que la ou les lignes qui reprennent vraiment les mots de la question (les autres ne sont plus surlignées).
    Le texte de chaque ligne est retrouvé d'après la largeur des rectangles (mesuré : aussi juste qu'en relisant le PDF). */
 function rectTexts(s){
+  if(s.lt&&s.lt.length===s.r.length)return s.lt;   /* v141 : texte exact gardé à la lecture */
   const R=s.r,ws=String(s.t||'').split(/\s+/).filter(Boolean);if(R.length<2)return [ws.join(' ')];
   const tot=ws.reduce((a,w)=>a+w.length+1,0),W=R.map(r=>Math.max(.001,r[2]-r[0])),SW=W.reduce((a,b)=>a+b,0),bd=[];let acc=0;W.forEach(w=>{acc+=w/SW*tot;bd.push(acc);});
   const out=R.map(()=>[]);let pos=0;ws.forEach(w=>{const mid=pos+w.length/2;let i=bd.findIndex(b=>mid<=b);if(i<0)i=R.length-1;out[i].push(w);pos+=w.length+1;});
@@ -1801,10 +1890,12 @@ function rectTexts(s){
 /* lignes → phrases / points de liste : une ligne qui commence par une puce, ou par une majuscule après une ligne finie
    (point, deux-points, ou sans mot de liaison à la fin), commence une nouvelle phrase */
 const CONT=/(?:→|->|[-–,\/(+=]|\b(?:y|e|o|u|de|del|la|el|los|las|en|con|por|para|que|a|al|sin|su|sus|un|una|et|ou|du|des|le|les|au|aux|un|une|and|or|of|the|to|with))$/i;
+const UNIT=/^(?:[kMGmµμnc]?(?:W|Hz|A|V|J|s|g|m|l|L|Pa|bar)(?:\/|²|2)?|W\/cm|ms|min(?:utos?|utes?)?|seg|segundos?|secondes?|horas?|heures?|d[ií]as?|jours?|semanas?|semaines?|meses|mois|años|ans|%|º ?C?|°C|mmHg|kg|cm|mm|lpm|rpm|veces|fois|sesiones|séances)(?![A-Za-zÀ-ÿ])/;
 const CAPS=t=>{const L=String(t||'').replace(/[^A-Za-zÀ-ÿ]/g,'');return L.length>=3&&L.replace(/[^A-ZÀ-Þ]/g,'').length/L.length>.8;};
 function lineUnits(T){
   const u=[];T.forEach((t,i)=>{const p=T[i-1];
     let nw=!i||RX_BULLET.test(t)||/[.!?:;]$/.test(p||'')&&/^[¿¡A-ZÁÉÍÓÚÑÀÈÊÇ0-9]/.test(t)||/^[¿¡A-ZÁÉÍÓÚÑÀÈÊÇ]/.test(t)&&!CONT.test(p||'');
+    if(nw&&i&&!RX_BULLET.test(t)&&(UNIT.test(t)&&/\d\s*$/.test(p)||(p.split('(').length>p.split(')').length&&t.includes(')'))))nw=false;   /* v141 : « 0’02-0.05 / W/cm² » et parenthèse ouverte = même phrase */
     if(nw&&i&&CAPS(p)&&CAPS(t)&&!/[.!?:;]$/.test(p))nw=false;   /* titre en majuscules sur 2 lignes */
     if(nw)u.push([i]);else u[u.length-1].push(i);});
   return u;
@@ -1944,5 +2035,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();
