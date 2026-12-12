@@ -79,7 +79,7 @@ window.kcAhMenu=menu;
 function rowMenu(b){
   const k=b.dataset.ahm,id=b.dataset.id;
   if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],['open_in_full','Ouvrir',()=>openRow(id)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],['edit','Renommer',()=>_annaleRename(id)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
-  else if(k==='group')menu(b,[['edit','Renommer le dossier',()=>anRenameGroup(id)],'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
+  else if(k==='group')menu(b,[['edit','Renommer le dossier',()=>anRenameGroup(id)],...(window.kcDirColor?[['palette','Couleur du dossier…',()=>{const l=groups(),i=l.findIndex(x=>x.id===id);if(i<0)return;kcDirColor(kcDirCol(l[i],i),b,(c,fin)=>{const g=groups(),x=g.find(y=>y.id===id);if(!x)return;x.color=c;saveGroups(g);if(fin)renderAnnalesHub();else{const el=document.querySelector(`.ah-grp[data-gid="${id}"]`);if(el)el.style.setProperty('--dc',c);}});}]]:[]),'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
   else if(window.kcAhMenuX)window.kcAhMenuX(k,id,b);
 }
 function openRow(id){window._matiereSource='annales-hub';openFolder(id);}
@@ -99,10 +99,10 @@ window.renderAnnalesHub=function(){
   const gs=groups(),valid=new Set(gs.map(g=>g.id));
   if(!all.length&&!gs.length){list.innerHTML=empty('quiz','Aucune annale pour l’instant','Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.','<button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button>');return;}
   let html='';
-  gs.forEach(g=>{
+  gs.forEach((g,gi)=>{
     const items=all.filter(f=>f.annaleGroup===g.id),vis=hit(g.name)?items:items.filter(f=>hit(f.name));if(Q&&!vis.length&&!hit(g.name))return;
     const open=Q||g.open!==false;
-    html+=`<section class="ah-grp${open?' open':''}" data-gid="${g.id}">
+    html+=`<section class="ah-grp k139-dir${open?' open':''}" data-gid="${g.id}" style="--dc:${esc(window.kcDirCol?kcDirCol(g,gi):g.color||'var(--kc-primary)')}">
       <div class="ah-gh" data-drop="${g.id}" onclick="anToggleGroup('${g.id}')" role="button" tabindex="0" aria-expanded="${!!open}">
         <span class="ms ah-chev">chevron_right</span><span class="ms ah-fold">${open?'folder_open':'folder'}</span>
         <b data-gname="${g.id}">${esc(g.name)}</b><em>${items.length}</em>

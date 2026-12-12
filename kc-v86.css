@@ -391,11 +391,11 @@ html.kc-fx .kh-icon-btn{color:var(--kc-ink)!important}
 html.kc-fx .kh-date,html.kc-fx .kh-title{text-shadow:0 1px 12px color-mix(in srgb,var(--kc-bg) 70%,transparent)}
 body.cobalt .topbar .logo::before{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 2px 8px color-mix(in srgb,var(--kc-primary) 45%,transparent),0 0 0 2px var(--kc-surface)!important}
 /* Ville : l'Édition du dimanche reste lisible quelle que soit la couleur choisie */
-.cty-gzs{background:#fffaf0!important;color:#1d2b22!important;border-color:#ece2cc!important}
-.cty-gzs .cty-gzs-t b,.cty-gzs .cty-gzs-t small,.cty-gzs .cty-gzs-s,.cty-gzs .cty-news b,.cty-gzs .cty-news small{color:#1d2b22!important}
-.cty-gzs .cty-gzs-k>div{background:#fff!important;color:#1d2b22!important}
-.cty-gzs .cty-gzs-k small,.cty-gzs .cty-gzs-b small{color:#4b5a50!important;opacity:1!important}
-.cty-gzs .cty-gzs-k b{color:#0e8c87!important}
+.cty:not(.dk) .cty-gzs{background:#fffaf0!important;color:#1d2b22!important;border-color:#ece2cc!important}
+.cty:not(.dk) .cty-gzs .cty-gzs-t b,.cty:not(.dk) .cty-gzs .cty-gzs-t small,.cty:not(.dk) .cty-gzs .cty-gzs-s,.cty:not(.dk) .cty-gzs .cty-news b,.cty:not(.dk) .cty-gzs .cty-news small{color:#1d2b22!important}
+.cty:not(.dk) .cty-gzs .cty-gzs-k>div{background:#fff!important;color:#1d2b22!important}
+.cty:not(.dk) .cty-gzs .cty-gzs-k small,.cty:not(.dk) .cty-gzs .cty-gzs-b small{color:#4b5a50!important;opacity:1!important}
+.cty:not(.dk) .cty-gzs .cty-gzs-k b{color:#0e8c87!important}
 
 /* ───────── §11 Personnage du quiz (plus d'animations) ───────── */
 .kbd-av{animation:kbdIdle 3.2s ease-in-out infinite}

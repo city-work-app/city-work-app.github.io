@@ -23,7 +23,6 @@ const MONUMENTS=[
   {lvl:8,name:'Centre de rééducation',icon:'self_improvement'},
   {lvl:12,name:'Piscine olympique',icon:'pool'},
   {lvl:16,name:'Stade',icon:'stadium'},
-  {lvl:20,name:'Tour City Work',icon:'apartment'},
   {lvl:25,name:'CHU',icon:'emergency'},
   {lvl:30,name:'Observatoire',icon:'travel_explore'},
   {lvl:35,name:'Arc du Diplôme',icon:'castle'}
@@ -171,6 +170,7 @@ function renderModes(){
 const DSHORT=['L','M','M','J','V','S','D'];
 let _actRange=(function(){try{return localStorage.getItem('kh_act_range')||'30';}catch(e){return '30';}})();
 window.khActRange=function(r){_actRange=r;try{localStorage.setItem('kh_act_range',r);}catch(e){}renderActivity();};
+const ACT_SUB={7:'Les 7 derniers jours, une barre par jour',30:'Les 30 derniers jours, une barre par jour',90:'Les 3 derniers mois, une barre par semaine'};
 function renderActivity(){
   const box=$('kh-act');if(!box)return;
   const c=counts(),today=new Date();today.setHours(12,0,0,0);
@@ -182,7 +182,7 @@ function renderActivity(){
     for(let i=n-1;i>=0;i--){
       const dt=new Date(today);dt.setDate(today.getDate()-i);
       const v=c[dkey(dt)]||0,dow=(dt.getDay()+6)%7;
-      const lbl=n===7?DSHORT[dow]:((i%5===0)?String(dt.getDate()):'');
+      const lbl=n===7?DSHORT[dow]:((i%5===0)?dt.getDate()+' '+MONTHS[dt.getMonth()]:'');
       items.push({v,lbl,tip:`${dt.getDate()} ${MONTHS[dt.getMonth()]} · ${v} question${v>1?'s':''}`,today:i===0,ok:v>=goal});
     }
   }else{
@@ -205,7 +205,8 @@ function renderActivity(){
   $('kh-act-stats').innerHTML=[
     [act+' / '+days,'jours actifs'],[nf(tot),'questions'],[act?nf(Math.round(tot/act)):'0','par jour actif'],[hit,'objectifs atteints']
   ].map(([v,l])=>`<div><b class="kh-num">${v}</b><span>${l}</span></div>`).join('');
-  document.querySelectorAll('[data-act-range]').forEach(b=>b.classList.toggle('on',b.dataset.actRange===_actRange));
+  document.querySelectorAll('[data-act-range]').forEach(b=>{const on=b.dataset.actRange===_actRange;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});
+  const sb=$('kh-act-sub');if(sb)sb.textContent=ACT_SUB[_actRange]||ACT_SUB[30];
 }
 
 /* ---------- À renforcer : 3 matières au plus faible taux de réussite ---------- */

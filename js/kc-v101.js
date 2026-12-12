@@ -114,7 +114,7 @@ function renderQcm(){
     const showNone=sel===m.f.id||none.length<3||q;
     return `<section class="kx-mat${op?' open':''}" data-mid="${m.f.id}">
       <header data-kq="fold" data-id="${m.f.id}" role="button" tabindex="0" aria-expanded="${!!op}"><span class="fcx-fold-ic" style="--c:${esc(m.f.color||'var(--kc-primary)')}"><span class="ms">folder</span></span>
-        <div><b translate="no">${esc(m.f.name)}</b><small>${pl(m.L.length,'cours','cours')} · ${pl(m.n,'question')}${m.n?` · ${p} % acquis`:''}</small></div>
+        <div><b translate="no">${esc(m.f.name)}</b><small>${pl(m.L.length,'cours','cours')} · ${pl(m.n,'question')}${m.n?` · <span class="k139-acq ${p>=70?'hi':p>=40?'mi':'lo'}" title="${p>=70?'Tu connais bien cette matière':p>=40?'En bonne voie, à consolider':'À revoir en priorité'}">${p} % acquis</span>`:''}</small></div>
         ${m.n?`<button type="button" class="btn btn-g" data-kq="all" data-id="${m.f.id}"><span class="ms">play_arrow</span>Tout</button>`:''}
         <button type="button" class="kx-mb" data-kq="mm" data-id="${m.f.id}" aria-label="Options de la matière"><span class="ms">more_horiz</span></button><span class="ms kx-chev">expand_more</span></header>
       ${op?`${groups(m,SEL.on&&SEL.f===m.f.id?L:full.concat(showNone?none:[]),rs,q)}${!m.L.length?'<div class="kx-cs">':''}${!m.L.length?`<button type="button" class="kx-c none" data-kq="nc" data-id="${m.f.id}"><span class="kx-c-t"><b>Créer un cours</b><small>Cette matière est vide</small></span></button></div>`:''}${!showNone&&none.length?`<button type="button" class="kx-more" data-kq="f" data-id="${m.f.id}">${pl(none.length,'cours','cours')} sans question</button>`:''}`:''}</section>`;};

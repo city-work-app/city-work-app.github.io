@@ -117,6 +117,21 @@ const dirs=t=>{const a=J(DK,{});return Array.isArray(a[t])?a[t]:[];};
 const saveDirs=(t,l)=>{const a=J(DK,{});a[t]=l;SS(DK,JSON.stringify(a));};
 const dmap=()=>J(MK,{});
 const setDir=(pid,gid)=>{const m=dmap();if(gid)m[pid]=gid;else delete m[pid];SS(MK,JSON.stringify(m));};
+/* v139 : chaque dossier a sa couleur (une différente d'office, modifiable) ; elle teinte le dossier et les cartes qu'il contient */
+const DCOL=['#3b82f6','#ec4899','#10b981','#f59e0b','#8b5cf6','#06b6d4','#ef4444','#84cc16','#f97316','#6366f1','#14b8a6','#a8a29e'];
+const dcol=(g,k)=>g.color||DCOL[k%DCOL.length];
+window.kcDirCol=dcol;
+function dirColor(t,gid,b){const l=dirs(t),k=l.findIndex(x=>x.id===gid);if(k<0)return;
+  window.kcDirColor(dcol(l[k],k),b,(c,fin)=>{const x=dirs(t),g=x.find(y=>y.id===gid);if(!g)return;g.color=c;saveDirs(t,x);if(fin)rerender();else{const el=D.querySelector(`.ah-grp[data-dir="${gid}"]`);if(el)el.style.setProperty('--dc',c);}});}
+window.kcDirColor=function(cur,b,set){
+  const old=$('k139-pal');if(old)old.remove();cur=String(cur).toLowerCase();const p=D.createElement('div');p.id='k139-pal';p.className='ah-menu k139-pal';p.setAttribute('role','dialog');p.setAttribute('aria-label','Couleur du dossier');
+  p.innerHTML=`<b>Couleur du dossier</b><div>${DCOL.map(c=>`<button type="button" data-c="${c}" class="${c===cur?'on':''}" style="--c:${c}" aria-label="Couleur ${c}">${c===cur?'<span class="ms">check</span>':''}</button>`).join('')}<label title="Une autre couleur" style="--c:${DCOL.includes(cur)?'transparent':cur}"><span class="ms">colorize</span><input type="color" value="${cur}"></label></div>`;
+  D.body.appendChild(p);const r=b&&b.getBoundingClientRect?b.getBoundingClientRect():{right:innerWidth/2,bottom:innerHeight/2,top:innerHeight/2},w=p.offsetWidth,h=p.offsetHeight;p.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';p.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px';
+  const shut=e=>{if(e&&e.type==='pointerdown'&&p.contains(e.target))return;if(e&&e.type==='keydown'&&e.key!=='Escape')return;p.remove();D.removeEventListener('pointerdown',shut,true);D.removeEventListener('keydown',shut,true);};
+  p.addEventListener('click',e=>{const c=e.target.closest('[data-c]');if(c){set(c.dataset.c,true);shut();}});
+  const ci=p.querySelector('input');ci.addEventListener('input',()=>set(ci.value,false));ci.addEventListener('change',()=>{set(ci.value,true);shut();});
+  setTimeout(()=>{D.addEventListener('pointerdown',shut,true);D.addEventListener('keydown',shut,true);},0);
+};
 const rid=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const tab=()=>window.kcAhTab?window.kcAhTab():'annales';
 const rerender=()=>{if(typeof window.renderAnnalesHub==='function')window.renderAnnalesHub();};
@@ -148,12 +163,12 @@ if(typeof _list==='function'){
     const m=dmap(),valid=new Set(gs.map(g=>g.id)),all=X[t];
     const sub=items=>{const Y=Object.assign({},X);Y[t]=items;return items.length?_list.call(this,t,Y,()=>true,empty):'';};
     let html='';let anyQ=false;
-    gs.forEach(g=>{
+    gs.forEach((g,gi)=>{
       const items=all.filter(x=>m[x.id]===g.id),vis=hit(g.name)?items:items.filter(x=>hit(x.name));
       const q=!hit('\u0000');   /* recherche en cours ? (hit renvoie vrai pour tout quand il n'y a rien à chercher) */
       if(q&&!vis.length&&!hit(g.name))return;if(q)anyQ=true;
       const open=q||g.open!==false;
-      html+=`<section class="ah-grp k134-dir${open?' open':''}" data-dir="${g.id}">
+      html+=`<section class="ah-grp k134-dir k139-dir${open?' open':''}" data-dir="${g.id}" style="--dc:${esc(dcol(g,gi))}">
         <div class="ah-gh" data-ddrop="${g.id}" onclick="kcAhDirToggle('${t}','${g.id}')" role="button" tabindex="0">
           <span class="ms ah-chev">chevron_right</span><span class="ms ah-fold">${open?'folder_open':'folder'}</span>
           <b translate="no">${esc(g.name)}</b><em>${items.length}</em>
@@ -170,7 +185,7 @@ if(typeof _list==='function'){
 const _menuX=window.kcAhMenuX;
 window.kcAhMenuX=function(k,id,b){
   const t=tab();
-  if(k==='dir'){window.kcAhMenu(b,[['edit','Renommer le dossier',()=>dirRename(t,id)],'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
+  if(k==='dir'){window.kcAhMenu(b,[['edit','Renommer le dossier',()=>dirRename(t,id)],['palette','Couleur du dossier…',()=>setTimeout(()=>dirColor(t,id,b),0)],'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
   if(typeof _menuX!=='function')return;
   const real=window.kcAhMenu;
   window.kcAhMenu=function(btn,items){

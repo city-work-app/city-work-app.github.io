@@ -22,7 +22,7 @@ const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
 const MON=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const WDF=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 const WDS=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
-const RANGES=[['7','7 j','7 derniers jours'],['30','30 j','30 derniers jours'],['90','3 mois','3 derniers mois'],['365','1 an','12 derniers mois']];
+const RANGES=[['7','7 jours','7 derniers jours'],['30','30 jours','30 derniers jours'],['90','3 mois','3 derniers mois'],['365','1 an','12 derniers mois']];
 let range=(()=>{try{return localStorage.getItem('kst_range')||'30';}catch(e){return '30';}})();
 if(!RANGES.some(r=>r[0]===range))range='30';
 const pl=(n,w,ws)=>nf(n)+' '+(n>1?(ws||w+'s'):w);
