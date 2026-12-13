@@ -238,9 +238,14 @@ async function recGet(id){
   const o=await recRaw('cal:'+id)||{},links={},ai={},sure={},by={},sp=new Map((P.segs||[]).map(s=>[s.id,s.p]));   /* v150 : sure = page écrite dans l'annale ; by = pages reliées, thème par thème */
   (G('questions',[])||[]).forEach(q=>{const l=q.ca&&(P.links||{})[q.ca],k=l&&l.segs&&(courseOf(q.courseId)||{}).caId===c.caId?sp.get(l.segs[0]):0;if(k)(by[q.courseId]=by[q.courseId]||[]).push(k);});
   (G('questions',[])||[]).forEach(q=>{if(q.courseId!==id||!q.ca)return;const l=(P.links||{})[q.ca];if(!l||!l.segs||!l.segs.length)return;(l.src==='main'||l.ok?links:ai)[q.id]=l.segs.slice();if(l.src==='page'||l.src==='hl')sure[q.id]=1;});
-  return {id,virt:1,ca:P.id,name:P.courseName||(P.name+'.pdf'),size:P.course.byteLength,at:P.created||0,buf:P.course,segs:P.segs,pages:P.pages,lineV:P.lineV,al:P.pgAl||null,links:Object.assign(links,o.links),ai:Object.assign(ai,o.ai),sure,by};
+  /* v154 : choix d'avant v153 → pages décalées gardées en copie. Une seule fois (o.fixV) : la vieille page part si une autre reste ; le projet donne toujours la page automatique à jour */
+  const segs=(P.segs||[]).concat((o.mine||[]).filter(s=>!sp.has(s.id)));segs.forEach(s=>sp.set(s.id,s.p));
+  if(!o.fixV){const pq=new Map((P.qs||[]).map(q=>[q.id,q])),al=P.pgAl;(G('questions',[])||[]).forEach(q=>{const p=q.courseId===id&&q.ca&&pq.get(q.ca),w=p&&p.coursP||[];if(!w.length)return;if(o.ai)delete o.ai[q.id];
+    const L=(o.links||{})[q.id];if(!L||!al)return;const ok=w.map(x=>al[x]!=null?al[x]:x),k=L.filter(x=>{const y=sp.get(x);return !(w.includes(y)&&!ok.includes(y));});if(k.length===L.length)return;if(k.some(x=>sp.has(x)))o.links[q.id]=k;else delete o.links[q.id];});}
+  const lost={},pl=new Map((P.qs||[]).map(q=>[q.id,q]));(G('questions',[])||[]).forEach(q=>{const p=q.courseId===id&&q.ca&&pl.get(q.ca);if(p&&(p.coursP||[]).length&&!(P.links||{})[q.ca])lost[q.id]=1;});   /* v154 : page de l'annale introuvable dans ce cours → on n'en devine pas une autre */
+  return {id,virt:1,ca:P.id,name:P.courseName||(P.name+'.pdf'),size:P.course.byteLength,at:P.created||0,buf:P.course,segs,pages:P.pages,lineV:P.lineV,al:P.pgAl||null,links:Object.assign(links,o.links),ai:Object.assign({},o.ai,ai),sure,by,lost};
 }
-const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links||{},ai:o.ai||{}})):tx('readwrite',s=>s.put(o));
+const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links||{},ai:o.ai||{},mine:(o.segs||[]).filter(x=>x.mine),fixV:1})):tx('readwrite',s=>s.put(o));
 const recDel=id=>tx('readwrite',s=>s.delete(id));
 const recKeys=()=>tx('readonly',s=>s.getAllKeys()).catch(()=>[]);
 let KEYS=null;
@@ -684,7 +689,8 @@ function hitRects(h){return h.ids.map(segById).filter(s=>s&&s.p===h.p&&!isPg(s))
 function computeHits(q){
   ST.outP=null;computeHits0(q);if(ST.hits.length>1)ST.hits=onePerPage(ST.hits);
   if(ST.own&&ST.hits.length&&!ST.hits[0].manual&&ST.outOk!==q.id){   /* v150 : strictement les pages du thème de la question */
-    const i=ST.hits.filter(h=>ownOk(q,h.p));if(!i.length)ST.outP=ST.hits.map(h=>h.p);ST.hits=i;}
+    let i=ST.hits.filter(h=>ownOk(q,h.p));if(!i.length&&ST.only)i=ST.hits.filter(h=>h.pg&&ST.only.R.some(r=>h.p>=r.a&&h.p<=r.b));   /* v154 : page écrite dans l'annale, dans un AUTRE thème que je révise aussi → on l'ouvre (le bouton dit « p. 454 · Tema 3 ») */
+    if(!i.length)ST.outP=ST.hits.map(h=>h.p);ST.hits=i;}
   if(ST.hits.length>1&&ST.hits.every(h=>h.pg)){const v=new Map(ST.hits.map(h=>[h,pgScore(q,h.p)]));ST.hits.sort((a,b)=>v.get(b)-v.get(a));}
 }
 /* v150 : plusieurs pages indiquées par l'annale → d'abord celle qui parle le plus de la bonne réponse */
@@ -697,7 +703,7 @@ function computeHits0(q){
   if(!ST.rec||!ST.rec.segs)return;
   const segs=ST.rec.segs,links=(ST.rec.links||{})[q.id];
   if(links&&links.length){const ids=links.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map(id=>({i:segs.findIndex(s=>s.id===id),sc:99})),true);return;}}
-  if(window.kcIsOut&&window.kcIsOut(q))return;   /* v146 : l'annale dit que ce n'est pas dans le cours → on ne devine pas une page */
+  if(window.kcIsOut&&window.kcIsOut(q)||(ST.rec.lost||{})[q.id])return;   /* v146 : l'annale dit que ce n'est pas dans le cours → on ne devine pas une page */
   /* v96 : la question dit la page du cours (« Cours : p. 604 ») → on la suit, sans chercher ailleurs
      v117 : dans cette page, les phrases choisies comme dans Cours ↔ Annales (bonne réponse ×2, mots rares, titres écartés),
      puis seulement leurs lignes utiles. Mesuré sur PPG II : bonne ligne 39 % → 60 %, « que des lignes fausses » 60 % → 37 %. */
@@ -886,26 +892,34 @@ function goTo(q,force){
   showHit(true);
 }
 function setPick(v){
-  ST.pick=!!v&&!!ST.rec;const p=$('kst');if(p)p.classList.toggle('picking',ST.pick);
+  ST.pick=!!v&&!!ST.rec;ST.pickQ=null;const p=$('kst');if(p)p.classList.toggle('picking',ST.pick);
   renderHits();redrawAll();
+}
+/* v154 : corriger = remplacer. Le premier passage choisi après « Corriger » enlève ceux des autres pages ; les suivants s'ajoutent (réponse sur deux pages). « Annuler » remet l'ancien. */
+function placePick(q,s,base){
+  const L=ST.rec.links||(ST.rec.links={}),prev=(L[q.id]||[]).filter(x=>segById(x)),all=prev.length?prev:base||[],first=ST.pickQ!==q.id,keep=first?all.filter(x=>segById(x).p===s.p):all;ST.pickQ=q.id;
+  if(first){const pg=[...new Set((prev.length?prev:ST.hits.flatMap(h=>h.ids)).map(x=>(segById(x)||{}).p).filter(p=>p&&p!==s.p))];
+    L[q.id]=keep.concat(s.id);const used=new Set(Object.values(L).flat()),gone=ST.rec.segs.filter(x=>x.mine&&prev.includes(x.id)&&!used.has(x.id));ST.rec.segs=ST.rec.segs.filter(x=>!gone.includes(x));
+    ST.undo=pg.length?{qid:q.id,ids:prev,segs:gone,cid:ST.cid}:null;if(pg.length)notify(`p. ${pg.join(', p. ')} remplacée${pg.length>1?'s':''} par la p. ${s.p}`,'ok');}
+  else L[q.id]=keep.concat(s.id);
 }
 async function pickSeg(id){
   const q=curQ();if(!q||!ST.rec)return;
   const L=ST.rec.links||(ST.rec.links={});const cur=new Set(L[q.id]&&L[q.id].length?L[q.id]:ST.hits.filter(h=>h.manual||h.pg).flatMap(h=>h.ids));
   if(cur.has(id)){cur.delete(id);const sg=segById(id);if(sg&&sg.mine&&!Object.keys(L).some(k=>k!==q.id&&(L[k]||[]).includes(id)))ST.rec.segs=ST.rec.segs.filter(x=>x!==sg);}   /* v118 : phrase surlignée à la main puis enlevée = oubliée */
-  else cur.add(id);
+  else{placePick(q,segById(id),[...cur]);cur.clear();L[q.id].forEach(x=>cur.add(x));}
   if(cur.size)L[q.id]=[...cur];else delete L[q.id];if(cur.size&&window.kcSetOut)window.kcSetOut(q,false);
   recPut(ST.rec).catch(()=>{});
   computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();
 }
 /* v118 : en mode « Corriger », glisser la souris sur les mots (sélection de kc-v91.js) = surligner exactement cette phrase.
-   Elle remplace les passages trouvés automatiquement ; les passages déjà choisis à la main restent. */
+   Elle remplace les passages trouvés automatiquement ; v154 : ceux choisis avant aussi, sauf sur la même page (placePick). */
 window._kstPickWords=function(el,rects,text){
   if(!ST.pick||!ST.rec||!rects||!rects.length)return false;const q=curQ();if(!q)return false;
   ST.dragT=Date.now();
   const s={id:'M'+Date.now().toString(36),p:+el.dataset.p,t:String(text||'').slice(0,600),r:rects.map(r=>r.map(v=>+(+v).toFixed(4))),user:true,mine:true};
   ST.rec.segs.push(s);
-  const L=ST.rec.links||(ST.rec.links={}),cur=(L[q.id]||[]).filter(id=>segById(id));cur.push(s.id);L[q.id]=cur;if(window.kcSetOut)window.kcSetOut(q,false);
+  placePick(q,s);if(window.kcSetOut)window.kcSetOut(q,false);
   recPut(ST.rec).catch(()=>{});
   computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();return true;
 };
@@ -919,8 +933,9 @@ function clearPick(){
   notify('Correction effacée','ok');
 }
 function undoPick(){
-  const u=ST.undo,q=curQ();if(!u||!q||u.qid!==q.id||u.cid!==ST.cid||!ST.rec)return;ST.undo=null;
-  u.segs.forEach(s=>{if(!segById(s.id))ST.rec.segs.push(s);});(ST.rec.links||(ST.rec.links={}))[q.id]=u.ids;
+  const u=ST.undo,q=curQ();if(!u||!q||u.qid!==q.id||u.cid!==ST.cid||!ST.rec)return;ST.undo=null;ST.pickQ=null;
+  const L=ST.rec.links||(ST.rec.links={}),now=L[q.id]||[];delete L[q.id];const us=new Set(Object.values(L).flat().concat(u.ids));ST.rec.segs=ST.rec.segs.filter(x=>!(x.mine&&now.includes(x.id)&&!us.has(x.id)));
+  u.segs.forEach(s=>{if(!segById(s.id))ST.rec.segs.push(s);});if(u.ids.length)L[q.id]=u.ids;
   recPut(ST.rec).catch(()=>{});computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();
 }
 function undoBtn(){const u=ST.undo,q=curQ();return u&&q&&u.qid===q.id&&u.cid===ST.cid?'<button type="button" class="kst-lnk" data-st="undopick" title="Remettre ma correction"><span class="ms">undo</span>Annuler</button>':'';}
