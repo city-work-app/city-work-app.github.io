@@ -106,6 +106,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v142.css?v=1">
 <link rel="stylesheet" href="kc-v143.css?v=2">
 <link rel="stylesheet" href="kc-career.css?v=1">
+<link rel="stylesheet" href="kc-v146.css?v=1">
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://api.groq.com" crossorigin>
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
@@ -1086,7 +1087,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
         <div id="qbadges" class="kq-badges"></div>
         <div class="kq-mini">
           <button class="kq-ib kq-fav" id="kq-fav" type="button" onclick="khQuizFav()" aria-label="Ajouter aux favoris" title="Favori"><span class="ms">star</span></button>
-          <button class="kq-ib kq-boy" type="button" onclick="doBoycott()" aria-label="Boycotter cette question" title="Boycotter (exclure la question)"><span class="ms">do_not_disturb_on</span></button>
+          <button class="kq-ib kq-boy" type="button" onclick="doBoycott()" aria-label="Enlever cette question" title="Enlever cette question (boycotter) : elle ne compte plus"><span class="ms">do_not_disturb_on</span></button>
         </div>
       </div>
       <div id="qq" class="qdisplay kq-question"></div>
@@ -1969,19 +1970,19 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 </div>
 <div class="mdbg" id="modal-blocks" onclick="closeBg(event,'modal-blocks')">
   <!-- v86 (25 nov. 2026) : fenêtre Réviser refaite (reprise, filtres logiques avec nombres, cours à côté) — mêmes id pour content.js -->
-  <div class="md mb2 mb3">
+  <!-- v146 (13 déc. 2026) : 2 colonnes (quoi réviser / comment), pied fixe. Mêmes id pour content.js, kc-study.js, kc-v137.js, kc-v143.js -->
+  <div class="md mb2 mb3 mb4">
     <button class="mb3-x" type="button" onclick="closeModal('modal-blocks')" aria-label="Fermer"><span class="ms">close</span></button>
     <div class="mb2-head">
-      <div class="mb3-ic"><span class="ms">play_lesson</span></div>
-      <div class="mb2-title">Réviser <span id="blocks-topic"></span></div>
+      <div class="mb2-title">Réviser <span id="blocks-topic" translate="no"></span></div>
       <div class="mb2-count"><span id="total-count">0</span> questions <span id="blocks-diff-count" class="mb2-filt"></span></div>
-      <div class="mb3-prog" id="mb2-prog"></div>
     </div>
-
-    <div class="mb3-resume" id="mb2-resume" hidden></div>
-
-    <div class="mb3-sec">Quelles questions ?</div>
-    <div class="mb3-one" id="mb2-one" hidden></div>
+    <div class="mb4-b">
+      <div class="mb3-resume" id="mb2-resume" hidden></div>
+      <div class="mb4-g">
+        <div class="mb4-l" id="mb4-l">
+          <div class="mb3-sec">Quelles questions ?</div>
+          <div class="mb3-one" id="mb2-one" hidden></div>
     <div class="mb2-row mb3-pills" id="mb2-diff-row">
       <div class="mb2-pills">
         <button id="diff-pill-new" onclick="toggleDiffPill('new')" class="diff-pill diff-pill-active dp-new" data-diff="new">Nouvelles</button>
@@ -1991,25 +1992,31 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
         <button id="diff-pill-acquired" onclick="toggleDiffPill('acquired')" class="diff-pill diff-pill-active dp-acq" data-diff="acquired" title="Réussies 2 fois d’affilée">Acquises</button>
       </div>
     </div>
-
-    <div class="mb3-opts">
-      <label class="mb3-opt" id="mb2-study">
-        <span class="mb3-oic"><span class="ms">menu_book</span></span>
-        <span class="mb3-ot"><b>Réviser avec le cours à côté</b><small id="mb2-study-sub">Le PDF du cours s’affiche à côté des questions</small></span>
-        <span class="mb2-sw"><input type="checkbox" id="mb2-study-sw" role="switch" aria-label="Afficher le cours à côté"><span class="mb2-sw-track"><span class="mb2-sw-knob"></span></span></span>
-      </label>
-      <label class="mb3-opt">
-        <span class="mb3-oic"><span class="ms">shuffle</span></span>
-        <span class="mb3-ot"><b>Ordre aléatoire</b><small>Mélange les questions</small></span>
-        <span class="mb2-sw"><input type="checkbox" id="blocks-shuffle-toggle" role="switch" aria-label="Mélanger les questions"><span id="blocks-shuffle-slider" class="mb2-sw-track"><span id="blocks-shuffle-knob" class="mb2-sw-knob"></span></span></span>
-      </label>
+        </div>
+        <div class="mb4-r">
+          <div id="k146-mode"></div>
+          <div class="mb3-opts">
+            <label class="mb3-opt" id="mb2-study">
+              <span class="mb3-oic"><span class="ms">menu_book</span></span>
+              <span class="mb3-ot"><b>Cours à côté</b><small id="mb2-study-sub">Le PDF du cours s’affiche à côté des questions</small></span>
+              <span class="mb2-sw"><input type="checkbox" id="mb2-study-sw" role="switch" aria-label="Afficher le cours à côté"><span class="mb2-sw-track"><span class="mb2-sw-knob"></span></span></span>
+            </label>
+            <label class="mb3-opt" id="k146-go-row">
+              <span class="mb3-oic"><span class="ms">my_location</span></span>
+              <span class="mb3-ot"><b>Clic sur une question = le cours</b><small>T’emmène à l’endroit du cours qui répond</small></span>
+              <span class="mb2-sw"><input type="checkbox" id="k146-go" role="switch" aria-label="Cliquer sur une question ouvre sa place dans le cours"><span class="mb2-sw-track"><span class="mb2-sw-knob"></span></span></span>
+            </label>
+            <label class="mb3-opt">
+              <span class="mb3-oic"><span class="ms">shuffle</span></span>
+              <span class="mb3-ot"><b>Ordre aléatoire</b><small>Mélange les questions</small></span>
+              <span class="mb2-sw"><input type="checkbox" id="blocks-shuffle-toggle" role="switch" aria-label="Mélanger les questions"><span id="blocks-shuffle-slider" class="mb2-sw-track"><span id="blocks-shuffle-knob" class="mb2-sw-knob"></span></span></span>
+            </label>
+          </div>
+        </div>
+      </div>
     </div>
-
-    <button class="btn btn-p mb2-cta" onclick="launchAllQuestions()">
-      <span class="ms" style="font-size:20px">play_arrow</span> Commencer <span class="mb3-n" id="mb2-go-n"></span>
-    </button>
-
-    <div class="mb2-blocs-label">ou par petits blocs de</div>
+    <div class="mb4-f">
+      <div class="mb4-bl"><span class="mb2-blocs-label">Par petits blocs de</span>
     <div class="mb2-blocs">
       <button class="mb2-bloc" onclick="launchWithBlocks(5)">5</button>
       <button class="mb2-bloc" onclick="launchWithBlocks(10)">10</button>
@@ -2019,6 +2026,9 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
         <input type="number" id="custom-block-size" min="1" max="999" placeholder="Autre" class="mb2-custom-input" data-no-step onkeydown="if(event.key==='Enter')launchWithBlocks(parseInt(this.value))">
         <button class="mb2-custom-btn" onclick="launchWithBlocks(parseInt(document.getElementById('custom-block-size').value))" aria-label="Lancer avec ce nombre de questions"><span class="ms" aria-hidden="true">arrow_forward</span></button>
       </div>
+    </div>
+      </div>
+      <button class="btn btn-p mb2-cta" onclick="launchAllQuestions()"><span class="ms" style="font-size:20px">play_arrow</span> Commencer <span class="mb3-n" id="mb2-go-n"></span></button>
     </div>
   </div>
 </div>
@@ -2937,7 +2947,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <script>KBoot([
   "js/data.js?v=17",
   "js/kc-lang.js?v=4",
-  "js/content.js?v=80",
+  "js/content.js?v=81",
   "js/quiz.js?v=14",
   "js/ui.js?v=34",
   "js/premium.js?v=11",
@@ -2965,12 +2975,12 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-sync.js?v=4",
   "js/city.js?v=45",
   "js/home-cobalt.js?v=16",
-  "js/quiz-cobalt.js?v=7",
+  "js/quiz-cobalt.js?v=8",
   "js/flashcards-cobalt.js?v=9",
   "js/ai-gemini.js?v=7",
   "js/fc-editor.js?v=10",
   "js/ultra-ai.js?v=5",
-  "js/cobalt-plus.js?v=8",
+  "js/cobalt-plus.js?v=9",
   "js/ux-cobalt.js?v=6",
   "js/kc-extras.js?v=4",
   "js/atelier-ia.js?v=5",
@@ -2996,17 +3006,17 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-voice.js?v=4",
   "js/kc-look.js?v=7",
   "js/kc-rooms.js?v=1",
-  "js/kc-study.js?v=24",
+  "js/kc-study.js?v=25",
   "js/kc-v86.js?v=3",
   "js/kc-v87.js?v=2",
   "js/kc-v88.js?v=10",
-  "js/kc-v89.js?v=9",
+  "js/kc-v89.js?v=10",
   "js/kc-v90.js?v=5",
   "js/kc-v91.js?v=22",
   "js/kc-v96.js?v=5",
   "js/kc-v98.js?v=5",
   "js/kc-v100.js?v=1",
-  "js/kc-v101.js?v=10",
+  "js/kc-v101.js?v=11",
   "js/kc-v125.js?v=4",
   "js/kai-fast.js?v=2",
   "js/kc-explain.js?v=7",
@@ -3014,13 +3024,14 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-v132.js?v=1",
   "js/kc-v133.js?v=4",
   "js/kc-v134.js?v=3",
-  "js/kc-v137.js?v=4",
+  "js/kc-v137.js?v=5",
   "js/kc-v138.js?v=1",
   "js/kc-v141.js?v=4",
   "js/kc-v142.js?v=1",
-  "js/kc-v143.js?v=2",
+  "js/kc-v143.js?v=3",
   "js/kc-career-data.js?v=1",
-  "js/kc-career.js?v=1"
+  "js/kc-career.js?v=1",
+  "js/kc-v146.js?v=1"
 ]);</script>
 
 <!-- ══════════ MODAL: RECHERCHE GLOBALE ══════════ -->

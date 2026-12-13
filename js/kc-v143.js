@@ -32,17 +32,22 @@ function box(host,L,sel,fn,o){
   if(!S.size)S=new Set(L.map(t=>t.id));
   const many=new Set(L.map(t=>t.fid)).size>1,N=[5,10].filter(n=>n<L.length),mem=(o.mem||[]).filter(id=>L.some(t=>t.id===id));
   const ids=()=>L.filter(t=>S.has(t.id)).map(t=>t.id);
-  const rows=()=>{let g=null;return L.filter(t=>!f||fold(t.name).includes(fold(f))).map(t=>{const h=many&&t.fid!==g?`<div class="k143-tg" translate="no">${esc(t.src)}</div>`:'';g=t.fid;
+  const flat=!!o.flat,SP=flat&&!many&&window.kcSplitNames?window.kcSplitNames(L.map(t=>t.name)):null,gr=t=>{const x=SP&&SP[L.indexOf(t)];return x?x.g:'';},nm=t=>{const x=SP&&SP[L.indexOf(t)];return x?x.n:t.name;};
+  const grow=g=>{const T=L.filter(t=>gr(t)===g),k=T.filter(t=>S.has(t.id)).length;return `<label class="k146-g"><input type="checkbox" data-g="${esc(g)}"${k===T.length?' checked':''}${k&&k<T.length?' data-half':''}><span translate="no">${esc(g)}</span><small>${k===T.length?pl(k,'thème'):k+' sur '+T.length}</small></label>`;};
+  const half=()=>host.querySelectorAll('[data-half]').forEach(i=>{i.indeterminate=true;});
+  const rows=()=>{let g=null;if(flat&&!many)return L.filter(t=>!f||fold(t.name).includes(fold(f))).map(t=>{const x=gr(t),h=x&&x!==g?grow(x):'';g=x;
+    return h+`<label class="k143-t${S.has(t.id)?' on':''}"><input type="checkbox" data-t="${esc(t.id)}"${S.has(t.id)?' checked':''}><span class="k143-tn" translate="no" title="${esc(t.name)}">${esc(nm(t))}</span><em class="${t.p>=70?'hi':t.p>=40?'mi':'lo'}" title="${t.p} % acquis">${t.nw===t.n?'':t.p+' %'}</em><small title="${pl(t.n,'question')}">${t.n}</small></label>`;}).join('')||'<p class="k143-no">Aucun thème avec ce mot.</p>';return L.filter(t=>!f||fold(t.name).includes(fold(f))).map(t=>{const h=many&&t.fid!==g?`<div class="k143-tg" translate="no">${esc(t.src)}</div>`:'';g=t.fid;
     return h+`<label class="k143-t${S.has(t.id)?' on':''}"><input type="checkbox" data-t="${esc(t.id)}"${S.has(t.id)?' checked':''}><span class="k143-tn" translate="no" title="${esc(t.name)}">${esc(t.name)}</span><small>${pl(t.n,'question')}</small><em class="${t.nw===t.n?'':t.p>=70?'hi':t.p>=40?'mi':'lo'}" title="${t.nw===t.n?'Jamais fait':t.p+' % acquis'}">${t.nw===t.n?'nouveau':t.p+' %'}</em></label>`;}).join('')||'<p class="k143-no">Aucun thème avec ce mot.</p>';};
   const paint=()=>{
-    const all=S.size===L.length,k=S.size;
+    const all=S.size===L.length,k=S.size;if(flat)open=true;
+    host.classList.toggle('k143-flat',flat);
     host.innerHTML=`<div class="k143-h"><span class="mb3-sec">Quels thèmes ?</span><span class="k143-c">${all?`les ${L.length} thèmes`:`<b>${k}</b> thème${k>1?'s':''} sur ${L.length}`}</span></div>
       <div class="k143-q"><button type="button" class="k143-k${all?' on':''}" data-n="0">Tous</button>${N.map(n=>`<button type="button" class="k143-k${!all&&k===n?' on':''}" data-n="${n}">${n} thèmes</button>`).join('')}
-        <label class="k143-k k143-in" title="Un autre nombre de thèmes"><input type="number" min="1" max="${L.length}" placeholder="…" value="${!all&&!N.includes(k)?k:''}" data-no-step aria-label="Nombre de thèmes"> thèmes</label>
+        <label class="k143-k k143-in${!all&&k&&!N.includes(k)?' on':''}" title="Un autre nombre de thèmes"><input type="number" min="1" max="${L.length}" placeholder="…" value="${!all&&!N.includes(k)?k:''}" data-no-step aria-label="Nombre de thèmes"> thèmes</label>
         ${mem.length&&mem.length<L.length?`<button type="button" class="k143-k" data-m="mem" title="Reprendre les thèmes cochés la dernière fois"><span class="ms">history</span>Comme la dernière fois (${mem.length})</button>`:''}
-        <button type="button" class="k143-k k143-op" data-m="open" aria-expanded="${open}"><span class="ms">${open?'expand_less':'checklist'}</span>${open?'Cacher la liste':'Choisir dans la liste'}</button></div>
+        ${flat?'':`<button type="button" class="k143-k k143-op" data-m="open" aria-expanded="${open}"><span class="ms">${open?'expand_less':'checklist'}</span>${open?'Cacher la liste':'Choisir dans la liste'}</button>`}</div>
       ${why?`<p class="k143-w"><span>${why}</span><button type="button" data-m="rnd"><span class="ms">shuffle</span>Tirer au hasard</button></p>`:''}
-      ${open?`<div class="k143-l"><div class="k143-lt">${L.length>8?`<input type="search" placeholder="Chercher un thème" value="${esc(f)}" aria-label="Chercher un thème">`:'<span></span>'}<button type="button" data-m="tog">${all?'Tout décocher':'Tout cocher'}</button></div><div class="k143-r">${rows()}</div></div>`:''}`;
+      ${open?`<div class="k143-l"><div class="k143-lt">${L.length>8?`<input type="search" placeholder="Chercher un thème" value="${esc(f)}" aria-label="Chercher un thème">`:'<span></span>'}<button type="button" data-m="tog">${all?'Tout décocher':'Tout cocher'}</button></div><div class="k143-r">${rows()}</div></div>`:''}`;half();
   };
   const out=()=>fn(S.size===L.length?null:ids(),S.size);
   const pick=n=>{n=Math.max(1,Math.min(L.length,n|0));last=n;if(n===L.length){S=new Set(L.map(t=>t.id));why='';}else{S=new Set(next(L,n));why=L.some(t=>t.nw)?'En premier : ceux que tu n’as pas encore finis, dans l’ordre.':'En premier : ceux que tu sais le moins bien.';open=true;}paint();out();};
@@ -55,36 +60,45 @@ function box(host,L,sel,fn,o){
     else if(a==='tog'){const al=S.size===L.length;S=al?new Set():new Set(L.map(t=>t.id));why='';}
     const y=host.querySelector('.k143-r'),sc=y?y.scrollTop:0;paint();const z=host.querySelector('.k143-r');if(z)z.scrollTop=sc;out();};
   host.onchange=e=>{const t=e.target;
-    if(t.dataset.t){t.checked?S.add(t.dataset.t):S.delete(t.dataset.t);why='';const y=host.querySelector('.k143-r').scrollTop;paint();host.querySelector('.k143-r').scrollTop=y;out();}
+    if(t.dataset.g!=null){L.forEach(x=>{if(gr(x)===t.dataset.g)t.checked?S.add(x.id):S.delete(x.id);});why='';const y=host.querySelector('.k143-r').scrollTop;paint();host.querySelector('.k143-r').scrollTop=y;out();}
+    else if(t.dataset.t){t.checked?S.add(t.dataset.t):S.delete(t.dataset.t);why='';const y=host.querySelector('.k143-r').scrollTop;paint();host.querySelector('.k143-r').scrollTop=y;out();}
     else if(t.type==='number'&&t.value)pick(+t.value);};
-  host.oninput=e=>{if(e.target.type==='search'){f=e.target.value;host.querySelector('.k143-r').innerHTML=rows();}};
+  host.oninput=e=>{if(e.target.type==='search'){f=e.target.value;host.querySelector('.k143-r').innerHTML=rows();half();}};
   host.onkeydown=e=>{if(e.key==='Enter'&&e.target.type==='number'){e.preventDefault();e.stopPropagation();e.target.blur();}};
   paint();
 }
 window.kcThemes={of:themesOf,box};
 
 /* ═════════ 1. Fenêtre « Réviser » ═════════ */
-let ALL=null,TOPIC='',KEY='',SEL=null,mine=false;
+let RAW=null,ALL=null,TOPIC='',KEY='',SEL=null,mine=false;
+/* v146 : RAW = toutes les questions, ALL = sans celles hors cours (si l'utilisateur le veut et s'il en reste) */
+const inC=qs=>{if(!window.kcSkipOut)return qs;const r=(qs||[]).filter(q=>!window.kcSkipOut(q));return r.length?r:qs;};
+window.kcRawQs=()=>RAW||[];
+window.kcThemesAgain=function(raw){const k=SEL,t=TOPIC;window._blockQs=raw||RAW;window._blockTopic=t;KEEP=k;try{window._initBlocksModal(window._blockQs.length);}finally{KEEP=null;}};
+let KEEP=null;
 const _init=window._initBlocksModal;
 if(typeof _init==='function'){
   window._initBlocksModal=function(n){
-    if(!mine){ALL=window._blockQs;TOPIC=window._blockTopic||'';SEL=null;KEY='';try{themes();}catch(e){console.warn('v143',e);}}
-    return _init.apply(this,arguments);
+    if(!mine){RAW=window._blockQs;ALL=inC(RAW);window._blockQs=ALL;n=ALL?ALL.length:n;arguments[0]=n;TOPIC=window._blockTopic||'';SEL=null;KEY='';try{themes();}catch(e){console.warn('v143',e);}}
+    return _init.call(this,window._blockQs?window._blockQs.length:n);
   };
   Object.keys(_init).forEach(k=>{window._initBlocksModal[k]=_init[k];});
 }
 function themes(){
   const row=D.querySelector('#modal-blocks .mb3 .mb3-sec'),md=D.querySelector('#modal-blocks .mb3');if(!md)return;
-  let h=$('k143-th');if(!h){h=D.createElement('div');h.id='k143-th';h.className='k143-th';const at=$('mb2-resume');if(at)at.after(h);else md.insertBefore(h,row);}
+  let h=$('k143-th');if(!h){h=D.createElement('div');h.id='k143-th';h.className='k143-th';const at=$('mb4-l');if(at)at.prepend(h);else md.insertBefore(h,row);}
   const L=themesOf(ALL);h.hidden=L.length<2;if(h.hidden){h.innerHTML='';return;}
   const F=[...new Set(L.map(t=>t.fid))];KEY=F.length===1?F[0]:'*';
-  box(h,L,null,(ids,n)=>{
+  const ap=(ids,n)=>{
     SEL=ids;const s=ids&&new Set(ids);window._blockQs=s?ALL.filter(q=>s.has(q.courseId)):ALL;
     window._blockTopic=ids&&n?TOPIC+' · '+(n===1?(L.find(t=>t.id===ids[0])||{}).name:n+' thèmes'):TOPIC;
     mine=true;try{window._initBlocksModal(window._blockQs.length);}finally{mine=false;}
     const b=D.querySelector('#modal-blocks .mb2-cta');if(b)b.disabled=!n;D.querySelectorAll('#modal-blocks .mb2-bloc').forEach(x=>x.disabled=!n);
-  },{mem:(J('kp_thsel',{})||{})[KEY]||[]});
+  };
+  const kp=KEEP&&KEEP.filter(id=>L.some(t=>t.id===id));
+  box(h,L,kp&&kp.length?kp:null,ap,{flat:1,mem:(J('kp_thsel',{})||{})[KEY]||[]});
   const b=D.querySelector('#modal-blocks .mb2-cta');if(b)b.disabled=false;D.querySelectorAll('#modal-blocks .mb2-bloc').forEach(x=>x.disabled=false);
+  if(kp&&kp.length&&kp.length<L.length)ap(kp,kp.length);
 }
 /* on retient le choix au moment de lancer */
 ['launchAllQuestions','launchWithBlocks'].forEach(k=>{const o=window[k];if(typeof o!=='function')return;window[k]=function(){if(SEL&&SEL.length&&KEY){const m=J('kp_thsel',{})||{};m[KEY]=SEL;JS('kp_thsel',m);}return o.apply(this,arguments);};});

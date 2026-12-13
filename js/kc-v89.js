@@ -203,7 +203,7 @@ function rowIcons(){
     if(!has){if(ic)ic.remove();return;}
     if(!ic){ic=D.createElement('button');ic.type='button';ic.className='k89-pdf';ic.innerHTML='<span class="ms">picture_as_pdf</span>';name.appendChild(ic);
       ic.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();viewPdf(cid);});}
-    const inf=pdfNames()[cid];ic.title=(inf&&inf.n?'PDF du cours : '+inf.n:'Un PDF du cours est ajouté')+' · clique pour le voir';
+    const inf=pdfNames()[cid];ic.title=window.kcAnnOfCourse&&window.kcAnnOfCourse(cid)?'Voir ce thème dans le PDF de l’annale':(inf&&inf.n?'PDF du cours : '+inf.n:'Un PDF du cours est ajouté')+' · clique pour le voir';
   });
 }
 let ROWT=null;
@@ -211,8 +211,9 @@ new MutationObserver(ms=>{if(!/^(matiere|subfolder)$/.test(scr()))return;if(ms.s
   .observe(D.body,{subtree:true,childList:true});
 new MutationObserver(()=>{if(/^(matiere|subfolder)$/.test(scr()))setTimeout(rowIcons,120);if(scr()==='course')setTimeout(courseExtras,150);setTimeout(settingsCard,400);}).observe(D.body,{attributes:true,attributeFilter:['data-screen']});
 let PDF_URL=null;
-async function viewPdf(cid){
+async function viewPdf(cid,doc){
   if(!cid)return;
+  {const a=window.kcAnnOfCourse&&window.kcAnnOfCourse(cid);if(a){window.kcAnnOpen(a,{cid,doc:doc==='crs'?'crs':'ann'});return;}}   /* v146 : thème d'une annale → sa partie de l'annale, le cours est à un clic */
   const rec=typeof window.kcStudyRec==='function'?await window.kcStudyRec(cid):null;
   const c=getCs().find(x=>x.id===cid);
   if(!rec||!rec.buf){notify('Aucun PDF n’est encore ajouté à ce cours','err');if(typeof window.kcStudyChoosePdf==='function')window.kcStudyChoosePdf(cid);return;}
@@ -230,7 +231,7 @@ async function viewPdf(cid){
 }
 window.kcViewCoursePdf=viewPdf;
 /* tuile « PDF du cours » : voir le PDF s'il y en a un (avant : rouvrait toujours « Choisir un fichier ») */
-window.kcStudyTile=async function(){let cid=null;try{cid=curC;}catch(e){}if(!cid)return;if(await hasPdf(cid))viewPdf(cid);else if(typeof window.kcStudyChoosePdf==='function')window.kcStudyChoosePdf(cid);};
+window.kcStudyTile=async function(){let cid=null;try{cid=curC;}catch(e){}if(!cid)return;if(await hasPdf(cid))viewPdf(cid,'crs');else if(typeof window.kcStudyChoosePdf==='function')window.kcStudyChoosePdf(cid);};
 /* page d'un thème : « Ordre aléatoire », « Avec le cours à côté » et « Modifier les QCM » rangés sous la flèche du bouton principal */
 function goMore(){
   const act=D.querySelector('#screen-course .kf-actions'),go=act&&act.querySelector('.kc-main-go');if(!go)return;
@@ -259,7 +260,12 @@ function courseExtras(){
     if(!chip){chip=D.createElement('button');chip.type='button';chip.id='k89-crs-pdf';chip.className='k89-crs-pdf';hdr.appendChild(chip);}
     const inf=pdfNames()[cid];
     chip.innerHTML=`<span class="ms">picture_as_pdf</span><span class="k89-cpn">${esc(inf&&inf.n?inf.n:'PDF du cours')}</span><b>Voir</b>`;
-    chip.title='Voir le PDF ajouté à ce cours';chip.onclick=()=>viewPdf(cid);
+    chip.title='Voir le PDF ajouté à ce cours';chip.onclick=()=>viewPdf(cid,'crs');
+    let an=$('k146-crs-ann');const a=window.kcAnnOfCourse&&window.kcAnnOfCourse(cid);
+    if(!a){if(an)an.remove();return;}
+    if(!an){an=D.createElement('button');an.type='button';an.id='k146-crs-ann';an.className='k89-crs-pdf';chip.before(an);}
+    an.innerHTML='<span class="ms">quiz</span><span class="k89-cpn">Annale, ce thème</span><b>Voir</b>';an.title='Voir dans le PDF de l’annale, seulement la partie de ce thème';an.onclick=()=>viewPdf(cid);
+    chip.innerHTML=`<span class="ms">menu_book</span><span class="k89-cpn">Cours</span><b>Voir</b>`;chip.title=(inf&&inf.n?inf.n+' · ':'')+'voir le cours';
   });
 }
 wrapFn('renderCourse',()=>setTimeout(courseExtras,60));

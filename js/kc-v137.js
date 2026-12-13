@@ -48,8 +48,14 @@ const when=()=>{const v=view(),w=LSg('kp_qcorr','');if(v==='list')return 'now';i
 const hold=s=>!!(s&&s.qs&&!s.isAnnales&&!s.isSurvival&&!s.smart&&when()!=='now');
 window.kcHold=hold;
 const pl=(n,w)=>n+' '+w+(n>1?'s':'');
+const fr2=x=>String(Math.round(x*100)/100).replace('.',',');
 const fr=x=>String(Math.round(x*10)/10).replace('.',',');
-const note20=(ok,n)=>n?fr(ok/n*20):'0';
+/* v146 : mode examen (session.pen = points perdus par erreur ; sans réponse = 0) */
+const pen=()=>{const s=sess();return s&&s.pen!=null?+s.pen:0;};
+const ko=A=>A.filter(a=>a&&!a.correct&&!a.skipped).length;
+const pts=A=>A.filter(a=>a&&a.correct).length-ko(A)*pen();
+const noteOf=(A,n)=>{n=n||A.length;return n?Math.max(0,pts(A))/n*20:0;},note20=(A,n)=>fr(noteOf(A,n));
+const bar=()=>pen()?`<b>+1</b> juste, <b>−${String(pen()).replace('.',',')}</b> faux, <b>0</b> sans réponse`:'';
 const S={on:false,mode:null,order:[],pick:{},done:false,t:0,ses:null,focus:null};
 const exam=s=>!!(s&&s.exam);
 const cname=id=>{const c=(G('courses',[])||[]).find(x=>x.id===id);return c?c.name:'Sans thème';};
@@ -96,7 +102,7 @@ function firstOpen(){const s=sess();for(let i=0;i<S.order.length;i++){if(!ansOf(
 const L='ABCDEFGH';
 const HP={};   /* cours qui ont un PDF → la question ouvre le cours */
 function pdfs(){[...new Set(S.order.map(q=>q.courseId))].forEach(async c=>{if(!c||c in HP&&HP[c])return;let h=false;try{h=window.kcStudyHas?await window.kcStudyHas(c):false;}catch(e){}HP[c]=h;
-  if(h&&S.on)S.order.forEach((q,i)=>{if(q.courseId===c){const el=$('k137-q-'+i);if(el)el.classList.add('pdf');}});});}
+  if(h&&S.on)S.order.forEach((q,i)=>{if(q.courseId===c&&!out(q)){const el=$('k137-q-'+i);if(el)el.classList.add('pdf');}});});}
 /* thèmes : seulement si les questions sont rangées thème par thème */
 let GR=[];
 function groups(){GR=[];S.order.forEach((q,i)=>{const g=GR[GR.length-1];if(g&&g.c===q.courseId)g.b=i;else GR.push({c:q.courseId,a:i,b:i});});
@@ -105,9 +111,10 @@ const gQs=g=>S.order.slice(g.a,g.b+1);
 function endHTML(g,k){
   const Q=gQs(g),A=Q.map(ansOf).filter(Boolean),n=Q.length,ok=A.filter(a=>a.correct).length,pk=Q.filter(q=>!ansOf(q)&&S.pick[q.id]!=null).length;
   if(S.mode!=='sheet'||exam(sess()))return `<div class="k145-te" id="k145-te-${k}" hidden></div>`;
-  return `<div class="k145-te${A.length===n?' ok':''}" id="k145-te-${k}"><span><b translate="no">${esc(cname(g.c))}</b><small>${A.length?`${note20(ok,A.length)} / 20 · ${ok} juste${ok>1?'s':''} sur ${A.length}${pk?` · ${pl(pk,'cochée')} à corriger`:''}`:`${pk} / ${n} cochée${pk>1?'s':''}`}</small></span>
+  return `<div class="k145-te${A.length===n?' ok':''}" id="k145-te-${k}"><span><b translate="no">${esc(cname(g.c))}</b><small>${A.length?`${note20(A)} / 20 · ${ok} juste${ok>1?'s':''} sur ${A.length}${pk?` · ${pl(pk,'cochée')} à corriger`:''}`:`${pk} / ${n} cochée${pk>1?'s':''}`}</small></span>
     ${A.length<n?`<button type="button" class="btn btn-sm ${pk?'btn-p':'btn-g'}" data-k137="fixt" data-g="${k}"><span class="ms">fact_check</span>Corriger ce thème</button>`:'<span class="ms">task_alt</span>'}</div>`;
 }
+const out=q=>!!(window.kcIsOut&&window.kcIsOut(q));
 function cardHTML(q,i){
   const a=ansOf(q),sheet=S.mode==='sheet',fav=typeof isFavorite==='function'&&isFavorite(q.id);
   const pk=S.pick[q.id],show=a,gone=typeof kcGone==='function'?kcGone(q):[];
@@ -117,9 +124,10 @@ function cardHTML(q,i){
     else if(sheet&&pk===o)c='sel';
     return `<button type="button" class="k137-o ${c}${show?' lk':''}" data-o="${o}"${show?' aria-disabled="true"':''}><b>${L[o]||o+1}</b><span>${t}</span>${c==='ok'||c==='rev'?'<span class="ms k137-oi">check_circle</span>':c==='bad'?'<span class="ms k137-oi">cancel</span>':''}</button>`;}).join('');
   const st=show?(a.skipped?'skip':a.correct?'good':'wrong'):sheet&&pk!=null?'picked':'';
-  return `<section class="k137-q ${st}${HP[q.courseId]?' pdf':''}${S.focus===q?' foc':''}" data-i="${i}" id="k137-q-${i}">
-    <div class="k137-qh"><span class="k137-n">${i+1}</span><div class="k137-qt" translate="no">${esc(q.question)}</div>
+  return `<section class="k137-q ${st}${HP[q.courseId]&&!out(q)?' pdf':''}${S.focus===q?' foc':''}" data-i="${i}" id="k137-q-${i}">
+    <div class="k137-qh"><span class="k137-n">${i+1}</span><div class="k137-qt"><span translate="no">${esc(q.question)}</span>${out(q)?'<em class="k146-oc" title="D’après ton annale, la réponse n’est pas dans ton cours">Hors cours</em>':''}</div>
       <button type="button" class="k137-fav k145-go" data-go="${i}" title="Voir dans le cours" aria-label="Voir dans le cours"><span class="ms">menu_book</span></button>
+      <button type="button" class="k137-fav" data-drop="${i}" title="Enlever cette question : elle ne compte plus dans la note" aria-label="Enlever cette question"><span class="ms">do_not_disturb_on</span></button>
       <button type="button" class="k137-fav${fav?' on':''}" data-fav="${i}" title="${fav?'Retirer des favoris':'Ajouter aux favoris'}" aria-label="Favori"><span class="ms${fav?' f':''}">star</span></button></div>
     <div class="k137-os" translate="no">${opts}</div>
     ${gone.length?`<div class="k137-sk">${goneTxt(gone.length)}</div>`:''}
@@ -131,15 +139,15 @@ const goneTxt=n=>n>1?`${n} réponses manquent dans le PDF d’origine`:'1 répon
 function footHTML(){
   const s=sess(),n=S.order.length,A=s?s.answers.filter(Boolean):[],done=A.filter(a=>!a.skipped).length;
   if(S.mode==='sheet'&&!S.done){const p=openPicks().length,ok=A.filter(a=>a.correct).length,bad=A.length-ok;
-    return `<div class="k137-foot"><span>${A.length?`<b>${note20(ok,A.length)} / 20</b> sur ${pl(A.length,'corrigée')}${p?` · ${pl(p,'cochée')} à corriger`:''}`:`${p} / ${n} réponse${p>1?'s':''} cochée${p>1?'s':''}`}</span>
+    return `<div class="k137-foot"><span>${A.length?`<b>${note20(A)} / 20</b> sur ${pl(A.length,'corrigée')}${p?` · ${pl(p,'cochée')} à corriger`:''}`:`${p} / ${n} réponse${p>1?'s':''} cochée${p>1?'s':''}`}</span>
       <span class="k145-fb">${bad?`<button type="button" class="btn btn-g" data-k137="err" title="Aller à mes erreurs, l’une après l’autre"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="fix"><span class="ms">fact_check</span>${exam(s)||p>=n-A.length?'Corriger ma copie':'Me corriger'}</button></span></div>`;}
   const all=s&&s.answers.length>=n,bad=A.filter(a=>!a.correct).length;
-  return `<div class="k137-foot${all?' all':''}"><span>${done} / ${n} répondue${done>1?'s':''}${s?' · '+s.correct+' juste'+(s.correct>1?'s':''):''}${all?` · <b>${note20(s.correct,n)} / 20</b>`:''}</span><span class="k145-fb">${bad&&all?`<button type="button" class="btn btn-g" data-k137="err"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="end"><span class="ms">flag</span>${all?'Voir les résultats':'Terminer'}</button></span></div>`;
+  return `<div class="k137-foot${all?' all':''}"><span>${done} / ${n} répondue${done>1?'s':''}${s?' · '+s.correct+' juste'+(s.correct>1?'s':''):''}${all?` · <b>${note20(A,n)} / 20</b>`:''}</span><span class="k145-fb">${bad&&all?`<button type="button" class="btn btn-g" data-k137="err"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="end"><span class="ms">flag</span>${all?'Voir les résultats':'Terminer'}</button></span></div>`;
 }
 const TOPT={now:'<b>Liste</b> · coche, la correction s’affiche, puis descends à la suivante',theme:'<b>Feuille d’examen</b> · corrigée à la fin de chaque thème, ou dès que tu cliques sur « Me corriger »',end:'<b>Feuille d’examen</b> · corrigée à la fin, ou dès que tu cliques sur « Me corriger »'};
 function renderList(){
   const b=$('k137-L');if(!b)return;const s=sess(),ex=exam(s),gi=new Map(GR.map((g,k)=>[g.a,k])),ge=new Map(GR.map((g,k)=>[g.b,k]));
-  b.innerHTML=`<div class="k137-top"><span class="ms">${S.mode==='sheet'?'assignment':'view_agenda'}</span><span>${ex?'<b>Examen blanc</b> · coche tes réponses, la correction arrive à la fin':TOPT[S.mode==='sheet'?(when()==='theme'?'theme':'end'):'now']}</span>${ex?'':'<button type="button" class="k145-ch" data-k137="when">Changer</button>'}</div>`
+  b.innerHTML=`<div class="k137-top"><span class="ms">${S.mode==='sheet'?'assignment':'view_agenda'}</span><span>${ex?'<b>Examen blanc</b> · coche tes réponses, la correction arrive à la fin':TOPT[S.mode==='sheet'?(when()==='theme'?'theme':'end'):'now']}${pen()?`<br>${bar()}`:''}</span>${ex?'':'<button type="button" class="k145-ch" data-k137="when">Changer</button>'}</div>`
     +S.order.map((q,i)=>(gi.has(i)?`<h3 class="k145-th" translate="no">${esc(cname(q.courseId))}<small translate="yes">${pl(GR[gi.get(i)].b-i+1,'question')}</small></h3>`:'')+cardHTML(q,i)+(ge.has(i)?endHTML(GR[ge.get(i)],ge.get(i)):'')).join('')+footHTML();
   prog();
 }
@@ -173,13 +181,14 @@ function onClick(e){
   const s=sess();if(!s)return;
   const fv=e.target.closest('[data-fav]');
   if(fv){const q=S.order[+fv.dataset.fav];if(q&&typeof toggleFavorite==='function'){toggleFavorite(q.id);reCard(+fv.dataset.fav);}return;}
+  const dr=e.target.closest('[data-drop]');if(dr){if(window.kcDropQ)window.kcDropQ(S.order[+dr.dataset.drop]);return;}
   const act=e.target.closest('[data-k137]');
   if(act){const k=act.dataset.k137;if(k==='end')finish();else if(k==='fix')chooser();else if(k==='fixt'){const g=GR[+act.dataset.g];if(g)chooser(g);}else if(k==='err')nextErr();else if(k==='when'){e.stopPropagation();viewMenu(act);}return;}
   const gb=e.target.closest('[data-go]');if(gb){goCourse(S.order[+gb.dataset.go]);return;}
   const o=e.target.closest('.k137-o');
   if(!o||o.classList.contains('lk')){   /* la question (ou une réponse déjà corrigée) → sa place dans le cours */
     const c=e.target.closest('.k137-q');if(!c||!c.classList.contains('pdf')||!(o||e.target.closest('.k137-qh,.k137-ex')))return;
-    if(String(getSelection?getSelection():'').length>2)return;goCourse(S.order[+c.dataset.i]);return;}
+    if(window.kcQGo&&!window.kcQGo()||String(getSelection?getSelection():'').length>2)return;goCourse(S.order[+c.dataset.i]);return;}
   const card=o.closest('.k137-q'),i=+card.dataset.i,q=S.order[i],oi=+o.dataset.o;
   if(ansOf(q))return;
   if(S.mode==='sheet'){if(S.pick[q.id]===oi)delete S.pick[q.id];else S.pick[q.id]=oi;focus(q);reCard(i);follow();if(S.pick[q.id]==null)return;
@@ -199,7 +208,7 @@ function nextOpen(i,sheet){
 }
 /* question touchée : cadre + le cours la suit */
 function focus(q){if(S.focus&&S.focus!==q){const j=S.order.indexOf(S.focus),el=$('k137-q-'+j);if(el)el.classList.remove('foc');}S.focus=q;const el=$('k137-q-'+S.order.indexOf(q));if(el)el.classList.add('foc');}
-function goCourse(q){if(!q)return;focus(q);if(typeof window.kcFindInCourse==='function')window.kcFindInCourse();}
+function goCourse(q){if(!q)return;focus(q);if(out(q)){follow();return;}if(typeof window.kcFindInCourse==='function')window.kcFindInCourse();}
 function nextErr(){
   const B=S.order.map((q,i)=>i).filter(i=>{const a=ansOf(S.order[i]);return a&&!a.correct;});if(!B.length)return;
   const c=S.focus?S.order.indexOf(S.focus):-1,i=B.find(x=>x>c);const t=i==null?B[0]:i;focus(S.order[t]);scrollToCard(t);follow();
@@ -212,7 +221,7 @@ function chooser(g){
   if(!scope.length)return;
   if(!blank){fixSet(scope,g?cname(g.c):'');return;}
   if(g&&!P.length){notif('Coche d’abord tes réponses dans ce thème','err');return;}
-  const o=[],say=b=>`${pl(b,'question')} sans réponse, ${b>1?'comptées fausses':'comptée fausse'}`;
+  const o=[],say=b=>`${pl(b,'question')} sans réponse, ${s.pen!=null?'0 point':b>1?'comptées fausses':'comptée fausse'}`;
   if(P.length&&!ex)o.push(['checklist','Seulement ce que j’ai coché',`${pl(P.length,'question')} · les autres restent à faire`,()=>fixSet(P,g?cname(g.c):'')]);
   if(g)o.push(['bookmark','Tout ce thème',`${pl(scope.length,'question')} · ${say(blank)}`,()=>fixSet(scope,cname(g.c))]);
   else{
@@ -233,14 +242,15 @@ function fixSet(Q,label){
 /* la note : ce qui vient d'être corrigé, par thème, depuis le début, et les erreurs */
 function noteDlg(A,label){
   const s=sess();if(!s||!A.length||!window.kcDlg)return;
-  const n=A.length,ok=A.filter(a=>a.correct).length,r=ok/n,bad=A.filter(a=>!a.correct),by=new Map(),all=s.answers.length>=s.qs.length;
+  if(!label&&s.answers.length>=s.qs.length){const W=s.answers.filter(a=>a&&(!hold(s)||a._shown));if(W.length>A.length)A=W;}   /* v146 : tout est fini → la note de toute la copie */
+  const n=A.length,ok=A.filter(a=>a.correct).length,r=noteOf(A)/20,bad=A.filter(a=>!a.correct),by=new Map(),all=s.answers.length>=s.qs.length;
   A.forEach(a=>{const k=a.q.courseId,o=by.get(k)||by.set(k,{n:0,ok:0}).get(k);o.n++;if(a.correct)o.ok++;});
   const T=s.answers.filter(a=>a&&(!hold(s)||a._shown)),tk=T.filter(a=>a.correct).length,rest=s.qs.length-s.answers.length;
   const no=q=>S.on?S.order.indexOf(q)+1:s.qs.indexOf(q)+1;
   const d=window.kcDlg({icon:'grade',title:label||'Ta note',sub:all?'Tu as tout fait':`Il te reste ${pl(rest,'question')}`,
-    body:`<div class="k145-n ${r>=.7?'hi':r>=.5?'mi':'lo'}"><b>${note20(ok,n)}<small> / 20</small></b><span>${ok} bonne${ok>1?'s':''} réponse${ok>1?'s':''} sur ${n}</span></div>
+    body:`<div class="k145-n ${r>=.7?'hi':r>=.5?'mi':'lo'}"><b>${note20(A)}<small> / 20</small></b><span>${ok} bonne${ok>1?'s':''} réponse${ok>1?'s':''} sur ${n}</span></div>${pen()?`<p class="k146-pt"><b>${fr2(Math.max(0,pts(A)))}</b> point${pts(A)>=2?'s':''} sur ${n} : ${ok} juste${ok>1?'s':''}${ko(A)?`, ${ko(A)} fausse${ko(A)>1?'s':''} (−${fr2(ko(A)*pen())})`:''}${n-ok-ko(A)?`, ${n-ok-ko(A)} sans réponse`:''}</p>`:''}
       ${by.size>1?`<div class="k145-by">${[...by].map(([k,o])=>`<div><span translate="no">${esc(cname(k))}</span><b>${o.ok} / ${o.n}</b></div>`).join('')}</div>`:''}
-      ${T.length>n?`<p class="k145-p">Depuis le début : <b>${note20(tk,T.length)} / 20</b> (${tk} sur ${T.length})</p>`:''}
+      ${T.length>n?`<p class="k145-p">Depuis le début : <b>${note20(T)} / 20</b> (${tk} sur ${T.length})</p>`:''}
       ${bad.length?`<details class="k145-er"${bad.length<=4?' open':''}><summary>${pl(bad.length,'erreur')} à revoir</summary><div>${bad.map(a=>`<button type="button" data-e="${s.answers.indexOf(a)}"><em>${no(a.q)}</em><span translate="no"><b>${esc(a.q.question)}</b>${a.skipped?'':`<s>${esc(a.q.answers[a.chosenIdx])}</s>`}<i>${esc(a.q.answers[a.q.correct])}</i></span></button>`).join('')}</div></details>`:'<p class="k145-p">Aucune erreur, bravo !</p>'}`,
     foot:all?'<button class="btn btn-g" data-x>Relire mes réponses</button><button class="btn btn-p" data-res>Voir les résultats</button>':'<button class="btn btn-p" data-nx>Continuer</button>',
     onOpen(bg){bg.addEventListener('click',e=>{
@@ -385,5 +395,5 @@ wrapFn('selAns',()=>{
 });
 wrapFn('endSession',null,()=>{if(S.on)leaveList();});
 new MutationObserver(()=>{if(!inQuiz()&&S.on)leaveList();else if(inQuiz())setTimeout(applyView,60);}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
-window.kcQView={get:view,set:setView,S,when,setWhen,whenHTML,focus:()=>S.on&&S.ses===sess()&&S.focus&&S.order.includes(S.focus)?S.focus:null};
+window.kcQView={redo(){const s=sess();if(!S.on||!s)return;if(S.focus&&!S.order.includes(S.focus))S.focus=null;S.done=s.answers.length>=s.qs.length;groups();reList();follow();},get:view,set:setView,S,when,setWhen,whenHTML,focus:()=>S.on&&S.ses===sess()&&S.focus&&S.order.includes(S.focus)?S.focus:null};
 })();

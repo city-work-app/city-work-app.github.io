@@ -38,8 +38,8 @@ function modeKey(S){
   return 'cours';
 }
 /* v101 : barème choisi dans le Mode Annales (S.pen) ; par défaut −⅓ */
-const penOf=S=>S&&S.pen!=null?+S.pen:1/3;
-const penTxt=p=>p<.01?'0':Math.abs(p-.25)<.01?'−¼':Math.abs(p-.5)<.01?'−½':'−⅓';
+const penOf=S=>S&&S.pen!=null?+S.pen:.33;
+const penTxt=p=>p<.01?'0':Math.abs(p-.25)<.01?'−¼':Math.abs(p-.5)<.01?'−½':'−0,33';
 function xpPerCorrect(){const X=g('GAM_XP');return X&&X.correct||5;}
 function curXP(){const gm=g('gam');return gm?gm.xp|0:0;}
 /* v90 (1er déc. 2026) : XP de la séance = ce que rapportent ses réponses (comme gamOnAnswer : 5 bonne, 1 erreur).
@@ -82,7 +82,8 @@ function sync(){
   const c=(g('courses')||[]).find(x=>x.id===q.courseId);
   $('qbadges').innerHTML=`<span class="kq-badge primary"><span class="ms f">${M.icon}</span>${M.short}</span>`
     +(mk==='annales'?'':`<span class="kq-badge tone ${d[1]}"><span class="dot"></span>${d[0]}</span>`)
-    +(c?`<span class="kq-badge">${esc(c.name)}</span>`:'');
+    +(c?`<span class="kq-badge">${esc(c.name)}</span>`:'')
+    +(window.kcIsOut&&window.kcIsOut(q)?'<span class="kq-badge tone t-amber" title="D’après ton annale, la réponse n’est pas dans ton cours">Hors cours</span>':'');
 
   // Favori
   const fav=$('kq-fav');
@@ -112,7 +113,7 @@ function sync(){
       ex.innerHTML=`<div class="kq-note-head"><div class="kq-sq sm t-amber"><span class="ms">lightbulb</span></div><h2 class="kq-note-title">Explication</h2></div><div class="kq-note-body">${q.expl}</div>`;
     }
   }
-  $('kq-hint').innerHTML=mk==='annales'
+  $('kq-hint').innerHTML=mk==='annales'||S.pen!=null
     ?`<div class="kq-hint"><span class="ms">balance</span>Notation concours : <span>bonne <b>+1</b></span><span>fausse <b>${penTxt(penOf(S))}</b></span><span>passée <b>0</b></span></div>`:'';
 
   // Barre d'actions
@@ -233,9 +234,9 @@ function buildResults(R){
     <button class="btn ${nErr||R.nextBlock?'btn-g':'btn-p'}" type="button" onclick="khResults('again')"><span class="ms">replay</span>Recommencer</button>`;
 
   let hero='';
-  if(R.mk==='annales'){
-    const pen=penOf(R.sess),raw=R.right-R.wrong*pen,note=Math.max(0,Math.round(raw/R.total*20*2)/2),malus=R.wrong*pen;
-    hero+=ring(note/20,`<span class="kr-ring-val">${fr(note)}<small>/20</small></span><span class="kr-ring-lbl">note concours</span>`,'Note '+fr(note)+' sur 20');
+  if(R.mk==='annales'||R.sess.pen!=null&&R.mk!=='survie'){   /* v146 : mode examen (+1 / −0,33) */
+    const pen=penOf(R.sess),raw=R.right-R.wrong*pen,k=R.sess.career?2:10,note=Math.max(0,Math.round(raw/R.total*20*k)/k),malus=R.wrong*pen;
+    hero+=ring(note/20,`<span class="kr-ring-val">${fr(note)}<small>/20</small></span><span class="kr-ring-lbl">note d’examen</span>`,'Note '+fr(note)+' sur 20');
     hero+=`<div class="kr-hero-text"><h1 class="kr-hero-title">${R.right} bonne${R.right>1?'s':''} réponse${R.right>1?'s':''} sur ${R.total}</h1><p class="kr-hero-sub">${R.wrong&&pen?`Tu as perdu ${fr(malus)} point${malus>1?'s':''} sur ${R.wrong} erreur${R.wrong>1?'s':''}. Sur les questions dont tu doutes, passer peut rapporter plus que répondre.`:R.wrong?`${R.wrong} erreur${R.wrong>1?'s':''}, sans malus avec ce barème.`:'Aucune erreur : aucun point perdu.'}</p><div class="kr-hero-actions">${actions}</div></div>`;
     hero+=`<div class="kr-scale">
       <div class="kr-scale-row"><span class="l"><span class="ms f" style="color:var(--kc-success)">check_circle</span>Correctes</span><span class="m">${R.right} × +1</span><span class="r">+${R.right}</span></div>

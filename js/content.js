@@ -264,7 +264,7 @@ function saveResumeSession(){
       courseId:curC,label,folderName,savedAt:Date.now(),
       qids:session.qs.map(q=>q.id),cur:session.cur,correct:session.correct,
       mode:session.mode,isFlash:session.isFlash,isRetry:session.isRetry,
-      isHard:session.isHard,isSurvival:session.isSurvival,isAnnales:session.isAnnales,
+      isHard:session.isHard,isSurvival:session.isSurvival,isAnnales:session.isAnnales,pen:session.pen,
       lives:session.lives,survivalStreak:session.survivalStreak||0,sessionStart,elapsed:Math.max(0,Math.floor((Date.now()-sessionStart)/1000)),rBack,
       answers:safeAnswers
     }));
@@ -335,7 +335,7 @@ function resumeSession(){
     qs,cur:data.cur||0,correct:data.correct||0,
     answers:restoredAnswers,mode:data.mode,
     isFlash:data.isFlash,isRetry:data.isRetry,isHard:data.isHard,
-    isSurvival:data.isSurvival,isAnnales:data.isAnnales,
+    isSurvival:data.isSurvival,isAnnales:data.isAnnales,pen:data.pen,
     lives:data.lives||3,survivalStreak:data.survivalStreak||0,wrongQuestions:[]
   };
   rBack=data.rBack||'home';
@@ -831,7 +831,7 @@ function startMatiereSequential(){
   if(!fc.length){showNotif('Aucun cours dans cette matière.','err');return;}
   const blocks=[];const blockNames=[];
   fc.forEach(c=>{
-    const cqs=questions.filter(q=>q.courseId===c.id&&!isBoycotted(q.id));
+    const cqs=questions.filter(q=>q.courseId===c.id&&!isBoycotted(q.id)&&!(window.kcSkipOut&&window.kcSkipOut(q)));
     if(cqs.length){blocks.push(cqs);blockNames.push(c.name);}
   });
   if(!blocks.length){showNotif('Aucune question disponible.','err');return;}

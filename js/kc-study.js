@@ -318,6 +318,7 @@ function onPanelClick(e){
 }
 function menu(btn){
   const items=[['pick','ads_click',ST.pick?'Terminer le choix du passage':'Choisir le passage moi-même'],['addpdf','upload_file',ST.rec?'Changer le PDF de ce cours':'Ajouter le PDF de ce cours']];
+  if(curQ()&&window.kcIsOut)items.push(['out',window.kcIsOut(curQ())?'menu_book':'link_off',window.kcIsOut(curQ())?'Cette question EST dans le cours':'Cette question n’est pas dans le cours']);
   if(ST.rec)items.push(['delpdf','delete','Retirer le PDF de ce cours']);
   if(typeof getFiche==='function'&&ST.cid&&getFiche(ST.cid)&&getFiche(ST.cid).content)items.push(['fiche','description','Voir la fiche du cours']);
   items.push(['auto',LS('kp_study_auto','1')!=='0'?'toggle_on':'toggle_off','Aller au passage après chaque réponse']);
@@ -328,6 +329,7 @@ function menu(btn){
   m.innerHTML=items.map(([k,ic,t])=>`<button type="button" data-m="${k}"><span class="ms">${ic}</span>${esc(t)}</button>`).join('')+window.kcHlRow();
   document.body.appendChild(m);const r=btn.getBoundingClientRect();m.style.top=Math.round(r.bottom+6)+'px';m.style.left=Math.round(Math.max(8,r.right-280))+'px';
   m.addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b)return;m.remove();const k=b.dataset.m;
+    if(k==='out'){const q=curQ();if(!q)return;const v=!window.kcIsOut(q);window.kcSetOut(q,v);if(v&&ST.rec&&ST.rec.links&&ST.rec.links[q.id]){delete ST.rec.links[q.id];recPut(ST.rec).catch(()=>{});}computeHits(q);ST.hi=0;renderHits();redrawAll();if(window.kcQView&&window.kcQView.S.on)window.kcQView.redo();notify(v?'Notée « hors cours » : tu peux l’enlever avec le filtre':'Remise dans le cours','ok');return;}
     if(k==='pick')setPick(!ST.pick);else if(k==='addpdf')choosePdf(ST.cid);else if(k==='fiche')openFiche();
     else if(k==='ai'){const m0=aiMode();
       if(m0==='off'){SS('kp_study_ai','auto');notify('IA réactivée','ok');}
@@ -631,6 +633,7 @@ function computeHits0(q){
   if(!ST.rec||!ST.rec.segs)return;
   const segs=ST.rec.segs,links=(ST.rec.links||{})[q.id];
   if(links&&links.length){const ids=links.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map(id=>({i:segs.findIndex(s=>s.id===id),sc:99})),true);return;}}
+  if(window.kcIsOut&&window.kcIsOut(q))return;   /* v146 : l'annale dit que ce n'est pas dans le cours → on ne devine pas une page */
   /* v96 : la question dit la page du cours (« Cours : p. 604 ») → on la suit, sans chercher ailleurs
      v117 : dans cette page, les phrases choisies comme dans Cours ↔ Annales (bonne réponse ×2, mots rares, titres écartés),
      puis seulement leurs lignes utiles. Mesuré sur PPG II : bonne ligne 39 % → 60 %, « que des lignes fausses » 60 % → 37 %. */
@@ -782,6 +785,7 @@ function renderHits(){
   if(ST.pick){el.innerHTML=`<div class="kst-pickbar"><span class="ms">ads_click</span><span>Glisse la souris sur les mots pour surligner exactement la phrase, ou clique sur un passage pour le prendre en entier. Re-clique dessus pour l’enlever.</span>${(()=>{const q=curQ();return q&&ST.rec&&((ST.rec.links||{})[q.id]||[]).length?'<button type="button" class="btn btn-g btn-sm" data-st="unpick" title="Effacer tout ce que tu as surligné pour cette question"><span class="ms">delete</span>Tout effacer</button>':'';})()}<button type="button" class="btn btn-p btn-sm" data-st="pick">Terminé</button></div>`;return;}
   const answered=!!curA();
   if(!hlOn()&&!ST.reveal){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">visibility_off</span><span>Surlignages cachés</span><button type="button" data-st="reveal">Montrer pour cette question</button></div>`;return;}
+  if(!ST.hits.length&&window.kcIsOut&&window.kcIsOut(curQ())){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">menu_book</span><span><b>Pas dans ton cours</b>, d’après l’annale.</span><button type="button" data-st="pick">Je l’ai trouvé : le montrer</button>${undoBtn()}</div>`;return;}
   if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button>${undoBtn()}</div>`;return;}
   el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].pg?'Page indiquée par l’annale, lignes trouvées par les mots':ST.hits[0].ai?'Passage vérifié par l’IA':'Passage trouvé par les mots'}">${ST.hits[0].manual?'push_pin':ST.hits[0].pg?'menu_book':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered||ST.shown?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}"${h.none?' title="Page indiquée par l’annale : aucune phrase n’y reprend assez les mots de la question"':''}>p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button>${ST.hits[0].manual?'<button type="button" class="kst-lnk kst-unpick" data-st="unpick" title="Effacer ma correction (le passage trouvé automatiquement revient)"><span class="ms">delete</span>Effacer</button>':''}${undoBtn()}</div>`;
 }
@@ -811,7 +815,7 @@ function goTo(q,force){
   if(ST.mode==='fiche'){ficheHit(q,true);return;}
   if(!ST.pdf)return;
   computeHits(q);ST.shown=false;
-  if(!ST.hits.length){renderHits();if(force)notify('Je n’ai pas trouvé ce passage : choisis-le toi-même (bouton « Le choisir moi-même »)','err');return;}
+  if(!ST.hits.length){renderHits();if(force&&window.kcIsOut&&window.kcIsOut(q)){redrawAll();notify('Cette question n’est pas dans ton cours','ok');}else if(force)notify('Je n’ai pas trouvé ce passage : choisis-le toi-même (bouton « Le choisir moi-même »)','err');return;}
   showHit(true);
 }
 function setPick(v){
@@ -823,7 +827,7 @@ async function pickSeg(id){
   const L=ST.rec.links||(ST.rec.links={});const cur=new Set(L[q.id]&&L[q.id].length?L[q.id]:ST.hits.filter(h=>h.manual||h.pg).flatMap(h=>h.ids));
   if(cur.has(id)){cur.delete(id);const sg=segById(id);if(sg&&sg.mine&&!Object.keys(L).some(k=>k!==q.id&&(L[k]||[]).includes(id)))ST.rec.segs=ST.rec.segs.filter(x=>x!==sg);}   /* v118 : phrase surlignée à la main puis enlevée = oubliée */
   else cur.add(id);
-  if(cur.size)L[q.id]=[...cur];else delete L[q.id];
+  if(cur.size)L[q.id]=[...cur];else delete L[q.id];if(cur.size&&window.kcSetOut)window.kcSetOut(q,false);
   recPut(ST.rec).catch(()=>{});
   computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();
 }
@@ -834,7 +838,7 @@ window._kstPickWords=function(el,rects,text){
   ST.dragT=Date.now();
   const s={id:'M'+Date.now().toString(36),p:+el.dataset.p,t:String(text||'').slice(0,600),r:rects.map(r=>r.map(v=>+(+v).toFixed(4))),user:true,mine:true};
   ST.rec.segs.push(s);
-  const L=ST.rec.links||(ST.rec.links={}),cur=(L[q.id]||[]).filter(id=>segById(id));cur.push(s.id);L[q.id]=cur;
+  const L=ST.rec.links||(ST.rec.links={}),cur=(L[q.id]||[]).filter(id=>segById(id));cur.push(s.id);L[q.id]=cur;if(window.kcSetOut)window.kcSetOut(q,false);
   recPut(ST.rec).catch(()=>{});
   computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();return true;
 };
@@ -928,7 +932,7 @@ function resSave(){
   const first=s.qs[0],c=courseOf(first&&first.courseId),f=c?(G('folders',[])||[]).find(x=>x.id===c.folderId):null;
   const o=resAll();
   o[CURKEY]={key:CURKEY,label:CURKEY.startsWith('c:')&&c?c.name:String(s.mode||'Quiz'),folderName:f?f.name:'',courseId:CURKEY.startsWith('c:')?CURKEY.slice(2):null,savedAt:Date.now(),
-    qids:s.qs.map(q=>q.id),cur,correct:s.correct,mode:s.mode,isFlash:s.isFlash,isRetry:s.isRetry,isHard:s.isHard,isSurvival:false,isAnnales:s.isAnnales,
+    qids:s.qs.map(q=>q.id),cur,correct:s.correct,mode:s.mode,isFlash:s.isFlash,isRetry:s.isRetry,isHard:s.isHard,isSurvival:false,isAnnales:s.isAnnales,pen:s.pen,
     lives:s.lives,survivalStreak:0,sessionStart:G('sessionStart',Date.now()),elapsed:Math.max(0,Math.floor((Date.now()-G('sessionStart',Date.now()))/1000)),rBack:G('rBack','home'),
     answers:answers.filter(a=>a&&a.q).map(a=>({qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent,cnt:a._cnt?1:0,sh:a._shown?1:0})),
     blocks:window._blocks?{i:window._currentBlock,n:window._blocks.length}:null};
@@ -943,6 +947,7 @@ window.kcResume=function(key){
   try{localStorage.setItem('kcu_resume',JSON.stringify(d));}catch(e){}
   try{const m=$('modal-blocks');if(m&&m.classList.contains('open')&&typeof closeModal==='function')closeModal('modal-blocks');}catch(e){}
   try{if(typeof setCurC==='function'&&d.courseId)setCurC(d.courseId);}catch(e){}
+  try{if(session&&session.qs&&CURKEY!==key){if(session.answers&&session.answers.length&&session.answers.length<session.qs.length)resSave();session=null;localStorage.setItem('kcu_resume',JSON.stringify(d));}}catch(e){}   /* v146 : un autre QCM était en pause → c'est lui qui se rouvrait */
   if(typeof resumeSession==='function'){resumeSession();CURKEY=key;setTimeout(()=>{CURKEY=key;},50);
     if(LS('kp_study_pref','0')==='1'&&d.courseId)hasPdf(d.courseId).then(h=>{if(h&&inQuiz()&&!ST.open)studyOpen();});
     setTimeout(autoReopen,200);}
@@ -971,13 +976,13 @@ window._initBlocksModal=function(n){
   document.querySelectorAll('#modal-blocks .diff-pill').forEach(p=>{const k=p.dataset.diff,c=C[k]||0;
     /* v140 : les niveaux sont toujours tous affichés (0 = grisé) → on comprend où sont passées les « Faciles » */
     p.classList.toggle('diff-pill-active',c>0);p.style.opacity='';p.hidden=k==='new'&&!c;p.disabled=!c;p.title=DT[k];
-    p.innerHTML=`${DL[k]}<em>${c}</em>`;});
-  let hp=$('k140-dh');const rw=$('mb2-diff-row');if(rw&&!hp){hp=document.createElement('p');hp.id='k140-dh';hp.className='k140-dh';hp.textContent='Facile = réussie 1 fois. Réussie 2 fois de suite, elle devient acquise.';rw.after(hp);}
+    p.innerHTML=`<span>${DL[k]}</span><em>${c}</em><small>${DT[k]}</small>`;p.setAttribute('aria-pressed',c>0);});
+  let hp=$('k140-dh');const rw=$('mb2-diff-row');if(rw&&!hp){hp=document.createElement('p');hp.id='k140-dh';hp.className='k140-dh';hp.textContent='Touche un filtre pour l’enlever ou le remettre.';rw.after(hp);}
   if(hp)hp.hidden=C.new===n;
   const row=$('mb2-diff-row'),one=$('mb2-one');
   if(row)row.hidden=C.new===n;
   if(one){one.hidden=C.new!==n;
-    if(kinds.length===1){const k=kinds[0];one.innerHTML=k==='new'?`<span class="ms">fiber_new</span><span>Ces ${n} questions sont <b>nouvelles</b> : tu ne les as encore jamais faites. Les filtres Facile / Moyen / Difficile apparaîtront quand tu y auras répondu.</span>`:`<span class="ms">info</span><span>Toutes ces questions sont <b>${DL[k].toLowerCase()}</b> pour toi.</span>`;}}
+    if(kinds.length===1){const k=kinds[0];one.innerHTML=k==='new'?`<span>Elles sont toutes <b>nouvelles</b>. Les filtres (difficiles, faciles…) arriveront après tes premières réponses.</span>`:`<span class="ms">info</span><span>Toutes ces questions sont <b>${DL[k].toLowerCase()}</b> pour toi.</span>`;}}
   const pre=$('mb2-prog');
   if(pre){const tot=n||1;pre.innerHTML=Object.keys(C).map(k=>C[k]?`<i class="mb2-pg-${k}" style="width:${(C[k]/tot*100).toFixed(1)}%" title="${DL[k]} : ${C[k]}"></i>`:'').join('');}
   blocksResume();blocksStudyRow();
@@ -994,7 +999,7 @@ window.toggleDiffPill=function(diff){
   const pill=$('diff-pill-'+diff);if(!pill||pill.disabled)return;
   const active=document.querySelectorAll('#modal-blocks .diff-pill.diff-pill-active');
   if(pill.classList.contains('diff-pill-active')&&active.length===1)return;
-  pill.classList.toggle('diff-pill-active');window._updateDiffCount();
+  pill.classList.toggle('diff-pill-active');pill.setAttribute('aria-pressed',pill.classList.contains('diff-pill-active'));window._updateDiffCount();
 };
 (function fb(){const f=window._getFilteredBlockQs;if(typeof f!=='function'){setTimeout(fb,300);return;}
   window._getFilteredBlockQs=function(){if(!window._blockQs)return[];const sel=_getSelectedDiffs();return window._blockQs.filter(q=>sel.includes(getDiff(q.id)));};})();
@@ -1015,11 +1020,11 @@ function blocksResume(){
 async function blocksStudyRow(){
   const row=$('mb2-study');if(!row)return;
   const cid=window._blockMode==='course'?G('curC',null):null;
-  const has=cid?await hasPdf(cid):false;
-  const sw=$('mb2-study-sw'),lbl=$('mb2-study-sub');
+  const ids=cid?[cid]:[...new Set((window._blockQs||[]).map(q=>q.courseId).filter(Boolean))];let has=false;for(const c of ids)if(await hasPdf(c)){has=true;break;}   /* v146 : aussi pour plusieurs thèmes */
+  const sw=$('mb2-study-sw'),lbl=$('mb2-study-sub'),gr=$('k146-go-row');if(gr)gr.hidden=!has;if(!cid)row.hidden=!has;else row.hidden=false;
   if(sw)sw.checked=has&&LS('kp_study_pref','0')==='1';
-  const inf=has?await pdfInfo(cid):null;
-  if(lbl)lbl.innerHTML=has?`<span class="mb2-pdf" title="${esc(inf?inf.n:'')}"><span class="ms">picture_as_pdf</span><b>${esc(inf?inf.n:'PDF du cours')}</b>${inf&&inf.s?`<em>${fmtSize(inf.s)}</em>`:''}</span> <button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Changer</button>`:cid?'<button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Ajouter le PDF de ce cours</button> pour l’afficher à côté':'Le cours de chaque question s’affiche à côté';
+  const inf=has&&cid?await pdfInfo(cid):null;
+  if(lbl)lbl.innerHTML=has&&cid?`<span class="mb2-pdf" title="${esc(inf?inf.n:'')}"><span class="ms">picture_as_pdf</span><b>${esc(inf?inf.n:'PDF du cours')}</b>${inf&&inf.s?`<em>${fmtSize(inf.s)}</em>`:''}</span> <button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Changer</button>`:cid?'<button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Ajouter le PDF de ce cours</button> pour l’afficher à côté':'Le cours de chaque question s’affiche à côté';
 }
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='mb2-study-sw'){SS('kp_study_pref',e.target.checked?'1':'0');
   const cid=window._blockMode==='course'?G('curC',null):null;if(e.target.checked&&cid){hasPdf(cid).then(h=>{if(!h){e.target.checked=false;choosePdf(cid);}});}}});
