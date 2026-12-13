@@ -274,7 +274,7 @@ const RUN={
   fs:()=>fsToggle(),
   amb:()=>{if(typeof window.kcAmbToggle!=='function')return;const on=window.kcAmbToggle();spToast(on?'graphic_eq':'pause',on?'Sons d’ambiance':'Sons d’ambiance en pause');}
 };
-function ans(n){const o=[...document.querySelectorAll('#qopts .ob:not(:disabled)')][n];if(o){o.focus();o.click();}}
+function ans(n){const o=[...document.querySelectorAll('#qopts .ob:not(.ob-off)')][n];if(o){o.focus();o.click();}}
 const custom=()=>{try{const o=JSON.parse(localStorage.getItem(KEYS)||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}};
 const keyOf=a=>{const c=custom();return Object.prototype.hasOwnProperty.call(c,a.id)?c[a.id]:a.def;};
 function combo(e){

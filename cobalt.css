@@ -94,7 +94,7 @@ body.cobalt .streak-card { box-shadow:0 6px 24px color-mix(in srgb,var(--kc-prim
 body.cobalt .bc:active { border-color:color-mix(in srgb,var(--kc-primary) 25%,transparent); }
 body.cobalt .fc:active { border-color:color-mix(in srgb,var(--kc-primary) 30%,transparent); }
 body.cobalt .ci:active { border-color:color-mix(in srgb,var(--kc-primary) 30%,transparent); }
-body.cobalt .ob:active:not(:disabled) { border-color:color-mix(in srgb,var(--kc-primary) 30%,transparent); }
+body.cobalt .ob:active:not(.ob-off) { border-color:color-mix(in srgb,var(--kc-primary) 30%,transparent); }
 body.cobalt .fi:hover { border-color:color-mix(in srgb,var(--kc-primary) 40%,transparent); }
 body.cobalt.dark .btn-p { background:linear-gradient(135deg,var(--kc-primary),var(--kc-primary-hover)); box-shadow:0 4px 20px color-mix(in srgb,var(--kc-primary) 30%,transparent); }
 body.cobalt.dark .btn-p:hover { box-shadow:0 8px 30px color-mix(in srgb,var(--kc-primary) 45%,transparent); border-color:color-mix(in srgb,var(--kc-primary) 50%,transparent); }
@@ -107,8 +107,8 @@ body.cobalt.dark .bc:hover { border-color:color-mix(in srgb,var(--kc-primary) 35
 body.cobalt.dark .bc:active { border-color:color-mix(in srgb,var(--kc-primary) 20%,transparent); }
 body.cobalt.dark .ci:hover { border-color:color-mix(in srgb,var(--kc-primary) 35%,transparent); }
 body.cobalt.dark .ci:active { border-color:color-mix(in srgb,var(--kc-primary) 20%,transparent); }
-body.cobalt.dark .ob:hover:not(:disabled) { border-color:color-mix(in srgb,var(--kc-primary) 45%,transparent); }
-body.cobalt.dark .ob:active:not(:disabled) { border-color:color-mix(in srgb,var(--kc-primary) 25%,transparent); }
+body.cobalt.dark .ob:hover:not(.ob-off) { border-color:color-mix(in srgb,var(--kc-primary) 45%,transparent); }
+body.cobalt.dark .ob:active:not(.ob-off) { border-color:color-mix(in srgb,var(--kc-primary) 25%,transparent); }
 body.cobalt.dark .pfill { background:linear-gradient(90deg,var(--kc-primary),var(--kc-primary)); }
 body.cobalt.dark #rring { stroke:var(--kc-primary); }
 body.cobalt.dark .pi:hover, body.cobalt.dark .pi-pick:hover { border-color:color-mix(in srgb,var(--kc-primary) 40%,transparent); }
@@ -1094,7 +1094,7 @@ body[data-screen="results"]{--bg:var(--kc-bg);}
   #screen-quiz .kq-answers:not(.is-locked) .ob:hover{border-color:var(--kc-primary)!important;}
   #screen-quiz .kq-answers:not(.is-locked) .ob:hover .oltr{background:var(--kc-primary-soft)!important;color:var(--kc-primary-text)!important;}
 }
-#screen-quiz .kq-answers .ob:disabled{cursor:default;}
+#screen-quiz .kq-answers .ob.ob-off{cursor:default;}
 #screen-quiz .kq-answers.is-locked .ob:not(.correct):not(.reveal):not(.wrong):not(.annales-selected){color:var(--kc-ink-2);}
 #screen-quiz .kq-answers .ob.annales-selected{border-color:var(--kc-primary)!important;box-shadow:inset 0 0 0 1px var(--kc-primary)!important;background:var(--kc-primary-soft)!important;}
 #screen-quiz .kq-answers .ob.annales-selected .oltr{background:var(--kc-primary)!important;color:#fff!important;}

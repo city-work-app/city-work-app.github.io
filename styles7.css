@@ -325,12 +325,12 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--on-surface)
 .opts{display:flex;flex-direction:column;gap:10px}
 .ob{display:flex;align-items:flex-start;gap:13px;padding:15px 17px;border-radius:var(--r-xl);border:1px solid var(--border-subtle);background:var(--surface);cursor:pointer;transition:background var(--t-fast),transform var(--t-fast) var(--spring),box-shadow var(--t-fast) var(--spring),border-color var(--t-fast);text-align:left;width:100%;font-family:'Inter',sans-serif;box-shadow:var(--sh);animation:optIn .28s var(--ease) both}
 @keyframes optIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-.ob:hover:not(:disabled){background:var(--surf-low);transform:translateX(6px) scale(1.005);box-shadow:var(--sh-lg);border-color:var(--hover-border-shift)}
-.ob:active:not(:disabled){transform:translateX(2px) scale(.99);box-shadow:var(--active-inset);border-color:rgba(0,77,117,.3);transition:transform var(--t-fast) var(--spring-snappy),box-shadow var(--t-fast),border-color var(--t-fast)}
-.ob:focus-visible:not(:disabled){outline:none;box-shadow:0 0 0 var(--focus-offset) var(--bg), 0 0 0 calc(var(--focus-offset) + 2px) var(--primary)}
+.ob:hover:not(.ob-off){background:var(--surf-low);transform:translateX(6px) scale(1.005);box-shadow:var(--sh-lg);border-color:var(--hover-border-shift)}
+.ob:active:not(.ob-off){transform:translateX(2px) scale(.99);box-shadow:var(--active-inset);border-color:rgba(0,77,117,.3);transition:transform var(--t-fast) var(--spring-snappy),box-shadow var(--t-fast),border-color var(--t-fast)}
+.ob:focus-visible:not(.ob-off){outline:none;box-shadow:0 0 0 var(--focus-offset) var(--bg), 0 0 0 calc(var(--focus-offset) + 2px) var(--primary)}
 .oltr{width:30px;height:30px;border-radius:4px;clip-path:polygon(30% 0%,70% 0%,100% 30%,100% 70%,70% 100%,30% 100%,0% 70%,0% 30%);background:var(--surf-mid);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--on-sv);flex-shrink:0;margin-top:2px;transition:background .2s,color .2s,transform .35s var(--spring),box-shadow .25s;line-height:1}
 .kb-hint{font-size:7.5px;font-weight:800;opacity:.55;letter-spacing:.5px;line-height:1;margin-top:1px;transition:opacity .2s}
-.ob:hover:not(:disabled) .kb-hint{opacity:.85}
+.ob:hover:not(.ob-off) .kb-hint{opacity:.85}
 .otxt{font-size:15px;color:var(--on-surface);line-height:1.5;padding-top:3px;font-weight:500}
 .ob.correct{background:rgba(0,82,77,.09);box-shadow:0 0 0 1.5px var(--tertiary),0 4px 20px rgba(0,130,120,.1);border-color:transparent;animation:correctPop .5s var(--spring)}
 @keyframes correctPop{
@@ -356,7 +356,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--on-surface)
 .ob.wrong .otxt{color:var(--error)}
 .ob.reveal{background:rgba(0,82,77,.05);box-shadow:0 0 0 1.5px var(--tertiary);border-color:transparent;opacity:.65}
 .ob.reveal .oltr{background:var(--tertiary);color:#fff}
-.ob:disabled{cursor:default}
+.ob.ob-off{cursor:default}
 .expl-card{margin-top:16px;padding:14px 18px;background:var(--gold-l);border-left:4px solid var(--gold);border-radius:0 var(--r-xl) var(--r-xl) 0;font-size:14px;color:#5C4200;line-height:1.7;animation:slideDown .3s var(--ease)}
 @keyframes slideDown{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
 .nrow{margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;animation:fadeUp .3s var(--ease)}
@@ -674,11 +674,11 @@ body.dark .ob{
   background:#161515;
   border-color:rgba(255,255,255,.055);
 }
-body.dark .ob:hover:not(:disabled){
+body.dark .ob:hover:not(.ob-off){
   background:#1a1919;
   border-color:rgba(225,29,72,.45);
 }
-body.dark .ob:active:not(:disabled){
+body.dark .ob:active:not(.ob-off){
   box-shadow:var(--active-inset);
   border-color:rgba(225,29,72,.25);
 }
@@ -887,14 +887,14 @@ body.annales-mode .ci:hover {
   box-shadow: var(--sh-lg);
 }
 /* ── Boutons réponse hover (dark forcé car hardcodé) ── */
-body.dark.annales-mode .ob:hover:not(:disabled) {
+body.dark.annales-mode .ob:hover:not(.ob-off) {
   border-color: rgba(212,149,106,.5);
 }
-body.dark.annales-mode .ob:active:not(:disabled) {
+body.dark.annales-mode .ob:active:not(.ob-off) {
   border-color: rgba(212,149,106,.25);
 }
 /* ── Bouton actif oltr hover (lettre ABCD) ── */
-body.annales-mode .ob:hover:not(:disabled) .oltr {
+body.annales-mode .ob:hover:not(.ob-off) .oltr {
   background: var(--primary);
   color: #fff;
 }

@@ -123,7 +123,7 @@ function cardHTML(q,i){
     if(show&&!a.skipped){if(o===q.correct)c=o===a.chosenIdx?'ok':'rev';else if(o===a.chosenIdx)c='bad';}
     else if(show&&a.skipped&&o===q.correct)c='rev';
     else if(sheet&&pk===o)c='sel';
-    return `<button type="button" class="k137-o ${c}${show?' lk':''}" data-o="${o}"${show?' aria-disabled="true"':''}><b>${L[o]||o+1}</b><span>${t}</span>${c==='ok'||c==='rev'?'<span class="ms k137-oi">check_circle</span>':c==='bad'?'<span class="ms k137-oi">cancel</span>':''}</button>`;}).join('');
+    return `<div role="button" class="k137-o ${c}${show?' lk':''}" data-o="${o}"${show?' aria-disabled="true"':' tabindex="0"'}><b>${L[o]||o+1}</b><span>${t}</span>${c==='ok'||c==='rev'?'<span class="ms k137-oi">check_circle</span>':c==='bad'?'<span class="ms k137-oi">cancel</span>':''}</div>`;}).join('');
   const st=show?(a.skipped?'skip':a.correct?'good':'wrong'):sheet&&pk!=null?'picked':'';
   return `<section class="k137-q ${st}${HP[q.courseId]&&!out(q)?' pdf':''}${S.focus===q?' foc':''}" data-i="${i}" id="k137-q-${i}">
     <div class="k137-qh"><span class="k137-n">${i+1}</span><div class="k137-qt"><span translate="no">${esc(q.question)}</span>${out(q)?'<em class="k146-oc" title="D’après ton annale, la réponse n’est pas dans ton cours">Hors cours</em>':''}</div>

@@ -157,3 +157,11 @@ html.k146-on{overflow:hidden}
 .k146-br span{flex:1;min-width:0}.k146-br .btn{flex:none}
 .k146-inr .mb3-ot{flex:1;min-width:0;text-align:left}
 body:has(#modal-blocks.open) #kine-tools-fab{display:none!important}
+/* v149 — choisir le texte des QCM à la souris (js/kc-select.js) */
+#screen-quiz :is(#qq,#qexpl,.otxt,.k137-qt>span,.k137-ex>span:not(.ms),.k137-o>span:not(.ms)),#screen-quiz :is(#qq,#qexpl,.otxt) *{-webkit-user-select:text;user-select:text}
+#screen-quiz :is(.oltr,.kb-hint,.k137-o>b,.k137-n,.k137-q .ms,.k146-oc,.k137-sk),#screen-quiz .ob .ms{-webkit-user-select:none;user-select:none}
+#screen-quiz :is(.otxt,.k137-o>span:not(.ms),.k137-qt>span)::selection{background:color-mix(in srgb,var(--kc-primary) 55%,transparent)}
+.ob.ob-off,.ob.ob-off .otxt,.k137-o.lk>span:not(.ms){cursor:text}
+#ksel{position:fixed;z-index:10020;display:flex;gap:2px;padding:4px;border-radius:12px;background:var(--kc-surface);border:1px solid var(--kc-border-strong,var(--kc-border));box-shadow:0 8px 28px rgba(0,0,0,.32)}
+#ksel button{display:flex;align-items:center;gap:6px;height:34px;padding:0 11px;border:0;border-radius:9px;background:none;color:var(--kc-ink);font:600 13.5px var(--kc-font);cursor:pointer;white-space:nowrap}
+#ksel button:hover,#ksel button:focus-visible{background:var(--kc-surface-2)}#ksel .ms{font-size:18px;color:var(--kc-ink-2)}

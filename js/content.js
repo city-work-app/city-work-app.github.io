@@ -2469,8 +2469,8 @@ function renderQ(){
     const gone=kcGone(q);
     q.answers.forEach((a,origIdx)=>{
       if(gone.includes(origIdx)&&origIdx!==prevAns.chosenIdx)return;
-      const btn=document.createElement('button');btn.className='ob';btn.dataset.o=origIdx;btn.style.animationDelay=(0.03+origIdx*0.05)+'s';
-      btn.disabled=true;
+      const btn=document.createElement('div');btn.className='ob';btn.setAttribute('role','button');btn.dataset.o=origIdx;btn.style.animationDelay=(0.03+origIdx*0.05)+'s';
+      btn.classList.add('ob-off');btn.setAttribute('aria-disabled','true');
       btn.innerHTML=`<div class="oltr">${L[origIdx]}</div><div class="otxt">${a}</div>`;
       if(!prevAns.skipped){
         if(origIdx===q.correct&&origIdx===prevAns.chosenIdx)btn.classList.add('correct');
@@ -2489,21 +2489,23 @@ function renderQ(){
     const gone=kcGone(q),shuf=shuffle(q.answers.map((a,i)=>({a,i})).filter(o=>!gone.includes(o.i)));
     con._map=shuf.map(o=>o.i);
     shuf.forEach((obj,j)=>{
-      const btn=document.createElement('button');btn.className='ob';btn.style.animationDelay=(0.03+j*0.05)+'s';
+      const btn=document.createElement('div');btn.className='ob';btn.setAttribute('role','button');btn.style.animationDelay=(0.03+j*0.05)+'s';
       btn.innerHTML=`<div class="oltr">${L[j]}</div><div class="otxt">${obj.a}</div>`;
-      btn.onclick=()=>selAns(j,obj.i);con.appendChild(btn);
+      btn.tabIndex=0;btn.onclick=()=>selAns(j,obj.i);con.appendChild(btn);
     });
   }
 }
 
+const obOff=o=>{o.classList.add('ob-off');o.setAttribute('aria-disabled','true');o.removeAttribute('tabindex');};   /* v149 : les réponses sont des <div> (texte sélectionnable), plus de .disabled */
 function selAns(j,oi){
+  if(!session||session.answers[session.cur])return;
   const q=session.qs[session.cur];const ok=oi===q.correct;
   const all=document.querySelectorAll('.ob');const map=document.getElementById('qopts')._map;
   const timeSpent=Math.round((Date.now()-questionStartTime)/1000);
 
   // ── MODE ANNALES : pas de feedback, juste marquer la sélection ──
   if(session.isAnnales||(window.kcHold&&window.kcHold(session))){   /* v145 : aussi quand on a choisi d'être corrigé plus tard */
-    all.forEach(o=>o.disabled=true);
+    all.forEach(obOff);
     all[j].classList.add('annales-selected');
     if(ok)session.correct++;
     session.answers.push({q,chosenIdx:oi,correct:ok,skipped:false,timeSpent});kcCountAnswer(session.answers[session.answers.length-1]);
@@ -2518,7 +2520,7 @@ function selAns(j,oi){
   }
 
   // ── MODE NORMAL ──
-  all.forEach((o,i)=>{o.disabled=true;if(map[i]===q.correct)o.classList.add(ok&&i===j?'correct':'reveal');});
+  all.forEach((o,i)=>{obOff(o);if(map[i]===q.correct)o.classList.add(ok&&i===j?'correct':'reveal');});
   all[j].classList.remove('reveal');all[j].classList.add(ok?'correct':'wrong');
   if(ok){session.correct++;if(session.isSurvival)session.survivalStreak++;}
   else if(session.isSurvival){session.lives--;session.survivalStreak=0;if(!session.wrongQuestions)session.wrongQuestions=[];session.wrongQuestions.push({q,chosenIdx:oi});}
@@ -3197,9 +3199,9 @@ document.addEventListener('keydown', e=>{
     if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='0'){e.preventDefault();setQuizFontScale(1);return;}   /* 0 = retour à 100 % */
     const keyToIdx={q:0,s:1,d:2,f:3};
     const idx=keyToIdx[e.key.toLowerCase()];
-    if(idx!==undefined){
+    if(idx!==undefined&&!e.ctrlKey&&!e.metaKey&&!e.altKey){   /* v149 : Cmd+F / Cmd+S ne répondent plus à la place */
       e.preventDefault();
-      const opts=[...document.querySelectorAll('.ob:not(:disabled)')];
+      const opts=[...document.querySelectorAll('.ob:not(.ob-off)')];
       if(opts[idx]){
         opts[idx].focus();
         opts[idx].click();
