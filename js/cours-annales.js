@@ -32,7 +32,16 @@ function db(){
 }
 async function tx(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(STORE,mode),s=t.objectStore(STORE);let out;const r=fn(s);if(r)r.onsuccess=()=>{out=r.result;};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('écriture annulée (mémoire pleine ?)'));});}
 const dbAll=()=>tx('readonly',s=>s.getAll());
-const dbGet=id=>tx('readonly',s=>s.get(id));
+const dbGet0=id=>tx('readonly',s=>s.get(id));
+/* v153 : projet d'avant l'alignement des pages → liens refaits une fois, puis enregistrés (aussi quand on passe par le QCM ou le lecteur d'annale) */
+const ALG=new Map();
+async function dbGet(id){
+  if(ALG.has(id))await ALG.get(id);
+  const P=await dbGet0(id);
+  if(!P||P.solo||!P.course||!P.annale||P.exV===3||P.pgMap||!(P.qs||[]).some(q=>(q.coursP||[]).length)||!(P.segs||[]).length||!(P.pages||[]).length||V&&V.P&&V.P.id===id)return P;
+  const job=(async()=>{try{const n=exactRun(P);temaSetup(P);await dbPut(P);console.info('[cours-annales] pages alignées :',n);}catch(e){console.warn('[cours-annales] alignement',e);}})();
+  ALG.set(id,job);await job;ALG.delete(id);return P;
+}
 const dbPut=o=>tx('readwrite',s=>s.put(o));
 const dbDel=id=>tx('readwrite',s=>s.delete(id));
 
@@ -297,6 +306,7 @@ function parseAnnale(lines){
     if(mp){q.coursP=readPages(mp[1]);mode='c';prev=l;continue;}
     if(mode==='q'&&tail&&(!q.text||tail.page!==l.page||(l.y-tail.y)<Math.max(6,tail.h)*3)){q.text=clean(q.text+' '+t);tail=l;}
     else if(mode==='a'&&a&&tail&&tail.page===l.page&&(l.y-tail.y)<Math.max(6,tail.h)*2.3){a.text=clean(a.text+' '+t);a.fl=a.fl.concat([0],l.fl||[]);q.yEnd=l.ph?l.y/l.ph:q.yEnd;tail=l;}
+    else if(mode==='c'&&(q.note||'').length<600&&!/^[\s(+]*p\.\s*\d/.test(t))q.note=((q.note||'')+' '+t).trim();   /* v153 : remarque écrite sous la correction (« réponse déduite du cours »…) */
     prev=l;
   }
   finish();
@@ -1158,7 +1168,7 @@ async function openViewer(id){
   zoomChip();
   renderAll();
   if(!P.solo)annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;
-    let nx=0;if(ch||P.exV!==2){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
+    let nx=0;if(ch||P.exV!==3){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
     temaSetup(P);
     /* « par défaut » = les liens d'origine + les corrections automatiques des thèmes */
     if(P.temaV!==1){const D={qs:P.qs,segs:P.segs,temaR:P.temaR,secs:P.secs,links:clone(P.links0||P.links),temaTried:{}};temaFix(D);P.linksD=D.links;P.temaV=1;ch=true;}
@@ -1727,6 +1737,23 @@ async function resetAll(){
   P.segs=P.segs.filter(s=>!s.user||used.has(s.id));V.segById=new Map(P.segs.map(s=>[s.id,s]));
   V.sel=null;saveSoon();renderAll();toast(`${ids.length} question${ids.length>1?'s':''} remise${ids.length>1?'s':''} par défaut`);
 }
+/* v153 : remarques de l'annale utiles à l'étudiant (réponse déduite, corrigé douteux, copies qui se contredisent…), sans les phrases toutes faites.
+   Rend Map(id de question → {t:texte, tw:1 si « cette copie marque… »}). Les numéros de page sont traduits dans ceux du cours actuel ; inconnus → enlevés. */
+const RXREM=/d[ée]duit|ambigu|discutable|douteu|contredi|marqu|surlign|corrig[ée]|copie|source|m[ée]mo\b|[ée]nonc[ée]|le cours|attention|pi[èe]ge/i;
+function cleanNote(P,s){
+  s=clean(s).replace(/≈\s*Cas ambigu\s*[—–-]\s*m[êe]me [ée]nonc[ée] que[^.]*?\(conserv[ée]es s[ée]par[ée]ment\)\.?/gi,' ').replace(/\bCours\s*:\s*(?:non|p\.|pages?|pas|hors).*$/,' ').replace(/Non couvert(?: explicitement)?(?: par le cours)?\s*(?:\([^)]*\))?\s*\./gi,' ')
+    .replace(/Non couvert(?: par le cours)?\s*;\s*/gi,'').replace(/\(voir variante\)/gi,'').replace(/⚠\s*Cas ambigu\s*\([^)]*\)\s*\.?/gi,' ').replace(/⚠\s*(?:Cas ambigu\s*:\s*)?/gi,' ');
+  const al=P.pgAl,K=al?Object.keys(al).map(Number).sort((a,b)=>a-b):[],pg=p=>{if(!al)return p;if(al[p])return al[p];let a=null,b=null;K.forEach(k=>{if(!al[k]||(P.pgAp||{})[k])return;if(k<p)a=k;else if(b==null)b=k;});return a!=null&&b!=null&&al[a]-a===al[b]-b?p+al[a]-a:0;};
+  s=s.replace(/(\s*\()?\bp\.\s*(\d{1,4})(?:-\d{1,4})?(\))?/g,(m,o,a,c)=>{const n=pg(+a);return n?(o||'')+'p. '+n+(c||''):o&&c?'':(o||'')+'le cours'+(c||'');});
+  s=s.split(/(?<=[.!?])\s+(?=[A-ZÀ-Þ])/).filter(x=>!/^(?:Fusion de|Tu as surlign|Seule l.option|Cette question figure|Option-pi)/i.test(x.trim())).join(' ');
+  s=s.replace(/\s+([.,)])/g,'$1').replace(/\s+/g,' ').trim();return s.length>14&&RXREM.test(s)?s.charAt(0).toUpperCase()+s.slice(1,400):'';
+}
+async function annNotes(P){
+  const M=new Map();if(!P||!P.annale||typeof window._annaleReadPdf!=='function')return M;
+  const key=q=>q.label?'L'+q.label:'N'+(q.examN||0)+'|'+q.num+'|'+clean(q.text).slice(0,40).toLowerCase(),id=new Map((P.qs||[]).map(q=>[key(q),q.id]));
+  parseAnnale(await window._annaleReadPdf(new Blob([P.annale],{type:'application/pdf'}),()=>{})).forEach(q=>{const i=id.get(key(q));if(!i||!q.note)return;const t=cleanNote(P,q.note),tw=/cette copie marque|r[ée]ponse marqu[ée]e diff[ée]rente/i.test(q.note);if(t||tw)M.set(i,{t,tw:tw?1:0});});
+  return M;
+}
 /* l'annale relue une fois avec le nouveau lecteur : thèmes, questions sans options, bas de chaque question */
 async function annUpgrade(P){
   if(P.annV===4||!P.annale||typeof window._annaleReadPdf!=='function')return false;
@@ -1762,24 +1789,66 @@ function temaSetup(P){
 }
 /* ── v96 : la page écrite dans l'annale fait autorité (« Cours : p. 604 ») ──
    Le site ne cherche plus où est la réponse : il ouvre la page indiquée par l'IA qui a fait l'annale, et vérifie seulement que cette page parle bien de la question. */
-function cpOf(P,q){const n=(P.pages||[]).length,o=P.pgOff||0,m=P.pgMap;return [...new Set((q.coursP||[]).map(p=>m?m[p+o]||0:p+o))].filter(p=>p>=1&&p<=n);}   /* v101 : P.pgMap = pages déplacées avec « Organiser » */
+function cpOf(P,q){const n=(P.pages||[]).length,o=P.pgOff||0,m=P.pgMap,al=P.pgAl;return [...new Set((q.coursP||[]).map(p=>{if(al&&al[p]!=null)p=al[p];return !p?0:m?m[p+o]||0:p+o;}))].filter(p=>p>=1&&p<=n);}   /* v101 : P.pgMap = pages déplacées avec « Organiser » */
 function pageBags(P){const n=P.pages.length,B=Array.from({length:n+1},()=>new Set()),df=new Map();
   P.segs.forEach(s=>{if(B[s.p]&&!s.user)toks(s.t).forEach(w=>B[s.p].add(w));});
   B.forEach(b=>b.forEach(w=>df.set(w,(df.get(w)||0)+1)));
   return {B,idf:w=>Math.log(1+n/(1+(df.get(w)||0)))};}
 function coverOf(G,W,p){const b=G.B[p];if(!b||!W.length)return 0;let a=0,t=0;W.forEach(w=>{const i=G.idf(w);t+=i;if(b.has(w))a+=i;});return t?a/t:0;}
 const qWords=q=>[...new Set(toks(q.text+' '+(q.correct>=0&&q.answers[q.correct]||q.free&&q.answers[0]||'')))];
+/* v153 : l'annale a été faite avec une AUTRE version du cours (631 pages au lieu de 708 : diapos ajoutées, enlevées, refaites) → ses numéros glissent.
+   On retrouve la correspondance page de l'annale → page du cours : 1) le décalage le plus probable, bloc par bloc (Viterbi : changer de décalage coûte SW) ;
+   2) au bord des blocs, là où rien ne colle (diapos refaites), recherche dans l'ordre avec la vraie question et la bonne réponse ; 3) rien de sûr → pas de page.
+   rend {al:{p:page ou 0}, ap:{p:1 = retrouvée par les mots}} ou null (numéros déjà justes). Mesuré sur FEC II : 200 questions, blocs 0 / +1 / +2 / −15 / refait. */
+function pageAlign(P,G){
+  const N=P.pages.length,u=t=>[...new Set(toks(t))],by=new Map();
+  const ask=t=>{const s=String(t||'').replace(/([.:;])\s+(?=[A-ZÀ-Þ¿¡])/g,'$1\n').split('\n');let o=s.pop()||'';while(s.length&&o.length<50)o=s.pop()+' '+o;return o;};
+  P.qs.forEach(q=>{const c=q.coursP||[];if(!c.length)return;const ok=q.correct>=0&&q.answers[q.correct]||q.free&&q.answers[0]||'',W=new Map();
+    u(q.answers.join(' ')).forEach(w=>W.set(w,.5));u(ask(q.text)).forEach(w=>W.set(w,1));u(ok).forEach(w=>W.set(w,2));const o={a:u(q.text+' '+ok).map(w=>[w,G.idf(w)]),b:[...W].map(([w,g])=>[w,G.idf(w)*g])};
+    c.forEach((p,i)=>{if(!by.has(p))by.set(p,[]);by.get(p).push({o,w:i?.6:1});});});
+  const pg=[...by.keys()].sort((a,b)=>a-b);if(pg.length<8)return null;
+  const cv=(L,x)=>{const b=G.B[x];let a=0,t=0;L.forEach(([w,i])=>{t+=i;if(b.has(w))a+=i;});return t?a/t:0;};
+  const ev=(k,p,x)=>{if(x<1||x>N)return 0;let s=0,w=0;by.get(p).forEach(y=>{s+=y.w*cv(y.o[k],x);w+=y.w;});return s/w;},wt=p=>Math.min(1.5,Math.sqrt(by.get(p).reduce((s,y)=>s+y.w,0)));
+  const SW=.8,R0=60,D=[];for(let d=Math.min(0,N-pg[pg.length-1])-R0;d<=Math.max(0,N-pg[pg.length-1])+R0;d++)D.push(d);const z=D.indexOf(0);
+  const em=pg.map(p=>{const w=wt(p);return D.map(d=>p+d<1||p+d>N?-.6:ev('a',p,p+d)*w);});
+  let pv=em[0].map((v,i)=>v-(i===z?0:SW));const bk=[];
+  for(let k=1;k<pg.length;k++){let m=0;pv.forEach((v,i)=>{if(v>pv[m])m=i;});const c=[],b=[];pv.forEach((v,i)=>{const st=v>=pv[m]-SW;c.push((st?v:pv[m]-SW)+em[k][i]);b.push(st?i:m);});bk.push(b);pv=c;}
+  let i=pv.indexOf(Math.max(...pv));const path=[i];for(let k=bk.length-1;k>=0;k--){i=bk[k][i];path.unshift(i);}
+  if(path.every(x=>x===z)&&ev('a',pg[pg.length-1],pg[pg.length-1])>.12)return null;
+  const al={},ap={},on=(p,d)=>Math.max(ev('a',p,p+d),ev('b',p,p+d)),R=[];
+  path.forEach((x,k)=>{const l=R[R.length-1];if(l&&l.d===D[x])l.p.push(pg[k]);else R.push({d:D[x],p:[pg[k]]});});
+  /* bords d'un bloc où le texte ne colle pas → à chercher */
+  R.forEach((r,n)=>{let a=0,b=r.p.length;while(a<b&&on(r.p[a],r.d)<.15)a++;while(b>a&&on(r.p[b-1],r.d)<.15)b--;
+    /* fin du document : une page isolée qui colle par hasard au milieu de pages qui ne collent pas ne prolonge pas le bloc */
+    if(n===R.length-1)for(let e=b-1;e>a;e--){if(on(r.p[e],r.d)>=.15&&on(r.p[e-1],r.d)>=.15)break;const t=r.p.slice(e),ok=t.filter(p=>on(p,r.d)>=.15).length;if(t.length>=4&&ok/t.length<.4&&on(r.p[e],r.d)<.15)b=e;}
+    r.head=r.p.slice(0,a);r.tail=r.p.slice(b);r.mid=r.p.slice(a,b);r.mid.forEach(p=>{al[p]=p+r.d;});});
+  const solid=R.filter(r=>r.mid.length);
+  const find=(ps,lo,hi,d,end)=>{if(!ps.length)return;const X=[];for(let x=Math.max(1,lo);x<=Math.min(N,hi);x++)X.push(x);const base=()=>ps.forEach(p=>{const x=p+d;al[p]=!end&&x>=lo&&x<=hi?x:0;});
+    if(!X.length){base();return;}
+    let f=X.map(x=>ev('b',ps[0],x)),B=[];for(let k=1;k<ps.length;k++){let m=0;const c=[],b=[];X.forEach((x,j)=>{if(f[j]>f[m])m=j;c.push(f[m]+ev('b',ps[k],x));b.push(m);});B.push(b);f=c;}
+    let j=f.indexOf(Math.max(...f));const r=[j];for(let k=B.length-1;k>=0;k--){j=B[k][j];r.unshift(j);}
+    base();ps.forEach((p,k)=>{const x=X[r[k]],v=ev('b',p,x);if(v>=.24&&v>=2*ev('b',p,p+d)){al[p]=x;ap[p]=1;}});};
+  solid.forEach((r,n)=>{const q=solid[n-1],s=solid[n+1],first=r.mid[0]+r.d,last=r.mid[r.mid.length-1]+r.d;
+    find(r.head,q?q.mid[q.mid.length-1]+q.d+1:1,first-1,r.d,false);
+    find(r.tail,last+1,s?s.mid[0]+s.d-1:N,r.d,!s&&r.tail.length>=3);});
+  pg.forEach(p=>{if(al[p]==null)al[p]=p<=N?p:0;});
+  const tot=g=>pg.reduce((s,p)=>s+ev('a',p,g(p))*wt(p),0);
+  if(pg.every(p=>al[p]===p)||tot(p=>al[p])<tot(p=>p)*1.12)return null;
+  return {al,ap};
+}
 function exactCheck(P){
   const has=P.qs.filter(q=>(q.coursP||[]).length);P.exact=has.length>=3&&has.length>=P.qs.length*.4;
-  P.pgOff=0;if(!P.exact)return null;
+  P.pgOff=0;delete P.pgAl;delete P.pgAp;if(!P.exact)return null;
   const G=pageBags(P),WQ=new Map(has.map(q=>[q.id,qWords(q)])),n=P.pages.length;
   /* les surlignages numérotés du cours confirment déjà la numérotation ? sinon on regarde si toutes les pages sont décalées du même nombre */
   const L0=P.links0||{},sp=new Map(P.segs.map(s=>[s.id,s.p]));let agree=0,tot=0;
   has.forEach(q=>{const l=L0[q.id];if(l&&l.src==='hl'&&l.segs.length){tot++;if(l.segs.some(x=>q.coursP.includes(sp.get(x))))agree++;}});
   if(!(tot>=5&&agree>=tot*.6)){
+    let A=null;try{A=pageAlign(P,G);}catch(e){console.warn('[cours-annales] pages décalées',e);}
+    if(A){P.pgAl=A.al;P.pgAp=A.ap;}else{
     const mean=d=>{let s=0,k=0;has.forEach(q=>{const c=q.coursP.map(p=>p+d).filter(p=>p>=1&&p<=n);k++;if(c.length)s+=Math.max(...c.map(p=>coverOf(G,WQ.get(q.id),p)));});return s/k;};
     const m0=mean(0);let bd=0,bm=m0;for(let d=-20;d<=20;d++){const m=d?mean(d):m0;if(m>bm){bm=m;bd=d;}}
-    if(bd&&bm>m0*1.5&&bm-m0>.1&&has.length>=6)P.pgOff=bd;
+    if(bd&&bm>m0*1.5&&bm-m0>.1&&has.length>=6)P.pgOff=bd;}
   }
   const doubt=new Map(),cov=has.map(q=>{const c=cpOf(P,q);return c.length?Math.max(...c.map(p=>coverOf(G,WQ.get(q.id),p))):0;});
   const med=cov.slice().sort((a,b)=>a-b)[cov.length>>1]||0;
@@ -1943,6 +2012,7 @@ function exactLinks(P,L,doubt,all){
     const cp=cpOf(P,q),o=(P.links0||{})[q.id],os=o&&o.src!=='tema'&&(o.segs||[]).filter(x=>segP.has(x))||[];
     if(!cp.length){   /* pas de page écrite : seulement le surlignage numéroté d'origine, rien d'inventé */
       if(l&&l.src==='tema'){if(os.length)L[q.id]=clone(o);else delete L[q.id];n++;}
+      else if(l&&l.src==='page'&&(q.coursP||[]).length){delete L[q.id];n++;}   /* v153 : page de l'annale introuvable dans ce cours → on n'ouvre pas une fausse page */
       else if(l){delete l.moved;delete l.offTema;}
       return;}
     const segs=[];let weak=false;
@@ -1954,18 +2024,18 @@ function exactLinks(P,L,doubt,all){
       let id=null;{const G='G'+p;if(!segP.has(G)){const s={id:G,p,r:clone(PTAB),t:`Page ${p} du cours`+(P.pages[p-1]&&P.pages[p-1].title?' : '+P.pages[p-1].title:''),user:true,pg:true};P.segs.push(s);segP.set(G,s);}id=G;}
       if(!segs.includes(id))segs.push(id);
     });
-    const w=doubt&&doubt.get(q.id),nl={segs,conf:w?.4:1,src:'page',ok:false};if(weak)nl.weak=true;if(w)nl.doubt=w;
+    const w=doubt&&doubt.get(q.id),nl={segs,conf:w?.4:1,src:'page',ok:false};if(weak||P.pgAp&&(q.coursP||[]).some(p=>P.pgAp[p]))nl.weak=true;if(w)nl.doubt=w;
     if(!l||lkey(l)!==lkey(nl)||l.segs[0]!==segs[0]||l.moved||l.offTema)n++;
     L[q.id]=nl;delete q.aiHint;
   });
   return n;
 }
 function exactRun(P){
-  if(P.pgMap){P.exV=2;return 0;}   /* v101 : pages réorganisées à la main → les liens ne bougent plus tout seuls */
+  if(P.pgMap){P.exV=3;return 0;}   /* v101 : pages réorganisées à la main → les liens ne bougent plus tout seuls */
   const nw=fixWide(P,P.links);
-  const doubt=exactCheck(P);if(!P.exact){if(P.linksD)fixWide(P,P.linksD);P.exV=2;return nw;}
+  const doubt=exactCheck(P);if(!P.exact){if(P.linksD)fixWide(P,P.linksD);P.exV=3;return nw;}
   P.linksD=clone(P.links0||{});exactLinks(P,P.linksD,doubt,true);
-  const n=exactLinks(P,P.links,doubt,false);P.exV=2;P.temaV=1;return n+nw;
+  const n=exactLinks(P,P.links,doubt,false);P.exV=3;P.temaV=1;return n+nw;
 }
 function secOf(P,q){const i=q.secO!=null?q.secO:q.sec;return i==null?null:(P.secs||[]).find(s=>s.i===i)||null;}
 function secShort(s){const t=String(s.title||'');return t.length>64?t.slice(0,62)+'…':t;}
@@ -2045,5 +2115,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();

@@ -542,7 +542,7 @@ function fromDoc(E){
   const st={hl:0,mark:0,line:0,key:0,doc:0,todo:0,warn:0};
   const qs=E.map(q=>{
     const one=q.answers.length<2,ex=[];
-    if(q.deduced)ex.push('Réponse déduite du cours');
+    const nt=q.note&&window._caEngine&&window._caEngine.cleanNote?window._caEngine.cleanNote({},q.note):'';if(nt)ex.push(nt);else if(q.deduced)ex.push('Réponse déduite du cours');
     if(q.nic)ex.push('Pas dans le cours'+(q.correct>=0?' : réponse probable':''));
     if(q.coursP&&q.coursP.length)ex.push('Cours : p. '+q.coursP.join(', '));
     if(!one){if(q.correct<0)st.todo++;else st.doc++;}

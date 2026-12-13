@@ -129,9 +129,9 @@ function drawAnn(){
   const e=pane('ann');e.innerHTML=h;fit('ann');
   const can=!!v.P.course;
   e.querySelectorAll('.k146-pg').forEach(x=>{const p=+x.dataset.p;let o=marks('ann',p);
-    if(can)(v.P.qs||[]).forEach(q=>{if(q.page==null)return;const z=q.pageLast||q.pageEnd||q.page;if(p<q.page||p>z||!segsOf(q).length)return;
+    if(can)(v.P.qs||[]).forEach(q=>{if(q.page==null)return;const z=q.pageLast||q.pageEnd||q.page;if(p<q.page||p>z)return;const has=segsOf(q).length;
       const y0=p===q.page?Math.max(0,q.y-.017):.03,y1=p===z?Math.min(1,Math.max(q.yLast||0,q.yEnd||0,p===q.page?q.y+.03:0)+.014):.97;if(y1<=y0)return;
-      o+=`<button type="button" class="k146-q${v.q===q?' on':''}" data-q="${esc(q.id)}" style="top:${(y0*100).toFixed(2)}%;height:${((y1-y0)*100).toFixed(2)}%" aria-label="Question ${esc(q.num||'')} : voir dans le cours">${p===q.page?'<span><i class="ms">menu_book</i>Voir dans le cours</span>':''}</button>`;});
+      o+=`<button type="button" class="k146-q${v.q===q?' on':''}" data-q="${esc(q.id)}" style="top:${(y0*100).toFixed(2)}%;height:${((y1-y0)*100).toFixed(2)}%" aria-label="Question ${esc(q.num||'')} : ${has?'voir dans le cours':'pas dans le cours'}">${p===q.page?(has?'<span><i class="ms">menu_book</i>Voir dans le cours</span>':'<span class="no">Pas dans ton cours</span>'):''}</button>`;});
     x.querySelector('.k146-ov').innerHTML=o;});
   observe('ann');
   if(v.q){const b=e.querySelector('.k146-q.on');if(b)setTimeout(()=>b.scrollIntoView({block:'center'}),30);}
@@ -158,9 +158,11 @@ function toPage(p,y,smooth){const h=pane('crs'),e=h.querySelector(`.k146-pg[data
 function crsStart(){const v=V;if(!v||!v.pdf.crs)return;v.el.querySelectorAll('[data-d=crs] .k146-ov').forEach(o=>{if(o.innerHTML)o.innerHTML='';});const t=v.T[v.t];if(!t){toPage(1,0);return;}if(v.cr&&v.cr[v.t]){toPage(v.cr[v.t].a,0);return;}
   const L=t.Q.map(q=>segsOf(q)[0]).filter(Boolean).map(s=>s.p).sort((a,b)=>a-b);if(L.length)toPage(L[Math.floor(L.length*.08)],0);}
 function toCourse(q){
-  const v=V,S=segsOf(q);if(!S.length)return;v.q=q;
+  const v=V,S=segsOf(q);v.q=q;
   v.el.querySelectorAll('.k146-q').forEach(b=>b.classList.toggle('on',b.dataset.q===q.id));
   if(!v.pdf.crs)return;
+  /* v153 : pas de page pour cette question → on l'affiche clairement, sans laisser le passage de la question d'avant */
+  if(!S.length){v.el.querySelectorAll('[data-d=crs] .k146-ov').forEach(o=>{if(o.innerHTML)o.innerHTML='';});notif((q.coursP||[]).length?'La page de cette question n’est pas dans ton cours':'Cette question n’est pas dans ton cours','info');return;}
   const l=v.P.links[q.id],own=l.src==='main'||l.ok;if(!v.idf&&E().pinIndex)v.idf=E().pinIndex({pages:v.P.pages||[],segs:v.P.segs||[]});
   const by=new Map();S.forEach(s=>{let R=s.r||[];if(!own&&v.idf&&E().lineCut)try{const k=E().lineCut(q,s,v.idf);if(k&&k.length)R=R.filter((r,i)=>k.includes(i));}catch(e){}if(!by.has(s.p))by.set(s.p,[]);by.get(s.p).push(...R);});
   v.el.querySelectorAll('[data-d=crs] .k146-ov').forEach(o=>{if(o.innerHTML)o.innerHTML='';});
@@ -254,7 +256,7 @@ let TW={n:-1,t:0,a:null,map:new Map(),note:new Map()};
 function twins(){
   const A=G('questions',[])||[];if(TW.a===A&&TW.n===A.length&&Date.now()-TW.t<5000)return TW;
   const fo=new Map((G('courses',[])||[]).map(c=>[c.id,c.folderId])),an=new Set((G('folders',[])||[]).filter(f=>f.isAnnale||f.caId).map(f=>f.id)),g=new Map(),map=new Map(),note=new Map();
-  A.forEach((q,i)=>{const f=fo.get(q.courseId);if(!an.has(f)||!(q.correct>=0)||(q.answers||[]).length<2)return;const t=tkey(q);if(t.length<12)return;const k=f+'|'+t;if(!g.has(k))g.set(k,[]);g.get(k).push({q,i,o:q.pn||+String(q.ca||'').replace(/\D/g,'')||1e6+i,bad:RXT.test(q.expl||'')?1:0});});
+  A.forEach((q,i)=>{const f=fo.get(q.courseId);if(!an.has(f)||!(q.correct>=0)||(q.answers||[]).length<2)return;const t=tkey(q);if(t.length<12)return;const k=f+'|'+t;if(!g.has(k))g.set(k,[]);g.get(k).push({q,i,o:q.pn||+String(q.ca||'').replace(/\D/g,'')||1e6+i,bad:q.remT||RXT.test(q.expl||'')?1:0});});
   g.forEach(L=>{if(L.length<2)return;L.sort((a,b)=>a.bad-b.bad||a.o-b.o||a.i-b.i);const m=L[0].q,r=tn(m.answers[m.correct]),has=(q,a)=>q.answers.some(y=>tn(y)===a),X=L.slice(1).filter(x=>{const a=tn(x.q.answers[x.q.correct]);return a!==r&&has(m,a)&&has(x.q,r);});   /* contradiction = les deux réponses sont proposées dans les deux copies */
    
     if(!X.length)return;note.set(m.id,X.map(x=>x.q.answers[x.q.correct]));X.forEach(x=>map.set(x.q.id,m));});
@@ -266,7 +268,14 @@ function noTwin(qs){
   qs.forEach(q=>{const m=M.get(q.id)||q;if(m!==q&&typeof isBoycotted==='function'&&isBoycotted(m.id))return;if(!s.has(m.id)){s.add(m.id);o.push(m);}});return o.length?o:qs;
 }
 (function w(){const f=window.launchS;if(typeof f!=='function'){setTimeout(w,300);return;}const g=function(qs,...a){return f.call(this,noTwin(qs),...a);};Object.keys(f).forEach(k=>{g[k]=f[k];});window.launchS=g;})();
-window.kcTwinNote=function(q){
+window.kcTwinNote=function(q){const a=twinTxt(q),r=q&&q.rem?`<span class="ms">info</span><span>Remarque de ton annale : ${esc(q.rem)}</span>`:'';return a&&r?`<span class="k153-n2"><span>${a}</span><span>${r}</span></span>`:a||r;};
+/* v153 : remarques écrites dans l'annale → q.rem (texte), q.remT (« cette copie marque… ») ; lues une fois par annale, en arrière-plan (kp_ann_rem) */
+async function remRead(P,C){
+  let D0={};try{D0=JSON.parse(LS('kp_ann_rem','{}'))||{};}catch(e){}if(D0[P.id]===1||!E().annNotes)return;
+  try{const M=await E().annNotes(P);let n=0;(G('questions',[])||[]).forEach(q=>{if(!q.ca||!C.has(q.courseId))return;const m=M.get(q.ca);if(!m)return;if(m.t&&q.rem!==m.t){q.rem=m.t;n++;}if(m.tw&&!q.remT){q.remT=1;n++;}});
+    D0[P.id]=1;SS('kp_ann_rem',JSON.stringify(D0));if(n){TW.n=-1;saveAll();twinPaint();}}catch(e){console.warn('[v153] remarques',e);}
+}
+function twinTxt(q){
   if(!q)return '';const T=twins(),n=T.note.get(q.id),m=T.map.get(q.id),s=x=>'« <b translate="no">'+esc(String(x||'').replace(/<[^>]+>/g,' ').trim())+'</b> »';
   if(m)return `<span class="ms">content_copy</span><span>Ton annale contient cette question en double, avec deux réponses différentes. L’autre version, ${s(m.answers[m.correct])}, est la plus fiable. Cette copie ne sortira plus.</span>`;
   return n?`<span class="ms">content_copy</span><span>Ton annale contient cette question en double : une autre copie donne ${s(n[0])}. City Work garde seulement cette version.</span>`:'';
@@ -281,7 +290,8 @@ async function outRefresh(fids){
     const P=await E().dbGet(window.kcAnnPid(id)||f.caId).catch(()=>null);if(!P||!P.course||!P.qs)continue;
     const by=new Map(P.qs.map(q=>[q.id,q])),pos=new Map(P.qs.slice().sort((a,b)=>(a.page||0)-(b.page||0)||(a.y||0)-(b.y||0)).map((q,i)=>[q.id,i+1])),pend=new Set(P.pending||[]),C=new Set((G('courses',[])||[]).filter(c=>c.folderId===id).map(c=>c.id));
     (G('questions',[])||[]).forEach(q=>{if(!C.has(q.courseId)||!q.ca)return;const p=by.get(q.ca);if(!p)return;if(q.pn!==pos.get(p.id)){q.pn=pos.get(p.id);pn++;}if(q.nicU)return;const l=(P.links||{})[p.id],has=!!(l&&l.segs&&l.segs.length);
-      const o=p.nic?!(has&&(l.src==='main'||l.ok)):!(p.coursP||[]).length&&!has&&!pend.has(p.id);if((q.nic===1)!==o){if(o)q.nic=1;else delete q.nic;ch++;}});}
+      const o=p.nic?!(has&&(l.src==='main'||l.ok)):!(p.coursP||[]).length&&!has&&!pend.has(p.id);if((q.nic===1)!==o){if(o)q.nic=1;else delete q.nic;ch++;}});
+    remRead(P,C);}
   if(ch||pn)try{saveAll();}catch(e){}
   return ch;
 }

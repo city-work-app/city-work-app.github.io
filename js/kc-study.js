@@ -238,7 +238,7 @@ async function recGet(id){
   const o=await recRaw('cal:'+id)||{},links={},ai={},sure={},by={},sp=new Map((P.segs||[]).map(s=>[s.id,s.p]));   /* v150 : sure = page écrite dans l'annale ; by = pages reliées, thème par thème */
   (G('questions',[])||[]).forEach(q=>{const l=q.ca&&(P.links||{})[q.ca],k=l&&l.segs&&(courseOf(q.courseId)||{}).caId===c.caId?sp.get(l.segs[0]):0;if(k)(by[q.courseId]=by[q.courseId]||[]).push(k);});
   (G('questions',[])||[]).forEach(q=>{if(q.courseId!==id||!q.ca)return;const l=(P.links||{})[q.ca];if(!l||!l.segs||!l.segs.length)return;(l.src==='main'||l.ok?links:ai)[q.id]=l.segs.slice();if(l.src==='page'||l.src==='hl')sure[q.id]=1;});
-  return {id,virt:1,ca:P.id,name:P.courseName||(P.name+'.pdf'),size:P.course.byteLength,at:P.created||0,buf:P.course,segs:P.segs,pages:P.pages,lineV:P.lineV,links:Object.assign(links,o.links),ai:Object.assign(ai,o.ai),sure,by};
+  return {id,virt:1,ca:P.id,name:P.courseName||(P.name+'.pdf'),size:P.course.byteLength,at:P.created||0,buf:P.course,segs:P.segs,pages:P.pages,lineV:P.lineV,al:P.pgAl||null,links:Object.assign(links,o.links),ai:Object.assign(ai,o.ai),sure,by};
 }
 const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links||{},ai:o.ai||{}})):tx('readwrite',s=>s.put(o));
 const recDel=id=>tx('readwrite',s=>s.delete(id));
@@ -651,10 +651,19 @@ function lexRank(q){
   const ex=cleanExpl(q.expl);if(ex.length>12)add({main:ex,ctx:eq.text},.75);
   return [...acc.entries()].map(([i,o])=>({i,sc:o.mx+.15*(o.sum-o.mx)})).sort((x,y)=>y.sc-x.sc);
 }
-function refPages(q){
+/* v153 : le numéro écrit peut venir d'une autre version du cours (diapos ajoutées) → on le traduit avec pageAlign (cours-annales.js), calculé une fois par PDF */
+function refAl(){
+  const r=ST.rec;if(!r)return null;if(r.virt)return r.al||null;if(ST.alRec===r)return ST.al;ST.alRec=r;ST.al=null;
+  try{const n=(r.pages||[]).length;if(!E()||!E().pageAlign||!n||!(r.segs||[]).length)return null;
+    const qs=(G('questions',[])||[]).filter(q=>q.courseId===ST.cid).map(q=>Object.assign({},toEng(q),{coursP:refRaw(q).filter(p=>p>-20&&p<n+60)})).filter(q=>q.coursP.length);
+    if(qs.length>=8){const P={pages:r.pages,segs:r.segs,qs},A=E().pageAlign(P,E().pageBags(P));if(A)ST.al=A.al;}}catch(e){console.warn('[study] pages décalées',e);}
+  return ST.al;
+}
+function refPages(q){const n=((ST.rec&&ST.rec.pages)||[]).length||1e4,L=refRaw(q);if(!L.length)return L;const al=refAl();return [...new Set(L.map(p=>al&&al[p]!=null?al[p]:p))].filter(p=>p>=1&&p<=n);}
+function refRaw(q){
   const t=String(q.expl||'').replace(/<[^>]+>/g,' ')+' '+String(q.question||'').replace(/<[^>]+>/g,' '),m=t.match(/(?:cours|curso|apuntes|diapos?|course)\s*[:(,–—-]?\s*(?:tema\s*\d+\s*,?\s*)?(?:p(?:ages?|[aá]g(?:ina)?s?)?\.?\s*)(\d{1,4}(?:\s*(?:[,+/y&-]|et)\s*(?:p\.?\s*)?\d{1,4})*)/i);
-  if(!m)return [];const F=ST.rec.from,n=(ST.rec.pages||[]).length||1e4,out=[];
-  (m[1].match(/\d+/g)||[]).forEach(x=>{let p=+x;if(F&&p>=F.a&&p<=F.b)p=p-F.a+1;else if(F&&p>n)return;if(p>=1&&p<=n&&!out.includes(p))out.push(p);});return out;
+  if(!m)return [];const F=ST.rec.from,out=[];
+  (m[1].match(/\d+/g)||[]).forEach(x=>{let p=+x;if(F&&p>=F.a-20&&p<=F.b+20)p=p-F.a+1;if(!out.includes(p))out.push(p);});return out;
 }
 /* v117 : poids des mots (moteur de Cours ↔ Annales), calculés une fois par PDF */
 function pIdf(){const r=ST.rec;if(!r||!E()||!E().pinIndex)return null;if(ST.pidfRec!==r){ST.pidf=E().pinIndex({pages:r.pages||[],segs:r.segs||[]});ST.pidfRec=r;}return ST.pidf;}

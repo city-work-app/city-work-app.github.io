@@ -4,6 +4,8 @@
    - petite barre « Copier / Traduire / Expliquer » au-dessus des mots choisis (« Expliquer » seulement une fois la question corrigée) ;
    - glisser sur une réponse ne la coche pas ; le simple clic qui ouvre le cours attend 250 ms pour laisser passer un double-clic.
    Les réponses sont des <div role="button"> (.ob, .k137-o) : le texte d'un <button> ne se sélectionne pas. Réponse bloquée = classe .ob-off.
+   v153 : Opera / Opera GX ouvrent leur propre bulle (chercher, traduire…) dès qu'un texte est sélectionné, par-dessus la nôtre. Aucune page web ne peut l'éteindre
+   → sur Opera, pas de vraie sélection : on suit la souris et on colorie les mots nous-mêmes (CSS.highlights), donc Opera ne voit rien. Essai ailleurs : localStorage kp_ksel_own = '1'.
    ========================================================= */
 (function(){
 'use strict';
@@ -11,15 +13,43 @@ const D=document,ZONE='#screen-quiz #qq,#screen-quiz #qopts,#screen-quiz #qexpl,
 const OPT='#qopts .ob,#k137-L .k137-o';
 const el=n=>n&&(n.nodeType===1?n:n.parentElement),zone=n=>{const e=el(n);return e&&e.closest?e.closest(ZONE):null;};
 const notif=(t,k)=>{if(typeof showNotif==='function')showNotif(t,k||'ok');};
+/* ── 0. Opera : sélection dessinée par nous ── */
+let own='';try{own=localStorage.getItem('kp_ksel_own')||'';}catch(e){}
+const OWN=!!(window.CSS&&CSS.highlights&&window.Highlight&&D.caretRangeFromPoint)&&(own==='1'||own!=='0'&&(/\bOPR\//.test(navigator.userAgent)||!!window.opr));
+let HS=null,DR=null;
+const unpick=()=>{if(HS||DR){HS=null;DR=null;CSS.highlights.delete('ksel');}};
+const caret=(x,y)=>{const c=D.caretRangeFromPoint(x,y);return c&&c.startContainer.nodeType===3&&zone(c.startContainer)?c:null;};
+const blk=n=>{const e=el(n);return e.closest('.ob,.k137-o,.k137-qt,.k137-ex')||e.closest(ZONE);};
+/* les morceaux de texte entre deux points : sans les lettres A B C D, les icônes, ni les boutons */
+function take(a,b){
+  const r=D.createRange();r.setStart(a.startContainer,a.startOffset);r.setEnd(b.startContainer,b.startOffset);
+  if(r.collapsed){r.setStart(b.startContainer,b.startOffset);r.setEnd(a.startContainer,a.startOffset);}
+  const root=r.commonAncestorContainer,W=D.createTreeWalker(root.nodeType===3?root.parentNode:root,NodeFilter.SHOW_TEXT),H=[];let t='',last=null;
+  for(let n=W.nextNode();n;n=W.nextNode()){if(!r.intersectsNode(n)||!zone(n))continue;const p=n.parentElement;if(p.closest('.ms,button,em')||getComputedStyle(p).userSelect==='none')continue;
+    const s=n===r.startContainer?r.startOffset:0,z=n===r.endContainer?r.endOffset:n.length;if(z<=s)continue;const x=D.createRange();x.setStart(n,s);x.setEnd(n,z);const bl=blk(n);t+=(last&&last!==bl?'\n':'')+n.data.slice(s,z);last=bl;H.push(x);}
+  t=t.replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();
+  if(!t){HS=null;CSS.highlights.delete('ksel');return;}
+  HS={t,r};CSS.highlights.set('ksel',new Highlight(...H));
+}
+function word(c){const n=c.startContainer,s=n.data,k=/[\p{L}\p{N}_'’-]/u;let a=c.startOffset,b=a;while(a>0&&k.test(s[a-1]))a--;while(b<s.length&&k.test(s[b]))b++;if(a===b)return;const A=D.createRange(),B=D.createRange();A.setStart(n,a);B.setStart(n,b);take(A,B);}
+function whole(c){const e=blk(c.startContainer),W=D.createTreeWalker(e,NodeFilter.SHOW_TEXT);let f=null,l=null;for(let n=W.nextNode();n;n=W.nextNode()){f=f||n;l=n;}const A=D.createRange(),B=D.createRange();A.setStart(f,0);B.setStart(l,l.length);take(A,B);}
+if(OWN){
+  D.addEventListener('mousemove',e=>{if(!DR)return;if(!(e.buttons&1)){DR=null;return;}if(Math.abs(e.clientX-X)+Math.abs(e.clientY-Y)<4&&!HS)return;const c=caret(e.clientX,e.clientY);if(c)take(DR,c);},true);
+  D.addEventListener('keydown',e=>{if(HS&&(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&(e.key==='c'||e.key==='C')&&!(e.target.closest&&e.target.closest('input,textarea'))){e.preventDefault();e.stopPropagation();copy(HS.t);}},true);
+  ['renderQ','selAns'].forEach(n=>{const g=()=>{const f=window[n];if(typeof f!=='function'){setTimeout(g,400);return;}window[n]=function(){unpick();return f.apply(this,arguments);};};g();});
+}
 /* les mots choisis, sans les lettres A B C D ni les icônes */
 function picked(){
+  if(OWN)return HS;
   const s=getSelection();if(!s||s.isCollapsed||!s.rangeCount)return null;const r=s.getRangeAt(0);if(!zone(r.startContainer)&&!zone(r.endContainer))return null;
   const t=s.toString().replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();return t?{t,r}:null;
 }
 /* ── 1. glisser = sélectionner, pas répondre ── */
 let X=0,Y=0,moved=false,again=0;
-D.addEventListener('mousedown',e=>{if(e.button)return;X=e.clientX;Y=e.clientY;moved=false;if(!(e.target.closest&&e.target.closest('#ksel')))close();},true);
-D.addEventListener('mouseup',e=>{if(e.button)return;moved=Math.abs(e.clientX-X)+Math.abs(e.clientY-Y)>5;if(e.target.closest&&e.target.closest('#ksel'))return;setTimeout(show,10);},true);
+D.addEventListener('mousedown',e=>{if(e.button)return;X=e.clientX;Y=e.clientY;moved=false;if(e.target.closest&&e.target.closest('#ksel'))return;close();
+  if(!OWN)return;unpick();const t=e.target;if(!zone(t)||t.closest('button,a,img,input,textarea'))return;
+  e.preventDefault();const A=D.activeElement;if(A&&A.matches&&A.matches('input,textarea'))A.blur();const c=caret(X,Y);if(!c)return;if(e.detail===2)word(c);else if(e.detail>2)whole(c);else DR=c;},true);
+D.addEventListener('mouseup',e=>{if(e.button)return;moved=Math.abs(e.clientX-X)+Math.abs(e.clientY-Y)>5;if(e.target.closest&&e.target.closest('#ksel'))return;DR=null;setTimeout(show,10);},true);
 D.addEventListener('click',e=>{
   const t=e.target;if(!t.closest||!e.detail||!zone(t))return;
   if(moved&&picked()){e.stopPropagation();e.preventDefault();return;}
@@ -30,7 +60,7 @@ D.addEventListener('click',e=>{
 },true);
 /* ── 2. clavier : Entrée / Espace sur une réponse = la choisir (comme un bouton) ── */
 D.addEventListener('keydown',e=>{
-  if(e.key==='Escape')close();
+  if(e.key==='Escape'){close();if(OWN)unpick();}
   if(e.key!=='Enter'&&e.key!==' ')return;const o=e.target;if(!o.matches||!o.matches(OPT)||o.matches('.ob-off,.lk'))return;
   e.preventDefault();e.stopPropagation();o.click();
 },true);
