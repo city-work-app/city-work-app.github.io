@@ -53,14 +53,15 @@ const pl=(n,w)=>n+' '+w+(n>1?'s':'');
 function qsOf(fid){const c=new Set((G('courses',[])||[]).filter(x=>x.folderId===fid).map(x=>x.id));return (G('questions',[])||[]).filter(q=>c.has(q.courseId));}
 function row(f){
   const qs=qsOf(f.id),gd=typeof getDiff==='function'?getDiff:()=>'new';let seen=0,ok=0;qs.forEach(q=>{const d=gd(q.id);if(d!=='new')seen++;if(d==='easy'||d==='acquired'||d==='medium')ok++;});
-  return tile({id:f.id,ic:f.caId?'link':'history_edu',name:f.name,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:qs.length>0,p:qs.length?Math.round(ok/qs.length*100):0,
+  const K=window.kcAnnCourse?window.kcAnnCourse(f):null;   /* v144 : le cours relié est écrit sur toutes les cartes */
+  return tile({id:f.id,ic:K||(K===undefined&&f.caId)?'link':'history_edu',name:f.name,crs:K&&K.name,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:qs.length>0,p:qs.length?Math.round(ok/qs.length*100):0,
     meta:`<span>${pl(qs.length,'question')}</span>${seen?`<span>${seen===qs.length?'toutes vues':seen+' vue'+(seen>1?'s':'')}</span>`:''}`});
 }
 /* v101 : une annale, un cours relié, un PDF = la même carte que les dossiers de flashcards */
 function tile(x){if(x.col)x.c=x.col;return `<div class="ah-row ah-tile${x.col?' k143-col':''}"${x.col?` style="--dc:${esc(x.col)}"`:''}${x.drag?` draggable="true" data-annale-fid="${x.drag}"`:''} data-open="${esc(x.id)}" role="button" tabindex="0">
     <div class="fcx-fold-top"><span class="fcx-fold-ic" style="--c:${x.c||'var(--kc-primary)'}"><span class="ms">${x.ic}</span></span>
       <div class="fcx-fold-acts"><button type="button" class="fcx-mini ah-mb" data-ahm="${x.k}" data-id="${esc(x.id)}" aria-label="Options"><span class="ms">more_horiz</span></button>${x.play?`<button type="button" class="fcx-mini fcx-play" data-ahplay="${esc(x.id)}" title="Réviser" aria-label="Réviser"><span class="ms">play_arrow</span></button>`:''}</div></div>
-    <div class="fcx-fold-name" translate="no" title="${esc(x.name)}">${esc(x.name)}</div><div class="fcx-fold-meta">${x.meta}</div>
+    <div class="fcx-fold-name" translate="no" title="${esc(x.name)}">${esc(x.name)}</div><div class="fcx-fold-meta">${x.meta}</div>${x.crs?`<div class="k144-crs" translate="no" title="Cours relié : ${esc(x.crs)}"><span class="ms">menu_book</span><span>${esc(x.crs)}</span></div>`:''}${x.tw&&window.kcAnnTwinTag?window.kcAnnTwinTag(x.id):''}
     ${x.p==null?'':`<div class="fcx-bar" title="${x.p} % maîtrisées"><b style="width:${x.p}%"></b></div>`}</div>`;}
 window.kcAhTile=tile;
 /* petit menu commun */
@@ -78,7 +79,7 @@ function menu(btn,items){
 window.kcAhMenu=menu;
 function rowMenu(b){
   const k=b.dataset.ahm,id=b.dataset.id;
-  if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],['open_in_full','Ouvrir',()=>openRow(id)],['timer','Examen blanc',()=>window.kcExamFor&&window.kcExamFor(id)],...(()=>{const f=annales().find(x=>x.id===id);return f&&f.caId?[['picture_as_pdf','Lire l’annale (PDF)',()=>window.kcAnnRead(f.caId)]]:[];})(),'-',['edit','Modifier le titre',()=>_annaleRename(id)],['edit_note','Modifier les questions…',()=>window.kcAnnEditQs(id)],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
+  if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],['open_in_full','Ouvrir',()=>openRow(id)],['timer','Examen blanc',()=>window.kcExamFor&&window.kcExamFor(id)],...(()=>{const K=window.kcAnnCourse&&window.kcAnnCourse(annales().find(x=>x.id===id));return K?[['picture_as_pdf','Lire l’annale (PDF)',()=>window.kcAnnRead(K.id)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(K.id)]]:[];})(),'-',['edit','Modifier le titre',()=>_annaleRename(id)],['edit_note','Modifier les questions…',()=>window.kcAnnEditQs(id)],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
   /* v143 : annale reliée à un cours — le bouton … n'avait aucun menu */
   else if(k==='lann'){const x=lkOf(id),pid=x?x.id:id.replace(/^ca:/,'');menu(b,[['play_arrow','Réviser',()=>window.kcAnnTest(pid)],['picture_as_pdf','Lire l’annale (PDF)',()=>window.kcAnnRead(pid)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(pid)],['timer','Examen blanc',async()=>{const f=await window.kcAnnConvert(pid);if(f)window.kcExamFor(f.id);}],'-',['edit','Modifier le titre',()=>window.kcAnnRenameLk(id)],['edit_note','Modifier les questions…',async()=>{const f=await window.kcAnnConvert(pid);if(f){renderAnnalesHub();window.kcAnnEditQs(f.id);}}],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Retirer des annales',()=>window.kcAnnHideAsk(id),'bad']]);}
   else if(k==='group')menu(b,[['edit','Renommer le dossier',()=>anRenameGroup(id)],...(window.kcDirColor?[['palette','Couleur du dossier…',()=>{const l=groups(),i=l.findIndex(x=>x.id===id);if(i<0)return;kcDirColor(kcDirCol(l[i],i),b,(c,fin)=>{const g=groups(),x=g.find(y=>y.id===id);if(!x)return;x.color=c;saveGroups(g);toDir(x);if(fin)renderAnnalesHub();else{const el=document.querySelector(`.ah-grp[data-gid="${id}"]`);if(el)el.style.setProperty('--dc',c);}});}]]:[]),'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
@@ -102,9 +103,14 @@ window.renderAnnalesHub=function(){
   const MR=mirror(X,all,LK),gs=groups(),valid=new Set(gs.map(g=>g.id));
   /* rangée d'après son titre : on retient la place (renommer le dossier ensuite ne la fait pas ressortir) */
   let kept=0;const keep=(p,fn)=>{if(p&&p.byName&&X.ready){fn(p.id);kept++;}return p&&p.byName?p.id:p;};
-  const IT=all.map(f=>({name:f.name,g:keep(place(f.annaleGroup,valid,MR,f.caId?[f.caId]:[],f.caKey,f.name),g=>{f.annaleGroup=g;}),html:()=>row(f)})).concat(LK.map(x=>({name:x.name,g:keep(place(x.g,valid,MR,x.ids,x.ak,x.name),g=>{const m=window.kcAnnMeta();m[x.ak]=Object.assign({},m[x.ak],{g});localStorage.setItem(LKK,JSON.stringify(m));}),html:()=>lkRow(x)})));
+  /* v144 : place donnée par le cours relié : retenue (agAuto) pour ne pas sortir du dossier si ce cours est supprimé */
+  const put0=f=>{const ids=f.caId?[f.caId]:[],g=keep(place(f.annaleGroup,valid,MR,ids,f.caKey,f.name),x=>{f.annaleGroup=x;});
+    if(g){if(f.caId&&!f.annaleGroup&&f.agAuto!==g){f.agAuto=g;kept++;}return g;}
+    return f.annaleGroup!==''&&f.caId&&X.ready&&valid.has(f.agAuto)&&window.kcAnnCourse&&!window.kcAnnCourse(f)?f.agAuto:g;};
+  const IT=all.map(f=>({name:f.name,g:put0(f),html:()=>row(f)})).concat(LK.map(x=>({name:x.name,g:keep(place(x.g,valid,MR,x.ids,x.ak,x.name),g=>{const m=window.kcAnnMeta();m[x.ak]=Object.assign({},m[x.ak],{g});localStorage.setItem(LKK,JSON.stringify(m));}),html:()=>lkRow(x)})));
   if(kept)try{saveAll();}catch(e){}
   if(!IT.length&&!gs.length){list.innerHTML=empty('quiz','Aucune annale pour l’instant','Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.','<button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button>');return;}
+  if(window.kcAnnTwins)window.kcAnnTwins(all,LK,qsOf);   /* v144 : annales presque pareilles */
   let html='';
   gs.forEach((g,gi)=>{
     const items=IT.filter(f=>f.g===g.id),vis=hit(g.name)?items:items.filter(f=>hit(f.name));if(Q&&!vis.length&&!hit(g.name))return;
@@ -134,7 +140,7 @@ const LKK='kp_ann_lk';
 window.kcAnnMeta=()=>{try{const a=JSON.parse(localStorage.getItem(LKK)||'{}');return a&&typeof a==='object'&&!Array.isArray(a)?a:{};}catch(e){return {};}};
 function lkOf(id){const p=String(id).replace(/^ca:/,'');return (window.kcAnnLinked?window.kcAnnLinked():[]).find(x=>x.id===p||x.ids.includes(p));}
 function lkSet(id,o){const x=lkOf(id);if(!x)return false;const m=window.kcAnnMeta();m[x.ak]=Object.assign({},m[x.ak],o);try{localStorage.setItem(LKK,JSON.stringify(m));}catch(e){}return true;}
-const lkRow=x=>tile({id:'ca:'+x.id,ic:'link',name:x.name,col:x.col,drag:'ca:'+x.id,k:'lann',play:x.nk>0,meta:`<span>${pl(x.nq,'question')}</span><span translate="no" title="Reliée à : ${esc(x.cours)}">${esc(x.cours)}</span>`});
+const lkRow=x=>tile({id:'ca:'+x.id,ic:'link',name:x.name,col:x.col,drag:'ca:'+x.id,k:'lann',play:x.nk>0,crs:x.cours,tw:1,meta:`<span>${pl(x.nq,'question')}</span>`});
 /* dossiers de « Cours reliés » (kp_ah_dirs) → le même dossier ici (g.cd = id du dossier de cours), même nom, même couleur */
 function mirror(X,all,LK){
   const A=window.kcAhDirs,out={dir:new Map(),named:[],ak:new Map()};if(!A)return out;
@@ -167,6 +173,8 @@ function setGroup(fid,gid){
 }
 window.kcAnnMoveMany=(ids,b,done)=>anMoveMenu(ids,b,done);
 window.kcAnnRenameLk=async id=>{const x=lkOf(id);if(!x)return;const n=await kcPrompt('Nouveau titre',x.name);if(!n||!n.trim())return;lkSet(id,{n:n.trim().slice(0,90)});renderAnnalesHub();};
+/* v144 : annale supprimée exprès → son cours relié ne doit pas la faire revenir aussitôt */
+window.kcAnnGone=fids=>{const m=window.kcAnnMeta();let n=0;annales().forEach(f=>{if(fids.includes(f.id)&&f.caKey){m[f.caKey]=Object.assign({},m[f.caKey],{h:1});n++;}});if(n)try{localStorage.setItem(LKK,JSON.stringify(m));}catch(e){}};
 window.kcAnnHide=ids=>ids.forEach(i=>lkSet(i,{h:1}));
 window.kcAnnHideAsk=async id=>{const x=lkOf(id);if(!x)return;if(!(await kcConfirm(`Retirer « ${x.name} » de tes annales ? Le cours relié et les PDF ne sont pas supprimés. Pour la remettre : Cours reliés › … › « Me tester sur l’annale ».`,{ok:'Retirer'})))return;lkSet(id,{h:1});renderAnnalesHub();};
 window.kcAnnColor=(id,b)=>{

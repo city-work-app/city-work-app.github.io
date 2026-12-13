@@ -1009,8 +1009,9 @@ window._annaleDelete=function(fid){
   const f=folders.find(x=>x.id===fid);if(!f)return;
   const fc=courses.filter(c=>c.folderId===fid);
   const nq=questions.filter(q=>fc.some(c=>c.id===q.courseId)).length;
-  showConfirm(`Supprimer "${f.name}" ?`,`${fc.length} cours et ${nq} questions seront supprimées.`,'Supprimer',()=>{
+  showConfirm(`Supprimer "${f.name}" ?`,`${nq} question${nq>1?'s':''} et tes réponses seront effacées.${f.caId?' Le cours relié et son PDF restent dans « Cours reliés ».':''}`,'Supprimer',()=>{
     const cids=fc.map(c=>c.id);
+    if(window.kcAnnGone)window.kcAnnGone([fid]);
     questions=questions.filter(q=>!cids.includes(q.courseId));
     courses=courses.filter(c=>c.folderId!==fid);
     folders=folders.filter(x=>x.id!==fid);

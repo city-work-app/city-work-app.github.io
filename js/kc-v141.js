@@ -122,18 +122,33 @@ start();setTimeout(start,1200);
 const GV=(n,d)=>{try{const v=(0,eval)(n);return v===undefined?d:v;}catch(e){return d;}};
 const tkey=s=>String(s||'').toLowerCase().replace(/[^a-zà-ÿ0-9]/g,'').slice(0,50);
 const E=()=>window._caEngine;
+/* v144 : cours relié d'une annale = projet encore là (même id, sinon même PDF d'annale) ; undefined tant que la bibliothèque n'est pas lue */
+const libOf=()=>{const X=window.kcAhData?window.kcAhData():null;return X&&X.ready?X.cours:null;};
+window.kcAnnCourse=function(f){
+  if(!f||!f.caId)return null;const L=libOf();if(!L)return undefined;
+  const P=L.filter(p=>p.ann&&(p.id===f.caId||(f.caKey&&p.ak===f.caKey)));if(!P.length)return null;
+  return {id:(P.find(p=>p.id===f.caId)||P[0]).id,name:P.map(p=>p.name).join(', ')};
+};
+/* le cours relié a été supprimé puis refait : l'annale (et ses questions) passe sur le nouveau projet, sans deuxième carte */
+function relink(f,x){
+  const old=f.caId;f.caId=x.id;f.caKey=x.ak;const by=new Map(x.tq||[]),C=new Set();
+  (GV('courses',[])||[]).forEach(c=>{if(c.folderId===f.id&&c.caId&&c.caId===old){c.caId=x.id;C.add(c.id);}});
+  (GV('questions',[])||[]).forEach(q=>{if(C.has(q.courseId)&&q.ca){const i=by.get(tkey(q.question));if(i)q.ca=i;else delete q.ca;}});
+  if(typeof saveAll==='function')saveAll();
+}
 function folderFor(x){
-  const F=(GV('folders',[])||[]).filter(f=>f.isAnnale);let f=F.find(f=>f.caId===x.id||(f.caKey&&f.caKey===x.ak));if(f)return f;
+  const L=libOf(),gone=g=>!!(g.caId&&L&&!L.some(p=>p.id===g.caId));
+  const F=(GV('folders',[])||[]).filter(f=>f.isAnnale);let f=F.find(f=>f.caId===x.id)||F.find(f=>f.caKey&&f.caKey===x.ak);if(f){if(f.caId!==x.id&&gone(f))relink(f,x);return f;}
   if(!x.tx||x.tx.length<3)return null;
   /* annale déjà importée à part : même questions → on relie, sans doublon */
   const cs=GV('courses',[])||[],qs=GV('questions',[])||[];
-  for(const g of F){if(g.caId)continue;const C=new Set(cs.filter(c=>c.folderId===g.id).map(c=>c.id)),T=new Set(qs.filter(q=>C.has(q.courseId)).map(q=>tkey(q.question)));
-    if(T.size&&x.tx.filter(t=>T.has(t)).length>=x.tx.length*.6){g.caId=x.id;g.caKey=x.ak;if(typeof saveAll==='function')saveAll();return g;}}
+  for(const g of F){if(g.caId&&!gone(g))continue;const C=new Set(cs.filter(c=>c.folderId===g.id).map(c=>c.id)),T=new Set(qs.filter(q=>C.has(q.courseId)).map(q=>tkey(q.question)));
+    if(T.size&&x.tx.filter(t=>T.has(t)).length>=x.tx.length*.6){relink(g,x);return g;}}
   return null;
 }
 window.kcAnnLinked=function(){
   const A=window.kcAhData?window.kcAhData().cours:[],by=new Map(),M=window.kcAnnMeta?window.kcAnnMeta():{};   /* v143 : nom, couleur, dossier choisis (kp_ann_lk) */
-  A.forEach(x=>{if(!x.ann||!x.nq||folderFor(x))return;const o=by.get(x.ak);if(o){o.cours+=', '+x.name;o.ids.push(x.id);if(x.nk>o.nk){o.nk=x.nk;o.id=x.id;}}else{const m=M[x.ak]||{};if(!m.h)by.set(x.ak,{id:x.id,ak:x.ak,ids:[x.id],name:m.n||x.an,col:m.c||'',g:m.g,cours:x.name,nq:x.nq,nk:x.nk});}});
+  A.forEach(x=>{if(!x.ann||!x.nq||folderFor(x))return;const o=by.get(x.ak);if(o){o.cours+=', '+x.name;o.ids.push(x.id);if(x.nk>o.nk){o.nk=x.nk;o.id=x.id;}}else{const m=M[x.ak]||{};if(!m.h)by.set(x.ak,{id:x.id,ak:x.ak,ids:[x.id],name:m.n||x.an,col:m.c||'',g:m.g,cours:x.name,nq:x.nq,nk:x.nk,keys:(x.tq||[]).map(a=>a[0])});}});
   return [...by.values()];
 };
 window.kcAnnRead=async function(id){
@@ -145,7 +160,7 @@ window.kcAnnRead=async function(id){
 };
 async function convert(id){
   const P=await E().dbGet(id);if(!P){notif('Cette annale est introuvable','err');return null;}
-  const x={id:P.id,ak:(P.annaleName||'')+'|'+(P.annale?P.annale.byteLength:0),tx:(P.qs||[]).slice(0,60).map(q=>tkey(q.text))},ex=folderFor(x);if(ex)return ex;
+  const x={id:P.id,ak:(P.annaleName||'')+'|'+(P.annale?P.annale.byteLength:0),tq:(P.qs||[]).filter(q=>!q.dup).map(q=>[tkey(q.text),q.id]),tx:(P.qs||[]).slice(0,60).map(q=>tkey(q.text))},ex=folderFor(x);if(ex)return ex;
   /* v143 : annale reliée avant la lecture des thèmes → relue ici (sans l'enregistrer : le lecteur le fera) */
   if(P.annV!==4&&!(P.secs&&P.secs.length)&&E().annUpgrade)try{await E().annUpgrade(P);}catch(e){console.warn('[annale] relecture',e);}
   const txt=a=>String(a&&typeof a==='object'?a.text:a==null?'':a).trim();

@@ -104,4 +104,46 @@ window.kcAnnEditQs=function(fid){
         if(e.target.closest('.k143-rn')){dlg.close();setTimeout(async()=>{const v=await kcPrompt('Nouveau nom du thème',c.name);if(v&&v.trim()){c.name=v.trim();saveAll();}window.kcAnnEditQs(fid);},200);return;}
         dlg.close();setTimeout(()=>window.kcEditCourseQCM(c.id),200);});}});
 };
+
+/* ═════════ 3. Annales presque pareilles (v144) ═════════
+   kcAnnTwins(annales, reliées, qsOf) : compare les questions de toutes les cartes ; kcAnnTwinTag(id) = l'étiquette de la carte ; kcAnnCompare(id) = la fenêtre.
+   « same » : 70 % des questions en commun ; « in » : petite annale déjà contenue (85 %) dans une plus grande. Paires acceptées : kp_ann_tw. */
+const key=s=>String(s||'').toLowerCase().replace(/[^a-zà-ÿ0-9]/g,'').slice(0,50);
+let TW=new Map(),IT=new Map();
+const pk=(a,b)=>[a.k,b.k].sort().join('~');
+window.kcAnnTwins=function(all,LK,qsOf){
+  TW=new Map();IT=new Map();
+  all.forEach(f=>{const qs=qsOf(f.id),K=window.kcAnnCourse?window.kcAnnCourse(f):null;let seen=0;if(typeof getDiff==='function')qs.forEach(q=>{if(getDiff(q.id)!=='new')seen++;});
+    IT.set(f.id,{id:f.id,k:f.caKey||f.id,name:f.name,n:qs.length,cours:K?K.name:'',seen,set:new Set(qs.map(q=>key(q.question)).filter(Boolean))});});
+  LK.forEach(x=>IT.set('ca:'+x.id,{id:'ca:'+x.id,k:x.ak,lk:1,name:x.name,n:x.nq,cours:x.cours,seen:0,set:new Set((x.keys||[]).filter(Boolean))}));
+  const L=[...IT.values()].filter(x=>x.set.size>=10),ok=new Set(J('kp_ann_tw',[])||[]);
+  const add=(a,b,n,t)=>{const o=TW.get(a.id);if(!o||n>o.n)TW.set(a.id,{to:b.id,n,t});};
+  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){
+    let a=L[i],b=L[j];if(ok.has(pk(a,b)))continue;if(a.set.size>b.set.size)[a,b]=[b,a];
+    let n=0;a.set.forEach(k=>{if(b.set.has(k))n++;});
+    if(n/b.set.size>=.7){add(a,b,n,'same');add(b,a,n,'same');}
+    else if(n/a.set.size>=.85)add(a,b,n,'in');
+  }
+};
+window.kcAnnTwinTag=function(id){
+  const t=TW.get(id),a=IT.get(id),b=t&&IT.get(t.to);if(!b)return '';
+  const nm=fold(a.name)===fold(b.name)?(b.cours&&b.cours!==a.cours?`celle reliée à <span translate="no">«\u00a0${esc(b.cours)}\u00a0»</span>`:`l’autre (${pl(b.n,'question')})`):`<span translate="no">«\u00a0${esc(b.name)}\u00a0»</span>`;
+  return `<button type="button" class="k144-tw" data-k144="${esc(id)}" title="Comparer les deux annales"><span class="ms">content_copy</span><span>${t.t==='same'?'Presque pareille que':'Déjà dans'} ${nm}</span></button>`;
+};
+window.kcAnnCompare=function(id){
+  const t=TW.get(id),a=IT.get(id),b=t&&IT.get(t.to);if(!b)return;
+  const A=[a,b].sort((x,y)=>(y.seen-x.seen)||(x.lk||0)-(y.lk||0)||y.n-x.n);   /* d'abord celle qui a déjà des réponses */
+  const card=x=>`<div class="k144-c"><b translate="no">${esc(x.name)}</b><small>${pl(x.n,'question')}${x.seen?` · ${x.seen} déjà faite${x.seen>1?'s':''}`:' · pas encore commencée'}</small>
+    <div class="k144-crs"><span class="ms">${x.cours?'menu_book':'link_off'}</span><span${x.cours?' translate="no"':''}>${x.cours?esc(x.cours):'Aucun cours relié'}</span></div>
+    <button type="button" class="btn btn-sm btn-p" data-keep="${esc(x.id)}">Garder celle-ci</button></div>`;
+  const dlg=window.kcDlg({icon:'content_copy',title:t.t==='same'?'Deux annales presque pareilles':'Une annale contenue dans l’autre',sub:`${pl(t.n,'question')} en commun`,
+    body:`<div class="k144-g">${A.map(card).join('')}</div><p class="k144-p">Le cours et les PDF ne sont jamais supprimés : ils restent dans « Cours reliés ».</p>`,
+    foot:'<button class="btn btn-g" data-both>Garder les deux</button>',
+    onOpen(bg){bg.addEventListener('click',e=>{
+      if(e.target.closest('[data-both]')){const l=J('kp_ann_tw',[])||[];l.push(pk(a,b));JS('kp_ann_tw',l.slice(-200));dlg.close();window.renderAnnalesHub();return;}
+      const k=e.target.closest('[data-keep]');if(!k)return;const out=k.dataset.keep===a.id?b:a;dlg.close();
+      setTimeout(()=>{if(out.lk)window.kcAnnHideAsk(out.id);else window._annaleDelete(out.id);},220);});}});
+};
+/* avant le clic de la carte (ouvrir) ; en mode « Sélectionner », la carte garde son clic */
+D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-k144]');if(!b||b.closest('.k125-hon'))return;e.preventDefault();e.stopPropagation();window.kcAnnCompare(b.dataset.k144);},true);
 })();

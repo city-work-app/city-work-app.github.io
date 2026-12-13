@@ -87,7 +87,7 @@ async function hDel(){
     const lk=ids.filter(x=>x.startsWith('ca:')),F=new Set(ids),cids=courses.filter(c=>F.has(c.folderId)).map(c=>c.id),C=new Set(cids),nq=questions.filter(q=>C.has(q.courseId)).length;
     if(!(await ask(`Supprimer ${hw(n)} ? ${pl(nq,'question')} seront effacées.${lk.length?`\n${lk.length>1?lk.length+' sont reliées':'Une est reliée'} à un cours : le cours et son PDF restent dans « Cours reliés ».`:''}\nJuste après, le bouton « Annuler » permet encore de les remettre.`)))return;
     if(lk.length&&window.kcAnnHide)window.kcAnnHide(lk.map(x=>x.slice(3)));
-    const P=await pdfSet(cids);
+    const P=await pdfSet(cids);if(window.kcAnnGone)window.kcAnnGone(ids);
     questions=questions.filter(q=>!C.has(q.courseId));courses=courses.filter(c=>!C.has(c.id));folders=folders.filter(f=>!F.has(f.id));
     await delPdfs([...P]);HS.sel.clear();HS.on=false;saveAll();window.renderAnnalesHub();
   }else{
