@@ -620,12 +620,6 @@ function drawOverlay(el){
     if(!cls&&!ST.pick||!ST.pick&&isPg(s))return;
     (cls&&ST.cut&&ST.cut[s.id]&&!srch.has(s.id)?ST.cut[s.id].map(i=>s.r[i]).filter(Boolean):s.r).forEach(r=>{h+=`<i class="kst-seg ${cls}" data-id="${s.id}" style="left:${(r[0]*100).toFixed(2)}%;top:${(r[1]*100).toFixed(2)}%;width:${((r[2]-r[0])*100).toFixed(2)}%;height:${((r[3]-r[1])*100).toFixed(2)}%"></i>`;});
   });
-  /* v150 : cadre autour du passage de LA question (le PDF a souvent ses propres surlignages, du même jaune) */
-  if(hit&&hit.p===n&&hit.ids.length&&(hlOn()||ST.reveal)&&(curA()||ST.shown)){
-    const G=[];hitRects(hit).slice().sort((a,b)=>a[1]-b[1]).forEach(r=>{const g=G.find(g=>r[1]-g[3]<.03&&r[0]<g[2]+.02&&r[2]>g[0]-.02);if(g){g[0]=Math.min(g[0],r[0]);g[2]=Math.max(g[2],r[2]);g[3]=Math.max(g[3],r[3]);}else G.push(r.slice(0,4));});
-    const x=(v,m)=>(Math.max(0,Math.min(1,v+m))*100).toFixed(2);
-    G.forEach((g,i)=>{const a=x(g[0],-.012),b=x(g[1],-.008),c=x(g[2],.012),d=x(g[3],.008);h+=`<u class="k150-fr${hit.weak||ST.weak&&!hit.manual?' weak':''}" style="left:${a}%;top:${b}%;width:${(c-a).toFixed(2)}%;height:${(d-b).toFixed(2)}%">${i?'':`<b>${hit.weak||ST.weak&&!hit.manual?'À vérifier':'Ta question'}</b>`}</u>`;});
-  }
   ov.innerHTML=h;if(window.kcHlCut)window.kcHlCut(el);
 }
 function redrawAll(){
