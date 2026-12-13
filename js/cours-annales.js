@@ -1774,7 +1774,7 @@ const ttoks=s=>new Set(String(s||'').toLowerCase().normalize('NFD').replace(/[̀
 function temaSetup(P){
   P.temaR=null;const secs=P.secs||[];if(!secs.length||typeof window.kcTocDetect!=='function')return;
   const n=(P.pages||[]).length,T=window.kcTocDetect(P.segs,P.pages,n).filter(t=>!t.flat);if(T.length<2)return;
-  T.forEach((t,i)=>{t.a=t.p;t.b=T[i+1]?Math.max(t.p,T[i+1].p-1):n;t.tk=ttoks((t.title||'')+' '+(t.label||'').replace(/^\S+\s+\S+/,''));});
+  T.forEach((t,i)=>{t.a=t.p;t.b=T[i+1]?Math.max(t.p,T[i+1].p-1):n;t.tk=ttoks((t.title||'')+' '+(t.x===1?t.label:(t.label||'').replace(/^\S+\s+\S+/,'')));});
   const pairs=[];
   secs.forEach(s=>{const sk=ttoks(String(s.title||'').replace(/^\s*\S+\s+(\d+|[IVXL]+)\b\s*[:.\-–—)]?/i,''));
     T.forEach((t,ti)=>{let inter=0;sk.forEach(w=>{if(t.tk.has(w))inter++;});const sim=sk.size&&t.tk.size?inter/Math.min(sk.size,t.tk.size):0;
@@ -1785,6 +1785,7 @@ function temaSetup(P){
   pairs.sort((a,b)=>b.sc-a.sc);
   const usedS=new Set(),usedT=new Set(),R={};
   pairs.forEach(x=>{if(x.sc<.4||usedS.has(x.s.i)||usedT.has(x.ti))return;usedS.add(x.s.i);usedT.add(x.ti);const t=T[x.ti];R[x.s.i]={a:t.a,b:t.b,label:t.label,title:t.title||'',part:t.part||1};});
+  if(window.kcWhoSpan)secs.forEach(s=>{const r=R[s.i];if(!r)return;const i=T.findIndex(t=>t.a===r.a),[a,b]=window.kcWhoSpan(T,i,s.title,usedT);r.a=T[a].a;r.b=T[b].b;});   /* v156 */
   P.temaR=Object.keys(R).length?R:null;
 }
 /* ── v96 : la page écrite dans l'annale fait autorité (« Cours : p. 604 ») ──

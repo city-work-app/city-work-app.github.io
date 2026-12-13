@@ -481,7 +481,7 @@ async function loadCourse(cid,force){
     await buildPages();
     onlyStart();
     ST.loading=null;
-    docTitle(ST.pdf,rec,c?c.name:'').then(t=>{if(ST.cid===cid)setTitle(t);}).catch(()=>{});
+    docTitle(ST.pdf,rec,c?c.name:'').then(t=>{if(ST.cid===cid)setTitle(ST.toc&&ST.toc.length>1?'':t);}).catch(()=>{});
     afterLoad();
   }catch(e){ST.loading=null;box.innerHTML=`<div class="kst-empty"><span class="ms">error</span><b>Impossible d’ouvrir ce PDF</b><small>${esc(e&&e.message||e)}</small><button class="btn btn-g btn-sm" data-st="addpdf">Choisir un autre PDF</button></div>`;}
 }

@@ -287,7 +287,7 @@ function numOf(name){const m=String(name||'').match(/\b(?:tema|th[eè]me|chapitr
 const STP=new Set('tema theme chapitre capitulo unidad bloque modulo module partie lecon leccion cours los las del the and des les une para por con general'.split(' '));
 const tk=s=>new Set(fold(s).replace(/[^a-z0-9ñ]+/g,' ').split(' ').filter(w=>w.length>3&&!STP.has(w)).map(w=>w.slice(0,7)));
 const simT=(a,b)=>{const A=tk(a),B=tk(b);if(!A.size||!B.size)return 0;let n=0;A.forEach(w=>{if(B.has(w))n++;});return n/Math.min(A.size,B.size);};
-function matchThemes(T,C){const pr=[];C.forEach((c,ci)=>{const n=numOf(c.name);T.forEach((t,ti)=>{const s=simT(c.name,t.title||''),v=(n!=null&&t.n===n?(t.part>1?.6:1):0)+s*.9;if(v>=.5)pr.push([v,ci,ti]);});});pr.sort((a,b)=>b[0]-a[0]);const R={},ut=new Set();pr.forEach(([v,c,t])=>{if(R[c]!=null||ut.has(t))return;R[c]=t;ut.add(t);});return R;}
+function matchThemes(T,C){const pr=[];C.forEach((c,ci)=>{const n=numOf(c.name);T.forEach((t,ti)=>{const s=simT(c.name,t.title||(t.x?t.label:'')),v=(n!=null&&t.n===n?(t.part>1?.6:1):0)+s*.9;if(v>=.5)pr.push([v,ci,ti]);});});pr.sort((a,b)=>b[0]-a[0]);const R={},ut=new Set();pr.forEach(([v,c,t])=>{if(R[c]!=null||ut.has(t))return;R[c]=t;ut.add(t);});return R;}
 const listC=()=>{let C=[];try{C=D.body.dataset.screen==='subfolder'?courses.filter(c=>c.subFolderId===curSF):courses.filter(c=>c.folderId===curF);}catch(e){}return C;};
 async function grpOpen(){
   const C=listC();if(!C.length){notify('Crée d’abord tes cours (TEMA 1, TEMA 2…)','err');return;}

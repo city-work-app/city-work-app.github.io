@@ -21,6 +21,48 @@ const ROM={I:1,V:5,X:10,L:50};
 const toNum=s=>/^\d+$/.test(s)?+s:[...s.toUpperCase()].reduce((a,c,i,arr)=>{const v=ROM[c]||0,n=ROM[arr[i+1]]||0;return a+(v<n?-v:v);},0);
 const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1).toLowerCase():s;
 
+/* v156 : un autre cours collé dans le PDF SANS « Tema n » (« CARDIOLOGÍA EN LA MUJER », p. 599, restait dans le Tema 5).
+   Page de titre = très peu de texte + un titre, et des indices : ligne du prof / e-mail / année (2), nom de la matière déjà vu sur les autres pages de titre (1),
+   sommaire juste après (1,5), format de page qui change pour de bon (2). Il faut 2, dont le prof ou le format. Pas les pages de fin, ni le même titre répété.
+   « HUMANO Tema 2 » (numéro en fin de ligne) sur une telle page = vrai numéro de thème. */
+const RX_WHO=/\bprof(?:a|esora?)?\b|\bdra?\.\s|\bdocentes?\b|\benseignante?\b|[\w.-]+@[\w-]+\.[a-z]{2,}|\b20\d\d\s*[-–/]\s*(?:20)?\d\d\b/i;
+const RX_SRC=/courtesy|radiopaedia|extra[ií]do|et al\b|fuente|source|https?:|©/i,RXE=new RegExp('(?:^|\\s)('+KW+')\\s*(?:n[°ºo]\\.?\\s*)?(\\d{1,2})\\s*[:.]?$','i');
+const RX_END=/^\W*(gracias|muchas gracias|merci|thank|fin\b|preguntas|dudas|questions|bibliograf|referencias|références|bibliography|references)/i,RX_SYN=/^(page \d+ du cours|zone surlign)/i;
+function extras(byP,pages,numPages,themes,rep,coverTitle){
+  const real=p=>(byP[p]||[]).filter(s=>s.t&&!s.user&&!RX_SYN.test(s.t)),key=t=>norm(t).slice(0,60),many=t=>(rep.get(key(t))||0)>Math.max(8,numPages*.04);
+  const cov=new Set();themes.forEach(t=>real(t.p).forEach(s=>{const k=key(s.t);if(k.length>8&&!RX.test(s.t))cov.add(k);}));
+  const same=(a,b)=>{a=norm(a).replace(/ /g,'');b=norm(b).replace(/ /g,'');return !!a&&!!b&&(a===b||a.length>8&&b.length>8&&(a.startsWith(b)||b.startsWith(a)));};
+  const dif=(a,b)=>!a||!b||a.w&&b.w&&(Math.abs(a.w-b.w)/b.w>.02||Math.abs(a.h-b.h)/b.h>.02);
+  const run=[];for(let i=0,k=0;i<numPages;i++){if(i&&dif(pages[i],pages[i-1]))k=i;run[i]=k;}   /* début (0…) de la suite de pages au même format */
+  const newFmt=p=>p>1&&run[p-1]===p-1&&p-1-run[p-2]>=12&&(p+11>=numPages?run[numPages-1]===p-1&&numPages-p>=5:run[p+10]===p-1);
+  const nm=t=>{t=String(t).trim().replace(/\s+/g,' ').slice(0,90);return t===t.toUpperCase()?cap(t).replace(/\b(i{1,3}|iv|vi{0,3}|fec|meifi|ppg|amq)\b/g,w=>w.toUpperCase()).replace(/^(Fec|Meifi|Ppg|Amq)\b/,w=>w.toUpperCase()):t;};
+  const out=[];let last=null;
+  for(let p=1;p<=numPages;p++){
+    const th=themes.find(t=>t.p===p);if(th){last=th.title||th.label;continue;}
+    const L=real(p);if(!L.length||L.length>6||L.reduce((a,s)=>a+s.t.length,0)>260)continue;
+    if(themes.some(t=>p>t.p-4&&p<t.p+4)||out.length&&p<out[out.length-1].p+4)continue;
+    const ni=L.findIndex(s=>RXE.test(s.t.trim())),m=ni>=0&&RXE.exec(L[ni].t.trim());
+    if(m&&L.some(s=>!many(s.t)&&RX_WHO.test(s.t)&&!RX_SRC.test(s.t))){const o=L.slice(ni+1).concat(L).find(s=>s!==L[ni]&&/[a-zà-ÿ]{4}/i.test(s.t)&&!RX_WHO.test(s.t)),i=L.indexOf(o),more=o&&i>ni&&L[i+1]&&/^[a-zà-ÿ]/.test(L[i+1].t.trim())?' '+L[i+1].t.trim():'';
+      out.push({n:+m[2],p,part:1,label:cap(m[1].replace(/\.$/,''))+' '+(+m[2]),title:o?nm(o.t+more):'',x:2,why:[2]});last=o?o.t:L[ni].t;continue;}
+    const h=coverTitle(L,'');if(!h||!(h.title||h.hd)||RX_END.test(h.t)||RX_IDX.test(h.t)||RX_WHO.test(h.t)||L.some(s=>RX_SRC.test(s.t))||L.some(s=>RX_END.test(s.t)))continue;
+    const why=[];if(L.some(s=>s!==h&&!many(s.t)&&RX_WHO.test(s.t)))why.push(2);if(L.some(s=>s!==h&&cov.has(key(s.t))))why.push(1);
+    if([p+1,p+2].some(q=>RX_IDX.test(String((pages[q-1]||{}).title||'').trim())||real(q).slice(0,3).some(s=>RX_IDX.test(String(s.t).trim()))))why.push(1.5);
+    if(newFmt(p))why.push(2);
+    if(!why.includes(2))continue;
+    if(same(h.t,last))continue;
+    let l=nm(h.t);const au=l.length<=9&&L.find(s=>s!==h&&/^[a-zà-ÿ]+(?: [a-zà-ÿ]+){1,3}$/i.test(s.t.trim()));if(au)l+=' · '+au.t.trim().toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());   /* « FEC II · Noemi Valtuena » */
+    const w=L.find(s=>s!==h&&RX_WHO.test(s.t)&&/prof|dra?\b/i.test(s.t))||au||L.find(s=>s!==h&&/^[a-zà-ÿ]+(?: [a-zà-ÿ]+){1,3}$/i.test(s.t.trim())&&!cov.has(key(s.t)));
+    const who=w?norm(String(w.t).replace(/\S+@\S+/g,' ')).split(' ').filter(x=>x.length>3&&!/^(prof|profa|profesora?|docente|fisioterap\w*|asociad[oa]|dpto|departamento|medicina|cirugia|neurologia)$/.test(x)).slice(0,4):null;
+    out.push({n:null,p,part:1,label:l,title:'',x:1,who,why});last=h.t;
+  }
+  if(!out.length)return themes;
+  if(!themes.length&&out.length<2)return themes;
+  const wl=themes[0]&&!themes[0].x&&/^\S+ \d+$/.test(themes[0].label)?themes[0].label.split(' ')[0]:'';if(wl)out.forEach(t=>{if(t.x===2)t.label=wl+' '+t.n;});
+  const T=themes.concat(out).sort((a,b)=>a.p-b.p);
+  T.forEach((t,i)=>{if(t.x)t.part=T[i-1]?T[i-1].part||1:(themes[0]||{}).part||1;});
+  return T;
+}
+
 function detect(segs,pages,numPages){
   segs=segs||[];pages=pages||[];
   const byP={};segs.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s);});
@@ -98,6 +140,7 @@ function detect(segs,pages,numPages){
     }
   }
   if(themes.length<2)themes=[];
+  themes=extras(byP,pages,numPages,themes,rep,coverTitle);
   /* 2. parties : la page « Índice / Sommaire » de chaque thème → la page où chaque titre réapparaît */
   const ranges=themes.length?themes.map((t,i)=>[t.p,(themes[i+1]?themes[i+1].p:numPages+1)-1]):[[1,numPages]];
   ranges.forEach((r,i)=>{
@@ -144,6 +187,11 @@ async function themesOfPdf(pdf,segs,pages,ok){
 window.kcStudyToc=themesOfPdf;
 const RXN=new RegExp('('+KW+')\\s*(?:n[°ºo]\\.?\\s*)?(\\d{1,2}|[IVXL]{1,5})(?![\\w])','i'),kwOf=s=>norm(s).replace(/\s.*/,'').replace(/s$/,'').replace(/^(theme|tema)$/,'tema');
 /* L = [{id,name,pages:[pages reliées à ses questions]}] → {id:{a,b,label}} ; d'abord les liens question → page, puis le numéro et le nom */
+function whoSpan(T,i,name,used){
+  const k=T[i].who;let a=i,b=i;if(!k)return [a,b];const N=new Set(norm(name).split(' ')),ok=j=>T[j]&&!used.has(j)&&T[j].who&&T[j].who.filter(w=>k.includes(w)).length>=2;
+  if(k.filter(w=>N.has(w)).length>=2){while(ok(a-1))a--;while(ok(b+1))b++;}return [a,b];
+}
+window.kcWhoSpan=whoSpan;
 window.kcThemePages=function(T,L){
   const R={},used=new Set(),put=(x,i)=>{R[x.id]={a:T[i].p,b:T[i].b,label:T[i].label,i};used.add(i);};
   T=(T||[]).filter(t=>!t.flat);if(T.length<2)return R;
@@ -153,6 +201,8 @@ window.kcThemePages=function(T,L){
   const C=[];rest.forEach(x=>{const m=RXN.exec(x.name||''),N=tk(x.name);T.forEach((t,i)=>{if(used.has(i))return;const tm=RXN.exec(t.label||''),num=m&&tm&&kwOf(m[1])===kwOf(tm[1])&&toNum(m[2])===toNum(tm[2]);
     const K=[...W[i]].filter(w=>df[w]<=Math.max(1,T.length*.3)),c=K.filter(w=>N.has(w)).length,sim=K.length&&N.size?c/Math.min(K.length,N.size):0;const sc=(num?.5:0)+(c>1||sim>.6?sim*.8:0);if(sc>=.45)C.push({x,i,sc});});});
   C.sort((a,b)=>b.sc-a.sc).forEach(c=>{if(R[c.x.id]||used.has(c.i))return;if(C.some(d=>d!==c&&d.x===c.x&&!used.has(d.i)&&c.sc-d.sc<.15))return;put(c.x,c.i);});
+  /* v156 : « Ejercicio terapéutico (Noemí Valtueña) » = toutes les parties de ce prof qui se suivent */
+  L.forEach(x=>{const r=R[x.id];if(!r)return;const [a,b]=whoSpan(T,r.i,x.name,used);r.a=T[a].p;r.b=T[b].b;});
   return R;
 };
 
@@ -197,7 +247,7 @@ async function kstBuild(){
   const pdf=S.pdf,T=await themesOfPdf(pdf,S.rec.segs,S.rec.pages);
   if(ST().pdf!==pdf)return;
   KS.pdf=pdf;KS.cid=S.cid;const O=S.only;
-  KS.T=O&&!O.all?T.filter(t=>O.R.some(r=>r.a===t.p)).map(t=>Object.assign({},t,{k150:1})):T;kstBar(KS.T);   /* v150 : seulement les thèmes du QCM */
+  KS.T=O&&!O.all?T.filter(t=>O.R.some(r=>t.p>=r.a&&t.p<=r.b)).map(t=>Object.assign({},t,{k150:1})):T;kstBar(KS.T);   /* v150 : seulement les thèmes du QCM */
 }
 window.kcStudyBar=()=>kstBuild();
 function kstBar(T){
@@ -257,12 +307,12 @@ function caBuildA(){
   const kw=(CA.T.find(t=>!t.flat&&/^\S+ \S+$/.test(t.label))||{label:'Tema 1'}).label.split(' ')[0];
   const T=secs.map(s=>{const R=V.P.temaR&&V.P.temaR[s.i],ttl=String(s.title||'').trim(),m=ttl.match(RXT);
     let label=R&&R.label&&/^\S+\s+(\d{1,2}|[IVXL]{1,5})$/.test(R.label)?R.label:m?cap(m[1].toLowerCase())+' '+m[2].toUpperCase():s.n!=null?kw+' '+s.n:null;
-    let flat=false;if(!label){label=ttl.split(/\s+/).filter(w=>w.length>2).slice(-1)[0]||ttl;flat=true;}
+    let flat=false;if(!label){const c=ttl.replace(/\s*\([^)]*\)?\s*/g,' ').trim().split(/\s+[—–]\s+/).pop()||ttl;label=c.length<=24?c:/^introduc/i.test(c)&&c.split(/\s+/).filter(w=>w.length>3).slice(-1)[0]||c;flat=true;}
     const rest=ttl.replace(/^\s*\S+\s+(\d{1,2}|[IVXL]{1,5})\b\s*[:.\-–—)]?\s*/i,m?'':'$&').trim()||ttl;
     return {R:R||null,nq:(V.P.qs||[]).filter(q=>(q.secO!=null?q.secO:q.sec)===s.i).length,tt:String(rest||'').replace(/^[\s·:.–—-]+/,''),p:s.page,label,title:(flat?'':rest)+(R?` · cours p. ${R.a}–${R.b}`:''),part:R&&R.part>1?R.part:1,flat};});
   let bar=head.querySelector('.k90-toc');
   if(T.length<2){if(bar)bar.remove();head.classList.remove('k90-has');CA.TA=[];return;}
-  T.forEach(t=>{if(t.label.length>16)t.label=t.label.slice(0,15)+'…';t.label=t.label.charAt(0).toUpperCase()+t.label.slice(1);});
+  T.forEach(t=>{if(t.label.length>24)t.label=t.label.slice(0,23).trim()+'…';t.label=t.label.charAt(0).toUpperCase()+t.label.slice(1);});
   CA.TA=T;
   if(!bar){bar=D.createElement('div');bar.className='k90-toc k90-toc-ca';head.appendChild(bar);
     bar.addEventListener('click',e=>{const b=e.target.closest('[data-k90]');if(!b)return;e.stopPropagation();
