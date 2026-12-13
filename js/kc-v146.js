@@ -247,12 +247,16 @@ window.kcSetOut=(q,v)=>{if(!q||isOut(q)===!!v)return;const o=(G('questions',[])|
 /* v150 : même question gardée deux fois par l'annale avec deux bonnes réponses (« Cas ambigu : une autre copie marque A »).
    On garde la première (dans ces annales, c'est celle qui est cohérente avec le cours), l'autre ne sort plus ; note après la correction. Rien n'est supprimé. */
 const tn=t=>String(t||'').replace(/<[^>]+>/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),RXT=/cette copie marque|r[ée]ponse marqu[ée]e diff[ée]rente/i;
+/* v152 : mêmes mots importants, dans n'importe quel ordre (« tiene un niño su caja » = « el niño tiene su caja ») ; chiffres, « no », « falsa », I / II, « vitamina A » gardés */
+const TSW=new Set('el la los las lo un una unos unas de del al a en y e o u que se su sus con por para es son ha le les nos si como du des et est sont dans pour une les aux au ce cette the of and to in is are an'.split(' ')),TKEY=new WeakMap();
+function tkey(q){const s=String(q.question||''),c=TKEY.get(q);if(c&&c.s===s)return c.k;const w=tn(s).split(' ').filter(x=>x&&!TSW.has(x)).concat((s.match(/[a-zà-ÿ)] [A-Z](?![\wÀ-ÿ])/g)||[]).map(x=>'#'+x.slice(-1)));const k=[...new Set(w)].sort().join(' ');TKEY.set(q,{s,k});return k;}
 let TW={n:-1,t:0,a:null,map:new Map(),note:new Map()};
 function twins(){
   const A=G('questions',[])||[];if(TW.a===A&&TW.n===A.length&&Date.now()-TW.t<5000)return TW;
   const fo=new Map((G('courses',[])||[]).map(c=>[c.id,c.folderId])),an=new Set((G('folders',[])||[]).filter(f=>f.isAnnale||f.caId).map(f=>f.id)),g=new Map(),map=new Map(),note=new Map();
-  A.forEach((q,i)=>{const f=fo.get(q.courseId);if(!an.has(f)||!(q.correct>=0)||(q.answers||[]).length<2)return;const t=tn(q.question);if(t.length<12)return;const k=f+'|'+t+'|'+q.answers.map(tn).sort().join('|');if(!g.has(k))g.set(k,[]);g.get(k).push({q,i,o:q.pn||+String(q.ca||'').replace(/\D/g,'')||1e6+i,bad:RXT.test(q.expl||'')?1:0});});
-  g.forEach(L=>{if(L.length<2)return;L.sort((a,b)=>a.bad-b.bad||a.o-b.o||a.i-b.i);const m=L[0].q,r=tn(m.answers[m.correct]),X=L.slice(1).filter(x=>tn(x.q.answers[x.q.correct])!==r);
+  A.forEach((q,i)=>{const f=fo.get(q.courseId);if(!an.has(f)||!(q.correct>=0)||(q.answers||[]).length<2)return;const t=tkey(q);if(t.length<12)return;const k=f+'|'+t;if(!g.has(k))g.set(k,[]);g.get(k).push({q,i,o:q.pn||+String(q.ca||'').replace(/\D/g,'')||1e6+i,bad:RXT.test(q.expl||'')?1:0});});
+  g.forEach(L=>{if(L.length<2)return;L.sort((a,b)=>a.bad-b.bad||a.o-b.o||a.i-b.i);const m=L[0].q,r=tn(m.answers[m.correct]),has=(q,a)=>q.answers.some(y=>tn(y)===a),X=L.slice(1).filter(x=>{const a=tn(x.q.answers[x.q.correct]);return a!==r&&has(m,a)&&has(x.q,r);});   /* contradiction = les deux réponses sont proposées dans les deux copies */
+   
     if(!X.length)return;note.set(m.id,X.map(x=>x.q.answers[x.q.correct]));X.forEach(x=>map.set(x.q.id,m));});
   return TW={a:A,n:A.length,t:Date.now(),map,note};
 }
