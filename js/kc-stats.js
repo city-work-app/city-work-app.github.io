@@ -25,6 +25,12 @@ const WDS=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
 const RANGES=[['7','7 jours','7 derniers jours'],['30','30 jours','30 derniers jours'],['90','3 mois','3 derniers mois'],['365','1 an','12 derniers mois']];
 let range=(()=>{try{return localStorage.getItem('kst_range')||'30';}catch(e){return '30';}})();
 if(!RANGES.some(r=>r[0]===range))range='30';
+/* v143 : ce qu'on regarde — '' = ce qui compte dans l'objectif, '*' = tout, sinon un type (q, a, f, m, v) */
+const KDS=window.KC_KINDS||[['q','QCM','quiz']],ALLK=KDS.map(k=>k[0]);
+let VIEW='';
+const kinds=()=>VIEW==='*'?ALLK:VIEW?[VIEW]:kcGoalKinds();
+const sameGoal=()=>kinds().join()===kcGoalKinds().join();
+const UNIT=()=>{const k=kinds();return k.length===1&&k[0]==='f'?'carte':k.length===1&&k[0]==='m'?'idée':'question';};
 const pl=(n,w,ws)=>nf(n)+' '+(n>1?(ws||w+'s'):w);
 const kd=k=>new Date(k+'T12:00:00');
 const fmtD=k=>{const d=kd(k);return d.getDate()+' '+MON[d.getMonth()];};
@@ -42,7 +48,10 @@ function delta(cur,prev,unit,per){
   return `<span class="ks3-delta ${d>0?'up':'down'}" data-t3="${esc(tip)}"><span class="ms">${d>0?'trending_up':'trending_down'}</span>${d>0?'+':''}${d}${unit==='pt'?' pt':' %'}</span>`;
 }
 function data(){
-  const dc=G('dailyCounts',{})||{},sh=G('sessionHistory',[])||[],dd=G('diffData',{})||{};
+  const K=kinds(),dc=kcDayMap(K),dcG=kcDayMap(kcGoalKinds()),dcA=kcDayMap(),dd=G('diffData',{})||{};
+  const onlyF=K.length===1&&K[0]==='f';
+  /* sessions du type choisi ; seulement des flashcards : leur réussite = cartes sues */
+  let sh=(G('sessionHistory',[])||[]).filter(s=>K.includes(kcSessKind(s)));if(onlyF)sh=sh.map(s=>Object.assign({},s,{type:''}));
   const qs=G('questions',[])||[],cs=G('courses',[])||[],fs=G('folders',[])||[];
   const goal=Math.max(1,G('dailyGoal',10)||10);
   const gd=typeof getDiff==='function'?getDiff:(id=>{const d=dd[id];if(!d||!d.attempts)return 'new';const r=d.errors/d.attempts;return r>=.5?'hard':r>=.2?'medium':'easy';});
@@ -50,7 +59,7 @@ function data(){
   /* par jour : réussite et temps (sessionHistory) */
   const day={};
   sh.forEach(s=>{const d=sessDate(s);if(!d)return;const o=day[d]||(day[d]={t:0,c:0,secs:0,n:0});o.n++;o.secs+=(s.duration||s.secs||0);if(s.type!=='flashcards'){o.t+=s.total||0;o.c+=s.correct||0;}});
-  return {dc,sh,dd,qs,cs,fs,goal,gd,boy,day};
+  return {dc,dcG,dcA,sh,dd,qs,cs,fs,goal,gd,boy,day,same:sameGoal()};
 }
 function periodStats(D,days,offset){
   const today=new Date(),end=addD(today,-offset*days),keys=[];
@@ -58,39 +67,42 @@ function periodStats(D,days,offset){
   const set=new Set(keys),qn=keys.reduce((a,k)=>a+(D.dc[k]||0),0),active=keys.filter(k=>(D.dc[k]||0)>0).length;
   let tot=0,cor=0,secs=0,sess=0;
   D.sh.forEach(s=>{const d=sessDate(s);if(!set.has(d))return;sess++;secs+=(s.duration||s.secs||0);if(s.type!=='flashcards'){tot+=s.total||0;cor+=s.correct||0;}});
-  return {keys,qn,active,rate:tot?cor/tot*100:null,tot,secs,sess,goalDays:keys.filter(k=>(D.dc[k]||0)>=D.goal).length};
+  return {keys,qn,active,rate:tot?cor/tot*100:null,tot,secs,sess,goalDays:keys.filter(k=>(D.dcG[k]||0)>=D.goal).length};
 }
 function streaks(D){
-  const has=k=>(D.dc[k]||0)>0;let cur=0,d=new Date();
+  const has=k=>(D.dcA[k]||0)>0;let cur=0,d=new Date();   /* la série compte tout */
   if(!has(dk(d)))d=addD(d,-1);
   while(has(dk(d))&&cur<3650){cur++;d=addD(d,-1);}
-  const ks=Object.keys(D.dc).filter(k=>D.dc[k]>0).sort();let best=0,run=0,prev=null;
+  const ks=Object.keys(D.dcA).filter(k=>D.dcA[k]>0).sort();let best=0,run=0,prev=null;
   ks.forEach(k=>{const t=Date.parse(k+'T12:00:00Z');run=prev!=null&&Math.round((t-prev)/864e5)===1?run+1:1;best=Math.max(best,run);prev=t;});
   return {cur,best:Math.max(best,cur),today:has(dk(new Date()))};
 }
 const niceMax=v=>{if(v<=5)return 5;const p=Math.pow(10,Math.floor(Math.log10(v))),s=[1,2,2.5,5,10].find(x=>x*p>=v);return s*p;};
 
 /* ── 1. Activité (barres HTML, bulle au survol) ── */
+/* détail d'un jour : « QCM 45, annales 20 » (si plusieurs types sont affichés) */
+function partsTxt(ks){const K=kinds();if(K.length<2)return '';const t={};ks.forEach(k=>{const p=kcDayParts(k);K.forEach(x=>{t[x]=(t[x]||0)+(p[x]||0);});});const L=KDS.filter(k=>t[k[0]]);if(!L.length||(L.length===1&&L[0][0]==='q'))return '';return ' · '+L.map(k=>k[1]+' : '+nf(t[k[0]])).join(', ');}
 function activity(D,days){
+  const U=UNIT();
   const today=new Date(),weekly=days>90;let pts=[];
   if(!weekly){for(let i=days-1;i>=0;i--){const d=addD(today,-i),k=dk(d),o=D.day[k];
     pts.push({v:D.dc[k]||0,k,today:i===0,lbl:days<=7?WDS[d.getDay()]:String(d.getDate()),first:d.getDate()===1,mon:MON[d.getMonth()],
-      tip:`${i===0?'Aujourd’hui':fmtDL(k)} · ${pl(D.dc[k]||0,'question')}`+(o&&o.t?` · ${Math.round(o.c/o.t*100)} % de bonnes réponses`:'')+(o&&o.secs?` · ${fmtDur(o.secs)}`:'')});}}
-  else{const n=Math.ceil(days/7);for(let w=n-1;w>=0;w--){let v=0,t=0,c=0,secs=0;const e=addD(today,-w*7);for(let i=0;i<7;i++){const k=dk(addD(e,-i));v+=D.dc[k]||0;const o=D.day[k];if(o){t+=o.t;c+=o.c;secs+=o.secs;}}const s=addD(e,-6);
-    pts.push({v,today:w===0,lbl:s.getDate()+' '+MON[s.getMonth()],first:s.getDate()<=7,mon:MON[s.getMonth()],tip:`Semaine du ${s.getDate()} ${MON[s.getMonth()]} · ${pl(v,'question')}`+(t?` · ${Math.round(c/t*100)} % de bonnes réponses`:'')+(secs?` · ${fmtDur(secs)}`:'')});}}
-  const goal=weekly?D.goal*7:D.goal,mx=niceMax(Math.max(goal*1.1,...pts.map(p=>p.v),1)),n=pts.length;
+      tip:`${i===0?'Aujourd’hui':fmtDL(k)} · ${pl(D.dc[k]||0,U)}`+partsTxt([k])+(o&&o.t?` · ${Math.round(o.c/o.t*100)} % de bonnes réponses`:'')+(o&&o.secs?` · ${fmtDur(o.secs)}`:'')});}}
+  else{const n=Math.ceil(days/7);for(let w=n-1;w>=0;w--){let v=0,t=0,c=0,secs=0;const e=addD(today,-w*7),wk=[];for(let i=0;i<7;i++){const k=dk(addD(e,-i));wk.push(k);v+=D.dc[k]||0;const o=D.day[k];if(o){t+=o.t;c+=o.c;secs+=o.secs;}}const s=addD(e,-6);
+    pts.push({v,today:w===0,lbl:s.getDate()+' '+MON[s.getMonth()],first:s.getDate()<=7,mon:MON[s.getMonth()],tip:`Semaine du ${s.getDate()} ${MON[s.getMonth()]} · ${pl(v,U)}`+partsTxt(wk)+(t?` · ${Math.round(c/t*100)} % de bonnes réponses`:'')+(secs?` · ${fmtDur(secs)}`:'')});}}
+  const goal=weekly?D.goal*7:D.goal,mx=niceMax(Math.max(D.same?goal*1.1:0,...pts.map(p=>p.v),1)),n=pts.length;
   const every=n<=7?1:n<=31?(n<=14?2:5):weekly?Math.ceil(n/9):Math.ceil(n/8);
   const cols=pts.map((p,i)=>{
     let lab='';
     if(weekly){if(p.first&&i)lab=p.mon;else if(i===0)lab=p.mon;}
     else if(n<=7)lab=p.lbl;else if((n-1-i)%every===0)lab=p.lbl;
-    return `<div class="ks3-col${p.v>=goal?' ok':''}${p.today?' now':''}${p.v?'':' zero'}" data-t3="${esc(p.tip)}" style="--i:${i}"><i style="height:${p.v?Math.max(2.5,p.v/mx*100).toFixed(1):0}%"></i><span class="ks3-xl">${esc(lab)}</span></div>`;
+    return `<div class="ks3-col${(D.same?p.v>=goal:p.v)?' ok':''}${p.today?' now':''}${p.v?'':' zero'}" data-t3="${esc(p.tip)}" style="--i:${i}"><i style="height:${p.v?Math.max(2.5,p.v/mx*100).toFixed(1):0}%"></i><span class="ks3-xl">${esc(lab)}</span></div>`;
   }).join('');
   const gy=Math.min(100,goal/mx*100);
   return `<div class="ks3-chart" style="--n:${n}">
     <div class="ks3-yax"><span style="bottom:100%">${nf(mx)}</span><span style="bottom:50%">${nf(mx/2)}</span><span style="bottom:0">0</span></div>
     <div class="ks3-plot"><div class="ks3-gl" style="bottom:100%"></div><div class="ks3-gl" style="bottom:50%"></div><div class="ks3-gl base" style="bottom:0"></div>
-      <div class="ks3-goal" style="bottom:${gy.toFixed(1)}%"><span>objectif ${nf(goal)}${weekly?' / sem.':''}</span></div>
+      ${D.same?`<div class="ks3-goal" style="bottom:${gy.toFixed(1)}%"><span>objectif ${nf(goal)}${weekly?' / sem.':''}</span></div>`:''}
       <div class="ks3-cols${n>60?' dense':''}">${cols}</div></div></div>`;
 }
 
@@ -166,6 +178,13 @@ function heat(D){
 }
 
 /* ── Rendu ── */
+/* v143 : filtre du haut, avec le total de chaque type sur la période */
+function kTabs(P){
+  const t={};ALLK.forEach(k=>t[k]=0);P.keys.forEach(d=>{const p=kcDayParts(d);ALLK.forEach(k=>t[k]+=p[k]||0);});
+  const gl=kcKindsLabel(),gk=kcGoalKinds(),one=gk.length===1,all=ALLK.reduce((s,k)=>s+t[k],0),b=(v,ic,n,c,on,tip)=>`<button type="button" role="tab" aria-selected="${on}" class="k143-k${on?' on':''}" data-ks2="kind" data-v="${v}"${tip?` data-t3="${esc(tip)}"`:''}><span class="ms">${ic}</span>${esc(n)}<em>${nf(c)}</em></button>`;
+  return b('*','select_all','Tout',all,VIEW==='*'||(!VIEW&&!gl))+(gl&&!one?b('','flag',gl,gk.reduce((s,k)=>s+t[k],0),!VIEW,'Ce qui compte dans ton objectif'):'')+KDS.map(k=>b(k[0],k[2],k[1],t[k[0]],VIEW===k[0]||(!VIEW&&one&&gk[0]===k[0]))).join('');
+}
+window.kcStatsGoalChanged=()=>{VIEW='';render();};
 function render(){
   const root=$('ks2-root');if(!root)return;
   root.classList.add('ks3');
@@ -199,15 +218,15 @@ function render(){
   const totalSess=D.sh.length,totalSecs=D.sh.reduce((a,s)=>a+(s.duration||s.secs||0),0);
   const SU=success(D,days);
   /* aujourd'hui + prévisions */
-  const todayN=D.dc[dk(new Date())]||0,gp=Math.min(100,Math.round(todayN/D.goal*100));
-  let q14=0;for(let i=0;i<14;i++)q14+=D.dc[dk(addD(new Date(),-i))]||0;const pace=q14/14;
+  const todayN=D.dcG[dk(new Date())]||0,gp=Math.min(100,Math.round(todayN/D.goal*100));
+  let q14=0;const dcQ=kcDayMap(['q','a','v']);for(let i=0;i<14;i++)q14+=dcQ[dk(addD(new Date(),-i))]||0;const pace=q14/14;
   const when=n=>{if(!n)return 'c’est déjà fait 🎉';if(pace<.5)return 'révise un peu chaque jour pour le savoir';const d=Math.ceil(n/pace);const dt=addD(new Date(),d);return `≈ ${pl(d,'jour')} (vers le ${dt.getDate()} ${MON[dt.getMonth()]})`;};
   /* phrase de résumé */
   const avgDay=P.active?Math.round(P.qn/P.active):0;
   let lead;
-  if(!P.qn)lead=`Aucune question sur les ${esc(perL.toLowerCase())} : lance un QCM pour remplir ton tableau de bord.`;
+  if(!P.qn)lead=VIEW&&VIEW!=='*'?`Rien en « ${esc(KDS.find(k=>k[0]===VIEW)[1])} » sur les ${esc(perL.toLowerCase())}.`:`Aucune question sur les ${esc(perL.toLowerCase())} : lance un QCM pour remplir ton tableau de bord.`;
   else{
-    lead=`Sur les ${esc(perL.toLowerCase())}, tu as répondu à <b>${pl(P.qn,'question')}</b> en <b>${pl(P.active,'jour')}</b> de révision`+(P.rate!=null?`, avec <b class="z-${zone(P.rate)}">${Math.round(P.rate)} % de bonnes réponses</b>`:'')+'.';
+    lead=`Sur les ${esc(perL.toLowerCase())}, tu as ${UNIT()==='question'?'répondu à':'travaillé'} <b>${pl(P.qn,UNIT())}</b>${VIEW&&VIEW!=='*'&&UNIT()==='question'?' ('+esc(kcKindsLabel(kinds())).replace('Ville','ville').replace('Annales','annales')+')':''} en <b>${pl(P.active,'jour')}</b> de révision`+(P.rate!=null?`, avec <b class="z-${zone(P.rate)}">${Math.round(P.rate)} % de bonnes réponses</b>`:'')+'.';
     if(SU.trend&&Math.abs(SU.trend.dt)>=3)lead+=SU.trend.dt>0?` Ta réussite <b class="z-good">monte</b> (+${SU.trend.dt} pts).`:` Ta réussite <b class="z-bad">baisse un peu</b> (${SU.trend.dt} pts) : revois les questions difficiles.`;
     else if(SU.trend)lead+=` Ta réussite est <b>stable</b>.`;
   }
@@ -220,20 +239,21 @@ function render(){
       <div><p class="ks3-kick">Mon espace</p><h1>Statistiques</h1></div></div>
     <div class="ks3-seg" role="tablist" aria-label="Période">${RANGES.map(([v,l,t])=>`<button class="${v===range?'on':''}" data-ks2="range" data-v="${v}" role="tab" aria-selected="${v===range}" data-t3="${esc(t)}">${l}</button>`).join('')}</div>
   </header>
+  <div class="k143-vw" role="tablist" aria-label="Ce que montrent les statistiques">${kTabs(P)}</div>
   <p class="ks3-lead"><span class="ms">insights</span><span>${lead}</span></p>
 
   <section class="ks3-kpis">
     <div class="ks3-kpi fire"><div class="ks3-kpi-h"><span class="ms f">local_fire_department</span>Série en cours</div><div class="ks3-kpi-v">${S.cur}<small> ${S.cur>1?'jours':'jour'}</small></div>
       <div class="ks3-kpi-f">${S.cur&&!S.today?'<span class="ks3-delta warn"><span class="ms">priority_high</span>révise aujourd’hui pour la garder</span>':S.cur&&S.cur>=S.best?'<span class="ks3-delta up"><span class="ms">emoji_events</span>ton record !</span>':`Record : ${pl(S.best,'jour')}`}</div></div>
-    <div class="ks3-kpi"><div class="ks3-kpi-h"><span class="ms">quiz</span>Questions · ${per}</div><div class="ks3-kpi-v">${nf(P.qn)}</div><div class="ks3-kpi-f">${delta(P.qn,Q.qn)}<span>${avgDay?'≈ '+nf(avgDay)+' par jour révisé':'vs période d’avant'}</span></div></div>
+    <div class="ks3-kpi"><div class="ks3-kpi-h"><span class="ms">quiz</span>${{carte:'Cartes',idée:'Idées'}[UNIT()]||'Questions'} · ${per}</div><div class="ks3-kpi-v">${nf(P.qn)}</div><div class="ks3-kpi-f">${delta(P.qn,Q.qn)}<span>${avgDay?'≈ '+nf(avgDay)+' par jour révisé':'vs période d’avant'}</span></div></div>
     <div class="ks3-kpi" data-t3="Bonnes réponses sur la période (${perL.toLowerCase()})"><div class="ks3-kpi-h"><span class="ms">check_circle</span>Bonnes réponses · ${per}</div><div class="ks3-kpi-v z-${zone(P.rate)}">${P.rate==null?'—':Math.round(P.rate)+'<small> %</small>'}</div><div class="ks3-kpi-f">${P.rate==null?'<span>aucun QCM sur la période</span>':delta(P.rate,Q.tot?Q.rate:null,'pt')+'<span>vs période d’avant</span>'}</div></div>
     <div class="ks3-kpi"><div class="ks3-kpi-h"><span class="ms">schedule</span>Temps de révision · ${per}</div><div class="ks3-kpi-v">${fmtDur(P.secs)}</div><div class="ks3-kpi-f"><span>${pl(P.sess,'session')}${P.active?' · ≈ '+fmtDur(P.secs/P.active)+' par jour révisé':''}</span></div></div>
   </section>
 
   <section class="ks3-row">
-    <div class="ks3-card ks3-wide"><div class="ks3-card-h"><div><h2>Activité</h2><p>Questions faites par ${days>90?'semaine':'jour'} · passe la souris sur une barre pour le détail</p></div><a class="ks3-link" onclick="kcGoalDialog&&kcGoalDialog()" data-t3="Changer mon objectif"><span class="ms">flag</span>Objectif : ${nf(D.goal)} / jour</a></div>
+    <div class="ks3-card ks3-wide"><div class="ks3-card-h"><div><h2>Activité</h2><p>${{carte:'Cartes travaillées',idée:'Idées travaillées'}[UNIT()]||'Questions faites'} par ${days>90?'semaine':'jour'} · passe la souris sur une barre pour le détail</p></div><a class="ks3-link" onclick="kcGoalDialog&&kcGoalDialog()" data-t3="Changer mon objectif"><span class="ms">flag</span>Objectif : ${nf(D.goal)} / jour${kcKindsLabel()?' · '+esc(kcKindsLabel()):''}</a></div>
       ${activity(D,days)}
-      <div class="ks3-foot"><span><i class="ks3-sw ok"></i>Objectif atteint</span><span><i class="ks3-sw"></i>En dessous</span><span class="ks3-foot-r">${P.goalDays} jour${P.goalDays>1?'s':''} sur ${days} à l’objectif${bestDay?` · meilleur jour : ${nf(D.dc[bestDay])} (${fmtD(bestDay)})`:''}</span></div></div>
+      <div class="ks3-foot">${D.same?'<span><i class="ks3-sw ok"></i>Objectif atteint</span><span><i class="ks3-sw"></i>En dessous</span>':''}<span class="ks3-foot-r">${P.goalDays} jour${P.goalDays>1?'s':''} sur ${days} à l’objectif${bestDay?` · meilleur jour : ${nf(D.dc[bestDay])} (${fmtD(bestDay)})`:''}</span></div></div>
     <div class="ks3-card ks3-mastc"><div class="ks3-card-h"><div><h2>Maîtrise</h2><p>Où en sont tes ${nf(allQ.length)} questions</p></div></div>
       <div class="ks3-big"><b>${mastPct}<small>%</small></b><span>maîtrisées<br><em>${seenPct} % déjà vues</em></span></div>
       <div class="ks3-stack">${parts.map(p=>p.n?`<i style="flex:${p.n};background:${p.c}" data-t3="${esc(p.l+' : '+nf(p.n)+' ('+Math.round(p.n/tot*100)+' %)')}"></i>`:'').join('')}</div>
@@ -247,7 +267,7 @@ function render(){
   </section>
 
   <section class="ks3-row ks3-row3">
-    <div class="ks3-card ks3-today"><div class="ks3-card-h"><div><h2>Aujourd’hui</h2><p>${todayN>=D.goal?'Objectif atteint, bravo !':'Encore '+pl(D.goal-todayN,'question')+' pour ton objectif'}</p></div></div>
+    <div class="ks3-card ks3-today"><div class="ks3-card-h"><div><h2>Aujourd’hui</h2><p>${todayN>=D.goal?'Objectif atteint, bravo !':'Encore '+nf(D.goal-todayN)+' pour ton objectif'}${kcKindsLabel()?' · '+esc(kcKindsLabel()):''}</p></div></div>
       <div class="ks3-tring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="t"/><circle cx="60" cy="60" r="50" class="f${todayN>=D.goal?' done':''}" stroke-dasharray="314.16" stroke-dashoffset="${(314.16*(1-gp/100)).toFixed(1)}"/></svg><div><b>${nf(todayN)}</b><small>sur ${nf(D.goal)}</small></div></div>
       <button class="btn btn-p ks3-sm" onclick="typeof startFlash==='function'?startFlash():showScreen('modes-hub')"><span class="ms">bolt</span>Réviser maintenant</button></div>
     <div class="ks3-card"><div class="ks3-card-h"><div><h2>Prévisions</h2><p>À ton rythme des 14 derniers jours : ${pl(Math.round(pace),'question')} / jour</p></div></div>
@@ -279,7 +299,7 @@ function render(){
         <div><span class="ms">emoji_events</span><b>${bestDay?nf(D.dc[bestDay]):'—'}</b><small>meilleur jour${bestDay?' · '+fmtK(bestDay):''}</small></div>
         <div><span class="ms">local_fire_department</span><b>${pl(S.best,'jour')}</b><small>plus longue série</small></div>
         <div><span class="ms">calendar_today</span><b>${fav&&fav[1]?WDF[fav[0]]:'—'}</b><small>ton jour le plus productif</small></div>
-        <div><span class="ms">functions</span><b>${nf(allTime)}</b><small>questions en tout</small></div>
+        <div><span class="ms">functions</span><b>${nf(allTime)}</b><small>${{carte:'cartes',idée:'idées'}[UNIT()]||'questions'} en tout</small></div>
         <div><span class="ms">timer</span><b>${fmtDur(totalSecs)}</b><small>${pl(totalSess,'session')}</small></div>
         <div><span class="ms">hourglass_bottom</span><b>${(()=>{let q=0,t=0;D.sh.forEach(x=>{if(x.type!=='flashcards'&&(x.total||0)>0&&(x.duration||x.secs)){q+=x.total;t+=x.duration||x.secs;}});return q?Math.round(t/q)+' s':'—';})()}</b><small>en moyenne par question</small></div>
       </div></div>
@@ -313,6 +333,7 @@ document.addEventListener('pointerleave',hideT);
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-ks2]');if(!b||!b.closest('#ks2-root'))return;
   const a=b.dataset.ks2,v=b.dataset.v;hideT();
+  if(a==='kind'){VIEW=v;render();return;}
   if(a==='range'){range=v;try{localStorage.setItem('kst_range',v);}catch(_){}render();return;}
   const go=(qs,title)=>{if(qs.length&&typeof launchS==='function'){try{rBack='profil';}catch(_){}launchS(qs,title,false,false,true,false,false);}};
   if(a==='hard'){e.stopPropagation();const D=data(),cids=new Set(D.cs.filter(c=>c.folderId===v).map(c=>c.id)),qs=D.qs.filter(q=>cids.has(q.courseId)&&!D.boy(q.id)&&D.gd(q.id)==='hard');go(typeof shuffle==='function'?shuffle(qs):qs,'Questions difficiles');return;}

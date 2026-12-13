@@ -36,7 +36,7 @@ function _agRevision(key){
   const ss=(typeof sessionHistory!=='undefined'?sessionHistory:[]).filter(s=>s.date===key);
   const total=ss.reduce((a,s)=>a+(s.total||0),0),correct=ss.reduce((a,s)=>a+(s.correct||0),0);
   const secs=ss.reduce((a,s)=>a+(s.duration||0),0);
-  const q=Math.max(total,(typeof dailyCounts!=='undefined'&&dailyCounts[key])||0);
+  const q=Math.max(total,(typeof kcDayN==='function'?kcDayN(key):typeof dailyCounts!=='undefined'&&dailyCounts[key])||0);
   return {sessions:ss.length,q,correct,total,secs};
 }
 function _agItems(key){

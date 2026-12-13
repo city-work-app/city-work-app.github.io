@@ -55,8 +55,10 @@ function mMap(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o)){
 /* v142 : carrière — l'échelon le plus haut gagne, les examens des deux appareils sont réunis, le rangement du dernier appareil utilisé est gardé */
 function mCar(a,b){const o=Object.assign({},b,a);for(const p of Object.keys(o)){const x=a[p],y=b[p];if(!x||!y||typeof x!=='object'||typeof y!=='object')continue;const n=(+x.ts||0)>=(+y.ts||0)?x:y,h=new Map();(y.h||[]).concat(x.h||[]).forEach(e=>e&&h.set(e.at,e));
   o[p]=Object.assign({},n,{lv:mx(x.lv,y.lv),ok:mx(x.ok,y.ok),tot:mx(x.tot,y.tot),h:[...h.values()].sort((u,v)=>u.at-v.at).slice(-40),ts:mx(x.ts,y.ts)});}return o;}
-const MERGE={kcu_s:mStats,kcu_daily:mMap,kcu_weekly_h:mMap,kcu_career:mCar};
-const LIVE={kcu_s:'stats',kcu_daily:'dailyCounts',kcu_weekly_h:'weeklyHistory'};
+/* v143 : détail par jour (annales, flashcards…) : le plus grand des deux, type par type */
+function mKind(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o))if(a[k]&&b[k])o[k]=mMap(a[k],b[k]);return o;}
+const MERGE={kcu_s:mStats,kcu_daily:mMap,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar};
+const LIVE={kcu_s:'stats',kcu_daily:'dailyCounts',kcu_dkind:'dailyKinds',kcu_weekly_h:'weeklyHistory'};
 /* met aussi à jour la variable déjà en mémoire (data.js), sinon le prochain saveAll() réécrirait l'ancienne valeur */
 function live(k,o){try{const g=(0,eval)(LIVE[k]);if(g&&typeof g==='object'){for(const x of Object.keys(g))if(!(x in o))delete g[x];Object.assign(g,o);}}catch(e){}}
 let liveT=0;function liveUI(){clearTimeout(liveT);liveT=setTimeout(()=>{try{const sc=D.body&&D.body.dataset.screen;if((!sc||sc==='home')&&typeof W.renderHome==='function')W.renderHome();}catch(e){}},300);}

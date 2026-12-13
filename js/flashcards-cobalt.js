@@ -510,7 +510,7 @@ window.fcAnswer=function(g){
   const c=S.cards[S.cur];if(!c||S._busy)return;
   S._busy=true;
   applyGrade(c,g);S.stats[g]++;S.done++;
-  if(S.first[c.id]===undefined){S.first[c.id]=g;if(g>=2)S.correct++;const X=G('GAM_XP',{})||{};giveXP(g>=2?(X.fcKnew||2):(X.fcAgain||1));}
+  if(S.first[c.id]===undefined){S.first[c.id]=g;if(typeof kcCountKind==='function')kcCountKind('f',1);if(g>=2)S.correct++;const X=G('GAM_XP',{})||{};giveXP(g>=2?(X.fcKnew||2):(X.fcAgain||1));}
   if(g===1){
     S.again[c.id]=(S.again[c.id]||0)+1;
     if(S.again[c.id]<=3){const pos=Math.min(S.cards.length,S.cur+5);S.cards.splice(pos,0,{...c,_again:true,_rev:c._rev});}

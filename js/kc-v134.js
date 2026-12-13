@@ -113,6 +113,7 @@ D.addEventListener('click',()=>{if($('ca-viewer'))setTimeout(trqUi,60);});
 /* ═════════ 3. Dossiers : Cours reliés / Mes PDF ═════════
    kp_ah_dirs = {cours:[{id,name,open}], pdf:[…]} ; kp_ah_dirmap = {idProjet: idDossier} */
 const DK='kp_ah_dirs',MK='kp_ah_dirmap';
+window.kcAhDirs={list:t=>dirs(t),save:(t,l)=>saveDirs(t,l),map:()=>dmap()};   /* v143 : repris par la page Annales */
 const dirs=t=>{const a=J(DK,{});return Array.isArray(a[t])?a[t]:[];};
 const saveDirs=(t,l)=>{const a=J(DK,{});a[t]=l;SS(DK,JSON.stringify(a));};
 const dmap=()=>J(MK,{});
@@ -123,9 +124,10 @@ const dcol=(g,k)=>g.color||DCOL[k%DCOL.length];
 window.kcDirCol=dcol;
 function dirColor(t,gid,b){const l=dirs(t),k=l.findIndex(x=>x.id===gid);if(k<0)return;
   window.kcDirColor(dcol(l[k],k),b,(c,fin)=>{const x=dirs(t),g=x.find(y=>y.id===gid);if(!g)return;g.color=c;saveDirs(t,x);if(fin)rerender();else{const el=D.querySelector(`.ah-grp[data-dir="${gid}"]`);if(el)el.style.setProperty('--dc',c);}});}
-window.kcDirColor=function(cur,b,set){
-  const old=$('k139-pal');if(old)old.remove();cur=String(cur).toLowerCase();const p=D.createElement('div');p.id='k139-pal';p.className='ah-menu k139-pal';p.setAttribute('role','dialog');p.setAttribute('aria-label','Couleur du dossier');
-  p.innerHTML=`<b>Couleur du dossier</b><div>${DCOL.map(c=>`<button type="button" data-c="${c}" class="${c===cur?'on':''}" style="--c:${c}" aria-label="Couleur ${c}">${c===cur?'<span class="ms">check</span>':''}</button>`).join('')}<label title="Une autre couleur" style="--c:${DCOL.includes(cur)?'transparent':cur}"><span class="ms">colorize</span><input type="color" value="${cur}"></label></div>`;
+window.kcDirColor=function(cur,b,set,title){
+  title=title||'Couleur du dossier';
+  const old=$('k139-pal');if(old)old.remove();cur=String(cur).toLowerCase();const p=D.createElement('div');p.id='k139-pal';p.className='ah-menu k139-pal';p.setAttribute('role','dialog');p.setAttribute('aria-label',title);
+  p.innerHTML=`<b>${title}</b><div>${DCOL.map(c=>`<button type="button" data-c="${c}" class="${c===cur?'on':''}" style="--c:${c}" aria-label="Couleur ${c}">${c===cur?'<span class="ms">check</span>':''}</button>`).join('')}<label title="Une autre couleur" style="--c:${DCOL.includes(cur)?'transparent':cur}"><span class="ms">colorize</span><input type="color" value="${cur}"></label></div>`;
   D.body.appendChild(p);const r=b&&b.getBoundingClientRect?b.getBoundingClientRect():{right:innerWidth/2,bottom:innerHeight/2,top:innerHeight/2},w=p.offsetWidth,h=p.offsetHeight;p.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';p.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px';
   const shut=e=>{if(e&&e.type==='pointerdown'&&p.contains(e.target))return;if(e&&e.type==='keydown'&&e.key!=='Escape')return;p.remove();D.removeEventListener('pointerdown',shut,true);D.removeEventListener('keydown',shut,true);};
   p.addEventListener('click',e=>{const c=e.target.closest('[data-c]');if(c){set(c.dataset.c,true);shut();}});

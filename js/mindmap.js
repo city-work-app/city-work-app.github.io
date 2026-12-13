@@ -1379,7 +1379,7 @@ function onDown(e) {
   e.preventDefault();
   if (REV) {
     const rv = t.closest('[data-rv]');
-    if (rv && REV.last) { (rv.dataset.rv === 'ok' ? REV.ok : REV.ko).add(REV.last); (rv.dataset.rv === 'ok' ? REV.ko : REV.ok).delete(REV.last); REV.last = null; renderRevBar(); render(); maybeRevEnd(); return; }
+    if (rv && REV.last) { if (!REV.ok.has(REV.last) && !REV.ko.has(REV.last) && typeof kcCountKind === 'function') kcCountKind('m', 1); (rv.dataset.rv === 'ok' ? REV.ok : REV.ko).add(REV.last); (rv.dataset.rv === 'ok' ? REV.ko : REV.ok).delete(REV.last); REV.last = null; renderRevBar(); render(); maybeRevEnd(); return; }
     if (t.closest('[data-note]')) { const host = t.closest('[data-id]'); if (host && !isMasked(host.dataset.id)) { showNote(host.dataset.id); return; } }
     const id = hitTest(pt, t);
     if (id && get(id).k === 'node' && isMasked(id)) { reveal(id); render(); return; }

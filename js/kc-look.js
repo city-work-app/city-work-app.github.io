@@ -190,7 +190,7 @@ const BANNERS={
 /* v86 : badges — paliers bronze → diamant, visibles même verrouillés (avec la progression) */
 const TIER=[['bronze','#c07a3e'],['argent','#8a97a8'],['or','#e1a20f'],['diamant','#22b8cf']];
 function bestRun(){
-  let rec=0;try{const dc=G('dailyCounts',{})||{};const ks=Object.keys(dc).filter(k=>dc[k]>0).sort();let run=0,prev=null;
+  let rec=0;try{const dc=(typeof kcDayMap==='function'?kcDayMap():G('dailyCounts',{}))||{};const ks=Object.keys(dc).filter(k=>dc[k]>0).sort();let run=0,prev=null;
     ks.forEach(k=>{const d=new Date(k);if(prev&&Math.round((d-prev)/864e5)===1)run++;else run=1;prev=d;rec=Math.max(rec,run);});}catch(e){}
   try{rec=Math.max(rec,+LS('kp_streak_best','0')||0);}catch(e){}
   return Math.max(rec,(G('stats',{})||{}).streak||0);

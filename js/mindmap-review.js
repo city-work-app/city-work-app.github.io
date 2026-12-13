@@ -116,7 +116,8 @@ function start(T, mode) {
   requestAnimationFrame(() => R && R.el.classList.add('on')); draw();
 }
 function end0() { if (!R) return; D.removeEventListener('keydown', key, true); R.el.remove(); R = null; }
-function gain(k, n) { R.n += n; R.ok += k; if (k) { const x = KM.mapXP(R.T.id, k * 2); R.xp += x; const b = R.el.querySelector('.kmr-xp b'); b.textContent = R.xp; if (x) { b.parentElement.classList.remove('up'); void b.offsetWidth; b.parentElement.classList.add('up'); } } }
+const count = n => { if (typeof kcCountKind === 'function') kcCountKind('m', n); };   /* v143 : objectif du jour */
+function gain(k, n) { R.n += n; R.ok += k; count(n); if (k) { const x = KM.mapXP(R.T.id, k * 2); R.xp += x; const b = R.el.querySelector('.kmr-xp b'); b.textContent = R.xp; if (x) { b.parentElement.classList.remove('up'); void b.offsetWidth; b.parentElement.classList.add('up'); } } }
 const main = () => R.el.querySelector('main');
 function prog() { const t = R.mode === 'sort' ? R.so.L.length : R.L.length, d = R.mode === 'sort' ? R.so.L.length - (R.q ? R.q.length : R.so.L.length) : R.i; R.el.querySelector('.kmr-bar i').style.width = Math.min(100, Math.max(0, d / t * 100)) + '%'; }
 function draw() {
@@ -155,7 +156,7 @@ function best(v, K, done) {
   return bi;
 }
 function memoEnd(K) {
-  R.lock = true; const miss = K.length - R.f.size; R.n += K.length;
+  R.lock = true; const miss = K.length - R.f.size; R.n += K.length; count(K.length);
   K.forEach((k, i) => { if (!R.f.has(i)) { const s = main().querySelector('[data-s="' + i + '"]'); s.className = 'ko'; s.querySelector('span').textContent = k.t; } });
   if (miss) R.miss.push([R.L[R.i].t, K.filter((k, i) => !R.f.has(i)).map(k => k.t)]);
   main().querySelector('form').hidden = true;

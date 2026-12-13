@@ -130,6 +130,44 @@ let dailyCounts=ls(KDaily,{});
   if(changed)localStorage.setItem(KDaily,JSON.stringify(dailyCounts));
 })();
 
+/* v143 (13 déc. 2026) : QUOI a été fait chaque jour. dailyCounts = QCM + annales (comme avant) ; dailyKinds = {jour:{a,f,m,v}}
+   a = annales (déjà dans dailyCounts), f = flashcards, m = cartes mentales, v = questions de Ma ville et de Mon cabinet (en plus).
+   Ce qui compte dans l'objectif du jour : kcu_goal_kinds (liste de types, tout par défaut). */
+const KKinds='kcu_dkind';
+let dailyKinds=ls(KKinds,{});if(!dailyKinds||typeof dailyKinds!=='object'||Array.isArray(dailyKinds))dailyKinds={};
+const KC_KINDS=[['q','QCM','quiz'],['a','Annales','history_edu'],['f','Flashcards','style'],['m','Cartes mentales','account_tree'],['v','Ville et cabinet','location_city']];
+const KC_ALLK=KC_KINDS.map(k=>k[0]);
+window.KC_KINDS=KC_KINDS;
+function kcGoalKinds(){try{const a=JSON.parse(localStorage.getItem('kcu_goal_kinds')||'null');if(Array.isArray(a)){const r=KC_ALLK.filter(k=>a.includes(k));if(r.length)return r;}}catch(e){}return KC_ALLK.slice();}
+function kcSetGoalKinds(a){const r=KC_ALLK.filter(k=>a.includes(k));try{localStorage.setItem('kcu_goal_kinds',JSON.stringify(r.length?r:KC_ALLK));}catch(e){}}
+/* « tout », « Annales », « QCM + annales »… */
+function kcKindsLabel(a){a=a||kcGoalKinds();if(a.length===KC_ALLK.length)return '';return KC_KINDS.filter(k=>a.includes(k[0])).map((k,i)=>i?k[1].charAt(0).toLowerCase()+k[1].slice(1):k[1]).join(' + ').replace(' + qCM',' + QCM');}
+function kcDayParts(key){const d=dailyKinds[key]||{},t=dailyCounts[key]||0,a=Math.min(t,d.a||0);return {q:t-a,a,f:d.f||0,m:d.m||0,v:d.v||0};}
+function kcDayN(key,kinds){const p=kcDayParts(key);return (kinds||KC_ALLK).reduce((s,k)=>s+(p[k]||0),0);}
+function kcDayMap(kinds){const o={};Object.keys(dailyCounts).concat(Object.keys(dailyKinds)).forEach(k=>{if(o[k]===undefined)o[k]=kcDayN(k,kinds);});return o;}
+function kcCountKind(k,n){
+  if(!(n>0)||!KC_ALLK.includes(k))return;
+  const t=_dayKey(new Date()),d=dailyKinds[t]||(dailyKinds[t]={});d[k]=(d[k]||0)+n;
+  try{localStorage.setItem(KKinds,JSON.stringify(dailyKinds));}catch(e){}
+  if(k!=='a'&&typeof gamGoalCheck==='function'){clearTimeout(kcCountKind._t);kcCountKind._t=setTimeout(gamGoalCheck,700);}
+}
+/* une question est une question d'annale si son cours est dans une annale */
+function kcIsAnnQ(q){const c=q&&courses.find(x=>x.id===q.courseId),f=c&&folders.find(x=>x.id===c.folderId);return !!(f&&(f.isAnnale||f.type==='annales'));}
+/* type d'une ancienne session (avant v143, seul son nom dit si c'était une annale) */
+function kcSessKind(s){
+  if(s.type==='flashcards')return 'f';if(s.kind)return s.kind;
+  if(!kcSessKind.n||Date.now()-kcSessKind.t>5000){const A=new Set(),F=new Set(folders.filter(f=>f.isAnnale||f.type==='annales').map(f=>f.id)),O=new Set();
+    folders.forEach(f=>F.has(f.id)?A.add(f.name):O.add(f.name));courses.forEach(c=>F.has(c.folderId)?A.add(c.name):O.add(c.name));O.forEach(n=>A.delete(n));kcSessKind.n=A;kcSessKind.t=Date.now();}
+  const m=String(s.mode||'').replace(/ \((?:Bloc )?\d+\/\d+\)$/,'');return kcSessKind.n.has(m)?'a':'q';
+}
+Object.assign(window,{kcGoalKinds,kcSetGoalKinds,kcKindsLabel,kcDayParts,kcDayN,kcDayMap,kcCountKind,kcIsAnnQ,kcSessKind});
+/* une seule fois : on retrouve les flashcards et les annales des jours passés dans l'historique des sessions */
+function kcKindsBackfill(){
+  try{if(localStorage.getItem('kp_k143_bf'))return;
+    const o={};(sessionHistory||[]).forEach(s=>{if(!s||!(s.total>0))return;const k=kcSessKind(s);if(k!=='a'&&k!=='f')return;const d=s.date||(s.ts?_dayKey(new Date(s.ts)):'');if(!d)return;const x=o[d]||(o[d]={});x[k]=(x[k]||0)+s.total;});
+    Object.keys(o).forEach(d=>{const x=dailyKinds[d]||(dailyKinds[d]={});['a','f'].forEach(k=>{if(o[d][k]&&!(x[k]>=o[d][k]))x[k]=o[d][k];});});
+    localStorage.setItem(KKinds,JSON.stringify(dailyKinds));localStorage.setItem('kp_k143_bf','1');}catch(e){}
+}
 function addDailyQ(n){
   const today=_dayKey(new Date());   /* v89 : date locale (avant UTC → une série finie entre minuit et 1 h comptait pour la veille) */
   dailyCounts[today]=(dailyCounts[today]||0)+n;
@@ -282,7 +320,7 @@ function kcUndoRestore(u){ // remet tout comme avant la suppression
 // ── Diagnostic de l'espace utilisé (affiché quand la mémoire est pleine) ──
 const _LS_GROUPS=[
   [/^kcu_q$/,'Questions'],
-  [/^(kcu_qstats|kcu_diff|kcu_sh|kcu_s|kcu_weekly_h|kcu_wh_v|kcu_daily)$/,'Statistiques'],
+  [/^(kcu_qstats|kcu_diff|kcu_sh|kcu_s|kcu_weekly_h|kcu_wh_v|kcu_daily|kcu_dkind)$/,'Statistiques'],
   [/^kcu_img_/,'Imagerie'],
   [/^(kcu_map|lmm_|kcu_mm$|kcu_dg$)/,'Cartes mentales'],
   [/^kcu_city/,'Ma ville'],
@@ -369,7 +407,7 @@ function updStreak(){
 function _dayKey(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).toISOString().slice(0,10);}
 function kcStreak(){
   const act=new Set();
-  try{Object.keys(dailyCounts||{}).forEach(k=>{if(dailyCounts[k]>0)act.add(k);});}catch(e){}
+  try{const m=kcDayMap();Object.keys(m).forEach(k=>{if(m[k]>0)act.add(k);});}catch(e){}   /* v143 : flashcards, cartes mentales et ville gardent aussi la série */
   const today=new Date();
   try{
     const ld=stats.lastDate?new Date(stats.lastDate):null;
@@ -389,11 +427,14 @@ function kcStreak(){
   return {cur,best};
 }
 function kcStreakSync(){const s=kcStreak();if(stats.streak!==s.cur)stats.streak=s.cur;return s;}
+kcKindsBackfill();
 try{kcStreakSync();}catch(e){}
 function getTodayQ(){
   const today=new Date().toDateString();
   if(stats.todayDate!==today){stats.todayDate=today;stats.todayQ=0;stats.todaySecs=0;saveAll();}
-  return stats.todayQ||0;
+  /* v143 : seulement ce qui compte dans l'objectif (QCM, annales, flashcards…) */
+  const p=kcDayParts(_dayKey(new Date())),more=Math.max(0,(stats.todayQ||0)-p.q-p.a);p.q+=more;
+  return kcGoalKinds().reduce((s,k)=>s+(p[k]||0),0);
 }
 function addTodayQ(n,secs){
   const today=new Date().toDateString();
@@ -412,6 +453,8 @@ function kcCountAnswer(a){
   stats.todayQ=(stats.todayQ||0)+1;
   stats.todaySecs=(stats.todaySecs||0)+Math.min(600,a.timeSpent||0);
   addWeeklyQ(1);addDailyQ(1);
+  if(kcIsAnnQ(a.q))kcCountKind('a',1);
+  kcCountAnswer.on=1;   /* recordAnswer() qui suit : déjà comptée */
 }
 window.kcCountAnswer=kcCountAnswer;
 function formatTime(s){const m=Math.floor(s/60);return `${m}:${(s%60).toString().padStart(2,'0')}`;}
@@ -451,6 +494,7 @@ function getDiffBadge(diff){
   return{text:'Nouveau',cls:'diff-new'};
 }
 function recordAnswer(qid,correct,timeSpent){
+  if(kcCountAnswer.on)kcCountAnswer.on=0;else kcCountKind('v',1);   /* v143 : question de tes cours posée dans Ma ville ou Mon cabinet */
   if(!diffData[qid])diffData[qid]={attempts:0,errors:0,lastDate:'',score:0,lastCorrect:undefined,prevCorrect:null,lastTimeSpent:0,srsInterval:1,srsEaseFactor:2.5,srsRepetitions:0};
   const d=diffData[qid];
   d.prevCorrect=d.lastCorrect===undefined?null:d.lastCorrect;

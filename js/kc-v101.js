@@ -230,7 +230,10 @@ function exSrc(){
   const L=(G('folders',[])||[]).map(f=>{const c=cs.filter(x=>x.folderId===f.id);let q=[];c.forEach(x=>{q=q.concat((B[x.id]||Z).q);});q=q.filter(x=>Array.isArray(x.answers)&&x.answers.length>1&&x.correct>=0);return {f,q,nc:c.length,an:isAn(f),arch:arch(f.id)};}).filter(x=>x.q.length);
   return L;
 }
-const exPool=L=>{const s=new Set(EX.src);return [].concat(...L.filter(x=>s.has(x.f.id)).map(x=>x.q));};
+/* v143 : thèmes choisis (EX.cx = cours cochés, null = tous) */
+const exAll=L=>{const s=new Set(EX.src);return [].concat(...L.filter(x=>s.has(x.f.id)).map(x=>x.q));};
+const exCx=Q=>{if(!Array.isArray(EX.cx)||!EX.cx.length)return Q;const s=new Set(EX.cx),r=Q.filter(q=>s.has(q.courseId));return r.length?r:Q;};
+const exPool=L=>exCx(exAll(L));
 const exN=t=>EX.n?Math.min(EX.n,t):t;
 const exLim=n=>EX.d==='auto'?n*60:(+EX.d||0)*60;
 const hm=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');};
@@ -258,6 +261,7 @@ function renderExam(){
         ${M.length?(showM?`<div class="fcx-sec"><h2>Mes matières</h2><span>${M.length}</span></div><div class="kx-srcs">${M.filter(x=>!x.arch).concat(M.filter(x=>x.arch)).map(src).join('')}</div>`:`<button type="button" class="kx-done" data-ke="showm"><span class="ms">add</span>Ajouter des questions de mes matières</button>`):''}
       </div>
       <aside class="kx-ex-r">
+        ${window.kcThemes&&new Set(exAll(L).map(q=>q.courseId)).size>1?'<div class="k143-th" id="k143-ex"></div>':''}
         <div class="kx-lab">Questions ${seg('n',NQ.map(x=>[x,x||'Toutes']),v=>+v===+EX.n)}</div>
         <div class="kx-lab">Durée ${seg('d',DUR,v=>v===EX.d)}</div>
         <div class="kx-lab">Barème ${seg('p',PEN.map(x=>[x[0],x[2]]),isPen)}</div>
@@ -268,10 +272,13 @@ function renderExam(){
     :`<div class="ah-empty"><span class="ms">history_edu</span><b>Aucune question pour l’instant</b><small>Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.</small><button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button></div>`}
     ${H.length?`<div class="fcx-sec" style="margin-top:26px"><h2>Mes notes</h2><span>meilleure ${String(best).replace('.',',')}/20</span><span class="fcx-flex"></span><button type="button" class="fcx-selb" data-ke="clr">Effacer</button></div>
       <div class="kx-notes">${H.slice(-8).reverse().map(h=>`<div><strong class="${h.note>=14?'g':h.note>=10?'m':'b'}">${String(h.note).replace('.',',')}<small>/20</small></strong><span class="kx-c-t"><b translate="no">${esc(h.name)}</b><small>${new Date(h.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${h.ok} bonne${h.ok>1?'s':''} sur ${h.n}${h.t?' · '+hm(h.t):''}</small></span></div>`).join('')}</div>`:''}`;
+  const tb=$('k143-ex');
+  if(tb)window.kcThemes.box(tb,window.kcThemes.of(exAll(L)),EX.cx,(ids,n)=>{EX.cx=ids&&ids.length?ids:null;JS('kp_exam_cfg',EX);
+    const p=exPool(L),k=n?exN(p.length):0,s=el.querySelector('.kx-sum'),g=el.querySelector('.kx-start');s.innerHTML=`<b>${k}</b> question${k>1?'s':''} <i></i> ${dur(exLim(k))} <i></i> note sur 20`;g.disabled=!k;});
 }
 function startExam(){
   const L=exSrc(),pool=exPool(L);if(!pool.length)return;
-  const s=new Set(EX.src),P=L.filter(x=>s.has(x.f.id)),n=exN(pool.length);
+  const s=new Set(EX.src),P=L.filter(x=>s.has(x.f.id)).map(x=>Object.assign({},x,{q:exCx(x.q)})).filter(x=>x.q.some(q=>pool.includes(q))),n=exN(pool.length);
   /* répartition équitable entre les sujets choisis, puis mélange (une seule annale en entier : ordre du sujet) */
   let qs;
   if(P.length===1&&n===pool.length)qs=pool.slice();
@@ -282,15 +289,15 @@ function startExam(){
   go();
 }
 const EA={
-  src(v){EX.src=EX.src.includes(v)?EX.src.filter(x=>x!==v):EX.src.concat(v);},
-  alla(){const A=exSrc().filter(x=>x.an).map(x=>x.f.id),all=A.every(x=>EX.src.includes(x));EX.src=EX.src.filter(x=>!A.includes(x)).concat(all?[]:A);if(all&&!EX.src.length)EX.src=['-'];},
+  src(v){EX.cx=null;EX.src=EX.src.includes(v)?EX.src.filter(x=>x!==v):EX.src.concat(v);},
+  alla(){EX.cx=null;const A=exSrc().filter(x=>x.an).map(x=>x.f.id),all=A.every(x=>EX.src.includes(x));EX.src=EX.src.filter(x=>!A.includes(x)).concat(all?[]:A);if(all&&!EX.src.length)EX.src=['-'];},
   n(v){EX.n=+v;},d(v){EX.d=v;},p(v){EX.p=+v;},showm(){SHOWM=true;},
   go(){startExam();return false;},
   clr(){kcConfirm('Effacer toutes tes notes d’examen blanc ?',{ok:'Effacer',danger:true}).then(y=>{if(y){JS('kcu_exams',[]);renderExam();}});return false;}
 };
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#kx-exam [data-ke]');if(!b)return;if(EA[b.dataset.ke](b.dataset.v)===false)return;JS('kp_exam_cfg',EX);const y=window.scrollY;renderExam();window.scrollTo(0,y);});
 window.renderAnnales=renderExam;
-window.kcExamFor=fid=>{EX.src=[fid];JS('kp_exam_cfg',EX);showScreen('annales');window.scrollTo(0,0);};   /* v141 : examen blanc sur UNE annale */
+window.kcExamFor=fid=>{EX.src=[fid];EX.cx=null;JS('kp_exam_cfg',EX);showScreen('annales');window.scrollTo(0,0);};   /* v141 : examen blanc sur UNE annale */
 /* compte à rebours */
 setInterval(()=>{
   const S=G('session',null);let c=$('kx-cd');

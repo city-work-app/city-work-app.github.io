@@ -32,7 +32,7 @@ const AG_LOOK={cours:['school','t-sky'],examen:['workspace_premium','t-violet'],
 
 /* Clé AAAA-MM-JJ comme data.js (toISOString) : on prend midi heure locale pour tomber sur le bon jour */
 function dkey(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).toISOString().slice(0,10);}
-function counts(){try{return (typeof dailyCounts!=='undefined'&&dailyCounts)||{};}catch(e){return {};}}
+function counts(){try{if(typeof kcDayMap==='function')return kcDayMap(kcGoalKinds());return (typeof dailyCounts!=='undefined'&&dailyCounts)||{};}catch(e){return {};}}   /* v143 : seulement ce qui compte dans l'objectif */
 function g(name){try{return eval(name);}catch(e){return undefined;}} /* lit une variable globale « let » d'un autre script */
 
 function fmtMin(s){
@@ -87,6 +87,9 @@ function renderGoal(){
   segs.classList.toggle('done',done>=total);
   segs.setAttribute('aria-valuenow',done);segs.setAttribute('aria-valuemax',total);
   $('kh-goal-label').textContent=done>=total?'Objectif atteint':'Objectif du jour';
+  /* v143 : ce qui compte (si ce n'est pas tout) + détail du jour au survol */
+  try{const kl=kcKindsLabel(),p=kcDayParts(dkey(new Date())),b=$('kh-goal-label');if(kl)b.insertAdjacentHTML('beforeend',`<span class="k143-gk">${esc(kl)}</span>`);
+    const d=KC_KINDS.filter(k=>p[k[0]]).map(k=>k[1]+' : '+p[k[0]]).join(' · ');b.parentElement.title=d?'Aujourd’hui · '+d:'';}catch(e){}
 
   const st=g('stats')||{};
   const secs=st.todayDate===new Date().toDateString()?(st.todaySecs||0):0;

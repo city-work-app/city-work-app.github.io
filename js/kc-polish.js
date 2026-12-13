@@ -134,7 +134,7 @@ function notifs(){
   }catch(e){}
   /* série en danger (le soir, rien fait aujourd'hui) */
   try{
-    const st=G('kcStreak',null),c=G('dailyCounts',{})||{};
+    const st=G('kcStreak',null),c=G('kcDayMap()',{})||{};
     if(st){const s=st();if(s.cur>=2&&!(c[tk]>0)&&now.getHours()>=18)out.push({id:'streak:'+tk,ic:'local_fire_department',cls:'t-orange',urgent:true,t:'Ta série de '+s.cur+' jours tient à une question',s:'Fais au moins une question avant minuit',go:()=>{const f=G('showScreen',null);if(f)f('modes-hub');}});}
   }catch(e){}
   return out;

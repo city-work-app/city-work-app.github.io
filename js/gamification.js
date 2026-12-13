@@ -449,6 +449,14 @@ function gamOnSessionEnd(snap){
   setTimeout(_gamShowPendingLevelUp,900);
 }
 
+/* v143 : objectif atteint avec des flashcards, des cartes mentales ou la ville (sans passer par la fin d'un QCM) */
+function gamGoalCheck(){
+  if(typeof gam==='undefined'||!gam||!gam.goalDays||typeof getTodayQ!=='function')return;
+  _gamRoll();const t=gamDayKey();if(gam.goalDays[t]||getTodayQ()<(typeof dailyGoal!=='undefined'?dailyGoal:10))return;
+  gam.goalDays[t]=true;const ks=Object.keys(gam.goalDays).sort();while(ks.length>40)delete gam.goalDays[ks.shift()];
+  gamAward(GAM_XP.goal,'activity',{q:0},{silent:true});
+  if(typeof showNotif==='function')showNotif('Objectif du jour atteint : +'+GAM_XP.goal+' XP','ok');
+}
 function _gamRenderResultsCard(){
   const s=_gamLastSession;if(!s)return;
   const wrap=document.querySelector('#screen-results>.wrap');if(!wrap)return;

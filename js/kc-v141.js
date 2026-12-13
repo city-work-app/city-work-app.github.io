@@ -132,8 +132,8 @@ function folderFor(x){
   return null;
 }
 window.kcAnnLinked=function(){
-  const A=window.kcAhData?window.kcAhData().cours:[],by=new Map();
-  A.forEach(x=>{if(!x.ann||!x.nq||folderFor(x))return;const o=by.get(x.ak);if(o){o.cours+=', '+x.name;if(x.nk>o.nk){o.nk=x.nk;o.id=x.id;}}else by.set(x.ak,{id:x.id,name:x.an,cours:x.name,nq:x.nq,nk:x.nk});});
+  const A=window.kcAhData?window.kcAhData().cours:[],by=new Map(),M=window.kcAnnMeta?window.kcAnnMeta():{};   /* v143 : nom, couleur, dossier choisis (kp_ann_lk) */
+  A.forEach(x=>{if(!x.ann||!x.nq||folderFor(x))return;const o=by.get(x.ak);if(o){o.cours+=', '+x.name;o.ids.push(x.id);if(x.nk>o.nk){o.nk=x.nk;o.id=x.id;}}else{const m=M[x.ak]||{};if(!m.h)by.set(x.ak,{id:x.id,ak:x.ak,ids:[x.id],name:m.n||x.an,col:m.c||'',g:m.g,cours:x.name,nq:x.nq,nk:x.nk});}});
   return [...by.values()];
 };
 window.kcAnnRead=async function(id){
@@ -146,6 +146,8 @@ window.kcAnnRead=async function(id){
 async function convert(id){
   const P=await E().dbGet(id);if(!P){notif('Cette annale est introuvable','err');return null;}
   const x={id:P.id,ak:(P.annaleName||'')+'|'+(P.annale?P.annale.byteLength:0),tx:(P.qs||[]).slice(0,60).map(q=>tkey(q.text))},ex=folderFor(x);if(ex)return ex;
+  /* v143 : annale reliée avant la lecture des thèmes → relue ici (sans l'enregistrer : le lecteur le fera) */
+  if(P.annV!==4&&!(P.secs&&P.secs.length)&&E().annUpgrade)try{await E().annUpgrade(P);}catch(e){console.warn('[annale] relecture',e);}
   const txt=a=>String(a&&typeof a==='object'?a.text:a==null?'':a).trim();
   const seen=new Set(),ok=(P.qs||[]).filter(q=>{if(q.dup||!(q.correct>=0)||(q.answers||[]).length<2||!String(q.text||'').trim()||q.correct>=q.answers.length)return false;const k=tkey(q.text)+'|'+tkey(txt(q.answers[q.correct]));if(seen.has(k))return false;seen.add(k);return true;});
   const all=(P.qs||[]).filter(q=>!q.dup).length;
@@ -154,16 +156,19 @@ async function convert(id){
     if(y&&P.annale&&window.annaleImportOpen)window.annaleImportOpen(new File([P.annale],P.annaleName||'Annale.pdf',{type:'application/pdf'}));
     return null;}
   const F=GV('folders',null),C=GV('courses',null),Q=GV('questions',null);if(!F||!C||!Q)return null;
-  const name=String(P.annaleName||P.name||'Annale').replace(/\.pdf$/i,'').replace(/_+/g,' ').trim()||'Annale',fid=uid();
-  F.push({id:fid,name,color:'#5B8DEF',icon:'📄',isAnnale:true,caId:P.id,caKey:x.ak});
-  const secs=(P.secs||[]).filter(s=>ok.some(q=>q.sec===s.i)),th=secs.length>1,cid=new Map();
+  const mt=(window.kcAnnMeta?window.kcAnnMeta():{})[x.ak]||{};
+  const name=mt.n||String(P.annaleName||P.name||'Annale').replace(/\.pdf$/i,'').replace(/_+/g,' ').trim()||'Annale',fid=uid();
+  F.push(Object.assign({id:fid,name,color:mt.c||'#5B8DEF',icon:'📄',isAnnale:true,caId:P.id,caKey:x.ak},mt.c?{kcol:1}:{},mt.g!=null?{annaleGroup:mt.g}:{}));
+  const sq=q=>q.secO!=null?q.secO:q.sec;   /* v143 : thème corrigé à la main d'abord */
+  const secs=(P.secs||[]).filter(s=>ok.some(q=>sq(q)===s.i)),th=secs.length>1,cid=new Map();
   const course=(k,n)=>{if(!cid.has(k)){const c={id:uid(),folderId:fid,subFolderId:null,name:n,caId:P.id};C.push(c);cid.set(k,c.id);}return cid.get(k);};
   if(th)secs.forEach(s=>course(s.i,String(s.title||('Thème '+s.i)).slice(0,120)));
-  ok.forEach(q=>{const s=th&&secs.find(s=>s.i===q.sec);Q.push({id:uid(),courseId:s?course(s.i):course('',th?'Autres questions':name),question:String(q.text).trim(),answers:q.answers.map(txt),correct:q.correct,expl:q.expl||'',ca:q.id});});
+  ok.forEach(q=>{const s=th&&secs.find(s=>s.i===sq(q));Q.push({id:uid(),courseId:s?course(s.i):course('',th?'Autres questions':name),question:String(q.text).trim(),answers:q.answers.map(txt),correct:q.correct,expl:q.expl||'',ca:q.id});});
   if(typeof saveAll==='function')saveAll();
   notif(`« ${name} » est dans tes annales : ${ok.length} question${ok.length>1?'s':''}${all>ok.length?` (${all-ok.length} sans bonne réponse connue, laissée${all-ok.length>1?'s':''} de côté)`:''}`,'ok');
   return F.find(f=>f.id===fid);
 }
+window.kcAnnConvert=convert;
 let busy=false;
 window.kcAnnTest=async function(id){
   if(busy)return;busy=true;

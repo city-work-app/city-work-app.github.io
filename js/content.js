@@ -2572,13 +2572,13 @@ function endSession(){
   const duration=Math.floor((Date.now()-sessionStart)/1000);
   /* v89 : les réponses sont déjà comptées au moment où on répond ; ici seulement celles d'avant (ancienne reprise) ou passées */
   {const _unc=(session.answers||[]).filter(a=>a&&!a._cnt);const _cntd=(session.answers||[]).filter(a=>a&&a._cnt);
-   if(_unc.length){_unc.forEach(a=>a._cnt=1);addTodayQ(_unc.length,0);}
+   if(_unc.length){_unc.forEach(a=>a._cnt=1);addTodayQ(_unc.length,0);const _na=_unc.filter(a=>kcIsAnnQ(a.q)).length;if(_na)kcCountKind('a',_na);}
    const _used=_cntd.reduce((t,a)=>t+Math.min(600,a.timeSpent||0),0);
    if(new Date(sessionStart).toDateString()===new Date().toDateString()){stats.todaySecs=(stats.todaySecs||0)+Math.max(0,Math.min(3600,duration-_used));}
    saveAll();}
   calculateAndSaveStats(session);
   if(typeof pushSessionHistory==='function'){
-    pushSessionHistory({date:_dayKey(new Date()),correct:session.correct,total:session.qs.length,mode:session.mode,duration});
+    pushSessionHistory({date:_dayKey(new Date()),correct:session.correct,total:session.qs.length,mode:session.mode,duration,kind:session.qs.filter(kcIsAnnQ).length*2>session.qs.length?'a':'q'});
   }
   showResults(duration);
   session = null; // masque le chip "session en cours" après showResults

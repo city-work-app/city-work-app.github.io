@@ -52,7 +52,8 @@ window.kcGoalDialog=function(){
       <button class="kc-goal-b" data-d="5" aria-label="Plus"><span class="ms">add</span></button></div>
       <input id="kc-goal-r" class="kc-range" type="range" min="5" max="500" step="5" value="${Math.min(500,cur)}">
       <div class="kc-goal-chips">${chips.map(n=>`<button class="kc-chip${n===cur?' on':''}" data-n="${n}">${n}</button>`).join('')}</div>
-      <p class="kc-goal-hint" id="kc-goal-hint"></p>`,
+      <p class="kc-goal-hint" id="kc-goal-hint"></p>
+      <div class="k143-gs"><b>Ce qui compte dans l’objectif</b><div class="k143-gl" role="group" aria-label="Ce qui compte dans l’objectif"><button type="button" class="k143-k" data-gk="*">Tout</button>${(window.KC_KINDS||[]).map(k=>`<button type="button" class="k143-k" data-gk="${k[0]}"><span class="ms">${k[2]}</span>${k[1]}<em></em></button>`).join('')}</div><small id="k143-gh"></small></div>`,
     foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok><span class="ms">check</span>Enregistrer</button>',
     onOpen(bg){
       const inp=bg.querySelector('#kc-goal-in'),rg=bg.querySelector('#kc-goal-r'),hint=bg.querySelector('#kc-goal-hint');
@@ -60,6 +61,14 @@ window.kcGoalDialog=function(){
         bg.querySelectorAll('.kc-chip').forEach(c=>c.classList.toggle('on',+c.dataset.n===n));
         const min=Math.round(n*0.6);hint.textContent=`≈ ${min<60?min+' min':Math.floor(min/60)+' h '+String(min%60).padStart(2,'0')} par jour${n<=20?' · parfait pour garder le rythme':n<=60?' · un bon rythme de révision':' · rythme intensif, pense aux pauses'}`;};
       set(cur);
+      /* v143 : choisir ce qui compte — « Tout », ou un ou plusieurs types */
+      const ALL=(window.KC_KINDS||[]).map(k=>k[0]);let K=window.kcGoalKinds?kcGoalKinds():ALL;bg._kinds=()=>K;
+      const pk=()=>{const all=K.length===ALL.length,p=window.kcDayParts?kcDayParts(new Date(new Date().setHours(12,0,0,0)).toISOString().slice(0,10)):{};
+        bg.querySelectorAll('[data-gk]').forEach(b=>{const k=b.dataset.gk,on=k==='*'?all:!all&&K.includes(k);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);const e=b.querySelector('em');if(e)e.textContent=p[k]||'';});
+        const n=K.reduce((s,k)=>s+(p[k]||0),0);bg.querySelector('#k143-gh').textContent=(all?'Chaque question, flashcard ou idée travaillée compte pour 1.':'Seulement : '+kcKindsLabel(K)+'.')+` Aujourd’hui : ${n}.`;};
+      pk();
+      bg.querySelector('.k143-gl').addEventListener('click',e=>{const b=e.target.closest('[data-gk]');if(!b)return;const k=b.dataset.gk;
+        if(k==='*')K=ALL.slice();else if(K.length===ALL.length)K=[k];else{K=K.includes(k)?K.filter(x=>x!==k):ALL.filter(x=>x===k||K.includes(x));if(!K.length)K=ALL.slice();}pk();});
       inp.addEventListener('input',()=>{if(inp.value.trim())set(+inp.value);});   /* v138 : on peut vider la case pour taper un autre nombre */
       rg.addEventListener('input',()=>set(+rg.value));
       bg.addEventListener('click',e=>{const c=e.target.closest('.kc-chip');if(c)set(+c.dataset.n);const b=e.target.closest('.kc-goal-b');if(b){const v=+inp.value,st=v>=300?50:v>=100?10:5;set(v+Math.sign(+b.dataset.d)*st);}});
@@ -69,8 +78,10 @@ window.kcGoalDialog=function(){
       const n=Math.max(1,Math.min(5000,parseInt(bg.querySelector('#kc-goal-in').value,10)||0));
       if(!n){notify('Entre un nombre de questions (1 à 5000).','err');return false;}
       try{dailyGoal=n;}catch(e){}
+      if(bg._kinds&&window.kcSetGoalKinds)kcSetGoalKinds(bg._kinds());
       if(typeof saveAll==='function')saveAll();
-      notify(`Objectif : ${n} questions par jour`,'ok');
+      notify(`Objectif : ${n} par jour${window.kcKindsLabel&&kcKindsLabel()?' · '+kcKindsLabel():''}`,'ok');
+      if(document.body.dataset.screen==='profil'&&window.kcStatsGoalChanged)kcStatsGoalChanged();
       if(typeof renderHome==='function')renderHome();else if(window.khRender)khRender();
     }});
 };

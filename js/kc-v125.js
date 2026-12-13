@@ -62,29 +62,31 @@ function hDeco(){
   const tab=window.kcAhTab?window.kcAhTab():'annales';if(HS.tab!==tab){HS.sel.clear();HS.tab=tab;HS.last=-1;}
   const act=$('ah-act'),list=$('annales-hub-list');if(!act||!list)return;
   const T=tiles();if(!T.length)HS.on=false;
-  if(T.length)act.insertAdjacentHTML('afterbegin',`<button type="button" class="btn btn-g k125-tgl${HS.on?' on':''}" data-k125h="mode" title="${HS.on?'':'Choisir plusieurs éléments pour les supprimer'}"><span class="ms">${HS.on?'close':'checklist'}</span>${HS.on?'Terminer':'Sélectionner'}</button>`);
+  if(T.length)act.insertAdjacentHTML('afterbegin',`<button type="button" class="btn btn-g k125-tgl${HS.on?' on':''}" data-k125h="mode" title="${HS.on?'':'Choisir plusieurs éléments'}"><span class="ms">${HS.on?'close':'checklist'}</span>${HS.on?'Terminer':'Sélectionner'}</button>`);
   list.classList.toggle('k125-hon',HS.on);
   if(!HS.on)return;
   const ids=new Set(T.map(t=>t.dataset.open));[...HS.sel].forEach(id=>{if(!ids.has(id))HS.sel.delete(id);});
   T.forEach((t,i)=>{t.removeAttribute('draggable');t.dataset.k125i=i;t.classList.toggle('k125-sel',HS.sel.has(t.dataset.open));t.insertAdjacentHTML('beforeend','<span class="k125-ck" aria-hidden="true"><span class="ms">check</span></span>');});
   list.insertAdjacentHTML('beforeend',`<div class="k125-bar" id="k125-hbar"><b data-k125n></b><small>Maj + clic : plusieurs d’affilée</small>
     <button type="button" class="btn btn-sm btn-g" data-k125h="all"></button>
+    ${tab==='annales'&&window.kcAnnMoveMany?'<button type="button" class="btn btn-sm btn-g" data-k125h="mv"><span class="ms">drive_file_move</span>Ranger…</button>':''}
     <button type="button" class="btn btn-sm k125-bad" data-k125h="del"><span class="ms">delete</span>Supprimer</button>
     <button type="button" class="btn btn-sm btn-g" data-k125h="mode">Terminer</button></div>`);
   hBar();
 }
 function hBar(){
   const b=$('k125-hbar');if(!b)return;const n=HS.sel.size,t=tiles().length;
-  b.querySelector('[data-k125n]').textContent=n?`${hw(n)} sélectionné${HS.tab==='annales'?'e':''}${n>1?'s':''}`:'Touche ce que tu veux supprimer';
+  b.querySelector('[data-k125n]').textContent=n?`${hw(n)} sélectionné${HS.tab==='annales'?'e':''}${n>1?'s':''}`:HS.tab==='annales'?'Touche les annales à ranger ou supprimer':'Touche ce que tu veux supprimer';
   b.querySelector('[data-k125h=all]').textContent=n===t?'Aucun':'Tout';
-  b.querySelector('[data-k125h=del]').disabled=!n;
+  b.querySelectorAll('[data-k125h=del],[data-k125h=mv]').forEach(x=>x.disabled=!n);
 }
 function hPaint(){tiles().forEach(t=>t.classList.toggle('k125-sel',HS.sel.has(t.dataset.open)));hBar();}
 async function hDel(){
   const ids=[...HS.sel],n=ids.length;if(!n)return;
   if(HS.tab==='annales'){
-    const F=new Set(ids),cids=courses.filter(c=>F.has(c.folderId)).map(c=>c.id),C=new Set(cids),nq=questions.filter(q=>C.has(q.courseId)).length;
-    if(!(await ask(`Supprimer ${hw(n)} ? ${pl(nq,'question')} seront effacées.\nJuste après, le bouton « Annuler » permet encore de les remettre.`)))return;
+    const lk=ids.filter(x=>x.startsWith('ca:')),F=new Set(ids),cids=courses.filter(c=>F.has(c.folderId)).map(c=>c.id),C=new Set(cids),nq=questions.filter(q=>C.has(q.courseId)).length;
+    if(!(await ask(`Supprimer ${hw(n)} ? ${pl(nq,'question')} seront effacées.${lk.length?`\n${lk.length>1?lk.length+' sont reliées':'Une est reliée'} à un cours : le cours et son PDF restent dans « Cours reliés ».`:''}\nJuste après, le bouton « Annuler » permet encore de les remettre.`)))return;
+    if(lk.length&&window.kcAnnHide)window.kcAnnHide(lk.map(x=>x.slice(3)));
     const P=await pdfSet(cids);
     questions=questions.filter(q=>!C.has(q.courseId));courses=courses.filter(c=>!C.has(c.id));folders=folders.filter(f=>!F.has(f.id));
     await delPdfs([...P]);HS.sel.clear();HS.on=false;saveAll();window.renderAnnalesHub();
@@ -109,6 +111,7 @@ D.addEventListener('click',e=>{
   const hb=e.target.closest('[data-k125h]');if(hb){e.preventDefault();e.stopPropagation();const a=hb.dataset.k125h;
     if(a==='mode'){HS.on=!HS.on;HS.sel.clear();HS.last=-1;window.renderAnnalesHub();}
     else if(a==='all'){const T=tiles();if(HS.sel.size===T.length)HS.sel.clear();else T.forEach(t=>HS.sel.add(t.dataset.open));hPaint();}
+    else if(a==='mv')window.kcAnnMoveMany([...HS.sel],hb,()=>{HS.sel.clear();HS.on=false;});
     else if(a==='del')hDel();return;}
   if(HS.on){const t=e.target.closest('#annales-hub-list .ah-tile[data-open]');if(t){e.preventDefault();e.stopPropagation();
     pick(HS.sel,HS,t.dataset.open,+t.dataset.k125i,e.shiftKey,tiles().map(x=>x.dataset.open));hPaint();return;}}
