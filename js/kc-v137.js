@@ -84,7 +84,7 @@ function enterList(v){
   const s=sess();if(!listable(s))return;
   const keep=S.on&&S.ses===s;
   S.on=true;S.mode=v;S.ses=s;S.t=Date.now();
-  if(!keep){S.pick={};S.order=natural(s);S.focus=null;}
+  if(!keep){S.pick={};const pb=window.kcPickBack;if(pb&&pb.k===s.qs.map(q=>q.id).sort().join()){S.pick=Object.assign({},pb.picks);window.kcPickBack=null;}S.order=natural(s);S.focus=null;}
   /* les questions déjà répondues restent visibles telles quelles */
   else{s.qs.forEach(q=>{if(!S.order.includes(q))S.order.push(q);});S.order=S.order.filter(q=>s.qs.includes(q));}
   S.done=s.answers.length>=s.qs.length;groups();pdfs();
@@ -92,7 +92,7 @@ function enterList(v){
   let box=$('k137-L');if(!box){box=document.createElement('div');box.id='k137-L';box.className='k137-L';const col=k.querySelector('.kq-col');col.appendChild(box);
     box.addEventListener('click',onClick);}
   renderList();
-  const first=firstOpen();if(first>0)setTimeout(()=>scrollToCard(first,false),60);
+  const first=S.order.findIndex(q=>!ansOf(q)&&S.pick[q.id]==null);if(first>0)setTimeout(()=>scrollToCard(first,false),60);
   else{const m=k.querySelector('.kq-main');if(m)m.scrollTop=0;window.scrollTo(0,0);}
 }
 function leaveList(){
@@ -193,7 +193,7 @@ function onClick(e){
     if(window.kcQGo&&!window.kcQGo()||String(getSelection?getSelection():'').length>2)return;goCourse(S.order[+c.dataset.i]);return;}
   const card=o.closest('.k137-q'),i=+card.dataset.i,q=S.order[i],oi=+o.dataset.o;
   if(ansOf(q))return;
-  if(S.mode==='sheet'){if(S.pick[q.id]===oi)delete S.pick[q.id];else S.pick[q.id]=oi;focus(q);reCard(i);follow();if(S.pick[q.id]==null)return;
+  if(S.mode==='sheet'){if(S.pick[q.id]===oi)delete S.pick[q.id];else S.pick[q.id]=oi;focus(q);reCard(i);follow();try{saveResumeSession();}catch(e){}if(S.pick[q.id]==null)return;
     if(when()==='theme'&&!exam(s)){const T=S.order.filter(x=>x.courseId===q.courseId);if(T.every(x=>ansOf(x)||S.pick[x.id]!=null)){setTimeout(()=>{if(S.on&&S.pick[q.id]!=null&&!ansOf(q))fixSet(T,cname(q.courseId));},450);return;}}
     nextOpen(i,true);return;}
   const secs=Math.max(1,Math.min(600,Math.round((Date.now()-S.t)/1000)));S.t=Date.now();

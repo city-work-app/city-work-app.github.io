@@ -1006,18 +1006,56 @@ function resKeyAtLaunch(){
   try{const rb=G('rBack',''),cc=G('curC',null);
     CURKEY=null;setTimeout(()=>{const s=sess();if(!s||s.isSurvival)return;CURKEY=(rb==='course'&&cc&&s.qs.every(q=>q.courseId===cc))?'c:'+cc:'m:'+String(s.mode||'Quiz').replace(/\s*\(Bloc \d+\/\d+\)$/,'');},0);}catch(e){}
 }
+/* v155 : UNE progression, deux copies toujours égales (kcu_resume = carte du haut de l'accueil, kp_resumes = liste).
+   Avant : en « Liste », kp_resumes n'était écrit que si le panneau du cours était ouvert, et jamais après une reprise par la carte du haut →
+   « Reprendre » repartait d'une vieille copie (question 27 au lieu de 38) qui écrasait la bonne. Maintenant chaque saveResumeSession() écrit les deux. */
+const setKey=d=>d&&Array.isArray(d.qids)?d.qids.slice().sort().join():'';   /* en liste, l'ordre de qids change : on compare l'ensemble */
+const resN=d=>((d&&d.answers)||[]).length+Object.keys((d&&d.picks)||{}).length;
+function resGuess(s){const k=setKey({qids:s.qs.map(q=>q.id)}),o=resAll(),h=Object.keys(o).find(x=>setKey(o[x])===k);return h||'m:'+String(s.mode||'Quiz').replace(/\s*\(Bloc \d+\/\d+\)$/,'');}
+/* réponses cochées mais pas encore corrigées (feuille d'examen) */
+function resPicks(){const s=sess(),Z=window.kcQView&&window.kcQView.S;if(!s||!Z||!Z.on||Z.ses!==s)return null;const a=new Set((s.answers||[]).filter(x=>x&&x.q).map(x=>x.q.id)),o={};let n=0;Object.keys(Z.pick||{}).forEach(k=>{if(Z.pick[k]!=null&&!a.has(k)){o[k]=Z.pick[k];n++;}});return n?o:null;}
+window.kcResPicks=resPicks;window.kcResKey=()=>CURKEY;window.kcResSame=(a,b)=>!!a&&!!b&&setKey(a)===setKey(b);
+/* la copie la plus avancée du même QCM */
+const twin=(a,b)=>!!a&&!!b&&!!a.isAnnales===!!b.isAnnales&&String(a.mode||'')===String(b.mode||'')&&setKey(a)===setKey(b);
+function resBest(d){return [d,J('kcu_resume',null)].concat(Object.values(J(RES_KEY,{}))).filter(x=>twin(x,d)).sort((a,b)=>resN(b)-resN(a)||(b.savedAt||0)-(a.savedAt||0))[0]||d;}
+wrapFn('saveResumeSession',()=>resSave());
+let RB=null;
+wrapFn('resumeSession',()=>{
+  const d=RB,s=sess();RB=null;if(!d||!s||!s.qs)return;CURKEY=d.key||resGuess(s);
+  try{if(typeof saveResumeSession==='function')saveResumeSession();}catch(e){}   /* resumeSession() vide la sauvegarde : on la réécrit tout de suite */
+  if(!d.v)setTimeout(()=>resLost(s,d),500);
+},()=>{
+  RB=null;window.kcPickBack=null;if(sess()&&sess().qs&&sess().qs.length)return;let d=J('kcu_resume',null);if(!d||!d.qids)return;const b=resBest(d);
+  if(b!==d){b.key=b.key||d.key;localStorage.setItem('kcu_resume',JSON.stringify(b));d=b;}
+  RB=d;if(d.picks)window.kcPickBack={k:setKey(d),picks:d.picks};
+});
+/* sauvegarde d'avant v155 : des réponses ont pu être perdues. diffData garde « faite tel jour, juste / fausse » → on propose de les remettre (une fois). */
+async function resLost(s,d){
+  if(sess()!==s||s.isAnnales||s.pen!=null||!window.kcConfirm)return;const DD=G('diffData',{})||{},QS=G('questionStats',{})||{},days=new Set([new Date().toDateString(),new Date(d.savedAt||Date.now()).toDateString()]);
+  const L=s.qs.slice(s.answers.length).filter(q=>{const x=DD[q.id],t=QS[q.id]&&QS[q.id].lastAskedAt;return x&&x.attempts>0&&days.has(x.lastDate)&&!(t&&days.has(new Date(t).toDateString()));});   /* finie dans une autre session = pas perdue */
+  if(!L.length||L.length>=s.qs.length-s.answers.length&&L.length>60)return;const n=L.length,ok=L.filter(q=>DD[q.id].lastCorrect).length;
+  if(!(await window.kcConfirm(`Retrouver ${n>1?'tes '+n+' réponses':'ta réponse'} ?\nTu as répondu à ${n} autre${n>1?'s':''} question${n>1?'s':''} de ce QCM (${ok} juste${ok>1?'s':''}), mais ${n>1?'elles n’étaient':'elle n’était'} pas dans la sauvegarde. Je peux ${n>1?'les':'la'} remettre comme ${n>1?'faites':'faite'}, sans recompter de points.`,{ok:n>1?'Les remettre':'La remettre',cancel:n>1?'Les refaire':'La refaire',icon:'restore',danger:false})))return;
+  if(sess()!==s)return;
+  L.forEach(q=>{const i=s.qs.indexOf(q),k=s.answers.length;if(i<k)return;if(i!==k){s.qs.splice(i,1);s.qs.splice(k,0,q);}const good=!!DD[q.id].lastCorrect;if(good)s.correct++;s.answers.push({q,chosenIdx:good?q.correct:-1,correct:good,skipped:false,timeSpent:DD[q.id].lastTimeSpent||0,_cnt:1,_shown:true});});
+  s.cur=Math.min(s.answers.length,s.qs.length-1);try{saveResumeSession();}catch(e){}
+  const V=window.kcQView;if(V&&V.S.on){V.redo();const i=V.S.order.findIndex(q=>!s.answers.some(a=>a&&a.q===q)),el=$('k137-q-'+i);if(el)el.scrollIntoView({block:'center'});}else if(typeof renderQ==='function')renderQ();
+  notify(`${n} réponse${n>1?'s':''} retrouvée${n>1?'s':''}`,'ok');
+}
+window._resLost=resLost;
 function resSave(){
-  const s=sess();if(!s||!s.qs||!s.qs.length||s.isSurvival||!CURKEY)return;
-  const answers=(s.answers||[]);let cur=0;while(cur<s.qs.length&&answers[cur])cur++;
-  if(cur>=s.qs.length){resDrop(CURKEY);return;}
-  if(cur<1)return;
+  const s=sess();if(!s||!s.qs||!s.qs.length||s.isSurvival)return;
+  const answers=(s.answers||[]),picks=resPicks();let cur=0;while(cur<s.qs.length&&answers[cur])cur++;
+  if(cur>=s.qs.length){if(CURKEY)resDrop(CURKEY);return;}
+  if(cur<1&&!picks)return;
+  if(!CURKEY)CURKEY=resGuess(s);
   const first=s.qs[0],c=courseOf(first&&first.courseId),f=c?(G('folders',[])||[]).find(x=>x.id===c.folderId):null;
   const o=resAll();
   o[CURKEY]={key:CURKEY,label:CURKEY.startsWith('c:')&&c?c.name:String(s.mode||'Quiz'),folderName:f?f.name:'',courseId:CURKEY.startsWith('c:')?CURKEY.slice(2):null,savedAt:Date.now(),
     qids:s.qs.map(q=>q.id),cur,correct:s.correct,mode:s.mode,isFlash:s.isFlash,isRetry:s.isRetry,isHard:s.isHard,isSurvival:false,isAnnales:s.isAnnales,pen:s.pen,
     lives:s.lives,survivalStreak:0,sessionStart:G('sessionStart',Date.now()),elapsed:Math.max(0,Math.floor((Date.now()-G('sessionStart',Date.now()))/1000)),rBack:G('rBack','home'),
     answers:answers.filter(a=>a&&a.q).map(a=>({qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent,cnt:a._cnt?1:0,sh:a._shown?1:0})),
-    blocks:window._blocks?{i:window._currentBlock,n:window._blocks.length}:null};
+    picks,v:155,blocks:window._blocks?{i:window._currentBlock,n:window._blocks.length}:null};
+  Object.keys(o).forEach(k=>{if(k!==CURKEY&&twin(o[k],o[CURKEY]))delete o[k];});   /* même QCM sous un autre nom = une seule copie, la dernière */
   const ks=Object.keys(o).sort((a,b)=>o[b].savedAt-o[a].savedAt);ks.slice(RES_MAX).forEach(k=>delete o[k]);
   JS(RES_KEY,o);
 }
@@ -1025,7 +1063,8 @@ function resDrop(k){const o=resAll();if(o[k]){delete o[k];JS(RES_KEY,o);}}
 window.kcResumes=resAll;
 window.kcResumeFor=function(cid){const o=resAll();return o['c:'+cid]||null;};
 window.kcResume=function(key){
-  const d=resAll()[key];if(!d){notify('Cette session n’existe plus','err');return;}
+  let d=resAll()[key];if(!d){notify('Cette session n’existe plus','err');return;}
+  const b=resBest(d);if(b!==d)d=Object.assign({},b,{key});
   try{localStorage.setItem('kcu_resume',JSON.stringify(d));}catch(e){}
   try{const m=$('modal-blocks');if(m&&m.classList.contains('open')&&typeof closeModal==='function')closeModal('modal-blocks');}catch(e){}
   try{if(typeof setCurC==='function'&&d.courseId)setCurC(d.courseId);}catch(e){}

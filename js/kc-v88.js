@@ -29,20 +29,23 @@ function wrapFn(name,after){
 }
 
 /* ═════════ 1. Accueil : QCM à reprendre ═════════ */
+/* v155 : le même QCM n'est plus montré deux fois (carte du haut + liste) */
+function topSame(d){const b=$('resume-banner');return !!(b&&b.style.display==='flex'&&window.kcResSame&&window.kcResSame(J('kcu_resume',null),d));}
+const nDone=d=>d.cur+Object.keys(d.picks||{}).length;
 function homeResumes(){
   const card=document.querySelector('#screen-home [data-blk="goal"]')||($('kh-resume')&&$('kh-resume').closest('section'));
   if(!card)return;
   let box=$('kh-resumes');
   const all=typeof window.kcResumes==='function'?window.kcResumes():{};
-  const list=Object.values(all).filter(d=>d&&d.qids&&d.qids.length&&d.cur<d.qids.length).sort((a,b)=>b.savedAt-a.savedAt).slice(0,3);
+  const list=Object.values(all).filter(d=>d&&d.qids&&d.qids.length&&d.cur<d.qids.length).filter(d=>!topSame(d)).sort((a,b)=>b.savedAt-a.savedAt).slice(0,3);
   if(!list.length){if(box)box.remove();return;}
   if(!box){box=document.createElement('div');box.id='kh-resumes';box.className='kh-resumes';const r=$('kh-resume');if(r)r.after(box);else card.appendChild(box);}
   const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j';};
   box.innerHTML=`<div class="khr-t"><span class="ms">history</span>QCM laissé${list.length>1?'s':''} en cours</div>`+list.map(d=>{
-    const pct=Math.round(d.cur/d.qids.length*100);
+    const pct=Math.round(nDone(d)/d.qids.length*100);
     return `<div class="khr-row">
-      <div class="khr-ring" style="--p:${pct}"><b>${d.cur}</b></div>
-      <div class="khr-tx"><b title="${esc(d.label)}">${esc(d.label||'QCM')}</b><small>${d.folderName?esc(d.folderName)+' · ':''}question ${d.cur+1} sur ${d.qids.length} · ${d.correct||0} bonne${(d.correct||0)>1?'s':''} · ${ago(d.savedAt)}</small></div>
+      <div class="khr-ring" style="--p:${pct}"><b>${nDone(d)}</b></div>
+      <div class="khr-tx"><b title="${esc(d.label)}">${esc(d.label||'QCM')}</b><small>${d.folderName?esc(d.folderName)+' · ':''}question ${Math.min(d.qids.length,nDone(d)+1)} sur ${d.qids.length}${d.cur?` · ${d.correct||0} bonne${(d.correct||0)>1?'s':''}`:''} · ${ago(d.savedAt)}</small></div>
       <button type="button" class="kh-btn kh-btn-p khr-go" data-khr="go" data-k="${esc(d.key)}">Reprendre<span class="ms">play_arrow</span></button>
       <button type="button" class="khr-x" data-khr="x" data-k="${esc(d.key)}" title="Oublier ce QCM" aria-label="Oublier ce QCM"><span class="ms">close</span></button>
     </div>`;}).join('');

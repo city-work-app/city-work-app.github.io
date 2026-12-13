@@ -88,7 +88,7 @@ D.addEventListener('keydown',fsTryRestore,true);
 wrapFn('kcFullscreen',null,()=>{FS_RESTORE=false;FS_PICK=0;});
 
 /* ═════════ 2. QCM laissés en cours ═════════ */
-const sameQ=(a,b)=>a&&b&&Array.isArray(a.qids)&&Array.isArray(b.qids)&&a.qids.length===b.qids.length&&a.qids[0]===b.qids[0]&&a.qids[a.qids.length-1]===b.qids[b.qids.length-1];
+const sameQ=(a,b)=>a&&b&&Array.isArray(a.qids)&&Array.isArray(b.qids)&&a.qids.length===b.qids.length&&a.qids.slice().sort().join()===b.qids.slice().sort().join();   /* v155 : en liste, l'ordre change */
 function forgetResume(d){
   const o=J('kp_resumes',{});let ch=false;Object.keys(o).forEach(k=>{if(sameQ(o[k],d)){delete o[k];ch=true;}});if(ch)JS('kp_resumes',o);
   const r=J('kcu_resume',null);if(r&&sameQ(r,d)){SS('kcu_resume',null);const b=$('resume-banner');if(b)b.style.display='none';}

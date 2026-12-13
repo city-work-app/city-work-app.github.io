@@ -109,10 +109,12 @@ function renderGoal(){
   const ic=$('kh-resume-ic'),ti=$('kh-resume-title'),sub=$('kh-resume-sub'),act=$('kh-resume-actions');
   if(data&&data.qids){
     ic.textContent='history';
-    ti.textContent=($('rh-title')||{}).textContent||data.label||'Session en cours';
-    sub.textContent=`Session interrompue à la question ${Math.min(data.qids.length,(data.cur|0)+1)} sur ${data.qids.length}`;
+    ti.textContent=(String(data.key||'').startsWith('m:')&&data.mode)||($('rh-title')||{}).textContent||data.label||'Session en cours';
+    const dn=Math.max((data.answers||[]).length,data.cur|0)+Object.keys(data.picks||{}).length,gd=data.correct||0;
+    sub.textContent=`Question ${Math.min(data.qids.length,dn+1)} sur ${data.qids.length} · ${gd} bonne${gd>1?'s':''}`;
     act.innerHTML=`<button class="kh-btn kh-btn-p" type="button" onclick="resumeSession()">Reprendre<span class="ms">arrow_forward</span></button>`
-      +`<button class="kh-btn kh-btn-s" type="button" onclick="dismissResume();startFlash()">Nouvelle session</button>`;
+      +`<button class="kh-btn kh-btn-s" type="button" onclick="dismissResume();startFlash()">Nouvelle session</button>`
+      +(data.key?`<button type="button" class="khr-x" data-khr="x" data-k="${esc(data.key)}" title="Oublier ce QCM" aria-label="Oublier ce QCM"><span class="ms">close</span></button>`:'');
   }else{
     const rem=total-done;
     ic.textContent=done>=total?'task_alt':'bolt';

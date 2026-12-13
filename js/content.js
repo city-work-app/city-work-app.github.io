@@ -266,6 +266,7 @@ function saveResumeSession(){
       mode:session.mode,isFlash:session.isFlash,isRetry:session.isRetry,
       isHard:session.isHard,isSurvival:session.isSurvival,isAnnales:session.isAnnales,pen:session.pen,
       lives:session.lives,survivalStreak:session.survivalStreak||0,sessionStart,elapsed:Math.max(0,Math.floor((Date.now()-sessionStart)/1000)),rBack,
+      key:window.kcResKey?window.kcResKey():null,picks:window.kcResPicks?window.kcResPicks():null,v:155,
       answers:safeAnswers
     }));
   }catch(e){console.warn('saveResumeSession',e);}
