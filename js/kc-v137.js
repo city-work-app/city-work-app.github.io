@@ -6,6 +6,10 @@
       - « sheet » : feuille d'examen, toutes les questions à la suite, correction à la fin (« Corriger ma copie »).
       Le moteur ne change pas : en liste, la question répondue est déplacée à la place session.answers.length dans
       session.qs → session.answers[i] correspond toujours à session.qs[i] (reprise, résultats, retour à « une par une »).
+      v145 : QUAND être corrigé (kp_qcorr, WHENS) = « now » à chaque réponse, « theme » à la fin de chaque thème, « end » à la fin de tout ;
+      vaut pour les 4 affichages. « list » = défiler + now, « sheet » = défiler + theme / end. À tout moment : « Me corriger » (chooser → fixSet → noteDlg).
+      En « une par une », la réponse est enregistrée tout de suite mais cachée tant que answers[i]._shown est faux (kcHold / quiz-cobalt.js).
+      S.focus = question touchée → le panneau du cours la suit (kcQView.focus, kc-study.js).
    2. « Seulement mes favoris » dans la fenêtre Réviser (filtre de _getFilteredBlockQs).
    3. Combien de fois le QCM a été fini (« 2e fois ») : fenêtre Réviser + badge dans le quiz
       (= nombre minimum de fois où chaque question du cours a été faite, diffData[id].attempts). */
@@ -36,27 +40,47 @@ const ord=n=>n===1?'1re':n+'e';
 
 /* ═════════════ 1. affichage ═════════════ */
 const VIEWS=[['one','crop_portrait','Une par une','Une question à la fois'],['grid','grid_view','Réponses en grille','Une à la fois, réponses sur 2 colonnes'],
-  ['list','view_agenda','Liste à faire défiler','Tout à la suite, corrigé à chaque réponse'],['sheet','assignment','Feuille d’examen','Tout à la suite, corrigé à la fin']];
+  ['list','view_agenda','Liste à faire défiler','Tout à la suite, corrigé à chaque réponse'],['sheet','assignment','Feuille d’examen','Tout à la suite, corrigé plus tard']];
 const view=()=>{const v=LSg('kp_qview','one');return VIEWS.some(x=>x[0]===v)?v:'one';};
-const S={on:false,mode:null,order:[],pick:{},done:false,t:0,ses:null};
+const WHENS=[['now','bolt','À chaque réponse'],['theme','bookmark','À la fin de chaque thème'],['end','flag','À la fin de tout']];
+const when=()=>{const v=view(),w=LSg('kp_qcorr','');if(v==='list')return 'now';if(v==='sheet')return w==='theme'?'theme':'end';return w==='theme'||w==='end'?w:'now';};
+/* corrigé plus tard en « une par une » / « grille » ? (l'examen blanc a ses propres règles) */
+const hold=s=>!!(s&&s.qs&&!s.isAnnales&&!s.isSurvival&&!s.smart&&when()!=='now');
+window.kcHold=hold;
+const pl=(n,w)=>n+' '+w+(n>1?'s':'');
+const fr=x=>String(Math.round(x*10)/10).replace('.',',');
+const note20=(ok,n)=>n?fr(ok/n*20):'0';
+const S={on:false,mode:null,order:[],pick:{},done:false,t:0,ses:null,focus:null};
+const exam=s=>!!(s&&s.exam);
+const cname=id=>{const c=(G('courses',[])||[]).find(x=>x.id===id);return c?c.name:'Sans thème';};
+const openPicks=()=>S.order.filter(q=>S.pick[q.id]!=null&&!ansOf(q));
+const left=()=>S.order.filter(q=>!ansOf(q));
 const kq=()=>document.querySelector('#screen-quiz .kq');
 const listable=s=>s&&s.qs&&s.qs.length&&!s.isSurvival;
 
 function applyView(){
-  const k=kq();if(!k)return;const s=sess(),v=view();
+  const k=kq();if(!k)return;const s=sess();let v=view();if(v==='list'&&s&&s.isAnnales)v='sheet';   /* examen : jamais corrigé pendant l'épreuve */
   k.classList.toggle('k137-grid',v==='grid');
   if((v==='list'||v==='sheet')&&inQuiz()&&listable(s)){
     if(!S.on||S.ses!==s||S.mode!==v)enterList(v);
   }else if(S.on)leaveList();
   headBtn();
 }
+/* reprise : les questions déjà répondues sont devant → on remet l'ordre d'origine (sauf ordre aléatoire) */
+function natural(s){
+  const n=s.answers.length,o=s.qs.slice();if(!n||n>=o.length-1&&n<o.length)return o;
+  const ix=new Map((G('questions',[])||[]).map((q,i)=>[q.id,i])),k=q=>ix.has(q.id)?ix.get(q.id):1e9,T=o.slice(n===o.length?0:n);
+  for(let i=1;i<T.length;i++)if(k(T[i])<k(T[i-1]))return o;
+  return o.sort((x,y)=>k(x)-k(y));
+}
 function enterList(v){
   const s=sess();if(!listable(s))return;
   const keep=S.on&&S.ses===s;
   S.on=true;S.mode=v;S.ses=s;S.t=Date.now();
-  if(!keep){S.pick={};S.done=false;S.order=s.qs.slice();}
+  if(!keep){S.pick={};S.order=natural(s);S.focus=null;}
   /* les questions déjà répondues restent visibles telles quelles */
   else{s.qs.forEach(q=>{if(!S.order.includes(q))S.order.push(q);});S.order=S.order.filter(q=>s.qs.includes(q));}
+  S.done=s.answers.length>=s.qs.length;groups();pdfs();
   const k=kq();if(!k)return;k.classList.add('k137-lst');
   let box=$('k137-L');if(!box){box=document.createElement('div');box.id='k137-L';box.className='k137-L';const col=k.querySelector('.kq-col');col.appendChild(box);
     box.addEventListener('click',onClick);}
@@ -65,59 +89,81 @@ function enterList(v){
   else{const m=k.querySelector('.kq-main');if(m)m.scrollTop=0;window.scrollTo(0,0);}
 }
 function leaveList(){
-  S.on=false;const k=kq();if(k)k.classList.remove('k137-lst');const b=$('k137-L');if(b)b.innerHTML='';
+  S.on=false;S.focus=null;const k=kq();if(k)k.classList.remove('k137-lst');const b=$('k137-L');if(b)b.innerHTML='';
 }
 const ansOf=q=>{const s=sess();if(!s)return null;const i=s.qs.indexOf(q);return i>=0&&i<s.answers.length?s.answers[i]:null;};
 function firstOpen(){const s=sess();for(let i=0;i<S.order.length;i++){if(!ansOf(S.order[i]))return i;}return -1;}
 const L='ABCDEFGH';
+const HP={};   /* cours qui ont un PDF → la question ouvre le cours */
+function pdfs(){[...new Set(S.order.map(q=>q.courseId))].forEach(async c=>{if(!c||c in HP&&HP[c])return;let h=false;try{h=window.kcStudyHas?await window.kcStudyHas(c):false;}catch(e){}HP[c]=h;
+  if(h&&S.on)S.order.forEach((q,i)=>{if(q.courseId===c){const el=$('k137-q-'+i);if(el)el.classList.add('pdf');}});});}
+/* thèmes : seulement si les questions sont rangées thème par thème */
+let GR=[];
+function groups(){GR=[];S.order.forEach((q,i)=>{const g=GR[GR.length-1];if(g&&g.c===q.courseId)g.b=i;else GR.push({c:q.courseId,a:i,b:i});});
+  if(GR.length<2||new Set(GR.map(g=>g.c)).size!==GR.length)GR=[];}
+const gQs=g=>S.order.slice(g.a,g.b+1);
+function endHTML(g,k){
+  const Q=gQs(g),A=Q.map(ansOf).filter(Boolean),n=Q.length,ok=A.filter(a=>a.correct).length,pk=Q.filter(q=>!ansOf(q)&&S.pick[q.id]!=null).length;
+  if(S.mode!=='sheet'||exam(sess()))return `<div class="k145-te" id="k145-te-${k}" hidden></div>`;
+  return `<div class="k145-te${A.length===n?' ok':''}" id="k145-te-${k}"><span><b translate="no">${esc(cname(g.c))}</b><small>${A.length?`${note20(ok,A.length)} / 20 · ${ok} juste${ok>1?'s':''} sur ${A.length}${pk?` · ${pl(pk,'cochée')} à corriger`:''}`:`${pk} / ${n} cochée${pk>1?'s':''}`}</small></span>
+    ${A.length<n?`<button type="button" class="btn btn-sm ${pk?'btn-p':'btn-g'}" data-k137="fixt" data-g="${k}"><span class="ms">fact_check</span>Corriger ce thème</button>`:'<span class="ms">task_alt</span>'}</div>`;
+}
 function cardHTML(q,i){
   const a=ansOf(q),sheet=S.mode==='sheet',fav=typeof isFavorite==='function'&&isFavorite(q.id);
-  const pk=S.pick[q.id];const show=a&&(!sheet||S.done);
-  const opts=(q.answers||[]).map((t,o)=>{let c='';
+  const pk=S.pick[q.id],show=a,gone=typeof kcGone==='function'?kcGone(q):[];
+  const opts=(q.answers||[]).map((t,o)=>{let c='';if(gone.includes(o)&&!(a&&a.chosenIdx===o)&&pk!==o)return '';
     if(show&&!a.skipped){if(o===q.correct)c=o===a.chosenIdx?'ok':'rev';else if(o===a.chosenIdx)c='bad';}
     else if(show&&a.skipped&&o===q.correct)c='rev';
-    else if(sheet&&!S.done&&pk===o)c='sel';
-    return `<button type="button" class="k137-o ${c}" data-o="${o}"${show?' disabled':''}><b>${L[o]||o+1}</b><span>${t}</span>${c==='ok'||c==='rev'?'<span class="ms k137-oi">check_circle</span>':c==='bad'?'<span class="ms k137-oi">cancel</span>':''}</button>`;}).join('');
+    else if(sheet&&pk===o)c='sel';
+    return `<button type="button" class="k137-o ${c}${show?' lk':''}" data-o="${o}"${show?' aria-disabled="true"':''}><b>${L[o]||o+1}</b><span>${t}</span>${c==='ok'||c==='rev'?'<span class="ms k137-oi">check_circle</span>':c==='bad'?'<span class="ms k137-oi">cancel</span>':''}</button>`;}).join('');
   const st=show?(a.skipped?'skip':a.correct?'good':'wrong'):sheet&&pk!=null?'picked':'';
-  return `<section class="k137-q ${st}" data-i="${i}" id="k137-q-${i}">
+  return `<section class="k137-q ${st}${HP[q.courseId]?' pdf':''}${S.focus===q?' foc':''}" data-i="${i}" id="k137-q-${i}">
     <div class="k137-qh"><span class="k137-n">${i+1}</span><div class="k137-qt" translate="no">${esc(q.question)}</div>
+      <button type="button" class="k137-fav k145-go" data-go="${i}" title="Voir dans le cours" aria-label="Voir dans le cours"><span class="ms">menu_book</span></button>
       <button type="button" class="k137-fav${fav?' on':''}" data-fav="${i}" title="${fav?'Retirer des favoris':'Ajouter aux favoris'}" aria-label="Favori"><span class="ms${fav?' f':''}">star</span></button></div>
     <div class="k137-os" translate="no">${opts}</div>
+    ${gone.length?`<div class="k137-sk">${goneTxt(gone.length)}</div>`:''}
     ${show&&q.expl?`<div class="k137-ex"><span class="ms">lightbulb</span><span>${q.expl}</span></div>`:''}
     ${show&&a.skipped?'<div class="k137-sk">Sans réponse</div>':''}
   </section>`;
 }
+const goneTxt=n=>n>1?`${n} réponses manquent dans le PDF d’origine`:'1 réponse manque dans le PDF d’origine';
 function footHTML(){
-  const s=sess(),n=S.order.length,done=s?s.answers.filter(a=>a&&!a.skipped).length:0;
-  if(S.mode==='sheet'&&!S.done){const p=Object.keys(S.pick).length;
-    return `<div class="k137-foot"><span>${p} / ${n} réponse${p>1?'s':''} cochée${p>1?'s':''}</span><button type="button" class="btn btn-p" data-k137="fix"><span class="ms">fact_check</span>Corriger ma copie</button></div>`;}
-  const all=s&&s.answers.length>=n;
-  return `<div class="k137-foot${all?' all':''}"><span>${done} / ${n} répondue${done>1?'s':''}${s?' · '+s.correct+' juste'+(s.correct>1?'s':''):''}</span><button type="button" class="btn btn-p" data-k137="end"><span class="ms">flag</span>${all?'Voir les résultats':'Terminer'}</button></div>`;
+  const s=sess(),n=S.order.length,A=s?s.answers.filter(Boolean):[],done=A.filter(a=>!a.skipped).length;
+  if(S.mode==='sheet'&&!S.done){const p=openPicks().length,ok=A.filter(a=>a.correct).length,bad=A.length-ok;
+    return `<div class="k137-foot"><span>${A.length?`<b>${note20(ok,A.length)} / 20</b> sur ${pl(A.length,'corrigée')}${p?` · ${pl(p,'cochée')} à corriger`:''}`:`${p} / ${n} réponse${p>1?'s':''} cochée${p>1?'s':''}`}</span>
+      <span class="k145-fb">${bad?`<button type="button" class="btn btn-g" data-k137="err" title="Aller à mes erreurs, l’une après l’autre"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="fix"><span class="ms">fact_check</span>${exam(s)||p>=n-A.length?'Corriger ma copie':'Me corriger'}</button></span></div>`;}
+  const all=s&&s.answers.length>=n,bad=A.filter(a=>!a.correct).length;
+  return `<div class="k137-foot${all?' all':''}"><span>${done} / ${n} répondue${done>1?'s':''}${s?' · '+s.correct+' juste'+(s.correct>1?'s':''):''}${all?` · <b>${note20(s.correct,n)} / 20</b>`:''}</span><span class="k145-fb">${bad&&all?`<button type="button" class="btn btn-g" data-k137="err"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="end"><span class="ms">flag</span>${all?'Voir les résultats':'Terminer'}</button></span></div>`;
 }
+const TOPT={now:'<b>Liste</b> · coche, la correction s’affiche, puis descends à la suivante',theme:'<b>Feuille d’examen</b> · corrigée à la fin de chaque thème, ou dès que tu cliques sur « Me corriger »',end:'<b>Feuille d’examen</b> · corrigée à la fin, ou dès que tu cliques sur « Me corriger »'};
 function renderList(){
-  const b=$('k137-L');if(!b)return;
-  b.innerHTML=`<div class="k137-top"><span class="ms">${S.mode==='sheet'?'assignment':'view_agenda'}</span><span>${S.mode==='sheet'?'<b>Feuille d’examen</b> · coche tes réponses, la correction arrive à la fin':'<b>Liste</b> · coche, la correction s’affiche, puis descends à la suivante'}</span></div>`
-    +S.order.map(cardHTML).join('')+footHTML();
+  const b=$('k137-L');if(!b)return;const s=sess(),ex=exam(s),gi=new Map(GR.map((g,k)=>[g.a,k])),ge=new Map(GR.map((g,k)=>[g.b,k]));
+  b.innerHTML=`<div class="k137-top"><span class="ms">${S.mode==='sheet'?'assignment':'view_agenda'}</span><span>${ex?'<b>Examen blanc</b> · coche tes réponses, la correction arrive à la fin':TOPT[S.mode==='sheet'?(when()==='theme'?'theme':'end'):'now']}</span>${ex?'':'<button type="button" class="k145-ch" data-k137="when">Changer</button>'}</div>`
+    +S.order.map((q,i)=>(gi.has(i)?`<h3 class="k145-th" translate="no">${esc(cname(q.courseId))}<small translate="yes">${pl(GR[gi.get(i)].b-i+1,'question')}</small></h3>`:'')+cardHTML(q,i)+(ge.has(i)?endHTML(GR[ge.get(i)],ge.get(i)):'')).join('')+footHTML();
   prog();
 }
-function reCard(i){const el=$('k137-q-'+i);if(!el)return;const t=document.createElement('div');t.innerHTML=cardHTML(S.order[i],i);el.replaceWith(t.firstElementChild);
-  const f=document.querySelector('#k137-L .k137-foot');if(f){const t2=document.createElement('div');t2.innerHTML=footHTML();f.replaceWith(t2.firstElementChild);}prog();}
+function put(el,h){if(!el)return;const t=document.createElement('div');t.innerHTML=h;el.replaceWith(t.firstElementChild);}
+function reCard(i){put($('k137-q-'+i),cardHTML(S.order[i],i));
+  put(document.querySelector('#k137-L .k137-foot'),footHTML());const k=GR.findIndex(g=>i>=g.a&&i<=g.b);if(k>=0)put($('k145-te-'+k),endHTML(GR[k],k));prog();}
+/* tout redessiner sans bouger la page */
+function reList(){const m=kq()&&kq().querySelector('.kq-main'),a=m?m.scrollTop:0,y=window.scrollY;renderList();if(m)m.scrollTop=a;window.scrollTo(0,y);}
 function prog(){
-  const s=sess();if(!s)return;const n=s.qs.length,a=s.answers.length;
-  const bar=$('qprog');if(bar)bar.style.width=(S.mode==='sheet'&&!S.done?Object.keys(S.pick).length:a)/n*100+'%';
-  const qn=$('qn');if(qn)qn.textContent=(S.mode==='sheet'&&!S.done?Object.keys(S.pick).length:a)+' / '+n;
-  const sc=$('qsc');if(sc)sc.textContent=S.mode==='sheet'&&!S.done?'correction à la fin':s.correct+' bonne'+(s.correct>1?'s':'');
+  const s=sess();if(!s)return;const n=s.qs.length,a=s.answers.length,later=S.mode==='sheet'&&!S.done,t=later?a+openPicks().length:a;
+  const bar=$('qprog');if(bar)bar.style.width=t/n*100+'%';
+  const qn=$('qn');if(qn)qn.textContent=t+' / '+n;
+  const sc=$('qsc');if(sc)sc.textContent=later&&!a?(when()==='theme'?'corrigé par thème':'correction à la fin'):s.correct+' bonne'+(s.correct>1?'s':'')+(later?' sur '+a:'');
 }
 function scrollToCard(i,smooth){const el=$('k137-q-'+i);if(el)el.scrollIntoView({block:'center',behavior:smooth===false?'auto':'smooth'});}
 /* enregistre une réponse exactement comme selAns (sans toucher à l'affichage « une par une ») */
 function record(q,oi,secs){
   const s=sess();if(!s)return null;
   const k=s.answers.length,i=s.qs.indexOf(q);if(i<0||i<k)return null;
-  if(i!==k){const t=s.qs[k];s.qs[k]=q;s.qs[i]=t;}
+  if(i!==k){s.qs.splice(i,1);s.qs.splice(k,0,q);}   /* v145 : les autres gardent leur ordre (thèmes) */
   s.cur=k;
   const skipped=oi<0,ok=!skipped&&oi===q.correct;
   if(ok)s.correct++;
-  const a={q,chosenIdx:oi,correct:ok,skipped,timeSpent:secs};s.answers.push(a);
+  const a={q,chosenIdx:oi,correct:ok,skipped,timeSpent:secs,_shown:true};s.answers.push(a);
   if(!skipped){try{kcCountAnswer(a);}catch(e){}try{recordAnswer(q.id,ok,secs);}catch(e){}}
   s.cur=Math.min(s.answers.length,s.qs.length-1);
   return a;
@@ -128,36 +174,87 @@ function onClick(e){
   const fv=e.target.closest('[data-fav]');
   if(fv){const q=S.order[+fv.dataset.fav];if(q&&typeof toggleFavorite==='function'){toggleFavorite(q.id);reCard(+fv.dataset.fav);}return;}
   const act=e.target.closest('[data-k137]');
-  if(act){if(act.dataset.k137==='end')finish();else if(act.dataset.k137==='fix')correct();return;}
-  const o=e.target.closest('.k137-o');if(!o||o.disabled)return;
+  if(act){const k=act.dataset.k137;if(k==='end')finish();else if(k==='fix')chooser();else if(k==='fixt'){const g=GR[+act.dataset.g];if(g)chooser(g);}else if(k==='err')nextErr();else if(k==='when'){e.stopPropagation();viewMenu(act);}return;}
+  const gb=e.target.closest('[data-go]');if(gb){goCourse(S.order[+gb.dataset.go]);return;}
+  const o=e.target.closest('.k137-o');
+  if(!o||o.classList.contains('lk')){   /* la question (ou une réponse déjà corrigée) → sa place dans le cours */
+    const c=e.target.closest('.k137-q');if(!c||!c.classList.contains('pdf')||!(o||e.target.closest('.k137-qh,.k137-ex')))return;
+    if(String(getSelection?getSelection():'').length>2)return;goCourse(S.order[+c.dataset.i]);return;}
   const card=o.closest('.k137-q'),i=+card.dataset.i,q=S.order[i],oi=+o.dataset.o;
-  if(S.mode==='sheet'){if(S.done)return;if(S.pick[q.id]===oi)delete S.pick[q.id];else S.pick[q.id]=oi;reCard(i);
-    if(S.pick[q.id]!=null)nextOpen(i,true);return;}
   if(ansOf(q))return;
+  if(S.mode==='sheet'){if(S.pick[q.id]===oi)delete S.pick[q.id];else S.pick[q.id]=oi;focus(q);reCard(i);follow();if(S.pick[q.id]==null)return;
+    if(when()==='theme'&&!exam(s)){const T=S.order.filter(x=>x.courseId===q.courseId);if(T.every(x=>ansOf(x)||S.pick[x.id]!=null)){setTimeout(()=>{if(S.on&&S.pick[q.id]!=null&&!ansOf(q))fixSet(T,cname(q.courseId));},450);return;}}
+    nextOpen(i,true);return;}
   const secs=Math.max(1,Math.min(600,Math.round((Date.now()-S.t)/1000)));S.t=Date.now();
-  if(!record(q,oi,secs))return;
-  persist();reCard(i);follow();
+  if(!record(q,oi,secs))return;S.done=s.answers.length>=s.qs.length;
+  persist();focus(q);reCard(i);follow();
   nextOpen(i,false);
 }
 function nextOpen(i,sheet){
-  let j=-1;for(let x=i+1;x<S.order.length;x++){const q=S.order[x];if(sheet?S.pick[q.id]==null:!ansOf(q)){j=x;break;}}
-  if(j<0)j=firstOpen();
+  const free=q=>!ansOf(q)&&(!sheet||S.pick[q.id]==null);
+  let j=-1;for(let x=i+1;x<S.order.length;x++)if(free(S.order[x])){j=x;break;}
+  if(j<0)j=S.order.findIndex(free);
   if(LSg('kp_qview_auto','1')==='0')return;
   if(j>=0&&j!==i)setTimeout(()=>scrollToCard(j),sheet?250:700);
-  else if(j<0)setTimeout(()=>{const f=document.querySelector('#k137-L .k137-foot');if(f)f.scrollIntoView({block:'center',behavior:'smooth'});},600);
+}
+/* question touchée : cadre + le cours la suit */
+function focus(q){if(S.focus&&S.focus!==q){const j=S.order.indexOf(S.focus),el=$('k137-q-'+j);if(el)el.classList.remove('foc');}S.focus=q;const el=$('k137-q-'+S.order.indexOf(q));if(el)el.classList.add('foc');}
+function goCourse(q){if(!q)return;focus(q);if(typeof window.kcFindInCourse==='function')window.kcFindInCourse();}
+function nextErr(){
+  const B=S.order.map((q,i)=>i).filter(i=>{const a=ansOf(S.order[i]);return a&&!a.correct;});if(!B.length)return;
+  const c=S.focus?S.order.indexOf(S.focus):-1,i=B.find(x=>x>c);const t=i==null?B[0]:i;focus(S.order[t]);scrollToCard(t);follow();
 }
 /* panneau « cours à côté » : suit la dernière question répondue */
 function follow(){try{if(typeof window.kcStudyFollow==='function')window.kcStudyFollow();}catch(e){}}
-async function correct(){
-  const s=sess();if(!s)return;const miss=S.order.filter(q=>S.pick[q.id]==null).length;
-  if(miss&&typeof kcConfirm==='function'&&!(await kcConfirm(`${miss} question${miss>1?'s':''} sans réponse (${miss>1?'compteront comme fausses':'comptera comme fausse'}). Corriger quand même ?`,{ok:'Corriger'})))return;
-  const per=Math.max(1,Math.min(600,Math.round((Date.now()-S.t)/1000/Math.max(1,S.order.length))));
-  S.order.forEach(q=>{if(!ansOf(q))record(q,S.pick[q.id]!=null?S.pick[q.id]:-1,per);});
-  S.done=true;persist();renderList();
-  const b=$('k137-L');if(b){const r=document.createElement('div');r.className='k137-score';const n=s.qs.length;
-    r.innerHTML=`<b>${s.correct} / ${n}</b><span>${Math.round(s.correct/n*20*10)/10} / 20 · les bonnes réponses sont en vert</span>`;b.insertBefore(r,b.children[1]);}
-  const m=kq()&&kq().querySelector('.kq-main');(m||window).scrollTo({top:0,behavior:'smooth'});
+/* ── se faire corriger quand on veut (v145) ── */
+function chooser(g){
+  const s=sess();if(!s)return;const ex=exam(s),scope=g?gQs(g).filter(q=>!ansOf(q)):left(),P=scope.filter(q=>S.pick[q.id]!=null),blank=scope.length-P.length;
+  if(!scope.length)return;
+  if(!blank){fixSet(scope,g?cname(g.c):'');return;}
+  if(g&&!P.length){notif('Coche d’abord tes réponses dans ce thème','err');return;}
+  const o=[],say=b=>`${pl(b,'question')} sans réponse, ${b>1?'comptées fausses':'comptée fausse'}`;
+  if(P.length&&!ex)o.push(['checklist','Seulement ce que j’ai coché',`${pl(P.length,'question')} · les autres restent à faire`,()=>fixSet(P,g?cname(g.c):'')]);
+  if(g)o.push(['bookmark','Tout ce thème',`${pl(scope.length,'question')} · ${say(blank)}`,()=>fixSet(scope,cname(g.c))]);
+  else{
+    if(!ex){const ids=[...new Set(P.map(q=>q.courseId))];if(new Set(S.order.map(q=>q.courseId)).size>1)ids.slice(0,6).forEach(c=>{const T=scope.filter(q=>q.courseId===c),b=T.filter(q=>S.pick[q.id]==null).length;
+      if(T.length===P.length&&!b)return;o.push(['bookmark',cname(c),`${pl(T.length,'question')} · ${b?say(b):'toutes cochées'}`,()=>fixSet(T,cname(c)),1]);});}
+    o.push(['assignment_turned_in','Toute la copie',`${pl(scope.length,'question')} · ${say(blank)}`,()=>fixSet(scope,'')]);
+  }
+  const d=window.kcDlg({icon:'fact_check',title:'Que veux-tu corriger ?',sub:ex?'Ton examen blanc':P.length?'Tu pourras continuer juste après':'Coche au moins une réponse pour avoir ta note en cours de route',foot:false,
+    body:`<div class="k145-ol">${o.map((x,i)=>`<button type="button" data-i="${i}"${i?'':' class="on"'}><span class="ms">${x[0]}</span><span><b${x[4]?' translate="no"':''}>${esc(x[1])}</b><small>${esc(x[2])}</small></span><span class="ms">chevron_right</span></button>`).join('')}</div>`,
+    onOpen(bg){bg.addEventListener('click',e=>{const b=e.target.closest('.k145-ol [data-i]');if(!b)return;d.close();setTimeout(o[+b.dataset.i][3],200);});}});
 }
+function fixSet(Q,label){
+  const s=sess();if(!s)return;Q=Q.filter(q=>!ansOf(q));if(!Q.length)return;
+  const per=Math.max(1,Math.min(600,Math.round((Date.now()-S.t)/1000/Q.length))),A=[];S.t=Date.now();
+  Q.forEach(q=>{const a=record(q,S.pick[q.id]!=null?S.pick[q.id]:-1,per);if(a)A.push(a);});
+  S.done=s.answers.length>=s.qs.length;persist();reList();follow();noteDlg(whole(A,label),label);
+}
+/* la note : ce qui vient d'être corrigé, par thème, depuis le début, et les erreurs */
+function noteDlg(A,label){
+  const s=sess();if(!s||!A.length||!window.kcDlg)return;
+  const n=A.length,ok=A.filter(a=>a.correct).length,r=ok/n,bad=A.filter(a=>!a.correct),by=new Map(),all=s.answers.length>=s.qs.length;
+  A.forEach(a=>{const k=a.q.courseId,o=by.get(k)||by.set(k,{n:0,ok:0}).get(k);o.n++;if(a.correct)o.ok++;});
+  const T=s.answers.filter(a=>a&&(!hold(s)||a._shown)),tk=T.filter(a=>a.correct).length,rest=s.qs.length-s.answers.length;
+  const no=q=>S.on?S.order.indexOf(q)+1:s.qs.indexOf(q)+1;
+  const d=window.kcDlg({icon:'grade',title:label||'Ta note',sub:all?'Tu as tout fait':`Il te reste ${pl(rest,'question')}`,
+    body:`<div class="k145-n ${r>=.7?'hi':r>=.5?'mi':'lo'}"><b>${note20(ok,n)}<small> / 20</small></b><span>${ok} bonne${ok>1?'s':''} réponse${ok>1?'s':''} sur ${n}</span></div>
+      ${by.size>1?`<div class="k145-by">${[...by].map(([k,o])=>`<div><span translate="no">${esc(cname(k))}</span><b>${o.ok} / ${o.n}</b></div>`).join('')}</div>`:''}
+      ${T.length>n?`<p class="k145-p">Depuis le début : <b>${note20(tk,T.length)} / 20</b> (${tk} sur ${T.length})</p>`:''}
+      ${bad.length?`<details class="k145-er"${bad.length<=4?' open':''}><summary>${pl(bad.length,'erreur')} à revoir</summary><div>${bad.map(a=>`<button type="button" data-e="${s.answers.indexOf(a)}"><em>${no(a.q)}</em><span translate="no"><b>${esc(a.q.question)}</b>${a.skipped?'':`<s>${esc(a.q.answers[a.chosenIdx])}</s>`}<i>${esc(a.q.answers[a.q.correct])}</i></span></button>`).join('')}</div></details>`:'<p class="k145-p">Aucune erreur, bravo !</p>'}`,
+    foot:all?'<button class="btn btn-g" data-x>Relire mes réponses</button><button class="btn btn-p" data-res>Voir les résultats</button>':'<button class="btn btn-p" data-nx>Continuer</button>',
+    onOpen(bg){bg.addEventListener('click',e=>{
+      const er=e.target.closest('[data-e]');if(er){const a=s.answers[+er.dataset.e];d.close();if(S.on){focus(a.q);scrollToCard(S.order.indexOf(a.q));goCourse(a.q);}else{s.cur=+er.dataset.e;renderQ();}return;}
+      if(e.target.closest('[data-res]')){d.close();if(S.on)finish();else endSession();return;}
+      if(e.target.closest('[data-nx]')){d.close();if(S.on){const i=S.order.findIndex(q=>!ansOf(q)&&S.pick[q.id]==null);if(i>=0)scrollToCard(i);}else if(s.answers[s.cur]&&s.cur+1<s.qs.length&&typeof nextQ==='function')nextQ();}});}});
+}
+/* « une par une » et « grille » : la réponse est déjà enregistrée, on montre seulement la correction */
+function showHeld(Q,label){
+  const s=sess();if(!s)return;const A=s.answers.filter(a=>a&&!a._shown&&(!Q||Q.includes(a.q)));if(!A.length){notif('Réponds d’abord à une question','err');return;}
+  A.forEach(a=>{a._shown=true;});persist();if(typeof renderQ==='function')renderQ();follow();noteDlg(whole(A,label),label);
+}
+/* note d'un thème = toutes ses questions déjà corrigées, pas seulement les dernières */
+function whole(A,label){const s=sess();if(!label||!A.length)return A;const c=A[0].q.courseId;return s.answers.filter(a=>a&&a.q.courseId===c&&(!hold(s)||a._shown));}
 async function finish(){
   const s=sess();if(!s)return;const left=s.qs.length-s.answers.length;
   if(left>0&&typeof kcConfirm==='function'&&!(await kcConfirm(`Il reste ${left} question${left>1?'s':''} sans réponse. Terminer quand même ?`,{ok:'Terminer'})))return;
@@ -173,7 +270,7 @@ window.addEventListener('keydown',e=>{
   const map={'1':0,'2':1,'3':2,'4':3,'5':4,q:0,s:1,d:2,f:3,a:0,z:1,e:2,r:3};const k=e.key.toLowerCase();
   if(k in map||k==='enter'||k===' '||k==='arrowleft'||k==='arrowright'){
     e.preventDefault();e.stopImmediatePropagation();
-    const i=S.mode==='sheet'?S.order.findIndex(q=>S.pick[q.id]==null):firstOpen();
+    const i=S.mode==='sheet'?S.order.findIndex(q=>S.pick[q.id]==null&&!ansOf(q)):firstOpen();
     if(k==='enter'||k===' '){if(i>=0)scrollToCard(i);return;}
     if(!(k in map)||i<0)return;
     const b=document.querySelector(`#k137-q-${i} .k137-o[data-o="${map[k]}"]`);if(b)b.click();
@@ -191,18 +288,34 @@ function headBtn(){
 }
 function setView(v){
   const s=sess();
-  if(S.on&&S.mode==='sheet'&&!S.done&&v!=='sheet'&&Object.keys(S.pick).length){notif('Corrige d’abord ta copie (ou garde la feuille d’examen)','err');return;}
-  LSs('kp_qview',v);
+  if(S.on&&S.mode==='sheet'&&v!=='sheet'&&openPicks().length){notif('Fais d’abord corriger ce que tu as coché (bouton « Me corriger »)','err');return;}
+  const w=when();LSs('kp_qview',v);LSs('kp_qcorr',v==='list'?'now':v==='sheet'?(w==='now'?'end':w):w);told();
   if(inQuiz()&&s&&(v==='one'||v==='grid')&&S.on){leaveList();
     if(s.answers.length>=s.qs.length){s.cur=s.qs.length-1;}else s.cur=s.answers.length;
     if(typeof renderQ==='function')renderQ();}
   applyView();
   if(s&&s.isSurvival&&(v==='list'||v==='sheet'))notif('Le mode Survie reste une question à la fois','ok');
 }
+/* quand être corrigé */
+function setWhen(w){
+  const s=sess(),v=view(),P=S.on&&S.mode==='sheet'&&w==='now'?openPicks():[];if(w===when())return;
+  if(exam(s)&&inQuiz()){notif('L’examen blanc est toujours corrigé à la fin','ok');return;}
+  if(s&&when()==='now')(s.answers||[]).forEach(a=>{if(a)a._shown=true;});   /* déjà corrigées : elles le restent */
+  LSs('kp_qcorr',w);if(v==='list'&&w!=='now')LSs('kp_qview','sheet');else if(v==='sheet'&&w==='now')LSs('kp_qview','list');
+  told();if(!inQuiz()||!s)return;
+  if(P.length)fixSet(P,'');
+  if(S.on){S.mode=null;applyView();}else if(typeof renderQ==='function')renderQ();
+  notif('Correction : '+WHENS.find(x=>x[0]===w)[2].toLowerCase(),'ok');
+}
+function told(){paintView();document.dispatchEvent(new CustomEvent('kc-qview'));}
+const whenHTML=()=>`<div class="mb3-sec">Quand me corriger ?</div><div class="k145-wh">${WHENS.map(x=>`<button type="button" class="k143-k${x[0]===when()?' on':''}" data-k145w="${x[0]}" aria-pressed="${x[0]===when()}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</div><p class="k145-p">${when()==='now'?'La bonne réponse s’affiche dès que tu réponds.':'Tu peux aussi te faire corriger à tout moment avec « Me corriger », puis continuer.'}</p>`;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-k145w]');if(b){e.preventDefault();setWhen(b.dataset.k145w);return;}
+  if(e.target.closest&&e.target.closest('#k145-me'))showHeld(null,'');});
 function viewMenu(b){
   if(typeof window.kcAhMenu!=='function')return;
   const cur=view();
-  window.kcAhMenu(b,VIEWS.map(x=>[x[0]===cur?'radio_button_checked':x[1],x[2]+(x[0]===cur?' ✓':''),()=>setView(x[0])]));
+  const s=sess(),w=when(),V=VIEWS.map(x=>[x[0]===cur?'radio_button_checked':x[1],x[2]+(x[0]===cur?' ✓':''),()=>setView(x[0])]);
+  window.kcAhMenu(b,exam(s)?V:V.concat('-',WHENS.map(x=>[x[0]===w?'radio_button_checked':x[1],'Corrigé '+x[2].charAt(0).toLowerCase()+x[2].slice(1)+(x[0]===w?' ✓':''),()=>setWhen(x[0])])));
 }
 
 /* ═════════════ 2 + 1. fenêtre « Réviser » : favoris + affichage + « déjà fait N fois » ═════════════ */
@@ -220,7 +333,7 @@ function modalExtras(){
   let vr=$('k137-view');
   if(!vr){vr=document.createElement('div');vr.id='k137-view';vr.className='k137-view';
     opts.after(vr);
-    vr.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;LSs('kp_qview',b.dataset.v);paintView();});}
+    vr.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;setView(b.dataset.v);});}
   paintView();
   const qs=window._blockQs||[],nf=favIn(qs).length;
   FAV.on=false;const sw=$('k137-fav-sw');if(sw)sw.checked=false;
@@ -232,7 +345,7 @@ function modalExtras(){
     pc.hidden=!p;if(p)pc.textContent=`Déjà fait ${p} fois`;}
 }
 function paintView(){const vr=$('k137-view');if(!vr)return;const v=view();
-  vr.innerHTML=`<div class="mb3-sec">Affichage des questions</div><div class="k137-vs">${VIEWS.map(x=>`<button type="button" data-v="${x[0]}" class="${x[0]===v?'on':''}" title="${esc(x[3])}"><span class="ms">${x[1]}</span><b>${esc(x[2])}</b><small>${esc(x[3])}</small></button>`).join('')}</div>`;}
+  vr.innerHTML=`<div class="mb3-sec">Affichage des questions</div><div class="k137-vs">${VIEWS.map(x=>`<button type="button" data-v="${x[0]}" class="${x[0]===v?'on':''}" title="${esc(x[3])}"><span class="ms">${x[1]}</span><b>${esc(x[2])}</b><small>${esc(x[3])}</small></button>`).join('')}</div>${whenHTML()}`;}
 wrapFn('_initBlocksModal',()=>{setTimeout(modalExtras,0);});
 (function(){const w=()=>{const f=window._getFilteredBlockQs;if(typeof f!=='function'){setTimeout(w,300);return;}if(f._k137f)return;
   const g=function(){const r=f.apply(this,arguments);return FAV.on&&Array.isArray(r)?r.filter(q=>isFavorite(q.id)):r;};g._k137f=true;window._getFilteredBlockQs=g;};w();})();
@@ -245,7 +358,7 @@ wrapFn('_initBlocksModal',()=>{setTimeout(modalExtras,0);});
 /* ═════════════ branchements ═════════════ */
 let ROUND=0;
 wrapFn('launchS',()=>{
-  const s=sess();ROUND=s&&s.qs?passes(s.qs)+1:0;
+  const s=sess();S.focus=null;ROUND=s&&s.qs?passes(s.qs)+1:0;
   S.on=false;S.ses=null;const k=kq();if(k)k.classList.remove('k137-lst');
   setTimeout(applyView,120);
 },()=>{});
@@ -254,8 +367,23 @@ wrapFn('renderQ',()=>{
   const s=sess(),bd=$('qbadges');
   if(bd&&ROUND>=2&&s&&!s.isSurvival&&!bd.querySelector('.k137-round'))bd.insertAdjacentHTML('beforeend',`<span class="badge-pill k137-round" title="Tu as déjà fini ces questions ${ROUND-1} fois"><span class="ms">replay</span>${ord(ROUND)} fois</span>`);
   if(S.on&&s&&S.ses===s){const k=kq();if(k&&!k.classList.contains('k137-lst'))k.classList.add('k137-lst');}
+  heldUI();
+});
+/* « une par une » : « Me corriger » dans les étiquettes, note automatique à la fin d'un thème, réponses absentes du PDF */
+function heldUI(){
+  const s=sess(),bd=$('qbadges');if(!s||S.on||!inQuiz())return;
+  const q=s.qs[s.cur],g=q&&typeof kcGone==='function'?kcGone(q).length:0;let e=$('k145-gone');
+  if(!e){const o=$('qopts');if(o){e=document.createElement('div');e.id='k145-gone';e.className='k137-sk';o.after(e);}}
+  if(e){e.hidden=!g;e.textContent=g?goneTxt(g):'';}
+  if(!bd)return;const old=$('k145-me');if(old)old.remove();
+  if(hold(s)){const n=s.answers.filter(a=>a&&!a._shown).length;if(n)bd.insertAdjacentHTML('beforeend',`<button type="button" class="k145-me" id="k145-me" title="Voir ma note sur ces réponses, puis continuer"><span class="ms">fact_check</span>Me corriger (${n})</button>`);}
+}
+wrapFn('selAns',()=>{
+  heldUI();const s=sess();if(!s||S.on||!hold(s)||when()!=='theme')return;
+  const q=s.qs[s.cur];if(!q)return;const T=s.qs.filter(x=>x.courseId===q.courseId),A=new Set(s.answers.filter(Boolean).map(a=>a.q));
+  if(T.every(x=>A.has(x)))setTimeout(()=>{if(sess()===s&&inQuiz())showHeld(T,cname(q.courseId));},500);
 });
 wrapFn('endSession',null,()=>{if(S.on)leaveList();});
 new MutationObserver(()=>{if(!inQuiz()&&S.on)leaveList();else if(inQuiz())setTimeout(applyView,60);}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
-window.kcQView={get:view,set:setView,S};
+window.kcQView={get:view,set:setView,S,when,setWhen,whenHTML,focus:()=>S.on&&S.ses===sess()&&S.focus&&S.order.includes(S.focus)?S.focus:null};
 })();

@@ -35,7 +35,7 @@ const VW=[['one','crop_portrait','Une par une'],['grid','grid_view','Réponses e
 function build(){
   const p=$('mg-panel-settings');if(!p||$('k141-qcm'))return;
   p.append(
-    card('k141-qcm','quiz','Affichage des QCM','Comment les questions apparaissent quand tu révises',`<div class="k141-vw"></div>`),
+    card('k141-qcm','quiz','Affichage des QCM','Comment les questions apparaissent quand tu révises',`<div class="k141-vw"></div><div class="k145-host"></div>`),
     card('k141-qcm2','tune','Pendant un QCM','Ce qui se passe quand tu réponds',`<div class="k141-sws"></div>
       <div class="k141-bt"><button type="button" class="btn btn-g btn-sm" data-k141b="qbar"><span class="ms">toolbar</span>Barre du haut du QCM</button><button type="button" class="btn btn-g btn-sm" data-k141b="keys"><span class="ms">keyboard</span>Touches pour répondre</button></div>`),
     card('k141-voice','record_voice_over','Voix et ambiance','La voix qui lit tes questions et tes cours, et les sons de fond (pluie, café, feu…)',
@@ -57,6 +57,7 @@ function build(){
 function paint(){
   const w=D.querySelector('#k141-qcm .k141-vw');if(!w)return;const v=LS('kp_qview','one');
   w.innerHTML=VW.map(x=>`<button type="button" class="k141-v${x[0]===v?' on':''}" data-k141v="${x[0]}" aria-pressed="${x[0]===v}"><span class="k141-pv ${x[0]}"><i></i><i></i><i></i><i></i><i></i></span><b>${x[2]}</b></button>`).join('');
+  const wh=D.querySelector('#k141-qcm .k145-host');if(wh&&window.kcQView&&window.kcQView.whenHTML)wh.innerHTML=window.kcQView.whenHTML();
   D.querySelector('#k141-qcm2 .k141-sws').innerHTML=sw('auto',LS('kp_study_auto','1')!=='0','Le cours suit mes réponses','Après chaque réponse, le PDF à côté va au passage qui répond')
     +sw('buddy',LS('kp_buddy','1')!=='0','Mon personnage réagit','Il fête tes bonnes réponses et t’encourage');
 }
@@ -99,6 +100,7 @@ function show(){
   if(TAB==='keys'&&typeof window.kcKeysRender==='function')window.kcKeysRender();
   if(TAB==='data'&&window.kcStorageLine)window.kcStorageLine();
 }
+D.addEventListener('kc-qview',()=>{if($('k141-qcm'))paint();});
 let OLD=null;
 function go(t,top){
   TAB=TABS.some(x=>x[0]===t)?t:'gen';const i=D.querySelector('#k141-nav input');if(i&&i.value){i.value='';}if(Q){Q='';const p=$('mg-panel-settings');p.classList.remove('k141-q');}

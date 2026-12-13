@@ -53,7 +53,7 @@ function sync(){
   if(!S||!S.qs||document.body.dataset.screen!=='quiz')return;
   const q=S.qs[S.cur];if(!q)return;
   const mk=modeKey(S),M=MODES[mk],total=S.qs.length,ans=S.answers||[],a=ans[S.cur];
-  const answered=!!a&&!a.skipped;
+  const answered=!!a&&!a.skipped,hold=!!(window.kcHold&&window.kcHold(S)),hid=!!(a&&hold&&!a._shown);   /* v145 : corrigé plus tard → rien ne doit montrer la réponse */
 
   // En-tête : icône du mode
   const ic=$('kq-mode-ic');if(ic){ic.className='kq-sq sm '+M.tone;ic.firstElementChild.textContent=M.icon;}
@@ -73,7 +73,7 @@ function sync(){
       right.innerHTML=`<span><strong class="kh-num">${n}</strong> ${n>1?'répondues':'répondue'} · <strong class="kh-num">${sk}</strong> ${sk>1?'passées':'passée'}</span>`;
     }else{
       const c=S.correct||0;
-      right.innerHTML=`<span class="kq-good"><span class="ms f">check_circle</span><strong class="kh-num">${c}</strong>&nbsp;${c>1?'bonnes':'bonne'}</span>`;
+      right.innerHTML=hold?`<span><strong class="kh-num">${ans.length}</strong> ${ans.length>1?'répondues':'répondue'}</span>`:`<span class="kq-good"><span class="ms f">check_circle</span><strong class="kh-num">${c}</strong>&nbsp;${c>1?'bonnes':'bonne'}</span>`;
     }
   }
 
@@ -90,14 +90,14 @@ function sync(){
 
   // Réponses : en Annales, jamais de correction pendant l'épreuve (même en revenant en arrière)
   const box=$('qopts'),opts=[...box.children];
-  if(mk==='annales'&&a&&!a.skipped&&opts.some(o=>o.classList.contains('correct')||o.classList.contains('reveal')||o.classList.contains('wrong'))){
-    opts.forEach((o,i)=>{o.classList.remove('correct','reveal','wrong');o.classList.toggle('annales-selected',i===a.chosenIdx);});
+  if((mk==='annales'||hid)&&a&&!a.skipped&&opts.some(o=>o.classList.contains('correct')||o.classList.contains('reveal')||o.classList.contains('wrong'))){
+    opts.forEach((o,i)=>{o.classList.remove('correct','reveal','wrong');o.classList.toggle('annales-selected',(o.dataset.o!=null?+o.dataset.o:i)===a.chosenIdx);});
   }
   box.classList.toggle('is-locked',!!a);
 
   // Verdict + explication + rappel de fiche
   let verdict='';
-  if(answered&&mk!=='annales'){
+  if(answered&&mk!=='annales'&&!hid){
     const ci=opts.findIndex(o=>o.classList.contains('correct')||o.classList.contains('reveal'));
     verdict=a.correct
       ?`<div class="kq-verdict ok"><span class="ms f">check_circle</span>Bonne réponse<span class="kq-xp"><span class="ms f">bolt</span>+${xpPerCorrect()} XP</span></div>`
@@ -106,7 +106,7 @@ function sync(){
   $('kq-verdict').innerHTML=verdict;
   const ex=$('qexpl');
   if(ex){
-    if(mk==='annales'||!q.expl||!answered){ex.style.display='none';}
+    if(mk==='annales'||hid||!q.expl||!answered){ex.style.display='none';}
     else{
       ex.style.display='';
       ex.innerHTML=`<div class="kq-note-head"><div class="kq-sq sm t-amber"><span class="ms">lightbulb</span></div><h2 class="kq-note-title">Explication</h2></div><div class="kq-note-body">${q.expl}</div>`;
@@ -127,13 +127,13 @@ function sync(){
 
 function renderRail(S,mk){
   const nav=$('kq-nav');if(!nav)return;
-  const ans=S.answers||[],total=S.qs.length;
+  const ans=S.answers||[],total=S.qs.length,hold=!!(window.kcHold&&window.kcHold(S));
   const n=mk==='survie'?Math.max(10,Math.ceil((S.cur+1)/5)*5):total;
   let h='';
   for(let j=0;j<n;j++){
     const a=ans[j];let cls='';
     if(a&&a.skipped)cls='skip';
-    else if(a)cls=mk==='annales'?'done':(a.correct?'ok':'ko');
+    else if(a)cls=mk==='annales'||(hold&&!a._shown)?'done':(a.correct?'ok':'ko');
     if(j===S.cur)cls+=' cur';
     const can=j<=ans.length&&j<total&&j!==S.cur;
     h+=`<button type="button" class="${cls}" ${can?`onclick="khQuizGo(${j})"`:'disabled'}>${j+1}</button>`;
@@ -144,7 +144,7 @@ function renderRail(S,mk){
     ?'<span><i style="background:var(--kc-primary-soft)"></i>Répondue</span><span><i style="border:1px dashed var(--kc-ink-2)"></i>Passée</span><span><i style="box-shadow:inset 0 0 0 2px var(--kc-primary)"></i>En cours</span>'
     :'<span><i style="background:var(--kc-success-soft);box-shadow:inset 0 0 0 1px var(--kc-success)"></i>Bonne</span><span><i style="background:var(--kc-danger-soft);box-shadow:inset 0 0 0 1px var(--kc-danger)"></i>Erreur</span><span><i style="box-shadow:inset 0 0 0 2px var(--kc-primary)"></i>En cours</span>';
 
-  const sc=$('kq-score'),right=S.correct||0,done=ans.filter(a=>!a.skipped).length,wrong=done-right;
+  const vis=hold?ans.filter(a=>a._shown):ans,sc=$('kq-score'),right=hold?vis.filter(a=>a.correct).length:S.correct||0,done=vis.filter(a=>!a.skipped).length,wrong=done-right;
   if(mk==='annales'){
     const skp=ans.filter(a=>a.skipped).length;
     sc.innerHTML=`<div class="kq-rail-title"><span>Barème</span><span class="ms" style="font-size:18px">balance</span></div>
@@ -159,6 +159,7 @@ function renderRail(S,mk){
   }else{
     if(S._kxpT==null)S._kxpT=Date.now();
     const xp=sessAnswerXP(S)+sessBonusLog(S).reduce((t,b)=>t+b.xp,0);
+    if(hold&&!done){sc.innerHTML=`<div class="kq-rail-title"><span>Score</span></div><p class="kq-rail-foot">Ta note s’affiche quand tu te fais corriger.</p>`;return;}
     sc.innerHTML=`<div class="kq-rail-title"><span>Score</span></div>
       <div class="kq-score-big"><span class="kh-num">${done?Math.round(right/done*100):0} %</span> <small>de réussite</small></div>
       <div class="kq-rows"><div class="kq-row"><span><span class="ms" style="color:var(--kc-success)">check_circle</span>Bonnes</span><b>${right}</b></div>

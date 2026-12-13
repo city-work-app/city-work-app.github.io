@@ -27,7 +27,11 @@ const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e
 const SS=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
 const inQuiz=()=>document.body.dataset.screen==='quiz';
 const sess=()=>G('session',null);
-const curQ=()=>{const s=sess();return s&&s.qs?s.qs[s.cur]:null;};
+/* v145 : en liste / feuille d'examen, la question en cours = celle qu'on a touchée (kcQView.focus) */
+const focQ=()=>{const K=window.kcQView;return K&&K.focus?K.focus():null;};
+const curQ=()=>{const f=focQ();if(f)return f;const s=sess();return s&&s.qs?s.qs[s.cur]:null;};
+/* sa réponse, si elle a déjà été corrigée */
+const curA=()=>{const s=sess();if(!s||!s.answers)return null;const f=focQ(),a=f?s.answers.find(x=>x&&x.q===f):s.answers[s.cur];return a&&!(window.kcHold&&window.kcHold(s)&&!a._shown)?a:null;};
 function wrapFn(name,after,before){
   (function w(){const f=window[name];if(typeof f!=='function'){setTimeout(w,300);return;}if(f['_kst_'+name])return;
     const g=function(){if(before)try{before.apply(this,arguments);}catch(e){console.warn(name,e);}const r=f.apply(this,arguments);if(after)try{after.call(this,r,arguments);}catch(e){console.warn(name,e);}return r;};
@@ -437,7 +441,7 @@ function afterLoad(){
   if(ST.mode==='fiche'){ficheHit(q,ST.goAfter);ST.goAfter=false;return;}
   if(ST.goAfter&&ST.pdf&&!ST.loading){ST.goAfter=false;goTo(q,true);return;}
   computeHits(q);renderHits(false);
-  const ses=sess(),ans=ses&&ses.answers&&ses.answers[ses.cur];
+  const ans=curA();
   if(ans&&LS('kp_study_auto','1')!=='0'&&hlOn())showHit(true);
 }
 function emptyHTML(cid){
@@ -776,10 +780,10 @@ function renderHits(){
   const el=$('kst-hits');if(!el)return;
   if(ST.mode!=='pdf'||!ST.rec){el.innerHTML='';return;}
   if(ST.pick){el.innerHTML=`<div class="kst-pickbar"><span class="ms">ads_click</span><span>Glisse la souris sur les mots pour surligner exactement la phrase, ou clique sur un passage pour le prendre en entier. Re-clique dessus pour l’enlever.</span>${(()=>{const q=curQ();return q&&ST.rec&&((ST.rec.links||{})[q.id]||[]).length?'<button type="button" class="btn btn-g btn-sm" data-st="unpick" title="Effacer tout ce que tu as surligné pour cette question"><span class="ms">delete</span>Tout effacer</button>':'';})()}<button type="button" class="btn btn-p btn-sm" data-st="pick">Terminé</button></div>`;return;}
-  const s=sess(),answered=!!(s&&s.answers&&s.answers[s.cur]);
+  const answered=!!curA();
   if(!hlOn()&&!ST.reveal){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">visibility_off</span><span>Surlignages cachés</span><button type="button" data-st="reveal">Montrer pour cette question</button></div>`;return;}
   if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button>${undoBtn()}</div>`;return;}
-  el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].pg?'Page indiquée par l’annale, lignes trouvées par les mots':ST.hits[0].ai?'Passage vérifié par l’IA':'Passage trouvé par les mots'}">${ST.hits[0].manual?'push_pin':ST.hits[0].pg?'menu_book':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}"${h.none?' title="Page indiquée par l’annale : aucune phrase n’y reprend assez les mots de la question"':''}>p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button>${ST.hits[0].manual?'<button type="button" class="kst-lnk kst-unpick" data-st="unpick" title="Effacer ma correction (le passage trouvé automatiquement revient)"><span class="ms">delete</span>Effacer</button>':''}${undoBtn()}</div>`;
+  el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].pg?'Page indiquée par l’annale, lignes trouvées par les mots':ST.hits[0].ai?'Passage vérifié par l’IA':'Passage trouvé par les mots'}">${ST.hits[0].manual?'push_pin':ST.hits[0].pg?'menu_book':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered||ST.shown?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}"${h.none?' title="Page indiquée par l’annale : aucune phrase n’y reprend assez les mots de la question"':''}>p. ${h.p}</button>`).join('')}${ST.weak&&!ST.hits[0].manual?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>':''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button>${ST.hits[0].manual?'<button type="button" class="kst-lnk kst-unpick" data-st="unpick" title="Effacer ma correction (le passage trouvé automatiquement revient)"><span class="ms">delete</span>Effacer</button>':''}${undoBtn()}</div>`;
 }
 /* v98 : amener un endroit de la page au tiers de l'écran. Avant, on utilisait offsetTop, qui se compte depuis le haut du PANNEAU :
    la hauteur des barres (« Retrouver la question », « Dans le cours : p. 2 »…) était comptée en trop → le passage finissait caché au-dessus. */
@@ -870,7 +874,7 @@ function openFiche(){
 function ficheHit(q,scroll){
   const els=[...document.querySelectorAll('#kst-pages .kst-fiche :is(p,li,td,h2,h3,h4,blockquote)')].filter(e=>!e.querySelector('p,li'));
   els.forEach(e=>e.classList.remove('kst-fh'));
-  const s=sess(),answered=!!(s&&s.answers&&s.answers[s.cur]);if(!answered&&!scroll)return;
+  const answered=!!curA();if(!answered&&!scroll)return;
   const words=new Set(fold((q.answers[q.correct]||'')+' '+q.question).split(/[^a-z0-9]+/).filter(w=>w.length>3));
   let best=null,bs=0;els.forEach(e=>{const ws=fold(e.textContent).split(/[^a-z0-9]+/);let n=0;ws.forEach(w=>{if(words.has(w))n++;});const sc=n/Math.sqrt(ws.length+4);if(sc>bs){bs=sc;best=e;}});
   if(best&&bs>.3){best.classList.add('kst-fh');best.scrollIntoView({block:'center',behavior:'smooth'});}
@@ -888,13 +892,13 @@ wrapFn('selAns',()=>{
   const q=curQ();
   setTimeout(()=>{
     if(TR.shown&&q&&curQ()===q){const to=TR.shown.to;TR.shown=null;trApply(to,true);}
-    if(ST.open&&q&&curQ()===q&&LS('kp_study_auto','1')!=='0'&&hlOn()){if(ST.mode==='fiche')ficheHit(q,true);else goTo(q,false);}
+    if(ST.open&&q&&curQ()===q&&curA()&&LS('kp_study_auto','1')!=='0'&&hlOn()){if(ST.mode==='fiche')ficheHit(q,true);else goTo(q,false);}
     resSave();
   },60);
 });
 /* v137 : mode liste (kc-v137.js) → le panneau suit la question qu'on vient de répondre */
 window.kcStudyFollow=function(){const q=curQ();if(!ST.open||!q)return;if(q.courseId!==ST.cid){loadCourse(q.courseId);return;}
-  if(LS('kp_study_auto','1')!=='0'&&hlOn()){if(ST.mode==='fiche')ficheHit(q,true);else goTo(q,false);}resSave();};
+  if(curA()&&LS('kp_study_auto','1')!=='0'&&hlOn()){if(ST.mode==='fiche')ficheHit(q,true);else goTo(q,false);}else{ST.reveal=false;ST.shown=false;ST.hi=0;afterLoad();redrawAll();}resSave();};
 /* le panneau s'ouvre si on l'a demandé au lancement (fenêtre Réviser) */
 wrapFn('launchS',()=>{
   const want=ST.want;ST.want=false;TR.sticky=null;
@@ -926,7 +930,7 @@ function resSave(){
   o[CURKEY]={key:CURKEY,label:CURKEY.startsWith('c:')&&c?c.name:String(s.mode||'Quiz'),folderName:f?f.name:'',courseId:CURKEY.startsWith('c:')?CURKEY.slice(2):null,savedAt:Date.now(),
     qids:s.qs.map(q=>q.id),cur,correct:s.correct,mode:s.mode,isFlash:s.isFlash,isRetry:s.isRetry,isHard:s.isHard,isSurvival:false,isAnnales:s.isAnnales,
     lives:s.lives,survivalStreak:0,sessionStart:G('sessionStart',Date.now()),elapsed:Math.max(0,Math.floor((Date.now()-G('sessionStart',Date.now()))/1000)),rBack:G('rBack','home'),
-    answers:answers.filter(a=>a&&a.q).map(a=>({qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent,cnt:a._cnt?1:0})),
+    answers:answers.filter(a=>a&&a.q).map(a=>({qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent,cnt:a._cnt?1:0,sh:a._shown?1:0})),
     blocks:window._blocks?{i:window._currentBlock,n:window._blocks.length}:null};
   const ks=Object.keys(o).sort((a,b)=>o[b].savedAt-o[a].savedAt);ks.slice(RES_MAX).forEach(k=>delete o[k]);
   JS(RES_KEY,o);

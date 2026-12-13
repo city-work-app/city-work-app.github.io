@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kineplus-v144';
+const CACHE_NAME = 'kineplus-v145';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

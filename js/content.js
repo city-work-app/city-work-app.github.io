@@ -252,7 +252,7 @@ function saveResumeSession(){
   try{
     // Filtrer les réponses null avant sérialisation
     const safeAnswers=(session.answers||[]).filter(a=>a&&a.q).map(a=>({
-      qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent,cnt:a._cnt?1:0
+      qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent,cnt:a._cnt?1:0,sh:a._shown?1:0
     }));
     // Trouver le nom du cours/mode pour affichage
     const firstQ=session.qs[session.cur]||session.qs[0];
@@ -327,7 +327,7 @@ function resumeSession(){
   // Restaurer les réponses
   const restoredAnswers=(data.answers||[]).map(a=>{
     const q=qs.find(x=>x.id===a.qid);
-    return q?{q,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped||false,timeSpent:a.timeSpent||0,_cnt:a.cnt?1:0}:null;
+    return q?{q,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped||false,timeSpent:a.timeSpent||0,_cnt:a.cnt?1:0,_shown:!!a.sh}:null;
   }).filter(Boolean);
   // S'assurer que restoredAnswers.length === cur
   while(restoredAnswers.length<(data.cur||0)) restoredAnswers.push(null);
@@ -2420,6 +2420,9 @@ function showSurvivalGameOver(){
   showScreen('results');
 }
 
+/* v145 : réponses que le PDF d'origine n'a pas (« (opción no conservada) », « (texte non conservé) ») → cachées, sauf si c'est la bonne ou s'il ne resterait plus de choix */
+const RX_GONE=/^\W*(?:opci[oó]n|respuesta|texto|option|r[ée]ponse|texte|proposition)\b.*\b(?:no|non)\s+(?:conservad[ao]|conserv[ée]e?|recordad[ao]|recuperad[ao]|disponible|retrouv[ée]e?)\W*$/i;
+window.kcGone=function(q){const g=[];((q&&q.answers)||[]).forEach((a,i)=>{const t=String(a||'').trim();if(i!==q.correct&&t.length<90&&RX_GONE.test(t))g.push(i);});return (q&&q.answers||[]).length-g.length<2?[]:g;};
 function renderQ(){
   questionStartTime=Date.now();
   const q=session.qs[session.cur];const total=session.qs.length;
@@ -2463,8 +2466,10 @@ function renderQ(){
   const prevAns=session.answers[session.cur];
   if(prevAns){
     // Lecture seule — question déjà répondue (navigation arrière)
+    const gone=kcGone(q);
     q.answers.forEach((a,origIdx)=>{
-      const btn=document.createElement('button');btn.className='ob';btn.style.animationDelay=(0.03+origIdx*0.05)+'s';
+      if(gone.includes(origIdx)&&origIdx!==prevAns.chosenIdx)return;
+      const btn=document.createElement('button');btn.className='ob';btn.dataset.o=origIdx;btn.style.animationDelay=(0.03+origIdx*0.05)+'s';
       btn.disabled=true;
       btn.innerHTML=`<div class="oltr">${L[origIdx]}</div><div class="otxt">${a}</div>`;
       if(!prevAns.skipped){
@@ -2481,7 +2486,7 @@ function renderQ(){
     document.getElementById('qnbtn').textContent=session.cur+1>=session.qs.length?'Voir les résultats →':'Suivante →';
   } else {
     // Question fraîche — affichage normal avec mélange
-    const shuf=shuffle(q.answers.map((a,i)=>({a,i})));
+    const gone=kcGone(q),shuf=shuffle(q.answers.map((a,i)=>({a,i})).filter(o=>!gone.includes(o.i)));
     con._map=shuf.map(o=>o.i);
     shuf.forEach((obj,j)=>{
       const btn=document.createElement('button');btn.className='ob';btn.style.animationDelay=(0.03+j*0.05)+'s';
@@ -2497,7 +2502,7 @@ function selAns(j,oi){
   const timeSpent=Math.round((Date.now()-questionStartTime)/1000);
 
   // ── MODE ANNALES : pas de feedback, juste marquer la sélection ──
-  if(session.isAnnales){
+  if(session.isAnnales||(window.kcHold&&window.kcHold(session))){   /* v145 : aussi quand on a choisi d'être corrigé plus tard */
     all.forEach(o=>o.disabled=true);
     all[j].classList.add('annales-selected');
     if(ok)session.correct++;

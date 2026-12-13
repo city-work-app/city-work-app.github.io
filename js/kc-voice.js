@@ -154,7 +154,7 @@ function readQ(){
   const s=function(j,oi){
     const x=S.apply(this,arguments);
     try{const ses=G('session',null);
-      if(cfg().auto&&ses&&!ses.isAnnales){const q=ses.qs[ses.cur],ok=oi===q.correct;
+      if(cfg().auto&&ses&&!ses.isAnnales&&!(window.kcHold&&window.kcHold(ses))){const q=ses.qs[ses.cur],ok=oi===q.correct;
         const map=($('qopts')||{})._map||[],di=map.indexOf(q.correct);
         const lg=langOf(q.question),W=WORDS[lg];speak([ok?W[2]:W[3]+' '+(di>=0?L[di]+' : ':'')+q.answers[q.correct]+'.',q.expl||''],{lang:lg}).catch(()=>{});}}catch(e){}
     return x;};s._kv=true;window.selAns=s;

@@ -117,7 +117,7 @@ function sync(){
   if(R._kbd)return;
   const w=function(qid,ok){
     const r=R.apply(this,arguments);
-    try{const s=G('session',null);if(visible()&&s&&!s.isAnnales)setTimeout(()=>react(ok?'ok':'ko'),40);}catch(e){}
+    try{const s=G('session',null);if(visible()&&s&&!s.isAnnales&&!(window.kcHold&&window.kcHold(s)))setTimeout(()=>react(ok?'ok':'ko'),40);}catch(e){}
     return r;
   };w._kbd=true;window.recordAnswer=w;
 })();
