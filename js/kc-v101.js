@@ -222,7 +222,7 @@ window.kcQcmHub=()=>showScreen('qcm-hub');
 /* ═════════════ 2. Mode Annales : examen blanc ═════════════ */
 const PEN=[[.33,'−0,33','−0,33 par erreur'],[.25,'−¼','−¼ par erreur'],[0,'0','Sans malus']];
 const NQ=[10,20,40,60,100,0],DUR=[['auto','1 min par question'],['30','30 min'],['60','1 h'],['90','1 h 30'],['120','2 h'],['0','Sans limite']];
-const EX=Object.assign({src:[],n:40,d:'auto',p:1/3},J('kp_exam_cfg',{}));
+const EX=Object.assign({src:[],n:40,d:'auto',p:1/3,o:'pdf'},J('kp_exam_cfg',{}));
 if(Math.abs((+EX.p||0)-1/3)<.01)EX.p=.33;
 const isPen=p=>Math.abs((+EX.p||0)-p)<.01;
 let SHOWM=false;
@@ -264,6 +264,7 @@ function renderExam(){
       <aside class="kx-ex-r">
         ${window.kcThemes&&new Set(exAll(L).map(q=>q.courseId)).size>1?'<div class="k143-th" id="k143-ex"></div>':''}
         <div class="kx-lab">Questions ${seg('n',NQ.map(x=>[x,x||'Toutes']),v=>+v===+EX.n)}</div>
+        <div class="kx-lab">Ordre ${seg('o',[['pdf','Comme le PDF'],['mix','Mélangées']],v=>(EX.o==='mix')===(v==='mix'))}</div>
         <div class="kx-lab">Durée ${seg('d',DUR,v=>v===EX.d)}</div>
         <div class="kx-lab">Barème ${seg('p',PEN.map(x=>[x[0],x[2]]),isPen)}</div>
         ${(()=>{const o=L.filter(x=>EX.src.includes(x.f.id)).reduce((t,x)=>t+x.out,0);return o?`<label class="mb3-opt k146-inr"><span class="mb3-ot"><b>Seulement ce qui est dans le cours</b><small>${pl(o,'question')} hors cours ${window.kcInOn()?(o>1?'enlevées':'enlevée'):(o>1?'gardées':'gardée')}</small></span><span class="mb2-sw"><input type="checkbox" role="switch" data-kin aria-label="Seulement ce qui est dans le cours"${window.kcInOn()?' checked':''}><span class="mb2-sw-track"><span class="mb2-sw-knob"></span></span></span></label>`:'';})()}
@@ -284,8 +285,9 @@ function startExam(){
   const s=new Set(EX.src),P=L.filter(x=>s.has(x.f.id)).map(x=>Object.assign({},x,{q:exCx(x.q)})).filter(x=>x.q.some(q=>pool.includes(q))),n=exN(pool.length);
   /* répartition équitable entre les sujets choisis, puis mélange (une seule annale en entier : ordre du sujet) */
   let qs;
-  if(P.length===1&&n===pool.length)qs=pool.slice();
+  if(EX.o!=='mix'&&n===pool.length)qs=pool.slice();
   else{const B=P.map(x=>shuf(x.q));qs=[];let i=0;while(qs.length<n&&B.some(b=>b.length)){const b=B[i++%B.length];if(b.length)qs.push(b.pop());}qs=shuf(qs);}
+  if(EX.o!=='mix'&&window.kcOrder)qs=window.kcOrder(qs);   /* v147 : thème après thème, comme le PDF */
   const name=P.map(x=>x.f.name).slice(0,2).join(' + ')+(P.length>2?' + '+(P.length-2):'');
   JS('kp_exam_cfg',EX);
   const go=()=>{launchS(qs,name,false,false,false,false,true);const S=G('session',null);if(S){S.exam={limit:exLim(qs.length),name};S.pen=+EX.p;JS('kp_exam_cur',{k:qs.map(q=>q.id).join().slice(0,400),limit:S.exam.limit,pen:S.pen,name});if(typeof renderQ==='function')renderQ();}};
@@ -294,7 +296,7 @@ function startExam(){
 const EA={
   src(v){EX.cx=null;EX.src=EX.src.includes(v)?EX.src.filter(x=>x!==v):EX.src.concat(v);},
   alla(){EX.cx=null;const A=exSrc().filter(x=>x.an).map(x=>x.f.id),all=A.every(x=>EX.src.includes(x));EX.src=EX.src.filter(x=>!A.includes(x)).concat(all?[]:A);if(all&&!EX.src.length)EX.src=['-'];},
-  n(v){EX.n=+v;},d(v){EX.d=v;},p(v){EX.p=+v;},showm(){SHOWM=true;},
+  n(v){EX.n=+v;},o(v){EX.o=v;},d(v){EX.d=v;},p(v){EX.p=+v;},showm(){SHOWM=true;},
   go(){startExam();return false;},
   clr(){kcConfirm('Effacer toutes tes notes d’examen blanc ?',{ok:'Effacer',danger:true}).then(y=>{if(y){JS('kcu_exams',[]);renderExam();}});return false;}
 };

@@ -75,9 +75,10 @@ function applyView(){
 /* reprise : les questions déjà répondues sont devant → on remet l'ordre d'origine (sauf ordre aléatoire) */
 function natural(s){
   const n=s.answers.length,o=s.qs.slice();if(!n||n>=o.length-1&&n<o.length)return o;
-  const ix=new Map((G('questions',[])||[]).map((q,i)=>[q.id,i])),k=q=>ix.has(q.id)?ix.get(q.id):1e9,T=o.slice(n===o.length?0:n);
-  for(let i=1;i<T.length;i++)if(k(T[i])<k(T[i-1]))return o;
-  return o.sort((x,y)=>k(x)-k(y));
+  const T=o.slice(n===o.length?0:n),ok=k=>{for(let i=1;i<T.length;i++)if(k(T[i])<k(T[i-1]))return false;return true;};
+  if(window.kcOrder){const L=window.kcOrder(o),m=new Map(L.map((q,i)=>[q,i]));if(ok(q=>m.get(q)))return L;}   /* v147 : ordre du PDF */
+  const ix=new Map((G('questions',[])||[]).map((q,i)=>[q.id,i])),k=q=>ix.has(q.id)?ix.get(q.id):1e9;
+  return ok(k)?o.sort((x,y)=>k(x)-k(y)):o;
 }
 function enterList(v){
   const s=sess();if(!listable(s))return;

@@ -106,7 +106,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v142.css?v=1">
 <link rel="stylesheet" href="kc-v143.css?v=2">
 <link rel="stylesheet" href="kc-career.css?v=1">
-<link rel="stylesheet" href="kc-v146.css?v=1">
+<link rel="stylesheet" href="kc-v146.css?v=2">
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://api.groq.com" crossorigin>
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
@@ -1995,6 +1995,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
         </div>
         <div class="mb4-r">
           <div id="k146-mode"></div>
+          <div id="k147-ord"></div>
           <div class="mb3-opts">
             <label class="mb3-opt" id="mb2-study">
               <span class="mb3-oic"><span class="ms">menu_book</span></span>
@@ -2006,12 +2007,8 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
               <span class="mb3-ot"><b>Clic sur une question = le cours</b><small>T’emmène à l’endroit du cours qui répond</small></span>
               <span class="mb2-sw"><input type="checkbox" id="k146-go" role="switch" aria-label="Cliquer sur une question ouvre sa place dans le cours"><span class="mb2-sw-track"><span class="mb2-sw-knob"></span></span></span>
             </label>
-            <label class="mb3-opt">
-              <span class="mb3-oic"><span class="ms">shuffle</span></span>
-              <span class="mb3-ot"><b>Ordre aléatoire</b><small>Mélange les questions</small></span>
-              <span class="mb2-sw"><input type="checkbox" id="blocks-shuffle-toggle" role="switch" aria-label="Mélanger les questions"><span id="blocks-shuffle-slider" class="mb2-sw-track"><span id="blocks-shuffle-knob" class="mb2-sw-knob"></span></span></span>
-            </label>
           </div>
+          <input type="checkbox" id="blocks-shuffle-toggle" hidden>
         </div>
       </div>
     </div>
@@ -2947,7 +2944,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <script>KBoot([
   "js/data.js?v=17",
   "js/kc-lang.js?v=4",
-  "js/content.js?v=81",
+  "js/content.js?v=82",
   "js/quiz.js?v=14",
   "js/ui.js?v=34",
   "js/premium.js?v=11",
@@ -3016,7 +3013,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-v96.js?v=5",
   "js/kc-v98.js?v=5",
   "js/kc-v100.js?v=1",
-  "js/kc-v101.js?v=11",
+  "js/kc-v101.js?v=12",
   "js/kc-v125.js?v=4",
   "js/kai-fast.js?v=2",
   "js/kc-explain.js?v=7",
@@ -3024,14 +3021,14 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-v132.js?v=1",
   "js/kc-v133.js?v=4",
   "js/kc-v134.js?v=3",
-  "js/kc-v137.js?v=5",
+  "js/kc-v137.js?v=6",
   "js/kc-v138.js?v=1",
   "js/kc-v141.js?v=4",
   "js/kc-v142.js?v=1",
   "js/kc-v143.js?v=3",
   "js/kc-career-data.js?v=1",
   "js/kc-career.js?v=1",
-  "js/kc-v146.js?v=1"
+  "js/kc-v146.js?v=2"
 ]);</script>
 
 <!-- ══════════ MODAL: RECHERCHE GLOBALE ══════════ -->

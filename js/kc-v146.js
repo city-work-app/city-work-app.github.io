@@ -212,7 +212,7 @@ function setOn(v){
 }
 function paint(){
   const h=$('k146-mode');if(!h)return;const x=on();
-  h.innerHTML=`<div class="mb3-sec">Comment noter ?</div><div class="k146-md">${[[0,'school','Entraînement','Une erreur ne coûte rien'],[1,'balance','Examen','Juste +1 · Faux −0,33 · Rien 0']].map(m=>`<button type="button" data-x="${m[0]}" aria-pressed="${!!m[0]===x}" class="${!!m[0]===x?'on':''}"><span class="ms">${m[1]}</span><span><b>${m[2]}</b><small>${m[3]}</small></span></button>`).join('')}</div>`;
+  h.innerHTML=`<div class="mb3-sec">Comment noter ?</div><div class="k146-md">${[[0,'school','Entraînement','Une erreur ne coûte rien'],[1,'balance','Examen','+1 juste · −0,33 faux']].map(m=>`<button type="button" data-x="${m[0]}" aria-pressed="${!!m[0]===x}" class="${!!m[0]===x?'on':''}"><span class="ms">${m[1]}</span><span><b>${m[2]}</b><small>${m[3]}</small></span></button>`).join('')}</div>`;
 }
 D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#k146-mode [data-x]');if(b)setOn(b.dataset.x==='1');});
 D.addEventListener('kc-qview',paint);
@@ -240,16 +240,30 @@ window.kcIsOut=isOut;window.kcInOn=inOn;window.kcSkipOut=q=>inOn()&&isOut(q);
 window.kcSetOut=(q,v)=>{if(!q||isOut(q)===!!v)return;const o=(G('questions',[])||[]).find(x=>x.id===q.id)||q;[o,q].forEach(x=>{x.nic=v?1:0;x.nicU=1;});try{saveAll();}catch(e){}};
 const SEEN=new Map();
 async function outRefresh(fids){
-  let ch=0;
+  let ch=0,pn=0;
   for(const id of [...new Set(fids)]){const f=(G('folders',[])||[]).find(x=>x.id===id);if(!f||!f.caId||!E()||Date.now()-(SEEN.get(id+f.caId)||0)<3e5)continue;SEEN.set(id+f.caId,Date.now());
     const P=await E().dbGet(window.kcAnnPid(id)||f.caId).catch(()=>null);if(!P||!P.course||!P.qs)continue;
-    const by=new Map(P.qs.map(q=>[q.id,q])),pend=new Set(P.pending||[]),C=new Set((G('courses',[])||[]).filter(c=>c.folderId===id).map(c=>c.id));
-    (G('questions',[])||[]).forEach(q=>{if(!C.has(q.courseId)||!q.ca||q.nicU)return;const p=by.get(q.ca);if(!p)return;const l=(P.links||{})[p.id],has=!!(l&&l.segs&&l.segs.length);
+    const by=new Map(P.qs.map(q=>[q.id,q])),pos=new Map(P.qs.slice().sort((a,b)=>(a.page||0)-(b.page||0)||(a.y||0)-(b.y||0)).map((q,i)=>[q.id,i+1])),pend=new Set(P.pending||[]),C=new Set((G('courses',[])||[]).filter(c=>c.folderId===id).map(c=>c.id));
+    (G('questions',[])||[]).forEach(q=>{if(!C.has(q.courseId)||!q.ca)return;const p=by.get(q.ca);if(!p)return;if(q.pn!==pos.get(p.id)){q.pn=pos.get(p.id);pn++;}if(q.nicU)return;const l=(P.links||{})[p.id],has=!!(l&&l.segs&&l.segs.length);
       const o=p.nic?!(has&&(l.src==='main'||l.ok)):!(p.coursP||[]).length&&!has&&!pend.has(p.id);if((q.nic===1)!==o){if(o)q.nic=1;else delete q.nic;ch++;}});}
-  if(ch)try{saveAll();}catch(e){}
+  if(ch||pn)try{saveAll();}catch(e){}
   return ch;
 }
 window.kcOutRefresh=outRefresh;
+/* ═════════ 4 bis. Ordre des questions (v147) ═════════
+   kp_qord = 'pdf' (thème après thème, comme le PDF ; par défaut) ou 'mix'. q.pn = place de la question dans le PDF de l'annale (outRefresh). */
+let ORD='pdf';
+window.kcOrder=function(qs){
+  const cs=G('courses',[])||[],F=new Map(),C=new Map(),I=new Map((G('questions',[])||[]).map((q,i)=>[q.id,i]));
+  cs.forEach((c,i)=>{if(!F.has(c.folderId))F.set(c.folderId,F.size);C.set(c.id,F.get(c.folderId)*1e5+i);});
+  const K=new Map((qs||[]).map(q=>[q,[C.has(q.courseId)?C.get(q.courseId):1e12,q.pn>0?q.pn:1e9,I.has(q.id)?I.get(q.id):1e9]]));
+  return (qs||[]).slice().sort((a,b)=>{const x=K.get(a),y=K.get(b);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2];});
+};
+function ordPaint(){
+  const h=$('k147-ord');if(!h)return;
+  h.innerHTML=`<div class="mb3-sec">Dans quel ordre ?</div><div class="k146-md">${[['pdf','format_list_numbered','Dans l’ordre','Thème 1, 2, 3… du PDF'],['mix','shuffle','Mélangées','Tous les thèmes au hasard']].map(m=>`<button type="button" data-o="${m[0]}" aria-pressed="${ORD===m[0]}" class="${ORD===m[0]?'on':''}"><span class="ms">${m[1]}</span><span><b>${m[2]}</b><small>${m[3]}</small></span></button>`).join('')}</div>`;
+}
+D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#k147-ord [data-o]');if(!b)return;ORD=b.dataset.o;SS('kp_qord',ORD);ordPaint();});
 const foldsOf=qs=>{const m=new Map((G('courses',[])||[]).map(c=>[c.id,c.folderId]));return [...new Set((qs||[]).map(q=>m.get(q.courseId)).filter(Boolean))];};
 /* ligne « Seulement ce qui est dans le cours » + questions enlevées, sous les filtres */
 function inRow(){
@@ -297,6 +311,9 @@ function modal(){
   paint();inRow();const g=$('k146-go');if(g)g.checked=go();
 }
 let RF=0;
+wrap('openModal',(_,a)=>{if(a[0]!=='modal-blocks')return;ORD=window._wantShuffle?'mix':LS('kp_qord','pdf')==='mix'?'mix':'pdf';window._wantShuffle=false;ordPaint();});
+{const o=window._getFilteredBlockQs;if(typeof o==='function')window._getFilteredBlockQs=function(){const L=o.apply(this,arguments);return ORD==='pdf'?window.kcOrder(L):L;};}
+['launchAllQuestions','launchWithBlocks'].forEach(n=>wrap(n,null,()=>{const b=$('blocks-shuffle-toggle');if(b)b.checked=ORD==='mix';}));
 wrap('openModal',(_,a)=>{if(a[0]!=='modal-blocks')return;const k=++RF;outRefresh(foldsOf(window.kcRawQs?window.kcRawQs():[])).then(n=>{const m=$('modal-blocks');if(n&&k===RF&&m&&m.classList.contains('open'))again();});});
 wrap('_initBlocksModal',()=>{modal();setTimeout(modal,0);});
 })();

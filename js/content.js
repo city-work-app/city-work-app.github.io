@@ -832,7 +832,7 @@ function startMatiereSequential(){
   const blocks=[];const blockNames=[];
   fc.forEach(c=>{
     const cqs=questions.filter(q=>q.courseId===c.id&&!isBoycotted(q.id)&&!(window.kcSkipOut&&window.kcSkipOut(q)));
-    if(cqs.length){blocks.push(cqs);blockNames.push(c.name);}
+    if(cqs.length){blocks.push(window.kcOrder?window.kcOrder(cqs):cqs);blockNames.push(c.name);}
   });
   if(!blocks.length){showNotif('Aucune question disponible.','err');return;}
   window._blocks=blocks;
