@@ -45,7 +45,7 @@ const CAT=[
   {id:'stats',grp:'Pages',n:'Statistiques',ic:'monitoring',t:'green',d:'Ta maîtrise et ton activité',go:()=>fn('showScreen','stats')},
   {id:'social',grp:'Pages',n:'Amis & classement',ic:'group',t:'green',d:'Défie tes amis',go:()=>fn('showScreen','social')},
   {id:'city',grp:'Pages',n:'Ma ville',ic:'location_city',t:'sky',d:'Construis avec tes points',go:()=>fn('showScreen','city')},
-  {id:'house',grp:'Pages',n:'Ma maison',ic:'cottage',t:'orange',d:'Décore ta maison',go:()=>fn('showScreen','house')}
+  {id:'house',grp:'Pages',n:'Mon cabinet',ic:'work',t:'orange',d:'Ta carrière et ton lieu de travail',go:()=>fn('showScreen','house')}
 ];
 const byId=id=>CAT.find(c=>c.id===id);
 const L=()=>{try{const o=JSON.parse(localStorage.getItem('kp_layout2')||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}};

@@ -71,7 +71,13 @@ window.kcColorsApply=()=>apply(true);
 const WKEY='kp_wall_scr';
 function wload(){try{const o=JSON.parse(localStorage.getItem(WKEY)||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}}
 function wsave(o){try{localStorage.setItem(WKEY,JSON.stringify(o));}catch(e){}}
-function wallFor(scr){const o=wload(),g=groupOf(scr);return (g&&o[g.id])||o.all||'on';}
+function wallFor(scr){const o=wload(),g=groupOf(scr),k=g&&o[g.id]?g.id:'all',v=o[k]||'on';
+  return v==='img'&&!wimg(k)?'on':v;}   /* v142 : « photo » sans photo (supprimée, autre appareil) = le fond du site */
+/* v142 (12 déc. 2026) : choisir un fond l'affiche vraiment. Un ancien « couleur unie » ou une photo supprimée le gardait caché
+   partout sans le dire. Les onglets réglés exprès en couleur unie restent comme ils sont, et la carte les nomme. */
+window.kcWallShow=everywhere=>{const o=wload();if(everywhere)Object.keys(o).forEach(k=>delete o[k]);else{delete o.all;delete o.mat;Object.keys(o).forEach(k=>{if(o[k]==='img'&&!wimg(k))delete o[k];});}wsave(o);applyWall();};
+window.kcWallHidden=()=>{const o=wload();return GROUPS.filter(g=>o[g.id]==='off').map(g=>g.n);};
+try{if(!localStorage.getItem('kp_k142_wall')){localStorage.setItem('kp_k142_wall','1');const o=wload();if(o.all==='off'&&hasWall()){delete o.all;wsave(o);}}}catch(e){}
 /* v88 (27 nov. 2026) : une PHOTO propre à un groupe d'écrans (« Ma photo ») — kp_wall_img_<groupe> (grande mémoire) */
 function wallGrp(scr){const o=wload(),g=groupOf(scr);return g&&o[g.id]?g.id:'all';}
 const wimgKey=g=>'kp_wall_img_'+g;
@@ -169,7 +175,7 @@ window.kcColorsOpen=function(g){
         const wb=t.closest('[data-sw]');if(wb){const o=wload(),v=wb.dataset.sw;if(v)o[cur]=v;else delete o[cur];wsave(o);applyWall();redraw(bg);refreshInline();return;}
         if(t.closest('[data-swn]')||(t.closest('[data-swp]')&&!wimg(cur))){const g=cur;pickScreenPhoto(g,()=>{redraw(bg);refreshInline();});return;}
         if(t.closest('[data-swp]')){const o=wload();o[cur]='img';wsave(o);applyWall();redraw(bg);refreshInline();return;}
-        if(t.closest('[data-swd]')){try{localStorage.removeItem(wimgKey(cur));}catch(_){}const o=wload();if(o[cur]==='img'){delete o[cur];if(cur==='all')o.all=hasWall()?'on':'off';}wsave(o);applyWall();redraw(bg);refreshInline();return;}
+        if(t.closest('[data-swd]')){try{localStorage.removeItem(wimgKey(cur));}catch(_){}const o=wload();if(o[cur]==='img')delete o[cur];wsave(o);applyWall();redraw(bg);refreshInline();return;}
         const kb=t.closest('[data-sk]');if(kb&&!kb.disabled){setCur({k:+kb.dataset.sk});redraw(bg);return;}
         if(t.closest('[data-sreset]')){(typeof kcConfirm==='function'?kcConfirm('Remettre les couleurs normales partout ?',{ok:'Remettre'}):Promise.resolve(true)).then(ok=>{if(!ok)return;save({});wsave({});apply(true);applyWall();redraw(bg);refreshInline();});}
       });

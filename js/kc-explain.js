@@ -34,7 +34,7 @@ const LENS=[['tres','Résumé','40 mots au maximum : un vrai résumé en 1 ou 2 
   ['long','Détaillé','250 mots au maximum, avec plus de détails et d’explications.']];
 const PRESETS=[['resume','Résumé',{len:'tres',parts:['sens','ref']}],['normal','Normal',{len:'court',parts:['sens','ref','astuce']}],
   ['exemples','Exemples',{len:'court',parts:['ref','ex']}],['detail','Détaillé',{len:'long',parts:['sens','ref','ex','astuce']}]];
-const DEF={len:'court',parts:['sens','ref','astuce'],lang:'site',speed:'fast',perso:''};
+const DEF={duo:true,len:'court',parts:['sens','ref','astuce'],lang:'site',speed:'fast',perso:''};
 const ALANG=[['site','Langue du site'],['fr','Français'],['es','Español'],['en','English'],['pt','Português'],['it','Italiano'],['de','Deutsch'],['ar','العربية']];
 function cfg(){let c=null;try{c=JSON.parse(localStorage.getItem('kp_kex')||'null');}catch(e){}c=Object.assign({},DEF,c||{});if(!Array.isArray(c.parts))c.parts=DEF.parts.slice();return c;}
 function cfgSave(c){try{localStorage.setItem('kp_kex',JSON.stringify(c));}catch(e){}}
@@ -47,6 +47,15 @@ function system(o){
   if(o.mode==='tr')return `Tu traduis des morceaux de cours de santé (${prof()}) pour un étudiant. Traduis en ${L} TOUT le texte qu'on te donne (ou tout le texte visible sur l'image jointe), fidèlement, sans rien expliquer ni ajouter.
 Garde la mise en forme : un tableau reste un tableau Markdown (mêmes lignes et colonnes), une liste reste une liste, les titres restent des titres, les chiffres et unités ne changent pas.
 Garde les termes médicaux exacts. Pas d'introduction. Si on te pose ensuite une question, réponds-y simplement en ${L}.`;
+  const perso=c.perso&&c.perso.trim()?`\nConsignes personnelles de l'étudiant (à respecter en priorité) : ${c.perso.trim().slice(0,600)}`:'';
+  /* v142 : une question de l'annale (bouton « Expliquer » sur la question) */
+  if(o.mode==='q')return `Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre une question d'examen (QCM).
+Réponds en ${L}, très simplement, comme à un ami. Donne UNIQUEMENT ces parties, dans cet ordre, avec un petit titre en gras :
+1. **La réponse** : la bonne réponse et pourquoi elle est juste (attention aux questions à la négative : « incorrecta », « falsa », « excepto », « fausse »… : la réponse à cocher est alors l'affirmation fausse ; dis-le clairement).
+2. **Les autres** : une ligne très courte par autre proposition, pour dire pourquoi ce n'est pas elle.
+3. **À retenir** : une phrase ou une astuce.
+Longueur : ${c.len==='tres'?'70 mots au maximum':c.len==='long'?'280 mots au maximum':'150 mots au maximum'}.
+Appuie-toi d'abord sur le passage du cours s'il est donné. La réponse marquée « ✓ » vient de l'annale : si elle te paraît fausse, dis-le en une phrase sans la changer. N'invente rien. Pas d'introduction. Markdown simple.`+perso;
   let parts=PARTS.filter(p=>c.parts.includes(p[0]));if(!parts.length)parts=PARTS.slice(0,2);
   const len=(LENS.find(l=>l[0]===c.len)||LENS[1])[2];
   let s=`Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre son cours.
@@ -59,11 +68,13 @@ Longueur : ${len}
 Pas d'introduction ni de formule de politesse. Markdown simple : **gras** pour les mots importants.
 N'invente rien : si le texte ne suffit pas pour savoir à quoi ça renvoie, dis-le et donne le sens le plus probable en médecine / santé.
 Pour les questions suivantes, reste sur ce passage du cours (la longueur peut changer si on te le demande).`;
-  if(c.perso&&c.perso.trim())s+=`\nConsignes personnelles de l'étudiant (à respecter en priorité) : ${c.perso.trim().slice(0,600)}`;
-  return s;
+  return s+perso;
 }
 function firstMsg(o){
   let s='';
+  if(o.mode==='q')return (o.course?`Cours : ${o.course}\n`:'')+(o.ctx?`Passage du cours relié à cette question :\n"""\n${o.ctx}\n"""\n\n`:'')+`Question de l'annale :\n${o.term}\n\nExplique-moi cette question.`;
+  /* v142 : zone entourée qui contient du vrai texte (tableau, question…) : envoyée en texte, la réponse arrive tout de suite */
+  if(o.zone)return (o.course?`Cours : ${o.course}\n`:'')+(o.question?`Question du QCM que je suis en train de faire : ${o.question}\n`:'')+(o.ctx?`\nTexte de la page autour :\n"""\n${o.ctx}\n"""\n`:'')+`\nVoici une zone de la page que j'ai entourée (si c'est un tableau, les colonnes peuvent être à la suite) :\n"""\n${o.term}\n"""\nExplique-moi ce qu'elle dit et ce que je dois en comprendre. Si c'est une question de QCM, dis la bonne réponse et pourquoi les autres sont fausses.`;
   if(o.mode==='tr'){if(o.img)return (o.ctx?`Texte lu dans la zone (peut aider) :\n"""\n${o.ctx}\n"""\n\n`:'')+'Traduis tout le texte de cette zone de mon cours (image jointe).';
     return `Traduis ce morceau de mon cours :\n"""\n${o.term}\n"""`;}
   if(o.img){if(o.course)s+=`Cours : ${o.course}\n`;if(o.question)s+=`Question du QCM que je suis en train de faire : ${o.question}\n`;
@@ -91,7 +102,7 @@ const CHIPS_TR=[['xp','Explique-le','Maintenant, explique-moi simplement ce que 
 function norm(o){
   o=Object.assign({term:'',ctx:'',course:'',question:'',rect:null,box:null},o||{});
   if(o.img&&!o.term)o.term='Zone choisie';
-  o.term=o.mode==='tr'&&!o.img?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,3000):String(o.term||'').replace(/\s+/g,' ').trim().slice(0,400);if(!o.term)return null;
+  o.term=(o.mode==='tr'||o.mode==='q'||o.zone)&&!o.img?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,3000):String(o.term||'').replace(/\s+/g,' ').trim().slice(0,400);if(!o.term)return null;
   o.ctx=String(o.ctx||'').replace(/[ \t]+/g,' ').trim().slice(0,2600);
   return o;
 }
@@ -120,18 +131,18 @@ function prefetch(o){
 /* v137 : explications gardées d'une visite à l'autre (60 dernières) → le même mot s'explique instantanément */
 const KCACHE='kp_kex_cache';
 try{const o=JSON.parse(localStorage.getItem(KCACHE)||'null');if(o&&Array.isArray(o))o.forEach(([k,v])=>{if(k&&v)CACHE.set(k,v);});}catch(e){}
-let keepT=0;function keep(){clearTimeout(keepT);keepT=setTimeout(()=>{try{localStorage.setItem(KCACHE,JSON.stringify([...CACHE.entries()].slice(-60)));}catch(e){}},800);}
+let keepT=0;function keep(){clearTimeout(keepT);keepT=setTimeout(()=>{try{localStorage.setItem(KCACHE,JSON.stringify([...CACHE.entries()].slice(-160)));}catch(e){}},800);}
 function open(o){
   o=norm(o);if(!o)return;
   /* v138 : plusieurs explications côte à côte (réglage « nw ») ; au-delà, la plus ancienne laisse sa place */
   {const mx=innerWidth<640?1:Math.max(1,Math.min(4,cfg().nw||2));const W=wins();while(W.length>=mx)closeW(W.shift());}
   const p=D.createElement('div');p.id='kex';p.className='kex k91-pop';p.setAttribute('translate','no');p.setAttribute('role','dialog');p.setAttribute('aria-label','Explication');
-  p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
+  p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':o.mode==='q'&&o.label?'Expliquer '+esc(o.label):'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
       <button class="k91-x kex-fb${window.KFAST&&KFAST.hasKey()?' kex-fon':''}" data-kx="fast" title="IA ultra-rapide (Groq, gratuite) : réponses presque instantanées"><span class="ms">bolt</span></button>
       <button class="k91-x" data-kx="set" title="Régler les réponses (résumé, exemples, longueur, langue…)"><span class="ms">tune</span></button>
       <button class="k91-x" data-kx="copy" title="Copier l’explication"><span class="ms">content_copy</span></button>
       <button class="k91-x" data-kx="x" title="Fermer (Échap)"><span class="ms">close</span></button></div>
-    ${o.img?`<div class="kex-term kex-img"><img src="${o.img}" alt="Zone envoyée à l’IA"></div>`:`<div class="kex-term">« ${esc(o.term.length>160?o.term.slice(0,160)+'…':o.term)} »</div>`}
+    ${o.img?`<div class="kex-term kex-img"><img src="${o.img}" alt="Zone envoyée à l’IA"></div>`:`<div class="kex-term">« ${esc((o.show||o.term).length>160?(o.show||o.term).slice(0,160)+'…':(o.show||o.term))} »</div>`}
     <div class="kex-body"></div>
     <div class="kex-chips">${(o.mode==='tr'?CHIPS_TR:CHIPS).map(c=>`<button data-kc="${c[0]}">${c[1]}</button>`).join('')}</div>
     <form class="kex-f"><input class="kex-in" type="text" placeholder="Une autre question sur ce passage…" autocomplete="off" spellcheck="true"><button class="kex-go" type="submit" title="Demander"><span class="ms">arrow_upward</span></button></form>`;
@@ -152,7 +163,7 @@ function open(o){
 const wins=()=>[...D.querySelectorAll('.kex')];
 const live=me=>!!me&&me.el._kx===me&&me.el.isConnected;
 function closeW(p){
-  const me=p&&p._kx;if(me){try{me.ctl&&me.ctl.abort();}catch(e){}try{me.ses&&me.ses.destroy&&me.ses.destroy();}catch(e){}p._kx=null;}
+  const me=p&&p._kx;if(me){try{me.ctl&&me.ctl.abort();}catch(e){}try{me.ctl2&&me.ctl2.abort();}catch(e){}try{me.ses&&me.ses.destroy&&me.ses.destroy();}catch(e){}p._kx=null;}
   if(p)p.remove();const W=wins();S=W.length?W[W.length-1]._kx:null;tile();
 }
 function close(){wins().forEach(closeW);}
@@ -195,13 +206,15 @@ function drag(p){
   const end=e=>{if(st&&e.pointerId===st.id)st=null;};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
 }
 function onClick(e){
+  const k2=e.target.closest('[data-k2]');
+  if(k2){const tw=k2.closest('.kex-a')&&k2.closest('.kex-a')._tw;if(!tw)return;tw.sel=+k2.dataset.k2;if(tw.sel&&tw.run&&tw.st!=='ok'&&tw.st!=='run')tw.run();twDraw(tw);fit(S.el);return;}
   const x=e.target.closest('[data-kx]');
   if(x){const a=x.dataset.kx;
     if(a==='x'){closeW(S.el);return;}
     if(a==='set'){setToggle();return;}
     if(a==='apply'){setToggle(false);redo();return;}
     if(a==='reset'){cfgSave(Object.assign({},DEF));setDraw();return;}
-    if(a==='copy'){const t=lastAnswer();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>note('Explication copiée')).catch(()=>{});return;}
+    if(a==='copy'){const tw=S.tw,t=tw&&tw.sel&&tw.txt?tw.txt:lastAnswer();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>note('Explication copiée')).catch(()=>{});return;}
     if(a==='key'){keyThenRetry();return;}
     if(a==='fast'){fastThenRetry();return;}
     if(a==='retry'){retry();return;}
@@ -234,6 +247,9 @@ function setDraw(){
     <div class="kex-lab">Vitesse</div>
     <div class="kex-seg"><button data-ks="speed" data-v="fast" class="${c.speed!=='smart'?'on':''}"><span class="ms">bolt</span>Rapide</button><button data-ks="speed" data-v="smart" class="${c.speed==='smart'?'on':''}"><span class="ms">psychology</span>Plus réfléchie</button></div>
     <div class="kex-fast">${window.KFAST&&KFAST.hasKey()?'<span class="ms">bolt</span><span>IA ultra-rapide <b>activée</b> (Groq)</span><button data-kx="fast">Gérer</button>':'<span class="ms">bolt</span><span>Réponses presque instantanées avec l’IA ultra-rapide <b>Groq</b> (gratuite)</span><button class="kex-pri" data-kx="fast">Activer</button>'}</div>
+    <div class="kex-lab">Qui répond</div>
+    <div class="kex-seg"><button data-ks="duo" data-v="1" class="${c.duo!==false?'on':''}" title="Groq et Gemini expliquent tous les deux : tu passes de l’un à l’autre">Les 2 IA</button><button data-ks="duo" data-v="0" class="${c.duo===false?'on':''}">La plus rapide</button></div>
+    ${c.duo!==false&&!duo()?`<div class="kex-fast"><span class="ms">key</span><span>Pour avoir les deux avis, active aussi <b>${window.KAI&&KAI.hasKey()?'Groq':'Gemini'}</b> (gratuit)</span><button data-kx="${window.KAI&&KAI.hasKey()?'fast':'key'}">Activer</button></div>`:''}
     <div class="kex-lab">Fenêtres côte à côte</div>
     <div class="kex-seg">${[1,2,3,4].map(n=>`<button data-ks="nw" data-v="${n}" class="${(c.nw||2)===n?'on':''}">${n}</button>`).join('')}</div>
     <div class="kex-lab">Langue de la réponse</div>
@@ -248,6 +264,7 @@ function setClick(e){
   else if(b.dataset.ks==='len')c.len=v;
   else if(b.dataset.ks==='speed')c.speed=v;
   else if(b.dataset.ks==='nw')c.nw=+v;
+  else if(b.dataset.ks==='duo')c.duo=v==='1';
   else if(b.dataset.ks==='part'){c.parts=c.parts.includes(v)?c.parts.filter(x=>x!==v):PARTS.map(x=>x[0]).filter(x=>x===v||c.parts.includes(x));if(!c.parts.length)c.parts=[v];}
   cfgSave(c);setDraw();
 }
@@ -275,15 +292,15 @@ async function ask(text,first,label,img){
   if(!S)return;const me=S;
   me.msgs.push({role:'user',text,img:img||''});
   const a=turn(me,first?'':(label||text));busy(me,true);
-  const show=t=>{if(!live(me))return;a.innerHTML=md(t);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
+  const ck=ckOf(me.msgs,me.o),tw=me.tw={a,ck,main:'',who:'',oth:'',txt:'',st:'',sel:0,run:null};a._tw=tw;
+  const show=t=>{if(!live(me))return;tw.main=t;twDraw(tw);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
   let out=null,err=null;
-  const ck=ckOf(me.msgs,me.o);
-  if(CACHE.has(ck)){out=CACHE.get(ck);setEng(me,'déjà expliqué');}
+  if(CACHE.has(ck)){out=CACHE.get(ck);tw.who=CACHE.get(ck+WHO)||'';tw.lazy=true;setEng(me,'déjà expliqué');}
   else if(PRE.has(ck)){   /* v137 : réponse déjà en route depuis le survol du bouton */
     const P=PRE.get(ck);P.used=true;if(P.full)show(P.full);if(P.eng)setEng(me,P.eng+', gratuit');
     const sub=t=>{show(t);if(P.eng)setEng(me,P.eng+', gratuit');};P.subs.add(sub);
     me.ctl={abort(){P.ctls.forEach(c=>{try{c.abort();}catch(_){}});}};
-    try{out=await P.p;}catch(e){out=null;}P.subs.delete(sub);PRE.delete(ck);
+    try{out=await P.p;}catch(e){out=null;}P.subs.delete(sub);PRE.delete(ck);tw.who=P.eng;
     if(!live(me))return;
   }
   /* v135 : COURSE entre les IA gratuites — Groq (ultra-rapide), Gemini, et l'IA sans clé (Pollinations) partent
@@ -298,21 +315,42 @@ async function ask(text,first,label,img){
   }
   if(!live(me))return;
   busy(me,false);
-  if(out){CACHE.set(ck,out);if(CACHE.size>80)CACHE.delete(CACHE.keys().next().value);keep();me.msgs.push({role:'model',text:out});show(out);return;}
+  if(out){const M=me.msgs.slice();CACHE.set(ck,out);if(tw.who)CACHE.set(ck+WHO,tw.who);while(CACHE.size>200)CACHE.delete(CACHE.keys().next().value);keep();me.msgs.push({role:'model',text:out});show(out);second(me,tw,M);return;}
   me.msgs.pop();   /* la question reste à poser (bouton Réessayer / copier vers un autre site) */
   me.pending={text,first,label,img};
   await noAI(me,a,err,first);
 }
-/* les moteurs de la course. Avec une image : seul Gemini la voit ; sans clé Gemini, les autres reçoivent le texte lu dans la zone */
+/* ── v142 : l'avis des DEUX IA (Groq et Gemini) sur le même passage, dans deux petits onglets au-dessus de la réponse ── */
+const WHO='\u0002qui',ALT='\u0002alt',BIG=/^(Gemini|Groq)$/;
+const duo=()=>cfg().duo!==false&&!!(window.KAI&&KAI.hasKey())&&!!(window.KFAST&&KFAST.hasKey());
+function twDraw(tw){
+  const tabs=tw.oth?`<div class="kex-two">${[tw.who||'1re réponse',tw.oth].map((n,i)=>`<button type="button" data-k2="${i}" class="${tw.sel===i?'on':''}"><span class="ms">${/Groq/.test(n)?'bolt':'auto_awesome'}</span>${esc(n)}${i&&tw.st==='run'?'<i></i>':''}</button>`).join('')}</div>`:'';
+  const t=tw.sel?tw.txt:tw.main;
+  tw.a.innerHTML=tabs+(t?md(t):tw.sel&&tw.st==='err'?`<span class="kex-wait">${esc(tw.oth)} n’a pas répondu cette fois. Clique encore sur son nom pour réessayer.</span>`:'<span class="kex-dots"><i></i><i></i><i></i></span>');
+}
+function second(me,tw,M){
+  if(!tw.a||tw.st==='ok'||tw.st==='run')return;
+  if(!duo()||me.o.mode==='tr')return;
+  const L=engines({msgs:M,o:me.o}).filter(x=>BIG.test(x.name)),x=L.find(y=>y.name!==(tw.who||'Groq'));if(!x)return;
+  tw.oth=x.name;
+  const go=()=>{if(tw.st==='run'||tw.st==='ok')return;
+    if(CACHE.has(tw.ck+ALT)){tw.txt=CACHE.get(tw.ck+ALT);tw.st='ok';twDraw(tw);return;}
+    tw.st='run';tw.txt='';twDraw(tw);const c=new AbortController();me.ctl2=c;
+    x.run(c.signal,full=>{if(!live(me))return;tw.txt=full;if(tw.sel)twDraw(tw);},()=>{}).then(full=>{if(!full)throw new Error('vide');tw.txt=full;tw.st='ok';CACHE.set(tw.ck+ALT,full);keep();if(live(me)){twDraw(tw);fit(me.el);}},()=>{tw.st='err';if(live(me))twDraw(tw);});};
+  tw.run=go;
+  if(tw.lazy&&!CACHE.has(tw.ck+ALT)){twDraw(tw);return;}   /* réponse déjà gardée : la 2e IA n'est appelée que si on clique */
+  go();
+}
+/* les moteurs de la course */
 function engines(me){
   const hasImg=me.msgs.some(m=>m.img),gem=!!(window.KAI&&KAI.hasKey()),gq=!!(window.KFAST&&KFAST.hasKey());
   const textMsgs=me.msgs.map(m=>({role:m.role,text:m.text}));
   const zoneText=/\[Texte lu dans la zone\]/.test((me.msgs[0]&&me.msgs[0].text)||'');
   const L=[],sys=system(me.o);
   if(gem)L.push({name:'Gemini',delay:0,run:(signal,onText,onStatus)=>KAI.stream({system:sys,contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}].concat(m.img?[{inlineData:{mimeType:(m.img.match(/^data:([^;]+)/)||[])[1]||'image/jpeg',data:m.img.split(',')[1]}}]:[])})),temperature:.4,fast:cfg().speed!=='smart',signal,onText,onStatus})});
-  /* une image : Gemini la voit, il répond seul ; sans clé Gemini, les autres reçoivent le texte lu dans la zone */
-  if(hasImg&&(gem||!zoneText))return L;
-  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:sys,msgs:textMsgs,signal,onText,maxTokens:cfg().len==='long'?1400:800})});
+  /* v142 : une image → Groq (modèle qui voit les images, très rapide) et Gemini partent ensemble ; sans aucune clé, l'IA sans clé reçoit le texte lu dans la zone */
+  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:sys,msgs:hasImg?me.msgs:textMsgs,signal,onText,maxTokens:cfg().len==='long'||me.o.mode==='tr'?1600:900})});
+  if(hasImg&&(gem||gq||!zoneText))return L;
   if(window.KFAST)L.push({name:'IA sans clé',delay:(gem||gq)?2600:0,run:(signal,onText)=>KFAST.free({system:sys,msgs:textMsgs,signal,onText})});
   return L;
 }
@@ -325,9 +363,9 @@ function race(me,show,a){
     me.ctl={abort(){ctls.forEach(c=>{try{c.abort();}catch(_){}});const e=new Error('aborted');e.name='AbortError';fin(null,e);}};
     const startNow=()=>{timers.forEach(clearTimeout);L.forEach(x=>{if(!x.on)start(x);});};
     const start=x=>{if(over||win||x.on)return;x.on=true;const c=new AbortController();ctls.set(x,c);
-      x.run(c.signal,full=>{if(over||!live(me))return;if(!win){win=x;setEng(me,x.name+', gratuit');ctls.forEach((cc,y)=>{if(y!==x)try{cc.abort();}catch(_){}});timers.forEach(clearTimeout);}if(win===x)show(full);},
+      x.run(c.signal,full=>{if(over||!live(me))return;if(!win){win=x;if(me.tw)me.tw.who=x.name;setEng(me,x.name+', gratuit');ctls.forEach((cc,y)=>{if(y!==x)try{cc.abort();}catch(_){}});timers.forEach(clearTimeout);}if(win===x)show(full);},
         s=>{if(s&&live(me)&&!win&&!a.textContent.trim())a.innerHTML=`<span class="kex-wait">${esc(s)}</span>`;})
-       .then(full=>{if(over)return;if(!win&&full){win=x;setEng(me,x.name+', gratuit');}if(win===x){fin(full);return;}left--;if(!left&&!win)fin(null,errs[0]||new Error('Aucune réponse'));},
+       .then(full=>{if(over)return;if(!win&&full){win=x;if(me.tw)me.tw.who=x.name;setEng(me,x.name+', gratuit');}if(win===x){fin(full);return;}left--;if(!left&&!win)fin(null,errs[0]||new Error('Aucune réponse'));},
              e=>{if(over)return;if(win===x){fin(null,e);return;}if(!(e&&e.name==='AbortError'))errs.push(e);left--;
                if(!left&&!win){const k=errs.find(z=>z&&z.kind==='key');fin(null,k||errs.find(z=>z&&z.kind!=='nokey')||errs[0]);}else if(!win)startNow();});};
     L.forEach(x=>{if(x.delay)timers.push(setTimeout(()=>start(x),x.delay));else start(x);});
@@ -340,7 +378,7 @@ async function fastThenRetry(){if(!window.KFAST||!S)return;const me=S;me.el.styl
 function fastBtn(){const b=S&&S.el.querySelector('[data-kx="fast"].k91-x');if(b)b.classList.toggle('kex-fon',!!(window.KFAST&&KFAST.hasKey()));}
 async function keyThenRetry(){if(!window.KAI||!S)return;const me=S;me.el.style.visibility='hidden';   /* la fenêtre de la clé (z-index 9800) passe devant */
   let ok=false;try{ok=await KAI.openKeyDialog();}catch(e){}
-  if(!live(me))return;me.el.style.visibility='';S=me;if(ok&&KAI.hasKey())retry();}
+  if(!live(me))return;me.el.style.visibility='';S=me;if(ok&&KAI.hasKey()){setDraw();if(S.pending)retry();}}
 
 /* IA intégrée de Chrome (gratuite, hors ligne) : la session garde la conversation */
 async function browserAI(me,text,show){

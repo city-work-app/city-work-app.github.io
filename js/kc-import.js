@@ -16,6 +16,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function G(n,d){try{const v=eval(n);return v===undefined?d:v;}catch(e){return d;}}
 const nid=()=>(typeof uid==='function'?uid():Date.now().toString(36)+Math.random().toString(36).slice(2,8));
+/* v142 : vrais logos (img/logos/) ; deux logos quand la tuile regroupe deux outils */
+const LOGO={anki:'anki.png',quizlet:'quizlet.png',knowt:'knowt.png',brainscape:'brainscape.png',remnote:'remnote.png',notion:'notion.png',obsidian:'obsidian.png',mochi:'mochi.png',supermemo:'supermemo.png',sheet:['excel.png','googlesheets.svg'],kahoot:'kahoot.png',quizizz:'wayground.png',moodle:'moodle.png',wooclap:'wooclap.png'};
+const logo=s=>LOGO[s.id]?[].concat(LOGO[s.id]).map(f=>`<span class="kim-si kim-lg"><img src="img/logos/${f}" alt="" width="34" height="34" loading="lazy" onerror="this.parentNode.classList.remove('kim-lg');this.outerHTML='<span class=ms>${s.ic}</span>'"></span>`).join(''):`<span class="kim-si"><span class="ms">${s.ic}</span></span>`;
 const notify=(m,t)=>{if(typeof showNotif==='function')showNotif(m,t||'ok');};
 
 /* ───────── Applis d'origine ───────── */
@@ -265,13 +268,13 @@ function norm(r,fallback){   // → {decks:[{name,cards}], qcm:[]}
 }
 function srcGrid(){
   return `<p class="kim-lead">Choisis l’appli d’où viennent tes cartes ou tes QCM : le site t’explique comment les récupérer, sans rien perdre.</p>
-    <div class="kim-grid">${SRC.map(s=>`<button type="button" class="kim-src" data-src="${s.id}" style="--c:${s.c}"><span class="kim-si"><span class="ms">${s.ic}</span></span><b>${esc(s.n)}</b><small>${esc(s.t)}</small></button>`).join('')}</div>`;
+    <div class="kim-grid">${SRC.map(s=>`<button type="button" class="kim-src" data-src="${s.id}" style="--c:${s.c}"><span class="kim-sis">${logo(s)}</span><b>${esc(s.n)}</b><small>${esc(s.t)}</small></button>`).join('')}</div>`;
 }
 function stepHTML(){
   const s=SRC.find(x=>x.id===ST.src),R=ST.res,tot=R?R.decks.reduce((a,d)=>a+d.cards.length,0):0,nq=R?R.qcm.length:0;
   const fs=(G('folders',[])||[]).filter(f=>f.type!=='annales');
   return `<button type="button" class="kim-back" data-kim="back"><span class="ms">arrow_back</span>Changer d’appli</button>
-    <div class="kim-step"><div class="kim-how" style="--c:${s.c}"><div class="kim-howh"><span class="kim-si"><span class="ms">${s.ic}</span></span><b>Depuis ${esc(s.n)}</b></div><ol>${s.how.map(h=>`<li>${h}</li>`).join('')}</ol></div>
+    <div class="kim-step"><div class="kim-how" style="--c:${s.c}"><div class="kim-howh">${logo(s)}<b>Depuis ${esc(s.n)}</b></div><ol>${s.how.map(h=>`<li>${h}</li>`).join('')}</ol></div>
     <label class="kim-drop" id="kim-drop"><input type="file" id="kim-file" accept="${s.acc}" multiple hidden><span class="ms">upload_file</span><b>Dépose ton fichier ici</b><small>ou clique pour le choisir · ${esc(s.acc.replace(/,/g,' '))}</small>${ST.files.length?`<em>${ST.files.map(f=>esc(f.name)).join(', ')}</em>`:''}</label>
     <div class="kim-or"><span>ou colle le texte</span></div>
     <textarea class="fi kim-ta" id="kim-ta" placeholder="mitochondrie&#9;centrale énergétique de la cellule&#10;ATP&#9;molécule qui stocke l’énergie">${esc(ST.text)}</textarea>

@@ -478,7 +478,7 @@ function recordAnswer(qid,correct,timeSpent){
   d.nextReview=next.toDateString();
 }
 /* v86 : une question « active » = pas boycottée et pas dans une matière / un dossier coché « terminé » */
-function isQActive(q){if(!q)return false;if(isBoycotted(q.id))return false;const c=(courses||[]).find(x=>x.id===q.courseId);if(!c)return true;return !archivedFolders[c.folderId]&&!(c.subFolderId&&archivedFolders[c.subFolderId]);}
+function isQActive(q){if(!q)return false;if(isBoycotted(q.id))return false;const c=(courses||[]).find(x=>x.id===q.courseId);if(!c)return true;return !archivedFolders[c.folderId]&&!(c.subFolderId&&archivedFolders[c.subFolderId])&&!archivedFolders[c.id];}   /* v142 : un cours aussi peut être « fini » */
 window.isQActive=isQActive;
 function getHardQs(){return questions.filter(q=>isQActive(q)&&(getDiff(q.id)==='hard'||getDiff(q.id)==='medium'));}
 // SRS : questions dont la révision est due aujourd'hui

@@ -155,9 +155,23 @@
     const T = [].concat((q && q.currently_playing) || [], (q && q.queue) || [], ((l && l.items) || []).map(i => i.track)).filter(t => t && t.artists);
     return { artists: T.map(t => t.artists[0] && t.artists[0].name).filter(Boolean), tracks: T.map(t => t.name) };
   };
+  /* v142 : ouvrir le morceau, l'artiste ou l'album en cours (onglet ville, panneau) ; retrouver un titre ; l'aimer en un clic */
+  window.spOpenItem = function (k) {
+    const u = k === 'artist' ? _artistUrl : k === 'album' ? _albumUrl : _trackUrl;
+    if (!u || !_currentTrackId) return false; location.href = u; return true;
+  };
+  window.spFindTrack = async function (name, artist) {
+    if (!spToken) return null;
+    const q = async s => { const r = await spFetch('/search?type=track&limit=1&q=' + encodeURIComponent(s)); return r && r.tracks && r.tracks.items[0]; };
+    const t = await q(`track:${name} artist:${artist}`) || await q(`${name} ${artist}`);
+    return t ? { id: t.id, uri: t.uri, url: 'https://open.spotify.com/track/' + t.id } : null;
+  };
+  window.spLikeTrack = async function (name, artist) {
+    const t = await window.spFindTrack(name, artist); if (!t) return false;
+    return !!(await spFetch('/me/library?uris=' + encodeURIComponent(t.uri), 'PUT') || await spFetch('/me/tracks?ids=' + t.id, 'PUT'));
+  };
   window.spAddTrack = async function (name, artist) {
-    if (!spToken) return false;
-    const r = await spFetch('/search?type=track&limit=1&q=' + encodeURIComponent(`track:${name} artist:${artist}`)), t = r && r.tracks && r.tracks.items[0];
+    const t = await window.spFindTrack(name, artist);
     return t ? !!(await spFetch('/me/player/queue?uri=' + encodeURIComponent(t.uri), 'POST')) : false;
   };
 
@@ -525,6 +539,11 @@
     t.textContent = st.track || '—'; t.title = st.track || ''; g('sp-now-a').textContent = st.artist || '';
     if (st.cover) { if (im.src !== st.cover) im.src = st.cover; im.style.display = ''; } else im.style.display = 'none';
   }
+  /* v142 : dans le panneau aussi, titre → morceau, artiste → artiste, pochette → album */
+  document.addEventListener('click', e => {
+    const x = e.target.closest && e.target.closest('#sp-now-t,#sp-now-a,.sp-now-cv'); if (!x) return;
+    window.spOpenItem(x.id === 'sp-now-t' ? 'track' : x.id === 'sp-now-a' ? 'artist' : 'album');
+  });
   function spOpenPanel(anchor) {
     const a = anchor && anchor.nodeType === 1 ? anchor : null;
     clearTimeout(_spLeaveT);

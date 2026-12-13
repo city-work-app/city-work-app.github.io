@@ -1296,3 +1296,15 @@ button.cty-kpi:hover{background:var(--hov)}
 .cty-mem{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.cty-mem>span,.cty-mem button{flex-direction:column;justify-content:center;text-align:center;gap:4px}.cty-mem>span{display:flex;align-items:center;padding:12px 8px;border-radius:12px;background:#fff4d6;font-weight:650}.cty-mem .ms{font-size:28px;color:#0b7a75}
 .cty-flt{height:8px;border-radius:9px;background:#e3e9ec;overflow:hidden;margin-bottom:12px}.cty-flt i{display:block;height:100%;width:100%;background:#f2b134}.cty-ind .q.gd{animation:ctyGd .35s}.cty-ind .q.bd{animation:ctyBd .35s}@keyframes ctyGd{0%{color:#2fa463}}@keyframes ctyBd{0%{color:#d6452f}}
 .cty-ind-b ol{margin:0;padding-left:22px}.cty-ind-b ol li{margin:3px 0}
+
+/* v142 : « Tu connais ça ? » : services d'écoute */
+.cty-ind .svc-l{display:inline-flex;align-items:center;gap:9px}.cty-ind .svc{width:22px;height:22px;border-radius:6px;object-fit:contain;flex:none}
+.cty-ind .mu-op small{display:block;margin-top:5px;font-size:12.5px!important;color:#0b6f6a!important}
+.cty-ind .mu-ch{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:4px 8px;border:0;border-radius:8px;background:none;color:#55656f;font:600 12.5px/1.2 inherit;font-family:inherit;cursor:pointer}
+.cty-ind .mu-ch:hover{background:#e9eef0;color:#14232b}.cty-ind .mu-ch .ms{font-size:16px}
+.cty-sp .cty-sp-t[data-act],.cty-sp .cty-sp-a[data-act],.cty-sp .cty-sp-cvw[data-act]{cursor:pointer}
+.cty-sp .cty-sp-t[data-act]:hover,.cty-sp .cty-sp-a[data-act]:hover{text-decoration:underline}
+#sp-now-t,#sp-now-a,.sp-now-cv{cursor:pointer}#sp-now-t:hover,#sp-now-a:hover{text-decoration:underline}
+
+/* v142 : les messages de gauche ne passent plus sous le bandeau du milieu */
+@media (min-width:1000px){.cty-toasts{max-width:clamp(230px,calc(50% - 240px),380px)}}

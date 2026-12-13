@@ -467,7 +467,7 @@ function _gamRenderResultsCard(){
         <div class="gam-results-sub">Niveau ${info.level} · ${info.into} / ${info.need} XP</div>
         <div class="gam-bar"><div class="gam-bar-fill" style="width:${Math.round(info.pct*100)}%"></div></div>
       </div>
-      <button class="btn btn-sm btn-g" onclick="showScreen('house')"><span class="ms" style="font-size:15px">cottage</span> Ma maison</button>
+      <button class="btn btn-sm btn-g" onclick="showScreen('house')"><span class="ms" style="font-size:15px">work</span> <span data-kca-place>Mon cabinet</span></button>
     </div>
     <div class="gam-results-lines">${s.lines.map(l=>`<div class="gam-results-line"><span>${_gamEsc(l.label)}</span><b>+${l.xp}</b></div>`).join('')}</div>`;
   const cf=typeof cityPendingFunds==='function'?cityPendingFunds():null;
@@ -485,7 +485,7 @@ function gamOnSurvivalEnd(snap){
 // =========================================================
 function gamRewardsAt(level){
   const out=[];
-  GAM_ROOMS.forEach(r=>{if(r.level===level&&level>1)out.push({type:'room',icon:r.icon,name:r.name,label:'Nouvelle pièce'});});
+  if(!window.kcWork)GAM_ROOMS.forEach(r=>{if(r.level===level&&level>1)out.push({type:'room',icon:r.icon,name:r.name,label:'Nouvelle pièce'});});
   GAM_SPECIES.forEach(s=>{if(s.level===level&&level>1)out.push({type:'species',icon:'pets',name:s.name,label:'Personnage'});});
   GAM_HATS.forEach(h=>{if(h.level===level&&level>1)out.push({type:'hat',icon:'styler',name:h.name,label:'Accessoire'});});
   GAM_FACES.forEach(h=>{if(h.level===level&&level>1)out.push({type:'face',icon:'eyeglasses',name:h.name,label:'Accessoire'});});
@@ -751,7 +751,7 @@ function gamRefreshUI(){
   const menu=document.getElementById('gam-menu');
   if(menu&&menu.classList.contains('open'))_gamRenderMenu();
   const lc=document.getElementById('house-level-card');
-  if(lc&&!_houseVisit)lc.innerHTML=_gamLevelCardHTML(info);
+  if(lc&&!_houseVisit)lc.innerHTML=window.kcWork&&kcWork.on()?kcWork.card():_gamLevelCardHTML(info);
 }
 
 function _gamLevelCardHTML(info){
@@ -771,13 +771,13 @@ function _gamRenderHomeCard(info){
   el.innerHTML=`
     <div class="ghc-av" onclick="gamOpenCharacter()" title="Personnaliser mon personnage">${gamAvatarSVG(gam.char,64)}<span class="ghc-lvl">${info.level}</span></div>
     <div class="ghc-body">
-      <div class="ghc-kicker">Niveau ${info.level} · ${unlockedRooms}/${GAM_ROOMS.length} pièces</div>
+      <div class="ghc-kicker">Niveau ${info.level} · ${window.kcCareer?_gamEsc(kcCareer.title()):unlockedRooms+'/'+GAM_ROOMS.length+' pièces'}</div>
       <div class="ghc-title">${info.toNext} XP avant le niveau ${info.level+1}</div>
       <div class="gam-bar"><div class="gam-bar-fill" style="width:${Math.round(info.pct*100)}%"></div></div>
       <div class="ghc-sub">${gam.today.date===gamDayKey()?gam.today.xp:0} XP aujourd’hui${nx?` · <span class="ghc-next"><span class="ms">lock_open</span>Niv. ${nx.level} : ${_gamEsc(nx.reward.name)}</span>`:''}</div>
     </div>
     <div class="ghc-actions">
-      <button class="btn btn-sm btn-p" onclick="showScreen('house')"><span class="ms" style="font-size:15px">cottage</span> Ma maison</button>
+      <button class="btn btn-sm btn-p" onclick="showScreen('house')"><span class="ms" style="font-size:15px">work</span> <span data-kca-place>Mon cabinet</span></button>
       <button class="btn btn-sm btn-g" onclick="showScreen('city')"><span class="ms" style="font-size:15px">location_city</span> Ma ville</button>
       <button class="btn btn-sm btn-g" onclick="showScreen('social')"><span class="ms" style="font-size:15px">emoji_events</span> Classement</button>
     </div>`;
@@ -852,7 +852,7 @@ function _gamRenderMenu(){
     </div>
     ${nx?`<div class="gm-next"><span class="gm-next-ic">${nx.reward.hex?`<span style="background:${nx.reward.hex}"></span>`:`<span class="ms">${nx.reward.icon}</span>`}</span><span>Au niveau ${nx.level}, tu débloques <b>${_gamEsc(nx.reward.name)}</b></span></div>`:''}
     <div class="gm-links">
-      <button onclick="_gamCloseMenu();showScreen('house')"><span class="ms">cottage</span><span><b>Ma maison</b><small>personnage, meubles, récompenses</small></span></button>
+      <button onclick="_gamCloseMenu();showScreen('house')"><span class="ms">work</span><span><b data-kca-place>Mon cabinet</b><small>carrière, salles, personnage</small></span></button>
       <button onclick="_gamCloseMenu();showScreen('city')"><span class="ms">location_city</span><span><b>Ma ville</b><small>construis ta ville grâce à tes XP</small></span></button>
       <button onclick="_gamCloseMenu();showScreen('social')"><span class="ms">emoji_events</span><span><b>Amis & classement</b><small>défie ta promo, partage tes cours</small></span></button>
       <button onclick="_gamCloseMenu();showScreen('agenda')"><span class="ms">calendar_month</span><span><b>Agenda</b><small>révisions, examens, évènements</small></span></button>
@@ -898,7 +898,7 @@ function _gamRenderCharacterNow(body){
   const opt=(kind,id,inner,lv,title)=>`<button class="gch-opt${d[kind]===id?' sel':''}${lv>L?' locked':''}" ${lv>L?'disabled':''} onclick="_gamPick('${kind}',${id===null?'null':`'${id}'`})" title="${_gamEsc(title)}${lv>L?' — niveau '+lv:''}">${inner}${lock(lv)}</button>`;
   body.innerHTML=`
     <div class="mdttl">Mon personnage</div>
-    <div class="mddesc">Il vit dans ta maison et apparaît à côté de ton nom dans le classement.</div>
+    <div class="mddesc">Il travaille dans ton cabinet et apparaît à côté de ton nom dans le classement.</div>
     <div class="gch-layout">
       <div class="gch-preview">${gamAvatarSVG(d,150)}<div class="gch-preview-name">${_gamEsc((GAM_SPECIES.find(s=>s.id===d.species)||{}).name||'')}</div></div>
       <div class="gch-sections">
@@ -967,6 +967,14 @@ function gamOpenRewards(){
 // =========================================================
 let _houseMod=null,_houseLoading=null,_houseMounted=false,_houseDeco=false,_houseVisit=null,_houseCat='all',_houseSel=null,_houseGrid=false;
 
+/* v142 : l'écran montre le lieu de travail (kc-career.js) ; l'ancienne maison reste accessible */
+function _hctx(){
+  if(_houseVisit&&_houseVisit.work&&window.kcWork)return kcWork.visit(Object.assign({items:_houseVisit.items},_houseVisit.work));
+  if(!_houseVisit&&window.kcWork&&kcWork.on())return kcWork.ctx();
+  const L=_houseVisit?_houseVisit.level:gamLevelFromXP(gam.xp);
+  return {rooms:GAM_ROOMS,pool:GAM_POOL,furn:GAM_FURNITURE,items:_houseVisit?_houseVisit.items:gam.house.items,level:L,roof:null,
+    locked:f=>f.level>L,lockTxt:f=>'Niv. '+f.level,fits:(items,it,ign)=>gamItemFits(items,it,ign,L),save(items){gam.house.items=items;gam.house.modified=true;gamSave();}};
+}
 function _gamRoomsUnlocked(level){return GAM_ROOMS.filter(r=>r.level<=level).map(r=>r.id);}
 function gamItemFits(items,it,ignoreUid,level){
   const f=GAM_FURNITURE.find(x=>x.id===it.type);if(!f)return false;
@@ -993,7 +1001,7 @@ function _gamFurnishUnlocked(){
       if(gamItemFits(gam.house.items,it,null,L))gam.house.items.push(it);
     });
   });
-  if(changed&&_houseMod&&_houseMounted&&!_houseVisit)_houseMod.update({items:gam.house.items,level:L});
+  if(changed&&_houseMod&&_houseMounted&&!_houseVisit&&!(window.kcWork&&kcWork.on()))_houseMod.update({items:gam.house.items,level:L});
   return changed;
 }
 
@@ -1003,7 +1011,7 @@ function _houseLoad(){
   if(!_houseLoading){
     _houseLoading=new Promise((res,rej)=>{
       if(window.KineHouseReady)return res(window.KineHouseReady);
-      const s=document.createElement('script');s.src='js/house.js?v=8';
+      const s=document.createElement('script');s.src='js/house.js?v=9';
       s.onload=()=>window.KineHouseReady?res(window.KineHouseReady):rej(new Error('house.js chargé mais vide'));
       s.onerror=()=>rej(new Error('fichier js/house.js introuvable'));
       document.head.appendChild(s);
@@ -1017,30 +1025,32 @@ function renderHouse(){
   const stage=document.getElementById('house-stage');if(!stage)return;
   const loading=document.getElementById('house-loading');
   const owner=_houseVisit;
-  const L=owner?owner.level:gamLevelFromXP(gam.xp);
+  const X=_hctx(),L=X.level;
   // HUD
   const lc=document.getElementById('house-level-card');
   if(lc)lc.innerHTML=owner
-    ?`<div class="hlc-av">${gamAvatarSVG(owner.char,44)}</div><div class="hlc-body"><div class="hlc-title">Maison de ${_gamEsc(owner.name)}</div><div class="hlc-sub">Niveau ${owner.level} · ${GAM_ROOMS.filter(r=>r.level<=owner.level).length} pièces</div></div>`
-    :_gamLevelCardHTML(gamLevelInfo(gam.xp));
+    ?`<div class="hlc-av">${gamAvatarSVG(owner.char,44)}</div><div class="hlc-body"><div class="hlc-title">${X.work?_gamEsc(kcWork.place(X.p)).replace(/^(Mon|Ma) /,m=>m==='Mon '?'Le ':'La ')+' de':'Maison de'} ${_gamEsc(owner.name)}</div><div class="hlc-sub">${X.work?_gamEsc(kcWork.titleOf(X.p,L))+' · ':''}Niveau ${owner.level}${X.work?'':' · '+X.rooms.filter(r=>r.level<=L).length+' pièces'}</div></div>`
+    :X.work?kcWork.card():_gamLevelCardHTML(gamLevelInfo(gam.xp));
+  if(lc)lc.classList.toggle('work',!owner&&!!X.work);
+  if(window.kcWork)kcWork.hud(!!owner);
   document.getElementById('house-screen-wrap').classList.toggle('visiting',!!owner);
-  const vn=document.getElementById('house-visit-name');if(vn&&owner)vn.textContent='Tu visites la maison de '+owner.name;
+  const vn=document.getElementById('house-visit-name');if(vn&&owner)vn.textContent=(X.work?'Tu visites le lieu de travail de ':'Tu visites la maison de ')+owner.name;
   if(owner&&_houseDeco)houseToggleDecorate(false);
-  if(loading){loading.style.display='flex';loading.innerHTML='<div class="house-spinner"></div>Construction de la maison…';}
+  if(loading){loading.style.display='flex';loading.innerHTML='<div class="house-spinner"></div>Chargement…';}
   _houseLoad().then(mod=>{
     const opts={
-      rooms:GAM_ROOMS,pool:GAM_POOL,furniture:GAM_FURNITURE,
-      items:owner?owner.items:gam.house.items,char:owner?owner.char:gam.char,level:L,
+      rooms:X.rooms,pool:X.pool,furniture:X.furn,roof:X.roof,
+      items:X.items,char:owner?owner.char:gam.char,level:L,
       readOnly:!!owner,labelsEl:document.getElementById('house-labels'),
-      fits:(items,it,ign)=>gamItemFits(items,it,ign,L),
-      onItemsChange:items=>{if(_houseVisit)return;gam.house.items=items;gam.house.modified=true;gamSave();_houseDropNewBadges();if(typeof socialPushProfile==='function')socialPushProfile();},
+      fits:X.fits,
+      onItemsChange:items=>{if(_houseVisit)return;X.save(items);_houseDropNewBadges();if(typeof socialPushProfile==='function')socialPushProfile();},
       onSelect:sel=>{_houseSel=sel;_houseRenderSelBar();},
       onArmEnd:()=>{_houseRenderDeco();},
       onCharClick:()=>_houseCharSay()
     };
     if(_houseMounted)mod.update(opts);else{mod.mount(stage,opts);_houseMounted=true;}
     if(loading)loading.style.display='none';
-    if(!owner&&!gam.decoV2Seen){
+    if(!owner&&!X.work&&!gam.decoV2Seen){
       gam.decoV2Seen=true;gamSave();
       const nv=GAM_FURNITURE.filter(f=>f.nv===2),ok=nv.filter(f=>f.level<=L).length;
       setTimeout(()=>_gamToast(`<span class="ms f">redeem</span> ${nv.length} nouvelles décorations${ok?`, dont ${ok} déjà débloquées`:''} : ouvre « Décorer » !`),800);
@@ -1081,15 +1091,16 @@ function houseToggleDecorate(force){
 }
 function _houseRenderDeco(){
   const p=document.getElementById('house-deco');if(!p||!_houseDeco)return;
-  const L=gamLevelFromXP(gam.xp);
-  const cats=GAM_ROOMS.map(r=>({id:r.id,name:r.name,locked:r.level>L,level:r.level}));
+  const X=_hctx(),L=X.level;
+  const cats=X.rooms.map(r=>({id:r.id,name:r.name,locked:r.level>L,level:r.level}));if(X.work)cats.push({id:'deco',name:'Déco et confort',locked:false,level:0});
+  if(_houseCat!=='all'&&!cats.some(c=>c.id===_houseCat))_houseCat='all';
   const armed=_houseMod&&_houseMod.armedType?_houseMod.armedType():null;
-  const order=Object.fromEntries(GAM_ROOMS.map((r,i)=>[r.id,i]));
-  const placed=new Set(gam.house.items.map(i=>i.type));
+  const order=Object.fromEntries(cats.map((r,i)=>[r.id,i]));
+  const placed=new Set(X.items.map(i=>i.type));
   // Débloqués d'abord (par pièce puis niveau), puis les verrouillés par niveau
-  const list=GAM_FURNITURE.filter(f=>_houseCat==='all'||f.cat===_houseCat).sort((a,b)=>{
-    const la=a.level>L,lb=b.level>L;if(la!==lb)return la?1:-1;
-    if(la||_houseCat!=='all')return a.level-b.level;
+  const list=X.furn.filter(f=>_houseCat==='all'||f.cat===_houseCat).sort((a,b)=>{
+    const la=X.locked(a),lb=X.locked(b);if(la!==lb)return la?1:-1;
+    if(la||_houseCat!=='all')return (a.cl||0)-(b.cl||0)||a.level-b.level;
     return (order[a.cat]-order[b.cat])||(a.level-b.level);
   });
   p.innerHTML=`
@@ -1102,19 +1113,19 @@ function _houseRenderDeco(){
       ${cats.map(c=>`<button class="hd-cat${_houseCat===c.id?' active':''}${c.locked?' locked':''}" onclick="_houseSetCat('${c.id}')">${c.locked?'<span class="ms">lock</span>':''}${_gamEsc(c.name)}</button>`).join('')}
     </div>
     <div class="hd-items">${list.map(f=>{
-      const locked=f.level>L;
+      const locked=X.locked(f);
       const th=_houseMod&&_houseMod.thumbCached?_houseMod.thumbCached(f.id,128):null;
       return `<button class="hd-item${locked?' locked':''}${armed===f.id?' armed':''}" data-type="${f.id}" ${locked?'disabled':''} onclick="_houseArm('${f.id}')" title="${_gamEsc(f.name)} (${f.w}×${f.d})">
         ${f.nv===2&&!locked&&!placed.has(f.id)?'<span class="hd-new">Nouveau</span>':''}
         <span class="hd-thumb">${th?`<img src="${th}" alt="">`:`<span class="ms">${f.icon}</span>`}</span><span class="hd-item-name">${_gamEsc(f.name)}</span>
-        ${locked?`<span class="hd-item-lock"><span class="ms">lock</span>Niv. ${f.level}</span>`:`<span class="hd-item-size">${f.w}×${f.d}</span>`}
+        ${locked?`<span class="hd-item-lock"><span class="ms">lock</span>${_gamEsc(X.lockTxt(f))}</span>`:`<span class="hd-item-size">${f.w}×${f.d}</span>`}
       </button>`;}).join('')}</div>`;
   _houseFillThumbs();
   _houseRenderArmed();
 }
 // Retire le badge « Nouveau » des objets qu'on vient de poser (sans redessiner le catalogue)
 function _houseDropNewBadges(){
-  const placed=new Set(gam.house.items.map(i=>i.type));
+  const placed=new Set(_hctx().items.map(i=>i.type));
   document.querySelectorAll('#house-deco .hd-item[data-type] .hd-new').forEach(b=>{if(placed.has(b.parentElement.dataset.type))b.remove();});
 }
 // Vignettes 3D générées petit à petit (quelques-unes par image) pour garder l'écran fluide
@@ -1139,9 +1150,9 @@ function _houseRenderArmed(){
   const el=document.getElementById('house-armed');if(!el)return;
   clearInterval(_spinT);_spinT=null;
   const type=_houseDeco&&_houseMod&&_houseMod.armedType?_houseMod.armedType():null;
-  const f=type&&GAM_FURNITURE.find(x=>x.id===type);
+  const X=type?_hctx():null,f=type&&X.furn.find(x=>x.id===type);
   if(!f){el.style.display='none';return;}
-  const room=GAM_ROOMS.find(r=>r.id===f.cat);
+  const room=X.rooms.find(r=>r.id===f.cat);
   el.style.display='flex';
   el.innerHTML=`<div class="ha-spin"><img id="ha-img" alt="${_gamEsc(f.name)}"></div>
     <div class="ha-txt"><small>${_gamEsc(room?room.name:'')} · ${f.w}×${f.d} case${f.w*f.d>1?'s':''}</small><b>${_gamEsc(f.name)}</b><span>Clique sur le sol d’une pièce débloquée pour le poser.</span></div>
@@ -1162,7 +1173,7 @@ function _houseArm(type){
 function _houseRenderSelBar(){
   const bar=document.getElementById('house-sel-bar');if(!bar)return;
   if(!_houseSel||!_houseDeco){bar.style.display='none';return;}
-  const f=GAM_FURNITURE.find(x=>x.id===_houseSel.type);
+  const f=_hctx().furn.find(x=>x.id===_houseSel.type);
   bar.style.display='flex';
   const th=f&&_houseMod&&_houseMod.thumbCached?_houseMod.thumbCached(f.id,128):null;
   bar.innerHTML=`<span class="hsb-name">${th?`<img src="${th}" alt="">`:`<span class="ms">${f?f.icon:'chair'}</span>`}${_gamEsc(f?f.name:'Meuble')}</span>
@@ -1184,7 +1195,7 @@ const _HOUSE_LINES=[
 ];
 function _houseCharSay(){
   const info=gamLevelInfo(gam.xp);
-  const line=_houseVisit?`Coucou ! Bienvenue chez ${_gamEsc(_houseVisit.name)} 👋`:_HOUSE_LINES[Math.random()*_HOUSE_LINES.length|0](info.toNext);
+  const line=_houseVisit?`Bienvenue chez ${_gamEsc(_houseVisit.name)} !`:_HOUSE_LINES[Math.random()*_HOUSE_LINES.length|0](info.toNext);
   if(_houseMod)_houseMod.say(line);
 }
 
@@ -1252,9 +1263,9 @@ function gamInit(){
         body.innerHTML=`<div class="gam-lu">
           <div class="gam-lu-rays"></div>
           <div class="gam-lu-av">${gamAvatarSVG(gam.char,120)}</div>
-          <div class="gam-lu-kicker">Nouveau : l’XP et ta maison</div>
+          <div class="gam-lu-kicker">Nouveau : l’XP et ton personnage</div>
           <div class="gam-lu-level">Niveau ${gamLevelFromXP(gam.xp)}</div>
-          <p class="gam-lu-none">Tu as déjà répondu à <b>${r.attempts.toLocaleString('fr-FR')}</b> questions : on t’offre <b>${r.xp} XP</b> de bonus d’ancienneté.<br>Chaque réponse te fait maintenant gagner de l’XP pour agrandir ta maison.</p>
+          <p class="gam-lu-none">Tu as déjà répondu à <b>${r.attempts.toLocaleString('fr-FR')}</b> questions : on t’offre <b>${r.xp} XP</b> de bonus d’ancienneté.<br>Chaque réponse te fait maintenant gagner de l’XP pour faire grandir ton personnage.</p>
           <div class="fr" style="justify-content:center;gap:8px;margin-top:18px">
             <button class="btn btn-p" onclick="closeModal('modal-gam-levelup');gamOpenCharacter()">Choisir mon personnage</button>
             <button class="btn btn-g" onclick="closeModal('modal-gam-levelup')">Plus tard</button>

@@ -1,0 +1,64 @@
+/* kc-v142.css — retours du 12 décembre 2026 */
+
+/* ── PDF : surlignages sur cases colorées, images qui passent d'une page à l'autre, traduction sur place ── */
+.k142-sol{position:absolute;inset:0;pointer-events:none}.k142-sol canvas{position:absolute}
+.k96-hlhid .k142-sol{display:none}
+.k142-over{overflow:visible!important;z-index:5}
+.k142-zw{position:absolute;z-index:30;display:grid;place-items:center;border-radius:6px;pointer-events:none;background:color-mix(in srgb,var(--kc-primary,#3b5bfd) 9%,transparent);box-shadow:inset 0 0 0 2px var(--kc-primary,#3b5bfd);transition:opacity .2s;overflow:hidden}
+.k142-zw::before{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%) 0 0/220% 100%;animation:k142sw 1.3s linear infinite}
+@keyframes k142sw{from{background-position:120% 0}to{background-position:-120% 0}}
+.k142-zw em{position:relative;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;background:#1b1e27;color:#fff;font:600 12px var(--kc-font,sans-serif);font-style:normal;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.3)}.k142-zw em .ms{font-size:15px}
+.k142-zw.out{opacity:0}
+@media (prefers-reduced-motion:reduce){.k142-zw::before{animation:none}}
+
+/* ── « Expliquer » : deux IA, une par onglet ── */
+.kex-two{display:flex;gap:4px;margin:0 12px 8px;padding:3px;border-radius:11px;background:rgba(128,128,128,.13)}
+.kex-two button{all:unset;box-sizing:border-box;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 8px;border-radius:8px;cursor:pointer;font:600 12.5px var(--kc-font,sans-serif);color:var(--kc-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kex-two button .ms{font-size:16px}.kex-two button:hover{color:var(--kc-ink)}
+.kex-two button.on{background:var(--kc-surface);color:var(--kc-ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}.kex-two button:focus-visible{outline:2px solid var(--kc-primary)}
+.kex-two button i{width:7px;height:7px;border-radius:50%;background:#b98bff;animation:k142pu .8s ease-in-out infinite alternate}
+@keyframes k142pu{from{opacity:.25}to{opacity:1}}
+
+/* ── Annale : bouton « Expliquer » sous chaque question ── */
+#ca-viewer .ca-qex{all:unset;box-sizing:border-box;position:absolute;bottom:4px;right:66px;z-index:3;pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 9px 0 6px;border-radius:99px;background:#ece3ff;color:#5b2fb5;font:700 10.5px var(--kc-font,'Manrope',sans-serif);white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.14);transition:background .12s,color .12s}
+#ca-viewer .ca-qex em{font-style:normal}#ca-viewer .ca-qz:not(.linked) .ca-qex{right:12px}#ca-viewer .ca-qz:has(.ca-qtag) .ca-qex{right:66px}
+#ca-viewer .ca-qex .ms{font-size:14px}#ca-viewer .ca-qex:hover{background:#6d3fd1;color:#fff}#ca-viewer .ca-qex:focus-visible{outline:2px solid #6d3fd1;outline-offset:2px}
+
+/* ── Organiser : la page où tu es ── */
+.k142-here{box-shadow:0 0 0 3px var(--kc-primary)!important;border-radius:12px}
+.k142-hb{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:3;display:inline-flex;align-items:center;gap:4px;padding:4px 10px 4px 7px;border-radius:99px;background:var(--kc-primary);color:var(--kc-on-primary,#fff);font:700 11.5px var(--kc-font,sans-serif);white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}.k142-hb .ms{font-size:15px}
+
+/* ── Page QCM : favoris repliables, cours finis ── */
+.k141-fh h2[data-kq]{cursor:pointer;border-radius:8px}.k141-fh h2 em{font:600 12px var(--kc-font,sans-serif);color:var(--kc-ink-2)}
+#kx-qcm .k141-fh h2 .k142-chev{font-size:20px;color:var(--kc-ink-2);transition:transform .18s}.k141-fh.shut h2 .k142-chev{transform:rotate(-90deg)}
+.k141-fh.shut{margin-bottom:18px}.k141-fav[hidden]{display:none!important}
+.k142-fin{display:inline-flex;align-items:center;gap:3px;margin-left:6px;color:#22a35a;font-weight:600}.k142-fin i{font-size:13px;font-style:normal;font-variation-settings:'FILL' 1}
+
+/* ── Importer depuis une autre appli : vrais logos ── */
+.kim-sis{display:flex;gap:6px}.kim-si.kim-lg{width:38px;height:38px;background:#fff;overflow:hidden;box-shadow:0 0 0 1px rgba(128,128,128,.25);padding:0}
+.kim-lg img{width:100%;height:100%;object-fit:contain;display:block}
+.kim-lg img[src$="brainscape.png"],.kim-lg img[src$="remnote.png"],.kim-lg img[src$=".svg"],.kim-lg img[src$="excel.png"],.kim-lg img[src$="mochi.png"],.kim-lg img[src$="moodle.png"],.kim-lg img[src$="wooclap.png"]{padding:4px;box-sizing:border-box}
+
+/* ── Paramètres › Mes questions : fini / pas fini ── */
+.k142-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:13px;background:color-mix(in srgb,var(--kc-ink-2,var(--on-sv)) 13%,transparent);margin:0 0 12px;max-width:100%}
+.k142-tabs button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--kc-ink-2,var(--on-sv))}
+.k142-tabs em{font-style:normal;font-size:12px;opacity:.7}.k142-tabs button:hover{color:var(--kc-ink,var(--on-surface))}
+.k142-tabs button.on{background:var(--kc-surface,var(--surface));color:var(--kc-ink,var(--on-surface));box-shadow:0 1px 3px rgba(0,0,0,.18)}.k142-tabs button:focus-visible{outline:2px solid var(--primary)}
+.k142-list{display:flex;flex-direction:column;gap:8px}.k142-in{display:flex;flex-direction:column;gap:6px;margin-left:18px}.k142-in:empty{display:none}
+.k142-row{gap:12px}.k142-row .k142-t{flex:1;min-width:0}.k142-row .mg-row-title{display:flex;align-items:center;gap:7px}.k142-row .mg-row-title i{width:9px;height:9px;border-radius:50%;flex:none}
+.k142-row .mg-row-title span{overflow:hidden;text-overflow:ellipsis}.k142-r{flex:none}
+.k142-row.fin .k142-t,.k142-row.fin .k142-r{opacity:.6}.k142-g{color:#22a35a}
+.k142-fo{font-size:22px;color:var(--primary)}.k142-go{font-size:18px;color:var(--on-sv);transition:transform .18s}.k142-go.dn{transform:rotate(90deg)}
+.k142-b,.k142-par{all:unset;box-sizing:border-box;flex:none;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px 0 9px;border-radius:9px;font-size:12.5px;font-weight:600}
+.k142-b{cursor:pointer;border:1px solid var(--kc-border,var(--outline-v));color:var(--kc-ink-2,var(--on-sv));transition:border-color .12s,color .12s,background .12s}.k142-b .ms,.k142-par .ms{font-size:17px}
+.k142-b:hover{border-color:#22a35a;color:#22a35a;background:color-mix(in srgb,#22a35a 10%,transparent)}.k142-b.on:hover{border-color:var(--primary);color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,transparent)}
+.k142-b:focus-visible,.k142-x:focus-visible{outline:2px solid var(--primary);outline-offset:1px}.k142-par{color:#22a35a}.k142-par .ms{font-variation-settings:'FILL' 1}
+.k142-x{all:unset;cursor:pointer;width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:8px;color:var(--on-sv);opacity:.55}.k142-x .ms{font-size:18px}.k142-x:hover{opacity:1;color:var(--error)}
+.k142-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.k142-lb{font-size:12.5px;font-weight:600;color:var(--on-sv);margin:8px 2px 0}
+.k142-no{text-align:center;padding:40px 16px;color:var(--kc-ink-2,var(--on-sv))}.k142-no .ms{font-size:34px;color:#22a35a}.k142-no b{display:block;font-size:15px;color:var(--kc-ink,var(--on-surface));margin:6px 0 3px}.k142-no small{font-size:13px;line-height:1.45}
+@media (max-width:560px){.k142-b span:last-child{display:none}.k142-b{padding:0 7px}}
+
+/* ── Fond d'écran : onglets où il est caché ── */
+.kcl-hid{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 4px;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,#f59e0b 13%,transparent);font-size:13px;color:var(--kc-ink)}.kcl-hid .ms{font-size:18px;color:#f59e0b}.kcl-hid button{all:unset;cursor:pointer;margin-left:auto;font-weight:700;color:var(--kc-primary-text,var(--primary))}.kcl-hid button:hover{text-decoration:underline}
+html.kc-wp .k141-l{background:var(--kc-surface);border:1px solid var(--kc-border);border-radius:16px;padding:6px}html.kc-wp .hub-kicker{color:var(--kc-ink)!important;opacity:.85}
+.k91-ts-b.k142-oc,.k91-tb-b.k142-oc{text-align:center;overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important;border-radius:3px}

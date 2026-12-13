@@ -1330,7 +1330,7 @@ function drawOverlays(){
     document.querySelectorAll('#ca-pages-annale .ca-page').forEach(el=>{
       const zs=(byP[+el.dataset.p]||[]).sort((a,b)=>a.y0-b.y0);
       zs.forEach((z,i)=>{const n=zs[i+1];if(n&&z.y1>n.y0-.004)z.y1=Math.max(z.y0+.02,n.y0-.004);});
-      el.querySelector('.ca-ov').innerHTML=zs.map(z=>`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse'):'Pas trouvée dans ce cours'}"><span class="ms">${z.l?(z.fix?'auto_fix_high':'menu_book'):'remove'}</span>${esc(z.tag)}</span>`:''}</div>`).join('');
+      el.querySelector('.ca-ov').innerHTML=zs.map(z=>`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse'):'Pas trouvée dans ce cours'}"><span class="ms">${z.l?(z.fix?'auto_fix_high':'menu_book'):'remove'}</span>${esc(z.tag)}</span><button type="button" class="ca-qex" data-qex="${z.q.id}" title="L’IA explique cette question : la bonne réponse et pourquoi les autres sont fausses"><span class="ms">psychology_alt</span><em>Expliquer</em></button>`:''}</div>`).join('');
       if(window.kcFitQz)window.kcFitQz(el);   /* v92 : le cadre ne coupe plus la ligne « Cours : p. … » */
     });
   }
@@ -1368,6 +1368,13 @@ function renderAll(){
   else bn.hidden=true;
   drawOverlays();renderPanel();
 }
+function explainQ(qid,el){
+  const P=V&&V.P,q=P&&P.qs.find(x=>x.id===qid);if(!q||typeof window.kcExplain!=='function')return;
+  const L='ABCDEFGH',l=linkOf(P,q.id),cut=l?l.segs.map(s=>V.segById.get(s)).filter(Boolean).map(s=>`(p. ${s.p}) ${s.t||''}`).join('\n').slice(0,2400):'';
+  const term=q.text+'\n'+(q.free?`Réponse : ${q.answers[0]||''}`:q.answers.map((a,k)=>`${L[k]}. ${a}${k===q.correct?'  ✓':''}`).join('\n'));
+  const b=el.getBoundingClientRect();
+  window.kcExplain({mode:'q',term,show:q.text,label:q.label||(q.num?'Q'+q.num:''),ctx:cut,course:P.name,rect:{left:b.left,right:b.right,top:b.top,bottom:b.bottom}});
+}
 function qMeta(q){const m=q.dup&&V&&V.qById.get(q.dup);return `${esc(q.exam||'Annale')}${q.label?` · ${esc(q.label)}`:q.num?` · Q${q.num}`:''}${q.dup?` · <span title="Même question que ${m?esc((m.exam||'')+' Q'+(m.num||'')):'une autre'} : comptée une seule fois">doublon</span>`:''}`;}
 function qCard(q,opts){
   const P=V.P,l=linkOf(P,q.id),L='ABCDEFGH',uns=isUnsure(l);
@@ -1383,6 +1390,7 @@ function qCard(q,opts){
     ${l&&l.moved?`<div class="ca-hint ca-moved"><span class="ms" style="font-size:16px;vertical-align:-3px">auto_fix_high</span> Le PDF la plaçait p. ${esc((l.moved.from||[]).join(', '))}, hors du ${esc(sec?secShort(sec):'thème')} : je l’ai remise dans le bon thème. Vérifie, puis « C’est juste ».</div>`:''}
     ${q.free?`<div class="ca-free"><b>Réponse</b><span>${esc(q.answers[0]||'')}</span></div>`:`<ol class="ca-ans">${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check</span>':''}</li>`).join('')}</ol>`}
     <div class="ca-qa">
+      <button class="btn btn-g btn-sm ca-exb" data-qex="${q.id}"><span class="ms">psychology_alt</span>Expliquer</button>
       ${l&&pages.length>1?pages.map(p=>`<button class="btn btn-g btn-sm" data-a="goSeg" data-s="${l.segs.find(x=>(V.segById.get(x)||{}).p===p)}"><span class="ms">menu_book</span>p. ${p}</button>`).join(''):l&&opts&&opts.go?`<button class="btn btn-g btn-sm" data-a="goq" data-q="${q.id}"><span class="ms">menu_book</span>Voir dans le cours</button>`:''}
       <button class="btn btn-g btn-sm" data-a="toAnnale" data-q="${q.id}"><span class="ms">quiz</span>Voir dans l’annale</button>
       ${uns?`<button class="btn btn-g btn-sm" data-a="ok" data-q="${q.id}"><span class="ms">check</span>C’est juste</button>`:''}
@@ -1520,6 +1528,8 @@ function vClick(e){
     if(qs.length>1)toast(`${qs.length} questions sur ce passage · ${k+1}/${qs.length}`,null,1800);
     return;
   }
+  /* v142 : « Expliquer » sur une question de l'annale */
+  const qx=e.target.closest('[data-qex]');if(qx){e.stopPropagation();explainQ(qx.dataset.qex,qx.closest('.ca-qz')||qx);return;}
   const qz=e.target.closest('.ca-qz');
   if(qz){const l=linkOf(V.P,qz.dataset.q),sib=sibQs(qz.dataset.q);V.sel={type:'q',id:qz.dataset.q};V.selCur=null;if(l){goToSeg(l.segs[0],true).then(()=>{if(V){renderAll();if(sib.length>1)flashQs(sib,120);}});}else renderAll();openSheet(true);return;}
   const b=e.target.closest('[data-a]');if(!b)return;

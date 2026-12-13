@@ -200,7 +200,7 @@ function badgeCatalog(){
   let lv=1;try{lv=typeof gamLevelFromXP==='function'?gamLevelFromXP(gam.xp||0):typeof gamLevelInfo==='function'?gamLevelInfo(gam.xp||0).level:1;}catch(e){}
   const tot=st.totalAnswered||0,acc=tot>=50?Math.round((st.totalCorrect||0)/tot*100):0,run=bestRun();
   const fc=(G('concepts',[])||[]).filter(c=>c&&c.term).length;
-  const done=Object.keys(G('archivedFolders',{})||{}).length;
+  const _ar=G('archivedFolders',{})||{},done=(G('folders',[])||[]).filter(f=>_ar[f.id]).length;   /* v142 : les cours finis ne comptent pas comme des matières */
   let maps=0;try{maps=(JSON.parse(localStorage.getItem('kcu_maps')||'[]')||[]).length;}catch(e){}
   let m=null;try{m=JSON.parse(localStorage.getItem('kcu_city_meta')||'null');}catch(e){}
   const pop=m&&m.pop||0,surv=+(LS('kcu_best_survival','0')||0)||0;
@@ -423,7 +423,7 @@ function renderCard(){
   const host=anchor.closest('.settings-card');if(!host)return;
   let c=$('kc-look-card');
   if(!c){c=document.createElement('div');c.className='settings-card';c.id='kc-look-card';host.after(c);}
-  const w=wall(),f=festNow(),tr=sessionStorage.getItem('kp_season_try');
+  const w=wall(),f=festNow(),tr=sessionStorage.getItem('kp_season_try'),hid=typeof window.kcWallHidden==='function'?window.kcWallHidden():[];
   const tile=(t,g,label,bg)=>`<button type="button" class="kcl-t${w.t===t&&(!g||w.g===g)?' on':''}" data-wt="${t}"${g?` data-wg="${g}"`:''} style="${bg?'background:'+bg:''}"><span>${esc(label)}</span></button>`;
   c.innerHTML=`<div class="settings-card-hd" style="display:flex;align-items:center;gap:10px"><span class="ms" style="font-size:18px;color:var(--primary)">wallpaper</span>
       <div><div class="settings-card-title">Fond d’écran et ambiance</div><div class="settings-card-desc">Avec les couleurs du site : fond d’écran, thèmes de saison (derrière l’écran)</div></div></div>
@@ -436,6 +436,7 @@ function renderCard(){
       ${tile('season','','Saison · '+SEAS[seasonNow()][0],grad(SEAS[seasonNow()]))}
     </div>
     ${w.t!=='none'?`<div class="kcl-sl"><label><span>Voile (lisibilité)</span><input type="range" min="20" max="90" value="${w.veil}" data-wv="veil"></label>${w.t==='photo'?`<label><span>Flou</span><input type="range" min="0" max="16" value="${w.blur}" data-wv="blur"></label>`:''}</div>`:''}
+    ${w.t!=='none'&&hid.length?`<div class="kcl-hid"><span class="ms">visibility_off</span><span>Caché sur : ${esc(hid.join(', '))} (réglé en couleur unie)</span><button type="button" data-wshow="1">Afficher partout</button></div>`:''}
     <div class="kcl-l">Thèmes de saison</div>
     <div class="kcl-row"><label class="kcl-sw"><input type="checkbox" data-k="season"${LS('kp_season','auto')!=='off'?' checked':''}><i></i><span>Automatiques (Noël, Halloween, printemps)</span></label>
       <label class="kcl-sw"><input type="checkbox" data-k="schar"${LS('kp_season_char','1')!=='0'?' checked':''}><i></i><span>Mon personnage s’habille pour l’occasion</span></label></div>
@@ -444,9 +445,11 @@ function renderCard(){
 `;   /* v141 : personnage → onglet QCM, vitrine → Profil */
 }
 document.addEventListener('click',e=>{
+  if(e.target.closest('#kc-look-card [data-wshow]')){if(window.kcWallShow)window.kcWallShow(true);applyWall();renderCard();return;}
   const b=e.target.closest('#kc-look-card [data-wt],#kc-look-card [data-try]');if(!b)return;
   if(b.dataset.try!==undefined){window.kcSeasonTry(b.dataset.try);return;}
   const t=b.dataset.wt;
+  if(window.kcWallShow)window.kcWallShow(false);
   if(t==='photo'&&(!LS('kp_wall_img','')||wall().t==='photo')){pickPhoto();return;}
   JS('kp_wall',Object.assign(wall(),{t,g:b.dataset.wg||wall().g}));applyWall();renderCard();
 });

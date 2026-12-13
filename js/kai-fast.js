@@ -17,41 +17,46 @@ const setKey=k=>{try{if(k)localStorage.setItem(KEY,k);else localStorage.removeIt
 function Err(msg,kind){const e=new Error(msg);e.kind=kind;return e;}
 const aborted=()=>{const e=new Error('aborted');e.name='AbortError';return e;};
 /* du plus rapide au plus fort ; ceux qui n'existent plus sont sautés (404 / décommissionné) */
+/* v142 : modèles Groq qui VOIENT les images (gratuits avec la même clé, ~450 mots/s) */
+const VMODELS=['qwen/qwen3.8-27b','qwen/qwen3.6-27b','meta-llama/llama-4-maverick-17b-128e-instruct','meta-llama/llama-4-scout-17b-16e-instruct'],GV='kp_groq_vmodel';
+const noThink=t=>String(t).replace(/<think>[\s\S]*?(<\/think>|$)/g,'').replace(/^\s+/,'');
 const MODELS=['openai/gpt-oss-20b','llama-3.1-8b-instant','openai/gpt-oss-120b','llama-3.3-70b-versatile'];
 let noReasonParams=false;
-function msgs(o){return [{role:'system',content:o.system||''}].concat((o.msgs||[]).map(m=>({role:m.role==='model'?'assistant':'user',content:m.text})));}
+function msgs(o){return [{role:'system',content:o.system||''}].concat((o.msgs||[]).map(m=>({role:m.role==='model'?'assistant':'user',content:m.img?[{type:'text',text:m.text},{type:'image_url',image_url:{url:m.img}}]:m.text})));}
 async function sse(r,o){
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',full='';
   for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
     while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;
       const d=line.slice(5).trim();if(d==='[DONE]')continue;let j=null;try{j=JSON.parse(d);}catch(e){continue;}
       if(j.error)throw Err(j.error.message||'erreur','busy');
-      const t=(((j.choices||[])[0]||{}).delta||{}).content;if(t){full+=t;o.onText&&o.onText(full,t);}}}
-  return full;
+      const t=(((j.choices||[])[0]||{}).delta||{}).content;if(t){full+=t;const v=noThink(full);if(v&&o.onText)o.onText(v,t);}}}
+  return noThink(full);
 }
 async function groq(o){
   const k=getKey();if(!k)throw Err('Pas de clé Groq','nokey');
-  let saved='';try{saved=localStorage.getItem(GM)||'';}catch(e){}
-  const list=saved&&MODELS.includes(saved)?[saved].concat(MODELS.filter(m=>m!==saved)):MODELS.slice();
+  const vis=(o.msgs||[]).some(m=>m.img),ML=vis?VMODELS:MODELS,SK=vis?GV:GM;
+  let saved='';try{saved=localStorage.getItem(SK)||'';}catch(e){}
+  const list=saved&&ML.includes(saved)?[saved].concat(ML.filter(m=>m!==saved)):ML.slice();
   let last=null;
   for(const m of list){
     const b={model:m,messages:msgs(o),stream:true,temperature:.4,max_completion_tokens:o.maxTokens||900};
-    const oss=/gpt-oss/.test(m);
+    const oss=/gpt-oss/.test(m),qw=/^qwen/.test(m);
     if(oss&&!noReasonParams){b.reasoning_effort='low';b.include_reasoning=false;}
+    if(qw&&!noReasonParams)b.reasoning_effort='none';   /* réponse tout de suite, sans « réflexion » */
     let r;
     try{r=await fetch(URL_G+'chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+k,'Content-Type':'application/json'},body:JSON.stringify(b),signal:o.signal});}
     catch(e){if(e&&e.name==='AbortError')throw e;throw Err('Impossible de joindre Groq (internet coupé ?)','net');}
     if(!r.ok){
       let j=null;try{j=await r.json();}catch(e){}const msg=((j&&j.error&&j.error.message)||'')+' '+((j&&j.error&&j.error.code)||'');
       if(r.status===401)throw Err('Groq refuse cette clé : vérifie que tu l’as copiée en entier.','key');
-      if(r.status===400&&oss&&!noReasonParams&&/reasoning/i.test(msg)){noReasonParams=true;return groq(o);}
+      if(r.status===400&&(oss||qw)&&!noReasonParams&&/reasoning/i.test(msg)){noReasonParams=true;return groq(o);}
       if(r.status===404||/decommission|not found|does not exist|model_not_found/i.test(msg)){last=Err('Modèle Groq introuvable','model');continue;}
       if(r.status===429){last=Err('Limite gratuite de Groq atteinte pour le moment','rate');continue;}
       last=Err('Groq : '+(msg.trim()||('erreur '+r.status)),'busy');continue;
     }
     const full=await sse(r,o);
     if(!full.trim()){last=Err('L’IA n’a rien répondu','busy');continue;}
-    try{localStorage.setItem(GM,m);}catch(e){}
+    try{localStorage.setItem(SK,m);}catch(e){}
     return full;
   }
   throw last||Err('Groq indisponible','busy');
@@ -98,7 +103,7 @@ function openKeyDialog(){
         ${has?'<button class="btn btn-g kai-del"><span class="ms">key_off</span>Retirer la clé</button>':''}
         <button class="btn btn-g kai-cancel">${has?'Fermer':'Plus tard'}</button>
       </div>
-      <p class="kai-note"><span class="ms">lock</span>La clé reste sur ton appareil et n’est envoyée qu’à Groq. Groq ne voit pas les images : pour une zone dessinée (schéma, photo), c’est Gemini qui répond.</p>
+      <p class="kai-note"><span class="ms">lock</span>La clé reste sur ton appareil et n’est envoyée qu’à Groq. Elle lit aussi les images, les schémas et les tableaux.</p>
     </div>`;
     document.body.appendChild(bg);
     const inp=bg.querySelector('.kai-in'),msg=bg.querySelector('.kai-msg'),save=bg.querySelector('.kai-save');

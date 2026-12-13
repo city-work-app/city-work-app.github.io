@@ -280,7 +280,11 @@ async function pagesOpen(id,o){
         P.updated=Date.now();await E().dbPut(P);w.end();m._close();refresh();notify('Pages enregistrées','ok');coursAnnalesView(id);}
       catch(x){console.error('[v98] pages',x);w.end();notify('Impossible : '+why(x),'err');}}});
   {const q=size();g.style.setProperty('--kh',Math.round(clamp(172*q[1]/q[0],96,210))+'px');}
+  /* v142 : la page qu'on était en train de lire est encadrée (« Tu es ici ») et visible tout de suite */
+  const cur=here&&window._k91&&window._k91.curP?(()=>{try{return window._k91.curP('course');}catch(e){return 0;}})():0;
   draw();rail();
+  if(cur){const x=L.find(y=>y.s===S0&&y.p===cur),c=x&&[...g.children].find(n=>n.dataset.id===x.id);
+    if(c){c.classList.add('k142-here');c.insertAdjacentHTML('beforeend','<b class="k142-hb"><span class="ms">location_on</span>Tu es ici</b>');if(!o.add&&!o.after)requestAnimationFrame(()=>c.scrollIntoView({block:'center'}));}}
   if(o.add)add(o.add,o.after);
   else if(o.after&&g.children[o.after-1])g.children[o.after-1].scrollIntoView({block:'center'});
   if(o.ask)setTimeout(()=>insertMenu(m.querySelector('[data-k="ins"]'),size,A=>add(A)),250);

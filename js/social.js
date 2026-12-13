@@ -126,7 +126,7 @@ function _socialMergeProfile(p){
   if(typeof gam==='undefined'||!gam)return;
   let changed=false;
   if(p.avatar&&p.avatar.species&&!gam.charChosen){gam.char=gamNormChar(p.avatar);gam.charChosen=true;changed=true;}
-  if(Array.isArray(p.house)&&p.house.length&&!gam.house.modified){
+  if(Array.isArray(p.house)&&p.house.length&&!gam.house.modified&&!p.house.some(i=>i&&i.type==='_work')){
     gam.house.items=p.house.filter(i=>i&&i.type).map(i=>({uid:i.uid||gamUUID().slice(0,8),type:i.type,x:i.x|0,z:i.z|0,rot:(i.rot|0)%4}));
     changed=true;
   }
@@ -167,7 +167,7 @@ function socialPushProfile(now){
     try{
       _sbProfile=await _rpc('update_my_profile',{p:{
         avatar:typeof kcAvatarPayload==='function'?kcAvatarPayload():gam.char,
-        house:(gam.house.items||[]).map(i=>({uid:i.uid,type:i.type,x:i.x,z:i.z,rot:i.rot||0})),
+        house:window.kcWork?kcWork.pack():(gam.house.items||[]).map(i=>({uid:i.uid,type:i.type,x:i.x,z:i.z,rot:i.rot||0})),
         streak:typeof stats!=='undefined'?stats.streak||0:0
       }});
     }catch(e){console.warn('[social] profil',e);}
@@ -240,7 +240,7 @@ function _socialRenderAuth(msg,isErr){
     </div>
     <div class="fg2"><label class="fl" for="au-school">École / fac (facultatif)</label><input class="fi" id="au-school" maxlength="60" value="${_socEsc(localStorage.getItem('kp_school')||'')}" placeholder="ex : Université Lyon 3"><small class="soc-hint">Pour trouver les cours de ta promo et le classement de ta fac.</small></div>
     <button class="btn btn-p soc-wide" id="au-go" onclick="_socialDoSignup()">Créer mon compte</button>
-    <p class="soc-small">Ton XP, ton personnage et ta maison seront sauvegardés sur ton compte. Tes cours restent sur ton appareil, sauf ceux que tu choisis de partager.</p>`;
+    <p class="soc-small">Ton XP, ton personnage et ta carrière seront sauvegardés sur ton compte. Tes cours restent sur ton appareil, sauf ceux que tu choisis de partager.</p>`;
   else if(_authMode==='login')form=`
     <div class="fg2"><label class="fl" for="au-email">E-mail</label><input class="fi" id="au-email" type="email" autocomplete="email" placeholder="toi@exemple.fr"></div>
     <div class="fg2"><label class="fl" for="au-pass">Mot de passe</label><input class="fi" id="au-pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')_socialDoLogin()"></div>
@@ -690,7 +690,7 @@ async function socialOpenFriend(id){
         <div><b>${_socDur(w.s||0)}</b><span>de révision</span></div>
       </div>
       <div class="fr" style="gap:8px;flex-wrap:wrap;margin-bottom:14px">
-        ${p.is_friend&&Array.isArray(p.house)?`<button class="btn btn-sm btn-p" onclick="socialVisit('${p.id}')"><span class="ms" style="font-size:16px">cottage</span> Visiter sa maison</button>`:''}
+        ${p.is_friend&&Array.isArray(p.house)?`<button class="btn btn-sm btn-p" onclick="socialVisit('${p.id}')"><span class="ms" style="font-size:16px">work</span> Visiter son lieu de travail</button>`:''}
         ${p.is_friend?`<button class="btn btn-sm btn-p" onclick="closeModal('modal-soc-friend');cityVisitFriend('${p.id}')"><span class="ms" style="font-size:16px">location_city</span> Voir sa ville</button>`:''}
         ${p.is_friend?`<button class="btn btn-sm btn-p" onclick="closeModal('modal-soc-friend');kcChatOpen('${p.id}')"><span class="ms" style="font-size:16px">chat</span> Message</button><button class="btn btn-sm btn-g" onclick="closeModal('modal-soc-friend');kcChatOpen('${p.id}',{course:1})"><span class="ms" style="font-size:16px">send</span> Envoyer un cours en privé</button>`
           :`<button class="btn btn-sm btn-p" onclick="socialAdd('${p.id}',this)"><span class="ms" style="font-size:16px">person_add</span> Ajouter</button>`}
@@ -714,7 +714,8 @@ function socialVisit(){
   if(!o)return;
   closeModal('modal-soc-friend');
   o.char=gamNormChar(o.char);
-  o.items=(o.items||[]).filter(i=>i&&GAM_FURNITURE.some(f=>f.id===i.type)).map(i=>({uid:i.uid||Math.random().toString(36).slice(2,10),type:i.type,x:i.x|0,z:i.z|0,rot:(i.rot|0)%4}));
+  if(window.kcWork)o.work=kcWork.unpack(o.items);
+  o.items=(o.items||[]).filter(i=>i&&(GAM_FURNITURE.some(f=>f.id===i.type)||(o.work&&kcWork.known(i.type)))).map(i=>({uid:i.uid||Math.random().toString(36).slice(2,10),type:i.type,x:i.x|0,z:i.z|0,rot:(i.rot|0)%4}));
   gamVisitHouse(o);
 }
 

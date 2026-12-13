@@ -12,7 +12,7 @@ function _cityLoad(){
   if(!_cityLoading){
     _cityLoading=new Promise((res,rej)=>{
       if(window.KineCityReady)return res(window.KineCityReady);
-      const s=document.createElement('script');s.src='js/city-game.js?v=46';
+      const s=document.createElement('script');s.src='js/city-game.js?v=47';
       s.onload=()=>window.KineCityReady?res(window.KineCityReady):rej(new Error('city-game.js chargé mais vide'));
       s.onerror=()=>rej(new Error('fichier js/city-game.js introuvable'));
       document.head.appendChild(s);
@@ -38,7 +38,9 @@ function renderCity(){
       +`<small class="house-err">Détail : ${msg}</small><button class="btn btn-sm btn-g" onclick="renderCity()">Réessayer</button></div>`;
   });
 }
-function citySleep(){if(_cityMod&&_cityMounted){_cityMod.unmount();_cityMounted=false;}}
+function citySleep(){if(_cityMod&&_cityMounted){_cityMounted=false;try{_cityMod.unmount();}catch(e){console.warn('[city] fermeture',e);}}if(_cityMod&&_cityMod.hush)_cityMod.hush();}
+/* v142 : dès que l'écran affiché n'est plus la ville, elle se tait et s'arrête, même si le nouvel écran a un souci en s'ouvrant */
+new MutationObserver(()=>{if(document.body.dataset.screen!=='city'&&_cityMod)citySleep();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 
 // Argent en attente pour la ville (XP gagnées depuis la dernière visite), sans charger le jeu
 function cityPendingFunds(){

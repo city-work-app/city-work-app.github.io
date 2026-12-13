@@ -50,14 +50,15 @@ async function models(){
   const score=n=>{const m=n.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?(-preview[\w-]*|-exp[\w-]*|-\d{3})?$/);if(!m)return -1;return 300+parseFloat(m[1])*10-(m[2]?200:0)-(m[3]&&!/^-\d{3}$/.test(m[3])?100:0);};
   let ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name||'').replace(/^models\//,''))
     .filter(n=>score(n)>0&&!/image|tts|audio|live|thinking|8b/.test(n)).sort((a,b)=>score(b)-score(a));
-  if(!ms.length)ms=['gemini-2.5-flash','gemini-2.5-flash-lite'];
+  if(!ms.length)ms=FASTM.slice();
   try{sessionStorage.setItem('kai_models2',JSON.stringify(ms));}catch(e){}
   return ms;
 }
 function body(o,m){
-  const b={contents:o.contents,generationConfig:{temperature:o.temperature==null?.6:o.temperature}};
-  /* v130 : o.fast → pas de « réflexion » (réponse qui commence tout de suite) sur les modèles 2.5 flash / flash-lite */
-  if(o.fast&&m&&/^gemini-2\.5-flash/.test(m))b.generationConfig.thinkingConfig={thinkingBudget:0};
+  /* v142 : les modèles 3 et plus n'acceptent plus « temperature » ni « thinkingBudget » (réglages de la famille 2.5) */
+  const old=!m||/^gemini-[12]\b/.test(m);
+  const b={contents:o.contents,generationConfig:old?{temperature:o.temperature==null?.6:o.temperature}:{}};
+  if(o.fast&&m&&/^gemini-2\.5-flash-lite/.test(m))b.generationConfig.thinkingConfig={thinkingBudget:0};
   if(o.maxTokens)b.generationConfig.maxOutputTokens=o.maxTokens;
   if(o.system)b.systemInstruction={parts:[{text:o.system}]};
   if(o.json){b.generationConfig.responseMimeType='application/json';if(o.schema)b.generationConfig.responseSchema=o.schema;}
@@ -68,17 +69,18 @@ const textOf=j=>((((j||{}).candidates||[])[0]||{}).content||{}).parts?j.candidat
 /* v71 : surcharge (busy) ou trop de demandes (rate) → modèle suivant, puis jusqu'à 3 tours avec une pause croissante
    (avant : « Google est surchargé » s'affichait dès la première réponse 503). o.onStatus(texte) prévient l'écran. */
 const sleep=(ms,signal)=>new Promise((res,rej)=>{const t=setTimeout(res,ms);if(signal)signal.addEventListener('abort',()=>{clearTimeout(t);const e=new Error('aborted');e.name='AbortError';rej(e);},{once:true});});
+/* v142 : les plus rapides (gratuits) aujourd'hui. gemini-2.5-flash n'existe plus (Google le renvoie vers 3.5 flash-lite) : c'est ce qui rendait la lecture des images si lente */
+const FASTM=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite'];
 let goodModel='';/* dernier modèle qui a répondu : essayé en premier */
 async function withModels(fn,o){
   o=o||{};
   /* v132 : en mode rapide, on n'attend pas la liste des modèles (un aller-retour de moins) : flash-lite (le plus rapide) puis flash */
   let ms;
   if(o.fast){let c=null;try{c=JSON.parse(sessionStorage.getItem('kai_models2')||'null');}catch(e){}
-    if(c&&c.length)ms=c;else{ms=['gemini-2.5-flash-lite','gemini-2.5-flash'];models().catch(()=>{});}}
+    if(c&&c.length)ms=c;else{ms=FASTM.slice();models().catch(()=>{});}}
   else ms=await models();
   if(goodModel&&ms.includes(goodModel))ms=[goodModel].concat(ms.filter(m=>m!==goodModel));
-  if(o.fast){const f=n=>/^gemini-2\.5-flash-lite$/.test(n)?0:/^gemini-2\.5-flash$/.test(n)?1:/^gemini-2\.5-flash/.test(n)?2:3;ms=ms.slice().sort((a,b)=>f(a)-f(b));
-    if(!ms.includes('gemini-2.5-flash'))ms.push('gemini-2.5-flash');}   /* v130 : modèles rapides d'abord */
+  if(o.fast){const f=n=>{const i=FASTM.indexOf(n);return i>=0?i:/flash-lite/.test(n)?FASTM.length:FASTM.length+1;};ms=ms.slice().sort((a,b)=>f(a)-f(b));}   /* v130 : modèles rapides d'abord */
   let last=null,dead=new Set();
   for(let round=0;round<3;round++){
     if(round){
@@ -127,15 +129,15 @@ function readSSE(r,o,onFirst,isWin){
 }
 function streamRace(o){
   let c=null;try{c=JSON.parse(sessionStorage.getItem('kai_models2')||'null');}catch(e){}
-  const pool=['gemini-2.5-flash-lite','gemini-2.5-flash'].concat((c||[]).filter(n=>/^gemini-2\.5-flash/.test(n)));
-  let ms=[...new Set(pool)];if(goodModel&&ms.includes(goodModel))ms=[goodModel].concat(ms.filter(m=>m!==goodModel));ms=ms.slice(0,3);
+  const pool=(c&&c.length?FASTM.filter(n=>c.includes(n)):FASTM).concat((c||[]).filter(n=>/flash/.test(n)));
+  let ms=[...new Set(pool.length?pool:FASTM)];if(goodModel&&FASTM.includes(goodModel)&&ms.includes(goodModel))ms=[goodModel].concat(ms.filter(m=>m!==goodModel));ms=ms.slice(0,3);
   return new Promise((resolve,reject)=>{
     let win=null,i=0,active=0,last=null,over=false,hedge=0;const ctls=[];
     const fin=(ok,v)=>{if(over)return;over=true;clearTimeout(hedge);ctls.forEach(x=>{if(x!==win)try{x.abort();}catch(e){}});ok?resolve(v):reject(v);};
     if(o.signal)o.signal.addEventListener('abort',()=>{ctls.forEach(x=>{try{x.abort();}catch(e){}});const e=new Error('aborted');e.name='AbortError';fin(false,e);},{once:true});
     const next=()=>{if(over||win)return;if(i>=ms.length){if(!active)fin(false,last||Err('Aucun modèle Gemini disponible','model'));return;}
       const m=ms[i++],ctl=new AbortController();ctls.push(ctl);active++;
-      clearTimeout(hedge);hedge=setTimeout(next,1600);
+      clearTimeout(hedge);hedge=setTimeout(next,1200);
       call('models/'+m+':streamGenerateContent?alt=sse',body(o,m),ctl.signal)
         .then(r=>readSSE(r,o,()=>{if(!win){win=ctl;goodModel=m;clearTimeout(hedge);ctls.forEach(x=>{if(x!==ctl)try{x.abort();}catch(e){}});}},()=>win===ctl))
         .then(full=>{active--;if(win===ctl)fin(true,full);},e=>{active--;if(e&&e.name==='AbortError'&&win!==ctl){if(!win&&!active)next();return;}
