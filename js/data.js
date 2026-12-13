@@ -482,6 +482,7 @@ function getDiff(qid){
 /* v138 : cours « pas comptés dans les stats » (c.nostat) → retirés de tous les pourcentages de maîtrise.
    Si tout est exclu (on regarde juste ce cours-là), on garde la liste telle quelle. */
 function kcStatQs(qs){
+  if(window.kcIsTwin&&qs&&qs.some(window.kcIsTwin))qs=qs.filter(q=>!window.kcIsTwin(q));   /* v150 : copie contradictoire d'une question d'annale */
   const x=new Set((courses||[]).filter(c=>c.nostat).map(c=>c.id));if(!x.size)return qs;
   const r=(qs||[]).filter(q=>!x.has(q.courseId));return r.length?r:qs;
 }

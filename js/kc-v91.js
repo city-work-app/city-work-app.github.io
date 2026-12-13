@@ -781,7 +781,7 @@ let PRE=null,PREQ=false;const PREDONE=new Set();
 function plainGroups(T){return T.blocks.map(b=>{const ws=b.lines.flatMap(l=>l.w);let k=0;
   if(ws.length>1){const t=ws[0].t.trim(),gap=(ws[1].x0-ws[0].x1)*T.W,fs=ws[0].h*T.H;if((BUL.test(t)&&gap>fs*.2)||(BUL2.test(t)&&gap>fs*.55&&ws[1].li===ws[0].li))k=1;}
   let s='',join=false;ws.slice(k).forEach((w,i,a)=>{const nx=a[i+1],cut=!!(nx&&nx.li!==w.li&&/[a-záéíóúñü]-$/i.test(w.t)),t=cut?w.t.slice(0,-1):w.t;s=!s?t:join?s+t:s+' '+t;join=cut;});return fixText(s);}).filter(t=>t&&/\p{L}/u.test(t));}
-function curP(doc){const sc=scrollerOf(doc);if(!sc)return 1;const y=sc.getBoundingClientRect().top+sc.clientHeight/3,L=pagesOf(doc);let lo=0,hi=L.length-1;if(hi<0)return 1;while(lo<hi){const m=(lo+hi)>>1;if(L[m].getBoundingClientRect().bottom>y)hi=m;else lo=m+1;}return +L[lo].dataset.p;}
+function curP(doc){const sc=scrollerOf(doc);if(!sc)return 1;const y=sc.getBoundingClientRect().top+sc.clientHeight/3,L=doc==='study'?D.querySelectorAll('#kst .kst-pg:not(.kst-off)'):pagesOf(doc);let lo=0,hi=L.length-1;if(hi<0)return 1;while(lo<hi){const m=(lo+hi)>>1;if(L[m].getBoundingClientRect().bottom>y)hi=m;else lo=m+1;}return +L[lo].dataset.p;}
 async function tdPrefetch(){
   const V=VV(),S=tdState();if(!V||!S)return;if(PRE){PREQ=true;return;}PRE=true;PREQ=false;
   const pid=V.P.id,alive=()=>{const v=VV();return v&&v.P.id===pid;};

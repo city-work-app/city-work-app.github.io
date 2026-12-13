@@ -133,20 +133,45 @@ async function outline(pdf){
   }catch(e){return null;}
 }
 
+/* v150 : thèmes d'un PDF (gardés en mémoire) + pages du cours qui vont avec chaque thème de l'annale */
+let TC=null;
+async function themesOfPdf(pdf,segs,pages,ok){
+  if(TC&&TC.pdf===pdf)return TC.T;
+  let T=detect(segs,pages,pdf.numPages);if(T.length<2){const o=await outline(pdf);if(o)T=o;}
+  T.forEach((t,i)=>{t.b=T[i+1]?Math.max(t.p,T[i+1].p-1):pdf.numPages;});
+  TC={pdf,T};return T;
+}
+window.kcStudyToc=themesOfPdf;
+const RXN=new RegExp('('+KW+')\\s*(?:n[°ºo]\\.?\\s*)?(\\d{1,2}|[IVXL]{1,5})(?![\\w])','i'),kwOf=s=>norm(s).replace(/\s.*/,'').replace(/s$/,'').replace(/^(theme|tema)$/,'tema');
+/* L = [{id,name,pages:[pages reliées à ses questions]}] → {id:{a,b,label}} ; d'abord les liens question → page, puis le numéro et le nom */
+window.kcThemePages=function(T,L){
+  const R={},used=new Set(),put=(x,i)=>{R[x.id]={a:T[i].p,b:T[i].b,label:T[i].label,i};used.add(i);};
+  T=(T||[]).filter(t=>!t.flat);if(T.length<2)return R;
+  const rest=L.filter(x=>{const n=(x.pages||[]).length;if(n<2)return true;const v={};x.pages.forEach(p=>{const i=T.findIndex(t=>p>=t.p&&p<=t.b);v[i]=(v[i]||0)+1;});
+    const b=Object.entries(v).sort((a,c)=>c[1]-a[1])[0];if(+b[0]<0||b[1]/n<.5)return true;put(x,+b[0]);return false;});
+  const tk=s=>new Set(norm(s).split(' ').filter(w=>w.length>3&&!/^\d+$/.test(w)&&!new RegExp('^('+KW+')$').test(w)).map(w=>w.slice(0,7))),W=T.map(t=>tk(t.title+' '+t.label)),df={};W.forEach(s=>s.forEach(w=>{df[w]=(df[w]||0)+1;}));
+  const C=[];rest.forEach(x=>{const m=RXN.exec(x.name||''),N=tk(x.name);T.forEach((t,i)=>{if(used.has(i))return;const tm=RXN.exec(t.label||''),num=m&&tm&&kwOf(m[1])===kwOf(tm[1])&&toNum(m[2])===toNum(tm[2]);
+    const K=[...W[i]].filter(w=>df[w]<=Math.max(1,T.length*.3)),c=K.filter(w=>N.has(w)).length,sim=K.length&&N.size?c/Math.min(K.length,N.size):0;const sc=(num?.5:0)+(c>1||sim>.6?sim*.8:0);if(sc>=.45)C.push({x,i,sc});});});
+  C.sort((a,b)=>b.sc-a.sc).forEach(c=>{if(R[c.x.id]||used.has(c.i))return;if(C.some(d=>d!==c&&d.x===c.x&&!used.has(d.i)&&c.sc-d.sc<.15))return;put(c.x,c.i);});
+  return R;
+};
+
 /* ───────── Interface (commune) ───────── */
 function chipLabel(t){
   if(t.flat||!/^\S+ \d+$/.test(t.label))return t.label.length>26?t.label.slice(0,25)+'…':t.label;
   return t.label;
 }
-function barHTML(T,what){
+function barHTML(T,what,O){
+  const pt=T.some(t=>t.part!==(T[0]||{}).part)||!O;
   return `<button type="button" class="k90-tocb k90-toc-all" data-k90="all" title="Sommaire ${what||'du cours'}"><span class="ms">toc</span>Sommaire</button>`
-    +T.map((t,i)=>`${t.part>1&&(!T[i-1]||T[i-1].part!==t.part)?`<span class="k91-part" title="La numérotation recommence ici">${t.part}ᵉ partie</span>`:''}<button type="button" class="k90-tocb" data-k90="go" data-p="${t.p}" data-i="${i}" aria-label="${esc(t.label+(t.title?' — '+t.title:''))}">${esc(chipLabel(t))}</button>`).join('');
+    +(O?`<button type="button" class="k90-tocb k150-only" data-k90="only" aria-pressed="${O.all?'false':'true'}" title="${O.all?'Revenir aux thèmes que tu révises':'Montrer aussi les autres thèmes du cours'}"><span class="ms">${O.all?'filter_alt':'menu_book'}</span>${O.all?(O.n>1?'Mes thèmes':'Mon thème'):'Tout le cours'}</button>`:'')
+    +T.map((t,i)=>`${pt&&t.part>1&&(!T[i-1]||T[i-1].part!==t.part)?`<span class="k91-part" title="La numérotation recommence ici">${t.part}ᵉ partie</span>`:''}<button type="button" class="k90-tocb" data-k90="go" data-p="${t.p}" data-i="${i}" aria-label="${esc(t.label+(t.title?' — '+t.title:''))}">${esc(chipLabel(t))}</button>`).join('');
 }
 function listOpen(btn,T,go,curP){
   const old=D.querySelector('.k90-tocl');if(old){old.remove();return;}
   const o=D.createElement('div');o.className='k90-tocl';
   const cur=curIdx(T,curP);
-  o.innerHTML=`<div class="k90-tocl-h"><span class="ms">toc</span>Sommaire<small>${T.length} ${T[0]&&T[0].flat?'parties':'thèmes'}</small></div>`+T.map((t,i)=>`
+  o.innerHTML=`<div class="k90-tocl-h"><span class="ms">toc</span>Sommaire<small>${T.length} ${(T[0]&&T[0].flat?'partie':'thème')+(T.length>1?'s':'')}</small></div>`+T.map((t,i)=>`
     ${t.part>1&&(!T[i-1]||T[i-1].part!==t.part)?`<div class="k91-tl-part">${t.part}ᵉ partie</div>`:''}<button type="button" class="k90-tl${i===cur?' on':''}" data-p="${t.p}"><b>${esc(t.label)}</b>${t.title?`<span>${esc(t.title)}</span>`:''}<em>p. ${t.p}</em></button>
     ${(t.secs||[]).map(s=>`<button type="button" class="k90-tl sub" data-p="${s.p}"><span>${esc(s.label)}</span><em>p. ${s.p}</em></button>`).join('')}`).join('');
   D.body.appendChild(o);
@@ -156,7 +181,7 @@ function listOpen(btn,T,go,curP){
   o.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;o.remove();go(+b.dataset.p);});
   setTimeout(()=>D.addEventListener('pointerdown',function out(ev){if(!o.contains(ev.target)&&!(ev.target.closest&&ev.target.closest('.k90-toc-all'))){o.remove();D.removeEventListener('pointerdown',out,true);}},true),0);
 }
-function curIdx(T,p){let k=-1;T.forEach((t,i)=>{if(t.p<=p)k=i;});return k;}
+function curIdx(T,p){let k=-1;T.forEach((t,i)=>{if(t.p<=p&&!(t.k150&&t.b<p))k=i;});return k;}
 function mark(bar,T,p){
   const k=curIdx(T,p);
   bar.querySelectorAll('[data-k90="go"]').forEach(b=>{const on=+b.dataset.i===k;if(b.classList.contains('on')!==on){b.classList.toggle('on',on);if(on){const sc=bar,br=sc.getBoundingClientRect(),r=b.getBoundingClientRect();if(r.left<br.left+40||r.right>br.right-10)sc.scrollTo({left:sc.scrollLeft+r.left-br.left-60,behavior:'smooth'});}}});
@@ -169,23 +194,22 @@ const KS={cid:null,pdf:null,T:[]};
 async function kstBuild(){
   const S=ST(),p=$('kst');if(!S||!p)return;
   if(!S.pdf||!S.rec||!S.rec.segs){kstBar(null);return;}
-  if(KS.pdf===S.pdf&&KS.cid===S.cid){kstBar(KS.T);return;}
-  KS.pdf=S.pdf;KS.cid=S.cid;KS.T=[];
-  const pdf=S.pdf;
-  let T=detect(S.rec.segs,S.rec.pages,pdf.numPages);
-  if(T.length<2){const o=await outline(pdf);if(o&&ST().pdf===pdf)T=o;}
+  const pdf=S.pdf,T=await themesOfPdf(pdf,S.rec.segs,S.rec.pages);
   if(ST().pdf!==pdf)return;
-  KS.T=T;kstBar(T);
+  KS.pdf=pdf;KS.cid=S.cid;const O=S.only;
+  KS.T=O&&!O.all?T.filter(t=>O.R.some(r=>r.a===t.p)).map(t=>Object.assign({},t,{k150:1})):T;kstBar(KS.T);   /* v150 : seulement les thèmes du QCM */
 }
+window.kcStudyBar=()=>kstBuild();
 function kstBar(T){
   const p=$('kst');if(!p)return;let bar=p.querySelector('.k90-toc');
-  if(!T||T.length<2){if(bar)bar.remove();return;}
+  const O=T&&ST()&&ST().only;if(!T||T.length<2&&!(O&&T.length)){if(bar)bar.remove();return;}
   if(!bar){bar=D.createElement('div');bar.className='k90-toc';const after=p.querySelector('.kst-bar');(after||p.querySelector('.kst-h')).after(bar);
     bar.addEventListener('click',e=>{const b=e.target.closest('[data-k90]');if(!b)return;e.stopPropagation();
+      if(b.dataset.k90==='only'){window.kcStudyOnly&&window.kcStudyOnly();return;}
       if(b.dataset.k90==='all')listOpen(b,KS.T,n=>window.kcStudyGoPage&&window.kcStudyGoPage(n),kstCur());
       else window.kcStudyGoPage&&window.kcStudyGoPage(+b.dataset.p);});}
-  const sig=T.map(t=>t.p+t.label).join('|');
-  if(bar.dataset.sig!==sig){bar.innerHTML=barHTML(T);bar.dataset.sig=sig;}
+  const sig=T.map(t=>t.p+t.label).join('|')+(O?'|'+O.all+O.n:'');
+  if(bar.dataset.sig!==sig){bar.innerHTML=barHTML(T,'',O?{all:O.all,n:O.R.length}:null);bar.dataset.sig=sig;}
   mark(bar,T,kstCur());
 }
 function kstCur(){const sc=$('kst-sc'),S=ST();if(!sc||!S||!S.pages||!S.pages.length)return 1;const y=sc.getBoundingClientRect().top+sc.clientHeight/3;const pg=S.pages.find(x=>x.getBoundingClientRect().bottom>y);return pg?+pg.dataset.p:1;}

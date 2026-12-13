@@ -74,7 +74,7 @@ function findOpen(){
 }
 function docUi(){D.querySelectorAll('#k96-fb [data-fd]').forEach(x=>x.classList.toggle('on',x.dataset.fd===F.doc));}
 function findClose(){F.run++;F.q='';F.hits=[];F.i=-1;const b=$('k96-fb');if(b)b.remove();D.querySelectorAll('.k96-fl').forEach(x=>x.remove());}
-function cntUi(busy){const n=D.querySelector('#k96-fb .k96-fn');if(n)n.textContent=!F.q?'':F.hits.length?`${F.i+1} / ${F.hits.length}${busy?'…':''}`:busy?'Recherche…':'Rien trouvé';}
+function cntUi(busy){const n=D.querySelector('#k96-fb .k96-fn');if(n)n.textContent=!F.q?'':F.hits.length?`${F.i+1} / ${F.hits.length}${busy?'…':''}`:busy?'Recherche…':F.doc==='study'&&window.kcStudyOnlyOn&&window.kcStudyOnlyOn()?'Rien dans tes thèmes':'Rien trouvé';}
 async function pageStr(V,doc,p){
   const key=K().tkeyOf(V,doc,p);if(F.idx.has(key))return F.idx.get(key);
   const tc=await (await V.pdf[doc].getPage(p)).getTextContent();let s='',ly=null;
@@ -92,6 +92,7 @@ async function findRun(txt){
   const n=V.pdf[doc].numPages,c=Math.max(1,K().curP(doc)),Q=sq(q);cntUi(true);
   /* d'abord à partir de la page où on est, puis le début */
   const ord=[];for(let p=c;p<=n;p++)ord.push(p);for(let p=1;p<c;p++)ord.push(p);
+  if(doc==='study'&&window.kcStudyPageOk)ord.splice(0,ord.length,...ord.filter(window.kcStudyPageOk));   /* v150 : seulement les thèmes du QCM */
   let t=performance.now(),cur=null;
   for(let i=0;i<ord.length;i+=6){
     const ps=ord.slice(i,i+6),S=await Promise.all(ps.map(p=>pageStr(V,doc,p).catch(()=>'')));
@@ -138,7 +139,7 @@ let tipT=0,tipB=null;
 function tipOff(){clearTimeout(tipT);tipB=null;const t=$('k96-tip');if(t)t.remove();}
 function themesOf(doc){const Z=window._k90;if(!Z)return [];return (doc==='study'?Z.KS.T:doc==='annale'?Z.CA.TA:Z.CA.T)||[];}
 const pagesN=doc=>{const V=K().VV();return V&&V.pdf[doc]?V.pdf[doc].numPages:0;};
-const range=(T,i,doc)=>{const n=pagesN(doc)||T[i].p,x=T.find((t,k)=>k>i&&t.p>=T[i].p);return [T[i].p,x?Math.max(T[i].p,doc==='annale'?x.p:x.p-1):n];};
+const range=(T,i,doc)=>{const n=pagesN(doc)||T[i].p,x=T.find((t,k)=>k>i&&t.p>=T[i].p);if(T[i].k150)return [T[i].p,T[i].b];return [T[i].p,x?Math.max(T[i].p,doc==='annale'?x.p:x.p-1):n];};
 function tipShow(b){
   const doc=b.closest('#kst')?'study':b.closest('#ca-scroll-annale')?'annale':'course',T=themesOf(doc),i=+b.dataset.i,t=T[i];if(!t||!b.isConnected)return;
   const [a,z]=range(T,i,doc),o=D.createElement('div');o.id='k96-tip';o.className='k96-tip';let ex='';

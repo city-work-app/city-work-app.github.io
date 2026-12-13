@@ -133,6 +133,7 @@ function cardHTML(q,i){
     <div class="k137-os" translate="no">${opts}</div>
     ${gone.length?`<div class="k137-sk">${goneTxt(gone.length)}</div>`:''}
     ${show&&q.expl?`<div class="k137-ex"><span class="ms">lightbulb</span><span>${q.expl}</span></div>`:''}
+    ${show&&window.kcTwinNote&&window.kcTwinNote(q)?`<div class="k150-tw">${window.kcTwinNote(q)}</div>`:''}
     ${show&&a.skipped?'<div class="k137-sk">Sans réponse</div>':''}
   </section>`;
 }

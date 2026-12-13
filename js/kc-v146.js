@@ -102,7 +102,7 @@ function setView(k,first){
   if(k!=='ann'&&!v.pdf.crs)loadCrs();else{fit('crs');if(k!=='ann'&&v.q)toCourse(v.q);}
   fit('ann');
 }
-function pick(i){const v=V;v.t=i;v.q=null;drawAnn();head();pane('ann').scrollTop=0;if(v.view!=='ann')crsStart();}
+function pick(i){const v=V;v.t=i;v.q=null;crsOnly();drawAnn();head();pane('ann').scrollTop=0;if(v.view!=='ann')crsStart();}
 /* une page (ou un bout de page) : le cadre coupe, l'intérieur garde la page entière → les repères en % restent justes */
 function page(d,p,y0,y1){
   const s=V.sz[d][p-1]||{w:595,h:842},k=y1-y0;
@@ -142,14 +142,20 @@ function segsOf(q){const l=(V.P.links||{})[q.id];return l&&l.segs?l.segs.map(x=>
 async function loadCrs(){
   const v=V,h=pane('crs');h.innerHTML='<div class="k146-ld"><span class="ms">progress_activity</span>Ouverture du cours…</div>';
   try{const pdf=await pdfjsLib.getDocument({data:new Uint8Array(v.P.course.slice(0))}).promise;if(V!==v){pdf.destroy();return;}
-    v.pdf.crs=pdf;const S=(v.P.pages||[]).slice(0,pdf.numPages),v1=(await pdf.getPage(1)).getViewport({scale:1});while(S.length<pdf.numPages)S.push({w:v1.width,h:v1.height});if(V!==v)return;v.sz.crs=S;
-    h.innerHTML=S.map((s,i)=>page('crs',i+1,0,1)).join('');fit('crs');observe('crs');
+    v.pdf.crs=pdf;const S=(v.P.pages||[]).slice(0,pdf.numPages),v1=(await pdf.getPage(1)).getViewport({scale:1});while(S.length<pdf.numPages)S.push({w:v1.width,h:v1.height});if(V!==v)return;v.sz.crs=S;await crsRanges(v);if(V!==v)return;
+    h.innerHTML=S.map((s,i)=>page('crs',i+1,0,1)).join('');crsOnly();fit('crs');observe('crs');
     if(v.q)toCourse(v.q);else crsStart();
   }catch(e){console.warn('[v146]',e);if(V===v)h.innerHTML='<div class="k146-ld">Le cours ne s’ouvre pas.</div>';}
 }
+/* v150 : un thème choisi = seulement ses pages du cours (p = page à garder quand même) */
+function crsOnly(p){
+  const v=V;if(!v||!v.pdf.crs)return;const t=v.T[v.t],r=t&&v.cr&&v.cr[v.t];
+  pane('crs').querySelectorAll('.k146-pg').forEach(e=>{const n=+e.dataset.p,h=!!r&&(n<r.a||n>r.b)&&n!==p;if(e._off!==h){e._off=h;e.hidden=h;if(e.nextElementSibling)e.nextElementSibling.hidden=h;}});
+}
+async function crsRanges(v){if(!window.kcStudyToc)return;try{const T=await window.kcStudyToc(v.pdf.crs,v.P.segs||[],v.P.pages||[]);v.cr=window.kcThemePages(T,v.T.map((t,i)=>({id:i,name:t.name,pages:t.Q.map(q=>segsOf(q)[0]).filter(Boolean).map(s=>s.p)})));}catch(e){console.warn('[v150]',e);}}
 function toPage(p,y,smooth){const h=pane('crs'),e=h.querySelector(`.k146-pg[data-p="${p}"]`);if(!e)return;const t=e.offsetTop+(y||0)*e.offsetHeight-(y?h.clientHeight*.3:12);h.scrollTo({top:Math.max(0,t),behavior:smooth&&Math.abs(h.scrollTop-t)<h.clientHeight*3?'smooth':'auto'});}
 /* début du thème dans le cours : première page reliée à ses questions (sans les rares liens perdus) */
-function crsStart(){const v=V;if(!v||!v.pdf.crs)return;v.el.querySelectorAll('[data-d=crs] .k146-ov').forEach(o=>{if(o.innerHTML)o.innerHTML='';});const t=v.T[v.t];if(!t){toPage(1,0);return;}
+function crsStart(){const v=V;if(!v||!v.pdf.crs)return;v.el.querySelectorAll('[data-d=crs] .k146-ov').forEach(o=>{if(o.innerHTML)o.innerHTML='';});const t=v.T[v.t];if(!t){toPage(1,0);return;}if(v.cr&&v.cr[v.t]){toPage(v.cr[v.t].a,0);return;}
   const L=t.Q.map(q=>segsOf(q)[0]).filter(Boolean).map(s=>s.p).sort((a,b)=>a-b);if(L.length)toPage(L[Math.floor(L.length*.08)],0);}
 function toCourse(q){
   const v=V,S=segsOf(q);if(!S.length)return;v.q=q;
@@ -159,7 +165,7 @@ function toCourse(q){
   const by=new Map();S.forEach(s=>{let R=s.r||[];if(!own&&v.idf&&E().lineCut)try{const k=E().lineCut(q,s,v.idf);if(k&&k.length)R=R.filter((r,i)=>k.includes(i));}catch(e){}if(!by.has(s.p))by.set(s.p,[]);by.get(s.p).push(...R);});
   v.el.querySelectorAll('[data-d=crs] .k146-ov').forEach(o=>{if(o.innerHTML)o.innerHTML='';});
   by.forEach((R,p)=>{const o=pane('crs').querySelector(`.k146-pg[data-p="${p}"] .k146-ov`);if(o)o.innerHTML=marks('crs',p)+R.map(r=>`<i class="k146-hl go" style="${pos(r)}"></i>`).join('');});
-  const p=S[0].p,R=by.get(p)||[];toPage(p,R.length?Math.min(...R.map(r=>r[1])):0,true);
+  const tr=v.cr&&v.cr[v.T.findIndex(t=>t.Q.includes(q))],p=(tr&&S.find(s=>s.p>=tr.a&&s.p<=tr.b)||S[0]).p,R=by.get(p)||[];crsOnly(p);toPage(p,R.length?Math.min(...R.map(r=>r[1])):0,true);
 }
 function onClick(e){
   const v=V;if(!v)return;const q=e.target.closest('[data-q]');
@@ -236,8 +242,34 @@ wrap('renderQ',()=>{hasTxt();});
 /* ═════════ 4. Hors cours ═════════ */
 const RXO=/non couvert par le cours|(?:pas dans|hors)(?: du| le)? cours|no cubiert[oa] por el curso|fuera del curso/i;
 const isOut=q=>!!q&&(q.nicU?q.nic===1:q.nic===1||!!q.expl&&RXO.test(q.expl)),inOn=()=>LS('kp_qin','1')!=='0';
-window.kcIsOut=isOut;window.kcInOn=inOn;window.kcSkipOut=q=>inOn()&&isOut(q);
+window.kcIsOut=isOut;window.kcInOn=inOn;window.kcSkipOut=q=>inOn()&&isOut(q)||isTwin(q);
 window.kcSetOut=(q,v)=>{if(!q||isOut(q)===!!v)return;const o=(G('questions',[])||[]).find(x=>x.id===q.id)||q;[o,q].forEach(x=>{x.nic=v?1:0;x.nicU=1;});try{saveAll();}catch(e){}};
+/* v150 : même question gardée deux fois par l'annale avec deux bonnes réponses (« Cas ambigu : une autre copie marque A »).
+   On garde la première (dans ces annales, c'est celle qui est cohérente avec le cours), l'autre ne sort plus ; note après la correction. Rien n'est supprimé. */
+const tn=t=>String(t||'').replace(/<[^>]+>/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),RXT=/cette copie marque|r[ée]ponse marqu[ée]e diff[ée]rente/i;
+let TW={n:-1,t:0,a:null,map:new Map(),note:new Map()};
+function twins(){
+  const A=G('questions',[])||[];if(TW.a===A&&TW.n===A.length&&Date.now()-TW.t<5000)return TW;
+  const fo=new Map((G('courses',[])||[]).map(c=>[c.id,c.folderId])),an=new Set((G('folders',[])||[]).filter(f=>f.isAnnale||f.caId).map(f=>f.id)),g=new Map(),map=new Map(),note=new Map();
+  A.forEach((q,i)=>{const f=fo.get(q.courseId);if(!an.has(f)||!(q.correct>=0)||(q.answers||[]).length<2)return;const t=tn(q.question);if(t.length<12)return;const k=f+'|'+t+'|'+q.answers.map(tn).sort().join('|');if(!g.has(k))g.set(k,[]);g.get(k).push({q,i,o:q.pn||+String(q.ca||'').replace(/\D/g,'')||1e6+i,bad:RXT.test(q.expl||'')?1:0});});
+  g.forEach(L=>{if(L.length<2)return;L.sort((a,b)=>a.bad-b.bad||a.o-b.o||a.i-b.i);const m=L[0].q,r=tn(m.answers[m.correct]),X=L.slice(1).filter(x=>tn(x.q.answers[x.q.correct])!==r);
+    if(!X.length)return;note.set(m.id,X.map(x=>x.q.answers[x.q.correct]));X.forEach(x=>map.set(x.q.id,m));});
+  return TW={a:A,n:A.length,t:Date.now(),map,note};
+}
+const isTwin=q=>!!q&&twins().map.has(q.id);window.kcIsTwin=isTwin;
+function noTwin(qs){
+  if(!Array.isArray(qs)||!qs.some(isTwin))return qs;const M=twins().map,s=new Set(),o=[];
+  qs.forEach(q=>{const m=M.get(q.id)||q;if(m!==q&&typeof isBoycotted==='function'&&isBoycotted(m.id))return;if(!s.has(m.id)){s.add(m.id);o.push(m);}});return o.length?o:qs;
+}
+(function w(){const f=window.launchS;if(typeof f!=='function'){setTimeout(w,300);return;}const g=function(qs,...a){return f.call(this,noTwin(qs),...a);};Object.keys(f).forEach(k=>{g[k]=f[k];});window.launchS=g;})();
+window.kcTwinNote=function(q){
+  if(!q)return '';const T=twins(),n=T.note.get(q.id),m=T.map.get(q.id),s=x=>'« <b translate="no">'+esc(String(x||'').replace(/<[^>]+>/g,' ').trim())+'</b> »';
+  if(m)return `<span class="ms">content_copy</span><span>Ton annale contient cette question en double, avec deux réponses différentes. L’autre version, ${s(m.answers[m.correct])}, est la plus fiable. Cette copie ne sortira plus.</span>`;
+  return n?`<span class="ms">content_copy</span><span>Ton annale contient cette question en double : une autre copie donne ${s(n[0])}. City Work garde seulement cette version.</span>`:'';
+};
+function twinPaint(){const e=$('qexpl');if(!e)return;let b=$('k150-tw');const s=G('session',null),q=s&&s.qs&&s.qs[s.cur],h=q&&D.querySelector('#qopts .ob:is(.correct,.reveal)')?window.kcTwinNote(q):'';
+  if(!h){if(b)b.remove();return;}if(!b){b=D.createElement('div');b.id='k150-tw';b.className='k150-tw';}b.innerHTML=h;e.after(b);}
+['renderQ','selAns'].forEach(n=>wrap(n,()=>twinPaint()));
 const SEEN=new Map();
 async function outRefresh(fids){
   let ch=0,pn=0;
