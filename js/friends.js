@@ -126,7 +126,7 @@ function exportMyProfile() {
       totalAnswered: (KS && KS.totalAnswered) || 0,
       totalCorrect: (KS && KS.totalCorrect) || 0,
       sessions: (KS && KS.sessions) || 0,
-      todayQ: (KS && KS.todayQ) || 0
+      todayQ: (typeof getTodayQ === 'function' ? getTodayQ() : (KS && KS.todayQ)) || 0
     },
     folders: (KF || []).map(function(f) { return { id: f.id, name: f.name, color: f.color }; }),
     courses: (KC || []).map(function(c) {

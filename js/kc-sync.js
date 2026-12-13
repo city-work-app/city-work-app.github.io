@@ -51,13 +51,17 @@ function mStats(a,b){
   if(dOf(b.lastDate)>dOf(a.lastDate))o.lastDate=b.lastDate;
   return o;
 }
-function mMap(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o)){if(typeof a[k]==='number'&&typeof b[k]==='number')o[k]=mx(a[k],b[k]);else if(Array.isArray(a[k])||Array.isArray(b[k]))o[k]=mArr(a[k],b[k]);}return o;}
+function mMap(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o)){if(typeof a[k]==='number'&&typeof b[k]==='number')o[k]=k[0]==='_'?Math.min(a[k],b[k]):mx(a[k],b[k]);else if(Array.isArray(a[k])||Array.isArray(b[k]))o[k]=mArr(a[k],b[k]);}return o;}
 /* v142 : carrière — l'échelon le plus haut gagne, les examens des deux appareils sont réunis, le rangement du dernier appareil utilisé est gardé */
 function mCar(a,b){const o=Object.assign({},b,a);for(const p of Object.keys(o)){const x=a[p],y=b[p];if(!x||!y||typeof x!=='object'||typeof y!=='object')continue;const n=(+x.ts||0)>=(+y.ts||0)?x:y,h=new Map();(y.h||[]).concat(x.h||[]).forEach(e=>e&&h.set(e.at,e));
   o[p]=Object.assign({},n,{lv:mx(x.lv,y.lv),ok:mx(x.ok,y.ok),tot:mx(x.tot,y.tot),h:[...h.values()].sort((u,v)=>u.at-v.at).slice(-40),ts:mx(x.ts,y.ts)});}return o;}
 /* v143 : détail par jour (annales, flashcards…) : le plus grand des deux, type par type */
-function mKind(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o))if(a[k]&&b[k])o[k]=mMap(a[k],b[k]);return o;}
-const MERGE={kcu_s:mStats,kcu_daily:mMap,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar};
+function mKind(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o))if(a[k]&&b[k]){const x=cut(a[k],b[k],()=>'a'),y=cut(b[k],a[k],()=>'a');o[k]=mMap(x,y);}return o;}
+/* v148 : questions sans réponse enlevées d'un compteur (clés « _… », négatives, voir kcFixBlank dans data.js). Un appareil qui ne l'a pas encore fait a l'ancien chiffre, trop grand : on lui enlève la même chose avant de comparer */
+function cut(x,y,key){let o=x;for(const m of Object.keys(y))if(m[0]==='_'&&x[m]===undefined){if(o===x)o=Object.assign({},x);const d=key(m);o[m]=y[m];if(o[d]>0)o[d]=Math.max(0,o[d]+y[m]);}return o;}
+const dayOf=m=>m.slice(m.indexOf('@')+1);
+function mDaily(a,b){return mMap(cut(a,b,dayOf),cut(b,a,dayOf));}
+const MERGE={kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar};
 const LIVE={kcu_s:'stats',kcu_daily:'dailyCounts',kcu_dkind:'dailyKinds',kcu_weekly_h:'weeklyHistory'};
 /* met aussi à jour la variable déjà en mémoire (data.js), sinon le prochain saveAll() réécrirait l'ancienne valeur */
 function live(k,o){try{const g=(0,eval)(LIVE[k]);if(g&&typeof g==='object'){for(const x of Object.keys(g))if(!(x in o))delete g[x];Object.assign(g,o);}}catch(e){}}

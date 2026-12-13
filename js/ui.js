@@ -804,7 +804,7 @@ function buildHeatmapCells(){
     if(d.lastDate) counts[d.lastDate]=(counts[d.lastDate]||0)+1;
   });
   const today=new Date();
-  const wk=weeklyHistory[getWeekKey(today,0)]||[];
+  const wk=getDailyWeek(0);
   wk.forEach((n,monIdx)=>{
     if(!n)return;
     const d=new Date(today);
@@ -1345,7 +1345,7 @@ function renderDesktopSidebar(){
   // ── Semaine (barres) — lundi=0, nav semaines précédentes ──
   if(typeof _weekOffset==='undefined')window._weekOffset=0;
   const wKey=getWeekKey(new Date(),window._weekOffset);
-  const w=(weeklyHistory[wKey])||[0,0,0,0,0,0,0]; // Mon…Sun
+  const w=getDailyWeek(window._weekOffset); // lundi…dimanche (v148 : même compteur que partout)
   const mx=Math.max(...w,1);
   const todayMonIdx=JS_TO_MON[new Date().getDay()];
   const days=['L','M','M','J','V','S','D'];

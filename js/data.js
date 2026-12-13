@@ -144,7 +144,7 @@ function kcSetGoalKinds(a){const r=KC_ALLK.filter(k=>a.includes(k));try{localSto
 function kcKindsLabel(a){a=a||kcGoalKinds();if(a.length===KC_ALLK.length)return '';return KC_KINDS.filter(k=>a.includes(k[0])).map((k,i)=>i?k[1].charAt(0).toLowerCase()+k[1].slice(1):k[1]).join(' + ').replace(' + qCM',' + QCM');}
 function kcDayParts(key){const d=dailyKinds[key]||{},t=dailyCounts[key]||0,a=Math.min(t,d.a||0);return {q:t-a,a,f:d.f||0,m:d.m||0,v:d.v||0};}
 function kcDayN(key,kinds){const p=kcDayParts(key);return (kinds||KC_ALLK).reduce((s,k)=>s+(p[k]||0),0);}
-function kcDayMap(kinds){const o={};Object.keys(dailyCounts).concat(Object.keys(dailyKinds)).forEach(k=>{if(o[k]===undefined)o[k]=kcDayN(k,kinds);});return o;}
+function kcDayMap(kinds){const o={};Object.keys(dailyCounts).concat(Object.keys(dailyKinds)).forEach(k=>{if(k[0]!=='_'&&o[k]===undefined)o[k]=kcDayN(k,kinds);});return o;}
 function kcCountKind(k,n){
   if(!(n>0)||!KC_ALLK.includes(k))return;
   const t=_dayKey(new Date()),d=dailyKinds[t]||(dailyKinds[t]={});d[k]=(d[k]||0)+n;
@@ -433,7 +433,7 @@ function getTodayQ(){
   const today=new Date().toDateString();
   if(stats.todayDate!==today){stats.todayDate=today;stats.todayQ=0;stats.todaySecs=0;saveAll();}
   /* v143 : seulement ce qui compte dans l'objectif (QCM, annales, flashcards…) */
-  const p=kcDayParts(_dayKey(new Date())),more=Math.max(0,(stats.todayQ||0)-p.q-p.a);p.q+=more;
+  const p=kcDayParts(_dayKey(new Date()));stats.todayQ=p.q+p.a;   /* v148 : dailyCounts fait foi */
   return kcGoalKinds().reduce((s,k)=>s+(p[k]||0),0);
 }
 function addTodayQ(n,secs){
@@ -774,7 +774,8 @@ function getQStats(qid){return questionStats[qid]||null;}
 function calculateAndSaveStats(sess){
   if(!sess||!sess.answers||!sess.qs)return;
   sess.answers.forEach(ans=>{
-    const q=ans.q;const correct=!!(ans.correct&&!ans.skipped);
+    if(!ans||!ans.q)return;const q=ans.q;const correct=!!(ans.correct&&!ans.skipped);
+    if(ans.skipped){questionStats[q.id]=Object.assign({qId:q.id,courseId:q.courseId,timesAsked:0,timesCorrect:0,timesWrong:0,percentageCorrect:0,responseTimes:[],streak:0,longestStreak:0},questionStats[q.id]||{},{lastAskedAt:Date.now()});return;}   /* v148 : sans réponse = pas une erreur */
     const timeSpent=ans.timeSpent||0;
     const ex=questionStats[q.id]||{};
     const timesAsked=(ex.timesAsked||0)+1;
@@ -911,3 +912,32 @@ function getExamPlan(){
 // SYNC — à venir
 // ════════════════════════════════════════════
 
+/* v148 (13 déc. 2026) : RÉPARATION. Avant, à la fin d'un examen, les questions laissées SANS RÉPONSE étaient comptées comme faites
+   (examen arrêté à 30 questions → « 217 questions, 8 % de réussite »). On les retrouve : à la fin d'une session, questionStats.lastAskedAt est écrit
+   pour toutes les questions, mais diffData.lastDate seulement pour celles où on a répondu. Séances des 14 derniers jours, une fois chacune (s.v=2).
+   dailyCounts['_<ts>@<jour>'] et dailyKinds[jour]['_<ts>'] = ce qui a été enlevé (négatif) : kc-sync.js s'en sert pour que l'ancien
+   chiffre, plus grand, ne revienne pas d'un autre appareil. */
+function kcFixBlank(){
+  try{
+    const now=Date.now(),L=(sessionHistory||[]).filter(s=>s&&!s.v&&s.ts>now-14*864e5&&s.total>0&&s.type!=='flashcards');if(!L.length)return 0;
+    const QS=Object.values(questionStats||{}),day0=t=>new Date(t).setHours(0,0,0,0),byId=new Map((questions||[]).map(q=>[q.id,q]));let n=0;
+    L.forEach(s=>{
+      s.v=2;const from=day0(s.ts-(s.duration||0)*1000),key=s.date||_dayKey(new Date(s.ts));
+      const B=QS.filter(x=>{if(!x||!(x.lastAskedAt<=s.ts&&x.lastAskedAt>s.ts-15000)||x.sk===s.ts)return false;
+        if(x.lastCorrectAt&&x.lastCorrectAt>s.ts-15000)return false;const d=diffData[x.qId];return !d||!d.lastDate||Date.parse(d.lastDate)<from||(x.timesAsked||0)>(d.attempts||0);});   /* posée plus de fois que répondue = sautée, même si elle a été faite plus tôt dans la journée */
+      const k=Math.min(B.length,s.total-(s.correct||0));if(k<1)return;
+      n+=k;s.blank=k;s.total-=k;
+      B.forEach(x=>{x.sk=s.ts;x.timesAsked=Math.max(0,(x.timesAsked||0)-1);x.timesWrong=Math.max(0,x.timesAsked-(x.timesCorrect||0));x.percentageCorrect=x.timesAsked?Math.round((x.timesCorrect||0)*100/x.timesAsked):0;});
+      const m='_'+s.ts+'@'+key;if(dailyCounts[m]!==undefined||!(dailyCounts[key]>0))return;
+      /* jamais moins que les questions vraiment répondues ce jour-là */
+      const t=new Date(key+'T12:00:00').toDateString(),real=Object.values(diffData).filter(d=>d&&d.lastDate===t).length-((dailyKinds[key]||{}).v||0);
+      const cut=Math.min(k,Math.max(0,dailyCounts[key]-Math.max(0,real)));if(cut<1)return;
+      dailyCounts[key]-=cut;dailyCounts[m]=-cut;
+      const dk=dailyKinds[key],a=Math.min(cut,B.filter(x=>kcIsAnnQ(byId.get(x.qId)||{courseId:x.courseId})).length);
+      if(dk&&dk.a&&a){const c=Math.min(a,dk.a);dk.a-=c;dk['_'+s.ts]=-c;}
+    });
+    if(n){localStorage.setItem(KDaily,JSON.stringify(dailyCounts));localStorage.setItem(KKinds,JSON.stringify(dailyKinds));getTodayQ();}
+    saveAll({noUndo:1});return n;
+  }catch(e){console.warn('kcFixBlank',e);return 0;}
+}
+window.kcFixBlank=kcFixBlank;kcFixBlank();
