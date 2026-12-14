@@ -62,6 +62,8 @@ async function open(id,o){
   V.nt=split(V.T.map(t=>t.name));
   shell();D.addEventListener('keydown',key,true);addEventListener('resize',rs);
   drawAnn();setView(V.view,true);
+  /* v158 : modifications faites sur le même PDF ailleurs */
+  const v=V;if(window._kcPS)[['annale','ann'],['course','crs']].forEach(([k,d])=>{if(P[k])window._kcPS.heal(id,k).then(L=>{if(!L)return;(P.ed=P.ed||{})[k]=L;reMark(v,d);}).catch(()=>{});});
 }
 window.kcAnnOpen=open;
 function close(){if(!V)return;const v=V;V=null;Object.values(v.io).forEach(x=>x&&x.disconnect());D.removeEventListener('keydown',key,true);removeEventListener('resize',rs);v.el.remove();D.documentElement.classList.remove('k146-on');Object.values(v.pdf).forEach(p=>{try{p&&p.destroy();}catch(e){}});}
@@ -106,7 +108,7 @@ function pick(i){const v=V;v.t=i;v.q=null;crsOnly();drawAnn();head();pane('ann')
 /* une page (ou un bout de page) : le cadre coupe, l'intérieur garde la page entière → les repères en % restent justes */
 function page(d,p,y0,y1){
   const s=V.sz[d][p-1]||{w:595,h:842},k=y1-y0;
-  return `<div class="k146-pg" data-p="${p}" style="aspect-ratio:${s.w}/${(s.h*k).toFixed(2)}"><div class="k146-in" style="top:${(-y0/k*100).toFixed(3)}%;height:${(100/k).toFixed(3)}%"><div class="k146-ov"></div></div></div><div class="k146-no">${d==='ann'?'':'Cours · '}page ${p}</div>`;
+  return `<div class="k146-pg" data-p="${p}" style="aspect-ratio:${s.w}/${(s.h*k).toFixed(2)}"><div class="k146-in" style="top:${(-y0/k*100).toFixed(3)}%;height:${(100/k).toFixed(3)}%"><div class="k146-ed">${marks(d,p)}</div><div class="k146-ov"></div></div></div><div class="k146-no">${d==='ann'?'':'Cours · '}page ${p}</div>`;
 }
 function observe(d){
   const h=pane(d);if(V.io[d])V.io[d].disconnect();const v=V;
@@ -122,13 +124,14 @@ async function render(v,d,e){
 function fit(d){const h=pane(d);if(!h||!h.clientWidth)return;const mid=h.scrollTop/Math.max(1,h.scrollHeight);h.style.setProperty('--w',Math.round(Math.min(h.clientWidth-(wide()?48:16),d==='ann'?860:1000)*V.z[d])+'px');h.scrollTop=mid*h.scrollHeight;h.querySelectorAll('.k146-pg').forEach(e=>{if(e._on)render(V,d,e);});}
 const pos=r=>`left:${(r[0]*100).toFixed(2)}%;top:${(r[1]*100).toFixed(2)}%;width:${((r[2]-r[0])*100).toFixed(2)}%;height:${((r[3]-r[1])*100).toFixed(2)}%`;
 /* mes surlignages et mots effacés faits dans l'éditeur */
-const marks=(d,p)=>(((V.P.ed||{})[d==='ann'?'annale':'course'])||[]).filter(o=>o.p===p&&o.rects).map(o=>o.rects.map(r=>o.t==='hl'?`<i class="k146-hl" style="${pos(r)};background:${esc(o.c||'#ffd43b')};opacity:${Math.min(.9,(o.o||.45)*1.3).toFixed(2)}"></i>`:o.t==='wo'?`<i style="${pos(r)};background:${esc(o.bg||'#fff')}"></i>`:'').join('')).join('');
+const marks=(d,p)=>window.kcEdHtml?window.kcEdHtml((((V.P.ed||{})[d==='ann'?'annale':'course'])||[]).filter(o=>o.p===p)):'';   /* v158 : images et textes ajoutés aussi, sur toutes les pages */
+const reMark=(v,d)=>{if(V===v)pane(d).querySelectorAll('.k146-pg').forEach(e=>{e.querySelector('.k146-ed').innerHTML=marks(d,+e.dataset.p);});};
 function drawAnn(){
   const v=V,t=v.T[v.t],a=t?t.a:[1,0],b=t?t.b:[v.sz.ann.length,1];let h='';
   for(let p=a[0];p<=b[0];p++){const y0=p===a[0]?a[1]:0,y1=p===b[0]?b[1]:1;if(y1-y0>.02)h+=page('ann',p,y0,y1);}
   const e=pane('ann');e.innerHTML=h;fit('ann');
   const can=!!v.P.course;
-  e.querySelectorAll('.k146-pg').forEach(x=>{const p=+x.dataset.p;let o=marks('ann',p);
+  e.querySelectorAll('.k146-pg').forEach(x=>{const p=+x.dataset.p;let o='';
     if(can)(v.P.qs||[]).forEach(q=>{if(q.page==null)return;const z=q.pageLast||q.pageEnd||q.page;if(p<q.page||p>z)return;const has=segsOf(q).length;
       const y0=p===q.page?Math.max(0,q.y-.017):.03,y1=p===z?Math.min(1,Math.max(q.yLast||0,q.yEnd||0,p===q.page?q.y+.03:0)+.014):.97;if(y1<=y0)return;
       o+=`<button type="button" class="k146-q${v.q===q?' on':''}" data-q="${esc(q.id)}" style="top:${(y0*100).toFixed(2)}%;height:${((y1-y0)*100).toFixed(2)}%" aria-label="Question ${esc(q.num||'')} : ${has?'voir dans le cours':'pas dans le cours'}">${p===q.page?(has?'<span><i class="ms">menu_book</i>Voir dans le cours</span>':'<span class="no">Pas dans ton cours</span>'):''}</button>`;});
@@ -166,7 +169,7 @@ function toCourse(q){
   const l=v.P.links[q.id],own=l.src==='main'||l.ok;if(!v.idf&&E().pinIndex)v.idf=E().pinIndex({pages:v.P.pages||[],segs:v.P.segs||[]});
   const by=new Map();S.forEach(s=>{let R=s.r||[];if(!own&&v.idf&&E().lineCut)try{const k=E().lineCut(q,s,v.idf);if(k&&k.length)R=R.filter((r,i)=>k.includes(i));}catch(e){}if(!by.has(s.p))by.set(s.p,[]);by.get(s.p).push(...R);});
   v.el.querySelectorAll('[data-d=crs] .k146-ov').forEach(o=>{if(o.innerHTML)o.innerHTML='';});
-  by.forEach((R,p)=>{const o=pane('crs').querySelector(`.k146-pg[data-p="${p}"] .k146-ov`);if(o)o.innerHTML=marks('crs',p)+R.map(r=>`<i class="k146-hl go" style="${pos(r)}"></i>`).join('');});
+  by.forEach((R,p)=>{const o=pane('crs').querySelector(`.k146-pg[data-p="${p}"] .k146-ov`);if(o)o.innerHTML=R.map(r=>`<i class="k146-hl go" style="${pos(r)}"></i>`).join('');});
   const tr=v.cr&&v.cr[v.T.findIndex(t=>t.Q.includes(q))],p=(tr&&S.find(s=>s.p>=tr.a&&s.p<=tr.b)||S[0]).p,R=by.get(p)||[];crsOnly(p);toPage(p,R.length?Math.min(...R.map(r=>r[1])):0,true);
 }
 function onClick(e){

@@ -33,6 +33,9 @@ html.k146-on{overflow:hidden}
 .k146-in{position:absolute;left:0;width:100%}
 .k146-in canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .k146.night .k146-pg{background:#151515}.k146.night .k146-in canvas{filter:invert(.9) hue-rotate(180deg)}
+.k146-ed{position:absolute;inset:0;container-type:size;pointer-events:none}.k146-ed>*{position:absolute;box-sizing:border-box}.k146-ed>svg{inset:0;width:100%;height:100%}.k146-ed>div{white-space:pre-wrap;overflow-wrap:anywhere}
+.k146-ed .nt{max-width:26%;padding:.6cqh .9cqh;border-radius:6px;font-size:1.5cqh;line-height:1.35;color:#222}
+.k146.night .k146-ed .f{filter:invert(.9) hue-rotate(180deg)}
 .k146-ov,.k146-ov>i{position:absolute}.k146-ov{inset:0}
 .k146-hl{mix-blend-mode:multiply;border-radius:2px}.k146-hl.go{background:#ffd84d;opacity:.75}
 .k146.night .k146-hl{mix-blend-mode:screen;opacity:.45}

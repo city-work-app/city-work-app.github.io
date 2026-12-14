@@ -243,10 +243,10 @@ async function recGet(id){
   if(!o.fixV){const pq=new Map((P.qs||[]).map(q=>[q.id,q])),al=P.pgAl;(G('questions',[])||[]).forEach(q=>{const p=q.courseId===id&&q.ca&&pq.get(q.ca),w=p&&p.coursP||[];if(!w.length)return;if(o.ai)delete o.ai[q.id];
     const L=(o.links||{})[q.id];if(!L||!al)return;const ok=w.map(x=>al[x]!=null?al[x]:x),k=L.filter(x=>{const y=sp.get(x);return !(w.includes(y)&&!ok.includes(y));});if(k.length===L.length)return;if(k.some(x=>sp.has(x)))o.links[q.id]=k;else delete o.links[q.id];});}
   const lost={},pl=new Map((P.qs||[]).map(q=>[q.id,q]));(G('questions',[])||[]).forEach(q=>{const p=q.courseId===id&&q.ca&&pl.get(q.ca);if(p&&(p.coursP||[]).length&&!(P.links||{})[q.ca])lost[q.id]=1;});   /* v154 : page de l'annale introuvable dans ce cours → on n'en devine pas une autre */
-  return {id,virt:1,ca:P.id,name:P.courseName||(P.name+'.pdf'),size:P.course.byteLength,at:P.created||0,buf:P.course,segs,pages:P.pages,lineV:P.lineV,al:P.pgAl||null,links:Object.assign(links,o.links),ai:Object.assign({},o.ai,ai),sure,by,lost};
+  return {id,virt:1,ca:P.id,ed:(P.ed||{}).course||[],name:P.courseName||(P.name+'.pdf'),size:P.course.byteLength,at:P.created||0,buf:P.course,segs,pages:P.pages,lineV:P.lineV,al:P.pgAl||null,links:Object.assign(links,o.links),ai:Object.assign({},o.ai,ai),sure,by,lost};
 }
-const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links||{},ai:o.ai||{},mine:(o.segs||[]).filter(x=>x.mine),fixV:1})):tx('readwrite',s=>s.put(o));
-const recDel=id=>tx('readwrite',s=>s.delete(id));
+const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links||{},ai:o.ai||{},mine:(o.segs||[]).filter(x=>x.mine),fixV:1})):(window._kcPS&&window._kcPS.touchS(o),tx('readwrite',s=>s.put(o)));
+const recDel=id=>{if(window._kcPS)window._kcPS.gone('st',id);return tx('readwrite',s=>s.delete(id));};
 const recKeys=()=>tx('readonly',s=>s.getAllKeys()).catch(()=>[]);
 let KEYS=null;
 async function hasPdf(cid){if(!KEYS)KEYS=new Set(await recKeys());const c=KEYS.has(cid)?null:courseOf(cid);return KEYS.has(cid)||!!(c&&c.caId);}

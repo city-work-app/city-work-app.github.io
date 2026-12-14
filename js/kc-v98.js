@@ -151,7 +151,7 @@ async function library(){
   L.filter(x=>x.solo).forEach(x=>out.push({g:'Mes PDF',n:x.name,m:npg(x.n),get:()=>srcProject(x.id)}));
   L.filter(x=>!x.solo).forEach(x=>{out.push({g:'Cours reliés',n:x.name,m:npg(x.n),get:()=>srcProject(x.id)});if(x.ann)out.push({g:'Cours reliés',n:x.name+' (annale)',m:'annale',get:()=>srcProject(x.id,'annale')});});
   let N={};try{for(const c of courses){if(window.kcStudyHas&&await window.kcStudyHas(c.id))N[c.id]=c;}}catch(e){}
-  Object.values(N).forEach(c=>{const f=(typeof folders!=='undefined'?folders:[]).find(f=>f.id===c.folderId);out.push({g:'PDF de mes cours',n:c.name,m:f?f.name:'',get:async()=>{const r=await window.kcStudyRec(c.id);if(!r)return null;let ed=[];try{ed=JSON.parse(localStorage.getItem('kp_k94_st_'+c.id)||'[]');}catch(e){}return source(c.name,r.buf,ed);}});});
+  Object.values(N).forEach(c=>{const f=(typeof folders!=='undefined'?folders:[]).find(f=>f.id===c.folderId);out.push({g:'PDF de mes cours',n:c.name,m:f?f.name:'',get:async()=>{const r=await window.kcStudyRec(c.id);if(!r)return null;let ed=r.ed||[];if(!r.virt)try{ed=JSON.parse(localStorage.getItem('kp_k94_st_'+c.id)||'[]');}catch(e){}return source(c.name,r.buf,ed);}});});
   return out;
 }
 async function libPick(btn){

@@ -61,7 +61,7 @@ function mKind(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o))
 function cut(x,y,key){let o=x;for(const m of Object.keys(y))if(m[0]==='_'&&x[m]===undefined){if(o===x)o=Object.assign({},x);const d=key(m);o[m]=y[m];if(o[d]>0)o[d]=Math.max(0,o[d]+y[m]);}return o;}
 const dayOf=m=>m.slice(m.indexOf('@')+1);
 function mDaily(a,b){return mMap(cut(a,b,dayOf),cut(b,a,dayOf));}
-const MERGE={kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar};
+const MERGE={kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
 const LIVE={kcu_s:'stats',kcu_daily:'dailyCounts',kcu_dkind:'dailyKinds',kcu_weekly_h:'weeklyHistory'};
 /* met aussi à jour la variable déjà en mémoire (data.js), sinon le prochain saveAll() réécrirait l'ancienne valeur */
 function live(k,o){try{const g=(0,eval)(LIVE[k]);if(g&&typeof g==='object'){for(const x of Object.keys(g))if(!(x in o))delete g[x];Object.assign(g,o);}}catch(e){}}

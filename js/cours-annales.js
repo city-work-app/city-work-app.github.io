@@ -42,8 +42,8 @@ async function dbGet(id){
   const job=(async()=>{try{const n=exactRun(P);temaSetup(P);await dbPut(P);console.info('[cours-annales] pages alignées :',n);}catch(e){console.warn('[cours-annales] alignement',e);}})();
   ALG.set(id,job);await job;ALG.delete(id);return P;
 }
-const dbPut=o=>tx('readwrite',s=>s.put(o));
-const dbDel=id=>tx('readwrite',s=>s.delete(id));
+const dbPut=o=>{try{if(window._kcPS)window._kcPS.touch(o);}catch(e){}return tx('readwrite',s=>s.put(o));};   /* v158 : liste des PDF identiques à jour (kc-pdfsync.js) */
+const dbDel=id=>{if(window._kcPS)window._kcPS.gone('ca',id);return tx('readwrite',s=>s.delete(id));};
 
 /* ───────────────────────── 1. Le cours : découpage en passages ───────────────────────── */
 const RX_BULLET=/^(?:[•▪◦●○■□►▶✓✔➢➤→\-–—·*]\s*|\(?\d{1,2}[.)]\s+|[a-h]\)\s+)/;
@@ -1128,6 +1128,7 @@ async function openViewer(id){
   if(P.dupV!==1&&!P.solo){markDups(P.qs);P.dupV=1;save(P).catch(()=>{});}
   closeViewer(true);
   V={P,doc:'course',pdf:{},dims:{},zoom:1,zoomD:P.solo?{course:1,annale:1}:zoomLoad(),sel:null,filter:'in',placing:null,scrollPos:{},anchor:posLoad(P.id),rendered:new Map(),rq:[],io:{},lay:P.solo?'focus':getLay(),sort:(()=>{try{return localStorage.getItem('kp_ca_sort')||'annale';}catch(e){return 'annale';}})(),focusDoc:'course',dir:(()=>{try{return localStorage.getItem('kp_ca_dir')==='col'?'col':'row';}catch(e){return 'row';}})()};
+  if(window.kcPdfOpened)window.kcPdfOpened(V);
   if(!P.links0){P.links0=JSON.parse(JSON.stringify(P.links||{}));save(P).catch(()=>{});}
   if(P.lineV!==1&&P.course&&P.segs.length)setTimeout(()=>refreshLines(P.segs,copyBuf(P.course)).then(n=>{P.lineV=1;save(P).catch(()=>{});if(n&&V&&V.P===P){V.cutC=V.tbC=V.pgS=V.pidf=null;drawOverlays();}}).catch(()=>{}),2500);
   V.segById=new Map(P.segs.map(s=>[s.id,s]));V.qById=new Map(P.qs.map(q=>[q.id,q]));
