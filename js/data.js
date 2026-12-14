@@ -457,6 +457,8 @@ function kcCountAnswer(a){
   kcCountAnswer.on=1;   /* recordAnswer() qui suit : déjà comptée */
 }
 window.kcCountAnswer=kcCountAnswer;
+/* v157 : les notes s'affichent sur 10. Elles restent calculées et ENREGISTRÉES sur 20 (kcu_exams, kcu_career, S.examBest : seuils et autres appareils inchangés) → toujours passer par kc10() pour les afficher. */
+function kc10(n){return String(Math.round((+n||0)*50)/100).replace('.',',');}
 function formatTime(s){const m=Math.floor(s/60);return `${m}:${(s%60).toString().padStart(2,'0')}`;}
 
 // ════════════════════════════════════════════

@@ -48,7 +48,7 @@ function showResults(duration){
 
     // Bloc annales
     document.getElementById('rann-info').style.display='block';
-    document.getElementById('rann-note').textContent=noteStr;
+    document.getElementById('rann-note').textContent=kc10(note/total*20);
     document.getElementById('rann-sub').textContent=`Note max : ${total} · ${annRight} juste · ${annWrong} fausse${annWrong!==1?'s':''} · ${annSkip} passée${annSkip!==1?'s':''}`;
     document.getElementById('rann-ok').textContent=annRight;
     document.getElementById('rann-ko').textContent=annWrong;

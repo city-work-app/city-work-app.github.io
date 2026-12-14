@@ -268,17 +268,17 @@ function renderExam(){
         <div class="kx-lab">Durée ${seg('d',DUR,v=>v===EX.d)}</div>
         <div class="kx-lab">Barème ${seg('p',PEN.map(x=>[x[0],x[2]]),isPen)}</div>
         ${(()=>{const o=L.filter(x=>EX.src.includes(x.f.id)).reduce((t,x)=>t+x.out,0);return o?`<label class="mb3-opt k146-inr"><span class="mb3-ot"><b>Seulement ce qui est dans le cours</b><small>${pl(o,'question')} hors cours ${window.kcInOn()?(o>1?'enlevées':'enlevée'):(o>1?'gardées':'gardée')}</small></span><span class="mb2-sw"><input type="checkbox" role="switch" data-kin aria-label="Seulement ce qui est dans le cours"${window.kcInOn()?' checked':''}><span class="mb2-sw-track"><span class="mb2-sw-knob"></span></span></span></label>`:'';})()}
-        <div class="kx-sum"><b>${n}</b> question${n>1?'s':''} <i></i> ${dur(lim)} <i></i> note sur 20</div>
+        <div class="kx-sum"><b>${n}</b> question${n>1?'s':''} <i></i> ${dur(lim)} <i></i> note sur 10</div>
         <button type="button" class="btn btn-p kx-start" data-ke="go"${n?'':' disabled'}><span class="ms">play_arrow</span>Commencer l’examen</button>
         <p class="kx-small">Comme le jour de l’examen : pas de correction pendant l’épreuve, une question passée ne coûte rien, et tout est corrigé à la fin.</p>
       </aside></div>`
     :`<div class="ah-empty"><span class="ms">history_edu</span><b>Aucune question pour l’instant</b><small>Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.</small><button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button></div>`}
-    ${H.length?`<div class="fcx-sec" style="margin-top:26px"><h2>Mes notes</h2><span>meilleure ${String(best).replace('.',',')}/20</span><span class="fcx-flex"></span><button type="button" class="fcx-selb" data-ke="clr">Effacer</button></div>
-      <div class="kx-notes">${H.slice(-8).reverse().map(h=>`<div><strong class="${h.note>=14?'g':h.note>=10?'m':'b'}">${String(h.note).replace('.',',')}<small>/20</small></strong><span class="kx-c-t"><b translate="no">${esc(h.name)}</b><small>${new Date(h.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${h.ok} bonne${h.ok>1?'s':''} sur ${h.n}${h.t?' · '+hm(h.t):''}</small></span></div>`).join('')}</div>`:''}`;
+    ${H.length?`<div class="fcx-sec" style="margin-top:26px"><h2>Mes notes</h2><span>meilleure ${kc10(best)}/10</span><span class="fcx-flex"></span><button type="button" class="fcx-selb" data-ke="clr">Effacer</button></div>
+      <div class="kx-notes">${H.slice(-8).reverse().map(h=>`<div><strong class="${h.note>=14?'g':h.note>=10?'m':'b'}">${kc10(h.note)}<small>/10</small></strong><span class="kx-c-t"><b translate="no">${esc(h.name)}</b><small>${new Date(h.at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${h.ok} bonne${h.ok>1?'s':''} sur ${h.n}${h.t?' · '+hm(h.t):''}</small></span></div>`).join('')}</div>`:''}`;
   if(window.kcOutRefresh)window.kcOutRefresh(EX.src).then(c=>{if(c&&$('kx-exam')&&document.body.dataset.screen==='annales')renderExam();});
   const tb=$('k143-ex');
   if(tb)window.kcThemes.box(tb,window.kcThemes.of(exAll(L)),EX.cx,(ids,n)=>{EX.cx=ids&&ids.length?ids:null;JS('kp_exam_cfg',EX);
-    const p=exPool(L),k=n?exN(p.length):0,s=el.querySelector('.kx-sum'),g=el.querySelector('.kx-start');s.innerHTML=`<b>${k}</b> question${k>1?'s':''} <i></i> ${dur(exLim(k))} <i></i> note sur 20`;g.disabled=!k;});
+    const p=exPool(L),k=n?exN(p.length):0,s=el.querySelector('.kx-sum'),g=el.querySelector('.kx-start');s.innerHTML=`<b>${k}</b> question${k>1?'s':''} <i></i> ${dur(exLim(k))} <i></i> note sur 10`;g.disabled=!k;});
 }
 function startExam(){
   const L=exSrc(),pool=exPool(L);if(!pool.length)return;
@@ -322,7 +322,7 @@ wrap('resumeSession',()=>{const S=G('session',null),x=J('kp_exam_cur',null);if(S
 wrap('restartS',o=>{const S=G('session',null);if(o&&S&&S!==o&&o.exam){S.exam=Object.assign({},o.exam,{limit:o._lim||o.exam.limit});S._lim=o._lim;S.pen=o.pen;if(typeof renderQ==='function')renderQ();}},()=>G('session',null));
 wrap('showResults',(_,a)=>{
   const S=G('session',null);if(!S||!S.isAnnales)return;
-  const pen=S.pen==null?.33:S.pen,k=S.career?2:10,w=(S.answers||[]).filter(x=>!x.correct&&!x.skipped).length,n=S.qs.length;if(n<5||!S.answers.some(x=>!x.skipped))return;
+  const pen=S.pen==null?.33:S.pen,k=S.career?2:1000,w=(S.answers||[]).filter(x=>!x.correct&&!x.skipped).length,n=S.qs.length;if(n<5||!S.answers.some(x=>!x.skipped))return;
   const note=Math.max(0,Math.round((S.correct-w*pen)/n*20*k)/k),H=J('kcu_exams',[]);
   H.push({at:Date.now(),name:(S.exam&&S.exam.name)||S.mode||'Annale',n,ok:S.correct,note,t:a[0]||0});JS('kcu_exams',H.slice(-40));
   try{localStorage.removeItem('kp_exam_cur');}catch(e){}

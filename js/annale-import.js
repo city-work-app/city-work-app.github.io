@@ -612,7 +612,7 @@ function showReview(){
         <button class="btn btn-g" data-act="save" data-mode="train"><span class="ms">school</span>Entraînement</button>
         <button class="btn btn-g" data-act="save" data-mode="none"><span class="ms">save</span>Enregistrer</button>
       </div>
-      <small class="apdf-hint">Concours : +1 bonne réponse, −⅓ erreur, note sur 20. Entraînement : correction à chaque question.</small>
+      <small class="apdf-hint">Concours : +1 bonne réponse, −⅓ erreur, note sur 10. Entraînement : correction à chaque question.</small>
     </div>`;
 }
 function card(q,i){

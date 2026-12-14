@@ -54,7 +54,7 @@ const fr=x=>String(Math.round(x*10)/10).replace('.',',');
 const pen=()=>{const s=sess();return s&&s.pen!=null?+s.pen:0;};
 const ko=A=>A.filter(a=>a&&!a.correct&&!a.skipped).length;
 const pts=A=>A.filter(a=>a&&a.correct).length-ko(A)*pen();
-const noteOf=(A,n)=>{n=n||A.length;return n?Math.max(0,pts(A))/n*20:0;},note20=(A,n)=>fr(noteOf(A,n));
+const noteOf=(A,n)=>{n=n||A.length;return n?Math.max(0,pts(A))/n*20:0;},note20=(A,n)=>kc10(noteOf(A,n));
 const bar=()=>pen()?`<b>+1</b> juste, <b>−${String(pen()).replace('.',',')}</b> faux, <b>0</b> sans réponse`:'';
 const S={on:false,mode:null,order:[],pick:{},done:false,t:0,ses:null,focus:null};
 const exam=s=>!!(s&&s.exam);
@@ -112,7 +112,7 @@ const gQs=g=>S.order.slice(g.a,g.b+1);
 function endHTML(g,k){
   const Q=gQs(g),A=Q.map(ansOf).filter(Boolean),n=Q.length,ok=A.filter(a=>a.correct).length,pk=Q.filter(q=>!ansOf(q)&&S.pick[q.id]!=null).length;
   if(S.mode!=='sheet'||exam(sess()))return `<div class="k145-te" id="k145-te-${k}" hidden></div>`;
-  return `<div class="k145-te${A.length===n?' ok':''}" id="k145-te-${k}"><span><b translate="no">${esc(cname(g.c))}</b><small>${A.length?`${note20(A)} / 20 · ${ok} juste${ok>1?'s':''} sur ${A.length}${pk?` · ${pl(pk,'cochée')} à corriger`:''}`:`${pk} / ${n} cochée${pk>1?'s':''}`}</small></span>
+  return `<div class="k145-te${A.length===n?' ok':''}" id="k145-te-${k}"><span><b translate="no">${esc(cname(g.c))}</b><small>${A.length?`${note20(A)} / 10 · ${ok} juste${ok>1?'s':''} sur ${A.length}${pk?` · ${pl(pk,'cochée')} à corriger`:''}`:`${pk} / ${n} cochée${pk>1?'s':''}`}</small></span>
     ${A.length<n?`<button type="button" class="btn btn-sm ${pk?'btn-p':'btn-g'}" data-k137="fixt" data-g="${k}"><span class="ms">fact_check</span>Corriger ce thème</button>`:'<span class="ms">task_alt</span>'}</div>`;
 }
 const out=q=>!!(window.kcIsOut&&window.kcIsOut(q));
@@ -141,10 +141,10 @@ const goneTxt=n=>n>1?`${n} réponses manquent dans le PDF d’origine`:'1 répon
 function footHTML(){
   const s=sess(),n=S.order.length,A=s?s.answers.filter(Boolean):[],done=A.filter(a=>!a.skipped).length;
   if(S.mode==='sheet'&&!S.done){const p=openPicks().length,ok=A.filter(a=>a.correct).length,bad=A.length-ok;
-    return `<div class="k137-foot"><span>${A.length?`<b>${note20(A)} / 20</b> sur ${pl(A.length,'corrigée')}${p?` · ${pl(p,'cochée')} à corriger`:''}`:`${p} / ${n} réponse${p>1?'s':''} cochée${p>1?'s':''}`}</span>
+    return `<div class="k137-foot"><span>${A.length?`<b>${note20(A)} / 10</b> sur ${pl(A.length,'corrigée')}${p?` · ${pl(p,'cochée')} à corriger`:''}`:`${p} / ${n} réponse${p>1?'s':''} cochée${p>1?'s':''}`}</span>
       <span class="k145-fb">${bad?`<button type="button" class="btn btn-g" data-k137="err" title="Aller à mes erreurs, l’une après l’autre"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="fix"><span class="ms">fact_check</span>${exam(s)||p>=n-A.length?'Corriger ma copie':'Me corriger'}</button></span></div>`;}
   const all=s&&s.answers.length>=n,bad=A.filter(a=>!a.correct).length;
-  return `<div class="k137-foot${all?' all':''}"><span>${done} / ${n} répondue${done>1?'s':''}${s?' · '+s.correct+' juste'+(s.correct>1?'s':''):''}${all?` · <b>${note20(A,n)} / 20</b>`:''}</span><span class="k145-fb">${bad&&all?`<button type="button" class="btn btn-g" data-k137="err"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="end"><span class="ms">flag</span>${all?'Voir les résultats':'Terminer'}</button></span></div>`;
+  return `<div class="k137-foot${all?' all':''}"><span>${done} / ${n} répondue${done>1?'s':''}${s?' · '+s.correct+' juste'+(s.correct>1?'s':''):''}${all?` · <b>${note20(A,n)} / 10</b>`:''}</span><span class="k145-fb">${bad&&all?`<button type="button" class="btn btn-g" data-k137="err"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="end"><span class="ms">flag</span>${all?'Voir les résultats':'Terminer'}</button></span></div>`;
 }
 const TOPT={now:'<b>Liste</b> · coche, la correction s’affiche, puis descends à la suivante',theme:'<b>Feuille d’examen</b> · corrigée à la fin de chaque thème, ou dès que tu cliques sur « Me corriger »',end:'<b>Feuille d’examen</b> · corrigée à la fin, ou dès que tu cliques sur « Me corriger »'};
 function renderList(){
@@ -250,9 +250,9 @@ function noteDlg(A,label){
   const T=s.answers.filter(a=>a&&(!hold(s)||a._shown)),tk=T.filter(a=>a.correct).length,rest=s.qs.length-s.answers.length;
   const no=q=>S.on?S.order.indexOf(q)+1:s.qs.indexOf(q)+1;
   const d=window.kcDlg({icon:'grade',title:label||'Ta note',sub:all?'Tu as tout fait':`Il te reste ${pl(rest,'question')}`,
-    body:`<div class="k145-n ${r>=.7?'hi':r>=.5?'mi':'lo'}"><b>${note20(A)}<small> / 20</small></b><span>${ok} bonne${ok>1?'s':''} réponse${ok>1?'s':''} sur ${n}</span></div>${pen()?`<p class="k146-pt"><b>${fr2(Math.max(0,pts(A)))}</b> point${pts(A)>=2?'s':''} sur ${n} : ${ok} juste${ok>1?'s':''}${ko(A)?`, ${ko(A)} fausse${ko(A)>1?'s':''} (−${fr2(ko(A)*pen())})`:''}${n-ok-ko(A)?`, ${n-ok-ko(A)} sans réponse`:''}</p>`:''}
+    body:`<div class="k145-n ${r>=.7?'hi':r>=.5?'mi':'lo'}"><b>${note20(A)}<small> / 10</small></b><span>${ok} bonne${ok>1?'s':''} réponse${ok>1?'s':''} sur ${n}</span></div>${pen()?`<p class="k146-pt"><b>${fr2(Math.max(0,pts(A)))}</b> point${pts(A)>=2?'s':''} sur ${n} : ${ok} juste${ok>1?'s':''}${ko(A)?`, ${ko(A)} fausse${ko(A)>1?'s':''} (−${fr2(ko(A)*pen())})`:''}${n-ok-ko(A)?`, ${n-ok-ko(A)} sans réponse`:''}</p>`:''}
       ${by.size>1?`<div class="k145-by">${[...by].map(([k,o])=>`<div><span translate="no">${esc(cname(k))}</span><b>${o.ok} / ${o.n}</b></div>`).join('')}</div>`:''}
-      ${T.length>n?`<p class="k145-p">Depuis le début : <b>${note20(T)} / 20</b> (${tk} sur ${T.length})</p>`:''}
+      ${T.length>n?`<p class="k145-p">Depuis le début : <b>${note20(T)} / 10</b> (${tk} sur ${T.length})</p>`:''}
       ${bad.length?`<details class="k145-er"${bad.length<=4?' open':''}><summary>${pl(bad.length,'erreur')} à revoir</summary><div>${bad.map(a=>`<button type="button" data-e="${s.answers.indexOf(a)}"><em>${no(a.q)}</em><span translate="no"><b>${esc(a.q.question)}</b>${a.skipped?'':`<s>${esc(a.q.answers[a.chosenIdx])}</s>`}<i>${esc(a.q.answers[a.q.correct])}</i></span></button>`).join('')}</div></details>`:'<p class="k145-p">Aucune erreur, bravo !</p>'}`,
     foot:all?'<button class="btn btn-g" data-x>Relire mes réponses</button><button class="btn btn-p" data-res>Voir les résultats</button>':'<button class="btn btn-p" data-nx>Continuer</button>',
     onOpen(bg){bg.addEventListener('click',e=>{

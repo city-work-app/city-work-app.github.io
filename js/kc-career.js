@@ -93,7 +93,6 @@ function names(){const n=OLD?'Mon ancienne maison':P().place;
   const b=$('house-old');if(b)b.style.display=OLD?'':'none';return n;}
 
 /* ───────── Panneau « Ma carrière » ───────── */
-const fr1=x=>String(x).replace('.',',');
 function openCareer(){
   const p=prof(),m=me(p),K=P(p),R=rooms(p),next=m.lv<MAX?EX[m.lv+1]:null;
   const step=(t,i)=>{const lv=i+1,done=lv<=m.lv,now=lv===m.lv+1,rs=R.filter(r=>r.level===lv),e=EX[lv],best=m.h.filter(h=>h.lv===lv).reduce((a,h)=>Math.max(a,h.note),-1);
@@ -101,7 +100,7 @@ function openCareer(){
     return `<li class="${done?'done':now?'now':'lock'}"><span class="kca-n">${done?'<span class="ms">check</span>':lv}</span><div><b>${esc(t)}</b>
       <p><span class="ms">meeting_room</span>${rs.map(r=>esc(r.name)).join(' et ')}</p><p><span class="ms">construction</span>${esc(gear.join(', '))}</p>
       ${lv===3||lv===5?`<p><span class="ms">local_fire_department</span>${lv===3?'Cas difficiles':'Cas d’expert'}</p>`:''}
-      ${e?`<small>Examen blanc : ${e.n} questions, ${e.min}/20 pour réussir${e.pen?', une erreur coûte 0,25 point':''}${best>=0?` · ta meilleure note : ${fr1(best)}/20`:''}</small>`:'<small>Le début de ta carrière</small>'}</div></li>`;};
+      ${e?`<small>Examen blanc : ${e.n} questions, ${kc10(e.min)}/10 pour réussir${e.pen?', une erreur coûte 0,25 point':''}${best>=0?` · ta meilleure note : ${kc10(best)}/10`:''}</small>`:'<small>Le début de ta carrière</small>'}</div></li>`;};
   kcDlg({title:'Ma carrière',icon:'trending_up',sub:`${K.t[m.lv-1]} · ${K.place}`,
     body:`<div class="kca-top"><div><b>${m.ok}</b><small>cas réussi${m.ok>1?'s':''}</small></div><div><b>${m.tot?Math.round(m.ok/m.tot*100)+' %':'—'}</b><small>de bonnes réponses</small></div><div><b>${m.h.length}</b><small>examen${m.h.length>1?'s':''} passé${m.h.length>1?'s':''}</small></div></div>
       <ol class="kca-l">${K.t.map(step).join('')}</ol>
@@ -122,7 +121,7 @@ function openExam(){
   const pool=()=>[].concat(...L.filter(x=>sel.includes(x.f.id)).map(x=>x.q));
   const draw=bg=>{const n=Math.min(e.n,pool().length);
     bg.querySelector('.kca-ex').innerHTML=`<div class="kca-lab">Sur quelles matières ?</div><div class="kca-chips">${L.map(x=>`<button type="button" data-f="${esc(x.f.id)}" class="${sel.includes(x.f.id)?'on':''}" aria-pressed="${sel.includes(x.f.id)}"><i style="background:${esc(x.f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(x.f.name)}</span><small>${x.q.length}</small></button>`).join('')}</div>
-      <div class="kca-rules"><div><b>${n}</b><small>questions</small></div><div><b>${n} min</b><small>de temps</small></div><div><b>${e.min}/20</b><small>pour réussir</small></div><div><b>${e.pen?'− 0,25':'0'}</b><small>par erreur</small></div></div>
+      <div class="kca-rules"><div><b>${n}</b><small>questions</small></div><div><b>${n} min</b><small>de temps</small></div><div><b>${kc10(e.min)}/10</b><small>pour réussir</small></div><div><b>${e.pen?'− 0,25':'0'}</b><small>par erreur</small></div></div>
       ${n<Math.min(e.n,10)?`<p class="kca-p warn"><span class="ms">info</span>Il faut au moins ${Math.min(e.n,10)} questions : choisis une matière de plus.</p>`:`<p class="kca-p">Comme un vrai examen : pas de correction pendant l’épreuve.${lv>=3?' Tes points faibles tombent plus souvent.':''} Si tu échoues, tu peux recommencer quand tu veux, avec d’autres questions.</p>`}`;
     bg.querySelector('[data-ok]').disabled=n<Math.min(e.n,10);};
   kcDlg({title:'Examen de passage',icon:'history_edu',sub:'Pour devenir : '+K.t[lv-1],body:'<div class="kca-ex"></div>',foot:'<button class="btn btn-g" data-x>Plus tard</button><button class="btn btn-p" data-ok><span class="ms">play_arrow</span>Commencer</button>',
@@ -154,10 +153,10 @@ wrap('showResults',()=>{
 function result(){const r=REW;REW=null;if(!r)return;const K=P(r.p),e=EX[r.lv],R=rooms(r.p).filter(x=>x.level===r.lv);
   if(r.win&&typeof gamConfetti==='function')try{gamConfetti();}catch(x){}
   const gear=[...new Set([].concat(...R.map(x=>x.gear)))].map(id=>ALLF_().get(id)).filter(Boolean).slice(0,6);
-  kcDlg({title:r.win?'Promotion !':'Pas encore…',icon:r.win?'military_tech':'history_edu',sub:`Note : ${fr1(r.note)}/20 (il fallait ${e.min}/20)`,
+  kcDlg({title:r.win?'Promotion !':'Pas encore…',icon:r.win?'military_tech':'history_edu',sub:`Note : ${kc10(r.note)}/10 (il fallait ${kc10(e.min)}/10)`,
     body:r.win?`<div class="kca-win" style="--c:${K.col}"><span class="kca-medal"><span class="ms">${K.ic}</span></span><h3>${esc(K.t[r.lv-1])}</h3><p>${r.lv===MAX?'Bravo, c’est toi le chef maintenant.':'Bravo, tu montes d’un échelon.'}</p>
         <div class="kca-un"><b>Ouvert dans « ${esc(K.place)} »</b>${R.map(x=>`<span><span class="ms">${x.icon}</span>${esc(x.name)}</span>`).join('')}${gear.map(g=>`<span class="g"><span class="ms">${g.icon}</span>${esc(g.name)}</span>`).join('')}${r.lv===3?'<span><span class="ms">local_fire_department</span>Cas difficiles</span>':r.lv===5?'<span><span class="ms">local_fire_department</span>Cas d’expert</span>':''}</div></div>`
-      :`<p class="kca-p">Il te manque ${fr1(Math.max(.5,e.min-r.note))} point${e.min-r.note>=2?'s':''}. Relis les questions ratées dans les résultats, puis retente : l’examen change à chaque fois.</p>`,
+      :`<p class="kca-p">Il te manque ${kc10(Math.max(.5,e.min-r.note))} point${e.min-r.note>=4?'s':''}. Relis les questions ratées dans les résultats, puis retente : l’examen change à chaque fois.</p>`,
     foot:r.win?'<button class="btn btn-g" data-x>Voir mes réponses</button><button class="btn btn-p" data-ok><span class="ms">meeting_room</span>Voir la nouvelle salle</button>':'<button class="btn btn-p" data-x>Voir mes réponses</button>',
     onOpen(bg){bg.classList.add('kca-dlg');},onOk(){if(r.win)goWork(R[0]);}});
 }

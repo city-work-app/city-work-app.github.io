@@ -23,7 +23,7 @@ const MAX=8,DEF=['flash','annales','survie','fc'];
 const CAT=[
   /* Modes de jeu */
   {id:'flash',grp:'Modes de jeu',n:'Flash rapide',ic:'bolt',f:1,t:'amber',d:'10 questions au hasard · 5 min',go:()=>fn('startFlash'),tag:'Conseillé'},
-  {id:'annales',grp:'Modes de jeu',n:'Annales',ic:'history_edu',t:'sky',d:'Examens réels · note sur 20',go:()=>fn('showScreen','annales-hub')},
+  {id:'annales',grp:'Modes de jeu',n:'Annales',ic:'history_edu',t:'sky',d:'Examens réels · note sur 10',go:()=>fn('showScreen','annales-hub')},
   {id:'survie',grp:'Modes de jeu',n:'Survie',ic:'favorite',f:1,t:'rose',d:()=>{const b=g('bestSurvivalStreak')|0;return b?`3 vies · ton record : ${b}`:'3 vies · bats ton record';},go:()=>fn('startSurvival')},
   {id:'fc',grp:'Modes de jeu',n:'Flashcards',ic:'style',t:'green',d:()=>{const due=typeof getDueCount==='function'?getDueCount():0;let tot=0;try{tot=(g('flashcards')||[]).length+(g('concepts')||[]).length;}catch(e){}return due?`${due} carte${due>1?'s':''} à revoir aujourd’hui`:tot?`${nf(tot)} cartes · rien à revoir aujourd’hui`:'Crée tes premières cartes';},go:()=>fn('khFlashcards')},
   {id:'all',grp:'Modes de jeu',n:'Tout mélangé',ic:'shuffle',t:'violet',d:'Toutes tes questions, dans le désordre',go:()=>fn('startAll')},
@@ -31,7 +31,7 @@ const CAT=[
   {id:'cible',grp:'Modes de jeu',n:'Révision ciblée',ic:'my_location',t:'rose',d:'Difficiles et moyennes à revoir',go:()=>fn('startCiblé')},
   {id:'smart',grp:'Modes de jeu',n:'Révision intelligente',ic:'psychology',t:'green',d:'Tes points faibles d’abord',go:()=>fn('startSmartReview')},
   {id:'qcm',grp:'Modes de jeu',n:'QCM',ic:'quiz',t:'sky',d:'Tous tes cours, un clic pour lancer',go:()=>fn('showScreen','qcm-hub')},
-  {id:'examen',grp:'Modes de jeu',n:'Examen blanc',ic:'timer',t:'sky',d:'Chronomètre et note sur 20',go:()=>fn('showScreen','annales')},
+  {id:'examen',grp:'Modes de jeu',n:'Examen blanc',ic:'timer',t:'sky',d:'Chronomètre et note sur 10',go:()=>fn('showScreen','annales')},
   {id:'modes',grp:'Modes de jeu',n:'Tous les modes',ic:'sports_esports',t:'sky',d:'Quiz et jeux',go:()=>fn('showScreen','modes-hub')},
   /* Outils */
   {id:'mindmap',grp:'Outils',n:'Cartes mentales',ic:'account_tree',t:'violet',d:'Tes cartes et tableaux blancs',go:()=>fn('showScreen','mindmap')},

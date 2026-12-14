@@ -370,7 +370,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
     </a>
     <a class="kh-mode t-sky" onclick="showScreen('annales-hub')">
       <div class="kh-mode-top"><div class="kh-sq"><span class="ms">history_edu</span></div></div>
-      <div><div class="kh-mode-title">Annales</div><div class="kh-mode-desc">Examens réels · note sur 20</div></div>
+      <div><div class="kh-mode-title">Annales</div><div class="kh-mode-desc">Examens réels · note sur 10</div></div>
     </a>
     <a class="kh-mode t-rose" onclick="startSurvival()">
       <div class="kh-mode-top"><div class="kh-sq"><span class="ms f">favorite</span></div></div>
@@ -644,13 +644,13 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       </div>
     </button>
 
-    <button class="bc bc-full bc-annales" onclick="showScreen('annales')" aria-label="Mode Annales : examens réels, note sur 20, pénalités activées">
+    <button class="bc bc-full bc-annales" onclick="showScreen('annales')" aria-label="Mode Annales : examens réels, note sur 10, pénalités activées">
       <div class="bc-icon"><span class="ms">history_edu</span></div>
       <div class="bc-content" style="display:flex;align-items:center;justify-content:space-between;width:100%">
         <div>
           <div style="display:inline-block;background:rgba(255,200,0,.2);color:#ffd54f;border-radius:var(--r-full);padding:2px 10px;font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:7px">Concours</div>
           <div class="hf" style="font-size:17px;font-weight:800;color:#fff;margin-bottom:2px">Mode Annales</div>
-          <div style="font-size:11px;color:rgba(255,255,255,.7)">Examen blanc chronométré · note sur 20</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.7)">Examen blanc chronométré · note sur 10</div>
         </div>
         <span class="ms" style="color:rgba(255,255,255,.5);font-size:28px">chevron_right</span>
       </div>
@@ -1172,7 +1172,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--on-sv);margin-bottom:14px">Résultat Annales</div>
       <div style="display:flex;align-items:flex-end;gap:6px;margin-bottom:6px">
         <div class="rann-note" id="rann-note">—</div>
-        <div style="font-size:20px;font-weight:700;color:var(--on-sv);padding-bottom:6px">/ 20</div>
+        <div style="font-size:20px;font-weight:700;color:var(--on-sv);padding-bottom:6px">/ 10</div>
       </div>
       <div style="font-size:13px;color:var(--on-sv);margin-bottom:16px" id="rann-sub"></div>
       <div class="sstrip" style="margin-bottom:12px">
@@ -2942,10 +2942,10 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <!-- 16 nov. 2026 : les scripts sont chargés par KBoot (js/kstore.js) une fois la grande mémoire (IndexedDB) lue. Ordre = ordre de la liste. -->
 <script>KBoot([
-  "js/data.js?v=19",
+  "js/data.js?v=20",
   "js/kc-lang.js?v=4",
   "js/content.js?v=85",
-  "js/quiz.js?v=14",
+  "js/quiz.js?v=15",
   "js/ui.js?v=35",
   "js/premium.js?v=11",
   "js/features.js?v=7",
@@ -2962,7 +2962,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/app.js?v=13",
   "js/spotify.js?v=18",
   "js/pdf-import.js?v=7",
-  "js/annale-import.js?v=6",
+  "js/annale-import.js?v=7",
   "js/cours-annales.js?v=30",
   "js/home-v2.js?v=3",
   "js/config.js?v=3",
@@ -2970,14 +2970,14 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/agenda.js?v=4",
   "js/social.js?v=14",
   "js/kc-sync.js?v=5",
-  "js/city.js?v=45",
+  "js/city.js?v=46",
   "js/home-cobalt.js?v=17",
-  "js/quiz-cobalt.js?v=9",
+  "js/quiz-cobalt.js?v=10",
   "js/flashcards-cobalt.js?v=9",
   "js/ai-gemini.js?v=7",
   "js/fc-editor.js?v=10",
   "js/ultra-ai.js?v=5",
-  "js/cobalt-plus.js?v=9",
+  "js/cobalt-plus.js?v=10",
   "js/ux-cobalt.js?v=6",
   "js/kc-extras.js?v=4",
   "js/atelier-ia.js?v=5",
@@ -2985,7 +2985,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-layout.js?v=13",
   "js/kc-stats.js?v=10",
   "js/kc-polish.js?v=7",
-  "js/kc-shortcuts.js?v=14",
+  "js/kc-shortcuts.js?v=15",
   "js/kc-v72.js?v=4",
   "js/kc-ambiance.js?v=5",
   "js/kc-colors.js?v=5",
@@ -2993,7 +2993,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-import.js?v=6",
   "js/fc-import-ai.js?v=4",
   "js/kc-drive.js?v=4",
-  "js/kc-onboard.js?v=3",
+  "js/kc-onboard.js?v=4",
   "js/kc-plan.js?v=2",
   "js/kc-buddy.js?v=3",
   "js/kc-imgedit.js?v=1",
@@ -3013,7 +3013,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-v96.js?v=7",
   "js/kc-v98.js?v=5",
   "js/kc-v100.js?v=1",
-  "js/kc-v101.js?v=12",
+  "js/kc-v101.js?v=13",
   "js/kc-v125.js?v=4",
   "js/kai-fast.js?v=2",
   "js/kc-explain.js?v=7",
@@ -3021,13 +3021,13 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-v132.js?v=1",
   "js/kc-v133.js?v=4",
   "js/kc-v134.js?v=3",
-  "js/kc-v137.js?v=9",
+  "js/kc-v137.js?v=10",
   "js/kc-v138.js?v=1",
   "js/kc-v141.js?v=4",
   "js/kc-v142.js?v=1",
   "js/kc-v143.js?v=3",
   "js/kc-career-data.js?v=1",
-  "js/kc-career.js?v=1",
+  "js/kc-career.js?v=2",
   "js/kc-v146.js?v=5",
   "js/kc-select.js?v=2"
 ]);</script>

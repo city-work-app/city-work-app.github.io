@@ -97,7 +97,7 @@ window.renderAnnalesHub=function(){
     :`<button class="btn btn-g" onclick="kcPdfCombine()"><span class="ms">merge</span>Combiner des PDF</button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
   document.querySelector('.ah-q').hidden=N[TAB]<5&&!Q;
   const top=$('ah-top'),nq=TAB==='annales'?all.reduce((t,f)=>t+qsOf(f.id).length,0):0;
-  if(top)top.innerHTML=nq?`<section class="fcx-today"><div class="fcx-today-t"><b>Examen blanc</b><small>${pl(nq,'question')} d’annales · chronomètre, aucune correction pendant l’épreuve, note sur 20</small></div><button class="btn btn-p" onclick="showScreen('annales')"><span class="ms">play_arrow</span>Préparer un examen</button></section>`:'';
+  if(top)top.innerHTML=nq?`<section class="fcx-today"><div class="fcx-today-t"><b>Examen blanc</b><small>${pl(nq,'question')} d’annales · chronomètre, aucune correction pendant l’épreuve, note sur 10</small></div><button class="btn btn-p" onclick="showScreen('annales')"><span class="ms">play_arrow</span>Préparer un examen</button></section>`:'';
   if(TAB!=='annales'){list.innerHTML=window.kcAhList?window.kcAhList(TAB,X,hit,empty):'';bind(list);return;}
   /* v143 : les annales reliées à un cours se rangent comme les autres ; d'office dans le dossier de leur cours */
   const MR=mirror(X,all,LK),gs=groups(),valid=new Set(gs.map(g=>g.id));

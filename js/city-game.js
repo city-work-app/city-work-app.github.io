@@ -3315,7 +3315,7 @@ function buildHUD(root){
   </div>
   <div class="cty-side">
     <button class="cty-quiz" data-act="panel" data-p="quiz" title="Défi du maire : des QCM de tes cours contre des primes (touche Tab)"><span class="ms">quiz</span><span class="lbl">Défi</span><i class="cty-badge" id="cty-qbadge"></i></button>
-    <button data-act="panel" data-p="exam" title="Examen blanc du maire : 20 QCM chronométrés, une note sur 20 et une prime"><span class="ms">assignment</span><span class="lbl">Examen</span></button>
+    <button data-act="panel" data-p="exam" title="Examen blanc du maire : 20 QCM chronométrés, une note sur 10 et une prime"><span class="ms">assignment</span><span class="lbl">Examen</span></button>
     <button class="cty-patb" data-act="panel" data-p="patient" title="Cabinet : des habitants viennent consulter avec un cas clinique"><span class="ms">personal_injury</span><span class="lbl">Patients</span><i class="cty-badge" id="cty-pbadge"></i></button>
     <button class="cty-walkb" data-act="walk" title="Promène ton personnage dans ta ville (touche J)"><span class="ms">directions_walk</span><span class="lbl">Balade</span></button>
     <button data-act="panel" data-p="views" title="Vues d’information"><span class="ms">layers</span><span class="lbl">Vues</span></button>
@@ -7281,7 +7281,7 @@ function examFinish(timeout){
   S.money+=prize;floatMoney(prize);S.examBest=Math.max(S.examBest||0,note);S.stat.exams=(S.stat.exams|0)+1;
   const men=note>=16?'Très bien':note>=14?'Bien':note>=12?'Assez bien':note>=10?'Admis':'À retravailler';
   X.res={ok,n,note,prize,men,timeout:!!timeout};
-  news('assignment',`Examen blanc : ${String(note).replace('.',',')}/20 (${men})`,`${ok} bonnes réponses sur ${n}. La mairie verse une prime de ${money(prize)}.`,note>=10?'good':'');
+  news('assignment',`Examen blanc : ${kc10(note)}/10 (${men})`,`${ok} bonnes réponses sur ${n}. La mairie verse une prime de ${money(prize)}.`,note>=10?'good':'');
   if(note>=16)fireworks(4,'Mention très bien à l’examen blanc !');sndPlay('coin');save();if(PANEL==='exam')renderPanel();refreshHUD(true);
 }
 function examTick(){
@@ -7297,13 +7297,13 @@ function panelExam(){
       +`<p class="cty-p small">Pas de correction pendant l’examen : tu verras tout à la fin. Fermer la fenêtre ne met pas le chrono en pause.</p>`;}
   if(X&&X.done&&X.res){const r=X.res,wrong=X.qs.map((q,k)=>({q,a:X.ans[k]})).filter(o=>!o.a||!o.a.ok);
     return head('workspace_premium','Résultats de l’examen blanc',r.timeout?'Temps écoulé':'Examen terminé','#2f6fd6')
-      +`<div class="cty-exam-res"><b>${String(r.note).replace('.',',')}<small>/20</small></b><span>${r.men}</span><small>${r.ok} bonnes réponses sur ${r.n} · prime ${money(r.prize)}</small></div>`
+      +`<div class="cty-exam-res"><b>${kc10(r.note)}<small>/10</small></b><span>${r.men}</span><small>${r.ok} bonnes réponses sur ${r.n} · prime ${money(r.prize)}</small></div>`
       +(wrong.length?`<div class="cty-sec">À revoir (${wrong.length})</div>`+wrong.map(({q,a})=>`<div class="cty-letter"><p><b>${esc(q.q)}</b></p><p>${a?`Ta réponse : ${esc(q.a[a.j])}<br>`:'Pas de réponse<br>'}✅ ${esc(q.a[q.c]||'')}</p>${q.e?`<p class="small">${esc(q.e)}</p>`:''}</div>`).join(''):'<p class="cty-p">Sans faute, bravo !</p>')
       +`<button class="cty-btn" data-act="examclose"><span class="ms">check</span>Terminer</button>`;}
   const done=S.examDay===localDay(),n=quizBase().length;
   return head('assignment','Examen blanc du maire','20 QCM de tes cours · 15 minutes','#2f6fd6')
     +`<p class="cty-p">Comme le jour J : 20 questions tirées de tous tes cours, un chrono de 15 minutes, et la correction seulement à la fin. Chaque réponse compte comme une vraie révision.</p>`
-    +rows([['payments','Prime','jusqu’à 3 900 § (mention très bien : +1 500 §)'],['military_tech','Meilleure note',S.examBest?String(S.examBest).replace('.',',')+' / 20':'—'],['quiz','QCM disponibles',fmt(n)]])
+    +rows([['payments','Prime','jusqu’à 3 900 § (mention très bien : +1 500 §)'],['military_tech','Meilleure note',S.examBest?kc10(S.examBest)+' / 10':'—'],['quiz','QCM disponibles',fmt(n)]])
     +(done?`<p class="cty-p small">Tu as déjà passé l’examen blanc aujourd’hui : reviens demain !</p>`:`<button class="cty-btn" data-act="examgo"${n<10?' disabled':''}><span class="ms">play_arrow</span>Commencer l’examen</button>`);
 }
 

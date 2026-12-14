@@ -90,7 +90,7 @@ function welcomeHTML(){
     <div class="kob-three">
       <div><span class="kob-n">1</span><span class="ms">folder_open</span><b>Rassemble tes cours</b><small>Tout au même endroit : matière → dossier → cours. Fini les cours éparpillés entre l’IA, les PDF et les captures.</small></div>
       <div><span class="kob-n">2</span><span class="ms">auto_awesome</span><b>Transforme-les avec l’IA</b><small>Un copier-coller avec l’Atelier IA (gratuit) : QCM, flashcards, fiche, carte mentale, cas pratiques.</small></div>
-      <div><span class="kob-n">3</span><span class="ms">trending_up</span><b>Révise malin</b><small>Révision espacée, annales notées sur 20, planning avant l’examen… et ta ville grandit à chaque bonne réponse.</small></div>
+      <div><span class="kob-n">3</span><span class="ms">trending_up</span><b>Révise malin</b><small>Révision espacée, annales notées sur 10, planning avant l’examen… et ta ville grandit à chaque bonne réponse.</small></div>
     </div>
     <div class="kob-foot">${dots}<button class="btn btn-g" data-ob="skip">Passer</button><button class="btn btn-p" data-ob="next">C’est parti<span class="ms">arrow_forward</span></button></div>`;
   if(s===1){
@@ -162,7 +162,7 @@ const TOUR=[
   {sel:['.dl-nav [data-nav="outils"]'],ic:'auto_awesome',t:'Atelier IA (dans Outils)',d:'Tu fais tes cours avec ChatGPT, Gemini ou Claude ? L’Atelier IA te donne la consigne parfaite à copier avec ton cours. Tu recolles la réponse : City Work la range toute seule en QCM, flashcards, fiche, carte mentale ou cas pratiques.'},
   {sel:['.dl-nav [data-nav="qcm-hub"]','#nav-modes'],ic:'quiz',t:'QCM',d:'Toutes tes matières et leurs cours sur une seule page : un clic et le QCM démarre. Les jeux, le mode survie et l’examen blanc sont dans « Quiz et jeux ».'},
   {sel:['.dl-nav [data-nav="all-flashcards"]'],ic:'style',t:'Flashcards',d:'Recto / verso avec révision espacée : chaque carte revient juste avant que tu l’oublies. Tu peux y mettre des photos et les surligner.'},
-  {sel:['.dl-nav [data-nav="annales-hub"]'],ic:'history_edu',t:'Annales',d:'Tes sujets d’examen en conditions réelles : chronomètre, pas de correction pendant l’épreuve, note sur 20 à la fin.'},
+  {sel:['.dl-nav [data-nav="annales-hub"]'],ic:'history_edu',t:'Annales',d:'Tes sujets d’examen en conditions réelles : chronomètre, pas de correction pendant l’épreuve, note sur 10 à la fin.'},
   {sel:['.dl-nav [data-nav="partiels"]','.dl-nav [data-nav="agenda"]','#nav-agenda'],ic:'event_upcoming',t:'Planning d’examen',d:'Entre la date de ton examen et ses matières : City Work te prépare un programme jour par jour (tes points faibles d’abord, révision générale les 3 derniers jours).'},
   {sel:['.dl-nav [data-nav="city"]','#nav-city'],ic:'location_city',t:'Ma ville',d:'Chaque bonne réponse rapporte des pièces pour construire ta ville. Ton métier (cabinet, tribunal, labo…) suit ta filière.'},
   {sel:['.dl-nav [data-nav="social"]','#nav-social'],ic:'groups',t:'Amis & communauté',d:'Classement de la semaine (par filière et par école), salles d’étude en direct avec un Pomodoro commun, et le Drive commun : les cours partagés par les étudiants.'},
