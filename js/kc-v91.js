@@ -1360,7 +1360,11 @@ function hlCut0(el){
 /* ═════ v142 (12 déc. 2026) : surligneur bien visible dans les tableaux ═════
    Jaune posé sur une case rose ou bleue = couleur sale qu'on ne voit pas. Sous chaque surlignage, le fond coloré de la case est « blanchi »
    (petite copie de la page, texte gardé ; texte blanc sur fond foncé → texte noir) : la couleur du surligneur est alors la même que sur du papier. */
-function whiten(cv,r){
+/* v159 : seulement du texte sur une case de couleur. Une image, un schéma ou une grande zone surlignée n'est jamais « blanchie »
+   (avant : bandes noires et blanches au milieu de l'image) : zone trop haute, image couverte, fond qui change de haut en bas, ou résultat trop noir → rien. */
+function whiten(cv,r,IM){
+  if(r[3]-r[1]>.11)return null;
+  if((IM||[]).some(m=>{const a=(m[2]-m[0])*(m[3]-m[1]),w=Math.min(r[2],m[2])-Math.max(r[0],m[0]),h=Math.min(r[3],m[3])-Math.max(r[1],m[1]);return a>0&&w>0&&h>0&&(w*h/a>.45||r[3]-r[1]>.035&&w*h/((r[2]-r[0])*(r[3]-r[1]))>.3);}))return null;
   const W=cv.width,H=cv.height,x0=Math.max(0,Math.round(r[0]*W)),y0=Math.max(0,Math.round(r[1]*H)),w=Math.min(W-x0,Math.round((r[2]-r[0])*W)),h=Math.min(H-y0,Math.round((r[3]-r[1])*H));
   if(w<8||h<6||w*h>4e6)return null;
   let im;try{im=cv.getContext('2d').getImageData(x0,y0,w,h);}catch(e){return null;}
@@ -1378,6 +1382,7 @@ function whiten(cv,r){
   ix=sm;let any=false;
   for(let a=0;a<w;){let b=a;while(b<w&&ix[b]===ix[a])b++;const P=pal[ix[a]];
     if(!P||P.w){for(let x=a;x<b;x++)for(let y=0;y<h;y++)A[(y*w+x)*4+3]=0;a=b;continue;}
+    {let ok=0;for(const y of ys){let n=0,t=0;for(let x=a;x<b;x+=2){t++;if(dst(at(x,y),P.c)<60)n++;}if(n/t>=.2)ok++;}if(ok<ys.length*.7)return null;}   /* la couleur doit remplir toute la hauteur */
     any=true;const c=P.c,L=lumi(c);let li=0,da=0,hi=L;
     for(let x=a;x<b;x+=2)for(const y of ys){const l=lumi(at(x,y));if(l>L+55){li++;if(l>hi)hi=l;}else if(l<L-45)da++;}
     const inv=li>da&&L<190;
@@ -1390,22 +1395,23 @@ function whiten(cv,r){
         A[i+3]=255;}}
     a=b;}
   if(!any)return null;
+  {let n=0,t=0;for(let i=0;i<A.length;i+=28){if(A[i+3]<250)continue;t++;if(.299*A[i]+.587*A[i+1]+.114*A[i+2]<110)n++;}if(t&&n/t>.42)return null;}   /* du texte ne noircit jamais presque la moitié d'une ligne */
   const o=D.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').putImageData(im,0,0);
   o.style.cssText=`left:${x0/W*100}%;top:${y0/H*100}%;width:${w/W*100}%;height:${h/H*100}%`;return o;
 }
 const SOLT=new WeakMap(),SOLS='.k93-hlg>i,.kst-ov .kst-hl:not(.srch),.ca-ov .ca-mk:not(.ca-hit),.k140-an>i';
-function solid(el){
+function solid(el,IM){
   if(!el||!el.isConnected)return;const cv=el.querySelector('canvas');let lay=el.querySelector('.k142-sol');
   if(!cv||!cv.width||cv._busy||!(el.dataset.r||el.dataset.done)){if(lay)lay.remove();el._solK='';return;}
   let seen=[];const R=[];[...el.querySelectorAll(SOLS)].forEach(x=>{if(x._hm&&/^linear/.test(x._hm))return;const r=stR(x);if(!(r[2]-r[0]>.004&&r[3]-r[1]>.003))return;rSub([r],seen).forEach(q=>{if(q[2]-q[0]>.004&&q[3]-q[1]>.003)R.push(q);});seen.push(r);});
   const key=cv.width+'|'+R.map(r=>r.map(v=>v.toFixed(4)).join()).join(';');
   if(el._solK===key&&el._solC===cv&&(lay||!el._solN))return;el._solK=key;el._solC=cv;
-  const O=R.slice(0,160).map(r=>whiten(cv,r)).filter(Boolean);el._solN=O.length;
+  const O=R.slice(0,160).map(r=>whiten(cv,r,IM)).filter(Boolean);el._solN=O.length;
   if(!O.length){if(lay)lay.remove();return;}
   if(!lay){lay=D.createElement('div');lay.className='k142-sol';}
   lay.replaceChildren(...O);if(lay.previousElementSibling!==cv)cv.after(lay);
 }
-function solidSoon(el){if(!el)return;clearTimeout(SOLT.get(el));SOLT.set(el,setTimeout(()=>{try{solid(el);}catch(e){console.warn('[v142] tableau',e);}},50));}
+function solidSoon(el){if(!el)return;clearTimeout(SOLT.get(el));SOLT.set(el,setTimeout(async()=>{try{const im=el.dataset.p?await pageImgs(el.dataset.doc||'study',+el.dataset.p).catch(()=>[]):[];solid(el,im);}catch(e){console.warn('[v142] tableau',e);}},50));}
 ['ca-rendered','kst-rendered'].forEach(n=>D.addEventListener(n,e=>solidSoon(e.target)));
 window.kcHlCut=hlCut;
 /* surlignages faits dans le PDF lui-même : plus dessinés dans l'image, mais posés sur un calque à la même couleur que les miens */

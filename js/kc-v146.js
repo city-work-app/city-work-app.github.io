@@ -270,13 +270,18 @@ function noTwin(qs){
   if(!Array.isArray(qs)||!qs.some(isTwin))return qs;const M=twins().map,s=new Set(),o=[];
   qs.forEach(q=>{const m=M.get(q.id)||q;if(m!==q&&typeof isBoycotted==='function'&&isBoycotted(m.id))return;if(!s.has(m.id)){s.add(m.id);o.push(m);}});return o.length?o:qs;
 }
-(function w(){const f=window.launchS;if(typeof f!=='function'){setTimeout(w,300);return;}const g=function(qs,...a){return f.call(this,noTwin(qs),...a);};Object.keys(f).forEach(k=>{g[k]=f[k];});window.launchS=g;})();
+(function w(){const f=window.launchS;if(typeof f!=='function'){setTimeout(w,300);return;}const g=function(qs,...a){fixNotes(qs);return f.call(this,noTwin(qs),...a);};Object.keys(f).forEach(k=>{g[k]=f[k];});window.launchS=g;})();
+/* v159 : aucune remarque du corrigé (« ⚠ Réponse « d »… ») dans le texte d'une réponse : questions déjà enregistrées nettoyées à l'ouverture, et revérifiées à chaque QCM lancé */
+function fixNotes(qs){try{const n=window.kcAnsFix?window.kcAnsFix(qs):0;if(n){TW.n=-1;if(typeof saveAll==='function')saveAll();console.info('[v159] réponses nettoyées :',n);}return n;}catch(e){console.warn('[v159] réponses',e);return 0;}}
+(function w(k){const Q=G('questions',null);if(!window.kcAnsFix||!Q||!Q.length){if(k<40)setTimeout(()=>w(k+1),500);return;}fixNotes(Q);})(0);
 window.kcTwinNote=function(q){const a=twinTxt(q),r=q&&q.rem?`<span class="ms">info</span><span>Remarque de ton annale : ${esc(q.rem)}</span>`:'';return a&&r?`<span class="k153-n2"><span>${a}</span><span>${r}</span></span>`:a||r;};
 /* v153 : remarques écrites dans l'annale → q.rem (texte), q.remT (« cette copie marque… ») ; lues une fois par annale, en arrière-plan (kp_ann_rem) */
 async function remRead(P,C){
-  let D0={};try{D0=JSON.parse(LS('kp_ann_rem','{}'))||{};}catch(e){}if(D0[P.id]===1||!E().annNotes)return;
-  try{const M=await E().annNotes(P);let n=0;(G('questions',[])||[]).forEach(q=>{if(!q.ca||!C.has(q.courseId))return;const m=M.get(q.ca);if(!m)return;if(m.t&&q.rem!==m.t){q.rem=m.t;n++;}if(m.tw&&!q.remT){q.remT=1;n++;}});
-    D0[P.id]=1;SS('kp_ann_rem',JSON.stringify(D0));if(n){TW.n=-1;saveAll();twinPaint();}}catch(e){console.warn('[v153] remarques',e);}
+  let D0={};try{D0=JSON.parse(LS('kp_ann_rem','{}'))||{};}catch(e){}if(D0[P.id]===2||!E().annNotes)return;
+  try{const M=await E().annNotes(P);let n=0;(G('questions',[])||[]).forEach(q=>{if(!q.ca||!C.has(q.courseId))return;const m=M.get(q.ca);if(!m)return;if(m.t&&q.rem!==m.t){q.rem=m.t;n++;}
+      if(m.a&&q.answers&&m.a.length===q.answers.length){let c=0;const A=q.answers.map((x,i)=>{const s=String(x).replace(/\s+/g,' ').trim(),y=m.a[i];if(y&&y.length>1&&s.length>y.length+8&&s.startsWith(y+' ')){c=1;return y;}return x;});if(c){q.answers=A;n++;}}
+      if(m.tw&&!q.remT){q.remT=1;n++;}});
+    D0[P.id]=2;SS('kp_ann_rem',JSON.stringify(D0));if(n){TW.n=-1;saveAll();twinPaint();}}catch(e){console.warn('[v153] remarques',e);}
 }
 function twinTxt(q){
   if(!q)return '';const T=twins(),n=T.note.get(q.id),m=T.map.get(q.id),s=x=>'« <b translate="no">'+esc(String(x||'').replace(/<[^>]+>/g,' ').trim())+'</b> »';

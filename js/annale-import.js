@@ -280,7 +280,7 @@ function parse(lines){
       const li=ma[2].toLowerCase().charCodeAt(0)-97;
       if(li===q.answers.length){
         const from=t.length-ma[3].length;
-        a={text:'',fl:[],lab:l.fl.slice(0,from),pre:!!ma[1]};appendTo(a,sub(l,from));q.answers.push(a);mode='a';prev=l;continue;
+        a={text:'',fl:[],lab:l.fl.slice(0,from),pre:!!ma[1],l0:l};appendTo(a,sub(l,from));q.answers.push(a);mode='a';prev=l;continue;
       }
     }
     const mc=t.match(RX_CORR);
@@ -289,6 +289,7 @@ function parse(lines){
     if(q&&me){q.expl=clean(me[1]);mode='e';prev=l;continue;}
     if(!q){prev=l;continue;}
     if(mode==='e'){q.expl=clean(q.expl+' '+t);}
+    else if(mode==='a'&&a&&window.kcNoteLine&&window.kcNoteLine(l,a.l0)){q.expl=clean(q.expl+' '+t);mode='e';}   /* v159 : remarque du corrigé */
     else if(mode==='a'&&a){if(gap<2.3)appendTo(a,sub(l,0));}
     else if(mode==='q'){if(gap<3)appendTo(q,sub(l,0));}
     prev=l;
@@ -478,6 +479,7 @@ function parseAny(lines){
         const me=B[i].t.match(RX_EXPL);if(me){q.expl=clean(me[1]);ex=true;continue;}
         if(ex){if(gapOf(i)<=1.5)q.expl=clean(q.expl+' '+B[i].t);continue;}
         if(/^n\s+[A-ZÁÉÍÓÚ¿]/.test(B[i].t)){q.expl=clean(B[i].t.slice(2));ex=true;continue;}   /* « ■ explication » (puce d'une police de symboles) */
+        if(window.kcNoteLine&&window.kcNoteLine(B[i],B[o.i])){q.expl=clean((q.expl||'')+' '+B[i].t);ex=true;continue;}   /* v159 : remarque du corrigé */
         if(!g.o[k+1]&&(gapOf(i)>1.7||(i-o.i>7)))break;
         if(gapOf(i)>3.2&&!g.o[k+1])break;
         L.push(B[i]);
@@ -534,10 +536,11 @@ function analyse(lines){
   let E=null,U=null;try{E=window._caEngine&&window._caEngine.parseAnnale(lines);}catch(e){console.warn('[annale-import]',e);}
   try{U=parseAny(lines);}catch(e){console.warn('[annale-import]',e);}
   const su=U?sc(U.qs):0,sr=sc(r.qs),se=E?sc(E):0;
-  if(E&&E.length&&se>=Math.max(su,sr)*.94&&(E.some(q=>q.coursP&&q.coursP.length)||se>Math.max(su,sr)))return fromDoc(E);
-  if(U&&su>=sr)return U;
-  return r;
+  if(E&&E.length&&se>=Math.max(su,sr)*.94&&(E.some(q=>q.coursP&&q.coursP.length)||se>Math.max(su,sr)))return unNote(fromDoc(E));
+  if(U&&su>=sr)return unNote(U);
+  return unNote(r);
 }
+const unNote=r=>{try{if(window.kcAnsFix)r.qs.forEach(q=>{const c=window._caEngine.ansCut;q.answers.forEach(a=>{const x=c(a.text);if(x){a.text=x.t;if(x.note)q.expl=clean((q.expl||'')+' '+x.note);}});});}catch(e){}return r;};
 function fromDoc(E){
   const st={hl:0,mark:0,line:0,key:0,doc:0,todo:0,warn:0};
   const qs=E.map(q=>{

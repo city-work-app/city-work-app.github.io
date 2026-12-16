@@ -38,6 +38,7 @@ const ALG=new Map();
 async function dbGet(id){
   if(ALG.has(id))await ALG.get(id);
   const P=await dbGet0(id);
+  if(P&&!(V&&V.P&&V.P.id===id)&&ansFix(P.qs,P))dbPut(P).catch(()=>{});   /* v159 */
   if(!P||P.solo||!P.course||!P.annale||P.exV===3||P.pgMap||!(P.qs||[]).some(q=>(q.coursP||[]).length)||!(P.segs||[]).length||!(P.pages||[]).length||V&&V.P&&V.P.id===id)return P;
   const job=(async()=>{try{const n=exactRun(P);temaSetup(P);await dbPut(P);console.info('[cours-annales] pages alignées :',n);}catch(e){console.warn('[cours-annales] alignement',e);}})();
   ALG.set(id,job);await job;ALG.delete(id);return P;
@@ -237,10 +238,42 @@ const RX_CORR=/^\s*(?:respuesta\s+correcta|respuesta|soluci[oó]n|bonne\s+r[ée]
 const RX_EXAM=/^\s*(?:examen|exam|convocatoria|parcial|session|sesi[oó]n|partiel)\b.{3,100}$/i;
 const RX_PAGE=/^\s*(?:p[aá]g(?:ina)?\.?|page)?\s*\d{1,3}\s*(?:(?:\/|de|of|sur)\s*\d{1,3})?\s*$/i;
 const secClean=t=>clean(String(t).replace(/\s*[·•|(–—-]?\s*\b\d{1,3}\s+(?:questions?|preguntas?|QCM)\b\)?.*$/i,'').replace(/\s*[·•|(–—-]?\s*\bQ\d{2,3}\s*[–—-]\s*Q?\d{2,3}\b.*$/i,''))||t;
+/* ═════ v159 (17 déc. 2026) : remarques du corrigé ≠ texte d'une réponse ═════
+   « ⚠ Réponse « d » = ta correction… », « Réponse cochée dans le recueil », « 📖 Cours : p. 14 » écrits sous la dernière réponse étaient recollés à cette réponse
+   → la bonne réponse se voyait avant d'avoir répondu. noteLine = la ligne est une remarque ; ansCut = enlève une remarque déjà collée (anciens imports). */
+const RX_PIC=/^[^\p{L}\p{N}(¿¡«"]+/u;
+const RX_NPIC=/^\s*(?:⚠|📖|💡|📌|📝|ℹ|✏|✖|❗|❓|🔎|🔍)/u;
+const RX_NTXT=/^(?:r[ée]ponses?\s+(?:coch|d[ée]dui|marqu|surlign|incertain|discut|probable|retenue|not[ée]e|non\s+(?:disp|marq|d[ée]t|ind|conn|donn|v[ée]r|trouv|conserv)|confirm|la\s+plus\s+probable|du\s+(?:recueil|corrig)|«)|bonnes?\s+r[ée]ponses?\s*:|ta\s+(?:propre\s+)?(?:note|correction|surbrillance)\b|(?:le\s+libell[ée]|les\s+chiffres\s+des\s+options|options?|[ée]nonc[ée])\b.{0,40}\b(?:non\s+conserv|non\s+lisible|incertain|incompl[eè]t|tronqu|r[ée]sum)|cl[ée]\s+du\s+corrig|(?:le\s+)?(?:recueil|corrig[ée]|corrig[ée]\s+officiel)\s+(?:marqu|ne\s|indiqu|donn|[ée]criv)|non\s+couvert\b|cas\s+ambigu|[àa]\s+v[ée]rifier\b|confiance\s+(?:moyenne|faible|[ée]lev)|polarit[ée]\s*\(|(?:remarque|nota|note|pourquoi|explication|justification|explicaci[oó]n|justificaci[oó]n|comentario|commentaire|correction|cours)\s*:|voir\s+(?:la\s+note|variante)|hors\s+cours\b|[a-h]\s+=\s+(?:ta\s|r[ée]ponse|corrig)|[a-h]\s+et\s+[a-h]\s+(?:sont\s+)?(?:toutes\s+deux\s+)?surlign)/i;
+const inkOf=l=>{const s=l.text||'',c=l.ci||[];let n=0,t=0;for(let k=0;k<s.length;k++){if(/\s/.test(s[k]))continue;t++;if(c[k])n++;}return t?n/t:0;};
+/* ref = 1re ligne de la réponse ; une ligne plus petite ET d'une autre couleur que la réponse est aussi une remarque */
+function noteLine(l,ref){
+  const t=clean(l.text);if(!t||RX_OK.test(t))return false;   /* « ✔ bonne réponse » seul sur sa ligne = la coche, pas une remarque */
+  if(RX_NPIC.test(t)||RX_NTXT.test(t.replace(RX_PIC,'')))return true;
+  return !!ref&&!l._o&&t.length>8&&(l.h||0)>0&&l.h<=(ref.h||0)*.93&&inkOf(l)>.6&&inkOf(ref)<.35&&/^\s*\S/.test(l.text)&&!!(l.ci||[])[l.text.search(/[\p{L}\p{N}]/u)];
+}
+const RX_CUT=new RegExp('\\s+(?:⚠|📖|💡|📌|📝|✏\\s|✖\\s|✗\\s*\\(ancienne cl[ée]\\)'
+  +'|Réponses?\\s+(?:coch|dédui|marqu|surlign|incertain|discut|probable\\s*:|retenue|notée|non\\s+(?:disp|marq|dét|ind|conn|donn|vér|trouv|conserv)|confirmée\\s+par|«\\s*[a-hA-H]\\s*»)|Bonne\\s+réponse\\s*:'
+  +'|Ta\\s+(?:note\\s*:|correction\\s)|Le\\s+libellé\\s+des\\s+options|Les\\s+chiffres\\s+des\\s+options|Options?\\s+(?:[a-h](?:\\s*(?:et|[–—-])\\s*[a-h])?\\s+)?(?:non\\s+conserv|incompl)|Énoncé\\s+(?:incomplet|tronqu|résum)|Clé\\s+du\\s+corrigé|Le\\s+(?:recueil|corrigé(?:\\s+officiel)?)\\s+(?:marqu|ne\\s|indiqu|donn|écriv)'
+  +'|Non\\s+couvert\\s*(?:\\.|par\\s+le\\s+cours)|Cas\\s+ambigu|Confiance\\s+(?:moyenne|faible)\\s*\\.|Cours\\s*:\\s*(?:p\\.|non\\s+couvert)|[a-dA-D]\\s+=\\s+(?:ta\\s+correction|réponse\\s+marquée|corrigé\\s+officiel))','u');
+const RX_TICK=/^\s*[✓✔✅]+\s*|\s*[✓✔✅]+\s*$/g;
+function ansCut(s){
+  s=String(s==null?'':s);const m=s.match(RX_CUT);let t=s,note='';
+  if(m&&m.index>0&&s.slice(0,m.index).replace(/<[^>]+>|\s/g,'')){t=s.slice(0,m.index);note=s.slice(m.index).trim();}
+  const u=t.replace(RX_TICK,'');if(u.trim())t=u;
+  return t===s?null:{t:t.trim(),note};
+}
+/* nettoie les réponses d'une liste de questions (kcu_q ou P.qs) ; rend le nombre de questions changées */
+function ansFix(L,P){
+  let n=0;(L||[]).forEach(q=>{if(!q||!Array.isArray(q.answers))return;let c=false;
+    const A=q.answers.map(a=>{if(typeof a!=='string')return a;const r=ansCut(a);if(!r)return a;c=true;if(r.note&&!q.rem){const x=cleanNote(P||{},r.note);if(x)q.rem=x;}return r.t;});
+    if(c){q.answers=A;n++;}});
+  return n;
+}
+window.kcAnsFix=ansFix;window.kcNoteLine=noteLine;
 function parseAnnale(lines){
   const pages=new Set(lines.map(l=>l.page)).size,norm=t=>clean(t).replace(/\d+/g,'#').toLowerCase(),seen=new Map();
   lines.forEach(l=>{const k=norm(l.text);if(k.length>2){if(!seen.has(k))seen.set(k,new Set());seen.get(k).add(l.page);}});
-  const noise=l=>{const t=clean(l.text);if(!t||RX_PAGE.test(t))return true;const s=seen.get(norm(t));return pages>=3&&!!s&&s.size>=Math.max(3,Math.ceil(pages*.5))&&t.length<120&&!RX_QH.test(t)&&!RX_QZ.test(t)&&!RX_A.test(t)&&!RX_AB.test(t)&&!RX_CPAGE.test(t)&&!RX_CORR.test(t);};
+  const noise=l=>{const t=clean(l.text);if(!t||RX_PAGE.test(t))return true;const s=seen.get(norm(t));return pages>=3&&!!s&&s.size>=Math.max(3,Math.ceil(pages*.5))&&t.length<120&&!RX_QH.test(t)&&!RX_QZ.test(t)&&!RX_A.test(t)&&!RX_AB.test(t)&&!RX_CPAGE.test(t.replace(RX_PIC,''))&&!RX_NPIC.test(t)&&!RX_CORR.test(t);};
   const qs=[];let q=null,a=null,mode='',last=0,exam='',examN=0,prev=null,tail=null;
   /* v91 : thèmes de l'annale (« Tema 3 — … », gros titres) → q.sec ; réponses libres (« Réponse : … » sans options) ; q.yLast = dernière ligne de la question */
   const hs=lines.map(l=>l.h||0).filter(Boolean).sort((x,y)=>x-y),hMed=hs.length?hs[hs.length>>1]:10;
@@ -285,28 +318,32 @@ function parseAnnale(lines){
     const mn=t.match(RX_QN);
     if(mn&&(!q||(q.answers.length>=2&&(+mn[1]>last&&+mn[1]<=last+3||+mn[1]===1)))){startQ(+mn[1],l,mn[2]);prev=l;continue;}
     if(!q){prev=l;continue;}
+    const t1=t.replace(RX_PIC,'');   /* v159 : « 📖 Cours : p. 4 » */
     const ma=t.match(RX_A)||(bareOK.has(l)&&t.match(RX_AB));
     if(ma&&mode!=='c'){
       const li=ma[2].toLowerCase().charCodeAt(0)-97;
       if(li===q.answers.length){
         const from=l.text.length-ma[3].length;
-        a={text:ma[3],fl:(l.fl||[]).slice(from),lab:(l.fl||[]).slice(0,from),mark:!!ma[1]};q.answers.push(a);mode='a';tail=l;
+        a={text:ma[3],fl:(l.fl||[]).slice(from),lab:(l.fl||[]).slice(0,from),mark:!!ma[1],l0:l};q.answers.push(a);mode='a';tail=l;
         q.pageEnd=l.page;q.yEnd=l.ph?l.y/l.ph:0;prev=l;continue;
       }
     }
     /* « Réponse : John Snow » (options non conservées) → question à réponse libre */
     const mf=q.answers.length===0&&t.match(/^\s*(?:r[ée]ponse|respuesta|answer)\s*:\s*(.{2,})$/i);
-    if(mf&&!/^\(?[a-hA-H]\)?\s*$/.test(mf[1])){q.free=true;a={text:mf[1],fl:[],lab:[],mark:true};q.answers.push(a);mode='a';tail=l;q.pageEnd=l.page;q.yEnd=l.ph?l.y/l.ph:0;prev=l;continue;}
+    if(mf&&!/^\(?[a-hA-H]\)?\s*$/.test(mf[1])){q.free=true;a={text:mf[1],fl:[],lab:[],mark:true,l0:l};q.answers.push(a);mode='a';tail=l;q.pageEnd=l.page;q.yEnd=l.ph?l.y/l.ph:0;prev=l;continue;}
     const mc=t.match(RX_CORR);
     if(mc){q.marked=mc[1].toLowerCase().charCodeAt(0)-97;mode='c';prev=l;continue;}
-    if(/^\s*bonne\s+r[ée]ponse\s*:\s*[—–-]*\s*$/i.test(t)){mode='c';prev=l;continue;}   /* « Bonne réponse : — » */
-    if(/^\s*r[ée]ponse\s+non\s+(?:indiqu[ée]e|donn[ée]e|connue|trouv[ée]e)/i.test(t)){mode='c';prev=l;continue;}   /* v99 : « Réponse non indiquée dans le recueil… » n'est pas la suite de la réponse D */
-    if(/^\s*cours\s*:\s*(non\s+couvert|pas\s+dans|absent|hors)/i.test(t)){q.nic=true;mode='c';prev=l;continue;}   /* « Cours : non couvert par le cours » */
-    const mp=t.match(RX_CPAGE);
+    const ms=t1.match(/^r[ée]ponse\s+surlign[ée]e\s+dans\s+le\s+pdf\s*:\s*([a-h])\b/i);if(ms){if(q.marked<0)q.marked=ms[1].toLowerCase().charCodeAt(0)-97;mode='c';prev=l;continue;}
+    if(/^\s*bonne\s+r[ée]ponse\s*:\s*(?:[—–-]*\s*$|aucune\b)/i.test(t1)){mode='c';prev=l;continue;}   /* « Bonne réponse : — » */
+    if(/^\s*r[ée]ponse\s+non\s+(?:indiqu[ée]e|donn[ée]e|connue|trouv[ée]e|disponible|d[ée]terminable|conserv[ée]e)/i.test(t)&&!(q.free&&!a)){mode='c';prev=l;continue;}   /* v99 : « Réponse non indiquée dans le recueil… » n'est pas la suite de la réponse D */
+    if(/^\s*cours\s*:\s*(non\s+couvert|pas\s+dans|absent|hors)/i.test(t1)){q.nic=true;mode='c';prev=l;continue;}   /* « Cours : non couvert par le cours » */
+    const mp=t1.match(RX_CPAGE);
+    if(mp&&t1!==t&&!q.answers.length){q.text='';tail=l;prev=l;continue;}   /* « ▸ Cours : p. 558 » pris pour un énoncé */
     if(mp){q.coursP=readPages(mp[1]);mode='c';prev=l;continue;}
     if(mode==='q'&&tail&&(!q.text||tail.page!==l.page||(l.y-tail.y)<Math.max(6,tail.h)*3)){q.text=clean(q.text+' '+t);tail=l;}
+    else if(mode==='a'&&a&&noteLine(l,a.l0)){mode='n';q.note=((q.note||'')+' '+t).trim();}
     else if(mode==='a'&&a&&tail&&tail.page===l.page&&(l.y-tail.y)<Math.max(6,tail.h)*2.3){a.text=clean(a.text+' '+t);a.fl=a.fl.concat([0],l.fl||[]);q.yEnd=l.ph?l.y/l.ph:q.yEnd;tail=l;}
-    else if(mode==='c'&&(q.note||'').length<600&&!/^[\s(+]*p\.\s*\d/.test(t))q.note=((q.note||'')+' '+t).trim();   /* v153 : remarque écrite sous la correction (« réponse déduite du cours »…) */
+    else if((mode==='c'||mode==='n')&&(q.note||'').length<600&&!/^[\s(+]*p\.\s*\d/.test(t))q.note=((q.note||'')+' '+t).trim();   /* v153 : remarque écrite sous la correction (« réponse déduite du cours »…) */
     prev=l;
   }
   finish();
@@ -319,7 +356,7 @@ function parseAnnale(lines){
     if(mk>=0)q.correct=mk;
     else if(q.marked>=0&&q.marked<q.answers.length)q.correct=q.marked;
     else if(hl.length===1)q.correct=hl[0][1];
-    q.answers=q.answers.map(a=>clean(a.text.replace(RXM,'')));
+    q.answers=q.answers.map(a=>{const x=clean(a.text.replace(RXM,'')),r=ansCut(x);if(r&&r.note)q.note=((q.note||'')+' '+r.note).trim().slice(0,900);return r?r.t:x;});
     delete q.marked;delete q._py;delete q._pp;
   });
   secs.forEach(x=>{delete x._l;});
@@ -1752,7 +1789,7 @@ function cleanNote(P,s){
 async function annNotes(P){
   const M=new Map();if(!P||!P.annale||typeof window._annaleReadPdf!=='function')return M;
   const key=q=>q.label?'L'+q.label:'N'+(q.examN||0)+'|'+q.num+'|'+clean(q.text).slice(0,40).toLowerCase(),id=new Map((P.qs||[]).map(q=>[key(q),q.id]));
-  parseAnnale(await window._annaleReadPdf(new Blob([P.annale],{type:'application/pdf'}),()=>{})).forEach(q=>{const i=id.get(key(q));if(!i||!q.note)return;const t=cleanNote(P,q.note),tw=/cette copie marque|r[ée]ponse marqu[ée]e diff[ée]rente/i.test(q.note);if(t||tw)M.set(i,{t,tw:tw?1:0});});
+  parseAnnale(await window._annaleReadPdf(new Blob([P.annale],{type:'application/pdf'}),()=>{})).forEach(q=>{const i=id.get(key(q));if(!i)return;const t=q.note?cleanNote(P,q.note):'',tw=/cette copie marque|r[ée]ponse marqu[ée]e diff[ée]rente/i.test(q.note||'');if(t||tw)M.set(i,{t,tw:tw?1:0,a:q.answers});else M.set(i,{t:'',tw:0,a:q.answers});});
   return M;
 }
 /* l'annale relue une fois avec le nouveau lecteur : thèmes, questions sans options, bas de chaque question */
@@ -2117,5 +2154,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();
