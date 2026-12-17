@@ -262,17 +262,20 @@ function kstBar(T){
   if(bar.dataset.sig!==sig){bar.innerHTML=barHTML(T,'',O?{all:O.all,n:O.R.length}:null);bar.dataset.sig=sig;}
   mark(bar,T,kstCur());
 }
-function kstCur(){const sc=$('kst-sc'),S=ST();if(!sc||!S||!S.pages||!S.pages.length)return 1;const y=sc.getBoundingClientRect().top+sc.clientHeight/3;const pg=S.pages.find(x=>x.getBoundingClientRect().bottom>y);return pg?+pg.dataset.p:1;}
+function kstCur(){const sc=$('kst-sc'),S=ST();if(!sc||!S||!S.pages||!S.pages.length)return 1;if(S.pageAt)return S.pageAt()||1;const y=sc.getBoundingClientRect().top+sc.clientHeight/3;const pg=S.pages.find(x=>x.getBoundingClientRect().bottom>y);return pg?+pg.dataset.p:1;}
 let kT=null;
 new MutationObserver(ms=>{
   if(!ms.some(m=>m.target.id==='kst-pages'||(m.target.closest&&m.target.closest('#kst')&&m.addedNodes.length&&[...m.addedNodes].some(n=>n.id==='kst-pages'||n.classList&&n.classList.contains('kst-pg')))))return;
   clearTimeout(kT);kT=setTimeout(kstBuild,120);
 }).observe(D.body,{subtree:true,childList:true});
-D.addEventListener('scroll',e=>{
+let mkF=0,mkE=new Set();
+const mkRun=()=>{mkF=0;const L=[...mkE];mkE.clear();L.forEach(x=>mkDo({target:x}));};
+D.addEventListener('scroll',e=>{if(!e.target||!/^(kst-sc|ca-scroll-(course|annale))$/.test(e.target.id||''))return;mkE.add(e.target);if(!mkF)mkF=requestAnimationFrame(mkRun);},true);   /* v160 : une fois par image affichée */
+function mkDo(e){
   if(e.target&&e.target.id==='kst-sc'){const bar=D.querySelector('#kst .k90-toc');if(bar&&KS.T.length)mark(bar,KS.T,kstCur());}
   else if(e.target&&e.target.id==='ca-scroll-course'){const bar=D.querySelector('#ca-scroll-course .k90-toc');if(bar&&CA.T.length)mark(bar,CA.T,caCur());}
   else if(e.target&&e.target.id==='ca-scroll-annale'){const bar=D.querySelector('#ca-scroll-annale .k90-toc');if(bar&&CA.TA.length)mark(bar,CA.TA,caCur('annale'));}
-},true);
+}
 
 /* ───────── 2. Cours ↔ Annales (document « Cours ») ───────── */
 const CA={P:null,T:[],TA:[],sigA:''};

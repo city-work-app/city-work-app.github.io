@@ -36,22 +36,28 @@ function homeResumes(){
   const card=document.querySelector('#screen-home [data-blk="goal"]')||($('kh-resume')&&$('kh-resume').closest('section'));
   if(!card)return;
   let box=$('kh-resumes');
-  const all=typeof window.kcResumes==='function'?window.kcResumes():{};
-  const list=Object.values(all).filter(d=>d&&d.qids&&d.qids.length&&d.cur<d.qids.length).filter(d=>!topSame(d)).sort((a,b)=>b.savedAt-a.savedAt).slice(0,3);
-  if(!list.length){if(box)box.remove();return;}
+  /* v160 : les QCM dont toutes les questions ont déjà été faites ne sont plus mis en avant (une ligne « déjà faits », fermée) */
+  const R=window.kcResSplit?window.kcResSplit():{go:[],old:[]},list=R.go.filter(d=>!topSame(d)).slice(0,3),old=R.old.filter(d=>!topSame(d));
+  if(!list.length&&!old.length){if(box)box.remove();return;}
   if(!box){box=document.createElement('div');box.id='kh-resumes';box.className='kh-resumes';const r=$('kh-resume');if(r)r.after(box);else card.appendChild(box);}
   const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j';};
-  box.innerHTML=`<div class="khr-t"><span class="ms">history</span>QCM laissé${list.length>1?'s':''} en cours</div>`+list.map(d=>{
-    const pct=Math.round(nDone(d)/d.qids.length*100);
+  const row=d=>{
+    const pct=Math.round(nDone(d)/d.qids.length*100),n=d.left||0;
     return `<div class="khr-row">
       <div class="khr-ring" style="--p:${pct}"><b>${nDone(d)}</b></div>
-      <div class="khr-tx"><b title="${esc(d.label)}">${esc(d.label||'QCM')}</b><small>${d.folderName?esc(d.folderName)+' · ':''}question ${Math.min(d.qids.length,nDone(d)+1)} sur ${d.qids.length}${d.cur?` · ${d.correct||0} bonne${(d.correct||0)>1?'s':''}`:''} · ${ago(d.savedAt)}</small></div>
-      <button type="button" class="kh-btn kh-btn-p khr-go" data-khr="go" data-k="${esc(d.key)}">Reprendre<span class="ms">play_arrow</span></button>
+      <div class="khr-tx"><b title="${esc(d.label)}" translate="no">${esc(d.label||'QCM')}</b><small>${d.folderName?`<span translate="no">${esc(d.folderName)}</span> · `:''}reste ${n} question${n>1?'s':''} sur ${d.qids.length}${d.cur?` · ${d.correct||0} bonne${(d.correct||0)>1?'s':''}`:''} · ${ago(d.savedAt)}</small></div>
+      <button type="button" class="kh-btn ${d.old?'kh-btn-s':'kh-btn-p'} khr-go" data-khr="go" data-k="${esc(d.key)}">Reprendre<span class="ms">play_arrow</span></button>
       <button type="button" class="khr-x" data-khr="x" data-k="${esc(d.key)}" title="Oublier ce QCM" aria-label="Oublier ce QCM"><span class="ms">close</span></button>
-    </div>`;}).join('');
+    </div>`;};
+  old.forEach(d=>{d.old=true;});
+  box.innerHTML=(list.length?`<div class="khr-t"><span class="ms">history</span>QCM laissé${list.length>1?'s':''} en cours</div>`+list.map(row).join(''):'')
+    +(old.length?`<button type="button" class="khr-more" data-khr="old" aria-expanded="${OLDO}"><span class="ms">${OLDO?'expand_less':'task_alt'}</span>${old.length} QCM en pause que tu as déjà fait${old.length>1?'s':''}</button>${OLDO?`<div class="khr-old">${old.map(row).join('')}<button type="button" class="khr-more khr-all" data-khr="oldx"><span class="ms">delete_sweep</span>Tout oublier</button></div>`:''}`:'');
 }
+let OLDO=false;
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-khr]');if(!b)return;const k=b.dataset.k;
+  if(b.dataset.khr==='old'){OLDO=!OLDO;homeResumes();return;}
+  if(b.dataset.khr==='oldx'){const R=window.kcResSplit().old,q=J('kp_resumes',{});R.forEach(d=>delete q[d.key]);SS('kp_resumes',JSON.stringify(q));OLDO=false;homeResumes();notify('Retirés de l’accueil','ok');return;}
   if(b.dataset.khr==='go'){if(typeof window.kcResume==='function')window.kcResume(k);return;}
   const o=J('kp_resumes',{});delete o[k];SS('kp_resumes',JSON.stringify(o));
   const row=b.closest('.khr-row');if(row){row.classList.add('out');setTimeout(homeResumes,200);}else homeResumes();

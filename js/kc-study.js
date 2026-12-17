@@ -455,6 +455,7 @@ window.kcStudyOnly=function(v){
 async function loadCourse(cid,force){
   if(!ST.open)return;
   if(!force&&cid===ST.cid&&(ST.pdf||ST.mode==='fiche'||ST.loading)){if(ST.pdf&&!ST.loading&&ST.toc){const k=ST.only&&ST.only.key;onlySet(ST.toc);if((ST.only&&ST.only.key)!==k){onlyApply();onlyStart();if(window.kcStudyBar)window.kcStudyBar();}}return afterLoad();}
+  {const o=ST.pdf;if(o)setTimeout(()=>{try{if(ST.pdf!==o)o.destroy();}catch(e){}},3000);if(ST.pgr){ST.pgr.stop();ST.pgr=null;}}   /* v160 : l'ancien PDF est vraiment fermé */
   ST.cid=cid;ST.rec=null;ST.pdf=null;ST.ix=null;ST.toc=null;ST.pages=[];ST.hits=[];ST.mode='pdf';
   const c=courseOf(cid);$('kst-name').textContent=c?c.name:'Cours';setTitle('');
   const box=$('kst-pages');box.innerHTML='';$('kst-hits').innerHTML='';sub('');
@@ -540,23 +541,38 @@ window.kcStudyGoPage=function(n,smooth){
   const sc=$('kst-sc'),pg=ST.pages[(+n||1)-1];if(!sc||!pg)return false;
   if(pg.classList.contains('kst-off'))onlyApply([+n]);
   const top=pg.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-10;
-  sc.scrollTo({top:Math.max(0,top),behavior:smooth===false?'auto':'smooth'});renderPage(pg);return true;
+  sc.scrollTo({top:Math.max(0,top),behavior:smooth===false?'auto':'smooth'});pgNow(pg);return true;
 };
 /* ── pages ── */
 async function buildPages(){
   const box=$('kst-pages');box.innerHTML='';
-  if(ST.io)ST.io.disconnect();
+  if(ST.io)ST.io.disconnect();if(ST.pgr)ST.pgr.stop();
   const p1=await ST.pdf.getPage(1),vp=p1.getViewport({scale:1});
   const R=vp.height/vp.width,n=ST.pdf.numPages;
   const pg=ST.rec.pages||[];
   let h='';for(let i=1;i<=n;i++){const P=pg[i-1],r=P&&P.w?P.h/P.w:R;h+=`<div class="kst-pg${pageOk(i)?'':' kst-off'}" data-doc="study" data-p="${i}" style="--r:${r.toFixed(4)}"><canvas></canvas><div class="kst-ov"></div><div class="k91-tr"></div><div class="k91-ed"></div><span class="kst-pn">${i}</span></div>`;}   /* v94 : calques de l'éditeur (kc-v91.js), comme dans Cours ↔ Annales */
   box.innerHTML=h;
   ST.pages=[...box.querySelectorAll('.kst-pg')];
-  ST.io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)renderPage(e.target);}),{root:$('kst-sc'),rootMargin:'600px 0px'});
+  /* v160 : une page à la fois, aperçus pendant un défilement rapide, pages lointaines libérées (avant : toutes gardées en mémoire → tout ralentissait) */
+  const PDF=ST.pdf,LP=ST.pages,G0=ST.pgr=window.kcSm.pager({sc:()=>ST.pages===LP?$('kst-sc'):null,pages:()=>LP,no:el=>+el.dataset.p,done:el=>!!el.dataset.done&&!el._task,render:renderPage,release:freePage,keep:12,
+    doc:()=>({pdf:PDF,key:'st|'+(ST.rec&&ST.rec.name)+'|'+(ST.rec&&ST.rec.buf&&ST.rec.buf.byteLength)+'|'+n}),pvOk:el=>el.dataset.ann==='0'||!!el._anL,put:(el,u)=>{if(u){el.style.backgroundImage=`url(${u})`;el.style.backgroundSize='100% 100%';}}});
+  ST.io=new IntersectionObserver(es=>es.forEach(e=>G0.see(e.target,e.isIntersecting)),{root:$('kst-sc'),rootMargin:'700px 0px'});
   ST.pages.forEach(p=>ST.io.observe(p));
   relayout();
-  const sc=$('kst-sc');sc.onscroll=()=>{const y=sc.getBoundingClientRect().top+sc.clientHeight/3;const p=ST.pages.find(x=>x.getBoundingClientRect().bottom>y);if(p)sub('Page '+p.dataset.p+' / '+ST.pages.length+(ST.rec&&ST.rec.name?' · '+ST.rec.name:''));};
+  const sc=$('kst-sc');let rf=0,lp=0;sc.onscroll=()=>{if(rf)return;rf=requestAnimationFrame(()=>{rf=0;const k=ST.pageAt();if(!k||k===lp)return;lp=k;const p=ST.pages[k-1];if(p)sub('Page '+p.dataset.p+' / '+ST.pages.length+(ST.rec&&ST.rec.name?' · '+ST.rec.name:''));});};
   sc.onscroll();
+}
+/* page au tiers de l'écran (recherche courte : 10 mesures au lieu de 700) */
+ST.pageAt=()=>{
+  const sc=$('kst-sc'),L=ST.pages;if(!sc||!L||!L.length)return 0;const y=sc.getBoundingClientRect().top+sc.clientHeight/3;let lo=0,hi=L.length-1;
+  while(lo<hi){const m=(lo+hi)>>1;let k=m;while(k<=hi&&L[k].classList.contains('kst-off'))k++;if(k>hi){hi=m;if(lo===hi)break;hi=Math.max(lo,m-1);continue;}if(L[k].getBoundingClientRect().bottom>y)hi=m;else lo=k+1;}
+  while(lo<L.length-1&&L[lo].classList.contains('kst-off'))lo++;return +L[Math.min(lo,L.length-1)].dataset.p;
+};
+const pgNow=el=>{if(ST.pgr)ST.pgr.now(el);else renderPage(el);};
+function freePage(el){
+  if(!el.dataset.done)return;if(el._task){try{el._task.cancel();}catch(e){}el._task=null;}
+  const c=el.querySelector('canvas');if(c)c.width=c.height=0;el.dataset.done='';const l=el.querySelector('.k142-sol');if(l)l.remove();
+  if(ST.pdf)ST.pdf.getPage(+el.dataset.p).then(g=>{if(!el.dataset.done)g.cleanup();}).catch(()=>{});
 }
 function relayout(){
   const sc=$('kst-sc');if(!sc||!ST.pages.length)return;
@@ -566,7 +582,7 @@ function relayout(){
   const w=Math.round((sc.clientWidth-28)*ST.zoom);
   ST.pages.forEach(p=>{p.style.width=w+'px';p.dataset.w!=w&&(p.dataset.done='');});
   if(ap){const r=ap.getBoundingClientRect();sc.scrollTop+=r.top+af*r.height-(sc.getBoundingClientRect().top+10);}
-  ST.pages.forEach(p=>{const r=p.getBoundingClientRect(),sr=sc.getBoundingClientRect();if(r.bottom>sr.top-600&&r.top<sr.bottom+600)renderPage(p);});
+  if(ST.pgr)ST.pgr.poke();
 }
 addEventListener('resize',()=>{if(ST.open)relayout();});
 /* v132 : pincer le pavé tactile / Ctrl (⌘) + molette = zoom du cours seulement (plus toute la page) */
@@ -592,22 +608,25 @@ document.addEventListener('gestureend',e=>{if(e.target.closest&&e.target.closest
   (function watch(){const sc=$('kst-sc');if(sc&&!sc._k91ro){sc._k91ro=1;ro.observe(sc);}setTimeout(watch,1500);})();})();
 async function renderPage(el){
   if(!ST.pdf)return;const w=el.clientWidth;if(!w||el.dataset.done==w)return;el.dataset.done=w;el.dataset.w=w;
-  const n=+el.dataset.p,pdf=ST.pdf;
+  const n=+el.dataset.p,pdf=ST.pdf,ok=()=>pdf===ST.pdf&&el.dataset.done==w;let task=null;
   try{
-    const page=await pdf.getPage(n);if(pdf!==ST.pdf)return;
+    if(el._task){try{el._task.cancel();}catch(e){}el._task=null;}
+    const page=await pdf.getPage(n);if(!ok())return;
     const v1=page.getViewport({scale:1}),dpr=Math.min(2,devicePixelRatio||1),sc=w/v1.width,vp=page.getViewport({scale:sc*dpr});
-    const cv=el.querySelector('canvas'),tk={};cv._busy=tk;cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
-    if(el._task)try{el._task.cancel();}catch(e){}
+    /* v160 : dessinée à côté puis posée d'un coup (avant : la page devenait blanche le temps du dessin) */
+    const cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
     /* v88 : surlignages cachés → on cache aussi les surlignages / notes faits dans le PDF lui-même (annotations) */
     const ro={canvasContext:cv.getContext('2d'),viewport:vp};
     const hide=!hlOn()&&!ST.reveal;el.dataset.ann=hide?'0':'1';
     try{if(hide&&pdfjsLib.AnnotationMode)ro.annotationMode=pdfjsLib.AnnotationMode.DISABLE;}catch(e){}
     /* v140 : les surlignages du PDF lui-même sont posés sur un calque (même jaune que les miens, jamais deux couches) */
-    const AN=!hide&&window.kcAnn?await window.kcAnn.prep(pdf,page,true):null;if(AN)ro.annotationMode=AN.mode;
-    el._task=page.render(ro);await el._task.promise;if(cv._busy===tk){cv._busy=null;cv._k91px=null;}
+    const AN=!hide&&window.kcAnn?await window.kcAnn.prep(pdf,page,true):null;if(AN)ro.annotationMode=AN.mode;if(!ok())return;
+    el._task=task=page.render(ro);window.kcSm.pace(task,$('kst-sc'));await task.promise;if(el._task!==task)return;el._task=null;
+    el._anL=AN;
+    const old=el.querySelector('canvas:not(.k91-bdc)');if(old)old.replaceWith(cv);else el.prepend(cv);
     if(window.kcAnn)window.kcAnn.paint(el,AN);
     el.dispatchEvent(new CustomEvent('kst-rendered',{bubbles:true}));   /* v94 : l'éditeur du PDF (kc-v91.js) redessine mes modifications */
-  }catch(e){}
+  }catch(e){if(!task||el._task===task){el._task=null;el.dataset.done='';}return;}
   drawOverlay(el);
 }
 function segById(id){return ST.rec&&ST.rec.segs?ST.rec.segs.find(s=>s.id===id):null;}
@@ -876,7 +895,7 @@ function showHit(scroll){
   if(!h||!scroll)return;
   const pg=ST.pages[h.p-1];if(!pg)return;
   if(onlyOn())onlyApply([h.p]);
-  renderPage(pg);
+  pgNow(pg);
   const rs=hitRects(h);
   spotGo(pg,rs.length?Math.min(...rs.map(r=>r[1])):h.y,rs.length?Math.max(...rs.map(r=>r[3])):h.y+.03);
   setTimeout(()=>{pg.querySelectorAll('.kst-hl.cur').forEach(x=>{x.classList.remove('pulse');void x.offsetWidth;x.classList.add('pulse');});},450);
@@ -948,7 +967,7 @@ function doSearch(txt,dir){
   if(!ST.srch.length){notify('Rien trouvé pour « '+txt+' »','err');redrawAll();return;}
   ST.si=(ST.si+dir+ST.srch.length)%ST.srch.length;const s=ST.srch[ST.si];
   sub('Résultat '+(ST.si+1)+' / '+ST.srch.length+' · Entrée = suivant');
-  redrawAll();const pg=ST.pages[s.p-1],sc=$('kst-sc');if(pg){renderPage(pg);spotGo(pg,s.r[0][1],s.r[s.r.length-1][3]);}
+  redrawAll();const pg=ST.pages[s.p-1],sc=$('kst-sc');if(pg){pgNow(pg);spotGo(pg,s.r[0][1],s.r[s.r.length-1][3]);}
 }
 /* ── fiche du cours (sans PDF) ── */
 function openFiche(){
@@ -997,8 +1016,27 @@ new MutationObserver(()=>{if(!inQuiz()){if(ST.open){document.body.classList.remo
 const RES_KEY='kp_resumes',RES_MAX=12,RES_TTL=14*864e5;
 /* v128 : une sauvegarde dont toutes les questions restantes ont été faites APRÈS elle dans une session terminée
    (questionStats.lastAskedAt, écrit à la fin d'une session) = QCM fini ailleurs → oubliée. Nettoie aussi les anciennes. */
-function resFinished(d,QS){if(!d||!Array.isArray(d.qids)||!d.qids.length||!QS)return false;const t=d.savedAt||0,rest=d.qids.slice(Math.max(0,d.cur|0));return rest.length>0&&rest.every(id=>QS[id]&&(QS[id].lastAskedAt||0)>t);}
-function resAll(){const o=J(RES_KEY,{}),now=Date.now(),QS=G('questionStats',null);let ch=false;Object.keys(o).forEach(k=>{if(!o[k]||now-(o[k].savedAt||0)>RES_TTL||resFinished(o[k],QS)){delete o[k];ch=true;}});if(ch)JS(RES_KEY,o);
+/* v160 : « tu m'en mets plein alors que je les ai déjà faits ». Une question restante compte comme faite dès qu'on y a répondu APRÈS la sauvegarde,
+   n'importe où : session finie (lastAskedAt), session elle-même en pause (diffData.lastAt, ou réponse gardée dans une autre sauvegarde), ville, cabinet…
+   (avant : seulement les sessions allées jusqu'au bout). Boycottée ou mise de côté = plus à faire. */
+function resCtx(){return {QS:G('questionStats',null)||{},DD:G('diffData',null)||{},O:Object.values(J(RES_KEY,{})).concat(J('kcu_resume',null)||[]).filter(x=>x&&x.savedAt),Q:new Map((G('questions',[])||[]).map(q=>[q.id,q]))};}
+const dayT=t=>{const x=new Date(t||0);x.setHours(0,0,0,0);return +x;};
+function resState(d,C){
+  const t=d.savedAt||0,ans=new Set((d.answers||[]).map(a=>a.qid)),day=dayT(t),oth=new Set();
+  C.O.forEach(x=>{if(x.savedAt>t&&setKey(x)!==setKey(d))(x.answers||[]).forEach(a=>{if(!a.skipped)oth.add(a.qid);});});
+  const rest=d.qids.slice(Math.max(0,d.cur|0)).filter(id=>!ans.has(id)),act=typeof window.isQActive==='function'?window.isQActive:()=>true;
+  const left=rest.filter(id=>{const s=C.QS[id],x=C.DD[id],q=C.Q.get(id);
+    return !(s&&(s.lastAskedAt||0)>t||x&&x.attempts>0&&(x.lastAt?x.lastAt>t+1500:dayT(Date.parse(x.lastDate))>day)||oth.has(id)||q&&!act(q));});
+  const never=left.filter(id=>!(C.DD[id]&&C.DD[id].attempts>0)).length;
+  return {rest,left,never,fin:rest.length>0&&!left.length,old:!!left.length&&!never&&!d.isRetry&&!d.isHard};   /* old : tout ce qui reste a déjà été fait au moins une fois */
+}
+function resFinished(d,C){if(!d||!Array.isArray(d.qids)||!d.qids.length)return false;return resState(d,C).fin;}
+/* pour l'accueil et la page QCM : go = vraiment à finir, old = déjà fait avant (rangé dans « déjà faits ») */
+window.kcResSplit=function(){
+  const C=resCtx(),o=resAll(),R={go:[],old:[]};
+  Object.values(o).filter(d=>d&&d.qids&&d.cur<d.qids.length).sort((a,b)=>b.savedAt-a.savedAt).forEach(d=>{const s=resState(d,C);d.left=s.left.length;R[s.old?'old':'go'].push(d);});return R;};
+window.kcResOld=d=>{if(!d||!d.qids)return false;const s=resState(d,resCtx());return s.fin||s.old;};
+function resAll(){const o=J(RES_KEY,{}),now=Date.now(),QS=resCtx();let ch=false;Object.keys(o).forEach(k=>{if(!o[k]||now-(o[k].savedAt||0)>RES_TTL||resFinished(o[k],QS)){delete o[k];ch=true;}});if(ch)JS(RES_KEY,o);
   const r=J('kcu_resume',null);if(r&&resFinished(r,QS)&&!(sess()&&sess().qs)){try{localStorage.removeItem('kcu_resume');}catch(e){}const b=$('resume-banner');if(b)b.style.display='none';}
   return o;}
 let CURKEY=null;
@@ -1065,6 +1103,9 @@ window.kcResumeFor=function(cid){const o=resAll();return o['c:'+cid]||null;};
 window.kcResume=function(key){
   let d=resAll()[key];if(!d){notify('Cette session n’existe plus','err');return;}
   const b=resBest(d);if(b!==d)d=Object.assign({},b,{key});
+  /* v160 : les questions faites ailleurs depuis la pause ne sont pas reposées */
+  if(d.v&&!d.isAnnales&&d.pen==null){const s=resState(d,resCtx()),n=s.rest.length-s.left.length;if(n>0&&s.left.length){const L=new Set(s.left),A=new Set((d.answers||[]).map(a=>a.qid)),k=d.cur|0;
+    d=Object.assign({},d,{qids:d.qids.filter((id,i)=>i<k||A.has(id)||L.has(id))});setTimeout(()=>notify(`${n} question${n>1?'s':''} déjà faite${n>1?'s':''} ailleurs : enlevée${n>1?'s':''} de ce QCM`,'ok'),600);}}
   try{localStorage.setItem('kcu_resume',JSON.stringify(d));}catch(e){}
   try{const m=$('modal-blocks');if(m&&m.classList.contains('open')&&typeof closeModal==='function')closeModal('modal-blocks');}catch(e){}
   try{if(typeof setCurC==='function'&&d.courseId)setCurC(d.courseId);}catch(e){}

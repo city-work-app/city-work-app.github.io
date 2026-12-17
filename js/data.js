@@ -505,7 +505,7 @@ function recordAnswer(qid,correct,timeSpent){
   d.lastTimeSpent=timeSpent||0;
   d.attempts++;
   if(!correct)d.errors++;
-  d.lastDate=new Date().toDateString();
+  d.lastDate=new Date().toDateString();d.lastAt=Date.now();   /* v160 : heure exacte (QCM en pause déjà faits ailleurs) */
   d.score=Math.round((d.errors/d.attempts)*100);
   // SM-2 : qualité 0-5 basée sur réussite + rapidité
   if(!d.srsEaseFactor||d.srsEaseFactor<1.3)d.srsEaseFactor=2.5;

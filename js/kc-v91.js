@@ -41,7 +41,7 @@ const PS=()=>window._kcPS;
 const psKey=V=>V.rec.virt?'ca:'+V.rec.ca+':course':'st:'+V.cid;
 /* modifications arrivées d'un autre document : on les montre, et « Annuler » ne les enlève pas */
 function psPaint(V,doc){return (pages,add)=>{
-  if(add.length)[ED.undo,ED.redo].forEach(S=>S.forEach(h=>{if(h.doc!==doc)return;const L=JSON.parse(h.list),I=new Set(L.map(o=>o.id));h.list=JSON.stringify(L.concat(add.filter(o=>!I.has(o.id))));}));
+  if(add.length)[ED.undo,ED.redo].forEach(S=>S.forEach(h=>{if(h.doc!==doc)return;const L=unsnap(h.list),I=new Set(L.map(o=>o.id));h.list=snap(L.concat(add.filter(o=>!I.has(o.id))));}));
   if(doc==='study')stLocal(V);else{const a=API();if(a&&a.V===V)a.saveSoon();}
   if(VV()!==V)return;const eo=ED.editId&&edList(doc).find(o=>o.id===ED.editId);
   pages.forEach(p=>{if(!eo||eo.p!==p)edDrawPage(doc,p);});try{edTbState();}catch(e){}
@@ -1255,14 +1255,18 @@ const ED={lastT:0,histN:0,on:false,tool:'sel',c:LS('kp_k91_c','#ffe066'),cl:LS('
 function txSave(){SS('kp_k93_tx',JSON.stringify(ED.tx));}
 function edList(doc){const V=VV();if(!V)return [];const P=V.P;P.ed=P.ed||{course:[],annale:[]};P.ed[doc]=P.ed[doc]||[];return P.ed[doc];}
 function edSave(){const a=API();if($('ca-viewer')&&a){a.saveSoon();SV=null;if(a.V)lkSave(a.V,['course','annale'].filter(d=>a.V.P[d]));}else if(SV&&VV()===SV)stSave();}
-function edPush(doc){ED.undo.push({doc,list:JSON.stringify(edList(doc))});if(ED.undo.length>80)ED.undo.shift();ED.redo=[];ED.lastT=Date.now();const V=VV();ED.histN=V&&V.P.hist?V.P.hist.length:0;edTbState();}
+/* v160 : les photos ne sont pas recopiées à chaque étape d'« Annuler » (des Mo de texte → petit blocage au début d'un déplacement) */
+const SRCS=[],SRCI=new Map();
+function snap(L){return JSON.stringify(L,(k,v)=>{if(k!=='src'||typeof v!=='string'||v.length<2000)return v;let i=SRCI.get(v);if(i==null){i=SRCS.push(v)-1;SRCI.set(v,i);}return '@@'+i;});}
+function unsnap(s){return JSON.parse(s,(k,v)=>k==='src'&&typeof v==='string'&&v.startsWith('@@')?SRCS[+v.slice(2)]:v);}
+function edPush(doc){ED.undo.push({doc,list:snap(edList(doc))});if(ED.undo.length>80)ED.undo.shift();ED.redo=[];ED.lastT=Date.now();const V=VV();ED.histN=V&&V.P.hist?V.P.hist.length:0;edTbState();}
 function edAdd(doc,o,noPush){if(!noPush)edPush(doc);o.id=o.id||uid();edList(doc).push(o);edSave();edDrawPage(doc,o.p);return o;}
 function edDel(doc,id,quiet){const o=edList(doc).find(x=>x.id===id);if(!o)return;edPush(doc);VV().P.ed[doc]=edList(doc).filter(x=>x.id!==id&&!(o.t==='wo'&&o.g&&x.g===o.g));if(ED.selId===id){ED.selId=null;obarClose();}edSave();edDrawPage(doc,o.p);
   if(!quiet)etoast(o.g&&o.t==='img'?'Photo supprimée du document':o.g&&o.t==='tx'?'Texte supprimé du document':{hl:'Surlignage enlevé',bd:'Gras enlevé',ul:'Soulignement enlevé',st:'Texte plus barré',wo:'Texte remis',tx:'Texte supprimé',note:'Note supprimée',pen:'Trait supprimé',img:'Image supprimée'}[o.t]||'Supprimé');}
 function edUndo(redo){
   const from=redo?ED.redo:ED.undo,to=redo?ED.undo:ED.redo;const h=from.pop();if(!h)return false;
-  to.push({doc:h.doc,list:JSON.stringify(edList(h.doc))});
-  const V=VV();V.P.ed[h.doc]=JSON.parse(h.list);ED.selId=null;ED.editId=null;obarClose();edSave();edDrawDoc(h.doc);edTbState();
+  to.push({doc:h.doc,list:snap(edList(h.doc))});
+  const V=VV();V.P.ed[h.doc]=unsnap(h.list);ED.selId=null;ED.editId=null;obarClose();edSave();edDrawDoc(h.doc);edTbState();
   etoast(redo?'Modification rétablie':'Modification annulée',true);return true;
 }
 function edTbState(){const tb=$('k91-edtb');if(!tb)return;const u=tb.querySelector('[data-ea="undo"]'),r=tb.querySelector('[data-ea="redo"]');if(u)u.disabled=!ED.undo.length;if(r)r.disabled=!ED.redo.length;}
@@ -1322,7 +1326,7 @@ window.kcEdHtml=L=>{let wo='',mk='',h='',svg='';(L||[]).forEach(o=>{
   else if(o.t==='pen')svg+=`<path d="${penD(o)}" stroke="${esc(o.c)}" stroke-width="${((o.w||.0035)*1000).toFixed(2)}" fill="none" stroke-linecap="round" stroke-linejoin="round" style="opacity:${o.o||1}"/>`;
 });return wo+mk+(svg?`<svg viewBox="0 0 1000 1000" preserveAspectRatio="none">${svg}</svg>`:'')+h;};
 const pos=r=>`left:${(r[0]*100).toFixed(3)}%;top:${(r[1]*100).toFixed(3)}%;width:${((r[2]-r[0])*100).toFixed(3)}%;height:${((r[3]-r[1])*100).toFixed(3)}%`;
-const hand=t=>t==='img'?'<b class="k91-h" data-h="se"></b><b class="k91-h" data-h="nw"></b><b class="k91-h" data-h="ne"></b><b class="k91-h" data-h="sw"></b>':'<b class="k91-h k93-hw" data-h="e" title="Glisser pour élargir / rétrécir"></b><b class="k91-h k93-hw" data-h="w" title="Glisser pour élargir / rétrécir"></b><b class="k91-h k121-mv" data-h="mv" title="Glisser pour déplacer"><span class="ms">open_with</span><em>Déplacer</em></b>';
+const hand=t=>t==='img'?'<b class="k91-h" data-h="se"></b><b class="k91-h" data-h="nw"></b><b class="k91-h" data-h="ne"></b><b class="k91-h" data-h="sw"></b>':'<b class="k91-h k93-hw" data-h="e" aria-label="Élargir ou rétrécir"></b><b class="k91-h k93-hw" data-h="w" aria-label="Élargir ou rétrécir"></b><b class="k91-h k121-mv" data-h="mv"><span class="ms">open_with</span><em>Déplacer</em></b>';
 /* ═════ v140 (12 déc. 2026) : une seule couleur à la fois ═════
    Trois surlignages pouvaient se superposer : celui du PDF d'origine (annotation dessinée dans l'image de la page), celui de la question, et le mien
    → jaune sur jaune = orange, bleu sur jaune = encore jaune. Maintenant : le mien d'abord, puis celui de la question, puis celui du PDF ; ce qui est dessous est découpé. */
@@ -1411,7 +1415,7 @@ function solid(el,IM){
   if(!lay){lay=D.createElement('div');lay.className='k142-sol';}
   lay.replaceChildren(...O);if(lay.previousElementSibling!==cv)cv.after(lay);
 }
-function solidSoon(el){if(!el)return;clearTimeout(SOLT.get(el));SOLT.set(el,setTimeout(async()=>{try{const im=el.dataset.p?await pageImgs(el.dataset.doc||'study',+el.dataset.p).catch(()=>[]):[];solid(el,im);}catch(e){console.warn('[v142] tableau',e);}},50));}
+function solidSoon(el){if(!el)return;clearTimeout(SOLT.get(el));SOLT.set(el,setTimeout(()=>{if(!el.querySelector(SOLS)&&!el.querySelector('.k142-sol'))return;window.kcSm.calm(el,async()=>{if(!el.isConnected||!(el.dataset.r||el.dataset.done))return;try{const im=el.dataset.p?await pageImgs(el.dataset.doc||'study',+el.dataset.p).catch(()=>[]):[];solid(el,im);}catch(e){console.warn('[v142] tableau',e);}});},50));}   /* v160 : attend que la page ne bouge plus */
 ['ca-rendered','kst-rendered'].forEach(n=>D.addEventListener(n,e=>solidSoon(e.target)));
 window.kcHlCut=hlCut;
 /* surlignages faits dans le PDF lui-même : plus dessinés dans l'image, mais posés sur un calque à la même couleur que les miens */
@@ -1666,7 +1670,7 @@ function nightWatch(el){
   }).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
 }
 const nightAll=root=>root.querySelectorAll('.ca-page,.kst-pg').forEach(el=>{if(el.dataset.r||el.dataset.done)nightCut(el);});
-['ca-rendered','kst-rendered'].forEach(n=>D.addEventListener(n,e=>nightCut(e.target)));
+['ca-rendered','kst-rendered'].forEach(n=>D.addEventListener(n,e=>{const el=e.target;if(el.style.getPropertyValue('--k100-cut'))window.kcSm.calm('nt'+el.dataset.doc+el.dataset.p,()=>nightCut(el));else nightCut(el);}));
 async function ctImgAt(el,x,y){const L=await pageImgs(el.dataset.doc,+el.dataset.p);return L.filter(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]).sort((a,b)=>(a[2]-a[0])*(a[3]-a[1])-(b[2]-b[0])*(b[3]-b[1]))[0]||null;}
 async function ctLift(el,r,mv){
   const V=VV(),doc=el.dataset.doc,p=+el.dataset.p;if(!V)return;
@@ -1990,7 +1994,7 @@ async function onDown(e){
 D.addEventListener('pointerdown',onDown);
 D.addEventListener('pointermove',onMove,{passive:false});
 D.addEventListener('pointerup',onUp);
-D.addEventListener('pointercancel',()=>{PD=null;});
+D.addEventListener('pointercancel',()=>{const d=PD;PD=null;dragEnd();if(d&&d.k==='obj'&&d.moved){unslide(d.el,d.o);edSave();edDraw(d.el);obarShow();}D.querySelectorAll('.k101-gh').forEach(x=>x.remove());});
 /* v136 : le curseur dit ce qui va se passer — sur des mots : barre de texte (on sélectionne des phrases) ;
    ailleurs : flèche (on trace un cadre rectangulaire) */
 const CURT=['sel','hl','bd','ul','st'];let CURP=null,CURQ=0;
@@ -2034,14 +2038,33 @@ function objPage(e,o,dx,dy){
 /* près du bord de l'écran, le document défile tout seul pendant qu'on déplace */
 let DSC=0,DSE=null;
 function dragScroll(e){DSE=e;if(DSC)return;const step=()=>{DSC=0;if(!PD||PD.k!=='obj'||!DSE)return;const sc=scrollerOf(PD.doc);if(!sc)return;const r=sc.getBoundingClientRect(),y=DSE.clientY,v=y>r.bottom-56?Math.min(18,(y-r.bottom+56)/3):y<r.top+70?-Math.min(18,(r.top+70-y)/3):0;
-  if(!v)return;const t=sc.scrollTop;sc.scrollTop+=v;if(sc.scrollTop!==t){const ev=DSE;onMove(ev);}if(!DSC)DSC=requestAnimationFrame(step);};DSC=requestAnimationFrame(step);}
+  if(!v)return;const t=sc.scrollTop;sc.scrollTop+=v;if(sc.scrollTop!==t)doMove(DSE);if(!DSC)DSC=requestAnimationFrame(step);};DSC=requestAnimationFrame(step);}
+/* v160 : déplacement fluide — une mise à jour par image affichée, l'objet glisse sur son propre calque (transform), la barre d'outils se cache pendant le geste.
+   Avant : à chaque pixel de souris, la page entière était re-mesurée et la barre replacée. */
+let MVR=0,MVE=null;
 function onMove(e){
   if(!PD||e.pointerId!==PD.id){hoverTr(e);curHover(e);return;}
+  if(!PD.moved||!['obj','ct','rect','txt'].includes(PD.k)){doMove(e);return;}
+  e.preventDefault();MVE=e;if(!MVR)MVR=requestAnimationFrame(moveNow);
+}
+function moveNow(){MVR=0;const e=MVE;MVE=null;if(e&&PD)doMove(e);}
+function dragEnd(){cancelAnimationFrame(MVR);MVR=0;MVE=null;D.body.classList.remove('k160-drag');}
+/* pose l'objet à sa place : glissé (transform) tant qu'on bouge, position réelle une fois lâché (edDraw) */
+function slide(el,o,size){
+  const d=el.querySelector(`.k91-o[data-id="${o.id}"]`);if(!d)return;const b=el.getBoundingClientRect();
+  if(d._x0==null){d._x0=parseFloat(d.style.left)/100;d._y0=parseFloat(d.style.top)/100;d.style.willChange='transform';}
+  d.style.transform=`translate3d(${((o.x-d._x0)*b.width).toFixed(2)}px,${((o.y-d._y0)*b.height).toFixed(2)}px,0)`;
+  if(size){d.style.width=o.w*100+'%';if(o.t==='img')d.style.height=o.h*100+'%';}
+}
+function unslide(el,o){const d=el.querySelector(`.k91-o[data-id="${o.id}"]`);if(!d)return;d._x0=d._y0=null;d.style.transform=d.style.willChange='';d.style.left=o.x*100+'%';d.style.top=o.y*100+'%';}
+function doMove(e){
+  if(!PD)return;
   let {el}=PD;const pt=pagePt(el,e);
   if(!PD.moved&&Math.abs(pt.x-PD.x0)*pt.b.width<5&&Math.abs(pt.y-PD.y0)*pt.b.height<5)return;
   if(!PD.moved){PD.moved=true;try{el.setPointerCapture(e.pointerId);}catch(_){}if(PD.k!=='obj'&&PD.k!=='er'){selClear();SEL.el=el;SEL.T=PD.T||null;if(ED.selId)edSelect(null);}}
-  e.preventDefault();
+  if(e.cancelable)e.preventDefault();
   if(PD.k==='er'){eraseAt(el,e);return;}
+  if(PD.k==='obj'||PD.k==='ct')D.body.classList.add('k160-drag');
   if(PD.k==='obj'){const o=PD.o;delete o._t0;if(!PD.pushed){edPush(PD.doc);PD.pushed=true;ED.obPush=o.id;}
     let dx=pt.x-PD.x0,dy=pt.y-PD.y0;
     if(!PD.h&&(o.t==='img'||o.t==='tx')){const b=el.getBoundingClientRect();dx=(e.clientX-b.left)/b.width-PD.x0;dy=(e.clientY-b.top)/b.height-PD.y0;el=objPage(e,o,dx,dy);if(el!==PD.el0){const b2=el.getBoundingClientRect();dx=(e.clientX-b2.left)/b2.width-PD.x0;dy=(e.clientY-b2.top)/b2.height-PD.y0;}dragScroll(e);}
@@ -2051,18 +2074,21 @@ function onMove(e){
     else if(PD.h==='w'){const nw=clamp(PD.ow-dx,.04,PD.ox+PD.ow);o.x=PD.ox+PD.ow-nw;o.w=nw;}
     else if(PD.h&&o.t==='img'){const ar=PD.oh/PD.ow,sx=PD.h.includes('e')?1:-1;const nw=clamp(PD.ow+dx*sx,.04,1);const nh=nw*ar;o.w=nw;o.h=nh;o.x=sx>0?PD.ox:PD.ox+PD.ow-nw;o.y=PD.h.includes('s')?PD.oy:PD.oy+PD.oh-nh;}
     else{o.x=clamp(PD.ox+dx,-o.w*.5,1-o.w*.5);o.y=clamp(PD.oy+dy,-o.h*.5-(pageEl(PD.doc,o.p-1)?.03:0),1-o.h*.5+(pageEl(PD.doc,o.p+1)?.03:0));}
-    const d=el.querySelector(`.k91-o[data-id="${o.id}"]`);if(d){d.style.left=o.x*100+'%';d.style.top=o.y*100+'%';if(o.t!=='note'){d.style.width=o.w*100+'%';if(o.t==='img')d.style.height=o.h*100+'%';}}
-    obarPlace();return;}
+    slide(el,o,PD.h&&PD.h!=='mv'&&o.t!=='note');return;}
   if(PD.k==='pen'){PD.pts.push([pt.x,pt.y]);let s=el.querySelector('.k91-penlive');if(!s){s=D.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','k91-svg k91-penlive');s.setAttribute('viewBox','0 0 1000 1000');s.setAttribute('preserveAspectRatio','none');el.querySelector('.k91-ed').appendChild(s);}
     s.innerHTML=`<path d="${PD.pts.map((q,i)=>(i?'L':'M')+q[0]*1000+' '+q[1]*1000).join(' ')}" stroke="${ED.cl}" stroke-width="${ED.w*1000}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;return;}
   /* v101 : glisser un cadre = le déplacer (le cadre suit la souris) */
-  if(PD.k==='ct'&&PD.fr){let g=el.querySelector('.k101-gh');if(!g){g=D.createElement('div');el.querySelector('.k91-ed').appendChild(g);}const b=ctBox(PD.fr),dx=pt.x-PD.x0,dy=pt.y-PD.y0;g.className='k96-hov k101-gh'+(PD.fr.t==='im'?' im':'');g.style.cssText=pos([b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy]);PD.x1=pt.x;PD.y1=pt.y;return;}
+  if(PD.k==='ct'&&PD.fr){let g=el.querySelector('.k101-gh');if(!g){g=D.createElement('div');const c=ctCrop(el,ctBox(PD.fr));if(c)g.appendChild(c);el.querySelector('.k91-ed').appendChild(g);}const b=ctBox(PD.fr),dx=pt.x-PD.x0,dy=pt.y-PD.y0;g.className='k96-hov k101-gh'+(PD.fr.t==='im'?' im':'');g.style.cssText=pos([b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy]);PD.x1=pt.x;PD.y1=pt.y;return;}
   if(PD.k==='rect'||PD.k==='ct'){SEL.words=[];SEL.rect=[Math.min(PD.x0,pt.x),Math.min(PD.y0,pt.y),Math.max(PD.x0,pt.x),Math.max(PD.y0,pt.y)];selDraw();return;}
   if(PD.k==='txt'&&PD.T){let w=wordAt(PD.T,pt.x,pt.y);if(w.d>=.02){const l=lineAt(PD.T,pt.y);if(l)w={i:wordOnLine(PD.T,l,pt.x)};}if(w.i<0||PD.i0<0)return;SEL.words=wordsBetween(PD.T,PD.i0,w.i);SEL.rect=null;selDraw();}
 }
+/* v160 : le texte / la photo suit vraiment la souris (petite copie du morceau de page), plus seulement un cadre vide */
+function ctCrop(el,b){const cv=el.querySelector('canvas:not(.k91-bdc)');if(!cv||!cv.width)return null;const x=Math.round(b[0]*cv.width),y=Math.round(b[1]*cv.height),w=Math.round((b[2]-b[0])*cv.width),h=Math.round((b[3]-b[1])*cv.height);if(w<2||h<2)return null;
+  const c=D.createElement('canvas');c.className='k160-crop';c.width=w;c.height=h;try{c.getContext('2d').drawImage(cv,x,y,w,h,0,0,w,h);}catch(e){return null;}return c;}
 function onUp(e){
   if(!PD||e.pointerId!==PD.id)return;
-  const d=PD;PD=null;
+  if(PD.moved){MVE=null;doMove(e);}dragEnd();   /* la dernière position de la souris compte toujours */
+  const d=PD;PD=null;if(d.k==='obj'&&d.moved)unslide(d.el,d.o);
   if(d.k==='er'){return;}
   if(!d.moved){
     if(d.k==='ct'){justObj=Date.now();ctClick(d.el,d.x0,d.y0);}
@@ -2076,7 +2102,7 @@ function onUp(e){
     ctImgAt(d.el,d.x0,d.y0).then(im=>{if(im)ctLift(d.el,im,[x1-d.x0,y1-d.y0]);else if(r&&r[2]-r[0]>.02&&r[3]-r[1]>.012)ctLift(d.el,r);});return;}
   if(d.k==='obj'){D.querySelectorAll('.k142-over').forEach(x=>x.classList.remove('k142-over'));
     if(d.o.t==='img'&&!d.h&&d.o.h<=1)d.o.y=clamp(d.o.y,0,1-d.o.h);   /* v142 : jamais coupée par le bas de la page */
-    if(ED.editId===d.o.id){edSave();const x=d.el.querySelector(`.k91-tx[data-id="${d.o.id}"]`);if(x)x.focus({preventScroll:true});return;}edSave();edDraw(d.el);obarShow();return;}
+    if(ED.editId===d.o.id){edSave();const x=d.el.querySelector(`.k91-tx[data-id="${d.o.id}"]`);if(x)x.focus({preventScroll:true});obarPlace();return;}edSave();edDraw(d.el);obarShow();return;}
   if(d.k==='pen'){const s=d.el.querySelector('.k91-penlive');if(s)s.remove();if(d.pts.length>1)edAdd(d.doc,{t:'pen',p:+d.el.dataset.p,pts:d.pts.filter((q,i)=>i%2===0||i===d.pts.length-1),c:ED.cl,w:ED.w});return;}
   if(!SEL.words.length&&!SEL.rect){selClear();return;}
   if(SEL.rect&&((SEL.rect[2]-SEL.rect[0])<.01||(SEL.rect[3]-SEL.rect[1])<.006)){selClear();return;}
@@ -2163,7 +2189,7 @@ function txEdit(el,o){
     if(o.rich&&d)o.rich=richRead(d).map(r=>{delete r.k;return r;});
     if(t!==o.text){if(ED.obPush!==o.id){edPush(el.dataset.doc);ED.obPush=o.id;}o.text=t;if(o.rich)o.rich=richRead(d);}
     if(o.g&&o._t0!=null&&t===o._t0){   /* rien changé : on remet le texte d'origine du PDF */
-      const g=o.g,u=ED.undo[ED.undo.length-1],mine=u&&u.g===g;VV().P.ed[el.dataset.doc]=mine?JSON.parse(u.list):edList(el.dataset.doc).filter(x=>x.g!==g);ED.selId=null;obarClose();edSave();edDraw(el);if(mine)ED.undo.pop();edTbState();return;}
+      const g=o.g,u=ED.undo[ED.undo.length-1],mine=u&&u.g===g;VV().P.ed[el.dataset.doc]=mine?unsnap(u.list):edList(el.dataset.doc).filter(x=>x.g!==g);ED.selId=null;obarClose();edSave();edDraw(el);if(mine)ED.undo.pop();edTbState();return;}
     delete o._t0;
     if(!o.text.trim()){VV().P.ed[el.dataset.doc]=edList(el.dataset.doc).filter(x=>x.id!==o.id);if(ED.selId===o.id){ED.selId=null;obarClose();}}
     edSave();edDraw(el);if(ED.selId===o.id)obarShow();};
@@ -2383,7 +2409,7 @@ new MutationObserver(ms=>{
   }
 }).observe(D.body,{childList:true});
 /* chaque page dessinée → traduction + modifications */
-D.addEventListener('ca-rendered',e=>{const el=e.target;{const c0=el.querySelector('canvas:not(.k91-bdc)');if(c0)c0._k93ok=1;}edDraw(el);tdPage(el);if(el.dataset.doc==='course')setTimeout(()=>{if(el.isConnected)pageText('course',+el.dataset.p);},60);TS.filter(t=>t.doc===el.dataset.doc&&t.p===+el.dataset.p).forEach(t=>tsDraw(t));if(window.kcFitQz&&el.dataset.doc==='annale')window.kcFitQz(el);});
+D.addEventListener('ca-rendered',e=>{const el=e.target;{const c0=el.querySelector('canvas:not(.k91-bdc)');if(c0)c0._k93ok=1;}edDraw(el);tdPage(el);if(el.dataset.doc==='course')window.kcSm.calm('tx'+el.dataset.p,()=>{if(el.isConnected&&el.dataset.r)pageText('course',+el.dataset.p);});TS.filter(t=>t.doc===el.dataset.doc&&t.p===+el.dataset.p).forEach(t=>tsDraw(t));if(window.kcFitQz&&el.dataset.doc==='annale')window.kcFitQz(el);});
 
 /* ═════════════════════ 6. v92 : revenir en arrière / en avant dans le document ═════════════════════ */
 const NAV={back:[],fwd:[],settled:{},last:{},wheel:0,busy:0};

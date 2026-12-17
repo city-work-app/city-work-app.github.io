@@ -1194,7 +1194,8 @@ async function openViewer(id){
   el.addEventListener('click',vClick);
   el.addEventListener('pointerdown',vDown);el.addEventListener('pointermove',vMove);el.addEventListener('pointerup',vUp);el.addEventListener('pointercancel',()=>{if(DR&&DR.box)DR.box.remove();DR=null;});
   ['course','annale'].forEach(d=>{const S=sc(d);
-    S.addEventListener('scroll',()=>{if(!V)return;V.scrollPos[d]=S.scrollTop;if(!V.lockA)anchorSave(d);pgInd(d);},{passive:true});
+    S.addEventListener('scroll',()=>{if(!V)return;V.scrollPos[d]=S.scrollTop;if(!V.lockA)S._an=1;if(S._rf)return;   /* v160 : une fois par image affichée */
+      S._rf=requestAnimationFrame(()=>{S._rf=0;if(!V)return;if(S._an&&!V.lockA)anchorSave(d);S._an=0;pgInd(d);});},{passive:true});
     S.addEventListener('wheel',e=>wheelZoom(e,d),{passive:false});
     S.addEventListener('pointerenter',()=>{if(V)V.focusDoc=d;});
   });
@@ -1218,7 +1219,7 @@ async function openViewer(id){
 function closeViewer(silent){
   if(!V)return;
   try{Object.values(V.pdf).forEach(p=>p&&p.destroy&&p.destroy());}catch(e){}
-  Object.values(V.io||{}).forEach(o=>o&&o.disconnect());
+  Object.values(V.io||{}).forEach(o=>o&&o.disconnect());Object.values(V.pg||{}).forEach(g=>g.stop());
   if(V.ro)V.ro.disconnect();
   posFlush();
   const el=$('ca-viewer');if(el)el.remove();
@@ -1280,6 +1281,7 @@ async function showDoc(doc,keepCur){
   const box=$('ca-pages-'+doc);
   if(!box.childElementCount){
     box.innerHTML=V.dims[doc].map((d,i)=>`<div class="ca-page" data-doc="${doc}" data-p="${i+1}"><canvas></canvas><div class="k91-tr"></div><div class="ca-ov"></div><div class="ca-ov2"></div><div class="k91-ed"></div><span class="ca-pn">${i+1}</span></div>`).join('');
+    pgr(doc);
     if(!V.io[doc])V.io[doc]=new IntersectionObserver(onIO,{root:sc(doc),rootMargin:'900px 0px'});
     box.querySelectorAll('.ca-page').forEach(p=>V.io[doc].observe(p));
   }
@@ -1293,13 +1295,19 @@ function layoutPages(doc,rerender){
   const W=pageWidth(doc);
   document.querySelectorAll(`#ca-pages-${doc} .ca-page`).forEach(el=>{
     const d=V.dims[doc][+el.dataset.p-1];el.style.width=W+'px';el.style.height=Math.round(W*d.h/d.w)+'px';
-    if(rerender&&el.dataset.r){el.dataset.r='';if(el._vis)renderPage(el);}
+    if(rerender&&el.dataset.r)el.dataset.r='';
   });
+  if(rerender)poke(doc);
 }
-function onIO(entries){entries.forEach(en=>{const el=en.target;el._vis=en.isIntersecting;if(en.isIntersecting){if(!el.dataset.r)renderPage(el);}else{V.rq=V.rq.filter(x=>x!==el);V.rq.push(el);}});
-  /* v91 : on garde les 28 dernières pages dessinées (revenir en arrière / changer de thème = instantané) */
-  while(V.rq.length>28){const o=V.rq.shift();if(!o._vis)releasePage(o);}}
-function prime(doc,p){[p,p+1,p-1].forEach(n=>{const el=document.querySelector(`#ca-pages-${doc} .ca-page[data-p="${n}"]`);if(el&&!el.dataset.r)renderPage(el);});}
+/* v160 : une page à la fois, la plus proche d'abord, aperçus pendant un défilement rapide (kc-smooth.js) ; 14 pages gardées par document */
+function pgr(doc){
+  V.pg=V.pg||{};if(V.pg[doc])return V.pg[doc];const v=V,box=$('ca-pages-'+doc),L=[...box.querySelectorAll('.ca-page')],buf=doc==='course'?v.P.course:v.P.annale;
+  return V.pg[doc]=window.kcSm.pager({sc:()=>V===v?sc(doc):null,pages:()=>L,no:el=>+el.dataset.p,done:el=>!!el.dataset.r&&!el._task,render:renderPage,release:releasePage,keep:14,
+    doc:()=>({pdf:v.pdf[doc],key:'ca|'+v.P.id+'|'+doc+'|'+(buf&&buf.byteLength)+'|'+L.length}),put:(el,u)=>{if(u){el.style.backgroundImage=`url(${u})`;el.style.backgroundSize='100% 100%';}}});
+}
+const poke=doc=>{if(V&&V.pg&&V.pg[doc])V.pg[doc].poke();};
+function onIO(entries){entries.forEach(en=>{const el=en.target;el._vis=en.isIntersecting;const g=V&&V.pg&&V.pg[el.dataset.doc];if(g)g.see(el,en.isIntersecting);});}
+function prime(doc,p){const g=V&&V.pg&&V.pg[doc];if(!g)return;[p-1,p+1,p].forEach(n=>{const el=document.querySelector(`#ca-pages-${doc} .ca-page[data-p="${n}"]`);if(el&&!el.dataset.r)g.now(el);});}
 async function renderPage(el){
   if(!V)return;
   const doc=el.dataset.doc,p=+el.dataset.p,pdf=await getPdf(doc);if(!pdf||!V)return;
@@ -1316,7 +1324,7 @@ async function renderPage(el){
   let task=null;
   try{
     task=page.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:AN?AN.mode:showAnn?(AM.ENABLE!=null?AM.ENABLE:1):(AM.DISABLE!=null?AM.DISABLE:0)});
-    el._task=task;
+    el._task=task;window.kcSm.pace(task,sc(doc));
     await task.promise;
     if(el._task!==task)return;
     const old=el.querySelector('canvas:not(.k91-bdc)');if(old)old.replaceWith(cv);
@@ -1329,7 +1337,8 @@ function releasePage(el){
   if(!el.dataset.r)return;
   if(el._task){try{el._task.cancel();}catch(e){}el._task=null;}
   const c=el.querySelector('canvas');if(c){c.width=0;c.height=0;}
-  el.dataset.r='';
+  el.dataset.r='';const l=el.querySelector('.k142-sol');if(l)l.remove();
+  const pdf=V&&V.pdf[el.dataset.doc];if(pdf)pdf.getPage(+el.dataset.p).then(g=>{if(!el.dataset.r)g.cleanup();}).catch(()=>{});
 }
 /* Couleurs sur le cours, zones cliquables sur l'annale */
 function drawOverlays(){
@@ -1632,7 +1641,7 @@ function vClick(e){
   }
   else if(a==='pgs'||a==='addpdf'){menu.hidden=true;if(window.kcPdfPages)window.kcPdfPages(P.id,a==='addpdf'?{ask:1}:{});}
   else if(a==='filterRm'){menu.hidden=true;V.sel=null;V.filter='rm';renderAll();openSheet(true);if(V.lay==='split2'||V.lay==='focus')setLay('split');}
-  else if(a==='orig'){P.showOrig=!P.showOrig;menu.hidden=true;saveSoon();document.querySelectorAll('#ca-pages-course .ca-page').forEach(el=>{el.dataset.r='';if(el._vis)renderPage(el);});}
+  else if(a==='orig'){P.showOrig=!P.showOrig;menu.hidden=true;saveSoon();document.querySelectorAll('#ca-pages-course .ca-page').forEach(el=>{el.dataset.r='';});poke('course');}
   else if(a==='rerun'){menu.hidden=true;const p=P;closeViewer(true);wzOpen(p);}
   else if(a==='rename'){menu.hidden=true;kcPrompt('Nouveau nom',P.name).then(n=>{if(n&&n.trim()){P.name=n.trim();saveSoon();const t=document.querySelector('#ca-viewer .ca-ttl b');if(t)t.textContent=P.name;}});}
   else if(a==='del'){menu.hidden=true;delProject(P.id,P.name,true,P.solo);}

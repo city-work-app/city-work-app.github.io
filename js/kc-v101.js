@@ -85,8 +85,7 @@ function renderQcm(){
   let sel=LS('kp_qcm_f','');if(sel&&!M.some(m=>m.f.id===sel))sel='';
   const tot=live.reduce((t,m)=>t+m.n,0),ok=live.reduce((t,m)=>t+m.ok,0),mid=live.reduce((t,m)=>t+m.mid,0),nw=tot-ok-mid;
   const due=typeof kcDailySRS==='function'?kcDailySRS(20).length:0;
-  const rs=typeof kcResumes==='function'?kcResumes():{};
-  const RL=Object.values(rs).filter(d=>d&&d.qids&&d.cur<d.qids.length).sort((a,b)=>b.savedAt-a.savedAt).slice(0,3);
+  const RL=(window.kcResSplit?window.kcResSplit().go:[]).slice(0,3);   /* v160 : sans ceux déjà faits */
   const col=J('kp_qcm_col',{}),q=fold(Q);
   const any=M.some(m=>m.n);
   el.innerHTML=`

@@ -96,7 +96,9 @@ function renderGoal(){
   $('kh-goal-time').textContent=fmtMin(secs);
   const tk=dkey(new Date());
   const ss=(g('sessionHistory')||[]).filter(s=>s.date===tk);
-  const tot=ss.reduce((a,s)=>a+(s.total||0),0),cor=ss.reduce((a,s)=>a+(s.correct||0),0);
+  let tot=ss.reduce((a,s)=>a+(s.total||0),0),cor=ss.reduce((a,s)=>a+(s.correct||0),0);
+  /* v160 : les réponses d'un QCM en pause comptent aussi (avant : « – de réussite » après 26 questions) */
+  {const t=new Date().toDateString();let n=0,ok=0;Object.values(g('diffData')||{}).forEach(d=>{if(d&&d.lastDate===t&&d.attempts>0){n++;if(d.lastCorrect)ok++;}});if(n>tot){tot=n;cor=ok;}}
   $('kh-goal-acc').textContent=tot?Math.round(cor/tot*100)+' % de réussite':'– de réussite';
   const gm=g('gam');
   const xpToday=gm&&gm.today&&typeof gamDayKey==='function'&&gm.today.date===gamDayKey()?gm.today.xp:0;
@@ -105,6 +107,8 @@ function renderGoal(){
   // Reprise d'une session interrompue (renderHome → checkResumeSession a déjà nettoyé kcu_resume)
   const banner=$('resume-banner');
   let data=null;
+  /* v160 : QCM déjà fait ailleurs (ou entièrement déjà fait avant, et pas touché depuis 30 min) → pas proposé en grand */
+  try{if(window.kcResumes)window.kcResumes();const r=JSON.parse(localStorage.getItem('kcu_resume')||'null');if(banner&&r&&window.kcResOld&&window.kcResOld(r)&&Date.now()-(r.savedAt||0)>18e5)banner.style.display='none';}catch(e){}
   if(banner&&banner.style.display==='flex'){try{data=JSON.parse(localStorage.getItem('kcu_resume')||'null');}catch(e){}}
   const ic=$('kh-resume-ic'),ti=$('kh-resume-title'),sub=$('kh-resume-sub'),act=$('kh-resume-actions');
   if(data&&data.qids){
