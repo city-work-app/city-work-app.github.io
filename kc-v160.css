@@ -14,3 +14,13 @@ body.k160-drag .k91-o.sel{outline-width:1.5px;transition:none!important}
 .khr-more .ms{font-size:17px}
 .khr-old{display:flex;flex-direction:column;gap:6px}.khr-old .khr-row{opacity:.82}
 .khr-all{align-self:flex-end}
+
+/* ═════ v162 (19 déc. 2026) : surlignages qui suivent les photos et les textes déplacés ═════ */
+.k162-rf{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:var(--kp-hl,.81)}
+.k162-rf>i{position:absolute;display:block;border-radius:3px}
+.k162-nd{mix-blend-mode:normal}
+.k96-hlhid .k162-rf{opacity:0!important}
+.k91-night .k162-top{z-index:11}
+/* surligneur en main : sur un texte ou une image ajoutés, le curseur dit qu'on surligne (pas qu'on déplace) */
+:is(#ca-viewer,#kst).k91-ed-on:is([data-k91tool="hl"],[data-k91tool="bd"],[data-k91tool="ul"],[data-k91tool="st"]) .k91-tx:not(.editing){cursor:text}
+:is(#ca-viewer,#kst).k91-ed-on:is([data-k91tool="hl"],[data-k91tool="ul"],[data-k91tool="st"]) .k91-img:not(.sel){cursor:crosshair}

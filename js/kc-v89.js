@@ -68,21 +68,26 @@ wrapFn('showScreen',()=>{fsKeep();setTimeout(fsKeep,60);},function(id){
 });
 /* le navigateur sort du plein écran quand une fenêtre « Choisir un fichier » s'ouvre (sécurité) : on le remettra */
 const oClick=HTMLInputElement.prototype.click;
-HTMLInputElement.prototype.click=function(){if(this.type==='file'&&fsEl()){FS_PICK=Date.now();FS_RESTORE=true;}return oClick.apply(this,arguments);};
-D.addEventListener('click',e=>{const i=e.target&&e.target.closest&&e.target.closest('input[type=file],label');if(i&&fsEl()){FS_PICK=Date.now();FS_RESTORE=true;}},true);
+/* v162 : FS_PICK = heure d'ouverture d'une fenêtre « Choisir un fichier ». On ne remet le plein écran que si c'est ELLE qui l'a fermé (tout de suite après),
+   jamais s'il a été quitté par l'utilisateur. Et on le remet APRÈS le clic, seulement si ce clic n'ouvre pas lui-même un choix de fichier :
+   avant, le plein écran demandé au début du clic empêchait le navigateur d'ouvrir la fenêtre (« je peux pas ajouter le PDF »). */
+let FS_FILE=0;
+HTMLInputElement.prototype.click=function(){if(this.type==='file'){FS_FILE=Date.now();if(fsEl())FS_PICK=Date.now();}return oClick.apply(this,arguments);};
+D.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('input[type=file],label'),i=t&&(t.tagName==='LABEL'?t.control&&t.control.type==='file':true);if(i){FS_FILE=Date.now();if(fsEl())FS_PICK=Date.now();}},true);
 addEventListener('beforeunload',()=>{try{if(fsEl())sessionStorage.setItem('kc_fs_back','1');else sessionStorage.removeItem('kc_fs_back');}catch(e){}});
 try{if(sessionStorage.getItem('kc_fs_back')==='1'){FS_RESTORE=true;sessionStorage.removeItem('kc_fs_back');}}catch(e){}
 D.addEventListener('fullscreenchange',()=>{
   if(fsEl()){FS_RESTORE=false;return;}
-  if(FS_PICK&&Date.now()-FS_PICK<120000)FS_RESTORE=true;
+  FS_RESTORE=!!FS_PICK&&Date.now()-FS_PICK<1500;FS_PICK=0;
 });
 function fsTryRestore(e){
   if(!FS_RESTORE||fsEl())return;
   if(window.kcFsSoft()){FS_RESTORE=false;return;}
   if(e&&e.type==='keydown'&&(e.key==='Escape'||e.key==='f'||e.key==='F'))return;
-  FS_RESTORE=false;FS_PICK=0;fsReq(H).catch(()=>{});
+  clearTimeout(fsTryRestore._t);const t0=Date.now();
+  fsTryRestore._t=setTimeout(()=>{if(!FS_RESTORE||fsEl()||FS_FILE>=t0-50||!D.hasFocus())return;FS_RESTORE=false;FS_PICK=0;fsReq(H).catch(()=>{});},350);
 }
-D.addEventListener('pointerdown',fsTryRestore,true);
+D.addEventListener('click',fsTryRestore,true);
 D.addEventListener('keydown',fsTryRestore,true);
 /* la touche F / le bouton plein écran : si on sort exprès, on ne remet rien */
 wrapFn('kcFullscreen',null,()=>{FS_RESTORE=false;FS_PICK=0;});

@@ -432,13 +432,13 @@ window.kcRail=function(v){
     if(win){if(k==='org')return;if(k==='ins'){win.querySelector('[data-k="ins"]').click();return;}if(!(await win._try()))return;}
     if(k==='org'){K.edMode(null);window.kcPdfPages(V.P.id,{after:K.curP('course')});}
     else if(k==='ins')window.kcPdfInsert(x,V.P.id,K.curP('course'));
-    else{K.edMode(k==='read'?null:k);
-      if(k==='ct')K.htoast('Clique sur un texte ou une photo pour le changer. Astuce : un double-clic dans la page fait pareil.',4200);}
+    else{const t=k==='read'?null:k==='ct'&&!K.ED.on?K.ED.last||'ct':k;K.edMode(t);   /* v162 : « Modifier » reprend le dernier outil */
+      if(t==='ct')K.htoast('Clique sur un texte ou une photo pour le changer. Astuce : un double-clic dans la page fait pareil.',4200);}
   });
   window.kcRailUi();
 };
 window.kcRailUi=function(){
-  const r=document.querySelector('.kx-rail');if(!r)return;const E=window._k91&&window._k91.ED,org=!!document.querySelector('.kpd-in'),k=org?'org':!E||!E.on?'read':E.tool==='ct'?'ct':'hl';
+  const r=document.querySelector('.kx-rail');if(!r)return;const E=window._k91&&window._k91.ED,org=!!document.querySelector('.kpd-in'),k=org?'org':!E||!E.on?'read':E.tool==='hl'?'hl':'ct';
   r.querySelectorAll('[data-kr]').forEach(b=>{const on=b.dataset.kr===k;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
 };
 

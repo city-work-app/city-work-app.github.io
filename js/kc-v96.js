@@ -211,8 +211,8 @@ async function bake(L,out,page,doc,p,list,font){
       const q=a.lookup(L.PDFName.of('QuadPoints')),n=q&&q.size?q.asArray().map(v=>v.asNumber()):[];let tot=0,cov=0;
       for(let k=0;k+7<n.length;k+=8){const P=[0,2,4,6].map(j=>vp.convertToViewportPoint(n[k+j],n[k+j+1])),X=P.map(t=>t[0]/W),Y=P.map(t=>t[1]/H),r=[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)],ar=z=>(z[2]-z[0])*(z[3]-z[1]);tot+=ar(r);cov+=ar(r)-K().rSub([r],top).reduce((s,z)=>s+ar(z),0);}
       if(tot>0&&cov/tot>.5)as.remove(i);}}catch(e){console.warn('[v140] annotations',e);}
-  for(const o of list){
-    if(o.t==='hl')(HR.get(o)||o.rects).forEach(r=>page.drawRectangle(Object.assign(box(r),{color:col(o.c),opacity:Math.min(1,(o.o||.45)*1.8),blendMode:L.BlendMode.Multiply})));
+  for(const o of list.filter(o=>!o.on).concat(list.filter(o=>o.on))){   /* v162 : surlignages d'une image après elle */
+    if(o.t==='hl')(HR.get(o)||o.rects).forEach(r=>page.drawRectangle(Object.assign(box(r),{color:col(o.c),opacity:Math.min(1,(o.o||.45)*(o.dk?1:1.8)),blendMode:o.dk?L.BlendMode.Normal:L.BlendMode.Multiply})));
     else if(o.t==='ul'||o.t==='st')o.rects.forEach(r=>{const y=o.t==='ul'?r[3]-.001:(r[1]+r[3])/2,a=pt(r[0],y),b=pt(r[2],y);page.drawLine({start:{x:a[0],y:a[1]},end:{x:b[0],y:b[1]},thickness:Math.max(.8,W*.0016),color:col(o.c||'#e03131')});});
     else if(o.t==='pen'){for(let i=1;i<o.pts.length;i++){const a=pt(...o.pts[i-1]),b=pt(...o.pts[i]);page.drawLine({start:{x:a[0],y:a[1]},end:{x:b[0],y:b[1]},thickness:Math.max(.6,(o.w||.0035)*W),color:col(o.c),opacity:o.o||1,lineCap:L.LineCapStyle.Round});}}
     else if(o.t==='img')await img(o.src,[o.x,o.y,o.x+o.w,o.y+o.h]);
