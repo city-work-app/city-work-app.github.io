@@ -192,7 +192,7 @@ async function readPdf(file,prog,opt){
 function ocrFix(L){
   const cut=(l,n)=>{l.text=l.text.slice(n);l.fl=l.fl.slice(n);l.ci=(l.ci||[]).slice(n);},put=(l,t)=>{l.text=t+l.text;l.fl=[...Array(t.length).fill(l.fl[0]||0),...l.fl];l.ci=[...Array(t.length).fill(0),...(l.ci||[])];};
   const OPT=/^[^A-Za-zÀ-ÿ0-9¿¡(]{0,5}(?:[A-Za-z0-9] )?[^A-Za-zÀ-ÿ0-9¿¡(]{0,3}\(?([A-Za-z0-9®©]{1,2})\s?(\)[.,]?|[.,:](?=\s))\s*(?=\S)/;
-  const NUM=/^[^A-Za-zÀ-ÿ0-9¿¡]{0,5}(?:[A-Za-z] )?(\d{1,3})\s?[.,)]\s*(?=[¿¡"«A-ZÁÉÍÓÚÑÀÉ])/;
+  const NUM=/^[^A-Za-zÀ-ÿ0-9¿¡]{0,5}(?:[A-Za-z] )?(\d{1,4})\s?[.,)]\s*(?=[¿¡"«A-ZÁÉÍÓÚÑÀÉ])/;
   let want=0,num=0,out=[];
   L.forEach(l=>{
     const t=l.text;if(t.replace(/[^A-Za-zÀ-ÿ0-9]/g,'').length<3)return;
@@ -233,10 +233,10 @@ function toLines(items){
 }
 
 // ── Découpage en questions / réponses ──
-const RX_Q=/^\s*(?:(?:pregunta|question|cuesti[oó]n)\s*(?:n[°º.]?\s*)?)?(\d{1,3})\s*(?:[.)](?!\d)\s*|[\-–:]\s+)(.*)$/i;
+const RX_Q=/^\s*(?:(?:pregunta|question|cuesti[oó]n)\s*(?:n[°º.]?\s*)?)?(\d{1,3}|1[0-8]\d\d|2[1-9]\d\d)\s*(?:[.)](?!\d)\s*|[\-–:]\s+)(.*)$/i;   // v169 : 4 chiffres, sauf ce qui ressemble à une année
 const RX_A=/^\s*([*✓✔✅→►]+\s*)?[(\[]?([a-hA-H])\s*(?:[)\]]\s*|[.:\-–]\s+)(.*)$/;
-const RX_KEYLINE=/^(?:\s*\d{1,3}\s*[-.):=]?\s*[a-hA-H](?![a-zA-Z])[\s,;.|]*)+$/;
-const RX_KEYPAIR=/(\d{1,3})\s*[-.):=]?\s*([a-hA-H])(?![a-zA-Z])/g;
+const RX_KEYLINE=/^(?:\s*\d{1,4}\s*[-.):=]?\s*[a-hA-H](?![a-zA-Z])[\s,;.|]*)+$/;
+const RX_KEYPAIR=/(\d{1,4})\s*[-.):=]?\s*([a-hA-H])(?![a-zA-Z])/g;
 const RX_KEYHEAD=/^\s*(respuestas?|soluci[oó]n(es)?|plantilla|clave|hoja de respuestas|corrig[ée]s?|corrections?|r[ée]ponses?|solutions?|answers?|answer key|grille)\b/i;
 const RX_CORR=/^\s*(?:respuesta\s+correcta|respuesta|soluci[oó]n|bonne\s+r[ée]ponse|r[ée]ponse\s+correcte|r[ée]ponse|correcta|correct[e]?|answer)\s*[:=\-]\s*\(?([a-hA-H])\)?(?![a-zA-Z])/i;
 const RX_EXPL=/^\s*(?:explicaci[oó]n|justificaci[oó]n|comentario|explication|justification|commentaire|explanation)\s*[:\-]\s*(.*)$/i;
@@ -326,7 +326,7 @@ const RX_BU=/^\s*([-–—•●○▪■◦·.*➢❖✓])\s*(?=\S)(?![-–—.
 const RX_CORRL=/^\s*(?:la\s+)?(?:respuesta\s*(?:correcta)?|resp\.?|soluci[oó]n|bonne\s+r[ée]ponse|r[ée]ponse\s*(?:correcte)?|rep\.?|correcta|correct[e]?|answer|correction)(?=[\s:=\-–(\[])\s*(?:es\s+(?:la\s+)?|est\s+(?:la\s+)?|is\s+)?[:=\-–]?\s*(?:la\s+)?[(\[]?([a-hA-H])[)\]]?\s*(?:$|[.:,;\-–—)]\s*(.*)$)/i;
 const startsUp=t=>/^[\s"'«“(¿¡\-–•*0-9]*[A-ZÁÉÍÓÚÜÑÀÂÇÈÊÎÔ¿¡]/.test(t);
 function numOf(t){
-  let m=t.match(/^\s*[-•]?\s*(?:pregunta|question|cuesti[oó]n|[ií]tem|ejercicio|qcm)\s*(?:n?[°º.]\s*)?(\d{1,3})\b\s*(?:\/\s*\d+|(?:de|sur)\s+\d+)?\s*(?:\([^)]*\)\s*)?[.:)\-–—]*\s*(.*)$/i)||t.match(/^\s*[PQ]\s?(\d{1,3})\s*[.:)\-–—·]*\s*((?:[¿¡«“"(]?\s*[A-ZÁÉÍÓÚÑ]).*|)$/)||t.match(/^\s*[PQ]\s?(\d{1,3})\s*[.:)\-–—·]+\s*(.*)$/)||t.match(/^\s*(\d{1,3})\s*[.)]\s*[-–]\s*(.*)$/)||t.match(/^\s*(\d{1,3})\s*(?:[.)](?!\d)|[-–—:](?!\s?\d))\s*(.*)$/)||t.match(/^\s*(\d{1,3})\s+([¿¡«“"]?[A-ZÁÉÍÓÚÑ].*)$/);
+  let m=t.match(/^\s*[-•]?\s*(?:pregunta|question|cuesti[oó]n|[ií]tem|ejercicio|qcm)\s*(?:n?[°º.]\s*)?(\d{1,4})\b\s*(?:\/\s*\d+|(?:de|sur)\s+\d+)?\s*(?:\([^)]*\)\s*)?[.:)\-–—]*\s*(.*)$/i)||t.match(/^\s*[PQ]\s?(\d{1,4})\s*[.:)\-–—·]*\s*((?:[¿¡«“"(]?\s*[A-ZÁÉÍÓÚÑ]).*|)$/)||t.match(/^\s*[PQ]\s?(\d{1,4})\s*[.:)\-–—·]+\s*(.*)$/)||t.match(/^\s*(\d{1,3}|1[0-8]\d\d|2[1-9]\d\d)\s*[.)]\s*[-–]\s*(.*)$/)||t.match(/^\s*(\d{1,3}|1[0-8]\d\d|2[1-9]\d\d)\s*(?:[.)](?!\d)|[-–—:](?!\s?\d))\s*(.*)$/)||t.match(/^\s*(\d{1,3})\s+([¿¡«“"]?[A-ZÁÉÍÓÚÑ].*)$/);
   return m?{n:+m[1],rest:m[2]||''}:null;
 }
 const cutL=(l,a,b)=>({...l,text:l.text.slice(a,b),fl:(l.fl||[]).slice(a,b),ci:(l.ci||[]).slice(a,b),part:a>0?1:0});
@@ -347,7 +347,7 @@ function parseAny(lines){
   const addKey=m=>{const i=B.length;let k=keys[keys.length-1];if(!k||i-k.i>3){k={i,map:new Map(),dup:0};keys.push(k);}m.forEach(([n,c])=>{if(k.map.has(n)&&k.map.get(n)!==c)k.dup++;k.map.set(n,c);});brk=1;};
   let brk=0;
   /* corrigé commenté : « 2. C) » « 4. B : parce que… » (au moins 3 lignes comme ça, dans l'ordre) */
-  const RX_KC=/^\s*(\d{1,3})\s*[.):\-–]+\s*[(\[]?([a-hA-H])\s*[)\].]?\s*(?:$|[:=→>–—-])/;
+  const RX_KC=/^\s*(\d{1,4})\s*[.):\-–]+\s*[(\[]?([a-hA-H])\s*[)\].]?\s*(?:$|[:=→>–—-])/;
   const kc=new Set();{let run=[],ln=0;const fl=()=>{if(run.length>=3)run.forEach(l=>kc.add(l));run=[];};
     lines.forEach((l,i)=>{const m=l.text.match(RX_KC);if(!m)return;const n=+m[1];if(run.length&&(n<=ln||n>ln+4||i-run._i>14))fl();run.push(l);run._i=i;ln=n;});fl();}
   for(const l0 of lines){
@@ -358,7 +358,7 @@ function parseAny(lines){
     if(RX_KEYLINE.test(t)&&(t.match(RX_KEYPAIR)||[]).length>=(t.length<9?1:2)){addKey([...t.matchAll(RX_KEYPAIR)].map(m=>[+m[1],m[2].toLowerCase()]));continue;}
     if(RX_KEYHEAD.test(t)&&!num&&!RX_CORRL.test(t)&&(t.match(RX_KEYPAIR)||[]).length>=3){addKey([...t.matchAll(RX_KEYPAIR)].map(m=>[+m[1],m[2].toLowerCase()]));continue;}
     /* grille en 2 lignes : « 1 2 3 4 » puis « a c b d » */
-    if(/^(?:\d{1,3}[\s.)]+){3,}\d{1,3}[\s.)]*$/.test(t)){nums=t.match(/\d+/g).map(Number);continue;}
+    if(/^(?:\d{1,4}[\s.)]+){3,}\d{1,4}[\s.)]*$/.test(t)){nums=t.match(/\d+/g).map(Number);continue;}
     if(nums&&/^(?:[a-hA-H][\s.)]+){2,}[a-hA-H][\s.)]*$/.test(t)){const L=t.match(/[a-hA-H]/g);if(/^([a-hA-H])[\s.)]+(?:\1[\s.)]*)+$/i.test(t))continue;if(L.length===nums.length)addKey(L.map((c,k)=>[nums[k],c.toLowerCase()]));nums=null;continue;}
     if(/^([a-hA-H])[\s.)]+(?:\1[\s.)]*){3,}$/i.test(t))continue;   /* grille vide à remplir : « a a a a a » */
     nums=null;

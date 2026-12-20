@@ -304,6 +304,8 @@ async function outRefresh(fids){
   let ch=0,pn=0;
   for(const id of [...new Set(fids)]){const f=(G('folders',[])||[]).find(x=>x.id===id);if(!f||!f.caId||!E()||Date.now()-(SEEN.get(id+f.caId)||0)<3e5)continue;SEEN.set(id+f.caId,Date.now());
     const P=await E().dbGet(window.kcAnnPid(id)||f.caId).catch(()=>null);if(!P||!P.course||!P.qs)continue;
+    if(P.annV===4&&E().annOld&&E().annOld(P))try{await E().annGrow(P);}catch(e){console.warn('[annale] fin',e);}   /* v169 : questions après Q999 */
+    if(window.kcAnnMore&&window.kcAnnMore(P))ch++;
     const by=new Map(P.qs.map(q=>[q.id,q])),pos=new Map(P.qs.slice().sort((a,b)=>(a.page||0)-(b.page||0)||(a.y||0)-(b.y||0)).map((q,i)=>[q.id,i+1])),pend=new Set(P.pending||[]),C=new Set((G('courses',[])||[]).filter(c=>c.folderId===id).map(c=>c.id));
     (G('questions',[])||[]).forEach(q=>{if(!C.has(q.courseId)||!q.ca)return;const p=by.get(q.ca);if(!p)return;if(q.pn!==pos.get(p.id)){q.pn=pos.get(p.id);pn++;}if(q.nicU)return;const l=(P.links||{})[p.id],has=!!(l&&l.segs&&l.segs.length);
       const o=p.nic?!(has&&(l.src==='main'||l.ok)):!(p.coursP||[]).length&&!has&&!pend.has(p.id);if((q.nic===1)!==o){if(o)q.nic=1;else delete q.nic;ch++;}});

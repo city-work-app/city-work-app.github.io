@@ -2776,7 +2776,7 @@ new MutationObserver(ms=>{let any=false;ms.forEach(m=>{const t=m.target;if(t.cla
 /* Chaque cadre part de la ligne du numéro (« Q081 ») et va jusqu'à la dernière ligne de la question (« Cours : p. 23 »),
    à la largeur du texte (avant : toute la largeur de la page). Si l'annale dessine déjà une case autour de la question,
    le cadre se cale sur cette case. */
-const RXQN=/^\s*(Q\s?\d{1,3}|\d{1,3}\s*[.)\-–]|pregunta\s*\d+|question\s*\d+|cuesti[oó]n\s*\d+)/i;
+const RXQN=/^\s*(Q\s?\d{1,4}|\d{1,4}\s*[.)\-–]|pregunta\s*\d+|question\s*\d+|cuesti[oó]n\s*\d+)/i;
 function pageBg(X){if(!X||!X.d)return [255,255,255];return modeColor(boxPx(X,.02,.02,.98,.98,900));}
 /* une case dessinée autour du texte ? (trait continu à gauche, à droite, en haut et en bas, pas trop loin) */
 function boxSnap(X,bb,bg){

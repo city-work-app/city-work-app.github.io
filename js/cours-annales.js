@@ -99,7 +99,7 @@ function hlCollect(ann,vp,p,out){
   for(const a of ann){
     if(!RX_HLSUB.test(a.subtype||''))continue;
     const txt=(a.contentsObj&&a.contentsObj.str)||a.contents||'';
-    const codes=[...new Set((txt.match(/\bQ\s?\d{1,3}\b/gi)||[]).map(c=>+c.replace(/\D/g,'')))];
+    const codes=[...new Set((txt.match(/\bQ\s?\d{1,4}\b/gi)||[]).map(c=>+c.replace(/\D/g,'')))];
     if(!codes.length)continue;
     const box=pts=>{const v=pts.map(([x,y])=>vp.convertToViewportPoint(x,y));const xs=v.map(q=>q[0]),ys=v.map(q=>q[1]);
       return [Math.min(...xs)/W,Math.min(...ys)/H,Math.max(...xs)/W,Math.max(...ys)/H].map(x=>+Math.max(0,Math.min(1,x)).toFixed(4));};
@@ -224,9 +224,10 @@ function splitSentences(ls){
 function joinLines(ls){let s='';for(const l of ls){if(!s)s=l.t;else if(/[a-zà-ÿ]-$/.test(s))s=s.slice(0,-1)+l.t;else s+=' '+l.t;}return clean(s);}
 
 /* ───────────────────────── 2. L'annale : questions + bonne réponse ───────────────────────── */
-const RX_QH=/^\s*(?:Q|Pregunta|Question|Cuesti[oó]n|[IÍ]tem)\s*n?[°º.]?\s*(\d{1,3})\b\s*(?:([·•|\-–—:.)])\s*(.*))?$/i;
-const RX_QN=/^\s*(\d{1,3})\s*[.)](?!\d)\s*(.+)$/;
-const RX_QZ=/^\s*Q(\d{2,3})\s+(\S.*)$/;   // « Q001 Señale… » (annale propre faite par une IA)
+/* v169 : numéros jusqu'à 4 chiffres (Q1000…) ; sans « Q » devant, un nombre à 4 chiffres doit suivre le précédent (sinon c'est une année) */
+const RX_QH=/^\s*(?:Q|Pregunta|Question|Cuesti[oó]n|[IÍ]tem)\s*n?[°º.]?\s*(\d{1,4})\b\s*(?:([·•|\-–—:.)])\s*(.*))?$/i;
+const RX_QN=/^\s*(\d{1,4})\s*[.)](?!\d)\s*(.+)$/;
+const RX_QZ=/^\s*Q(\d{2,4})\s+(\S.*)$/;   // « Q001 Señale… » (annale propre faite par une IA)
 const RX_CPAGE=/^\s*(?:cours|curso|course|pages?\s+du\s+cours)\s*:\s*(?:.{0,60}?\b)?((?:p(?:ages?|[aá]g(?:ina)?s?)?\.?\s*)?\d.*)$/i;
 /* « p. 4 (+ p. 11) », « p. 604 + 605 », « p. 12–14 » → liste des pages, dans l'ordre */
 function readPages(t){const out=[];String(t).replace(/tema\s*\d+/gi,' ').replace(/(\d{1,4})(?:\s*[–—-]\s*(?:p\.?\s*)?(\d{1,4}))?/g,(m,a,b)=>{a=+a;b=b?+b:a;if(!a)return m;if(b<a||b-a>8)b=a;for(let k=a;k<=b;k++)if(!out.includes(k))out.push(k);return m;});return out;}
@@ -237,7 +238,7 @@ const RX_QNOTE=/\s*(?:R[ée]ponse\s+d[ée]duite\s+du\s+cours|Hors\s+cours\b.*|Vo
 const RX_CORR=/^\s*(?:respuesta\s+correcta|respuesta|soluci[oó]n|bonne\s+r[ée]ponse|r[ée]ponse\s+correcte|r[ée]ponse|correcta|correct[e]?|answer)\s*[:=\-]\s*\(?([a-hA-H])\)?(?![a-zA-Z])/i;
 const RX_EXAM=/^\s*(?:examen|exam|convocatoria|parcial|session|sesi[oó]n|partiel)\b.{3,100}$/i;
 const RX_PAGE=/^\s*(?:p[aá]g(?:ina)?\.?|page)?\s*\d{1,3}\s*(?:(?:\/|de|of|sur)\s*\d{1,3})?\s*$/i;
-const secClean=t=>clean(String(t).replace(/\s*[·•|(–—-]?\s*\b\d{1,3}\s+(?:questions?|preguntas?|QCM)\b\)?.*$/i,'').replace(/\s*[·•|(–—-]?\s*\bQ\d{2,3}\s*[–—-]\s*Q?\d{2,3}\b.*$/i,''))||t;
+const secClean=t=>clean(String(t).replace(/\s*[·•|(–—-]?\s*\b\d{1,4}\s+(?:questions?|preguntas?|QCM)\b\)?.*$/i,'').replace(/\s*[·•|(–—-]?\s*\bQ\d{2,4}\s*[–—-]\s*Q?\d{2,4}\b.*$/i,''))||t;
 /* ═════ v159 (17 déc. 2026) : remarques du corrigé ≠ texte d'une réponse ═════
    « ⚠ Réponse « d » = ta correction… », « Réponse cochée dans le recueil », « 📖 Cours : p. 14 » écrits sous la dernière réponse étaient recollés à cette réponse
    → la bonne réponse se voyait avant d'avoir répondu. noteLine = la ligne est une remarque ; ansCut = enlève une remarque déjà collée (anciens imports). */
@@ -283,7 +284,7 @@ function parseAnnale(lines){
   const undoLast=()=>{if(q&&q._py!=null){q.yLast=q._py;q.pageLast=q._pp;}};
   const startQ=(n,l,text)=>{undoLast();finish();last=n;q={num:n,exam,examN,text:clean(text),answers:[],correct:-1,marked:-1,page:l.page,y:l.ph?l.y/l.ph:0,yEnd:0,pageEnd:l.page,yLast:l.ph?l.y/l.ph:0,pageLast:l.page};if(sec)q.sec=sec.i;mode='q';tail=l;};
   const RX_SEC=/^\s*(tema|th[eè]me|chapitre|cap[ií]tulo|unidad|bloque|m[oó]dulo|module|partie|parte|lecci[oó]n|chapter|topic|unit)\s*(\d{1,2}|[IVXL]{1,5})\b\s*[:.\-–—)]?\s*(.*)$/i;
-  const RX_QRANGE=/\bQ\d{2,3}\s*[–-]\s*Q\d{2,3}\b/;
+  const RX_QRANGE=/\bQ\d{2,4}\s*[–-]\s*Q\d{2,4}\b/;
   const secs=[];
   /* v95 : réponses « A texte » sans séparateur → seulement quand les lettres se suivent (A, B, C… à moins de 6 lignes) : une phrase « A la hora… » n'est pas prise pour une réponse */
   const bareOK=new Set();{const bl=[];lines.forEach((l,i)=>{const m=clean(l.text).match(RX_AB);if(m&&!RX_A.test(clean(l.text)))bl.push([i,m[2].charCodeAt(0)-65]);});
@@ -294,7 +295,7 @@ function parseAnnale(lines){
     const t=clean(l.text);
     /* titre de thème : gros caractères (≥ 1,3 × le texte) et pas une question / réponse ; on ignore la ligne du sommaire « … Q011 – Q020 » */
     /* v96 : « Tema 3 · Dolor y daño   6 questions » (la petite mention fausse la hauteur de la ligne) = titre de thème ; un titre sur 2 lignes est recollé */
-    const tq=RX_SEC.test(t)&&/\b\d{1,3}\s+(?:questions?|preguntas?|QCM)\s*$/i.test(t);
+    const tq=RX_SEC.test(t)&&/\b\d{1,4}\s+(?:questions?|preguntas?|QCM)\s*$/i.test(t);
     if(sec&&prev&&prev===sec._l&&!q&&(l.h||0)>=hMed*1.25&&l.page===sec.page&&l.y-prev.y<(l.h||0)*1.8&&!RX_SEC.test(t)&&!RX_QH.test(t)&&!RX_QZ.test(t)&&t.length<70){sec.title=clean(sec.title+' '+t);prev=l;continue;}
     if((tq||(l.h||0)>=hMed*1.3)&&t.length>=4&&t.length<=110&&!RX_QRANGE.test(t)&&!RX_QH.test(t)&&!RX_QZ.test(t)&&!RX_A.test(t)&&!RX_CPAGE.test(t)&&/[a-zà-ÿ]{3}/i.test(t)&&(tq||RX_SEC.test(t)||(l.h||0)>=hMed*1.38)){
       const m=t.match(RX_SEC);
@@ -311,12 +312,12 @@ function parseAnnale(lines){
     if(mh){
       const sep=mh[2]||'',rest=mh[3]||'';
       const isText=rest&&(!/[·•|—–]/.test(sep)||rest.length>=45||/\?/.test(rest));
-      startQ(+mh[1],l,isText?rest:'');if(/^\s*Q\d{2,3}\s*$/i.test(t))q.label=t.trim().toUpperCase();prev=l;continue;
+      startQ(+mh[1],l,isText?rest:'');if(/^\s*Q\d{2,4}\s*$/i.test(t))q.label=t.trim().toUpperCase();prev=l;continue;
     }
     const mz=!mh&&t.match(RX_QZ);
     if(mz){startQ(+mz[1],l,mz[2].replace(RX_QNOTE,' ').trim());q.label='Q'+mz[1];if(/R[ée]ponse\s+d[ée]duite/i.test(mz[2]))q.deduced=true;prev=l;continue;}
     const mn=t.match(RX_QN);
-    if(mn&&(!q||(q.answers.length>=2&&(+mn[1]>last&&+mn[1]<=last+3||+mn[1]===1)))){startQ(+mn[1],l,mn[2]);prev=l;continue;}
+    if(mn&&(mn[1].length<4||+mn[1]>last&&+mn[1]<=last+3)&&(!q||(q.answers.length>=2&&(+mn[1]>last&&+mn[1]<=last+3||+mn[1]===1)))){startQ(+mn[1],l,mn[2]);prev=l;continue;}
     if(!q){prev=l;continue;}
     const t1=t.replace(RX_PIC,'');   /* v159 : « 📖 Cours : p. 4 » */
     const ma=t.match(RX_A)||(bareOK.has(l)&&t.match(RX_AB));
@@ -827,7 +828,7 @@ async function wzRun(preP){
       if(H){WZ.busy=false;WZ._hl={P,H};hlAsk(P,H);return;}
       /* v96 : l'annale indique déjà les pages du cours → aucune recherche, on les suit */
       if(qs.filter(q=>(q.coursP||[]).length).length>=Math.max(3,qs.length*.4)){
-        P.links0={};P.method='pages';P.annV=4;P.secs=qs.secs||[];exactRun(P);await save(P);WZ.busy=false;wzClose();
+        P.links0={};P.method='pages';P.annV=5;P.secs=qs.secs||[];exactRun(P);await save(P);WZ.busy=false;wzClose();
         notify(`Cours relié : ${stats(P).inC} questions placées grâce aux pages écrites dans l’annale`,'ok');openViewer(P.id);return;
       }
     }
@@ -1206,13 +1207,16 @@ async function openViewer(id){
   try{await showDoc('course');if(isSplit())await showDoc('annale',true);}catch(e){console.error(e);notify('Lecture du cours impossible : '+e.message,'err');}
   zoomChip();
   renderAll();
-  if(!P.solo)annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;
+  const nq0=(P.qs||[]).length,v4=P.annV===4;
+  if(!P.solo)annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;const plus=ch&&v4?P.qs.length-nq0:0;
     let nx=0;if(ch||P.exV!==3){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
     temaSetup(P);
     /* « par défaut » = les liens d'origine + les corrections automatiques des thèmes */
     if(P.temaV!==1){const D={qs:P.qs,segs:P.segs,temaR:P.temaR,secs:P.secs,links:clone(P.links0||P.links),temaTried:{}};temaFix(D);P.linksD=D.links;P.temaV=1;ch=true;}
     const n=temaFix(P);if(ch||n)saveSoon();V.qById=new Map(P.qs.map(q=>[q.id,q]));renderAll();
-    if(nx)notify(`Pages de l’annale respectées : ${nx} question${nx>1?'s':''} remise${nx>1?'s':''} à la page écrite dans l’annale`,'ok');
+    if(ch&&window.kcAnnMore)window.kcAnnMore(P);
+    if(plus>0)notify(`${plus} questions ajoutées : l’annale était lue seulement jusqu’à Q999`,'ok');
+    else if(nx)notify(`Pages de l’annale respectées : ${nx} question${nx>1?'s':''} remise${nx>1?'s':''} à la page écrite dans l’annale`,'ok');
     else if(n)notify(`${n} question${n>1?'s':''} remise${n>1?'s':''} dans le bon thème du cours (à vérifier)`,'ok');
     document.dispatchEvent(new CustomEvent('ca-secs'));}).catch(e=>console.warn('[cours-annales] mise à jour',e));
 }
@@ -1806,8 +1810,29 @@ async function annNotes(P){
   return M;
 }
 /* l'annale relue une fois avec le nouveau lecteur : thèmes, questions sans options, bas de chaque question */
+/* v169 : annV 5 = numéros à 4 chiffres lus. Une annale déjà relue (4) n'est reprise que si elle s'est arrêtée vers Q999. */
+const annOld=P=>!!P&&!P.solo&&!!P.annale&&P.annV!==5&&(P.annV!==4||(P.qs||[]).some(q=>+q.num>=990));
+/* surlignages numérotés du cours (« Q1000 ») des questions ajoutées : seulement les notes du PDF, pas tout le cours */
+async function hlMore(P,nq){
+  if(!P.course||!nq.length||!P.segs.some(s=>s.hl||/^H\d/.test(s.id)))return 0;
+  const pdf=await pdfjsLib.getDocument({data:copyBuf(P.course)}).promise,hl=[];
+  try{for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);hlCollect(await pg.getAnnotations(),pg.getViewport({scale:1}),p,hl);pg.cleanup();}}finally{pdf.destroy();}
+  const m=P.pgMap,ok=new Set(nq.map(q=>+q.num)),L=hl.map(h=>Object.assign({},h,{p:m?m[h.p]||0:h.p,codes:h.codes.filter(c=>ok.has(c))})).filter(h=>h.p&&h.codes.length);
+  const H=hlImport({hl:L,segs:P.segs.filter(s=>!s.hl&&!s.user)},nq);if(!H)return 0;
+  const at=s=>s.p+'|'+JSON.stringify(s.r),old=new Map(P.segs.filter(s=>/^H/.test(s.id)).map(s=>[at(s),s.id])),id=new Map();
+  H.segs.forEach(s=>{const o=old.get(at(s));if(o){id.set(s.id,o);return;}const n='Hb'+s.id.slice(1);id.set(s.id,n);s.id=n;P.segs.push(s);});
+  H.links.forEach((L2,qid)=>{if(!P.links[qid])P.links[qid]={segs:L2.map(x=>id.get(x)),conf:1,src:'hl',ok:false};});
+  return H.links.size;
+}
+/* annale arrêtée à Q999, hors du lecteur (QCM, « Réviser ») : relue puis enregistrée ; rend le nombre de questions ajoutées */
+const GROW=new Map();
+function annGrow(P){
+  if(!annOld(P)||V&&V.P&&V.P.id===P.id)return Promise.resolve(0);if(GROW.has(P.id))return GROW.get(P.id);
+  const j=(async()=>{const n0=P.qs.length;if(!await annUpgrade(P))return 0;exactRun(P);temaSetup(P);temaFix(P);if(!(V&&V.P&&V.P.id===P.id))await dbPut(P);return P.qs.length-n0;})().finally(()=>GROW.delete(P.id));
+  GROW.set(P.id,j);return j;
+}
 async function annUpgrade(P){
-  if(P.annV===4||!P.annale||typeof window._annaleReadPdf!=='function')return false;
+  if(!annOld(P)||typeof window._annaleReadPdf!=='function')return false;
   const lines=await window._annaleReadPdf(new Blob([P.annale],{type:'application/pdf'}),()=>{});
   const qs2=parseAnnale(lines);if(!qs2.length)return false;
   const key=q=>q.label?'L'+q.label:'N'+(q.examN||0)+'|'+q.num+'|'+clean(q.text).slice(0,40).toLowerCase();
@@ -1817,7 +1842,8 @@ async function annUpgrade(P){
     if(o){old.delete(key(n));['page','y','pageEnd','yEnd','yLast','pageLast','sec','free','nic','text','answers','correct'].forEach(k=>{if(o.mod&&(k==='text'||k==='answers'||k==='correct'))return;if(n[k]!==undefined)o[k]=n[k];else delete o[k];});if(n.coursP&&n.coursP.length)o.coursP=n.coursP;return o;}
     n.id='Q'+(++mx);delete n.dup;if(n.coursP&&n.coursP.length)n.aiHint={p:n.coursP[0],t:''};return n;});
   old.forEach(o=>out.push(o));
-  P.qs=out;P.secs=qs2.secs||[];P.annV=4;delete P.temaTried;
+  const had=new Set(P.qs.map(q=>q.id)),v4=P.annV===4;P.qs=out;P.secs=qs2.secs||[];P.annV=5;delete P.temaTried;
+  if(v4)try{await hlMore(P,out.filter(q=>!had.has(q.id)&&+q.num>999));}catch(e){console.warn('[cours-annales] surlignages Q1000+',e);}
   return true;
 }
 /* ── Thèmes : une question du « Tema 1 » de l'annale doit être dans le Tema 1 du cours ── */
@@ -2168,5 +2194,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={annOld,annGrow,hlMore,ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();

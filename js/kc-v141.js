@@ -160,13 +160,33 @@ window.kcAnnRead=async function(id){
     if(b&&b.offsetParent){b.click();return;}
     await new Promise(r=>setTimeout(r,60));}
 };
+const txt=a=>String(a&&typeof a==='object'?a.text:a==null?'':a).trim();
+const usable=P=>{const seen=new Set();return (P.qs||[]).filter(q=>{if(q.dup||!(q.correct>=0)||(q.answers||[]).length<2||!String(q.text||'').trim()||q.correct>=q.answers.length)return false;const k=tkey(q.text)+'|'+tkey(txt(q.answers[q.correct]));if(seen.has(k))return false;seen.add(k);return true;});};
+/* v169 : annale déjà dans « Annales » mais créée quand la lecture s'arrêtait à Q999 → les questions suivantes y sont ajoutées, une seule fois (f.n4), dans le même thème */
+function more(P,f){
+  if(!P||P.annV!==5||!f||f.n4||!(P.qs||[]).some(q=>+q.num>999))return 0;
+  const F=GV('folders',null),C=GV('courses',null),Q=GV('questions',null);if(!F||!C||!Q)return 0;
+  const mine=C.filter(c=>c.folderId===f.id),ids=new Set(mine.map(c=>c.id)),old=Q.filter(q=>ids.has(q.courseId)),ca=new Set(old.map(q=>q.ca).filter(Boolean)),K=q=>tkey(q.question||q.text)+'|'+tkey(txt(q.answers[q.correct])),ks=new Set(old.filter(q=>q.answers&&q.correct>=0).map(K));
+  const sq=q=>q.secO!=null?q.secO:q.sec,by=new Map(P.qs.map(q=>[q.id,q])),vote=new Map();
+  old.forEach(q=>{const p=q.ca&&by.get(q.ca);if(!p)return;const s=sq(p),m=vote.get(s)||new Map();m.set(q.courseId,(m.get(q.courseId)||0)+1);vote.set(s,m);});
+  const cid=s=>{const m=vote.get(s);if(m)return [...m].sort((a,b)=>b[1]-a[1])[0][0];
+    const sc=(P.secs||[]).find(x=>x.i===s),name=sc?String(sc.title||('Thème '+s)).slice(0,120):'Autres questions';let c=mine.length===1&&!sc?mine[0]:mine.find(c=>c.name===name);
+    if(!c){c={id:uid(),folderId:f.id,subFolderId:null,name,caId:P.id};C.push(c);mine.push(c);}vote.set(s,new Map([[c.id,1]]));return c.id;};
+  let n=0;usable(P).forEach(q=>{if(!(+q.num>999)||ca.has(q.id)||ks.has(K(q)))return;const nid='a4'+f.id+q.id;if(Q.some(x=>x.id===nid))return;
+    Q.push({id:nid,courseId:cid(sq(q)),question:String(q.text).trim(),answers:q.answers.map(txt),correct:q.correct,expl:q.expl||'',ca:q.id});n++;});
+  f.n4=1;try{const R=JSON.parse(localStorage.getItem('kp_ann_rem')||'{}');delete R[P.id];localStorage.setItem('kp_ann_rem',JSON.stringify(R));}catch(e){}
+  if(typeof saveAll==='function')saveAll();
+  if(n)notif(`« ${f.name} » : ${n} question${n>1?'s':''} ajoutée${n>1?'s':''} (après Q999)`,'ok');
+  return n;
+}
+window.kcAnnMore=P=>{const f=(GV('folders',[])||[]).find(f=>f.isAnnale&&f.caId===P.id);return f?more(P,f):0;};
 async function convert(id){
   const P=await E().dbGet(id);if(!P){notif('Cette annale est introuvable','err');return null;}
-  const x={id:P.id,ak:(P.annaleName||'')+'|'+(P.annale?P.annale.byteLength:0),tq:(P.qs||[]).filter(q=>!q.dup).map(q=>[tkey(q.text),q.id]),tx:(P.qs||[]).slice(0,60).map(q=>tkey(q.text))},ex=folderFor(x);if(ex)return ex;
+  if(E().annOld&&E().annOld(P)&&P.annV===4){notif('Je lis la fin de l’annale (questions après Q999)…');try{await E().annGrow(P);}catch(e){console.warn('[annale] fin',e);}}
+  const x={id:P.id,ak:(P.annaleName||'')+'|'+(P.annale?P.annale.byteLength:0),tq:(P.qs||[]).filter(q=>!q.dup).map(q=>[tkey(q.text),q.id]),tx:(P.qs||[]).slice(0,60).map(q=>tkey(q.text))},ex=folderFor(x);if(ex){more(P,ex);return ex;}
   /* v143 : annale reliée avant la lecture des thèmes → relue ici (sans l'enregistrer : le lecteur le fera) */
-  if(P.annV!==4&&!(P.secs&&P.secs.length)&&E().annUpgrade)try{await E().annUpgrade(P);}catch(e){console.warn('[annale] relecture',e);}
-  const txt=a=>String(a&&typeof a==='object'?a.text:a==null?'':a).trim();
-  const seen=new Set(),ok=(P.qs||[]).filter(q=>{if(q.dup||!(q.correct>=0)||(q.answers||[]).length<2||!String(q.text||'').trim()||q.correct>=q.answers.length)return false;const k=tkey(q.text)+'|'+tkey(txt(q.answers[q.correct]));if(seen.has(k))return false;seen.add(k);return true;});
+  if(!(P.annV>=4)&&!(P.secs&&P.secs.length)&&E().annUpgrade)try{await E().annUpgrade(P);}catch(e){console.warn('[annale] relecture',e);}
+  const ok=usable(P);
   const all=(P.qs||[]).filter(q=>!q.dup).length;
   if(!ok.length){
     const y=await kcConfirm('Cette annale ne dit pas quelles sont les bonnes réponses, donc je ne peux pas te corriger. Je peux l’ouvrir dans l’import : tu choisis les bonnes réponses, ou l’IA gratuite les trouve pour toi.',{ok:'Trouver les réponses'});
