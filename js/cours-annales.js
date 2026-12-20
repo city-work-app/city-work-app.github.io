@@ -1825,13 +1825,13 @@ function temaSetup(P){
   const pairs=[];
   secs.forEach(s=>{const sk=ttoks(String(s.title||'').replace(/^\s*\S+\s+(\d+|[IVXL]+)\b\s*[:.\-–—)]?/i,''));
     T.forEach((t,ti)=>{let inter=0;sk.forEach(w=>{if(t.tk.has(w))inter++;});const sim=sk.size&&t.tk.size?inter/Math.min(sk.size,t.tk.size):0;
-      const num=s.n!=null&&t.n===s.n&&!(t.part>1&&sim<.3);pairs.push({s,ti,sc:sim*.8+(num?.45:0)});});});
+      const num=s.n!=null&&(t.n===s.n||t.n2&&s.n>=t.n&&s.n<=t.n2)&&!(t.part>1&&sim<.3);pairs.push({s,ti,sc:sim*.8+(num?.45:0)});});});
   /* v96 : les pages écrites dans l'annale disent à quel thème du cours correspond chaque thème de l'annale */
   const vote={};P.qs.forEach(q=>{const p=cpOf(P,q)[0];if(!p||q.sec==null)return;const ti=T.findIndex(t=>p>=t.a&&p<=t.b);if(ti<0)return;const v=vote[q.sec]||(vote[q.sec]={n:0});v.n++;v[ti]=(v[ti]||0)+1;});
   pairs.forEach(x=>{const v=vote[x.s.i];if(v&&v.n>=2&&(v[x.ti]||0)/v.n>=.6)x.sc+=2;});
   pairs.sort((a,b)=>b.sc-a.sc);
-  const usedS=new Set(),usedT=new Set(),R={};
-  pairs.forEach(x=>{if(x.sc<.4||usedS.has(x.s.i)||usedT.has(x.ti))return;usedS.add(x.s.i);usedT.add(x.ti);const t=T[x.ti];R[x.s.i]={a:t.a,b:t.b,label:t.label,title:t.title||'',part:t.part||1};});
+  const usedS=new Set(),usedT=new Set(),nT={},full=i=>usedT.has(i)&&!(T[i].n2&&nT[i]<=T[i].n2-T[i].n),R={};   /* v165 : « Tema 23-24 » peut servir à deux thèmes */
+  pairs.forEach(x=>{if(x.sc<.4||usedS.has(x.s.i)||full(x.ti))return;usedS.add(x.s.i);usedT.add(x.ti);nT[x.ti]=(nT[x.ti]||0)+1;const t=T[x.ti];R[x.s.i]={a:t.a,b:t.b,label:t.label,title:t.title||'',part:t.part||1};});
   if(window.kcWhoSpan)secs.forEach(s=>{const r=R[s.i];if(!r)return;const i=T.findIndex(t=>t.a===r.a),[a,b]=window.kcWhoSpan(T,i,s.title,usedT);r.a=T[a].a;r.b=T[b].b;});   /* v156 */
   P.temaR=Object.keys(R).length?R:null;
 }
