@@ -159,40 +159,68 @@ function moveMenu(t,pid,b){
 }
 /* liste en dossiers : on reprend la liste d'origine (mêmes cartes) et on la range */
 const _list=window.kcAhList;
+/* v163 : cours (ou PDF) terminés. kp_ah_done = {idProjet: date} ; comme les matières, ils quittent leur dossier pour le groupe « Terminés » en bas de la page */
+const FK='kp_ah_done',finMap=()=>J(FK,{})||{};
+const finName=id=>{const A=window.kcAhData?window.kcAhData():null,x=A&&[].concat(A.cours,A.pdf).find(y=>y.id===id);return x?x.name:'';};
+function setFin(ids,v,quiet){
+  ids=ids.filter(id=>!!finMap()[id]!==!!v);if(!ids.length)return;
+  const m=finMap(),one=ids.length===1?finName(ids[0]):'';ids.forEach(id=>{if(v)m[id]=new Date().toISOString();else delete m[id];});
+  SS(FK,JSON.stringify(m));rerender();if(quiet)return;
+  const who=one?`« ${one} »`:ids.length+(tab()==='pdf'?' PDF':' cours'),s=ids.length>1?'s':'';
+  notify(v?`${who} terminé${s} : rangé${s} en bas de la page`:`${who} : de nouveau à réviser`,'ok');
+}
+window.kcAhFin={set:setFin,is:id=>!!finMap()[id]};
+window.kcAhDoneToggle=function(){SS('kp_ah_done_open',LS('kp_ah_done_open','0')==='1'?'0':'1');rerender();};
+/* fermé : les cartes ne sont pas dans la page (« Tout sélectionner » ne les prend donc pas) */
+function finHtml(t,L,tot,q,card){
+  const open=q||LS('kp_ah_done_open','0')==='1';
+  return `<button type="button" class="mh-sec mh-sec-btn k163-sec${open?' open':''}" onclick="kcAhDoneToggle()" aria-expanded="${open}"><span class="ms">task_alt</span>Terminés <em>${q?L.length:tot}</em><span class="ms mh-chev">expand_more</span></button>${open?`<div class="k163-done">${card(L)}</div>`:''}`;
+}
 if(typeof _list==='function'){
   window.kcAhList=function(t,X,hit,empty){
-    const gs=dirs(t);if(t==='annales'||!gs.length||!X||!X[t]||!X[t].length)return _list.apply(this,arguments);
-    const m=dmap(),valid=new Set(gs.map(g=>g.id)),all=X[t];
+    const gs=dirs(t);if(t==='annales'||!X||!X[t]||!X[t].length)return _list.apply(this,arguments);
+    const F=finMap(),m=dmap(),valid=new Set(gs.map(g=>g.id)),all=X[t].filter(x=>!F[x.id]),isQ=!hit('\u0000');
+    const fin=X[t].filter(x=>F[x.id]).sort((a,b)=>F[a.id]<F[b.id]?1:-1).map(x=>{const g=gs.find(g=>g.id===m[x.id]);return Object.assign({},x,{fin:1,finG:g?g.name:''});});
+    const finV=fin.filter(x=>hit(x.name)||(x.finG&&hit(x.finG)));
+    const end=finV.length?finHtml(t,finV,fin.length,isQ,L=>_list.call(this,t,Object.assign({},X,{[t]:L}),()=>true,empty)):'';
+    if(!gs.length){if(!fin.length)return _list.apply(this,arguments);
+      if(isQ&&finV.length&&!all.some(x=>hit(x.name)))return end;
+      return (all.length?_list.call(this,t,Object.assign({},X,{[t]:all}),hit,empty):'<div class="ah-gempty">Tout est terminé, bravo !</div>')+end;}
     const sub=items=>{const Y=Object.assign({},X);Y[t]=items;return items.length?_list.call(this,t,Y,()=>true,empty):'';};
     let html='';let anyQ=false;
     gs.forEach((g,gi)=>{
-      const items=all.filter(x=>m[x.id]===g.id),vis=hit(g.name)?items:items.filter(x=>hit(x.name));
+      const items=all.filter(x=>m[x.id]===g.id),nf=fin.filter(x=>m[x.id]===g.id).length,vis=hit(g.name)?items:items.filter(x=>hit(x.name));
       const q=!hit('\u0000');   /* recherche en cours ? (hit renvoie vrai pour tout quand il n'y a rien à chercher) */
       if(q&&!vis.length&&!hit(g.name))return;if(q)anyQ=true;
       const open=q||g.open!==false;
       html+=`<section class="ah-grp k134-dir k139-dir${open?' open':''}" data-dir="${g.id}" style="--dc:${esc(dcol(g,gi))}">
         <div class="ah-gh" data-ddrop="${g.id}" onclick="kcAhDirToggle('${t}','${g.id}')" role="button" tabindex="0">
           <span class="ms ah-chev">chevron_right</span><span class="ms ah-fold">${open?'folder_open':'folder'}</span>
-          <b translate="no">${esc(g.name)}</b><em>${items.length}</em>
+          <b translate="no">${esc(g.name)}</b><em>${items.length}</em>${nf?`<span class="k163-nf" title="Dans « Terminés », en bas de la page"><i class="ms">check_circle</i>${nf} fini${nf>1?'s':''}</span>`:''}
           <button type="button" class="ah-mb" data-ahm="dir" data-id="${g.id}" aria-label="Options du dossier" title="Renommer ou supprimer le dossier"><span class="ms">more_horiz</span></button>
         </div>
-        <div class="ah-gl" data-ddrop="${g.id}">${sub(vis).replace(/^<section class="ah-card ah-grid">/,'<section class="ah-grid">')||`<div class="ah-gempty">Dossier vide. Glisse ${t==='pdf'?'un PDF':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».</div>`}</div></section>`;
+        <div class="ah-gl" data-ddrop="${g.id}">${sub(vis).replace(/^<section class="ah-card ah-grid">/,'<section class="ah-grid">')||`<div class="ah-gempty">${nf&&!items.length?'Tout est fini ici, bravo !':`Dossier vide. Glisse ${t==='pdf'?'un PDF':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».`}</div>`}</div></section>`;
     });
     const loose=all.filter(x=>(!m[x.id]||!valid.has(m[x.id]))&&hit(x.name));
     html+=`<h2 class="ah-h2">Sans dossier</h2><div class="k134-loose" data-ddrop="">${loose.length?sub(loose):`<div class="ah-gempty">Tout est rangé.</div>`}</div>`;
-    return html;
+    return html+end;
   };
 }
 /* menu ⋯ : « Ranger dans un dossier… » + menu des dossiers */
 const _menuX=window.kcAhMenuX;
 window.kcAhMenuX=function(k,id,b){
   const t=tab();
-  if(k==='dir'){window.kcAhMenu(b,[['edit','Renommer le dossier',()=>dirRename(t,id)],['palette','Couleur du dossier…',()=>setTimeout(()=>dirColor(t,id,b),0)],'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
+  if(k==='dir'){
+    /* v163 : terminer (ou remettre) tous les cours du dossier */
+    const A=window.kcAhData?window.kcAhData():{},mp=dmap(),In=(A[t]||[]).filter(x=>mp[x.id]===id).map(x=>x.id),todo=In.filter(i=>!finMap()[i]),w=t==='pdf'?'les PDF':'les cours';
+    const fi=!In.length?[]:[todo.length?['task_alt',`Marquer ${w} comme finis`,()=>setFin(todo,true)]:['undo',`Remettre ${w} « pas finis »`,()=>setFin(In,false)]];
+    window.kcAhMenu(b,[...fi,['edit','Renommer le dossier',()=>dirRename(t,id)],['palette','Couleur du dossier…',()=>setTimeout(()=>dirColor(t,id,b),0)],'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
   if(typeof _menuX!=='function')return;
   const real=window.kcAhMenu;
   window.kcAhMenu=function(btn,items){
     const i=items.indexOf('-'),add=['drive_file_move','Ranger dans un dossier…',()=>moveMenu(t,id,btn)];
     const it=items.slice();if(i>=0)it.splice(i,0,add);else it.push(add);
+    if(t!=='annales'){const f=!!finMap()[id];it.splice(1,0,[f?'undo':'task_alt',f?'Remettre « pas fini »':'Marquer comme fini',()=>setFin([id],!f)]);}
     window.kcAhMenu=real;return real(btn,it);
   };
   try{_menuX.apply(this,arguments);}finally{window.kcAhMenu=real;}
@@ -219,7 +247,7 @@ function deco(){
   list.querySelectorAll('[data-ddrop]').forEach(z=>{
     z.addEventListener('dragover',e=>{if(!drag)return;e.preventDefault();e.stopPropagation();(z.closest('.ah-grp')||z).classList.add('an-over');});
     z.addEventListener('dragleave',e=>{if(!z.contains(e.relatedTarget))(z.closest('.ah-grp')||z).classList.remove('an-over');});
-    z.addEventListener('drop',e=>{if(!drag)return;e.preventDefault();e.stopPropagation();const gid=z.dataset.ddrop||null;(z.closest('.ah-grp')||z).classList.remove('an-over');setDir(drag,gid);drag=null;rerender();});
+    z.addEventListener('drop',e=>{if(!drag)return;e.preventDefault();e.stopPropagation();const gid=z.dataset.ddrop||null;(z.closest('.ah-grp')||z).classList.remove('an-over');setDir(drag,gid);const was=drag;drag=null;if(finMap()[was])setFin([was],false);else rerender();});
   });
 }
 window._k134={dirs,dmap,openPops,ptrApply,trqUi};

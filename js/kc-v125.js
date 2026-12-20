@@ -70,15 +70,17 @@ function hDeco(){
   list.insertAdjacentHTML('beforeend',`<div class="k125-bar" id="k125-hbar"><b data-k125n></b><small>Maj + clic : plusieurs d’affilée</small>
     <button type="button" class="btn btn-sm btn-g" data-k125h="all"></button>
     ${tab==='annales'&&window.kcAnnMoveMany?'<button type="button" class="btn btn-sm btn-g" data-k125h="mv"><span class="ms">drive_file_move</span>Ranger…</button>':''}
+    ${tab!=='annales'&&window.kcAhFin?'<button type="button" class="btn btn-sm btn-g" data-k125h="fin"></button>':''}
     <button type="button" class="btn btn-sm k125-bad" data-k125h="del"><span class="ms">delete</span>Supprimer</button>
     <button type="button" class="btn btn-sm btn-g" data-k125h="mode">Terminer</button></div>`);
   hBar();
 }
 function hBar(){
   const b=$('k125-hbar');if(!b)return;const n=HS.sel.size,t=tiles().length;
-  b.querySelector('[data-k125n]').textContent=n?`${hw(n)} sélectionné${HS.tab==='annales'?'e':''}${n>1?'s':''}`:HS.tab==='annales'?'Touche les annales à ranger ou supprimer':'Touche ce que tu veux supprimer';
+  b.querySelector('[data-k125n]').textContent=n?`${hw(n)} sélectionné${HS.tab==='annales'?'e':''}${n>1?'s':''}`:HS.tab==='annales'?'Touche les annales à ranger ou supprimer':'Touche ce que tu veux terminer ou supprimer';
   b.querySelector('[data-k125h=all]').textContent=n===t?'Aucun':'Tout';
-  b.querySelectorAll('[data-k125h=del],[data-k125h=mv]').forEach(x=>x.disabled=!n);
+  const fb=b.querySelector('[data-k125h=fin]');if(fb){const u=n&&[...HS.sel].every(id=>window.kcAhFin.is(id));fb.innerHTML=`<span class="ms">${u?'undo':'task_alt'}</span>${u?'Pas fini':'Marquer fini'}`;}   /* v163 */
+  b.querySelectorAll('[data-k125h=del],[data-k125h=mv],[data-k125h=fin]').forEach(x=>x.disabled=!n);
 }
 function hPaint(){tiles().forEach(t=>t.classList.toggle('k125-sel',HS.sel.has(t.dataset.open)));hBar();}
 async function hDel(){
@@ -112,6 +114,7 @@ D.addEventListener('click',e=>{
     if(a==='mode'){HS.on=!HS.on;HS.sel.clear();HS.last=-1;window.renderAnnalesHub();}
     else if(a==='all'){const T=tiles();if(HS.sel.size===T.length)HS.sel.clear();else T.forEach(t=>HS.sel.add(t.dataset.open));hPaint();}
     else if(a==='mv')window.kcAnnMoveMany([...HS.sel],hb,()=>{HS.sel.clear();HS.on=false;});
+    else if(a==='fin'){const I=[...HS.sel],u=I.every(id=>window.kcAhFin.is(id));HS.sel.clear();HS.on=false;window.kcAhFin.set(I,!u);}
     else if(a==='del')hDel();return;}
   if(HS.on){const t=e.target.closest('#annales-hub-list .ah-tile[data-open]');if(t){e.preventDefault();e.stopPropagation();
     pick(HS.sel,HS,t.dataset.open,+t.dataset.k125i,e.shiftKey,tiles().map(x=>x.dataset.open));hPaint();return;}}

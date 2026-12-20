@@ -78,7 +78,7 @@ window.kcAhList=function(tab,X,hit,empty){
   if(!L.length)return empty('search_off','Rien trouvé','Essaie un autre mot.');
   return `<section class="ah-card ah-grid">${L.map(x=>{const s=x.st;
     const meta=tab==='cours'?`${s.inC} question${s.inC>1?'s':''} dans ce cours${s.pend?` · ${s.pend} en attente`:''}`:[npg(x.n),size(x.size),x.ed?'modifié':'',when(x.at)].filter(Boolean).join(' · ');
-    return window.kcAhTile({id:x.id,ic:tab==='cours'?'menu_book':'picture_as_pdf',name:x.name,k:tab,meta:`<span>${meta}</span>${tab==='cours'&&s.uns?`<span class="fcx-due">${s.uns} à vérifier</span>`:''}`});}).join('')}</section>`;
+    return window.kcAhTile({id:x.id,ic:tab==='cours'?'menu_book':'picture_as_pdf',name:x.name,k:tab,meta:`${x.fin?`<span class="k142-fin k163-ok"><i class="ms">check_circle</i>fini</span>${x.finG?`<span translate="no">${esc(x.finG)}</span>`:''}`:''}<span>${meta}</span>${tab==='cours'&&s.uns?`<span class="fcx-due">${s.uns} à vérifier</span>`:''}`});}).join('')}</section>`;
 };
 window.kcAhMenuX=function(k,id,b){
   const x=AH[k]&&AH[k].find(y=>y.id===id);if(!x)return;

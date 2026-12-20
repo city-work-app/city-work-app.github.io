@@ -46,3 +46,12 @@
 #annales-hub-list .k134-loose.an-over{outline:2px dashed var(--kc-primary,#3b82f6);outline-offset:4px;border-radius:14px}
 /* le titre garde un peu de place pour « Page 12 / 266 · 134 questions… » */
 #ca-viewer .ca-top>.ca-ttl{min-width:min(210px,19vw)}
+
+/* ── v163 : cours / PDF terminés ── */
+#annales-hub-list .k163-sec{margin-top:22px}
+#annales-hub-list .k163-done .ah-tile{opacity:.66;transition:opacity .15s}
+#annales-hub-list .k163-done .ah-tile:is(:hover,:focus-visible,:focus-within,.k125-sel){opacity:1}
+#annales-hub-list .k163-done .fcx-fold-name{text-decoration:line-through;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+#annales-hub-list .k163-ok{margin-left:0}
+.ah-gh .k163-nf{display:inline-flex;align-items:center;gap:4px;font:600 12.5px var(--kc-font);color:#22a35a;white-space:nowrap}
+.ah-gh .k163-nf i{font-size:14px;font-style:normal;font-variation-settings:'FILL' 1}
