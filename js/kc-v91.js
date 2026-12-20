@@ -2851,8 +2851,15 @@ function fitQzNow(el,T){
     o.z.style.top=(b[1]*100).toFixed(2)+'%';o.z.style.height=((b[3]-b[1])*100).toFixed(2)+'%';o.z.style.left=(b[0]*100).toFixed(2)+'%';o.z.style.width=((b[2]-b[0])*100).toFixed(2)+'%';o.z.style.right='auto';o.z.classList.add('k93-fit');o.z.classList.toggle('k93-snap',!!r.snap);if(r.fs)o.z._fs=r.fs;tagPlace(el,o.z,r);});
 }
 /* v167 : petite étiquette « p. 191, 192 » + boutons, sur une même ligne, à droite d'une ligne courte de LA question */
+/* v168 : toutes les étiquettes d'un coup, juste avant l'affichage — d'abord lire la taille des pages, ensuite écrire.
+   (v167 lisait la taille après chaque écriture : la page entière était recalculée ~1000 fois par clic → site figé 20 s) */
+let TGQ=new Map(),TGR=0;
 function tagPlace(el,z,r){
-  const f=z.querySelector('.k167-f');if(!f)return;const tag=f.querySelector('.ca-qtag'),PW=el.clientWidth,PH=el.clientHeight,b=r.b,bh=(b[3]-b[1])*PH;if(!PW||!tag)return;
+  if(!TGQ.has(el))TGQ.set(el,new Map());TGQ.get(el).set(z,r);
+  if(!TGR)TGR=requestAnimationFrame(()=>{TGR=0;const Q=TGQ;TGQ=new Map();const L=[...Q].filter(([e])=>e.isConnected).map(([e,m])=>[m,e.clientWidth,e.clientHeight]);L.forEach(([m,w,h])=>m.forEach((r,z)=>{if(z.isConnected)tagPut(z,r,w,h);}));});
+}
+function tagPut(z,r,PW,PH){
+  const f=z.querySelector('.k167-f');if(!f)return;const tag=f.querySelector('.ca-qtag'),b=r.b,bh=(b[3]-b[1])*PH;if(!PW||!tag)return;
   const lh=(r.fs||.012)*PH,fs=clamp(lh*.8,8,10.5);f.style.setProperty('--k7s',fs.toFixed(1)+'px');
   const n=tag.textContent.length,tw=n*fs*.56+10,bw=5*Math.max(18,fs*2)+6,th=fs*1.25+2,
     /* place vraiment libre : aussi celle des lignes voisines que l'étiquette toucherait */
