@@ -1373,11 +1373,11 @@ function drawOverlays(){
     });
   }
   if($('ca-pages-annale').childElementCount){
-    const byP={};
-    P.qs.forEach(q=>{
+    const byP={},gone=new Set((P.qdel||[]).map(x=>x.q));   /* v166 : questions supprimées par l'utilisateur (kc-annq.js) */
+    [...P.qs,...gone].forEach(q=>{
       const l=linkOf(P,q.id),pg=l?[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p))].filter(Boolean):[];if(l&&l.src!=='page')pg.sort((a,b)=>a-b);
       const tag=l?`p. ${pg.join(', ')}${l.offTema&&!l.ok?' · autre thème ?':''}`:'pas dans le cours',uns=isUnsure(l),fix=!!(l&&l.moved);
-      const add=(p,y0,y1,first)=>{(byP[p]=byP[p]||[]).push({q,y0:Math.max(.006,y0),y1:Math.min(.985,y1),tag,l,uns,fix,first});};
+      const add=(p,y0,y1,first)=>{(byP[p]=byP[p]||[]).push({q,del:gone.has(q),y0:Math.max(.006,y0),y1:Math.min(.985,y1),tag,l,uns,fix,first});};
       /* du filet au-dessus du numéro jusqu'à la dernière ligne (« Cours : p. … », notes) */
       const pL=q.pageLast||q.pageEnd||q.page,yL=Math.max(q.yLast||0,q.yEnd||0,q.y+.03)+.012;
       const y0=q.y-.034;
@@ -1385,11 +1385,12 @@ function drawOverlays(){
       else{add(q.page,y0,.965,true);for(let k=q.page+1;k<pL;k++)add(k,.035,.965,false);add(pL,.035,yL,false);}
     });
     document.querySelectorAll('#ca-pages-annale .ca-page').forEach(el=>{
-      const zs=(byP[+el.dataset.p]||[]).sort((a,b)=>a.y0-b.y0);
+      const zs=(byP[+el.dataset.p]||[]).sort((a,b)=>a.y0-b.y0),AQ=window.kcAnnQ;
       zs.forEach((z,i)=>{const n=zs[i+1];if(n&&z.y1>n.y0-.004)z.y1=Math.max(z.y0+.02,n.y0-.004);});
-      el.querySelector('.ca-ov').innerHTML=zs.map(z=>`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse'):'Pas trouvée dans ce cours'}"><span class="ms">${z.l?(z.fix?'auto_fix_high':'menu_book'):'remove'}</span>${esc(z.tag)}</span><button type="button" class="ca-qex" data-qex="${z.q.id}" title="L’IA explique cette question : la bonne réponse et pourquoi les autres sont fausses"><span class="ms">psychology_alt</span><em>Expliquer</em></button>`:''}</div>`).join('');
+      el.querySelector('.ca-ov').innerHTML=zs.map(z=>z.del?`<div class="ca-qz del" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%"><span class="ca-qdl">${z.first?`Question supprimée <button type="button" data-aq="back" data-q="${z.q.id}">Remettre</button>`:''}</span></div>`:`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse'):'Pas trouvée dans ce cours'}"><span class="ms">${z.l?(z.fix?'auto_fix_high':'menu_book'):'remove'}</span>${esc(z.tag)}</span>${AQ?AQ.bar(z.q):''}`:''}</div>`).join('');
       if(window.kcFitQz)window.kcFitQz(el);   /* v92 : le cadre ne coupe plus la ligne « Cours : p. … » */
     });
+    if(window.kcAnnQ)window.kcAnnQ.paint();
   }
 }
 /* v134 : « page 12 / 266 » dans l'en-tête (le document qu'on fait défiler), clic = aller à une page */
@@ -1436,18 +1437,18 @@ function qMeta(q){const m=q.dup&&V&&V.qById.get(q.dup);return `${esc(q.exam||'An
 function qCard(q,opts){
   const P=V.P,l=linkOf(P,q.id),L='ABCDEFGH',uns=isUnsure(l);
   const pages=l?[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p).filter(Boolean))]:[];
-  const sec=secOf(P,q),R=sec&&P.temaR&&P.temaR[sec.i],chg=qChanged(P,q.id);
+  const sec=secOf(P,q),R=sec&&P.temaR&&P.temaR[sec.i],chg=qChanged(P,q.id),tx=window.kcAnnQ?window.kcAnnQ.shown(q):q;
   return `<div class="ca-qc${uns?' unsure':''}${opts&&opts.cur?' cur':''}" data-q="${q.id}">
     <div class="ca-qm"><span>${qMeta(q)}</span>${l?`<span class="ca-pill${uns?' warn':''}">${uns?'à vérifier':'p. '+pages.join(', ')}</span>`:'<span class="ca-pill off">pas dans le cours</span>'}</div>
-    <div class="ca-qt">${esc(q.text)}</div>
+    <div class="ca-qt">${esc(tx.text)}</div>
     ${!l&&q.aiHint?`<div class="ca-hint"><span class="ms" style="font-size:16px;vertical-align:-3px">lightbulb</span> ${q.aiHint.t?`L’IA indique la page <b>${q.aiHint.p}</b> : « ${esc(q.aiHint.t.slice(0,180))} ». Je n’ai pas retrouvé ce texte dans le PDF : clique sur « Placer à la main ».`:`L’annale indique la page <b>${q.aiHint.p}</b> du cours, sans passage surligné : clique sur « Placer à la main » si tu le trouves.`}</div>`:''}
     ${sec?`<div class="ca-sec"><span class="ms">bookmark</span><span>${esc(secShort(sec))}${R?` · cours p. ${R.a}–${R.b}`:''}</span><button class="ca-secb" data-a="setSec" data-q="${q.id}" title="Ce n’est pas le bon thème ? Choisis-en un autre">Changer</button></div>`:''}
     ${l&&l.doubt&&!l.ok?`<div class="ca-hint ca-moved"><span class="ms" style="font-size:16px;vertical-align:-3px">help</span> L’annale indique la page <b>${pages[0]}</b>, mais cette page ne parle pas des mêmes mots. La page <b>${l.doubt}</b> en parle : <button class="ca-secb" data-a="goPg" data-p="${l.doubt}">voir la p. ${l.doubt}</button></div>`:''}
     ${l&&l.offTema&&!l.ok?`<div class="ca-hint ca-moved"><span class="ms" style="font-size:16px;vertical-align:-3px">help</span> L’annale range cette question dans le ${esc(sec?secShort(sec):'thème indiqué')}${R?` (cours p. ${R.a}–${R.b})`:''}, mais le passage trouvé est p. ${esc((l.offTema.from||[]).join(', '))}. Si c’est juste : « C’est juste ». Sinon : « Changer » de thème ou « Placer à la main ».</div>`:''}
     ${l&&l.moved?`<div class="ca-hint ca-moved"><span class="ms" style="font-size:16px;vertical-align:-3px">auto_fix_high</span> Le PDF la plaçait p. ${esc((l.moved.from||[]).join(', '))}, hors du ${esc(sec?secShort(sec):'thème')} : je l’ai remise dans le bon thème. Vérifie, puis « C’est juste ».</div>`:''}
-    ${q.free?`<div class="ca-free"><b>Réponse</b><span>${esc(q.answers[0]||'')}</span></div>`:`<ol class="ca-ans">${q.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check</span>':''}</li>`).join('')}</ol>`}
+    ${q.free?`<div class="ca-free"><b>Réponse</b><span>${esc(tx.answers[0]||'')}</span></div>`:`<ol class="ca-ans">${tx.answers.map((a,k)=>`<li class="${k===q.correct?'ok':''}"><b>${L[k]}</b><span>${esc(a)}</span>${k===q.correct?'<span class="ms">check</span>':''}</li>`).join('')}</ol>`}
+    ${window.kcAnnQ?window.kcAnnQ.card(q):''}
     <div class="ca-qa">
-      <button class="btn btn-g btn-sm ca-exb" data-qex="${q.id}"><span class="ms">psychology_alt</span>Expliquer</button>
       ${l&&pages.length>1?pages.map(p=>`<button class="btn btn-g btn-sm" data-a="goSeg" data-s="${l.segs.find(x=>(V.segById.get(x)||{}).p===p)}"><span class="ms">menu_book</span>p. ${p}</button>`).join(''):l&&opts&&opts.go?`<button class="btn btn-g btn-sm" data-a="goq" data-q="${q.id}"><span class="ms">menu_book</span>Voir dans le cours</button>`:''}
       <button class="btn btn-g btn-sm" data-a="toAnnale" data-q="${q.id}"><span class="ms">quiz</span>Voir dans l’annale</button>
       ${uns?`<button class="btn btn-g btn-sm" data-a="ok" data-q="${q.id}"><span class="ms">check</span>C’est juste</button>`:''}
@@ -1475,18 +1476,19 @@ function renderPanel(){
   }
   const st=stats(P);
   const pend=new Set(P.pending||[]);
-  const chg=new Set(changedQs(P));
-  let list=P.qs.filter(q=>{const l=linkOf(P,q.id);return V.filter==='in'?!!l:V.filter==='uns'?isUnsure(l):V.filter==='rm'?chg.has(q.id):(!l&&!pend.has(q.id));});
+  const chg=new Set(changedQs(P)),AQ=window.kcAnnQ,nF=AQ?P.qs.filter(AQ.isFav).length:0,nD=(P.qdel||[]).length;   /* v166 : favoris, supprimées */
+  if(V.filter==='fav'&&!nF||V.filter==='del'&&!nD)V.filter='in';
+  let list=P.qs.filter(q=>{const l=linkOf(P,q.id);return V.filter==='in'?!!l:V.filter==='uns'?isUnsure(l):V.filter==='rm'?chg.has(q.id):V.filter==='fav'?AQ.isFav(q):(!l&&!pend.has(q.id));});
   if(V.sort==='cours')list=list.slice().sort((a,b)=>coursePos(a)-coursePos(b));
   const chip=(f,lab,n)=>`<button class="ca-chip${V.filter===f?' on':''}" data-a="filter" data-f="${f}">${lab} <b>${n}</b></button>`;
   pn.innerHTML=`<div class="ca-ph"><div><b>Questions de l’annale</b><small>clique pour aller au passage</small></div></div>
-    <div class="ca-chips">${chip('in','Dans ce cours',st.inC)}${chip('uns','À vérifier',st.uns)}${chip('none','Pas trouvées',st.none)}${chg.size?chip('rm','Corrigées par toi',chg.size):''}</div>
+    <div class="ca-chips">${chip('in','Dans ce cours',st.inC)}${chip('uns','À vérifier',st.uns)}${chip('none','Pas trouvées',st.none)}${nF?chip('fav','Favoris',nF):''}${chg.size?chip('rm','Corrigées par toi',chg.size):''}${nD?chip('del','Supprimées',nD):''}</div>
     <div class="ca-sortb"><span>Ordre :</span><button class="${V.sort!=='cours'?'on':''}" data-a="sort" data-s="annale">de l’annale</button><button class="${V.sort==='cours'?'on':''}" data-a="sort" data-s="cours">du cours</button></div>
     ${V.filter==='rm'?`<p class="ca-hint">Les questions dont tu as changé le passage. « Remettre » = comme au départ.${chg.size?' <button class="btn btn-g btn-sm" data-a="resetAll"><span class="ms">restart_alt</span>Tout remettre par défaut</button>':''}</p>`:''}
     ${V.filter==='none'&&list.length?'<p class="ca-hint">Souvent normal : l’annale couvre plusieurs cours. Si une question est bien dans ce cours, clique dessus puis « Placer à la main ».</p>':''}
     ${V.filter==='uns'&&list.length?'<p class="ca-hint">L’IA n’est pas sûre de ces passages : vérifie-les, puis « C’est juste » ou « Retirer ».</p>':''}
-    <div class="ca-list">${list.map(q=>{const l=linkOf(P,q.id),uns=isUnsure(l),pages=l?[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p).filter(Boolean))]:[];
-      return `<div class="ca-qiw"><button class="ca-qi${uns?' unsure':''}" data-a="openq" data-q="${q.id}"><span class="ca-qm"><span>${qMeta(q)}</span>${l?`<span class="ca-pill${uns?' warn':''}">${uns?'à vérifier':'p. '+pages.join(', ')}</span>`:''}</span><span class="ca-qt2">${esc(q.text)}</span></button>${V.filter==='rm'?`<button class="ca-rest" data-a="restoreQ" data-q="${q.id}" title="Remettre comme au départ"><span class="ms">undo</span>Remettre</button>`:''}</div>`;}).join('')||'<p class="ca-empty">Rien ici.</p>'}</div>`;
+    <div class="ca-list">${V.filter==='del'?P.qdel.map(AQ.gone).join(''):list.map(q=>{const l=linkOf(P,q.id),uns=isUnsure(l),pages=l?[...new Set(l.segs.map(s=>V.segById.get(s)&&V.segById.get(s).p).filter(Boolean))]:[];
+      return `<div class="ca-qiw"><button class="ca-qi${uns?' unsure':''}" data-a="openq" data-q="${q.id}"><span class="ca-qm"><span>${AQ&&AQ.isFav(q)?'<span class="ms k166-st" title="Favori">star</span>':''}${qMeta(q)}</span>${l?`<span class="ca-pill${uns?' warn':''}">${uns?'à vérifier':'p. '+pages.join(', ')}</span>`:''}</span><span class="ca-qt2">${esc(q.text)}</span></button>${V.filter==='rm'?`<button class="ca-rest" data-a="restoreQ" data-q="${q.id}" title="Remettre comme au départ"><span class="ms">undo</span>Remettre</button>`:''}</div>`;}).join('')||'<p class="ca-empty">Rien ici.</p>'}</div>`;
 }
 function openSheet(on){const v=$('ca-viewer');if(v)v.classList.toggle('sheet',on!==false);}
 async function goToPage(p){
@@ -1586,7 +1588,8 @@ function vClick(e){
     return;
   }
   /* v142 : « Expliquer » sur une question de l'annale */
-  const qx=e.target.closest('[data-qex]');if(qx){e.stopPropagation();explainQ(qx.dataset.qex,qx.closest('.ca-qz')||qx);return;}
+  const qx=e.target.closest('[data-aq]');if(qx){e.stopPropagation();if(qx.dataset.aq==='ex')explainQ(qx.dataset.q,qx.closest('.ca-qz')||qx);else if(window.kcAnnQ)window.kcAnnQ.act(qx.dataset.aq,qx.dataset.q);return;}
+  if(e.target.closest('.ca-qz.del'))return;
   const qz=e.target.closest('.ca-qz');
   if(qz){const l=linkOf(V.P,qz.dataset.q),sib=sibQs(qz.dataset.q);V.sel={type:'q',id:qz.dataset.q};V.selCur=null;if(l){goToSeg(l.segs[0],true).then(()=>{if(V){renderAll();if(sib.length>1)flashQs(sib,120);}});}else renderAll();openSheet(true);return;}
   const b=e.target.closest('[data-a]');if(!b)return;
@@ -1763,6 +1766,7 @@ function undoLastFix(){
   const P=V.P,h=P.hist.pop();
   (h.segs||[]).forEach(s=>{if(!V.segById.has(s.id)){P.segs.push(s);V.segById.set(s.id,s);}});
   h.links.forEach(([id,l,so])=>{if(l)P.links[id]=l;else delete P.links[id];const q=V.qById.get(id);if(q){if(so==null)delete q.secO;else q.secO=so;}});
+  if(h.aq&&window.kcAnnQ)window.kcAnnQ.undo(h.aq);
   saveSoon();renderAll();toast('Annulé : '+h.label,false,2600);return true;
 }
 const lkey=l=>l&&l.segs&&l.segs.length?l.segs.slice().sort().join(','):'';
@@ -1807,9 +1811,10 @@ async function annUpgrade(P){
   const lines=await window._annaleReadPdf(new Blob([P.annale],{type:'application/pdf'}),()=>{});
   const qs2=parseAnnale(lines);if(!qs2.length)return false;
   const key=q=>q.label?'L'+q.label:'N'+(q.examN||0)+'|'+q.num+'|'+clean(q.text).slice(0,40).toLowerCase();
-  const old=new Map(P.qs.map(q=>[key(q),q]));let mx=0;P.qs.forEach(q=>{const n=+String(q.id).replace(/\D/g,'');if(n>mx)mx=n;});
-  const out=qs2.map(n=>{const o=old.get(key(n));
-    if(o){old.delete(key(n));['page','y','pageEnd','yEnd','yLast','pageLast','sec','free','nic','text','answers','correct'].forEach(k=>{if(n[k]!==undefined)o[k]=n[k];else delete o[k];});if(n.coursP&&n.coursP.length)o.coursP=n.coursP;return o;}
+  const K0=q=>key(q.o0?Object.assign({},q,{text:q.o0.text}):q),off=new Set((P.qdel||[]).map(x=>K0(x.q)));
+  const old=new Map(P.qs.map(q=>[K0(q),q]));let mx=0;P.qs.concat((P.qdel||[]).map(x=>x.q)).forEach(q=>{const n=+String(q.id).replace(/\D/g,'');if(n>mx)mx=n;});
+  const out=qs2.filter(n=>!off.has(key(n))).map(n=>{const o=old.get(key(n));
+    if(o){old.delete(key(n));['page','y','pageEnd','yEnd','yLast','pageLast','sec','free','nic','text','answers','correct'].forEach(k=>{if(o.mod&&(k==='text'||k==='answers'||k==='correct'))return;if(n[k]!==undefined)o[k]=n[k];else delete o[k];});if(n.coursP&&n.coursP.length)o.coursP=n.coursP;return o;}
     n.id='Q'+(++mx);delete n.dup;if(n.coursP&&n.coursP.length)n.aiHint={p:n.coursP[0],t:''};return n;});
   old.forEach(o=>out.push(o));
   P.qs=out;P.secs=qs2.secs||[];P.annV=4;delete P.temaTried;

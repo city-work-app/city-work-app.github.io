@@ -180,7 +180,7 @@ async function convert(id){
   const secs=(P.secs||[]).filter(s=>ok.some(q=>sq(q)===s.i)),th=secs.length>1,cid=new Map();
   const course=(k,n)=>{if(!cid.has(k)){const c={id:uid(),folderId:fid,subFolderId:null,name:n,caId:P.id};C.push(c);cid.set(k,c.id);}return cid.get(k);};
   if(th)secs.forEach(s=>course(s.i,String(s.title||('Thème '+s.i)).slice(0,120)));
-  ok.forEach(q=>{const s=th&&secs.find(s=>s.i===sq(q));Q.push({id:uid(),courseId:s?course(s.i):course('',th?'Autres questions':name),question:String(q.text).trim(),answers:q.answers.map(txt),correct:q.correct,expl:q.expl||'',ca:q.id});});
+  ok.forEach(q=>{const s=th&&secs.find(s=>s.i===sq(q)),nid=uid();if(q.fav){const fv=GV('favoritedQuestions',null);if(fv)fv[nid]=true;}Q.push({id:nid,courseId:s?course(s.i):course('',th?'Autres questions':name),question:String(q.text).trim(),answers:q.answers.map(txt),correct:q.correct,expl:q.expl||'',ca:q.id});});
   if(typeof saveAll==='function')saveAll();
   notif(`« ${name} » est dans tes annales : ${ok.length} question${ok.length>1?'s':''}${all>ok.length?` (${all-ok.length} sans bonne réponse connue, laissée${all-ok.length>1?'s':''} de côté)`:''}`,'ok');
   return F.find(f=>f.id===fid);

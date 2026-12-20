@@ -132,7 +132,7 @@ async function render(v,d,e){
 function fit(d){const h=pane(d);if(!h||!h.clientWidth)return;const mid=h.scrollTop/Math.max(1,h.scrollHeight);h.style.setProperty('--w',Math.round(Math.min(h.clientWidth-(wide()?48:16),d==='ann'?860:1000)*V.z[d])+'px');h.scrollTop=mid*h.scrollHeight;if(V.pg&&V.pg[d])V.pg[d].poke();}
 const pos=r=>`left:${(r[0]*100).toFixed(2)}%;top:${(r[1]*100).toFixed(2)}%;width:${((r[2]-r[0])*100).toFixed(2)}%;height:${((r[3]-r[1])*100).toFixed(2)}%`;
 /* mes surlignages et mots effacés faits dans l'éditeur */
-const marks=(d,p)=>window.kcEdHtml?window.kcEdHtml((((V.P.ed||{})[d==='ann'?'annale':'course'])||[]).filter(o=>o.p===p)):'';   /* v158 : images et textes ajoutés aussi, sur toutes les pages */
+const marks=(d,p)=>window.kcEdHtml?window.kcEdHtml((((V.P.ed||{})[d==='ann'?'annale':'course'])||[]).filter(o=>d!=='ann'||!window.kcAnnQ||!window.kcAnnQ.hidden(V.P).has(o.id)).concat(d==='ann'&&window.kcAnnQ?window.kcAnnQ.edObjs(V.P,p):[]).filter(o=>o.p===p)):'';   /* v158 : images et textes ajoutés aussi, sur toutes les pages */
 const reMark=(v,d)=>{if(V===v)pane(d).querySelectorAll('.k146-pg').forEach(e=>{e.querySelector('.k146-ed').innerHTML=marks(d,+e.dataset.p);});};
 function drawAnn(){
   const v=V,t=v.T[v.t],a=t?t.a:[1,0],b=t?t.b:[v.sz.ann.length,1];let h='';

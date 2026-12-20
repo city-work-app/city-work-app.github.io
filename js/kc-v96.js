@@ -226,7 +226,7 @@ async function build(doc,pages,prog){
   const src=await L.PDFDocument.load(buf.slice(0),{ignoreEncryption:true,updateMetadata:false});
   let out=src;const n=src.getPageCount();pages=pages||Array.from({length:n},(_,i)=>i+1);
   if(pages.length!==n){out=await L.PDFDocument.create();prog(`Copie de ${pages.length} page${pages.length>1?'s':''}…`);await new Promise(r=>setTimeout(r,20));(await out.copyPages(src,pages.map(p=>p-1))).forEach(p=>out.addPage(p));}
-  const ed=K().edList(doc),by=new Map();ed.forEach(o=>{if(!by.has(o.p))by.set(o.p,[]);by.get(o.p).push(o);});
+  const hid=doc==='annale'&&window.kcAnnQ?window.kcAnnQ.hidden(K().VV().P):new Set(),ed=K().edList(doc).filter(o=>!hid.has(o.id)).concat(doc==='annale'&&window.kcAnnQ?window.kcAnnQ.edObjs(K().VV().P):[]),by=new Map();ed.forEach(o=>{if(!by.has(o.p))by.set(o.p,[]);by.get(o.p).push(o);});
   const todo=pages.map((p,i)=>[p,i]).filter(x=>by.has(x[0]));let font=null,k=0;
   if(todo.length)font=await out.embedFont(L.StandardFonts.Helvetica);
   for(const [p,i] of todo){prog(`Tes modifications : page ${++k} / ${todo.length}`);await bake(L,out,out.getPage(i),doc,p,by.get(p),font);}
