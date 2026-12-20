@@ -55,3 +55,4 @@
 #annales-hub-list .k163-ok{margin-left:0}
 .ah-gh .k163-nf{display:inline-flex;align-items:center;gap:4px;font:600 12.5px var(--kc-font);color:#22a35a;white-space:nowrap}
 .ah-gh .k163-nf i{font-size:14px;font-style:normal;font-variation-settings:'FILL' 1}
+#annales-hub-list .k163-done .ah-grp .ah-gh{opacity:.75}#annales-hub-list .k163-done .ah-grp .ah-gh:hover{opacity:1}

@@ -181,14 +181,22 @@ if(typeof _list==='function'){
     const gs=dirs(t);if(t==='annales'||!X||!X[t]||!X[t].length)return _list.apply(this,arguments);
     const F=finMap(),m=dmap(),valid=new Set(gs.map(g=>g.id)),all=X[t].filter(x=>!F[x.id]),isQ=!hit('\u0000');
     const fin=X[t].filter(x=>F[x.id]).sort((a,b)=>F[a.id]<F[b.id]?1:-1).map(x=>{const g=gs.find(g=>g.id===m[x.id]);return Object.assign({},x,{fin:1,finG:g?g.name:''});});
+    /* v164 : dossier dont tous les cours sont finis = il part en entier dans « Terminés » */
+    const over=g=>fin.some(x=>m[x.id]===g.id)&&!all.some(x=>m[x.id]===g.id),cards=L=>_list.call(this,t,Object.assign({},X,{[t]:L}),()=>true,empty);
+    const finCards=L=>{let h='';const rest=new Set(L);
+      gs.forEach((g,gi)=>{if(!over(g))return;const A=L.filter(x=>m[x.id]===g.id);if(!A.length)return;A.forEach(x=>rest.delete(x));const open=isQ||g.open!==false;
+        h+=`<section class="ah-grp k134-dir k139-dir${open?' open':''}" data-dir="${g.id}" style="--dc:${esc(dcol(g,gi))}"><div class="ah-gh" data-ddrop="${g.id}" onclick="kcAhDirToggle('${t}','${g.id}')" role="button" tabindex="0"><span class="ms ah-chev">chevron_right</span><span class="ms ah-fold">${open?'folder_open':'folder'}</span><b translate="no">${esc(g.name)}</b><em>${A.length}</em><button type="button" class="ah-mb" data-ahm="dir" data-id="${g.id}" aria-label="Options du dossier" title="Options du dossier"><span class="ms">more_horiz</span></button></div><div class="ah-gl" data-ddrop="${g.id}">${cards(A.map(x=>Object.assign({},x,{finG:''}))).replace(/^<section class="ah-card ah-grid">/,'<section class="ah-grid">')}</div></section>`;});
+      return h+(rest.size?cards([...rest]):'');};
     const finV=fin.filter(x=>hit(x.name)||(x.finG&&hit(x.finG)));
-    const end=finV.length?finHtml(t,finV,fin.length,isQ,L=>_list.call(this,t,Object.assign({},X,{[t]:L}),()=>true,empty)):'';
+    const end=finV.length?finHtml(t,finV,fin.length,isQ,finCards):'';
     if(!gs.length){if(!fin.length)return _list.apply(this,arguments);
       if(isQ&&finV.length&&!all.some(x=>hit(x.name)))return end;
       return (all.length?_list.call(this,t,Object.assign({},X,{[t]:all}),hit,empty):'<div class="ah-gempty">Tout est terminé, bravo !</div>')+end;}
     const sub=items=>{const Y=Object.assign({},X);Y[t]=items;return items.length?_list.call(this,t,Y,()=>true,empty):'';};
     let html='';let anyQ=false;
+    if(!all.length&&!isQ&&gs.every(over))return '<div class="ah-gempty">Tout est terminé, bravo !</div>'+end;
     gs.forEach((g,gi)=>{
+      if(over(g))return;
       const items=all.filter(x=>m[x.id]===g.id),nf=fin.filter(x=>m[x.id]===g.id).length,vis=hit(g.name)?items:items.filter(x=>hit(x.name));
       const q=!hit('\u0000');   /* recherche en cours ? (hit renvoie vrai pour tout quand il n'y a rien à chercher) */
       if(q&&!vis.length&&!hit(g.name))return;if(q)anyQ=true;
@@ -199,7 +207,7 @@ if(typeof _list==='function'){
           <b translate="no">${esc(g.name)}</b><em>${items.length}</em>${nf?`<span class="k163-nf" title="Dans « Terminés », en bas de la page"><i class="ms">check_circle</i>${nf} fini${nf>1?'s':''}</span>`:''}
           <button type="button" class="ah-mb" data-ahm="dir" data-id="${g.id}" aria-label="Options du dossier" title="Renommer ou supprimer le dossier"><span class="ms">more_horiz</span></button>
         </div>
-        <div class="ah-gl" data-ddrop="${g.id}">${sub(vis).replace(/^<section class="ah-card ah-grid">/,'<section class="ah-grid">')||`<div class="ah-gempty">${nf&&!items.length?'Tout est fini ici, bravo !':`Dossier vide. Glisse ${t==='pdf'?'un PDF':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».`}</div>`}</div></section>`;
+        <div class="ah-gl" data-ddrop="${g.id}">${sub(vis).replace(/^<section class="ah-card ah-grid">/,'<section class="ah-grid">')||`<div class="ah-gempty">Dossier vide. Glisse ${t==='pdf'?'un PDF':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».</div>`}</div></section>`;
     });
     const loose=all.filter(x=>(!m[x.id]||!valid.has(m[x.id]))&&hit(x.name));
     html+=`<h2 class="ah-h2">Sans dossier</h2><div class="k134-loose" data-ddrop="">${loose.length?sub(loose):`<div class="ah-gempty">Tout est rangé.</div>`}</div>`;
