@@ -184,7 +184,7 @@ function undo(h){
 }
 
 /* ═════════ 6. La petite barre ═════════ */
-const B=(a,q,ic,t,c)=>`<button type="button" class="k166-b${c?' '+c:''}" data-aq="${a}" data-q="${q.id}" title="${t}" aria-label="${t}"><span class="ms${c&&/\bon\b/.test(c)&&a==='fav'?' f':''}">${ic}</span></button>`;
+const B=(a,q,ic,t,c)=>`<button type="button" class="k166-b${c?' '+c:''}" data-aq="${a}" data-q="${q.id}" aria-label="${t}"><span class="ms${c&&/\bon\b/.test(c)&&a==='fav'?' f':''}">${ic}</span></button>`;
 function btns(q){
   const f=isFav(q),t=tr().get(q.id);
   return B('fav',q,'star',f?'Retirer des favoris':'Mettre en favori',f?'on':'')
@@ -193,7 +193,7 @@ function btns(q){
 }
 /* sur le PDF : l'étoile d'un favori et la langue d'une question traduite restent visibles, le reste apparaît avec la souris */
 const bar=q=>`<span class="k166-bar${isFav(q)?' fv':''}${tr().has(q.id)?' td':''}" role="group" aria-label="${esc(nameOf(q))}">${btns(q)}</span>`;
-const card=q=>`<span class="k166-cb" role="group">${btns(q)}</span>`;
+const card=q=>`<span class="k166-cb" role="group">${btns(q).replace(/ aria-label="([^"]*)"/g,' title="$1" aria-label="$1"')}</span>`;   /* v167 : sur le PDF, le nom du bouton s'affiche juste au-dessus de lui (kc-v167.css) */
 /* texte montré dans la liste de droite (traduit si demandé) */
 const shown=q=>{const t=tr().get(q.id);return t&&t.text?{text:t.text,answers:t.answers}:{text:q.text,answers:q.answers.map(txt)};};
 const gone=x=>`<div class="ca-qiw"><div class="ca-qi k166-dl"><span class="ca-qm"><span>${esc(nameOf(x.q))}</span></span><span class="ca-qt2">${esc(x.q.text)}</span></div><button class="ca-rest" data-aq="back" data-q="${x.q.id}" title="Remettre cette question"><span class="ms">undo</span>Remettre</button></div>`;

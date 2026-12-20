@@ -116,6 +116,8 @@ function merge(themes,sure){
 
 function detect(segs,pages,numPages){
   segs=segs||[];pages=pages||[];
+  /* v167 : modèle entraîné d'abord (kc-tema.js) ; les règles d'avant ne servent que s'il ne trouve rien */
+  const tm=window.kcTema?window.kcTema.find(segs,pages,numPages,mt,window._kcTemaM):[];if(tm.length>1)return parts(tm,segs,pages,numPages);
   const byP={};segs.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s);});
   /* 1. « TEMA n » : 1re page où apparaît chaque numéro (en début de ligne / de titre) */
   const found={};   /* mot-clé → [{n,p,label,title}] */
@@ -193,6 +195,10 @@ function detect(segs,pages,numPages){
   const sure=strong(byP,pages,numPages,rep,coverTitle);themes=merge(themes,sure);
   if(themes.length<2&&!(themes.length&&sure.some(c=>c.p===themes[0].p)))themes=[];
   themes=extras(byP,pages,numPages,themes,rep,coverTitle);if(themes.length<2)themes=[];
+  return parts(themes,segs,pages,numPages,byP,rep);
+}
+function parts(themes,segs,pages,numPages,byP,rep){
+  if(!byP){byP={};segs.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s);});rep=new Map();for(let p=1;p<=numPages;p++)new Set((byP[p]||[]).map(s=>norm(s.t).slice(0,60))).forEach(k=>rep.set(k,(rep.get(k)||0)+1));}
   /* 2. parties : la page « Índice / Sommaire » de chaque thème → la page où chaque titre réapparaît */
   const ranges=themes.length?themes.map((t,i)=>[t.p,(themes[i+1]?themes[i+1].p:numPages+1)-1]):[[1,numPages]];
   ranges.forEach((r,i)=>{

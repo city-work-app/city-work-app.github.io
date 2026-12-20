@@ -1,0 +1,16 @@
+/* kc-v167.css — 20 décembre 2026 : étiquette des pages + boutons d'une question d'annale sur une seule ligne (tagPlace dans kc-v91.js) */
+#ca-viewer .k167-f{position:absolute;right:4px;bottom:auto;top:auto;transform:translateY(-50%);z-index:4;display:inline-flex;align-items:center;gap:3px;pointer-events:none;max-width:100%}
+#ca-viewer .ca-qz:not(.k93-fit) .k167-f{bottom:2px;transform:none}
+#ca-viewer .ca-qz .k167-f .ca-qtag{position:static!important;transform:none!important;flex:none;display:inline-block;font:600 var(--k7s,9.5px)/1.25 var(--kc-font,'Manrope',sans-serif);padding:1px 5px;border-radius:5px;box-shadow:none;white-space:nowrap;pointer-events:auto;font-variant-numeric:tabular-nums}
+#ca-viewer .ca-qz .k167-f .k166-bar{position:static;transform:none;height:max(18px,calc(var(--k7s,9.5px)*2.1));flex:none}
+#ca-viewer .ca-qz .k167-f .k166-b{position:relative;width:max(18px,calc(var(--k7s,9.5px)*2));height:max(18px,calc(var(--k7s,9.5px)*2.1))}
+#ca-viewer .ca-qz .k167-f .k166-b .ms{font-size:max(13px,calc(var(--k7s,9.5px)*1.45))}
+/* toutes les lignes sont pleines : étiquette étroite dans la marge, une page par ligne ; les boutons passent au-dessus, au survol */
+#ca-viewer .k167-f.k167-m{max-width:none}
+#ca-viewer .k167-f.k167-m .ca-qtag{white-space:normal;max-width:var(--k7w,32px);box-sizing:border-box;padding:1px 3px;text-align:center}
+#ca-viewer .k167-f.k167-m .k166-bar{position:absolute!important;right:0;bottom:calc(100% + 3px)}
+/* nom du bouton : juste au-dessus de lui */
+#ca-viewer .k167-f .k166-b:hover::after,#ca-viewer .k167-f .k166-b:focus-visible::after{content:attr(aria-label);position:absolute;right:50%;bottom:calc(100% + 5px);transform:translateX(50%);white-space:nowrap;padding:3px 7px;border-radius:6px;background:#1f2733;color:#fff;font:600 11px/1.3 var(--kc-font,'Manrope',sans-serif);pointer-events:none;z-index:6}
+#ca-viewer .k167-f .k166-b.del:hover::after,#ca-viewer .k167-f .k166-b.del:focus-visible::after{right:0;transform:none}
+@media (hover:none){#ca-viewer .ca-qz.sel .k167-f .k166-bar{height:28px}#ca-viewer .ca-qz.sel .k167-f .k166-b{width:32px;height:28px}}
+.k167-bl{position:absolute;text-indent:0;white-space:nowrap}

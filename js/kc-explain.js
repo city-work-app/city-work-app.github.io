@@ -181,28 +181,31 @@ function tile(){
     p.classList.toggle('kex-sm',w<340);p.style.width=w+'px';p.style.maxHeight=hm+'px';p.style.top='auto';
     p.style.left=Math.round(L+(Rr-L-tw)/2+c*(w+g))+'px';p.style.bottom=(12+(rows-1-rw)*(hm+g))+'px';});
 }
+/* v167 : juste à côté de la question / du mot — dessous, sinon au-dessus, sinon collée sur le côté (avant : à l'autre bout de l'écran) */
+function paneOf(r){
+  const cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;
+  for(const id of ['ca-scroll-annale','ca-scroll-course']){const e=D.getElementById(id);if(!e)continue;const b=e.getBoundingClientRect();if(b.width>80&&b.height>80&&cx>=b.left&&cx<=b.right&&cy>=b.top-60&&cy<=b.bottom+60)return b;}
+  return null;
+}
 function place(p,r){
   if(innerWidth<640){p.classList.add('kex-sheet');return;}
   r=r||{left:innerWidth/2,right:innerWidth/2,top:innerHeight/3,bottom:innerHeight/3};
-  /* du côté opposé au mot choisi (la phrase reste lisible) ; hauteur maximale prévue pour qu'elle ne dépasse jamais en bas */
-  const w=p.offsetWidth,hMax=Math.min(560,innerHeight*.74),cx=(r.left+r.right)/2;
-  /* panneau cours du QCM : la fenêtre reste dans le panneau (la question et les réponses restent visibles), sous ou au-dessus du mot */
-  const bx=S&&S.o.box;
-  if(bx&&bx.right-bx.left>=w+16){
-    const x=Math.max(bx.left+8,Math.min(cx-w/2,bx.right-w-8));
-    const hE=Math.min(hMax,340);   /* hauteur probable d'une première réponse (fit() la remonte si elle grandit) */
-    let y=r.bottom+12;if(y+hE>innerHeight-10){y=r.top-hE-12;if(y<64)y=innerHeight-hE-10;}
-    p.style.left=Math.round(x)+'px';p.style.top=Math.round(Math.max(64,y))+'px';return;}
-  let x=cx<innerWidth/2?Math.max(r.right+16,innerWidth-w-18):Math.min(r.left-w-16,18);
-  if(x+w>innerWidth-8||x<8)x=cx<innerWidth/2?innerWidth-w-18:18;
-  p.style.left=Math.round(Math.max(8,Math.min(x,innerWidth-w-8)))+'px';
-  p.style.top=Math.round(Math.max(64,Math.min(r.top-40,innerHeight-hMax-10)))+'px';
+  const o=S&&S.o||{},w=p.offsetWidth,hMax=Math.min(560,innerHeight*.74),pn=paneOf(r),bx=o.box||pn,g=8;
+  const T0=Math.max(56,pn?pn.top+4:0),B0=innerHeight-10,top=Math.max(T0,Math.min(r.top,B0)),bot=Math.min(B0,Math.max(r.bottom,T0)),L0=bx&&bx.right-bx.left>=w+16?Math.max(8,bx.left+8):8,R0=bx&&bx.right-bx.left>=w+16?Math.min(innerWidth-8,bx.right-8):innerWidth-8;
+  /* cadre large (une question) : alignée à droite, sous les boutons ; un mot : centrée dessus */
+  const x=Math.max(L0,Math.min(r.right-r.left>w?r.right-w:(r.left+r.right)/2-w/2,R0-w)),below=B0-bot-g,above=top-g-T0,st=p.style,put=(l,t,b,h)=>{st.left=Math.round(l)+'px';st.right='auto';st.top=t==null?'auto':Math.round(t)+'px';st.bottom=b==null?'':Math.round(b)+'px';st.maxHeight=Math.round(Math.min(hMax,h))+'px';};
+  if(below>=270||below>=230&&below>=above){put(x,bot+g,null,below);return;}
+  if(above>=230){put(x,null,innerHeight-top+g,above);return;}
+  const y=Math.max(T0,Math.min(r.top,B0-Math.min(hMax,420)));
+  if(r.right+g+w<=innerWidth-8){put(r.right+g,y,null,B0-y);return;}
+  if(r.left-g-w>=8){put(r.left-g-w,y,null,B0-y);return;}
+  if(below>=above)put(x,B0-Math.max(below,230),null,Math.max(below,230));else put(x,T0,null,Math.max(above,230));
 }
 function fit(p){if(!p||p.classList.contains('kex-sheet')||(p.classList.contains('kex-tl')&&!p._mv))return;const b=p.getBoundingClientRect();if(b.bottom>innerHeight-8)p.style.top=Math.round(Math.max(8,innerHeight-8-b.height))+'px';}
 function drag(p){
   const h=p.querySelector('.kex-h');let st=null;
   h.addEventListener('pointerdown',e=>{if(e.target.closest('button')||p.classList.contains('kex-sheet'))return;const r=p.getBoundingClientRect();st={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId,x0:e.clientX,y0:e.clientY};h.setPointerCapture(e.pointerId);e.preventDefault();});
-  h.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;if(!st.on){if(Math.abs(e.clientX-st.x0)+Math.abs(e.clientY-st.y0)<5)return;st.on=true;if(!p._mv){p._mv=true;p.style.bottom='';tile();}}p.style.left=Math.round(Math.max(0,Math.min(e.clientX-st.x,innerWidth-80)))+'px';p.style.top=Math.round(Math.max(0,Math.min(e.clientY-st.y,innerHeight-40)))+'px';});
+  h.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;if(!st.on){if(Math.abs(e.clientX-st.x0)+Math.abs(e.clientY-st.y0)<5)return;st.on=true;if(!p._mv){p._mv=true;p.style.bottom='';p.style.maxHeight='';tile();}}p.style.left=Math.round(Math.max(0,Math.min(e.clientX-st.x,innerWidth-80)))+'px';p.style.top=Math.round(Math.max(0,Math.min(e.clientY-st.y,innerHeight-40)))+'px';});
   const end=e=>{if(st&&e.pointerId===st.id)st=null;};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
 }
 function onClick(e){

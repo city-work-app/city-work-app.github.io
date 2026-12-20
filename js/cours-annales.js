@@ -1387,7 +1387,7 @@ function drawOverlays(){
     document.querySelectorAll('#ca-pages-annale .ca-page').forEach(el=>{
       const zs=(byP[+el.dataset.p]||[]).sort((a,b)=>a.y0-b.y0),AQ=window.kcAnnQ;
       zs.forEach((z,i)=>{const n=zs[i+1];if(n&&z.y1>n.y0-.004)z.y1=Math.max(z.y0+.02,n.y0-.004);});
-      el.querySelector('.ca-ov').innerHTML=zs.map(z=>z.del?`<div class="ca-qz del" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%"><span class="ca-qdl">${z.first?`Question supprimée <button type="button" data-aq="back" data-q="${z.q.id}">Remettre</button>`:''}</span></div>`:`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse'):'Pas trouvée dans ce cours'}"><span class="ms">${z.l?(z.fix?'auto_fix_high':'menu_book'):'remove'}</span>${esc(z.tag)}</span>${AQ?AQ.bar(z.q):''}`:''}</div>`).join('');
+      el.querySelector('.ca-ov').innerHTML=zs.map(z=>z.del?`<div class="ca-qz del" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%"><span class="ca-qdl">${z.first?`Question supprimée <button type="button" data-aq="back" data-q="${z.q.id}">Remettre</button>`:''}</span></div>`:`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="k167-f">${AQ?AQ.bar(z.q):''}<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse : '+esc(z.tag)):'Pas trouvée dans ce cours'}">${esc(z.l?z.tag:'hors cours')}${z.l&&(z.fix||z.uns)?' ?':''}</span></span>`:''}</div>`).join('');
       if(window.kcFitQz)window.kcFitQz(el);   /* v92 : le cadre ne coupe plus la ligne « Cours : p. … » */
     });
     if(window.kcAnnQ)window.kcAnnQ.paint();
@@ -1431,7 +1431,7 @@ function explainQ(qid,el){
   const L='ABCDEFGH',l=linkOf(P,q.id),cut=l?l.segs.map(s=>V.segById.get(s)).filter(Boolean).map(s=>`(p. ${s.p}) ${s.t||''}`).join('\n').slice(0,2400):'';
   const term=q.text+'\n'+(q.free?`Réponse : ${q.answers[0]||''}`:q.answers.map((a,k)=>`${L[k]}. ${a}${k===q.correct?'  ✓':''}`).join('\n'));
   const b=el.getBoundingClientRect();
-  window.kcExplain({mode:'q',term,show:q.text,label:q.label||(q.num?'Q'+q.num:''),ctx:cut,course:P.name,rect:{left:b.left,right:b.right,top:b.top,bottom:b.bottom}});
+  window.kcExplain({mode:'q',term,show:q.text,label:q.label||(q.num?'Q'+q.num:''),ctx:cut,course:P.name,near:1,rect:{left:b.left,right:b.right,top:b.top,bottom:b.bottom}});
 }
 function qMeta(q){const m=q.dup&&V&&V.qById.get(q.dup);return `${esc(q.exam||'Annale')}${q.label?` · ${esc(q.label)}`:q.num?` · Q${q.num}`:''}${q.dup?` · <span title="Même question que ${m?esc((m.exam||'')+' Q'+(m.num||'')):'une autre'} : comptée une seule fois">doublon</span>`:''}`;}
 function qCard(q,opts){
