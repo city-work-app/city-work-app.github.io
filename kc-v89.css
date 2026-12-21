@@ -177,3 +177,16 @@ body.k89-mhdrag,body.k89-mhdrag *{cursor:grabbing!important;user-select:none}
 .k89-addname{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;height:30px;padding:0 12px;border-radius:999px;border:1px dashed var(--kc-border);background:none;color:var(--kc-ink-2);font:600 13px var(--kc-font);cursor:pointer}
 .k89-addname:hover{color:var(--kc-ink);border-color:var(--kc-primary)}
 .k89-addname .ms{font-size:16px}
+
+/* v171 (21 déc. 2026) : coche « Titres likés » du lecteur Spotify (#sp-like-btn, spotify.js) */
+.sp-like{flex:0 0 auto;display:grid;place-items:center;width:28px;height:28px;margin:0 2px 0 4px;padding:0;border:none;border-radius:50%;background:none;color:var(--on-sv);opacity:.7;cursor:pointer;transition:opacity .15s,background .15s,color .15s,transform .15s}
+.sp-like[hidden]{display:none!important}
+.sp-like .ms{font-size:22px}
+.sp-like:hover{opacity:1;background:rgba(127,127,127,.14)}
+.sp-like.on{color:#1DB954;opacity:1}
+.sp-like.on .ms{font-variation-settings:'FILL' 1}
+.sp-like.unk{opacity:.4}
+.sp-like.pop{animation:spLikePop .3s ease}
+@keyframes spLikePop{40%{transform:scale(1.25)}}
+body.sph-lk0 #sp-topbar:not(.kq-in) .sp-like,body.spq-lk0 #screen-quiz #sp-topbar.kq-in .sp-like{display:none!important}
+.k89-spp-lk{font-size:20px;color:#1DB954;margin-left:auto}

@@ -85,7 +85,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v86.css?v=9">
 <link rel="stylesheet" href="kc-v87.css?v=1">
 <link rel="stylesheet" href="kc-v88.css?v=1">
-<link rel="stylesheet" href="kc-v89.css?v=3">
+<link rel="stylesheet" href="kc-v89.css?v=4">
 <link rel="stylesheet" href="kc-v90.css?v=1">
 <link rel="stylesheet" href="kc-v91.css?v=4">
 <link rel="stylesheet" href="kc-v94.css?v=2">
@@ -179,6 +179,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
         <div id="sp-track" class="sp-track">—</div>
         <div id="sp-artist" class="sp-artist">—</div>
       </div>
+      <button type="button" class="sp-like" id="sp-like-btn" onclick="spLikeToggle(event)" title="Ajouter à tes Titres likés" aria-label="Ajouter à tes Titres likés" hidden><span class="ms">add_circle</span></button>
       <div class="sp-controls">
         <button class="sp-btn" onclick="spotifyPrev()" title="Précédent"><span class="ms">skip_previous</span></button>
         <button class="sp-btn sp-btn--play" onclick="spotifyPlayPause()" title="Play/Pause"><span class="ms" id="sp-play-icon">play_circle</span></button>
@@ -2964,7 +2965,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/audio.js?v=2",
   "js/datepicker.js?v=1",
   "js/app.js?v=13",
-  "js/spotify.js?v=19",
+  "js/spotify.js?v=20",
   "js/pdf-import.js?v=7",
   "js/annale-import.js?v=9",
   "js/kc-pdfsync.js?v=1",
@@ -2991,7 +2992,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-layout.js?v=13",
   "js/kc-stats.js?v=10",
   "js/kc-polish.js?v=7",
-  "js/kc-shortcuts.js?v=16",
+  "js/kc-shortcuts.js?v=17",
   "js/kc-v72.js?v=4",
   "js/kc-ambiance.js?v=5",
   "js/kc-colors.js?v=5",
@@ -3013,7 +3014,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-v86.js?v=3",
   "js/kc-v87.js?v=2",
   "js/kc-v88.js?v=12",
-  "js/kc-v89.js?v=12",
+  "js/kc-v89.js?v=13",
   "js/kc-tema.js?v=1",
   "js/kc-v90.js?v=167",
   "js/kc-v91.js?v=31",

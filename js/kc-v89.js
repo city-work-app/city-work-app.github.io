@@ -325,13 +325,14 @@ wrapFn('renderHome',()=>setTimeout(helloName,30));
 
 /* ═════════ 7. Réglages du lecteur de musique ═════════ */
 const SPK='kp_spui';
-const SP_DEF={home:{title:1,ctl:'all',shape:'rd',size:'m'},quiz:{same:0,title:1,ctl:'all',shape:'ci',size:'s'}};
+const SP_DEF={home:{title:1,like:1,ctl:'all',shape:'rd',size:'m'},quiz:{same:0,title:1,like:1,ctl:'all',shape:'ci',size:'s'}};   /* v171 : like = coche « Titres likés » */
 function spCfg(){const o=J(SPK,{});return {home:Object.assign({},SP_DEF.home,o.home||{}),quiz:Object.assign({},SP_DEF.quiz,o.quiz||{})};}
 function spApply(){
   const c=spCfg(),b=D.body,q=c.quiz.same?Object.assign({},c.home,{same:1}):c.quiz;
   ['home','quiz'].forEach(k=>{const x=k==='home'?c.home:q,p=k==='home'?'sph':'spq';
-    ['t0','ca','cp','cn','s-ci','s-rd','s-sq','z-s','z-m','z-l'].forEach(s=>b.classList.remove(p+'-'+s));
+    ['t0','lk0','ca','cp','cn','s-ci','s-rd','s-sq','z-s','z-m','z-l'].forEach(s=>b.classList.remove(p+'-'+s));
     if(!x.title)b.classList.add(p+'-t0');
+    if(!+x.like)b.classList.add(p+'-lk0');
     b.classList.add(p+'-c'+(x.ctl==='none'?'n':x.ctl==='play'?'p':'a'));
     b.classList.add(p+'-s-'+(x.shape||'rd'));b.classList.add(p+'-z-'+(x.size||'m'));});
   /* titre demandé exprès pendant le QCM : visible même quand la place manque (avant : caché sous 1250 px ou avec le cours à droite) */
@@ -343,6 +344,7 @@ function spPrev(x){
   const shape=x.shape==='ci'?'50%':x.shape==='sq'?'3px':'9px',sz=x.size==='s'?30:x.size==='l'?44:36;
   return `<div class="k89-spp"><span class="k89-spp-c" style="width:${sz}px;height:${sz}px;border-radius:${shape}"><span class="ms">music_note</span></span>
     ${x.title?'<span class="k89-spp-t"><b>Titre du morceau</b><small>Artiste</small></span>':''}
+    ${+x.like?'<span class="ms f k89-spp-lk">check_circle</span>':''}
     ${x.ctl==='none'?'':`<span class="k89-spp-b">${x.ctl==='all'?'<span class="ms">skip_previous</span>':''}<span class="ms k89-pl">pause_circle</span>${x.ctl==='all'?'<span class="ms">skip_next</span>':''}<span class="ms">expand_more</span></span>`}</div>`;
 }
 function spBody(tab){
@@ -353,6 +355,7 @@ function spBody(tab){
     ${tab==='quiz'?`<label class="k89-sw"><input type="checkbox" data-spsame${x.same?' checked':''}><i></i><span>Le même lecteur que sur l’accueil</span></label>`:''}
     <div class="k89-srs${dis?' dis':''}">
       ${spRow('Titre et artiste','x','title',[[1,'Affichés','visibility'],[0,'Cachés','visibility_off']],x.title)}
+      ${spRow('Coche « Titres likés »','x','like',[[1,'Affichée','check_circle'],[0,'Cachée','visibility_off']],+x.like)}
       ${spRow('Boutons','x','ctl',[['all','Tous','skip_next'],['play','Lecture / pause','play_arrow'],['none','Aucun','block']],x.ctl)}
       ${spRow('Pochette','x','shape',[['ci','Ronde','circle'],['rd','Arrondie','rounded_corner'],['sq','Carrée','square']],x.shape)}
       ${spRow('Taille','x','size',[['s','Petite',''],['m','Moyenne',''],['l','Grande','']],x.size)}
@@ -368,7 +371,7 @@ window.kcMusicUiOpen=function(tab){
     const t=e.target.closest('[data-sptab]');if(t){cur=t.dataset.sptab;redraw();return;}
     const r=e.target.closest('[data-sprst]');if(r){SS(SPK,null);spApply();redraw();return;}
     const b=e.target.closest('[data-sp]');if(!b)return;
-    const o=J(SPK,{}),key=b.dataset.sp.split('.')[1];let v=b.dataset.v;if(key==='title')v=+v;
+    const o=J(SPK,{}),key=b.dataset.sp.split('.')[1];let v=b.dataset.v;if(key==='title'||key==='like')v=+v;
     o[cur]=Object.assign({},o[cur]||{},{[key]:v});if(cur==='quiz')o.quiz.same=0;JS(SPK,o);spApply();redraw();
   });
   Dg.el.addEventListener('change',e=>{if(e.target.matches('[data-spsame]')){const o=J(SPK,{});o.quiz=Object.assign({},o.quiz||{},{same:e.target.checked?1:0});JS(SPK,o);spApply();redraw();}});

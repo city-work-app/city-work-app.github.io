@@ -227,6 +227,8 @@ const ACT=[
   {id:'sp_down',grp:'Musique',n:'Spotify : baisser le son',def:'',soft:1,sp:1},
   /* v170 (21 déc. 2026) : Y = « J'aime » sur Spotify (ajoute le morceau en cours aux Titres likés) ; spr = Spotify seulement */
   {id:'sp_like',grp:'Musique',n:'Spotify : ajouter le titre à mes Titres likés',def:'y',soft:1,sp:1,spr:1},
+  /* v171 : U = enlever le morceau en cours des Titres likés */
+  {id:'sp_unlike',grp:'Musique',n:'Spotify : enlever le titre de mes Titres likés',def:'u',soft:1,sp:1,spr:1},
   {id:'amb',grp:'Musique',n:'Sons d’ambiance : lecture / pause',def:''},
   /* v76 (20 nov. 2026) : F = plein écran partout (pendant un quiz, F reste « Réponse D » ; Ma ville a déjà son propre F) */
   {id:'fs',grp:'Partout',n:'Plein écran',def:'f',soft:1,also:'Pendant un quiz'}   /* v134 : visible aussi dans l'onglet du quiz */
@@ -278,6 +280,12 @@ const RUN={
     if(r==='ok')spToast('favorite','Ajouté à tes Titres likés'+t);
     else if(r==='deja')spToast('favorite','Déjà dans tes Titres likés'+t);
     else if(r==='none')spToast('music_off','Aucun morceau à liker');
+    else spToast('error','Spotify a refusé · reconnecte Spotify si ça continue');}).catch(()=>spToast('error','Spotify ne répond pas'));},
+  sp_unlike:()=>{if(!window.spUnlikeNow)return;spToast('heart_minus','J’enlève…');window.spUnlikeNow().then(r=>{
+    const st=window.spGetState?window.spGetState():{},t=st.track?' « '+st.track+' »':'';
+    if(r==='ok')spToast('heart_minus','Enlevé de tes Titres likés'+t);
+    else if(r==='deja')spToast('heart_minus','Pas dans tes Titres likés'+t);
+    else if(r==='none')spToast('music_off','Aucun morceau en cours');
     else spToast('error','Spotify a refusé · reconnecte Spotify si ça continue');}).catch(()=>spToast('error','Spotify ne répond pas'));},
   fs:()=>fsToggle(),
   amb:()=>{if(typeof window.kcAmbToggle!=='function')return;const on=window.kcAmbToggle();spToast(on?'graphic_eq':'pause',on?'Sons d’ambiance':'Sons d’ambiance en pause');}

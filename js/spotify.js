@@ -93,6 +93,7 @@
   let _siteMus = false;
   function spShowIdle(kind) {
     _currentTrackId = null;
+    spLikeUi();
     const tEl = document.getElementById('sp-track'), aEl = document.getElementById('sp-artist');
     const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
     let M = null; try { M = window.kcMusicState && window.kcMusicState(); } catch (e) {}
@@ -171,16 +172,59 @@
     return !!(await spFetch('/me/library?uris=' + encodeURIComponent(t.uri), 'PUT') || await spFetch('/me/tracks?ids=' + t.id, 'PUT'));
   };
   /* v170 (21 déc. 2026) : touche Y = ajouter le morceau en cours aux « Titres likés ».
-     Renvoie 'ok' | 'deja' | 'off' (pas connecté) | 'none' (rien / podcast) | 'err' */
-  window.spLikeNow = async function () {
-    if (!spToken) return 'off';
+     v171 : touche U = l'enlever ; coche dans le lecteur (#sp-like-btn) = vert si déjà liké, clic = ajouter / enlever.
+     Réponses : 'ok' | 'deja' (déjà dans l'état voulu) | 'off' (pas connecté) | 'none' (rien / podcast) | 'err' */
+  const _liked = {};   /* id → { v: true/false, at: date } */
+  let _likeAsk = null;
+  function spLikeTarget() {
     const id = _currentTrackId;   /* l'id suit tout de suite « suivant » ; _trackUrl attend la relecture */
-    if (!id || _trackUrl === 'spotify:episode:' + id) return 'none';
-    const uri = 'spotify:track:' + id;
-    const has = await spFetch('/me/library/contains?uris=' + encodeURIComponent(uri)) || await spFetch('/me/tracks/contains?ids=' + id);
-    if (Array.isArray(has) && has[0] === true) return 'deja';
-    const ok = await spFetch('/me/library?uris=' + encodeURIComponent(uri), 'PUT') || await spFetch('/me/tracks?ids=' + id, 'PUT');
+    if (!id || _siteMus || _trackUrl === 'spotify:episode:' + id) return null;
+    return { id, uri: 'spotify:track:' + id };
+  }
+  async function spIsLiked(t) {
+    const has = await spFetch('/me/library/contains?uris=' + encodeURIComponent(t.uri)) || await spFetch('/me/tracks/contains?ids=' + t.id);
+    return Array.isArray(has) ? has[0] === true : null;
+  }
+  function spLikeUi() {
+    const b = document.getElementById('sp-like-btn'); if (!b) return;
+    const t = spToken && spLikeTarget(), pl = document.getElementById('sp-player');
+    if (!t || (pl && pl.classList.contains('sp-idle'))) { b.hidden = true; return; }
+    b.hidden = false;
+    const c = _liked[t.id], on = !!(c && c.v);
+    b.classList.toggle('on', on); b.classList.toggle('unk', !c);
+    b.querySelector('.ms').textContent = on ? 'check_circle' : 'add_circle';
+    b.title = on ? 'Dans tes Titres likés · clic pour l’enlever' : 'Ajouter à tes Titres likés';
+    b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    /* état inconnu ou vieux d'une minute (on a pu liker depuis l'appli Spotify) → on redemande */
+    if ((!c || Date.now() - c.at > 60000) && _likeAsk !== t.id) {
+      _likeAsk = t.id;
+      spIsLiked(t).then(v => { _likeAsk = null; if (v !== null) { _liked[t.id] = { v, at: Date.now() }; } else if (_liked[t.id]) _liked[t.id].at = Date.now(); if (_currentTrackId === t.id && v !== null) spLikeUi(); });
+    }
+  }
+  document.addEventListener('kc-sp-change', () => setTimeout(spLikeUi, 0));
+  window.spLikeUi = spLikeUi;
+  async function spLikeSet(want) {
+    if (!spToken) return 'off';
+    const t = spLikeTarget(); if (!t) return 'none';
+    const has = await spIsLiked(t);
+    if (has === want) { _liked[t.id] = { v: want, at: Date.now() }; spLikeUi(); return 'deja'; }
+    const m = want ? 'PUT' : 'DELETE';
+    const ok = await spFetch('/me/library?uris=' + encodeURIComponent(t.uri), m) || await spFetch('/me/tracks?ids=' + t.id, m);
+    if (ok) { _liked[t.id] = { v: want, at: Date.now() }; spLikeUi(); }
     return ok ? 'ok' : 'err';
+  }
+  window.spLikeNow = () => spLikeSet(true);
+  window.spUnlikeNow = () => spLikeSet(false);
+  /* clic sur la coche : change tout de suite, puis Spotify confirme (sinon on remet comme avant) */
+  window.spLikeToggle = async function (ev) {
+    if (ev) ev.stopPropagation();
+    const t = spLikeTarget(); if (!t) return;
+    const c = _liked[t.id], want = !(c && c.v);
+    _liked[t.id] = { v: want, at: Date.now() }; spLikeUi();
+    const b = document.getElementById('sp-like-btn'); if (b) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    const m = want ? 'PUT' : 'DELETE';
+    const ok = await spFetch('/me/library?uris=' + encodeURIComponent(t.uri), m) || await spFetch('/me/tracks?ids=' + t.id, m);
+    if (!ok) { _liked[t.id] = { v: !want, at: Date.now() }; spLikeUi(); if (typeof showNotif === 'function') showNotif('Spotify a refusé · reconnecte Spotify si ça continue', 'err'); }
   };
   window.spAddTrack = async function (name, artist) {
     const t = await window.spFindTrack(name, artist);
