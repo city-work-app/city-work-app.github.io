@@ -225,6 +225,8 @@ const ACT=[
   {id:'sp_prev',grp:'Musique',n:'Musique : morceau précédent',def:'',soft:1,sp:1},
   {id:'sp_up',grp:'Musique',n:'Spotify : monter le son',def:'',soft:1,sp:1},
   {id:'sp_down',grp:'Musique',n:'Spotify : baisser le son',def:'',soft:1,sp:1},
+  /* v170 (21 déc. 2026) : Y = « J'aime » sur Spotify (ajoute le morceau en cours aux Titres likés) ; spr = Spotify seulement */
+  {id:'sp_like',grp:'Musique',n:'Spotify : ajouter le titre à mes Titres likés',def:'y',soft:1,sp:1,spr:1},
   {id:'amb',grp:'Musique',n:'Sons d’ambiance : lecture / pause',def:''},
   /* v76 (20 nov. 2026) : F = plein écran partout (pendant un quiz, F reste « Réponse D » ; Ma ville a déjà son propre F) */
   {id:'fs',grp:'Partout',n:'Plein écran',def:'f',soft:1,also:'Pendant un quiz'}   /* v134 : visible aussi dans l'onglet du quiz */
@@ -271,6 +273,12 @@ const RUN={
   sp_next:()=>{if(mus('next','skip_next','Suivant'))return;fn('spotifyNext');spToast('skip_next','Morceau suivant');},
   sp_prev:()=>{if(mus('prev','skip_previous','Précédent'))return;fn('spotifyPrev');spToast('skip_previous','Morceau précédent');},
   sp_up:()=>spVol(10),sp_down:()=>spVol(-10),
+  sp_like:()=>{if(!window.spLikeNow)return;spToast('favorite','J’aime…');window.spLikeNow().then(r=>{
+    const st=window.spGetState?window.spGetState():{},t=st.track?' « '+st.track+' »':'';
+    if(r==='ok')spToast('favorite','Ajouté à tes Titres likés'+t);
+    else if(r==='deja')spToast('favorite','Déjà dans tes Titres likés'+t);
+    else if(r==='none')spToast('music_off','Aucun morceau à liker');
+    else spToast('error','Spotify a refusé · reconnecte Spotify si ça continue');}).catch(()=>spToast('error','Spotify ne répond pas'));},
   fs:()=>fsToggle(),
   amb:()=>{if(typeof window.kcAmbToggle!=='function')return;const on=window.kcAmbToggle();spToast(on?'graphic_eq':'pause',on?'Sons d’ambiance':'Sons d’ambiance en pause');}
 };
@@ -302,7 +310,7 @@ window.addEventListener('keydown',e=>{
   const ov=$('search-overlay');if(ov&&ov.classList.contains('open'))return;
   const c=combo(e);if(!c)return;
   const sp=spOn();
-  const hit=ACT.find(a=>(!a.quiz||inQuiz)&&(!a.sp||sp)&&keyOf(a)===c);
+  const hit=ACT.find(a=>(!a.quiz||inQuiz)&&(!a.sp||sp)&&(!a.spr||remoteOn())&&keyOf(a)===c);
   if(hit){e.preventDefault();e.stopImmediatePropagation();try{RUN[hit.id]();}catch(err){console.warn(err);}return;}
   /* touche d'origine qui ne sert plus (réattribuée) : on l'empêche de faire son ancienne action */
   const cu=custom();

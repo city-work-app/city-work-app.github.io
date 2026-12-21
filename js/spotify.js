@@ -170,6 +170,18 @@
     const t = await window.spFindTrack(name, artist); if (!t) return false;
     return !!(await spFetch('/me/library?uris=' + encodeURIComponent(t.uri), 'PUT') || await spFetch('/me/tracks?ids=' + t.id, 'PUT'));
   };
+  /* v170 (21 déc. 2026) : touche Y = ajouter le morceau en cours aux « Titres likés ».
+     Renvoie 'ok' | 'deja' | 'off' (pas connecté) | 'none' (rien / podcast) | 'err' */
+  window.spLikeNow = async function () {
+    if (!spToken) return 'off';
+    const id = _currentTrackId;   /* l'id suit tout de suite « suivant » ; _trackUrl attend la relecture */
+    if (!id || _trackUrl === 'spotify:episode:' + id) return 'none';
+    const uri = 'spotify:track:' + id;
+    const has = await spFetch('/me/library/contains?uris=' + encodeURIComponent(uri)) || await spFetch('/me/tracks/contains?ids=' + id);
+    if (Array.isArray(has) && has[0] === true) return 'deja';
+    const ok = await spFetch('/me/library?uris=' + encodeURIComponent(uri), 'PUT') || await spFetch('/me/tracks?ids=' + id, 'PUT');
+    return ok ? 'ok' : 'err';
+  };
   window.spAddTrack = async function (name, artist) {
     const t = await window.spFindTrack(name, artist);
     return t ? !!(await spFetch('/me/player/queue?uri=' + encodeURIComponent(t.uri), 'POST')) : false;
