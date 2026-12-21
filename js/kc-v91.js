@@ -759,8 +759,10 @@ async function tdPage(el){
 }
 /* les passages changent (clic, ajout, retrait) → couleurs recopiées, ou page retraduite si besoin */
 let SGT=null;
+/* v173 : la sélection de la souris qui apparaît / disparaît ne change rien à la page */
+function selMut(m){if(m.type!=='childList')return false;const c=n=>n.nodeType===1&&n.classList.contains('k91-sel');return m.target.classList&&m.target.classList.contains('k91-sel')||[...m.addedNodes,...m.removedNodes].every(c);}
 new MutationObserver(ms=>{
-  const pages=new Set();ms.forEach(m=>{const t=m.target;if(t.classList&&(t.classList.contains('ca-ov')||t.classList.contains('k91-ed'))){const el=pageOf(t);if(el)pages.add(el);}});
+  const pages=new Set();ms.forEach(m=>{const t=m.target;if(selMut(m))return;if(t.classList&&(t.classList.contains('ca-ov')||t.classList.contains('k91-ed'))){const el=pageOf(t);if(el)pages.add(el);}});
   if(!pages.size)return;clearTimeout(SGT);SGT=setTimeout(()=>pages.forEach(el=>{if(!el.isConnected)return;sgSync(el);const S=tdState();if(S&&S[el.dataset.doc||'study'])tdPage(el);}),60);
 }).observe(D.body,{childList:true,subtree:true});
 function tdRefresh(doc){pagesOf(doc).forEach(el=>{const lay=el.querySelector('.k91-tr');if(lay)lay.dataset.k='';if(el.dataset.r||el.dataset.done)tdPage(el);});tdUi();}
@@ -973,16 +975,29 @@ function selRects(words){
   const by=new Map();words.forEach(w=>{const k=w.li;const r=by.get(k);if(r){r[0]=Math.min(r[0],w.x0);r[1]=Math.min(r[1],w.y0);r[2]=Math.max(r[2],w.x1);r[3]=Math.max(r[3],w.y1);}else by.set(k,[w.x0,w.y0,w.x1,w.y1]);});
   return [...by.values()];
 }
+/* v173 (21 déc. 2026) : la sélection garde les mêmes morceaux et ne fait que les déplacer.
+   Avant : tout était effacé et recréé à chaque mouvement de souris → le navigateur recalculait toutes les pages (≈ 14 ms à chaque fois sur 61 pages). */
+let SELB=null;
 function selDraw(){
-  D.querySelectorAll('.k91-sel').forEach(x=>x.remove());
-  if(!SEL.el)return;
-  const lay=SEL.el.querySelector('.k91-ed');if(!lay)return;
-  const box=D.createElement('div');box.className='k91-sel'+(SEL.rect?' k135-zone':'');
-  const R=SEL.rect?[SEL.rect]:selRects(SEL.words);
-  box.innerHTML=R.map(r=>`<i style="${pos(r)}"></i>`).join('');
-  lay.appendChild(box);
+  const lay=SEL.el&&SEL.el.querySelector('.k91-ed');
+  if(!lay||(!SEL.rect&&!SEL.words.length)){D.querySelectorAll('.k91-sel').forEach(x=>x.remove());SELB=null;return;}
+  if(!SELB||SELB.parentNode!==lay){D.querySelectorAll('.k91-sel').forEach(x=>x.remove());SELB=D.createElement('div');SELB.innerHTML='<i hidden></i>'.repeat(6);SELB.className='k91-sel';lay.appendChild(SELB);}
+  const cl='k91-sel'+(SEL.rect?' k135-zone':'');if(SELB.className!==cl)SELB.className=cl;
+  const R=SEL.rect?[SEL.rect]:selRects(SEL.words),K=SELB.children;
+  while(K.length<R.length)SELB.insertAdjacentHTML('beforeend','<i hidden></i>'.repeat(6));
+  for(let k=0;k<K.length;k++){const r=R[k],x=K[k];if(!r){if(!x.hidden)x.hidden=true;continue;}const c=pos(r);if(x._c!==c){x._c=c;x.style.cssText=c;}if(x.hidden)x.hidden=false;}
 }
-function selClear(){SEL.el=null;SEL.words=[];SEL.rect=null;SEL.T=null;selDraw();const b=$('k91-selbar');if(b)b.remove();const t=$('k91-trpop');if(t)t.remove();}
+/* le cadre pendant qu'on le trace : posé au-dessus du document (rien n'est recalculé dans les pages), exactement au pixel de la souris */
+let LBX=null;
+function liveBox(el,r,b){
+  if(!LBX){const sc=scrollerOf(el.dataset.doc),q=(sc||D.documentElement).getBoundingClientRect(),w=D.createElement('div');w.className='k173-live';
+    w.style.cssText=`left:${q.left}px;top:${q.top}px;width:${sc?sc.clientWidth:innerWidth}px;height:${sc?sc.clientHeight:innerHeight}px`;
+    w.innerHTML='<i></i>';D.body.appendChild(w);LBX={w,i:w.firstChild,l:sc?q.left:0,t:sc?q.top:0};}
+  const x=b.left+r[0]*b.width-LBX.l,y=b.top+r[1]*b.height-LBX.t,st=LBX.i.style;
+  st.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;st.width=((r[2]-r[0])*b.width).toFixed(1)+'px';st.height=((r[3]-r[1])*b.height).toFixed(1)+'px';
+}
+function liveEnd(){if(LBX){LBX.w.remove();LBX=null;}}
+function selClear(){SEL.el=null;SEL.words=[];SEL.rect=null;SEL.T=null;SEL.at=null;selDraw();const b=$('k91-selbar');if(b)b.remove();const t=$('k91-trpop');if(t)t.remove();}
 function selText(){return fixText(SEL.words.map(w=>w.t).join(' '));}
 const wc=w=>[(w.x0+w.x1)/2,(w.y0+w.y1)/2];
 const hitW=(o,w)=>{const [cx,cy]=wc(w);return o.rects.some(r=>inR(r,cx,cy));};
@@ -1045,39 +1060,66 @@ function palPop(anchor,kind,cur,cb,opt){
   setTimeout(()=>D.addEventListener('pointerdown',function f(e){if(!m.isConnected){D.removeEventListener('pointerdown',f,true);return;}if(m.contains(e.target)||(e.target.closest&&e.target.closest('.k94-palb')))return;m.remove();D.removeEventListener('pointerdown',f,true);},true),0);
 }
 D.addEventListener('keydown',e=>{if(e.key==='Escape'){const p=D.querySelector('.k94-pal');if(p){p.remove();e.stopPropagation();}}},true);
+/* v173 : petite barre. Dedans : Traduire, Expliquer, les couleurs, et UNE case qui retient le dernier outil utilisé.
+   Tout le reste est rangé dans « … », avec son nom écrit. Elle s'ouvre du côté où la souris s'est arrêtée et suit le document. */
+const SBT={copy:['content_copy','Copier'],bd:['format_bold','Gras'],ul:['format_underlined','Souligner'],st:['strikethrough_s','Barrer'],rp:['edit_note','Remplacer le texte'],wo:['ink_eraser','Cacher'],note:['sticky_note_2','Ajouter une note'],zoom:['zoom_out_map','Agrandir en image']};
+const SBO={bd:'Enlever le gras',ul:'Ne plus souligner',st:'Ne plus barrer'};
+const sbList=txt=>txt?['copy','rp','note','wo']:['zoom','note','wo'];
+/* couleur déjà posée sur tous les mots choisis (null si plusieurs) */
+function hlNow(el,ws){const ms=edList(el.dataset.doc).filter(o=>o.p===+el.dataset.p&&o.t==='hl'&&o.rects&&!o.zone&&ws.some(w=>hitW(o,w)));return ms.length&&ms.every(m=>ceq(m.c,ms[0].c))?ms[0].c:null;}
 function selBar(){
   let b=$('k91-selbar');if(b)b.remove();
   if(!SEL.el||(!SEL.words.length&&!SEL.rect))return;
-  b=D.createElement('div');b.id='k91-selbar';b.className='k91-selbar';
-  const txt=!!SEL.words.length,st=txt?covState(SEL.el,SEL.words):{},doc=SEL.el.dataset.doc,S=tdState();
-  const tdOn=!!(S&&S[doc]),tsHit=txt&&tsAt(SEL.el,SEL.words).length;
-  b.innerHTML=`${!txt?'<button data-sa="zex" class="k130-ex" title="L’IA t’explique ce que tu as entouré (tableau, schéma, image…), gratuit"><span class="ms">psychology_alt</span>Expliquer</button><button data-sa="ztr" class="k91-pri" title="Traduire tout ce que tu as entouré"><span class="ms">translate</span>Traduire</button>':''}${txt?'<button data-sa="tr" class="k91-pri"><span class="ms">translate</span>Traduire</button><button data-sa="ex" class="k130-ex" title="L’IA t’explique ce mot ou ce passage, et à quoi il fait référence ici (gratuit)"><span class="ms">psychology_alt</span>Expliquer</button>':''}
-    ${tsHit?'<button data-sa="tsx" class="k93-orig" title="Enlever la traduction de ce passage"><span class="ms">undo</span>Remettre l’original</button>':''}
-    ${tdOn&&txt&&!tsHit?'<button data-sa="tdo" title="Voir le texte d’origine de ce passage (le reste reste traduit)"><span class="ms">visibility</span>Original ici</button>':''}
-    ${txt?'<button data-sa="copy" title="Copier le texte"><span class="ms">content_copy</span></button>':''}<span class="k91-sep"></span>
-    ${st.hl?'<button data-sa="hlx" class="k93-on" title="Enlever le surlignage"><span class="ms">format_color_reset</span>Enlever</button>':`<button data-sa="hl" data-c="${ED.c}" title="Surligner"><span class="ms">ink_highlighter</span></button>`}
-    ${swatchHtml('hl',st.hl?null:ED.c,'data-sc')}${lvlHtml('data-sl')}
-    ${txt?`<span class="k91-sep"></span><button data-sa="bd" class="${st.bd?'k93-on':''}" title="${st.bd?'Enlever le gras':'Mettre en gras'}"><span class="ms">format_bold</span></button><button data-sa="ul" class="${st.ul?'k93-on':''}" title="${st.ul?'Enlever le soulignement':'Souligner'}"><span class="ms">format_underlined</span></button><button data-sa="st" class="${st.st?'k93-on':''}" title="${st.st?'Ne plus barrer':'Barrer'}"><span class="ms">strikethrough_s</span></button>`:''}
-    <span class="k91-sep"></span><button data-sa="wo" title="Effacer (cacher ces mots)"><span class="ms">ink_eraser</span></button>
-    ${txt?'<button data-sa="rp" title="Remplacer par mon texte"><span class="ms">edit_note</span></button>':'<button data-sa="zoom" title="Agrandir cette zone (image)"><span class="ms">zoom_out_map</span></button>'}
-    <button data-sa="note" title="Ajouter une note"><span class="ms">sticky_note_2</span></button>`;
+  b=D.createElement('div');b.id='k91-selbar';b.className='k91-selbar k173-sb';
+  const txt=!!SEL.words.length,st=txt?covState(SEL.el,SEL.words):{},doc=SEL.el.dataset.doc,S=tdState(),kL=txt?'kp_sb_tx':'kp_sb_zn';
+  const tdOn=!!(S&&S[doc]),tsHit=txt&&tsAt(SEL.el,SEL.words).length,cur=st.hl?hlNow(SEL.el,SEL.words):null;
+  const all=(txt?['bd','ul','st']:[]).concat(sbList(txt));let last=LS(kL,all.includes('copy')?'copy':'zoom');if(!all.includes(last))last=all[0];
+  const nm=a=>st[a]?SBO[a]:SBT[a][1],bt=(a,ic,tip,c)=>`<button type="button" data-sa="${a}" class="${c||''}" data-tip="${tip}" aria-label="${tip}"><span class="ms">${ic}</span></button>`;
+  const row=(at,ic,t,c)=>`<button type="button" ${at} class="k173-r ${c||''}"><span class="ms">${ic}</span><span>${t}</span></button>`;
+  let cols=REC('hl');if(cur&&!cols.some(c=>ceq(c,cur)))cols=[cur].concat(cols.slice(0,4));
+  const orig=tsHit?bt('tsx','undo','Remettre l’original','k93-orig'):tdOn&&txt?bt('tdo','visibility','Original ici','k93-orig'):'';
+  b.innerHTML=(orig||bt(txt?'tr':'ztr','translate','Traduire','k173-tr'))+bt(txt?'ex':'zex','psychology_alt','Expliquer','k173-ex')
+    +`<span class="k91-sep"></span><span class="k173-cs">${cols.map(c=>{const on=cur&&ceq(c,cur),t=on?'Enlever le surlignage':esc(cName(c));return `<button type="button" data-sc="${c}" class="k173-c${on?' on':''}" style="--c:${c}" data-tip="${t}" aria-label="${t}">${on?'<span class="ms">close</span>':''}</button>`;}).join('')}</span><span class="k91-sep"></span>`
+    +bt(last,SBT[last][0],nm(last),st[last]?'k93-on':'')+`<button type="button" data-sbm data-tip="Plus d’outils" aria-label="Plus d’outils" aria-expanded="false"><span class="ms">more_horiz</span></button>
+    <div class="k173-m" hidden>${txt?`<div class="k173-f">${['bd','ul','st'].map(a=>`<button type="button" data-sa="${a}" class="${st[a]?'k93-on':''}" title="${nm(a)}" aria-label="${nm(a)}"><span class="ms">${SBT[a][0]}</span></button>`).join('')}</div>`:''}
+      ${orig?row('data-sa="tr"','translate',tsHit?'Traduire à nouveau':'Traduire'):''}${sbList(txt).map(a=>row(`data-sa="${a}"`,SBT[a][0],SBT[a][1])).join('')}
+      ${row('data-sbp','palette','Autre couleur')}${st.hl&&!cur?row('data-sa="hlx"','format_color_reset','Enlever le surlignage'):''}</div>`;
   D.body.appendChild(b);
   {const exb=b.querySelector('[data-sa="ex"]');if(exb){const go=()=>{try{if(SEL.el&&SEL.words.length)exWords(SEL.el,SEL.T||TXTR.get(tkey(SEL.el)),SEL.words.slice(),true);}catch(e){}};exb.addEventListener('pointerenter',go,{once:true});exb.addEventListener('pointerdown',go,{once:true});}}   /* v137 : l'IA démarre dès le survol */
   if(window.KAI&&KAI.warm&&KAI.hasKey&&KAI.hasKey())KAI.warm();if(window.KFAST)KFAST.warm();   /* v132 : connexion à l'IA préparée → « Expliquer » répond plus vite */
-  const R=SEL.rect?[SEL.rect]:selRects(SEL.words),pr=SEL.el.getBoundingClientRect();
-  const top=Math.min(...R.map(r=>r[1])),bot=Math.max(...R.map(r=>r[3])),l=Math.min(...R.map(r=>r[0])),r=Math.max(...R.map(r=>r[2]));
-  const dh=SEL.el.closest('.ca-scroll')&&SEL.el.closest('.ca-scroll').querySelector('.ca-dh'),minY=Math.max(60,dh&&dh.offsetHeight?dh.getBoundingClientRect().bottom+6:60);
-  let y=pr.top+top*pr.height-b.offsetHeight-10;if(y<minY)y=pr.top+bot*pr.height+10;
-  b.style.top=Math.round(clamp(y,60,innerHeight-b.offsetHeight-8))+'px';
-  b.style.left=Math.round(clamp(pr.left+(l+r)/2*pr.width-b.offsetWidth/2,8,innerWidth-b.offsetWidth-8))+'px';
+  selPlace();
   b.addEventListener('pointerdown',e=>e.stopPropagation());
-  b.addEventListener('click',e=>{
-    const x=e.target.closest('[data-ccx]');if(x){e.stopPropagation();ccDel(x.dataset.cck,x.dataset.ccx);selBar();return;}
-    const add=e.target.closest('[data-cpal]');if(add){e.stopPropagation();palPop(add,'hl',ED.c,c=>{ED.c=c;SS('kp_k91_c',c);selAct('hl',c);},{closeOnPick:true});return;}
-    const sc=e.target.closest('[data-sc]');if(sc){e.stopPropagation();ED.c=sc.dataset.sc;SS('kp_k91_c',ED.c);selAct('hl',ED.c);return;}
-    const sl=e.target.closest('[data-sl]');if(sl){e.stopPropagation();setLvl(+sl.dataset.sl);const S3=covState(SEL.el,SEL.words);if(S3.hl&&SEL.words.length){lvlOnWords(SEL.el,SEL.words);selBar();}else selAct('hl',ED.c);return;}
-    const a=e.target.closest('[data-sa]');if(!a)return;e.stopPropagation();selAct(a.dataset.sa,a.dataset.c);});
+  b.addEventListener('click',e=>{e.stopPropagation();
+    if(e.target.closest('[data-sbm]')){sbMenu(b);return;}
+    if(e.target.closest('[data-sbp]')){sbMenu(b,false);palPop(b.querySelector('[data-sbm]'),'hl',ED.c,c=>{ED.c=c;SS('kp_k91_c',c);selAct('hl',c);},{closeOnPick:true});return;}
+    const sc=e.target.closest('[data-sc]');if(sc){ED.c=sc.dataset.sc;SS('kp_k91_c',ED.c);selAct('hl',ED.c);return;}
+    const a=e.target.closest('[data-sa]');if(!a)return;if(SBT[a.dataset.sa])SS(kL,a.dataset.sa);selAct(a.dataset.sa);});
 }
+function sbMenu(b,on){
+  const m=b.querySelector('.k173-m');if(!m)return;if(on==null)on=m.hidden;m.hidden=!on;b.classList.toggle('open',on);b.querySelector('[data-sbm]').setAttribute('aria-expanded',on);if(!on)return;
+  const r=b.getBoundingClientRect(),h=m.offsetHeight+8,dn=innerHeight-r.bottom>=h+6,up=r.top>=h+6;
+  m.classList.toggle('up',b.classList.contains('dn')?!dn&&up:up||!dn);   /* du côté libre : jamais sur les mots choisis s'il y a la place */
+}
+/* près de l'endroit où la souris s'est arrêtée, sans cacher les mots choisis */
+function selPlace(){
+  const b=$('k91-selbar');if(!b||!SEL.el)return;
+  const R=SEL.rect?[SEL.rect]:selRects(SEL.words);if(!R.length)return;
+  const pr=SEL.el.getBoundingClientRect(),X=f=>pr.left+f*pr.width,Y=f=>pr.top+f*pr.height;
+  const top=Y(Math.min(...R.map(r=>r[1]))),bot=Y(Math.max(...R.map(r=>r[3]))),l=X(Math.min(...R.map(r=>r[0]))),r=X(Math.max(...R.map(r=>r[2])));
+  const sc=scrollerOf(SEL.el.dataset.doc),sr=sc?sc.getBoundingClientRect():{top:0,bottom:innerHeight,left:0,right:innerWidth},dh=sc&&sc.querySelector('.ca-dh');
+  const y0=Math.max(8,sr.top+6,dh&&dh.offsetHeight?dh.getBoundingClientRect().bottom+6:0),y1=Math.min(innerHeight-8,sr.bottom-6),w=b.offsetWidth,h=b.offsetHeight,g=8;
+  if(bot<y0-4||top>y1+4){b.style.visibility='hidden';return;}b.style.visibility='';
+  const at=SEL.at,ax=at?X(at.x):(l+r)/2,ay=at?Y(at.y):top,okU=top-h-g>=y0,okD=bot+g+h<=y1;
+  const dn=okD&&(!okU||(bot-top>90&&ay>(top+bot)/2));
+  let y=dn?bot+g:okU?top-h-g:clamp(ay+14,y0,y1-h);
+  let x0=Math.max(8,sr.left+6),x1=Math.min(innerWidth-8,sr.right-6);if(x1-x0<w){x0=8;x1=innerWidth-8;}
+  b.classList.toggle('dn',dn);b.style.top=Math.round(y)+'px';b.style.left=Math.round(clamp(clamp(ax,l,r)-w/2,x0,Math.max(x0,x1-w)))+'px';
+}
+let SPR=0;
+D.addEventListener('scroll',()=>{
+  if(PD&&PD.moved&&PD.le&&(PD.k==='rect'||PD.k==='txt')){MVE=PD.le;if(!MVR)MVR=requestAnimationFrame(moveNow);return;}   /* molette pendant qu'on trace : le cadre continue jusqu'à la souris */
+  if(SEL.el&&!SPR&&$('k91-selbar'))SPR=requestAnimationFrame(()=>{SPR=0;selPlace();});
+},{capture:true,passive:true});
 /* ajoute un effet (surligner, gras, souligner, barrer) sur des mots ; s'il couvre déjà tout → il s'enlève (comme Ctrl + B) */
 function applyMark(el,type,ws,c,o){
   const doc=el.dataset.doc,p=+el.dataset.p,T=SEL.T||TXTR.get(tkey(el));if(!T||!ws.length)return null;
@@ -1863,7 +1905,7 @@ function nightSoon(el){clearTimeout(NWT.get(el));NWT.set(el,setTimeout(()=>{if(e
 function nightWatch(el){
   const root=el.closest('.k91-night');if(!root||NWR.has(root))return;NWR.add(root);
   new MutationObserver(ms=>{if(!root.classList.contains('k91-night'))return;const pg=new Set();let all=false;
-    ms.forEach(m=>{const t=m.target;if(!t||t.nodeType!==1)return;
+    ms.forEach(m=>{const t=m.target;if(!t||t.nodeType!==1||selMut(m))return;
       if(t.matches(PGSEL)){if(m.type==='childList')pg.add(t);return;}   /* classes de la page elle-même (curseur…) : rien à refaire */
       const p=t.closest(PGSEL);if(p){pg.add(p);return;}
       if(m.type==='attributes'&&t.querySelector&&t.querySelector(PGSEL))all=true;});
@@ -1936,9 +1978,9 @@ function obPush(s){if(ED.obPush!==s.o.id){edPush(s.doc);ED.obPush=s.o.id;}}
 function obarHtml(o){
   const del=lbl=>`<span class="k91-sep"></span><button data-ob="del" class="k93-del" title="Supprimer (touche Suppr)"><span class="ms">delete</span>${lbl||''}</button>`;
   const title=(ic,t)=>`<span class="k93-obt"><span class="ms">${ic}</span>${t}</span>`;
-  if(o.t==='hl')return title('ink_highlighter','Surlignage')+swatchHtml('hl',o.c,'data-oc')+`<span class="k91-sep"></span><label class="k93-int" title="Intensité : plus ou moins foncé"><span class="ms">opacity</span><input type="range" min="15" max="95" step="1" value="${Math.round((o.o||.45)*100)}" data-ob="op"><b>${Math.round((o.o||.45)*100)} %</b></label>`+del('Enlever');
-  if(o.t==='ul'||o.t==='st')return title(o.t==='ul'?'format_underlined':'strikethrough_s',o.t==='ul'?'Souligné':'Barré')+swatchHtml('ink',o.c,'data-oc')+del('Enlever');
-  if(o.t==='bd')return title('format_bold','Texte en gras')+del('Enlever le gras');
+  if(o.t==='hl')return swatchHtml('hl',o.c,'data-oc')+`<span class="k91-sep"></span><label class="k93-int" title="Intensité : plus ou moins foncé"><span class="ms">opacity</span><input type="range" min="15" max="95" step="1" value="${Math.round((o.o||.45)*100)}" data-ob="op"><b>${Math.round((o.o||.45)*100)} %</b></label>`+del();
+  if(o.t==='ul'||o.t==='st')return swatchHtml('ink',o.c,'data-oc')+del();
+  if(o.t==='bd')return `<button data-ob="del" title="Enlever le gras (touche Suppr)"><span class="ms">format_bold</span>Enlever le gras</button>`;
   const bk=o.g&&edList((selObj()||{}).doc||'course').some(x=>x.t==='wo'&&x.g===o.g)?`<button data-ob="bk" title="Remettre ${o.t==='img'?'la photo':'le texte'} comme dans le PDF"><span class="ms">settings_backup_restore</span></button>`:'';
   if(o.t==='wo')return title('ink_eraser',o.im?'Photo effacée':'Texte effacé')+del(o.im?'Remettre la photo':'Remettre le texte');
   if(o.t==='pen')return title('stylus','Trait')+swatchHtml('ink',o.c,'data-oc')+`<span class="k91-sep"></span>${[['.002','Fin'],['.0035','Moyen'],['.006','Épais']].map(([w,n])=>`<button data-ob="pw" data-w="${w}" class="k93-pw${Math.abs((o.w||.0035)-w)<.0005?' on':''}" title="${n}"><i style="height:${Math.round(w*900)}px"></i></button>`).join('')}`+del();
@@ -2221,7 +2263,7 @@ async function pageDown(e,el,doc,pt,seq,onImg){
 D.addEventListener('pointerdown',onDown);
 D.addEventListener('pointermove',onMove,{passive:false});
 D.addEventListener('pointerup',onUp);
-D.addEventListener('pointercancel',()=>{const d=PD;PD=null;dragEnd();if(d&&d.k==='obj'&&d.moved){unslide(d.el,d.o);edSave();edDraw(d.el);obarShow();}D.querySelectorAll('.k101-gh').forEach(x=>x.remove());});
+D.addEventListener('pointercancel',()=>{const d=PD;PD=null;dragEnd();if(d&&d.moved&&(d.k==='rect'||d.k==='ct'))selClear();if(d&&d.k==='obj'&&d.moved){unslide(d.el,d.o);edSave();edDraw(d.el);obarShow();}D.querySelectorAll('.k101-gh').forEach(x=>x.remove());});
 /* v136 : le curseur dit ce qui va se passer — sur des mots : barre de texte (on sélectionne des phrases) ;
    ailleurs : flèche (on trace un cadre rectangulaire) */
 const CURT=['sel','hl','bd','ul','st'];let CURP=null,CURQ=0;
@@ -2275,7 +2317,7 @@ function onMove(e){
   e.preventDefault();MVE=e;if(!MVR)MVR=requestAnimationFrame(moveNow);
 }
 function moveNow(){MVR=0;const e=MVE;MVE=null;if(e&&PD)doMove(e);}
-function dragEnd(){cancelAnimationFrame(MVR);MVR=0;MVE=null;D.body.classList.remove('k160-drag');}
+function dragEnd(){cancelAnimationFrame(MVR);MVR=0;MVE=null;liveEnd();D.body.classList.remove('k160-drag');}
 /* pose l'objet à sa place : glissé (transform) tant qu'on bouge, position réelle une fois lâché (edDraw) */
 function slide(el,o,size){
   const d=el.querySelector(`.k91-o[data-id="${o.id}"]`);if(!d)return;const b=el.getBoundingClientRect();
@@ -2308,7 +2350,8 @@ function doMove(e){
     s.innerHTML=`<path d="${PD.pts.map((q,i)=>(i?'L':'M')+q[0]*1000+' '+q[1]*1000).join(' ')}" stroke="${ED.cl}" stroke-width="${ED.w*1000}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;return;}
   /* v101 : glisser un cadre = le déplacer (le cadre suit la souris) */
   if(PD.k==='ct'&&PD.fr){let g=el.querySelector('.k101-gh');if(!g){g=D.createElement('div');const c=ctCrop(el,ctBox(PD.fr));if(c)g.appendChild(c);el.querySelector('.k91-ed').appendChild(g);}const b=ctBox(PD.fr),dx=pt.x-PD.x0,dy=pt.y-PD.y0;g.className='k96-hov k101-gh'+(PD.fr.t==='im'?' im':'');g.style.cssText=pos([b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy]);PD.x1=pt.x;PD.y1=pt.y;return;}
-  if(PD.k==='rect'||PD.k==='ct'){SEL.words=[];SEL.rect=[Math.min(PD.x0,pt.x),Math.min(PD.y0,pt.y),Math.max(PD.x0,pt.x),Math.max(PD.y0,pt.y)];selDraw();return;}
+  PD.le=e;
+  if(PD.k==='rect'||PD.k==='ct'){SEL.words=[];SEL.rect=[Math.min(PD.x0,pt.x),Math.min(PD.y0,pt.y),Math.max(PD.x0,pt.x),Math.max(PD.y0,pt.y)];liveBox(el,SEL.rect,pt.b);return;}
   if(PD.k==='txt'&&PD.T){if(PD.i0<0||!PD.l0)return;if(WMK)WMK.style.display='none';SEL.words=dragWords(PD.T,PD.l0,PD.x0,pt.x,pt.y);SEL.rect=null;selDraw();}
 }
 /* v160 : le texte / la photo suit vraiment la souris (petite copie du morceau de page), plus seulement un cadre vide */
@@ -2317,7 +2360,7 @@ function ctCrop(el,b){const cv=el.querySelector('canvas:not(.k91-bdc)');if(!cv||
 function onUp(e){
   if(!PD||e.pointerId!==PD.id)return;
   if(PD.moved){MVE=null;doMove(e);}dragEnd();   /* la dernière position de la souris compte toujours */
-  const d=PD;PD=null;if(d.k==='obj'&&d.moved)unslide(d.el,d.o);
+  const d=PD;PD=null;if(d.k==='obj'&&d.moved)unslide(d.el,d.o);if(d.k==='rect'&&d.moved&&SEL.rect){selDraw();}
   if(d.k==='er'){return;}
   if(d.k==='tw'){D.querySelectorAll('.k91-sel').forEach(x=>x.remove());justObj=Date.now();CLK={el:d.el,id:d.o.id,t:Date.now(),u:ED.undo.length+1};const a=Math.min(d.i0,d.i1),b=Math.max(d.i0,d.i1);txTool(d.doc,d.o,null,[d.K[a].a,d.K[b].b],ED.tool);return;}
   if(!d.moved){
@@ -2352,6 +2395,7 @@ function onUp(e){
     if(a==='hl'&&SEL.rect&&((SEL.rect[2]-SEL.rect[0])<.03||(SEL.rect[3]-SEL.rect[1])<.014)){selClear();return;}
     if(a&&(SEL.words.length||['hl','wo','zoom'].includes(a))){selAct(a);return;}
   }
+  {const q=d.el.getBoundingClientRect();SEL.at={x:(e.clientX-q.left)/q.width,y:(e.clientY-q.top)/q.height};}
   selBar();
 }
 let CLK=null;   /* v162 : premier clic d'un double-clic (où, et ce qu'il a changé) */
@@ -2372,7 +2416,7 @@ D.addEventListener('click',e=>{
   if(ED.on&&ED.tool===hit.t&&['hl','bd','ul','st'].includes(hit.t)){CLK.u=ED.undo.length+1;edDel(doc,hit.id);return;}
   edSelect(doc,hit.id);
 },true);
-D.addEventListener('pointerdown',e=>{if(SEL.el&&e.button===0&&!e.target.closest('#k91-selbar,#k91-trpop,.k91-pop'))selClear();},true);
+D.addEventListener('pointerdown',e=>{if(SEL.el&&e.button===0&&!e.target.closest('#k91-selbar,#k91-trpop,.k91-pop,.k94-pal'))selClear();},true);
 /* clic hors de la page (et hors de la barre) → plus rien de sélectionné */
 D.addEventListener('pointerdown',e=>{if(!ED.selId||e.button!==0)return;if(e.target.closest&&e.target.closest('#k93-obar,.k91-pop,.k93-fpop,#ca-viewer .ca-page,#kst .kst-pg,.k94-pal,#k91-edtb,input[type=color]'))return;if(ED.editId)edFinish();edSelect(null);},true);
 /* v101 : double-clic = modifier le PDF (avant : traduction du mot). Tous les textes et toutes les photos sont encadrés, et celui qu'on a visé est déjà prêt */

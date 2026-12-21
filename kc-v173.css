@@ -1,0 +1,55 @@
+/* v173 (21 déc. 2026) : cadre tracé à la souris fluide + petite barre des mots choisis (js/kc-v91.js : liveBox, selBar, selPlace) */
+/* ── le cadre : trait plein et fin (les pointillés « couraient » quand on agrandissait) ── */
+.k173-live{position:fixed;z-index:10040;overflow:hidden;pointer-events:none;contain:strict}
+.k173-live i,.k91-sel.k135-zone i{box-sizing:border-box;background:rgba(47,123,255,.09)!important;border:1.5px solid #2f7bff;border-radius:5px!important;outline:0!important;box-shadow:none!important;mix-blend-mode:normal!important}
+.k173-live i{position:absolute;left:0;top:0;display:block;will-change:transform,width,height}
+.k91-sel i[hidden]{display:none}
+
+/* ── la barre ── */
+.k173-sb{gap:1px;padding:4px;border-radius:11px;background:#1b1a1f;box-shadow:0 6px 20px rgba(0,0,0,.3),0 0 0 1px rgba(255,255,255,.09) inset;animation:k173in .12s ease-out both;transform-origin:50% 100%}
+.k173-sb.dn{transform-origin:50% 0}
+@keyframes k173in{from{opacity:0;transform:translateY(3px) scale(.97)}}
+.k173-sb button{height:28px;min-width:28px;padding:0 5px;border-radius:7px;position:relative}
+.k173-sb button .ms{font-size:17px}
+.k173-sb button:active{background:rgba(255,255,255,.2)}
+.k173-sb button:focus-visible{outline:2px solid #7fb0ff;outline-offset:-1px}
+.k173-sb .k173-tr .ms{color:#7fb0ff}
+.k173-sb .k173-ex .ms{color:#bda0ff}
+.k173-sb .k93-orig{padding:0 5px}
+.k173-sb .k91-sep{height:16px;margin:0 4px}
+.k173-cs{display:inline-flex}
+.k173-sb .k173-c{min-width:23px;width:23px;padding:0}
+.k173-sb .k173-c::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--c);transition:transform .12s}
+.k173-sb .k173-c:hover{background:none}
+.k173-sb .k173-c:hover::before{transform:scale(1.25)}
+.k173-sb .k173-c.on::before{box-shadow:0 0 0 2px #1b1a1f,0 0 0 3.5px #fff}
+.k173-sb .k173-c.on .ms{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:#1b1a1f;font-weight:700}
+.k173-sb.open [data-sbm]{background:rgba(255,255,255,.14)}
+/* le nom de chaque bouton, tout de suite sous la souris */
+.k173-sb>[data-tip]::after,.k173-cs>[data-tip]::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);padding:3px 7px;border-radius:6px;background:#1b1a1f;color:#fff;font:600 11.5px/1.35 var(--kc-font,'Manrope',sans-serif);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s;box-shadow:0 3px 10px rgba(0,0,0,.28)}
+.k173-sb.dn>[data-tip]::after,.k173-sb.dn .k173-cs>[data-tip]::after{bottom:auto;top:calc(100% + 8px)}
+@media (hover:hover){.k173-sb:not(.open)>[data-tip]:hover::after,.k173-sb:not(.open) .k173-cs>[data-tip]:hover::after{opacity:1;transition-delay:.25s}}
+/* « … » */
+.k173-m{position:absolute;right:0;top:calc(100% + 6px);min-width:186px;padding:5px;border-radius:11px;background:#1b1a1f;box-shadow:0 10px 28px rgba(0,0,0,.36),0 0 0 1px rgba(255,255,255,.09) inset;animation:k173in .12s ease-out both}
+.k173-m[hidden]{display:none}
+.k173-m.up{top:auto;bottom:calc(100% + 6px)}
+.k173-f{display:flex;gap:2px;padding-bottom:5px;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,.1)}
+.k173-f button{flex:1}
+.k173-sb .k173-r{display:flex;width:100%;height:30px;justify-content:flex-start;gap:9px;padding:0 9px;font-weight:600;white-space:nowrap}
+.k173-r .ms{opacity:.75}
+@media (pointer:coarse){.k173-sb button{height:36px;min-width:36px}.k173-sb .k173-c{min-width:30px;width:30px}.k173-sb .k173-c::before{width:18px;height:18px}.k173-sb .k173-r{height:40px}}
+@media (prefers-reduced-motion:reduce){.k173-sb,.k173-m{animation:none}}
+/* ── même format pour la barre d'un surlignage / d'un texte déjà posé, et celle d'une traduction ── */
+.k91-selbar.k93-obar,.k91-selbar.k91-tsbar{gap:1px;padding:4px;border-radius:11px;background:#1b1a1f;box-shadow:0 6px 20px rgba(0,0,0,.3),0 0 0 1px rgba(255,255,255,.09) inset}
+:is(.k93-obar,.k91-tsbar)>button{height:28px;min-width:28px;padding:0 6px;border-radius:7px;font-size:12px}
+:is(.k93-obar,.k91-tsbar)>button .ms{font-size:17px}
+:is(.k93-obar,.k91-tsbar)>.k91-sep{height:16px;margin:0 4px}
+.k93-obar .k93-sw{gap:8px;margin:0 6px}
+.k93-obar .k93-c{width:15px;height:15px}
+.k93-obar .k93-c::after{content:"";position:absolute;inset:-6px -4px}
+.k93-obar .k93-c.on{box-shadow:0 0 0 2px #1b1a1f,0 0 0 3.5px #fff}
+.k93-obar .k94-palb{width:18px;height:18px;min-width:18px!important}
+.k93-obar .k94-palb .ms{width:12px;height:12px;font-size:10px}
+.k93-obar .k93-int input{width:64px}
+.k93-obar .k93-int b{display:none}
+@media (pointer:coarse){:is(.k93-obar,.k91-tsbar)>button{height:36px;min-width:36px}.k93-obar .k93-c{width:20px;height:20px}}
