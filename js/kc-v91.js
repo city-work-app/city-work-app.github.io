@@ -715,6 +715,8 @@ function sgSync(el){
   el.querySelectorAll('.k91-sg').forEach(s=>{const mk=el.querySelector(`.ca-ov .ca-mk[data-s="${CSS.escape(s.dataset.s)}"]`);
     const keep=['k91-r','k91-sg'].concat(s.classList.contains('k91-rh')?['k91-rh']:[]);
     s.className=keep.concat(mk?(mk.className.match(/\bca-c\d\b|\bunsure\b|\bsel\b|\buser\b/g)||[]):['k91-sgoff']).join(' ');});
+  /* v172 : page sans traduction → rien à cacher, aucune mesure (avant : chaque surlignage de chaque page mesuré à chaque clic) */
+  if(!boxes.length){el.querySelectorAll('.k91-trx').forEach(m=>m.classList.remove('k91-trx'));return;}
   el.querySelectorAll('.ca-ov .ca-mk, .k140-an>i, .k91-ed .k93-hlg>i, .k91-ed .k91-ul, .k91-ed .k91-st, .k91-ed .k91-bdh').forEach(m=>{
     const r=m.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
     m.classList.toggle('k91-trx',boxes.some(b=>cx>=b.left-2&&cx<=b.right+2&&cy>=b.top-2&&cy<=b.bottom+2));});

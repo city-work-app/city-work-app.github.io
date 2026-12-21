@@ -1345,7 +1345,10 @@ function releasePage(el){
   const pdf=V&&V.pdf[el.dataset.doc];if(pdf)pdf.getPage(+el.dataset.p).then(g=>{if(!el.dataset.r)g.cleanup();}).catch(()=>{});
 }
 /* Couleurs sur le cours, zones cliquables sur l'annale */
-function drawOverlays(){
+/* v172 : lite (clic) = seules les pages dont le calque change sont réécrites. Avant : les ~525 pages (cours + annale) étaient réécrites à chaque clic,
+   puis chaque surlignage de chaque page relu (sgSync, kcFitQz, kcHlCut) → site figé ~2 s sur une annale de 1400 questions. */
+function ovPut(ov,h,lite){if(!ov)return false;if(lite&&ov._h===h&&ov.firstChild===ov._f0)return false;ov.innerHTML=h;ov._h=h;ov._f0=ov.firstChild;return true;}
+function drawOverlays(lite){
   if(!V)return;
   const P=V.P,cnt=counts(P),selSeg=V.sel&&V.sel.type==='seg'?V.sel.id:null,selQ=V.sel&&V.sel.type==='q'?V.sel.id:null;
   const selSegs=selSeg?(V.sel.ids||[selSeg]):[];
@@ -1372,8 +1375,8 @@ function drawOverlays(){
           x+=`<button class="ca-mkx" data-a="${selQ?'unlink':'rmSeg'}" data-s="${s.id}"${selQ?` data-q="${selQ}"`:''} title="${tip}" style="left:${(Math.max(.16,Math.min(R[2],.985))*100).toFixed(2)}%;top:${((R[1]<.045?Math.min(.97,R[3]+.004):R[1])*100).toFixed(2)}%"${R[1]<.045?' data-below="1"':''}><span class="ms">link_off</span><em>${selQ?'Pas ici':'Retirer'}</em></button>`;
         }
       }
-      el.querySelector('.ca-ov').innerHTML=h;if(window.kcHlCut)window.kcHlCut(el);
-      const o2=el.querySelector('.ca-ov2');if(o2)o2.innerHTML=x;
+      if(ovPut(el.querySelector('.ca-ov'),h,lite)&&window.kcHlCut)window.kcHlCut(el);
+      ovPut(el.querySelector('.ca-ov2'),x,lite);
     });
   }
   if($('ca-pages-annale').childElementCount){
@@ -1391,8 +1394,8 @@ function drawOverlays(){
     document.querySelectorAll('#ca-pages-annale .ca-page').forEach(el=>{
       const zs=(byP[+el.dataset.p]||[]).sort((a,b)=>a.y0-b.y0),AQ=window.kcAnnQ;
       zs.forEach((z,i)=>{const n=zs[i+1];if(n&&z.y1>n.y0-.004)z.y1=Math.max(z.y0+.02,n.y0-.004);});
-      el.querySelector('.ca-ov').innerHTML=zs.map(z=>z.del?`<div class="ca-qz del" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%"><span class="ca-qdl">${z.first?`Question supprimée <button type="button" data-aq="back" data-q="${z.q.id}">Remettre</button>`:''}</span></div>`:`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="k167-f">${AQ?AQ.bar(z.q):''}<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse : '+esc(z.tag)):'Pas trouvée dans ce cours'}">${esc(z.l?z.tag:'hors cours')}${z.l&&(z.fix||z.uns)?' ?':''}</span></span>`:''}</div>`).join('');
-      if(window.kcFitQz)window.kcFitQz(el);   /* v92 : le cadre ne coupe plus la ligne « Cours : p. … » */
+      const ch=ovPut(el.querySelector('.ca-ov'),zs.map(z=>z.del?`<div class="ca-qz del" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%"><span class="ca-qdl">${z.first?`Question supprimée <button type="button" data-aq="back" data-q="${z.q.id}">Remettre</button>`:''}</span></div>`:`<div class="ca-qz${z.l?' linked':''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="k167-f">${AQ?AQ.bar(z.q):''}<span class="ca-qtag${z.l?' ca-c'+lvl(1):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse : '+esc(z.tag)):'Pas trouvée dans ce cours'}">${esc(z.l?z.tag:'hors cours')}${z.l&&(z.fix||z.uns)?' ?':''}</span></span>`:''}</div>`).join(''),lite);
+      if(ch&&window.kcFitQz)window.kcFitQz(el);   /* v92 : le cadre ne coupe plus la ligne « Cours : p. … » */
     });
     if(window.kcAnnQ)window.kcAnnQ.paint();
   }
@@ -1428,7 +1431,7 @@ function renderAll(){
   if(V.placing){const q=V.qById.get(V.placing);bn.hidden=false;bn.className='ca-banner place';bn.innerHTML=`<span class="ms">ads_click</span><span>Clique sur le passage du cours qui répond à : <b>${esc((q&&q.text||'').slice(0,110))}</b><br><small>… ou <b>trace un cadre</b> à la souris où tu veux (une image, un schéma, un morceau de texte).</small></span><button class="btn btn-g btn-sm" data-a="cancelPlace">Annuler</button>`;}
   else if(st.pend){bn.hidden=false;bn.className='ca-banner';bn.innerHTML=`<span class="ms">hourglass_bottom</span><span><b>${st.pend} question${st.pend>1?'s':''}</b> pas encore cherchée${st.pend>1?'s':''} ${V.P.method==='relais'||V.P.method==='pdfs'?`(en attente de la réponse de l’IA).</span><button class="btn btn-p btn-sm" data-a="pend" data-m="${V.P.method}">${V.P.method==='pdfs'?'Coller la suite de la réponse':'Coller la réponse de l’IA'}</button>`:'(limite de Gemini).</span><button class="btn btn-g btn-sm" data-a="pend" data-m="gemini">Continuer avec Gemini</button>'}<button class="btn btn-g btn-sm" data-a="pend" data-m="local">Finir avec l’IA gratuite</button>`;}
   else bn.hidden=true;
-  drawOverlays();renderPanel();
+  drawOverlays(true);renderPanel();
 }
 function explainQ(qid,el){
   const P=V&&V.P,q=P&&P.qs.find(x=>x.id===qid);if(!q||typeof window.kcExplain!=='function')return;
