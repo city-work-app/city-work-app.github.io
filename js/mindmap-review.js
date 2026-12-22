@@ -38,21 +38,31 @@ KM.revDone = function (id, pct, n) {
 };
 const nextTxt = due => { const k = diff(due); return 'Prochaine révision ' + (k <= 1 ? 'demain' : 'dans ' + k + ' jours'); };
 function dueMaps() {
-  const a = KM.index().filter(m => (m.n || 0) >= 4);
+  const a = KM.index().filter(m => (m.n || 0) >= 4 && !m.fin);
   const due = a.filter(m => m.rv && m.rv.due && diff(m.rv.due) <= 0).sort((x, y) => (x.rv.due < y.rv.due ? -1 : 1));
   const fresh = a.filter(m => !m.rv).sort((x, y) => (y.fav ? 1 : 0) - (x.fav ? 1 : 0) || (y.updated || 0) - (x.updated || 0));
   const next = a.filter(m => m.rv && m.rv.due && diff(m.rv.due) > 0).sort((x, y) => (x.rv.due < y.rv.due ? -1 : 1));
   return { a, due, fresh, next };
 }
 KM.dueMaps = dueMaps;
+/* v178 : même bloc du jour que QCM, Annales et Flashcards */
 KM.hubReview = function () {
-  const X = dueMaps(); if (!X.a.length) return '';
-  const L = X.due.concat(X.fresh).slice(0, 4), st = m => { if (!m.rv) return 'Jamais révisée'; const k = -diff(m.rv.due); return k <= 0 ? 'Prévue aujourd’hui' : 'En retard de ' + plu(k, 'jour'); };
-  const t = X.due.length ? plu(X.due.length, 'carte') + ' à réviser aujourd’hui' : X.fresh.length ? 'Réviser mes cartes' : 'Tout est à jour';
-  const s = L.length ? '+2 XP par idée retrouvée, et de l’argent pour ta ville' : nextTxt(X.next[0].rv.due) + ' : ' + X.next[0].name;
-  return '<section class="kmr-hub"><div class="kmr-hub-h"><span class="kmr-hub-i"><span class="ms">' + (L.length ? 'school' : 'task_alt') + '</span></span><div><b>' + t + '</b><small>' + esc(s) + '</small></div>' +
-    (L.length ? '<button class="km-hbtn pri" data-hub="rev" data-v="' + esc(L[0].id) + '">Réviser</button>' : '') + '</div>' +
-    (L.length ? '<div class="kmr-hub-l">' + L.map(m => '<button data-hub="rev" data-v="' + esc(m.id) + '"><b translate="no">' + esc(m.name || 'Sans titre') + '</b><small>' + plu(m.n, 'idée') + ' · ' + st(m) + '</small><span class="ms">chevron_right</span></button>').join('') + '</div>' : '') + '</section>';
+  const K = window.k178, X = dueMaps(), M = KM.index();
+  if (!M.length) return K.day({ t: 'Aucune carte pour l’instant', s: 'Organise un cours en idées reliées, puis révise en les retrouvant.', btn: '<button class="btn btn-p" data-hub="add"><span class="ms">add</span>Commencer</button>' });
+  const st = KM.mapStat(M.filter(m => !m.fin)), L = X.due.concat(X.fresh), nd = X.due.length, nx = X.next[0];
+  return K.day({
+    ok: st.ok, mid: st.mid, nw: st.nw,
+    t: nd ? K.pl(nd, 'carte mentale', 'cartes mentales') + ' à revoir aujourd’hui' : X.fresh.length ? K.pl(X.fresh.length, 'carte mentale', 'cartes mentales') + ' à découvrir' : X.a.length ? 'Tout est à jour' : 'Rien à réviser pour l’instant',
+    s: L.length ? '2 XP par idée retrouvée, et de l’argent pour ta ville' : nx ? nextTxt(nx.rv.due) : 'Il faut au moins 4 idées dans une carte pour la réviser.',
+    btn: L.length ? '<button class="btn btn-p" data-hub="rev" data-v="' + esc(L[0].id) + '"><span class="ms">play_arrow</span>Commencer</button>' : ''
+  });
+};
+/* « Tout réviser » d'un dossier : une carte après l'autre, celles à revoir d'abord */
+let QL = null;
+KM.reviewAll = function (ids) {
+  const X = dueMaps(), I = new Set(ids), L = X.due.concat(X.fresh, X.next).filter(m => I.has(m.id)).map(m => m.id);
+  if (!L.length) { KM.toast('Il faut au moins 4 idées dans une carte pour la réviser.', 'error'); return; }
+  QL = L.slice(1); ask(L[0]);
 };
 
 /* ───────── Lecture de la carte ───────── */
@@ -92,7 +102,8 @@ function sortOf(T) {
 }
 
 /* ───────── Choix du mode ───────── */
-KM.review = function (id) {
+KM.review = function (id) { QL = null; ask(id); };
+function ask(id) {
   const T = load(id); if (!T) { KM.toast('Carte introuvable.', 'error'); return; }
   if (T.N.length < 4 || !T.P.length) { KM.toast('Ajoute au moins 4 idées reliées à ta carte pour pouvoir la réviser.', 'error'); return; }
   const q = quizOf(T, 12).length, me = memoOf(T).length, so = sortOf(T);
@@ -102,7 +113,7 @@ KM.review = function (id) {
     html: '<p class="km-dlg-sub" translate="no">' + esc(T.m.name) + '</p><div class="kmr-ms">' + row('quiz', 'quiz', 'Quiz', plu(q, 'question') + ' à choix, créées avec ta carte', q >= 3) + row('memo', 'psychology', 'De mémoire', 'Retrouve toutes les idées d’une branche', me) + row('sort', 'category', 'Range les idées', 'Chaque idée dans la bonne branche', so) + row('hide', 'visibility_off', 'Idées cachées', 'Sur la carte : clique pour révéler', true) + '</div>',
     onMount(w, close) { w.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.disabled) return; close(); if (b.dataset.k === 'hide') { const S = KM.state(); if (!S.B || S.B.id !== id || D.body.dataset.screen !== 'mindmap-editor') KM.openBoard(id); setTimeout(() => KM.hidden(), 60); } else start(T, b.dataset.k); }); }
   });
-};
+}
 
 /* ───────── Partie ───────── */
 let R = null;
@@ -183,7 +194,7 @@ function pickCol(i) {
 function finish() {
   const pct = R.n ? Math.round(R.ok / R.n * 100) : 0, T = R.T;
   if (R.n >= 5 && pct >= 80) R.xp += KM.mapXP(T.id, 10);
-  const nx = R.n >= 3 ? KM.revDone(T.id, pct, R.n) : '', X = dueMaps(), o = X.due.concat(X.fresh).find(m => m.id !== T.id), seen = new Set();
+  const nx = R.n >= 3 ? KM.revDone(T.id, pct, R.n) : '', X = dueMaps(), o = QL ? KM.metaOf(QL[0]) : X.due.concat(X.fresh).find(m => m.id !== T.id), seen = new Set();
   const miss = R.miss.filter(m => { const k = m[0] + m[1]; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
   R.over = true; R.el.querySelector('.kmr-bar i').style.width = '100%';
   main().innerHTML = '<div class="kmr-c kmr-end"><div class="kmr-ring" style="--p:' + pct + '"><b>' + pct + '%</b></div><h2>' + (pct >= 85 ? 'Très bien !' : pct >= 60 ? 'Bien, continue' : 'À revoir demain') + '</h2><p class="kmr-hint">' + R.ok + ' sur ' + R.n + (nx ? ' · ' + nx : '') + '</p>' +
@@ -201,7 +212,7 @@ function click(e) {
   else if (k === 'next') { R.i++; draw(); }
   else if (k === 'again') { const T = load(R.T.id), m = R.mode; start(T, m); }
   else if (k === 'open') { const id = quit(); const S = KM.state(); if (!S.B || S.B.id !== id || D.body.dataset.screen !== 'mindmap-editor') KM.openBoard(id); }
-  else if (k === 'other') { const v = b.dataset.v; quit(); KM.review(v); }
+  else if (k === 'other') { const v = b.dataset.v, q = QL; quit(); if (q && q[0] === v) { QL = q.slice(1); ask(v); } else KM.review(v); }
 }
 function key(e) {
   if (!R || D.querySelector('.kc-dlg-bg,.km-dlg')) return; const k = e.key, inp = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || '');

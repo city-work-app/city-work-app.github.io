@@ -116,6 +116,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v176.css?v=1">
 <link rel="stylesheet" href="kc-legal.css?v=1">
 <link rel="stylesheet" href="kc-v177.css?v=1">
+<link rel="stylesheet" href="kc-v178.css?v=1">
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://api.groq.com" crossorigin>
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
@@ -1041,14 +1042,14 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <!-- ANNALES -->
 <div id="screen-annales-hub" class="screen">
 <div class="wrap hub-wrap ah">
-  <header class="hub-header kc-pagehead ah-head">
+  <header class="hub-header kc-pagehead k176-h k178-head">
     <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
-    <div style="flex:1;min-width:0"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Annales et PDF</h1></div>
-    <div class="ah-act" id="ah-act"></div>
+    <div class="k176-ht"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Annales et PDF</h1></div>
+    <div class="k178-acts" id="ah-act"></div>
   </header>
   <div id="ah-top"></div>
-  <div class="ah-bar"><nav class="ah-tabs" id="ah-tabs" role="tablist"></nav>
-    <label class="ah-q"><span class="ms">search</span><input type="search" id="ah-q" placeholder="Rechercher" autocomplete="off"></label></div>
+  <div class="k178-bar"><nav class="k178-chips" id="ah-tabs" role="tablist"></nav>
+    <label class="ah-q k178-q" id="ah-ql"><span class="ms">search</span><input type="search" id="ah-q" placeholder="Rechercher" aria-label="Rechercher" autocomplete="off"></label></div>
   <div id="annales-hub-list"></div>
 </div>
 </div>
@@ -2909,6 +2910,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <script>KBoot([
   "js/data.js?v=21",
   "js/kc-lang.js?v=4",
+  "js/kc-v178.js?v=1",
   "js/content.js?v=87",
   "js/quiz.js?v=15",
   "js/ui.js?v=36",
@@ -2916,9 +2918,9 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/features.js?v=7",
   "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
   "js/imaging.js?v=4",
-  "js/mindmap.js?v=19",
+  "js/mindmap.js?v=20",
   "js/mindmap-extra.js?v=3",
-  "js/mindmap-review.js?v=2",
+  "js/mindmap-review.js?v=3",
   "js/integrations.js?v=13",
   "js/diagram.js?v=3",
   "js/friends.js?v=5",
@@ -2940,11 +2942,11 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/city.js?v=47",
   "js/home-cobalt.js?v=18",
   "js/quiz-cobalt.js?v=10",
-  "js/flashcards-cobalt.js?v=9",
+  "js/flashcards-cobalt.js?v=10",
   "js/ai-gemini.js?v=7",
   "js/fc-editor.js?v=10",
   "js/ultra-ai.js?v=6",
-  "js/cobalt-plus.js?v=10",
+  "js/cobalt-plus.js?v=11",
   "js/ux-cobalt.js?v=6",
   "js/kc-extras.js?v=4",
   "js/atelier-ia.js?v=6",
@@ -2980,18 +2982,18 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/kc-fonts.js?v=1",
   "js/kc-v91.js?v=35",
   "js/kc-v96.js?v=9",
-  "js/kc-v98.js?v=9",
+  "js/kc-v98.js?v=10",
   "js/kc-v100.js?v=1",
-  "js/kc-v101.js?v=16",
-  "js/kc-v125.js?v=5",
+  "js/kc-v101.js?v=17",
+  "js/kc-v125.js?v=6",
   "js/kai-fast.js?v=2",
   "js/kc-explain.js?v=9",
   "js/kc-chat.js?v=3",
   "js/kc-v132.js?v=1",
   "js/kc-v133.js?v=5",
-  "js/kc-v134.js?v=5",
+  "js/kc-v134.js?v=6",
   "js/kc-v137.js?v=11",
-  "js/kc-v138.js?v=1",
+  "js/kc-v138.js?v=2",
   "js/kc-v141.js?v=7",
   "js/kc-v142.js?v=1",
   "js/kc-v143.js?v=3",

@@ -76,10 +76,12 @@ window.kcAhList=function(tab,X,hit,empty){
   if(!X[tab].length)return !X.ready?'<div class="ah-empty"><small>Chargement…</small></div>':tab==='cours'?empty('link','Aucun cours relié','Choisis un cours et une annale en PDF : les passages déjà tombés à l’examen sont colorés dans ton cours.','<button class="btn btn-p" onclick="coursAnnalesOpen()">Relier un cours</button>')
     :empty('picture_as_pdf','Aucun PDF pour l’instant','Ouvre un PDF pour le lire, le surligner, le modifier ou le traduire. Tu peux aussi en combiner plusieurs en un seul.','<button class="btn btn-p" onclick="kcPdfPick()">Ouvrir un PDF</button>');
   if(!L.length)return empty('search_off','Rien trouvé','Essaie un autre mot.');
-  return `<section class="ah-card ah-grid">${L.map(x=>{const s=x.st;
-    const meta=tab==='cours'?`${s.inC} question${s.inC>1?'s':''} dans ce cours${s.pend?` · ${s.pend} en attente`:''}`:[npg(x.n),size(x.size),x.ed?'modifié':'',when(x.at)].filter(Boolean).join(' · ');
-    return window.kcAhTile({id:x.id,ic:tab==='cours'?'menu_book':'picture_as_pdf',name:x.name,k:tab,meta:`${x.fin?`<span class="k142-fin k163-ok"><i class="ms">check_circle</i>fini</span>${x.finG?`<span translate="no">${esc(x.finG)}</span>`:''}`:''}<span>${meta}</span>${tab==='cours'&&s.uns?`<span class="fcx-due">${s.uns} à vérifier</span>`:''}`});}).join('')}</section>`;
+  return window.k178.grid(tab,window.kcAhCards(tab,L),!hit('\u0000'));
 };
+/* v178 : les tuiles seules (kc-v134.js les range dans les dossiers) */
+window.kcAhCards=(tab,L)=>L.map(x=>{const s=x.st;
+    const meta=tab==='cours'?`${s.inC} question${s.inC>1?'s':''}${s.pend?` · ${s.pend} en attente`:''}`:[npg(x.n),size(x.size),x.ed?'modifié':'',when(x.at)].filter(Boolean).join(' · ');
+    return window.kcAhTile({id:x.id,ic:tab==='cours'?'menu_book':'picture_as_pdf',name:x.name,k:tab,fin:x.fin,uns:tab==='cours'?s.uns:0,meta:`${x.fin&&x.finG?`<span translate="no">${esc(x.finG)}</span> · `:''}${meta}`});});
 window.kcAhMenuX=function(k,id,b){
   const x=AH[k]&&AH[k].find(y=>y.id===id);if(!x)return;
   const ren=async()=>{const n=await kcPrompt('Nouveau nom',x.name);if(!n||!n.trim())return;const P=await E().dbGet(id);if(!P)return;P.name=n.trim();await E().dbPut(P);refresh();};

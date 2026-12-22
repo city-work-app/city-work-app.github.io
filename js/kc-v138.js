@@ -19,13 +19,19 @@ function want(){
   if(dlgs().length)n++;
   return Math.min(n,45);
 }
-let have=(history.state&&history.state.kn)|0,own=0,t=0;
+let have=(history.state&&history.state.kn)|0,own=0,t=0,go=0;
 function sync(){
   if(own)return;   /* un recul demandé par nous est en route */
   const w=want();
   try{
     while(have<w){have++;history.pushState({kn:have},'');}
-    if(have>w){own=1;const d=w-have;have=w;history.go(d);setTimeout(()=>{if(own){own=0;have=(history.state&&history.state.kn)|0;}},700);}
+    if(have>w){
+      /* v178 : jamais plus loin que la page de départ, et on attend vraiment le recul :
+         sur un appareil lent, un 2e recul partait avant la fin du 1er et on sortait du site */
+      const at=(history.state&&history.state.kn)|0,d=Math.max(w-have,-at);have=w;
+      if(d<0){const me=own=++go;history.go(d);
+        setTimeout(()=>setTimeout(()=>{if(own===me){own=0;have=(history.state&&history.state.kn)|0;}},800),1800);}
+    }
   }catch(e){}
 }
 const soon=ms=>{clearTimeout(t);t=setTimeout(sync,ms||120);};

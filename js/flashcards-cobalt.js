@@ -58,7 +58,7 @@ window.fcxFolderOptions=folderOptions;
 window.fcxAncestors=ancestors;
 window.fcxSubfoldersHTML=function(key){
   const ks=kidsOf(key);if(!ks.length)return '';
-  return `<div class="fcx-sec"><h2>Sous-dossiers</h2><span>${ks.length}</span></div><div class="fcx-grid fcx-subgrid">`+ks.map(f=>{const st=folderStats(f.id);return folderCard(f.id,f.name,'folder',st.items,f.color,st.subs);}).join('')+'</div>';
+  return `<div class="fcx-sec"><h2>Sous-dossiers</h2><span>${ks.length}</span></div><div class="k178-g fcx-subgrid">`+ks.map(f=>{const st=folderStats(f.id);return folderCard(f.id,f.name,'folder',st.items,f.color,st.subs);}).join('')+'</div>';
 };
 window.fcxNewSubfolder=function(parent){
   openModal('modal-concept-folder');
@@ -78,7 +78,7 @@ function addParentPicker(sel,skip){
 /* glisser-déposer : un dossier sur un autre dossier, ou sur « Flashcards » / « Mes dossiers » pour le remettre à la racine */
 let dragF=null;
 document.addEventListener('dragstart',e=>{
-  const c=e.target.closest&&e.target.closest('.fcx-fold[data-fkey]');if(!c)return;
+  const c=e.target.closest&&e.target.closest('[data-fkey]');if(!c)return;
   dragF=c.dataset.fkey;c.classList.add('fcx-dragging');
   try{e.dataTransfer.setData('text/plain','kp-folder:'+dragF);e.dataTransfer.effectAllowed='move';}catch(_){}
   document.body.classList.add('fcx-dragmode');
@@ -86,7 +86,7 @@ document.addEventListener('dragstart',e=>{
 document.addEventListener('dragend',()=>{dragF=null;document.querySelectorAll('.fcx-dragging,.fcx-drop').forEach(x=>x.classList.remove('fcx-dragging','fcx-drop'));document.body.classList.remove('fcx-dragmode');});
 function dropTarget(e){
   if(!dragF)return null;
-  const t=e.target.closest&&e.target.closest('.fcx-fold[data-fkey],[data-fdrop]');if(!t)return null;
+  const t=e.target.closest&&e.target.closest('[data-fkey],[data-fdrop]');if(!t)return null;
   const to=t.dataset.fkey||t.dataset.fdrop;
   if(to===dragF)return null;
   if(to!=='root'&&descIds(dragF).includes(to))return null;
@@ -135,7 +135,7 @@ function selBar(){
   let b=$('fcx-selbar');
   if(!SEL){if(b)b.remove();return;}
   if(!b){b=document.createElement('div');b.id='fcx-selbar';b.className='fcx-selbar';document.body.appendChild(b);}
-  const n=SEL.size,tot=document.querySelectorAll('#screen-all-flashcards .fcx-fold[data-fkey]').length;
+  const n=SEL.size,tot=document.querySelectorAll('#screen-all-flashcards [data-fkey]').length;
   b.innerHTML=`<b>${n?n+' dossier'+(n>1?'s':'')+' sélectionné'+(n>1?'s':''):'Clique sur les dossiers à choisir'}</b>
     <button type="button" class="btn btn-g" onclick="fcxSelectAll()"><span class="ms">${n&&n>=tot?'remove_done':'done_all'}</span>${n&&n>=tot?'Tout décocher':'Tout sélectionner'}</button>
     <button type="button" class="btn fcx-danger" onclick="fcxDeleteSelected()"${n?'':' disabled'}><span class="ms">delete</span>Supprimer</button>
@@ -143,9 +143,8 @@ function selBar(){
 }
 function syncSel(){
   document.body.classList.toggle('fcx-selmode',!!SEL);
-  document.querySelectorAll('.fcx-fold[data-fkey]').forEach(c=>c.classList.toggle('fcx-on',!!SEL&&SEL.has(c.dataset.fkey)));
-  const sb=document.querySelector('.fcx-selb');if(sb&&sb.lastChild)sb.lastChild.textContent=SEL?'Terminer':'Sélectionner';
-  selBar();
+  document.querySelectorAll('[data-fkey]').forEach(c=>c.classList.toggle('fcx-on',!!SEL&&SEL.has(c.dataset.fkey)));
+    selBar();
 }
 window.fcxSelectMode=function(on){
   on=on===undefined?!SEL:!!on;
@@ -154,11 +153,13 @@ window.fcxSelectMode=function(on){
 };
 window.fcxSelectAll=function(){
   if(!SEL)return;
-  const keys=[...document.querySelectorAll('#screen-all-flashcards .fcx-fold[data-fkey]')].map(c=>c.dataset.fkey);
+  const keys=[...document.querySelectorAll('#screen-all-flashcards [data-fkey]')].map(c=>c.dataset.fkey);
   if(keys.length&&keys.every(k=>SEL.has(k)))SEL.clear();else keys.forEach(k=>SEL.add(k));
   syncSel();
 };
 window.fcxDeleteSelected=function(){if(SEL&&SEL.size)window.fcxDeleteFolders([...SEL]);};
+/* v178 : en-tête d'un dossier = ouvrir / fermer ; en mode Sélectionner = cocher */
+window.fcxHeadClick=function(ev,key){if(SEL&&!key.startsWith('__'))return window.fcxFoldClick(ev,key);window.k178.flip('f:'+key);};
 window.fcxFoldClick=function(ev,key){
   if(SEL){if(!key.startsWith('__')){if(SEL.has(key))SEL.delete(key);else SEL.add(key);syncSel();}return;}
   afcOpenView(key);
@@ -284,74 +285,91 @@ function applyGrade(c,g){
 }
 
 /* ───────── 1. Accueil des flashcards ───────── */
-function folderCard(key,name,icon,items,color,subs){
-  const due=items.filter(isDue).length,m=items.length?Math.round(items.filter(mastered).length/items.length*100):0;
-  const editable=!key.startsWith('__');
-  return `<div class="fcx-fold${SEL&&SEL.has(key)?' fcx-on':''}" onclick="fcxFoldClick(event,'${key}')" role="button" tabindex="0"${editable?` draggable="true" data-fkey="${key}"`:''}>
-    <div class="fcx-fold-top">
-      <span class="fcx-fold-ic" style="--c:${color||'var(--kc-primary)'}"><span class="ms">${icon}</span></span>
-      <div class="fcx-fold-acts">
-        <button class="fcx-mini" title="Options" aria-label="Options du dossier" onclick="event.stopPropagation();fcxFoldMenu(this,'${key}')"><span class="ms">more_horiz</span></button>
-        ${items.length?`<button class="fcx-mini fcx-play" title="Réviser ce dossier" onclick="event.stopPropagation();fcxStartKey('${key}')"><span class="ms">play_arrow</span></button>`:''}
-      </div>
-      ${editable?'<span class="fcx-check" aria-hidden="true"><span class="ms">check</span></span>':''}
-    </div>
-    <div class="fcx-fold-name">${esc(name)}</div>
-    <div class="fcx-fold-meta"><span>${items.length} carte${items.length!==1?'s':''}</span>${subs?`<span><span class="ms" style="font-size:14px;vertical-align:-2px">folder</span> ${subs}</span>`:''}${due?`<span class="fcx-due">${due} à revoir</span>`:''}</div>
-    <div class="fcx-bar" title="${m} % maîtrisées"><b style="width:${m}%"></b></div>
-  </div>`;
+/* v178 : une tuile = un paquet (petite carte avec le nombre à revoir) */
+function folderCard(key,name,icon,items,color,subs,fin,own){
+  const K=window.k178,due=items.filter(isDue).length,nw=items.filter(x=>isNew(x)&&!isDue(x)).length,ed=!key.startsWith('__');
+  return K.tile({cls:'fcx-k'+(SEL&&SEL.has(key)?' fcx-on':'')+(fin?' k178-fin':''),attr:`onclick="fcxFoldClick(event,'${key}')"${ed?` draggable="true" data-fkey="${key}"`:''}`,name,tr:!ed&&key==='__none__',
+    pv:`<span class="k178-cd${due&&!fin?' due':''}"${color?` style="--dc:${esc(color)}"`:''}><i>${fin?'<span class="ms">check</span>':due?due:nw?nw:items.length?'<span class="ms">check</span>':'<span class="ms">add</span>'}</i></span>${ed?'<span class="k178-ck" aria-hidden="true"><span class="ms">check</span></span>':''}`,
+    meta:`${K.pl(items.length,'carte')}${subs?` · ${K.pl(subs,'dossier')}`:''}${due?` · <span class="k178-due">${due} à revoir</span>`:nw&&nw===items.length?' · jamais vues':nw?` · ${nw} jamais vue${nw>1?'s':''}`:''}`,
+    acts:own?'':`${items.length?`<button type="button" class="k178-m k178-go" title="Réviser" aria-label="Réviser" onclick="event.stopPropagation();fcxStartKey('${key}')"><span class="ms">play_arrow</span></button>`:''}${K.mb(`onclick="event.stopPropagation();fcxFoldMenu(this,'${key}')"`,'Options')}`});
 }
 window.fcxFoldMenu=function(b,key){
   const ed=!key.startsWith('__'),L=[['edit_note','Modifier les cartes',()=>fceOpen(key)],['add','Ajouter des cartes',()=>fceOpen(key,null,{add:true})],['auto_awesome','Ajouter avec une IA',()=>fcxAI(key)]];
-  if(ed)L.push('-',['edit','Renommer ou déplacer',()=>fcxEditFolder(key)],['checklist','Choisir plusieurs dossiers',()=>fcxSelectMode()],['delete','Supprimer',()=>fcxDeleteFolders([key]),'bad']);
+  L.unshift(['open_in_full','Ouvrir',()=>afcOpenView(key)]);
+  if(ed){const f=cfAll().find(x=>x.id===key)||{};
+    L.push('-',['create_new_folder','Ajouter un paquet dedans',()=>fcxNewSubfolder(key)],['edit','Renommer',()=>renameF(key)],['drive_file_move','Ranger dans un dossier…',()=>fcxEditFolder(key)],['palette','Couleur…',()=>colorF(key,b)],['task_alt',f.fin?'Remettre à réviser':'Marquer comme terminé',()=>finF([key],!f.fin)],['checklist','Sélectionner',()=>{fcxSelectMode(true);fcxFoldClick(null,key);}],'-',['delete','Supprimer',()=>fcxDeleteFolders([key]),'bad']);}
   if(window.kcAhMenu)kcAhMenu(b,L);else fceOpen(key);
 };
 window.fcxNewFolder=function(){openModal('modal-concept-folder');$('cfol-name').value='';$('cfol-delete-btn').style.display='none';$('cfol-modal-title').textContent='Nouveau dossier';window._editConceptFolderId=null;};
+/* v178 : renommer, couleur, terminé (f.fin : le paquet quitte la révision du jour et va dans « Terminés ») */
+async function renameF(k){const f=cfAll().find(x=>x.id===k);if(!f)return;const n=await kcPrompt('Nouveau nom',f.name);if(!n||!n.trim())return;f.name=n.trim();try{saveAll();}catch(e){}renderAFCList();}
+function colorF(k,b){const f=cfAll().find(x=>x.id===k);if(!f||!window.kcDirColor)return;setTimeout(()=>kcDirColor(f.color||'#3b82f6',b,(c,ok)=>{if(!ok)return;f.color=c;try{saveAll();}catch(e){}renderAFCList();},'Couleur du dossier'),0);}
+function finF(ids,v){const L=cfAll().filter(f=>ids.includes(f.id));L.forEach(f=>{if(v)f.fin=1;else delete f.fin;});try{saveAll();}catch(e){}renderAFCList();showNotif(L.length===1?`« ${L[0].name} » : ${v?'terminé, rangé en bas de la page':'de nouveau à réviser'}`:'Rangé','ok');}
+function finSet(){const S=new Set();cfAll().filter(f=>f.fin).forEach(f=>descIds(f.id).forEach(i=>S.add(i)));return S;}
+function poolLive(){const S=finSet();return S.size?poolAll().filter(c=>!(c.folderId&&S.has(c.folderId))):poolAll();}
+let FQ='',FF='';
+window.fcxFilter=function(f){FF=f;renderAFCList();};
 function renderHub(){
-  const hdr=$('afc-hub-header'),ar=$('afc-action-row'),list=$('afc-list'),wrap=$('afc-wrap'),title=$('afc-topbar-title');
+  const hdr=$('afc-hub-header'),ar=$('afc-action-row'),list=$('afc-list'),wrap=$('afc-wrap'),title=$('afc-topbar-title'),K=window.k178;
   if(!list)return;
   if(title)title.textContent='Flashcards';
   if(wrap){wrap.classList.add('fcx-hubmode');wrap.style.paddingTop='';}
   const scr=$('screen-all-flashcards');if(scr)scr.classList.add('fcx-hub');
   if(hdr)hdr.style.display='';
-  const all=poolAll(),tp=todayPool(all),nToday=tp.all.length;
-  const nMast=all.filter(mastered).length,nNew=all.filter(isNew).length,nLearn=Math.max(0,all.length-nMast-nNew);
+  const all=poolLive(),tp=todayPool(all),nToday=tp.all.length,any=poolAll().length;
+  const nMast=all.filter(mastered).length,nNew=all.filter(isNew).length,nLearn=Math.max(0,all.length-nMast-nNew),nDue=all.filter(isDue).length;
   const nx=all.map(c=>{const s=sp(c.id);return s&&s.due||'';}).filter(x=>x>dayStr()).sort()[0],nd=nx?Math.round((new Date(nx)-new Date(dayStr()))/864e5):0;
+  const chip=(k,l,n)=>`<button type="button" class="${FF===k?'on':''}" aria-pressed="${FF===k}" onclick="fcxFilter('${k}')">${l}${n!=null?`<em>${K.nf(n)}</em>`:''}</button>`,play='<span class="ms">play_arrow</span>Commencer</button>';
   hdr.innerHTML=`
-    <div class="hub-header kc-pagehead">
+    <div class="hub-header kc-pagehead k176-h k178-head">
       <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
-      <div style="flex:1;min-width:0"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Flashcards</h1></div>
-      <button class="kc-hbtn" onclick="toggleAFCSearch()" aria-label="Rechercher dans les flashcards" title="Rechercher"><span class="ms">search</span></button>
-      <button class="btn btn-g fcx-new fcx-imp" onclick="fcxImportAI()" title="ChatGPT, Gemini ou Claude écrit les cartes, tu colles sa réponse"><span class="ms">auto_awesome</span>Importer avec une IA</button>
-      <button class="btn btn-p fcx-new" onclick="fceCreate()"><span class="ms">add</span>Créer</button>
+      <div class="k176-ht"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Flashcards</h1></div>
+      <div class="k178-acts"><button class="btn btn-g" onclick="fcxImportAI()" title="ChatGPT, Gemini ou Claude écrit les cartes, tu colles sa réponse"><span class="ms">auto_awesome</span>Importer avec une IA</button>
+      <button class="btn btn-g" onclick="fcxNewFolder()" title="Nouveau dossier"><span class="ms">create_new_folder</span>Nouveau dossier</button>
+      <button class="btn btn-p" onclick="fceCreate()"><span class="ms">add</span>Créer</button></div>
     </div>
-    <section class="fcx-today">
-      <div class="fcx-today-t">${nToday?`<b>${nToday} carte${nToday>1?'s':''} à réviser</b><small>${[tp.due.length?tp.due.length+' à revoir':'',tp.nw.length?tp.nw.length+' nouvelle'+(tp.nw.length>1?'s':''):''].filter(Boolean).join(' · ')} · +2 XP par carte sue</small>`
-        :all.length?`<b>Tout est à jour</b><small>${nd?`Prochaines cartes ${nd===1?'demain':'dans '+nd+' jours'}`:'Reviens demain'}</small>`:`<b>Aucune carte pour l’instant</b><small>Écris-les, ou demande-les à ChatGPT ou Gemini avec ton PDF.</small>`}</div>
-      ${nToday?`<button class="btn btn-p" onclick="fcxStartToday()"><span class="ms">play_arrow</span>Commencer</button>`:all.length?`<button class="btn btn-g" onclick="startAllFlashcardsHub()"><span class="ms">replay</span>Réviser quand même</button>`:`<button class="btn btn-p" onclick="fceCreate()"><span class="ms">add</span>Créer mes cartes</button>`}
-      ${all.length?`<div class="fcx-prog" role="img" aria-label="${nMast} maîtrisées, ${nLearn} en cours, ${nNew} nouvelles"><i class="m" style="flex:${nMast}"></i><i class="l" style="flex:${nLearn}"></i><i class="n" style="flex:${nNew}"></i></div>
-      <div class="fcx-leg"><span><i class="m"></i>${nMast} maîtrisée${nMast>1?'s':''}</span><span><i class="l"></i>${nLearn} en cours</span><span><i class="n"></i>${nNew} nouvelle${nNew>1?'s':''}</span></div>`:''}
-    </section>`;
-  const cf=G('conceptFolders',[])||[];
+    ${K.day(!any?{t:'Aucune carte pour l’instant',s:'Écris-les, ou demande-les à ChatGPT ou Gemini avec ton PDF.',btn:'<button class="btn btn-p" onclick="fceCreate()"><span class="ms">add</span>Créer mes cartes</button>'}
+      :Object.assign({ok:nMast,mid:nLearn,nw:nNew},nToday?{t:`${K.pl(nToday,'carte')} à revoir aujourd’hui`,s:`2 XP par carte sue${tp.nw.length?` · dont ${tp.nw.length} nouvelle${tp.nw.length>1?'s':''}`:''}`,btn:`<button class="btn btn-p" onclick="fcxStartToday()">${play}`}
+      :{t:'Tout est à jour',s:nd?`Prochaines cartes ${nd===1?'demain':'dans '+nd+' jours'}`:'Reviens demain',btn:'<button class="btn btn-g" onclick="startAllFlashcardsHub()"><span class="ms">replay</span>Réviser quand même</button>'}))}
+    ${any||cfAll().length?`<div class="k178-bar"><div class="k178-chips">${chip('','Toutes')}${chip('due','À revoir',nDue)}${chip('new','Jamais vues',nNew)}</div><label class="k178-q"><span class="ms">search</span><input type="search" id="fcx-q" placeholder="Rechercher" aria-label="Rechercher un paquet ou une carte" autocomplete="off" value="${esc(FQ)}"></label></div>`:''}`;
   if(ar){ar.style.display='none';ar.innerHTML='';}
-  // Dossiers + cours
-  const groups={};concs().forEach(c=>{const k=c.folderId&&cf.some(f=>f.id===c.folderId)?c.folderId:'__none__';(groups[k]=groups[k]||[]).push({...c,type:'concept'});});
-  let html='';
-  const fkeys=cf.filter(isRootF).map(f=>f.id);if(groups.__none__)fkeys.push('__none__');
-  if(fkeys.length){
-    html+=`<div class="fcx-sec" data-fdrop="root"><h2>Mes dossiers</h2><span>${fkeys.length}</span><span class="fcx-flex"></span>${SEL?`<button type="button" class="fcx-selb" onclick="fcxSelectMode()">Terminer</button>`:`<button type="button" class="fcx-selb" onclick="fcxNewFolder()"><span class="ms">create_new_folder</span>Nouveau dossier</button>`}</div><div class="fcx-grid">`+
-      fkeys.map(k=>{const f=cf.find(x=>x.id===k);if(k==='__none__')return folderCard(k,'Sans dossier','inbox',groups[k]||[]);const st=folderStats(k);return folderCard(k,(f&&f.name)||'Dossier','folder',st.items,f&&f.color,st.subs);}).join('')+`</div>`;
-  }
-  const byC={};fcs().forEach(f=>{(byC[f.courseId]=byC[f.courseId]||[]).push({...f,type:'flashcard'});});
-  const ck=Object.keys(byC);
-  if(ck.length){
-    const cs=G('courses',[])||[];
-    html+=`<div class="fcx-sec"><h2>Flashcards de cours</h2><span>${ck.length}</span></div><div class="fcx-grid">`+
-      ck.map(id=>{const c=cs.find(x=>x.id===id);return folderCard('__course_'+id,c?c.name:'Cours supprimé','menu_book',byC[id]);}).join('')+`</div>`;
-  }
-  if(!html)html=`<div class="fcx-empty"><span class="ms">style</span><b>Aucune carte pour l’instant</b><p>Clique sur « Créer » pour commencer.</p></div>`;
-  list.innerHTML=html;
+  hubList();
 }
+function hubList(){
+  const list=$('afc-list'),K=window.k178,cf=cfAll(),q=nrm(FQ),SA=!!q||!!SEL,byF={};
+  concs().forEach(c=>{const k=c.folderId&&cf.some(f=>f.id===c.folderId)?c.folderId:'__none__';(byF[k]=byF[k]||[]).push({...c,type:'concept'});});
+  const deep=id=>[].concat(...descIds(id).map(i=>byF[i]||[]));
+  /* couleur : la sienne, sinon celle de son dossier, sinon une de la palette (comme Annales) */
+  const hue=f=>{let x=f,n=0;while(x&&!x.color&&x.parentId&&n++<9){const p=cf.find(y=>y.id===x.parentId);if(!p)break;x=p;}return x.color||(window.kcDirCol&&kidsOf(x.id).length?window.kcDirCol({},cf.filter(isRootF).indexOf(x)):'');};
+  const T=f=>({key:f.id,name:f.name||'Dossier',items:deep(f.id),color:hue(f),subs:kidsOf(f.id).length,fin:f.fin});
+  const pass=x=>!FF||x.items.some(FF==='due'?isDue:isNew),show=(x,up)=>pass(x)&&(!q||up||nrm(x.name).includes(q));
+  const card=x=>folderCard(x.key,x.name,'',x.items,x.color,x.subs,x.fin,x.own);
+  const info=I=>({meta:'',p:I.length?Math.round(I.filter(mastered).length/I.length*100):null});
+  const fold=(key,name,tiles,items,o)=>{const up=q&&nrm(name).includes(q),vis=tiles.filter(x=>show(x,up));if((q||FF)&&!vis.length)return '';
+    const op=!!q||!!FF||!K.shut('f:'+key);
+    return K.fold(Object.assign({name,open:op,head:`onclick="fcxHeadClick(event,'${key}')"`,meta:tiles.length?`${K.pl(tiles.length,'paquet')} · ${K.pl(new Set(tiles.flatMap(x=>x.items)).size,'carte')}`:'Vide',p:info(items).p,play:items.length?`onclick="event.stopPropagation();fcxStartKey('${key}')"`:'',
+      body:vis.length?K.grid('f:'+key,vis.map(card),SA||!!FF):K.hollow('Dossier vide. Glisse un paquet ici, ou ⋯ → « Ajouter des cartes ».')},o||{}));};
+  const roots=cf.filter(isRootF),live=roots.filter(f=>!f.fin),isDir=f=>kidsOf(f.id).length>0||!(byF[f.id]||[]).length;
+  let html='';
+  live.filter(isDir).forEach(f=>{const own=byF[f.id]||[],kids=kidsOf(f.id).filter(k=>!k.fin).map(T);
+    if(own.length)kids.unshift({key:f.id,name:'Cartes du dossier',items:own,own:1,color:hue(f)});
+    html+=fold(f.id,f.name||'Dossier',kids,deep(f.id),{color:f.color||(window.kcDirCol?window.kcDirCol({},roots.indexOf(f)):''),hcls:'fcx-hd'+(SEL&&SEL.has(f.id)?' fcx-on':''),head:`draggable="true" data-fkey="${f.id}" onclick="fcxHeadClick(event,'${f.id}')"`,menu:`onclick="event.stopPropagation();fcxFoldMenu(this,'${f.id}')"`,battr:`data-fdrop="${f.id}"`,extra:'<span class="k178-ck" aria-hidden="true"><span class="ms">check</span></span>'});});
+  const free=live.filter(f=>!isDir(f)).map(T);if(byF.__none__)free.push({key:'__none__',name:'Cartes sans dossier',items:byF.__none__});
+  if(free.length)html+=fold('__free__',html?'Sans dossier':'Mes paquets',free,[].concat(...free.map(x=>x.items)),{icon:'inbox',sys:1,sec:'data-fdrop="root"',play:''});
+  const byC={};fcs().forEach(f=>{(byC[f.courseId]=byC[f.courseId]||[]).push({...f,type:'flashcard'});});
+  const cs=G('courses',[])||[],ck=Object.keys(byC).map(id=>{const c=cs.find(x=>x.id===id);return {key:'__course_'+id,name:c?c.name:'Cours supprimé',items:byC[id]};});
+  if(ck.length)html+=fold('__crs__','Flashcards de cours',ck,[].concat(...ck.map(x=>x.items)),{icon:'menu_book',sys:1,play:''});
+  const done=cf.filter(f=>f.fin&&!ancestors(f.id).some(a=>a.fin)).map(T);
+  if(done.length){const v=done.filter(x=>show(x)),op=!!q||K.shut('f:done');   /* fermé par défaut : ici la clé veut dire « ouvert » */
+    if(v.length||!(q||FF))html+=K.fold({name:'Terminés',icon:'check_circle',sys:1,open:op,cls:'k178-done',head:`onclick="k178.flip('f:done')"`,meta:K.pl(done.length,'paquet'),body:v.length?K.grid('f:done',v.map(card),SA):K.none()});}
+  if(q)html+=`<button type="button" class="k178-more" onclick="fcxDeepSearch()"><span class="ms">manage_search</span> Chercher « <span translate="no">${esc(FQ.trim())}</span> » dans le texte des cartes</button>`;
+  list.innerHTML=html||(FF?K.empty('task_alt',FF==='due'?'Rien à revoir':'Tout a déjà été vu','Choisis « Toutes » pour voir tous tes paquets.'):poolAll().length?K.none():'');
+  if(SEL)syncSel();
+}
+const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='fcx-q'){FQ=e.target.value;hubList();}});
+/* l'ancienne recherche (mot dans le recto / verso) */
+window.fcxDeepSearch=function(){const v=FQ.trim();FQ='';toggleAFCSearch(true);const i=$('afc-search-input');if(i){i.value=v;renderAFCSearch();}};
 window.fcxEditFolder=function(key){
   const cf=G('conceptFolders',[])||[];const f=cf.find(x=>x.id===key);
   openModal('modal-concept-folder');
@@ -400,7 +418,7 @@ window.fcxQuickAdd=function(){
   fr.value='';bk.value='';fr.focus();
 };
 window.fcxStartToday=function(){
-  const tp=todayPool(poolAll());
+  const tp=todayPool(poolLive());
   if(!tp.all.length){showNotif('Rien à revoir aujourd’hui','ok');return;}
   startFCSession(tp.all,'all-flashcards');
 };

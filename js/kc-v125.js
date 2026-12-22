@@ -57,16 +57,19 @@ if(typeof window.renderAnnalesHub==='function'){
   const _rh=window.renderAnnalesHub;
   window.renderAnnalesHub=function(){const r=_rh.apply(this,arguments);try{hDeco();}catch(e){console.warn('v125',e);}return r;};
 }
+/* v178 : sélection en cours ? (les dossiers montrent alors toutes leurs tuiles) ; kcAhSelect(dossier) = « Sélectionner » du menu d'un dossier */
+window.kcAhSel=()=>HS.on;
+window.kcAhSelect=gid=>{HS.on=true;HS.sel.clear();HS.last=-1;window.renderAnnalesHub();const q=`#annales-hub-list .ah-grp:is([data-gid="${gid}"],[data-dir="${gid}"])`;if(!D.querySelector(q+' .ah-tile')){const h=D.querySelector(q+':not(.open) .k178-h');if(h)h.click();}const el=D.querySelector(q);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});};
 const tiles=()=>[...D.querySelectorAll('#annales-hub-list .ah-tile[data-open]')];
 function hDeco(){
   const tab=window.kcAhTab?window.kcAhTab():'annales';if(HS.tab!==tab){HS.sel.clear();HS.tab=tab;HS.last=-1;}
   const act=$('ah-act'),list=$('annales-hub-list');if(!act||!list)return;
-  const T=tiles();if(!T.length)HS.on=false;
-  if(T.length)act.insertAdjacentHTML('afterbegin',`<button type="button" class="btn btn-g k125-tgl${HS.on?' on':''}" data-k125h="mode" title="${HS.on?'':'Choisir plusieurs éléments'}"><span class="ms">${HS.on?'close':'checklist'}</span>${HS.on?'Terminer':'Sélectionner'}</button>`);
+  const T=tiles(),some=T.length||list.querySelector('.k178-f');if(!some)HS.on=false;
+  if(some)act.insertAdjacentHTML('afterbegin',`<button type="button" class="btn btn-g k125-tgl${HS.on?' on':''}" data-k125h="mode" title="${HS.on?'':'Choisir plusieurs éléments'}"><span class="ms">${HS.on?'close':'checklist'}</span>${HS.on?'Terminer':'Sélectionner'}</button>`);
   list.classList.toggle('k125-hon',HS.on);
   if(!HS.on)return;
   const ids=new Set(T.map(t=>t.dataset.open));[...HS.sel].forEach(id=>{if(!ids.has(id))HS.sel.delete(id);});
-  T.forEach((t,i)=>{t.removeAttribute('draggable');t.dataset.k125i=i;t.classList.toggle('k125-sel',HS.sel.has(t.dataset.open));t.insertAdjacentHTML('beforeend','<span class="k125-ck" aria-hidden="true"><span class="ms">check</span></span>');});
+  T.forEach((t,i)=>{t.removeAttribute('draggable');t.dataset.k125i=i;t.classList.toggle('k125-sel',HS.sel.has(t.dataset.open));t.insertAdjacentHTML('afterbegin','<span class="k178-ck" aria-hidden="true"><span class="ms">check</span></span>');});
   list.insertAdjacentHTML('beforeend',`<div class="k125-bar" id="k125-hbar"><b data-k125n></b><small>Maj + clic : plusieurs d’affilée</small>
     <button type="button" class="btn btn-sm btn-g" data-k125h="all"></button>
     ${tab==='annales'&&window.kcAnnMoveMany?'<button type="button" class="btn btn-sm btn-g" data-k125h="mv"><span class="ms">drive_file_move</span>Ranger…</button>':''}
@@ -79,7 +82,7 @@ function hBar(){
   const b=$('k125-hbar');if(!b)return;const n=HS.sel.size,t=tiles().length;
   b.querySelector('[data-k125n]').textContent=n?`${hw(n)} sélectionné${HS.tab==='annales'?'e':''}${n>1?'s':''}`:HS.tab==='annales'?'Touche les annales à ranger ou supprimer':'Touche ce que tu veux terminer ou supprimer';
   b.querySelector('[data-k125h=all]').textContent=n===t?'Aucun':'Tout';
-  const fb=b.querySelector('[data-k125h=fin]');if(fb){const u=n&&[...HS.sel].every(id=>window.kcAhFin.is(id));fb.innerHTML=`<span class="ms">${u?'undo':'task_alt'}</span>${u?'Pas fini':'Marquer fini'}`;}   /* v163 */
+  const fb=b.querySelector('[data-k125h=fin]');if(fb){const u=n&&[...HS.sel].every(id=>window.kcAhFin.is(id));fb.innerHTML=`<span class="ms">${u?'undo':'task_alt'}</span>${u?'À réviser':'Terminé'}`;}   /* v163 */
   b.querySelectorAll('[data-k125h=del],[data-k125h=mv],[data-k125h=fin]').forEach(x=>x.disabled=!n);
 }
 function hPaint(){tiles().forEach(t=>t.classList.toggle('k125-sel',HS.sel.has(t.dataset.open)));hBar();}

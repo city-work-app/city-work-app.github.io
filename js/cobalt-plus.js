@@ -51,24 +51,38 @@ const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
 const hit=n=>!Q||fold(n).includes(fold(Q));
 const pl=(n,w)=>n+' '+w+(n>1?'s':'');
 function qsOf(fid){const c=new Set((G('courses',[])||[]).filter(x=>x.folderId===fid).map(x=>x.id));return (G('questions',[])||[]).filter(q=>c.has(q.courseId));}
+/* v178 : questions par annale en une seule passe (refait à chaque affichage) ; mêmes règles que la page QCM : moyennes = sues */
+let QX=null,PLACED=new Map();
+function qix(){const by=new Map((G('courses',[])||[]).map(c=>[c.id,c.folderId])),m=new Map(),boy=typeof isBoycotted==='function'?isBoycotted:()=>false;(G('questions',[])||[]).forEach(q=>{const f=by.get(q.courseId);if(!f||boy(q.id))return;const a=m.get(f);if(a)a.push(q);else m.set(f,[q]);});return m;}
+const qOf=id=>QX&&QX.get(id)||[];
+function prog(qs){const gd=typeof getDiff==='function'?getDiff:()=>'new';let ok=0,mid=0;qs.forEach(q=>{const d=gd(q.id);if(d==='easy'||d==='acquired'||d==='medium')ok++;else if(d!=='new')mid++;});return {n:qs.length,ok,mid,nw:qs.length-ok-mid,p:qs.length?Math.round(ok/qs.length*100):0};}
+/* annales déjà en questions reliées à ces cours (« Tout réviser » d'un dossier de Cours reliés) */
+window.kcAhLinkedQs=function(ps){if(!QX)QX=qix();const I=new Set(ps.map(x=>x.id)),A=new Set(ps.map(x=>x.ak).filter(Boolean));return [].concat(...annales().filter(f=>f.caId&&(I.has(f.caId)||A.has(f.caKey))).map(f=>qOf(f.id)));};
+window.kcAhProg=prog;
+/* « Tout réviser » : la fenêtre « Réviser » habituelle sur ces questions */
+window.kcAhRunQs=function(qs,name){if(!qs.length){showNotif('Aucune question ici pour l’instant','err');return;}window._blockQs=qs;window._blockTopic=name;window._blockMode='matiere';window._blockIsAnnales=true;window._matiereSource='annales-hub';$('blocks-topic').textContent=name;_initBlocksModal(qs.length);openModal('modal-blocks');};
+function dueQs(){let D=[];try{D=getSRSDueQuestions();}catch(e){}const S=new Set();annales().forEach(f=>{if(!(typeof isFolderArchived==='function'&&isFolderArchived(f.id)))qOf(f.id).forEach(q=>S.add(q.id));});
+  const dd=G('diffData',{})||{},er=q=>{const d=dd[q.id]||{};return (d.attempts?(d.errors||0)/d.attempts:0)*10+(d.lastCorrect===false?3:0);};return D.filter(q=>S.has(q.id)).sort((a,b)=>er(b)-er(a)).slice(0,20);}
+window.kcAhDue=function(){QX=qix();const L=dueQs();if(!L.length)return;try{rBack='annales-hub';}catch(e){}launchS(shuffle(L),'Annales à revoir',false,false,false,false,false);};
+window.kcAhRunGroup=gid=>{const g=groups().find(x=>x.id===gid);if(!g)return;QX=qix();window.kcAhRunQs([].concat(...(PLACED.get(gid)||[]).map(qOf)),g.name);};
 function row(f){
-  const qs=qsOf(f.id),gd=typeof getDiff==='function'?getDiff:()=>'new';let seen=0,ok=0;qs.forEach(q=>{const d=gd(q.id);if(d!=='new')seen++;if(d==='easy'||d==='acquired'||d==='medium')ok++;});
+  const P=prog(qOf(f.id)),seen=P.ok+P.mid;
   const K=window.kcAnnCourse?window.kcAnnCourse(f):null;   /* v144 : le cours relié est écrit sur toutes les cartes */
-  return tile({id:f.id,ic:K||(K===undefined&&f.caId)?'link':'history_edu',name:f.name,crs:K&&K.name,pdf:!!K,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:qs.length>0,p:qs.length?Math.round(ok/qs.length*100):0,
-    meta:`<span>${pl(qs.length,'question')}</span>${seen?`<span>${seen===qs.length?'toutes vues':seen+' vue'+(seen>1?'s':'')}</span>`:''}`});
+  return tile({id:f.id,name:f.name,crs:K&&K.name,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:P.n>0,p:P.p,
+    meta:`${pl(P.n,'question')}${seen?` · ${seen===P.n?'toutes vues':seen+' vue'+(seen>1?'s':'')}`:''}`});
 }
-/* v101 : une annale, un cours relié, un PDF = la même carte que les dossiers de flashcards */
-function tile(x){if(x.col)x.c=x.col;return `<div class="ah-row ah-tile${x.col?' k143-col':''}"${x.col?` style="--dc:${esc(x.col)}"`:''}${x.drag?` draggable="true" data-annale-fid="${x.drag}"`:''} data-open="${esc(x.id)}" role="button" tabindex="0">
-    <div class="fcx-fold-top"><span class="fcx-fold-ic" style="--c:${x.c||'var(--kc-primary)'}"><span class="ms">${x.ic}</span></span>
-      <div class="fcx-fold-acts">${x.pdf?`<button type="button" class="fcx-mini" data-ahpdf="${esc(x.id)}" title="Voir le PDF de l’annale" aria-label="Voir le PDF de l’annale"><span class="ms">picture_as_pdf</span></button>`:''}<button type="button" class="fcx-mini ah-mb" data-ahm="${x.k}" data-id="${esc(x.id)}" aria-label="Options"><span class="ms">more_horiz</span></button>${x.play?`<button type="button" class="fcx-mini fcx-play" data-ahplay="${esc(x.id)}" title="Réviser" aria-label="Réviser"><span class="ms">play_arrow</span></button>`:''}</div></div>
-    <div class="fcx-fold-name" translate="no" title="${esc(x.name)}">${esc(x.name)}</div><div class="fcx-fold-meta">${x.meta}</div>${x.crs?`<div class="k144-crs" translate="no" title="Cours relié : ${esc(x.crs)}"><span class="ms">menu_book</span><span>${esc(x.crs)}</span></div>`:''}${x.tw&&window.kcAnnTwinTag?window.kcAnnTwinTag(x.id):''}
-    ${x.p==null?'':`<div class="fcx-bar" title="${x.p} % maîtrisées"><b style="width:${x.p}%"></b></div>`}</div>`;}
+/* v178 : une annale, un cours relié, un PDF = la tuile commune (kc-v178.js) */
+function tile(x){const K=window.k178;return K.tile({cls:'ah-tile'+(x.col?' k143-col':'')+(x.fin?' k178-fin':''),name:x.name,meta:x.meta,
+    attr:`${x.col?`style="--dc:${esc(x.col)}" `:''}${x.drag?`draggable="true" data-annale-fid="${esc(x.drag)}" `:''}data-open="${esc(x.id)}"`,
+    pv:x.p!=null?K.ring(x.p):K.sq(x.ic,x.col),
+    extra:`${x.uns?`<small class="k178-uns"><span class="ms">flag</span>${pl(x.uns,'à vérifier').replace(/s$/,'')}</small>`:''}${x.crs?`<small class="k178-crs" translate="no" title="Cours relié : ${esc(x.crs)}"><span class="ms">menu_book</span><span>${esc(x.crs)}</span></small>`:''}${x.tw&&window.kcAnnTwinTag?window.kcAnnTwinTag(x.id):''}`,
+    acts:`${x.play?`<button type="button" class="k178-m k178-go" data-ahplay="${esc(x.id)}" title="Réviser" aria-label="Réviser"><span class="ms">play_arrow</span></button>`:''}${K.mb(`data-ahm="${x.k}" data-id="${esc(x.id)}"`,'Options','ah-mb')}`});}
 window.kcAhTile=tile;
 /* petit menu commun */
 function menu(btn,items){
   document.querySelectorAll('.ah-menu').forEach(m=>m.remove());
   const m=document.createElement('div');m.className='ah-menu';m.setAttribute('role','menu');
-  m.innerHTML=items.map((x,i)=>x==='-'?'<hr>':`<button type="button" role="menuitem" data-i="${i}" class="${x[3]||''}"><span class="ms">${x[0]}</span>${esc(x[1])}</button>`).join('');
+  m.innerHTML=items.map((x,i)=>x==='-'?'<hr>':`<button type="button" role="menuitem" data-i="${i}" class="${x[3]||''}"><span class="ms">${x[0]}</span>${x[4]?`<span class="k178-ms">${esc(x[1])}<small>${esc(x[4])}</small></span>`:esc(x[1])}</button>`).join('');
   document.body.appendChild(m);const r=btn.getBoundingClientRect();
   m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+'px';
   m.style.top=(r.bottom+6+m.offsetHeight>innerHeight-8?Math.max(8,r.top-m.offsetHeight-6):r.bottom+6)+'px';
@@ -82,22 +96,23 @@ function rowMenu(b){
   if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],['open_in_full','Ouvrir',()=>openRow(id)],['timer','Examen blanc',()=>window.kcExamFor&&window.kcExamFor(id)],...(()=>{const K=window.kcAnnCourse&&window.kcAnnCourse(annales().find(x=>x.id===id));return K?[['picture_as_pdf','Voir le PDF de l’annale',()=>window.kcAnnRead(K.id)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(K.id)]]:[];})(),'-',['edit','Modifier le titre',()=>_annaleRename(id)],['edit_note','Modifier les questions…',()=>window.kcAnnEditQs(id)],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
   /* v143 : annale reliée à un cours — le bouton … n'avait aucun menu */
   else if(k==='lann'){const x=lkOf(id),pid=x?x.id:id.replace(/^ca:/,'');menu(b,[['play_arrow','Réviser',()=>window.kcAnnTest(pid)],['picture_as_pdf','Voir le PDF de l’annale',()=>window.kcAnnRead(pid)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(pid)],['timer','Examen blanc',async()=>{const f=await window.kcAnnConvert(pid);if(f)window.kcExamFor(f.id);}],'-',['edit','Modifier le titre',()=>window.kcAnnRenameLk(id)],['edit_note','Modifier les questions…',async()=>{const f=await window.kcAnnConvert(pid);if(f){renderAnnalesHub();window.kcAnnEditQs(f.id);}}],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Retirer des annales',()=>window.kcAnnHideAsk(id),'bad']]);}
-  else if(k==='group')menu(b,[['edit','Renommer le dossier',()=>anRenameGroup(id)],...(window.kcDirColor?[['palette','Couleur du dossier…',()=>{const l=groups(),i=l.findIndex(x=>x.id===id);if(i<0)return;kcDirColor(kcDirCol(l[i],i),b,(c,fin)=>{const g=groups(),x=g.find(y=>y.id===id);if(!x)return;x.color=c;saveGroups(g);toDir(x);if(fin)renderAnnalesHub();else{const el=document.querySelector(`.ah-grp[data-gid="${id}"]`);if(el)el.style.setProperty('--dc',c);}});}]]:[]),'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
+  else if(k==='group')menu(b,[['edit','Renommer le dossier',()=>window.anRenameGroup(id)],...(window.kcDirColor?[['palette','Couleur du dossier…',()=>{const l=groups(),i=l.findIndex(x=>x.id===id);if(i<0)return;kcDirColor(kcDirCol(l[i],i),b,(c,fin)=>{const g=groups(),x=g.find(y=>y.id===id);if(!x)return;x.color=c;saveGroups(g);toDir(x);if(fin)renderAnnalesHub();else{const el=document.querySelector(`.ah-grp[data-gid="${id}"]`);if(el)el.style.setProperty('--dc',c);}});}]]:[]),['checklist','Sélectionner',()=>window.kcAhSelect&&window.kcAhSelect(id)],'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
   else if(window.kcAhMenuX)window.kcAhMenuX(k,id,b);
 }
 function openRow(id){window._matiereSource='annales-hub';openFolder(id);}
-function empty(ic,t,s,btn){return `<div class="ah-empty"><span class="ms">${ic}</span><b>${t}</b><small>${s}</small>${btn||''}</div>`;}
+function empty(ic,t,s,btn){return ic==='search_off'?window.k178.none():window.k178.empty(ic,t,s,btn);}
 window.renderAnnalesHub=function(){
   const list=$('annales-hub-list'),tb=$('ah-tabs'),act=$('ah-act');if(!list||!tb)return;
   const X=window.kcAhData?window.kcAhData():{cours:[],pdf:[],ready:true},all=annales();
   const LK=window.kcAnnLinked?window.kcAnnLinked():[],N={annales:all.length+LK.length,cours:X.cours.length,pdf:X.pdf.length};
   tb.innerHTML=TABS.map(([k,n])=>`<button type="button" role="tab" aria-selected="${k===TAB}" class="${k===TAB?'on':''}" onclick="kcAhGo('${k}')">${n}${N[k]?`<em>${N[k]}</em>`:''}</button>`).join('');
-  act.innerHTML=TAB==='annales'?`<button class="btn btn-g" onclick="anNewGroup()"><span class="ms">create_new_folder</span>Nouveau dossier</button><button class="btn btn-p" onclick="annaleImportOpen()"><span class="ms">add</span>Importer une annale</button>`
+  act.innerHTML=TAB==='annales'?`<button class="btn btn-g" onclick="anNewGroup()"><span class="ms">create_new_folder</span>Nouveau dossier</button><button class="btn btn-p" onclick="annaleImportOpen()"><span class="ms">add</span><span>Importer<span class="k178-xl"> une annale</span></span></button>`
     :TAB==='cours'?`<button class="btn btn-p" onclick="coursAnnalesOpen()"><span class="ms">add</span>Relier un cours</button>`
-    :`<button class="btn btn-g" onclick="kcPdfCombine()"><span class="ms">merge</span>Combiner des PDF</button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
-  document.querySelector('.ah-q').hidden=N[TAB]<5&&!Q;
-  const top=$('ah-top'),nq=TAB==='annales'?all.reduce((t,f)=>t+qsOf(f.id).length,0):0;
-  if(top)top.innerHTML=nq?`<section class="fcx-today"><div class="fcx-today-t"><b>Examen blanc</b><small>${pl(nq,'question')} d’annales · chronomètre, aucune correction pendant l’épreuve, note sur 10</small></div><button class="btn btn-p" onclick="showScreen('annales')"><span class="ms">play_arrow</span>Préparer un examen</button></section>`:'';
+    :`<button class="btn btn-g k178-dots" onclick="kcAhMenu(this,[['create_new_folder','Nouveau dossier',()=>kcAhDirNew('pdf')],['merge','Combiner des PDF',()=>kcPdfCombine()]])" aria-label="Autres actions" title="Autres actions"><span class="ms">more_horiz</span></button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
+  $('ah-ql').hidden=!N[TAB]&&!Q;QX=qix();
+  /* v178 : le bloc du jour, comme sur les 3 autres pages ; l'examen blanc reste à côté */
+  const top=$('ah-top'),AQ=[].concat(...all.map(f=>qOf(f.id))),ex=c=>`<button class="btn ${c}" onclick="showScreen('annales')"><span class="ms">timer</span>Examen blanc</button>`;
+  if(top)top.innerHTML=AQ.length?(()=>{const P=prog(AQ),d=dueQs().length;return window.k178.day({ok:P.ok,mid:P.mid,nw:P.nw,t:d?`${pl(d,'question')} à revoir aujourd’hui`:'Rien d’urgent aujourd’hui',s:d?'5 XP par bonne réponse':'Fais un examen blanc : chronomètre, puis une note sur 10.',btn:d?ex('btn-g')+'<button class="btn btn-p" onclick="kcAhDue()"><span class="ms">play_arrow</span>Commencer</button>':ex('btn-p')});})():'';
   if(TAB!=='annales'){list.innerHTML=window.kcAhList?window.kcAhList(TAB,X,hit,empty):'';bind(list);return;}
   /* v143 : les annales reliées à un cours se rangent comme les autres ; d'office dans le dossier de leur cours */
   const MR=mirror(X,all,LK),gs=groups(),valid=new Set(gs.map(g=>g.id));
@@ -107,32 +122,30 @@ window.renderAnnalesHub=function(){
   const put0=f=>{const ids=f.caId?[f.caId]:[],g=keep(place(f.annaleGroup,valid,MR,ids,f.caKey,f.name),x=>{f.annaleGroup=x;});
     if(g){if(f.caId&&!f.annaleGroup&&f.agAuto!==g){f.agAuto=g;kept++;}return g;}
     return f.annaleGroup!==''&&f.caId&&X.ready&&valid.has(f.agAuto)&&window.kcAnnCourse&&!window.kcAnnCourse(f)?f.agAuto:g;};
-  const IT=all.map(f=>({name:f.name,g:put0(f),html:()=>row(f)})).concat(LK.map(x=>({name:x.name,g:keep(place(x.g,valid,MR,x.ids,x.ak,x.name),g=>{const m=window.kcAnnMeta();m[x.ak]=Object.assign({},m[x.ak],{g});localStorage.setItem(LKK,JSON.stringify(m));}),html:()=>lkRow(x)})));
+  const IT=all.map(f=>({id:f.id,name:f.name,g:put0(f),html:()=>row(f)})).concat(LK.map(x=>({id:'ca:'+x.id,name:x.name,nq:x.nq,g:keep(place(x.g,valid,MR,x.ids,x.ak,x.name),g=>{const m=window.kcAnnMeta();m[x.ak]=Object.assign({},m[x.ak],{g});localStorage.setItem(LKK,JSON.stringify(m));}),html:()=>lkRow(x)})));
   if(kept)try{saveAll();}catch(e){}
   if(!IT.length&&!gs.length){list.innerHTML=empty('quiz','Aucune annale pour l’instant','Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.','<button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button>');return;}
   if(window.kcAnnTwins)window.kcAnnTwins(all,LK,qsOf);   /* v144 : annales presque pareilles */
-  let html='';
+  let html='';const K=window.k178,SA=!!(window.kcAhSel&&window.kcAhSel());PLACED=new Map(gs.map(g=>[g.id,IT.filter(f=>f.g===g.id).map(f=>f.id)]));
+  const info=items=>{const q=[].concat(...items.map(x=>qOf(x.id))),n=q.length+items.reduce((t,x)=>t+(x.nq||0),0);return {meta:`${pl(items.length,'annale')} · ${pl(n,'question')}`,p:q.length?prog(q).p:null,q:q.length};};
   gs.forEach((g,gi)=>{
     const items=IT.filter(f=>f.g===g.id),vis=hit(g.name)?items:items.filter(f=>hit(f.name));if(Q&&!vis.length&&!hit(g.name))return;
-    const open=Q||g.open!==false;
-    html+=`<section class="ah-grp k139-dir${open?' open':''}" data-gid="${g.id}" style="--dc:${esc(window.kcDirCol?kcDirCol(g,gi):g.color||'var(--kc-primary)')}">
-      <div class="ah-gh" data-drop="${g.id}" onclick="anToggleGroup('${g.id}')" role="button" tabindex="0" aria-expanded="${!!open}">
-        <span class="ms ah-chev">chevron_right</span><span class="ms ah-fold">${open?'folder_open':'folder'}</span>
-        <b data-gname="${g.id}">${esc(g.name)}</b><em>${items.length}</em>
-        <button type="button" class="ah-mb" data-ahm="group" data-id="${g.id}" aria-label="Options du dossier" title="Renommer ou supprimer le dossier"><span class="ms">more_horiz</span></button>
-      </div>
-      <div class="ah-gl ah-grid">${vis.map(x=>x.html()).join('')||'<div class="ah-gempty">Dossier vide. Glisse une annale ici.</div>'}</div></section>`;
+    const open=!!Q||g.open!==false,I=info(items);
+    html+=K.fold({name:g.name,color:window.kcDirCol?kcDirCol(g,gi):g.color||'',open,cls:'ah-grp',sec:`data-gid="${g.id}"`,hcls:'ah-gh',head:`data-drop="${g.id}" onclick="anToggleGroup('${g.id}')"`,nattr:`data-gname="${g.id}"`,meta:I.meta,p:I.p,
+      play:I.q?`onclick="event.stopPropagation();kcAhRunGroup('${g.id}')"`:'',menu:`data-ahm="group" data-id="${g.id}"`,mcls:'ah-mb',battr:'data-body',
+      body:vis.length?K.grid('a:'+g.id,vis.map(x=>x.html()),!!Q||SA):K.hollow('Dossier vide. Glisse une annale ici.')});
   });
-  const loose=IT.filter(f=>!f.g&&hit(f.name));
-  if(loose.length||(gs.length&&!Q&&IT.length))html+=`${gs.length?'<h2 class="ah-h2">Sans dossier</h2>':''}<section class="ah-card ah-grid${loose.length?'':' none'}" data-drop="">${loose.map(x=>x.html()).join('')||'<div class="ah-gempty">Toutes tes annales sont rangées.</div>'}</section>`;
-  list.innerHTML=html||empty('search_off','Rien trouvé','Essaie un autre mot.');
+  const free=IT.filter(f=>!f.g),loose=free.filter(f=>hit(f.name));
+  if(loose.length||(gs.length&&!Q&&IT.length)){const I=info(free),op=!!Q||!K.shut('a');
+    html+=K.fold({name:gs.length?'Sans dossier':'Mes annales',icon:'inbox',sys:1,open:op,head:`data-drop="" onclick="k178.flip('a')"`,meta:I.meta,p:I.p,body:loose.length?K.grid('a',loose.map(x=>x.html()),!!Q||SA):K.hollow('Toutes tes annales sont rangées.')});}
+  list.innerHTML=html||window.k178.none();
   bind(list);initDnD(list);
 };
 function bind(list){
   list.querySelectorAll('[data-ahplay]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();if(b.dataset.ahplay.startsWith('ca:')){window.kcAnnTest(b.dataset.ahplay.slice(3));return;}try{curF=b.dataset.ahplay;curSF=null;}catch(x){}startMatiere();}));
   list.querySelectorAll('.ah-mb').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();rowMenu(b);}));
   list.querySelectorAll('[data-open]').forEach(el=>{const go=()=>{if(el.dataset.open.startsWith('ca:'))window.kcAnnRead(el.dataset.open.slice(3));else if(TAB==='annales')openRow(el.dataset.open);else if(typeof coursAnnalesView==='function')coursAnnalesView(el.dataset.open);};
-    el.addEventListener('click',go);el.addEventListener('keydown',e=>{if(e.target===el&&e.key==='Enter')go();});});
+    el.addEventListener('click',go);});
 }
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='ah-q'){Q=e.target.value.trim();renderAnnalesHub();}});
 /* ── v143 : annales reliées (id « ca:… ») : nom, couleur et dossier gardés dans kp_ann_lk = {clé de l'annale:{n,c,g,h}} ── */
@@ -140,7 +153,7 @@ const LKK='kp_ann_lk';
 window.kcAnnMeta=()=>{try{const a=JSON.parse(localStorage.getItem(LKK)||'{}');return a&&typeof a==='object'&&!Array.isArray(a)?a:{};}catch(e){return {};}};
 function lkOf(id){const p=String(id).replace(/^ca:/,'');return (window.kcAnnLinked?window.kcAnnLinked():[]).find(x=>x.id===p||x.ids.includes(p));}
 function lkSet(id,o){const x=lkOf(id);if(!x)return false;const m=window.kcAnnMeta();m[x.ak]=Object.assign({},m[x.ak],o);try{localStorage.setItem(LKK,JSON.stringify(m));}catch(e){}return true;}
-const lkRow=x=>tile({id:'ca:'+x.id,ic:'link',name:x.name,col:x.col,drag:'ca:'+x.id,k:'lann',play:x.nk>0,crs:x.cours,pdf:1,tw:1,meta:`<span>${pl(x.nq,'question')}</span>`});
+const lkRow=x=>tile({id:'ca:'+x.id,p:0,name:x.name,col:x.col,drag:'ca:'+x.id,k:'lann',play:x.nk>0,crs:x.cours,tw:1,meta:pl(x.nq,'question')});
 /* dossiers de « Cours reliés » (kp_ah_dirs) → le même dossier ici (g.cd = id du dossier de cours), même nom, même couleur */
 function mirror(X,all,LK){
   const A=window.kcAhDirs,out={dir:new Map(),named:[],ak:new Map()};if(!A)return out;
@@ -186,7 +199,7 @@ window.kcAnnColor=(id,b)=>{
 };
 function initDnD(root){
   let dragId=null;
-  root.querySelectorAll('.ah-row').forEach(r=>{
+  root.querySelectorAll('.ah-tile').forEach(r=>{
     r.addEventListener('dragstart',e=>{dragId=r.dataset.annaleFid;r.classList.add('an-dragging');try{e.dataTransfer.setData('text/x-annale',dragId);e.dataTransfer.effectAllowed='move';}catch(x){}});
     r.addEventListener('dragend',()=>{r.classList.remove('an-dragging');root.querySelectorAll('.an-over').forEach(x=>x.classList.remove('an-over'));dragId=null;});
   });
@@ -197,7 +210,7 @@ function initDnD(root){
   });
   // déposer sur la liste d'un dossier ouvert = ranger dans ce dossier
   root.querySelectorAll('.ah-grp').forEach(g=>{
-    const l=g.querySelector('.ah-gl');if(!l)return;
+    const l=g.querySelector('[data-body]');if(!l)return;
     l.addEventListener('dragover',e=>{if(!dragId)return;e.preventDefault();g.classList.add('an-over');});
     l.addEventListener('dragleave',e=>{if(!l.contains(e.relatedTarget))g.classList.remove('an-over');});
     l.addEventListener('drop',e=>{if(!dragId)return;e.preventDefault();g.classList.remove('an-over');setGroup(dragId,g.dataset.gid);});
@@ -205,9 +218,7 @@ function initDnD(root){
 }
 window.anToggleGroup=function(gid){
   const g=groups(),x=g.find(y=>y.id===gid);if(!x)return;
-  x.open=x.open===false;saveGroups(g);
-  const el=document.querySelector(`.ah-grp[data-gid="${gid}"]`);
-  if(el){el.classList.toggle('open',x.open);const ic=el.querySelector('.ah-fold');if(ic)ic.textContent=x.open?'folder_open':'folder';el.querySelector('.ah-gh').setAttribute('aria-expanded',x.open);}
+  x.open=x.open===false;saveGroups(g);renderAnnalesHub();
 };
 function inlineName(gid,onDone){
   const b=document.querySelector(`[data-gname="${gid}"]`);if(!b){onDone&&onDone();return;}
@@ -228,7 +239,7 @@ window.anNewGroup=function(name,thenMove){
 window.anRenameGroup=function(gid){inlineName(gid);};
 window.anDeleteGroup=function(gid){
   const x=groups().find(y=>y.id===gid);if(!x)return;
-  const inG=new Set([...document.querySelectorAll(`.ah-grp[data-gid="${gid}"] .ah-tile`)].map(t=>t.dataset.open)),LKG=[...inG].filter(i=>i.startsWith('ca:'));
+  const inG=new Set(PLACED.get(gid)||[]),LKG=[...inG].filter(i=>i.startsWith('ca:'));
   const L=annales().filter(f=>f.annaleGroup===gid||inG.has(f.id)),n=L.length+LKG.length,nq=L.reduce((a,f)=>a+qsOf(f.id).length,0);
   const go=all=>{
     saveGroups(groups().filter(y=>y.id!==gid));

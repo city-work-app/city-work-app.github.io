@@ -52,21 +52,19 @@ function mats(B){
     return {f,L,n:L.reduce((t,x)=>t+x.s.n,0),ok:L.reduce((t,x)=>t+x.s.ok,0),...(()=>{const C=L.filter(x=>!x.c.nostat&&x.s.n),K=C.length?C:L;return {sn:K.reduce((t,x)=>t+x.s.n,0),sok:K.reduce((t,x)=>t+x.s.ok,0)};})(),mid:L.reduce((t,x)=>t+x.s.mid,0),arch:arch(f.id)};
   });
 }
-function cTile(x,rs){
-  if(SEL.on&&SEL.f===x.c.folderId){const on=SEL.set.has(x.c.id);return `<div class="kx-c k129-pk${on?' on':''}" role="button" tabindex="0" data-pk="${x.c.id}"><span class="k125-ck k129-ck" aria-hidden="true"><span class="ms">check</span></span><span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>${pl(x.s.n,'question')}</small></span></div>`;}
-  const s=x.s,p=s.n?Math.round(s.ok/s.n*100):0,r=rs['c:'+x.c.id];
-  if(!s.n)return `<button type="button" class="kx-c none" data-kq="add" data-id="${x.c.id}"><span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>Aucune question · <u>ajouter</u></small></span></button>`;
-  return `<div class="kx-c${x.c.nostat?' k138-ns':''}" role="button" tabindex="0" data-kq="go" data-id="${x.c.id}">
-    <span class="kx-ring" style="--p:${p};--rc:${p>=70?'#22c55e':p>=40?'#f59e0b':'#ef4444'}"><i>${p}</i></span>
-    <span class="kx-c-t"><b translate="no">${esc(x.c.name)}</b><small>${pl(s.n,'question')}${s.pa>0&&s.pa<1e9?`<span class="k137-pass" title="QCM déjà fini ${s.pa} fois"> · ${s.pa}×</span>`:''}${x.c.nostat?'<span class="k138-nsl" title="Ce cours ne compte pas dans tes pourcentages"> · hors stats</span>':''}${arch(x.c.id)?'<span class="k142-fin" title="Marqué comme fini : il n’est plus proposé dans les révisions du jour"><i class="ms">check_circle</i>fini</span>':''}</small></span>
-    ${r?`<button type="button" class="kx-res-b" data-kq="res" data-id="c:${x.c.id}" title="Reprendre à la question ${r.cur+1}">${r.cur}/${r.qids.length}</button>`:''}
-    <button type="button" class="kx-mb k141-st${x.c.fav?' on':''}" data-kq="fav" data-id="${x.c.id}" aria-pressed="${!!x.c.fav}" title="${x.c.fav?'Retirer de tes favoris':'Mettre en favori'}" aria-label="${x.c.fav?'Retirer de tes favoris':'Mettre en favori'}"><span class="ms">star</span></button>
-    <button type="button" class="kx-mb" data-kq="cm" data-id="${x.c.id}" aria-label="Options du cours"><span class="ms">more_horiz</span></button></div>`;
+function cTile(x,rs,sup){
+  const K=window.k178;
+  if(SEL.on&&SEL.f===x.c.folderId){const on=SEL.set.has(x.c.id);return K.tile({cls:'kx-c k129-pk'+(on?' on':''),attr:`data-pk="${x.c.id}"`,name:x.c.name,meta:pl(x.s.n,'question'),pv:'<span class="k178-ck" aria-hidden="true"><span class="ms">check</span></span>'});}
+  const s=x.s,p=s.n?Math.round(s.ok/s.n*100):0,r=rs['c:'+x.c.id],fin=arch(x.c.id);
+  if(!s.n)return K.tile({cls:'kx-c none',attr:`data-kq="add" data-id="${x.c.id}"`,name:x.c.name,meta:'Aucune question · <u>ajouter</u>',pv:K.sq('playlist_add')});
+  return K.tile({cls:'kx-c'+(x.c.nostat?' k138-ns':'')+(fin?' k178-fin':''),attr:`data-kq="go" data-id="${x.c.id}"`,pv:K.ring(p),name:x.c.name,
+    meta:`${sup?`<span translate="no">${esc(sup)}</span> · `:''}${pl(s.n,'question')}${s.pa>0&&s.pa<1e9?`<span class="k137-pass" title="QCM déjà fini ${s.pa} fois"> · ${s.pa}×</span>`:''}${x.c.nostat?'<span class="k138-nsl" title="Ce cours ne compte pas dans tes pourcentages"> · hors stats</span>':''}${fin?' · terminé':''}`,
+    acts:`${r?`<button type="button" class="kx-res-b" data-kq="res" data-id="c:${x.c.id}" title="Reprendre à la question ${r.cur+1}">${r.cur}/${r.qids.length}</button>`:''}<button type="button" class="k178-m kx-mb k141-st${x.c.fav?' on':''}" data-kq="fav" data-id="${x.c.id}" aria-pressed="${!!x.c.fav}" title="${x.c.fav?'Retirer de tes favoris':'Mettre en favori'}" aria-label="${x.c.fav?'Retirer de tes favoris':'Mettre en favori'}"><span class="ms">star</span></button>${K.mb(`data-kq="cm" data-id="${x.c.id}"`,'Options du cours','kx-mb')}`});
 }
 /* v138 : les cours rangés dans des dossiers (professeur, sujet…) sont affichés dossier par dossier, avec le % et un bouton « Tout ».
    Repliés : kp_qcm_gcol ({idDossier:1}). */
 function groups(m,L,rs,q){
-  const row=A=>`<div class="kx-cs">${A.map(x=>cTile(x,rs)).join('')}</div>`;
+  const row=(A,k)=>k178.grid('q:'+m.f.id+(k||''),A.map(x=>cTile(x,rs)),q||SEL.on&&SEL.f===m.f.id,'kx-cs');
   if(!L.length)return '';
   if(!L.some(x=>x.sf))return row(L);
   const by=new Map();L.forEach(x=>{const k=x.sf?x.sf.id:'';if(!by.has(k))by.set(k,[]);by.get(k).push(x);});
@@ -74,7 +72,7 @@ function groups(m,L,rs,q){
   [...by.keys()].forEach(k=>{if(k&&!order.includes(k))order.push(k);});if(by.has(''))order.push('');
   const col=J('kp_qcm_gcol',{});
   return order.map(k=>{const A=by.get(k),sf=k?A[0].sf:null,C=A.filter(x=>!x.c.nostat&&x.s.n),n=C.reduce((t,x)=>t+x.s.n,0),ok=C.reduce((t,x)=>t+x.s.ok,0),tq=A.reduce((t,x)=>t+x.s.n,0),p=n?Math.round(ok/n*100):0,cl=!q&&!(SEL.on&&SEL.f===m.f.id)&&col[k||'x'+m.f.id];
-    return `<div class="k138-g${cl?' shut':''}"><div class="k138-gh" data-kq="gfold" data-id="${k||'x'+m.f.id}" role="button" tabindex="0" aria-expanded="${!cl}"><span class="ms">${sf?'folder_open':'description'}</span><b${sf?' translate="no"':''}>${sf?esc(sf.name):'Sans dossier'}</b><small>${pl(A.length,'cours','cours')} · ${pl(tq,'question')}</small>${n?`<em style="--rc:${p>=70?'#22c55e':p>=40?'#f59e0b':'#ef4444'}">${p} %</em>`:''}${sf&&tq?`<button type="button" class="k138-gp" data-kq="gall" data-id="${k}" title="Réviser tout ce dossier"><span class="ms">play_arrow</span>Tout</button>`:''}<span class="ms k138-gc">expand_more</span></div>${cl?'':row(A)}</div>`;}).join('');
+    return `<div class="k138-g${cl?' shut':''}"><div class="k138-gh" data-kq="gfold" data-id="${k||'x'+m.f.id}" role="button" tabindex="0" aria-expanded="${!cl}"><span class="ms">${sf?'folder_open':'description'}</span><b${sf?' translate="no"':''}>${sf?esc(sf.name):'Sans dossier'}</b><small>${pl(A.length,'cours','cours')} · ${pl(tq,'question')}</small>${n?`${k178.acq(p)}`:''}${sf&&tq?`<button type="button" class="k138-gp" data-kq="gall" data-id="${k}" title="Réviser tout ce dossier"><span class="ms">play_arrow</span>Tout réviser</button>`:''}<span class="ms k138-gc">expand_more</span></div>${cl?'':row(A,':'+k)}</div>`;}).join('');
 }
 function noStat(ids,v){(G('courses',[])||[]).forEach(c=>{if(ids.includes(c.id)){if(v)c.nostat=1;else delete c.nostat;}});if(typeof saveAll==='function')saveAll();renderQcm();
   notif(v?pl(ids.length,'cours','cours')+' : plus compté'+(ids.length>1?'s':'')+' dans tes pourcentages':'De nouveau compté dans tes stats','ok');}
@@ -90,26 +88,21 @@ function renderQcm(){
   const col=J('kp_qcm_col',{}),q=fold(Q);
   const any=M.some(m=>m.n);
   el.innerHTML=`
-    <div class="hub-header kc-pagehead">
+    <div class="hub-header kc-pagehead k176-h k178-head">
       <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
-      <div style="flex:1;min-width:0"><p class="hub-kicker">Réviser</p><h1 class="hub-title">QCM</h1></div>
-      <button class="btn btn-p fcx-new" data-kq="new"><span class="ms">add</span>Ajouter</button>
+      <div class="k176-ht"><p class="hub-kicker">Réviser</p><h1 class="hub-title">QCM</h1></div>
+      <div class="k178-acts"><button class="btn btn-p" data-kq="new"><span class="ms">add</span>Ajouter</button></div>
     </div>
     <nav class="kx-go" aria-label="Autres façons de réviser">${[['annales-hub','history_edu','Annales'],['all-flashcards','style','Flashcards'],['mindmap','account_tree','Cartes mentales'],['modes-hub','sports_esports','Quiz et jeux']].map(x=>`<button type="button" data-kq="nav" data-id="${x[0]}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</nav>
-    <section class="fcx-today">
-      <div class="fcx-today-t">${!any?'<b>Aucune question pour l’instant</b><small>Crée une matière, ajoute un cours, puis colle ou importe tes QCM.</small>'
-        :due?`<b>${pl(due,'question')} à revoir aujourd’hui</b><small>Celles que tu es sur le point d’oublier · 5 XP par bonne réponse</small>`
-        :`<b>Rien d’urgent aujourd’hui</b><small>Choisis un cours, ou lance dix questions au hasard.</small>`}</div>
-      ${!any?`<button class="btn btn-p" data-kq="new"><span class="ms">add</span>Commencer</button>`:due?`<button class="btn btn-p" data-kq="due"><span class="ms">play_arrow</span>Commencer</button>`:`<button class="btn btn-p" onclick="startFlash()"><span class="ms">bolt</span>10 questions</button>`}
-      ${tot?`<div class="fcx-prog" role="img" aria-label="${ok} acquises, ${mid} en cours, ${nw} jamais vues"><i class="m" style="flex:${ok}"></i><i class="l" style="flex:${mid}"></i><i class="n" style="flex:${nw}"></i></div>
-      <div class="fcx-leg"><span><i class="m"></i>${nf(ok)} acquise${ok>1?'s':''}</span><span><i class="l"></i>${nf(mid)} en cours</span><span><i class="n"></i>${nf(nw)} jamais vue${nw>1?'s':''}</span></div>`:''}
-    </section>
+    ${k178.day(!any?{t:'Aucune question pour l’instant',s:'Crée une matière, ajoute un cours, puis colle ou importe tes QCM.',btn:'<button class="btn btn-p" data-kq="new"><span class="ms">add</span>Commencer</button>'}
+      :Object.assign({ok,mid,nw},due?{t:`${pl(due,'question')} à revoir aujourd’hui`,s:'5 XP par bonne réponse',btn:'<button class="btn btn-p" data-kq="due"><span class="ms">play_arrow</span>Commencer</button>'}
+      :{t:'Rien d’urgent aujourd’hui',s:'Choisis un cours, ou lance dix questions au hasard.',btn:'<button class="btn btn-p" onclick="startFlash()"><span class="ms">bolt</span>10 questions</button>'}))}
     ${RL.length?`<div class="fcx-sec"><h2>À reprendre</h2></div><div class="kx-res">${RL.map(d=>`<button type="button" data-kq="res" data-id="${esc(d.key)}"><span class="kx-ring" style="--p:${Math.round(d.cur/d.qids.length*100)}"><i class="ms">play_arrow</i></span><span class="kx-c-t"><b translate="no">${esc(d.label||'QCM')}</b><small>Question ${d.cur+1} sur ${d.qids.length}${d.folderName?` · <span translate="no">${esc(d.folderName)}</span>`:''}</small></span></button>`).join('')}</div>`:''}
-    ${(()=>{const FV=[].concat(...live.map(m=>m.L.filter(x=>x.c.fav&&x.s.n).map(x=>({...x,m}))));if(!FV.length)return '';const n=FV.reduce((t,x)=>t+x.s.n,0);
+    ${(()=>{const FV=[].concat(...live.map(m=>m.L.filter(x=>x.c.fav&&x.s.n).map(x=>({...x,m}))));if(!FV.length)return '';
       const shut=LS('kp_qcm_favshut','')==='1';   /* v142 : section repliable */
-      return `<div class="fcx-sec k141-fh${shut?' shut':''}"><h2 data-kq="favfold" role="button" tabindex="0" aria-expanded="${!shut}" title="${shut?'Afficher':'Replier'} tes favoris"><span class="ms">star</span>Tes favoris<em>${FV.length}</em><span class="ms k142-chev">expand_more</span></h2><button type="button" class="k138-gp" data-kq="favall" title="Réviser tous tes favoris ensemble"><span class="ms">play_arrow</span>Tout · ${pl(n,'question')}</button></div><div class="kx-cs k141-fav" id="k141-fav"${shut?' hidden':''}>${FV.map(x=>cTile(x,rs).replace('<small>',`<small><span translate="no">${esc(x.m.f.name)}</span> · `)).join('')}</div>`;})()}
-    ${any||M.length?`<div class="kx-bar"><div class="kx-chips" role="tablist"><button type="button" class="${sel?'':'on'}" data-kq="f" data-id="">Toutes</button>${live.concat(sel&&done.some(m=>m.f.id===sel)?done.filter(m=>m.f.id===sel):[]).map(m=>`<button type="button" class="${sel===m.f.id?'on':''}" data-kq="f" data-id="${m.f.id}"><i style="background:${esc(m.f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(m.f.name)}</span></button>`).join('')}</div>
-      <label class="kx-q"><span class="ms">search</span><input type="search" id="kx-q" placeholder="Chercher un cours" autocomplete="off" value="${esc(Q)}"></label></div>`:''}
+      return `<div class="fcx-sec k141-fh${shut?' shut':''}"><h2 data-kq="favfold" role="button" tabindex="0" aria-expanded="${!shut}" title="${shut?'Afficher':'Replier'} tes favoris"><span class="ms">star</span>Tes favoris<em>${FV.length}</em><span class="ms k142-chev">expand_more</span></h2><button type="button" class="k138-gp" data-kq="favall" title="Réviser tous tes favoris ensemble"><span class="ms">play_arrow</span>Tout réviser</button></div><div class="k178-g kx-cs k141-fav" id="k141-fav"${shut?' hidden':''}>${FV.map(x=>cTile(x,rs,x.m.f.name)).join('')}</div>`;})()}
+    ${any||M.length?`<div class="k178-bar"><div class="k178-chips"><button type="button" class="${sel?'':'on'}" aria-pressed="${!sel}" data-kq="f" data-id="">Toutes</button>${live.concat(sel&&done.some(m=>m.f.id===sel)?done.filter(m=>m.f.id===sel):[]).map(m=>`<button type="button" class="${sel===m.f.id?'on':''}" aria-pressed="${sel===m.f.id}" data-kq="f" data-id="${m.f.id}"><i style="background:${esc(m.f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(m.f.name)}</span></button>`).join('')}</div>
+       <label class="k178-q"><span class="ms">search</span><input type="search" id="kx-q" placeholder="Rechercher" aria-label="Rechercher un cours" autocomplete="off" value="${esc(Q)}"></label></div>`:''}
     <div id="kx-list"></div>`;
   const list=$('kx-list');
   const sec=m=>{
@@ -117,17 +110,14 @@ function renderQcm(){
     if(q&&!L.length)return '';
     const full=L.filter(x=>x.s.n),none=L.filter(x=>!x.s.n),op=q||sel===m.f.id||!col[m.f.id],p=m.sn?Math.round(m.sok/m.sn*100):0;
     const showNone=sel===m.f.id||none.length<3||q;
-    return `<section class="kx-mat${op?' open':''}" data-mid="${m.f.id}">
-      <header data-kq="fold" data-id="${m.f.id}" role="button" tabindex="0" aria-expanded="${!!op}"><span class="fcx-fold-ic" style="--c:${esc(m.f.color||'var(--kc-primary)')}"><span class="ms">folder</span></span>
-        <div><b translate="no">${esc(m.f.name)}</b><small>${pl(m.L.length,'cours','cours')} · ${pl(m.n,'question')}${m.n?` · <span class="k139-acq ${p>=70?'hi':p>=40?'mi':'lo'}" title="${p>=70?'Tu connais bien cette matière':p>=40?'En bonne voie, à consolider':'À revoir en priorité'}">${p} % acquis</span>`:''}</small></div>
-        ${m.n?`<button type="button" class="btn btn-g" data-kq="all" data-id="${m.f.id}"><span class="ms">play_arrow</span>Tout</button>`:''}
-        <button type="button" class="kx-mb" data-kq="mm" data-id="${m.f.id}" aria-label="Options de la matière"><span class="ms">more_horiz</span></button><span class="ms kx-chev">expand_more</span></header>
-      ${op?`${groups(m,SEL.on&&SEL.f===m.f.id?L:full.concat(showNone?none:[]),rs,q)}${!m.L.length?'<div class="kx-cs">':''}${!m.L.length?`<button type="button" class="kx-c none" data-kq="nc" data-id="${m.f.id}"><span class="kx-c-t"><b>Créer un cours</b><small>Cette matière est vide</small></span></button></div>`:''}${!showNone&&none.length?`<button type="button" class="kx-more" data-kq="f" data-id="${m.f.id}">${pl(none.length,'cours','cours')} sans question</button>`:''}`:''}</section>`;};
+    const body=!op?'':`${groups(m,SEL.on&&SEL.f===m.f.id?L:full.concat(showNone?none:[]),rs,q)}${!m.L.length?`<div class="k178-g">${k178.tile({cls:'none',attr:`data-kq="nc" data-id="${m.f.id}"`,name:'Créer un cours',tr:1,meta:'Cette matière est vide',pv:k178.sq('add')})}</div>`:''}${!showNone&&none.length?`<button type="button" class="k178-more" data-kq="f" data-id="${m.f.id}">${pl(none.length,'cours','cours')} sans question</button>`:''}`;
+    return k178.fold({name:m.f.name,color:m.f.color||'',open:op,cls:'kx-mat',sec:`data-mid="${m.f.id}"`,head:`data-kq="fold" data-id="${m.f.id}"`,meta:`${pl(m.L.length,'cours','cours')} · ${pl(m.n,'question')}`,p:m.n?p:null,
+      play:m.n?`data-kq="all" data-id="${m.f.id}"`:'',menu:`data-kq="mm" data-id="${m.f.id}"`,mcls:'kx-mb',body});};
   const shown=sel?M.filter(m=>m.f.id===sel):live;
   let h=shown.map(sec).join('');
-  if(!sel&&done.length){const dh=DONE||q||!live.some(m=>m.n)?done.map(sec).join(''):'';
-    h+=`<button type="button" class="kx-done" data-kq="done"><span class="ms">${dh?'expand_less':'expand_more'}</span>Matières terminées <em>${done.length}</em></button>${dh}`;}
-  list.innerHTML=h||(q?'<div class="ah-empty"><span class="ms">search_off</span><b>Rien trouvé</b><small>Essaie un autre mot.</small></div>':'');
+  if(!sel&&done.length){const op=DONE||q||!live.some(m=>m.n),dh=op?done.map(sec).join(''):'';
+    if(!q||dh)h+=k178.fold({name:'Terminés',icon:'check_circle',sys:1,open:op,cls:'k178-done',head:'data-kq="done"',meta:pl(done.length,'matière'),body:dh});}
+  list.innerHTML=h||(q?k178.none():'');
   if(SEL.on){const sec=list.querySelector(`.kx-mat[data-mid="${SEL.f}"]`);if(sec){sec.insertAdjacentHTML('beforeend',`<div class="k125-bar" id="k129-bar"><b></b><small>Maj + clic : plusieurs d’affilée</small><button type="button" class="btn btn-sm btn-g" data-sel="all"></button><button type="button" class="btn btn-sm btn-g" data-sel="ns" title="Compter ou non ces cours dans tes pourcentages"><span class="ms">bar_chart_off</span>Hors stats</button><button type="button" class="btn btn-sm k125-bad" data-sel="del"><span class="ms">delete</span>Supprimer…</button><button type="button" class="btn btn-sm btn-g" data-sel="end">Terminer</button></div>`);selBar();}else SEL.on=false;}
 }
 window.kcQcmRender=()=>{if($('kx-qcm'))renderQcm();};
@@ -169,6 +159,9 @@ function newCourse(fid){
   kcDlg({title:'Nouveau cours',icon:'menu_book',body:`<label class="kx-lab">Dans quelle matière ?<select id="kx-pf" class="fcx-sel" style="width:100%;max-width:none">${fs.map(f=>`<option value="${f.id}"${f.id===LS('kp_qcm_f','')?' selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`,
     foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Continuer</button>',onOk(bg){const id=bg.querySelector('#kx-pf').value;setTimeout(()=>go(id),200);}});
 }
+/* v178 : renommer et recolorer une matière sans quitter la page */
+async function renameM(id){const f=(G('folders',[])||[]).find(x=>x.id===id);if(!f)return;const n=await kcPrompt('Nouveau nom de la matière',f.name);if(!n||!n.trim())return;f.name=n.trim();if(typeof saveAll==='function')saveAll();renderQcm();}
+function colorM(id,b){const f=(G('folders',[])||[]).find(x=>x.id===id);if(!f||!window.kcDirColor)return;setTimeout(()=>kcDirColor(f.color||'#3b82f6',b,(c,fin)=>{if(fin){f.color=c;if(typeof saveAll==='function')saveAll();renderQcm();}else{const el=document.querySelector(`#kx-qcm .kx-mat[data-mid="${id}"]`);if(el)el.style.setProperty('--dc',c);}},'Couleur de la matière'),0);}
 function favSet(id){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;if(c.fav)delete c.fav;else c.fav=1;if(typeof saveAll==='function')saveAll();const y=window.scrollY;renderQcm();window.scrollTo(0,y);
   notif(c.fav?`« ${c.name} » est en haut de la page, dans tes favoris`:`« ${c.name} » n’est plus dans tes favoris`,'ok');}
 const ACT={
@@ -191,8 +184,8 @@ const ACT={
   nav(id){if(id==='all-flashcards'&&typeof openAllFlashcards==='function')openAllFlashcards();else showScreen(id);},
   new(_,b){kcAhMenu(b,[['playlist_add','Importer des questions',()=>pickCourse('Importer des questions',addTo)],['menu_book','Nouveau cours',()=>newCourse(LS('kp_qcm_f',''))],['create_new_folder','Nouvelle matière',()=>openModal('modal-nf')],'-',['history_edu','Importer une annale en PDF',()=>annaleImportOpen()]]);},
   cm(id,b){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;const go=f=>()=>{setCur(c.folderId,id);f();};
-    kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['star',c.fav?'Retirer de tes favoris':'Mettre en favori',()=>favSet(id)],['task_alt',arch(id)?'Remettre « pas fini »':'Marquer comme fini',()=>{if(window.kcFinish)window.kcFinish([id],!arch(id),c.name);renderQcm();}],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))],['edit','Renommer',()=>renameC(id)],['checklist','Sélectionner plusieurs cours',()=>selStart(c.folderId,id)],[c.nostat?'bar_chart':'bar_chart_off',c.nostat?'Compter dans les stats':'Ne pas compter dans les stats',()=>noStat([id],!c.nostat)],'-',['delete','Supprimer…',()=>delC([id]),'bad']]);},
-  mm(id,b){kcAhMenu(b,[['shuffle','Réviser toute la matière',()=>ACT.all(id)],['format_list_numbered','Cours après cours, dans l’ordre',()=>{setCur(id);startMatiereSequential();}],['add','Nouveau cours',()=>newCourse(id)],'-',['sort_by_alpha','Ranger les cours de A à Z',()=>sortMat(id,1)],['swap_vert','Ranger les cours de Z à A',()=>sortMat(id,-1)],['checklist','Sélectionner des cours (supprimer)',()=>selStart(id)],['drag_indicator','Choisir l’ordre à la main',()=>notif(LS('kp_qcm_f','')===id||!J('kp_qcm_col',{})[id]?'Glisse un cours avec la souris pour le mettre où tu veux':'Ouvre la matière, puis glisse un cours avec la souris','ok')],'-',['open_in_full','Ouvrir la matière',()=>openFolder(id)]]);}
+    kcAhMenu(b,[['play_arrow','Réviser',go(()=>startCourse())],['star',c.fav?'Retirer de tes favoris':'Mettre en favori',()=>favSet(id)],['task_alt',arch(id)?'Remettre à réviser':'Marquer comme terminé',()=>{if(window.kcFinish)window.kcFinish([id],!arch(id),c.name);renderQcm();}],['menu_book','Réviser avec le cours à côté',go(()=>(window.kcStartCourseStudy||startCourse)())],['playlist_add','Ajouter des questions',()=>addTo(id)],'-',['open_in_full','Ouvrir la page du cours',go(()=>openCourse(id))],['edit','Renommer',()=>renameC(id)],['checklist','Sélectionner plusieurs cours',()=>selStart(c.folderId,id)],[c.nostat?'bar_chart':'bar_chart_off',c.nostat?'Compter dans les stats':'Ne pas compter dans les stats',()=>noStat([id],!c.nostat)],'-',['delete','Supprimer…',()=>delC([id]),'bad']]);},
+  mm(id,b){kcAhMenu(b,[['shuffle','Réviser toute la matière',()=>ACT.all(id)],['format_list_numbered','Cours après cours, dans l’ordre',()=>{setCur(id);startMatiereSequential();}],['add','Nouveau cours',()=>newCourse(id)],'-',['sort_by_alpha','Ranger les cours de A à Z',()=>sortMat(id,1)],['swap_vert','Ranger les cours de Z à A',()=>sortMat(id,-1)],['checklist','Sélectionner des cours',()=>selStart(id)],['drag_indicator','Choisir l’ordre à la main',()=>notif(LS('kp_qcm_f','')===id||!J('kp_qcm_col',{})[id]?'Glisse un cours avec la souris pour le mettre où tu veux':'Ouvre la matière, puis glisse un cours avec la souris','ok')],'-',['open_in_full','Ouvrir la matière',()=>openFolder(id)],['edit','Renommer la matière',()=>renameM(id)],['palette','Couleur de la matière…',()=>colorM(id,b)],['task_alt',arch(id)?'Remettre à réviser':'Marquer comme terminée',()=>{const f=(G('folders',[])||[]).find(x=>x.id===id);if(window.kcFinish)window.kcFinish([id],!arch(id),f&&f.name);renderQcm();}]]);}
 };
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#kx-qcm [data-kq]');if(!b)return;e.stopPropagation();const f=ACT[b.dataset.kq];if(f)f(b.dataset.id||'',b);});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target;if(b&&b.matches&&b.matches('#kx-qcm [role=button][data-kq]')){e.preventDefault();ACT[b.dataset.kq](b.dataset.id,b);}});

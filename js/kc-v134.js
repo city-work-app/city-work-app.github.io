@@ -143,8 +143,7 @@ window.kcAhDirNew=async function(t,thenMove){
   if(thenMove)setDir(thenMove,g.id);
   rerender();notify(`Dossier « ${g.name} » créé${thenMove?'':' · glisse un cours dessus, ou ⋯ → Ranger dans un dossier'}`,'ok');return g;
 };
-window.kcAhDirToggle=function(t,gid){const l=dirs(t),g=l.find(x=>x.id===gid);if(!g)return;g.open=g.open===false;saveDirs(t,l);
-  const el=D.querySelector(`.ah-grp[data-dir="${gid}"]`);if(el){el.classList.toggle('open',g.open);const ic=el.querySelector('.ah-fold');if(ic)ic.textContent=g.open?'folder_open':'folder';}};
+window.kcAhDirToggle=function(t,gid){const l=dirs(t),g=l.find(x=>x.id===gid);if(!g)return;g.open=g.open===false;saveDirs(t,l);rerender();};
 async function dirRename(t,gid){const l=dirs(t),g=l.find(x=>x.id===gid);if(!g)return;const n=await kcPrompt('Nouveau nom du dossier',g.name);if(!n||!n.trim())return;g.name=n.trim().slice(0,60);saveDirs(t,l);rerender();}
 async function dirDelete(t,gid){const l=dirs(t),g=l.find(x=>x.id===gid);if(!g)return;
   const ok=typeof kcConfirm==='function'?await kcConfirm(`Supprimer le dossier « ${g.name} » ? Les cours qu’il contient ne sont pas supprimés : ils reviennent dans « Sans dossier ».`,{ok:'Supprimer le dossier',danger:true}):true;
@@ -171,47 +170,37 @@ function setFin(ids,v,quiet){
 }
 window.kcAhFin={set:setFin,is:id=>!!finMap()[id]};
 window.kcAhDoneToggle=function(){SS('kp_ah_done_open',LS('kp_ah_done_open','0')==='1'?'0':'1');rerender();};
-/* fermé : les cartes ne sont pas dans la page (« Tout sélectionner » ne les prend donc pas) */
-function finHtml(t,L,tot,q,card){
-  const open=q||LS('kp_ah_done_open','0')==='1';
-  return `<button type="button" class="mh-sec mh-sec-btn k163-sec${open?' open':''}" onclick="kcAhDoneToggle()" aria-expanded="${open}"><span class="ms">task_alt</span>Terminés <em>${q?L.length:tot}</em><span class="ms mh-chev">expand_more</span></button>${open?`<div class="k163-done">${card(L)}</div>`:''}`;
-}
+/* v178 : tout avec les cartes de dossier communes (kc-v178.js). Fermé : les tuiles ne sont pas dans la page (« Tout sélectionner » ne les prend donc pas) */
+window.kcAhRunDir=(t,gid)=>{const A=window.kcAhData(),m=dmap(),F=finMap(),g=dirs(t).find(x=>x.id===gid),ps=(A[t]||[]).filter(x=>(gid?m[x.id]===gid:!m[x.id])&&!F[x.id]);window.kcAhRunQs(window.kcAhLinkedQs(ps),g?g.name:'Cours reliés');};
 if(typeof _list==='function'){
   window.kcAhList=function(t,X,hit,empty){
-    const gs=dirs(t);if(t==='annales'||!X||!X[t]||!X[t].length)return _list.apply(this,arguments);
-    const F=finMap(),m=dmap(),valid=new Set(gs.map(g=>g.id)),all=X[t].filter(x=>!F[x.id]),isQ=!hit('\u0000');
+    if(t==='annales'||!X||!X[t]||!X[t].length&&!dirs(t).length)return _list.apply(this,arguments);
+    const K=window.k178,gs=dirs(t),W=t==='pdf'?['PDF','PDF']:['cours','cours'],isQ=!hit('\u0000'),SA=isQ||!!(window.kcAhSel&&window.kcAhSel());   /* recherche ou sélection : toutes les tuiles */
+    const F=finMap(),m=dmap(),valid=new Set(gs.map(g=>g.id)),all=X[t].filter(x=>!F[x.id]);
     const fin=X[t].filter(x=>F[x.id]).sort((a,b)=>F[a.id]<F[b.id]?1:-1).map(x=>{const g=gs.find(g=>g.id===m[x.id]);return Object.assign({},x,{fin:1,finG:g?g.name:''});});
+    const info=L=>{let q=0,p=null,run=0;
+      if(t==='cours'){q=L.reduce((s,x)=>s+(x.st&&x.st.inC||0),0);const Q=window.kcAhLinkedQs?window.kcAhLinkedQs(L):[];run=Q.length;if(run)p=window.kcAhProg(Q).p;}
+      else q=L.reduce((s,x)=>s+(x.n||0),0);
+      return {meta:`${K.pl(L.length,W[0],W[1])} · ${K.pl(q,t==='pdf'?'page':'question')}`,p,run};};
+    const cards=(key,L)=>K.grid(t+':'+key,window.kcAhCards(t,L),SA);
+    const dir=(g,gi,items,vis,open,o)=>{const I=info(items);return K.fold(Object.assign({name:g.name,color:dcol(g,gi),open,cls:'ah-grp',sec:`data-dir="${g.id}"`,head:`data-ddrop="${g.id}" onclick="kcAhDirToggle('${t}','${g.id}')"`,meta:I.meta,p:I.p,
+      play:I.run?`onclick="event.stopPropagation();kcAhRunDir('${t}','${g.id}')"`:'',menu:`data-ahm="dir" data-id="${g.id}"`,mcls:'ah-mb',battr:`data-ddrop="${g.id}"`,
+      body:vis.length?cards(g.id,vis):K.hollow(`Dossier vide. Glisse ${t==='pdf'?'un PDF':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».`)},o||{}));};
     /* v164 : dossier dont tous les cours sont finis = il part en entier dans « Terminés » */
-    const over=g=>fin.some(x=>m[x.id]===g.id)&&!all.some(x=>m[x.id]===g.id),cards=L=>_list.call(this,t,Object.assign({},X,{[t]:L}),()=>true,empty);
-    const finCards=L=>{let h='';const rest=new Set(L);
-      gs.forEach((g,gi)=>{if(!over(g))return;const A=L.filter(x=>m[x.id]===g.id);if(!A.length)return;A.forEach(x=>rest.delete(x));const open=isQ||g.open!==false;
-        h+=`<section class="ah-grp k134-dir k139-dir${open?' open':''}" data-dir="${g.id}" style="--dc:${esc(dcol(g,gi))}"><div class="ah-gh" data-ddrop="${g.id}" onclick="kcAhDirToggle('${t}','${g.id}')" role="button" tabindex="0"><span class="ms ah-chev">chevron_right</span><span class="ms ah-fold">${open?'folder_open':'folder'}</span><b translate="no">${esc(g.name)}</b><em>${A.length}</em><button type="button" class="ah-mb" data-ahm="dir" data-id="${g.id}" aria-label="Options du dossier" title="Options du dossier"><span class="ms">more_horiz</span></button></div><div class="ah-gl" data-ddrop="${g.id}">${cards(A.map(x=>Object.assign({},x,{finG:''}))).replace(/^<section class="ah-card ah-grid">/,'<section class="ah-grid">')}</div></section>`;});
-      return h+(rest.size?cards([...rest]):'');};
+    const over=g=>fin.some(x=>m[x.id]===g.id)&&!all.some(x=>m[x.id]===g.id);
+    let html='';
+    gs.forEach((g,gi)=>{if(over(g))return;const items=all.filter(x=>m[x.id]===g.id),nf=fin.filter(x=>m[x.id]===g.id).length,vis=hit(g.name)?items:items.filter(x=>hit(x.name));
+      if(isQ&&!vis.length&&!hit(g.name))return;const I=nf?{meta:`${info(items).meta} · ${nf} terminé${nf>1?'s':''}`}:null;html+=dir(g,gi,items,vis,isQ||g.open!==false,I);});
+    const free=all.filter(x=>!m[x.id]||!valid.has(m[x.id])),loose=free.filter(x=>hit(x.name)),k='l:'+t;
+    if(loose.length||(!isQ&&(free.length||gs.length&&all.length))){const I=info(free);
+      html+=K.fold({name:gs.length?'Sans dossier':t==='pdf'?'Mes PDF':'Mes cours reliés',icon:'inbox',sys:1,open:isQ||!K.shut(k),head:`data-ddrop="" onclick="k178.flip('${k}')"`,meta:I.meta,p:I.p,play:I.run?`onclick="event.stopPropagation();kcAhRunDir('${t}','')"`:'',battr:'data-ddrop=""',body:loose.length?cards('',loose):K.hollow('Tout est rangé.')});}
+    if(!all.length&&!isQ&&fin.length)html=K.hollow('Tout est terminé, bravo !')+html;
+    /* terminés : par dossier entier quand il est fini, sinon à la suite */
     const finV=fin.filter(x=>hit(x.name)||(x.finG&&hit(x.finG)));
-    const end=finV.length?finHtml(t,finV,fin.length,isQ,finCards):'';
-    if(!gs.length){if(!fin.length)return _list.apply(this,arguments);
-      if(isQ&&finV.length&&!all.some(x=>hit(x.name)))return end;
-      return (all.length?_list.call(this,t,Object.assign({},X,{[t]:all}),hit,empty):'<div class="ah-gempty">Tout est terminé, bravo !</div>')+end;}
-    const sub=items=>{const Y=Object.assign({},X);Y[t]=items;return items.length?_list.call(this,t,Y,()=>true,empty):'';};
-    let html='';let anyQ=false;
-    if(!all.length&&!isQ&&gs.every(over))return '<div class="ah-gempty">Tout est terminé, bravo !</div>'+end;
-    gs.forEach((g,gi)=>{
-      if(over(g))return;
-      const items=all.filter(x=>m[x.id]===g.id),nf=fin.filter(x=>m[x.id]===g.id).length,vis=hit(g.name)?items:items.filter(x=>hit(x.name));
-      const q=!hit('\u0000');   /* recherche en cours ? (hit renvoie vrai pour tout quand il n'y a rien à chercher) */
-      if(q&&!vis.length&&!hit(g.name))return;if(q)anyQ=true;
-      const open=q||g.open!==false;
-      html+=`<section class="ah-grp k134-dir k139-dir${open?' open':''}" data-dir="${g.id}" style="--dc:${esc(dcol(g,gi))}">
-        <div class="ah-gh" data-ddrop="${g.id}" onclick="kcAhDirToggle('${t}','${g.id}')" role="button" tabindex="0">
-          <span class="ms ah-chev">chevron_right</span><span class="ms ah-fold">${open?'folder_open':'folder'}</span>
-          <b translate="no">${esc(g.name)}</b><em>${items.length}</em>${nf?`<span class="k163-nf" title="Dans « Terminés », en bas de la page"><i class="ms">check_circle</i>${nf} fini${nf>1?'s':''}</span>`:''}
-          <button type="button" class="ah-mb" data-ahm="dir" data-id="${g.id}" aria-label="Options du dossier" title="Renommer ou supprimer le dossier"><span class="ms">more_horiz</span></button>
-        </div>
-        <div class="ah-gl" data-ddrop="${g.id}">${sub(vis).replace(/^<section class="ah-card ah-grid">/,'<section class="ah-grid">')||`<div class="ah-gempty">Dossier vide. Glisse ${t==='pdf'?'un PDF':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».</div>`}</div></section>`;
-    });
-    const loose=all.filter(x=>(!m[x.id]||!valid.has(m[x.id]))&&hit(x.name));
-    html+=`<h2 class="ah-h2">Sans dossier</h2><div class="k134-loose" data-ddrop="">${loose.length?sub(loose):`<div class="ah-gempty">Tout est rangé.</div>`}</div>`;
-    return html+end;
+    if(finV.length){const open=isQ||LS('kp_ah_done_open','0')==='1',rest=new Set(finV);let h='';
+      if(open)gs.forEach((g,gi)=>{if(!over(g))return;const A=finV.filter(x=>m[x.id]===g.id);if(!A.length)return;A.forEach(x=>rest.delete(x));h+=dir(g,gi,A,A.map(x=>Object.assign({},x,{finG:''})),isQ||g.open!==false,{play:''});});
+      html+=K.fold({name:'Terminés',icon:'check_circle',sys:1,open,cls:'k178-done',head:'onclick="kcAhDoneToggle()"',meta:K.pl(isQ?finV.length:fin.length,W[0],W[1]),body:open?h+(rest.size?cards('fin',[...rest]):''):''});}
+    return html||empty('search_off');
   };
 }
 /* menu ⋯ : « Ranger dans un dossier… » + menu des dossiers */
@@ -221,14 +210,14 @@ window.kcAhMenuX=function(k,id,b){
   if(k==='dir'){
     /* v163 : terminer (ou remettre) tous les cours du dossier */
     const A=window.kcAhData?window.kcAhData():{},mp=dmap(),In=(A[t]||[]).filter(x=>mp[x.id]===id).map(x=>x.id),todo=In.filter(i=>!finMap()[i]),w=t==='pdf'?'les PDF':'les cours';
-    const fi=!In.length?[]:[todo.length?['task_alt',`Marquer ${w} comme finis`,()=>setFin(todo,true)]:['undo',`Remettre ${w} « pas finis »`,()=>setFin(In,false)]];
-    window.kcAhMenu(b,[...fi,['edit','Renommer le dossier',()=>dirRename(t,id)],['palette','Couleur du dossier…',()=>setTimeout(()=>dirColor(t,id,b),0)],'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
+    const fi=!In.length?[]:[todo.length?['task_alt',`Marquer ${w} comme terminés`,()=>setFin(todo,true)]:['undo',`Remettre ${w} à réviser`,()=>setFin(In,false)]];
+    window.kcAhMenu(b,[...fi,['edit','Renommer le dossier',()=>dirRename(t,id)],['palette','Couleur du dossier…',()=>setTimeout(()=>dirColor(t,id,b),0)],['checklist','Sélectionner',()=>window.kcAhSelect&&window.kcAhSelect(id)],'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
   if(typeof _menuX!=='function')return;
   const real=window.kcAhMenu;
   window.kcAhMenu=function(btn,items){
     const i=items.indexOf('-'),add=['drive_file_move','Ranger dans un dossier…',()=>moveMenu(t,id,btn)];
     const it=items.slice();if(i>=0)it.splice(i,0,add);else it.push(add);
-    if(t!=='annales'){const f=!!finMap()[id];it.splice(1,0,[f?'undo':'task_alt',f?'Remettre « pas fini »':'Marquer comme fini',()=>setFin([id],!f)]);}
+    if(t!=='annales'){const f=!!finMap()[id];it.splice(1,0,[f?'undo':'task_alt',f?'Remettre à réviser':'Marquer comme terminé',()=>setFin([id],!f)]);}
     window.kcAhMenu=real;return real(btn,it);
   };
   try{_menuX.apply(this,arguments);}finally{window.kcAhMenu=real;}
@@ -244,7 +233,7 @@ if(typeof _rh==='function'){
 }
 function deco(){
   const t=tab(),act=$('ah-act'),list=$('annales-hub-list');if(!act||!list||t==='annales')return;
-  if(!act.querySelector('.k134-newdir')){const b=D.createElement('button');b.className='btn btn-g k134-newdir';b.type='button';b.innerHTML='<span class="ms">create_new_folder</span>Nouveau dossier';b.onclick=()=>window.kcAhDirNew(t);act.insertBefore(b,act.querySelector('.btn-p')||null);}
+  if(t!=='pdf'&&!act.querySelector('.k134-newdir')){const b=D.createElement('button');b.className='btn btn-g k134-newdir';b.type='button';b.innerHTML='<span class="ms">create_new_folder</span>Nouveau dossier';b.title='Nouveau dossier';b.onclick=()=>window.kcAhDirNew(t);act.insertBefore(b,act.querySelector('.btn-p')||null);}
   /* glisser une carte sur un dossier */
   let drag=null;
   list.querySelectorAll('.ah-tile[data-open]').forEach(el=>{

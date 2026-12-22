@@ -2566,87 +2566,74 @@ let SELMODE = false, LASTSEL = null;
 const SEL = new Set();
 function setHubPref(k, v) { const d = hubPrefs(); d[k] = v; writeJSON(HUBK, d); }
 function courseName(id) { try { const c = id && typeof courses !== 'undefined' ? courses.find(x => x.id === id) : null; return c ? c.name : ''; } catch (e) { return ''; } }
-function cardHTML(m, list) {
-  const n = m.n || 0, cn = courseName(m.courseId);
-  const thBg = m.bgc ? ' style="--km-thbg:' + esc(m.bgc).replace(/"/g, '') + '"' : '';
-  const fid = folderOfMap(m), fd = fid && !hubPrefs().d ? mfolders().find(f => f.id === fid) : null;
-  return '<div class="km-card' + (list ? ' row' : '') + (SEL.has(m.id) ? ' sel' : '') + '" draggable="true" data-hub="open" data-v="' + esc(m.id) + '" tabindex="0" role="button" aria-label="' + (SELMODE ? 'Sélectionner ' : 'Ouvrir ') + esc(m.name) + '">' +
-    (SELMODE ? '<span class="km-card-ck" aria-hidden="true"><span class="ms">check</span></span>' : '') +
-    '<div class="km-card-th' + (m.bgc ? ' bg' : '') + '"' + thBg + '>' + (m.th || '<span class="ms">account_tree</span>') + '</div>' +
-    '<div class="km-card-b"><div class="km-card-n">' + esc(m.name || 'Sans titre') + '</div>' +
-    '<div class="km-card-m">' + n + ' idée' + (n > 1 ? 's' : '') + ' · ' + ago(m.updated) + '</div>' +
-    (cn || fd ? '<div class="km-card-tags">' + (fd ? '<span class="km-card-c km-card-fd"><span class="ms">folder</span>' + esc(fd.name) + '</span>' : '') + (cn ? '<span class="km-card-c"><span class="ms">school</span>' + esc(cn) + '</span>' : '') + '</div>' : '') + '</div>' +
-    '<button class="km-card-fav' + (m.fav ? ' on' : '') + '" data-hub="fav" data-v="' + esc(m.id) + '" title="' + (m.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '" aria-label="Favori"><span class="ms">' + (m.fav ? 'star' : 'star_outline') + '</span></button>' +
-    '<button class="km-card-more" data-hub="more" data-v="' + esc(m.id) + '" title="Options" aria-label="Options"><span class="ms">more_horiz</span></button></div>';
+/* v178 : tuiles et dossiers communs aux 4 pages « Réviser » (kc-v178.js) */
+function cardHTML(m) {
+  const n = m.n || 0, cn = courseName(m.courseId), K = window.k178;
+  return K.tile({
+    cls: (SEL.has(m.id) ? 'sel' : '') + (m.fin ? ' k178-fin' : ''), attr: 'draggable="true" data-hub="open" data-v="' + esc(m.id) + '" aria-label="' + (SELMODE ? 'Sélectionner ' : 'Ouvrir ') + esc(m.name) + '"',
+    pv: (SELMODE ? '<span class="k178-ck" aria-hidden="true"><span class="ms">check</span></span>' : '') + '<span class="k178-th"' + (m.bgc ? ' style="background:' + esc(m.bgc).replace(/"/g, '') + '"' : '') + '>' + (m.th || '<span class="ms">account_tree</span>') + '</span>',
+    name: m.name || 'Sans titre', tag: (m.fav ? '<span class="ms k178-st" title="Favorite">star</span>' : '') + (cn ? '<span class="ms k178-sc" title="Liée au cours « ' + esc(cn) + ' »">school</span>' : ''),
+    meta: K.pl(n, 'idée') + ' · ' + ago(m.updated), acts: K.mb('data-hub="more" data-v="' + esc(m.id) + '"', 'Options')
+  });
 }
 function hubList() {
   const pr = hubPrefs(), q = norm(hubQ.trim());
   let list = index().slice();
   if (pr.f === 'fav') list = list.filter(m => m.fav);
   else if (pr.f === 'course') list = list.filter(m => m.courseId);
-  if (pr.d) list = list.filter(m => pr.d === '__none' ? !folderOfMap(m) : m.folder === pr.d);
-  if (q) list = list.filter(m => norm(m.name).includes(q) || norm(courseName(m.courseId)).includes(q));
+  if (q) list = list.filter(m => norm(m.name).includes(q) || norm(courseName(m.courseId)).includes(q) || norm((mfolders().find(f => f.id === folderOfMap(m)) || {}).name || '').includes(q));
   if (pr.s === 'name') list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr'));
   else if (pr.s === 'size') list.sort((a, b) => (b.n || 0) - (a.n || 0));
   else list.sort((a, b) => (b.updated || 0) - (a.updated || 0));
   if (pr.s === 'recent' && !q && pr.f === 'all') list.sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
   return list;
 }
+const FCOL = (f, i) => f.color || (window.kcDirCol ? window.kcDirCol({}, i) : '#3b82f6');
+/* progression : acquise = révisée au moins 3 fois avec succès (niveau 3), en cours = déjà révisée */
+function mapStat(L) { const A = L.filter(m => (m.n || 0) >= 4); let ok = 0, mid = 0; A.forEach(m => { if (!m.rv) return; if ((m.rv.lv || 0) >= 3) ok++; else mid++; }); return { ok, mid, nw: A.length - ok - mid, n: A.length, p: A.length ? Math.round(ok / A.length * 100) : null }; }
+KM.mapStat = mapStat;
 function drawHubList() {
   const box = document.getElementById('kmh-list'); if (!box) return;
-  const pr = hubPrefs(), list = hubList(), all = index().length;
-  const cnt = document.getElementById('kmh-count'); if (cnt) cnt.textContent = all;
-  if (!all) { box.className = 'kmh-list'; box.innerHTML = '<div class="km-empty"><span class="ms">account_tree</span><b>Aucune carte pour l’instant</b><p>Crée une carte vierge, colle la réponse d’une IA ou pars de la fiche d’un de tes cours.</p><button class="km-hbtn pri" data-hub="new"><span class="ms">add</span>Ma première carte</button></div>'; return; }
-  drawFolders(); drawSelBar();
-  if (!list.length) { box.className = 'kmh-list'; box.innerHTML = pr.d && !hubQ.trim() && pr.f === 'all' ? '<div class="km-empty sm"><span class="ms">folder_open</span><b>' + (pr.d === '__none' ? 'Toutes tes cartes sont rangées' : 'Ce dossier est vide') + '</b><p>Clique sur « Sélectionner », choisis des cartes puis « Ranger dans… » — ou glisse une carte sur le dossier.</p></div>' : '<div class="km-empty sm"><span class="ms">search_off</span><b>Aucune carte trouvée</b></div>'; return; }
-  box.className = 'kmh-list ' + (pr.v === 'list' ? 'km-rows' : 'km-grid');
-  box.innerHTML = list.map(m => cardHTML(m, pr.v === 'list')).join('');
+  const pr = hubPrefs(), K = window.k178, list = hubList(), fs = mfolders(), q = !!hubQ.trim(), SA = q || SELMODE;
+  document.querySelectorAll('#km-hub [data-hubn]').forEach(e => { const k = e.dataset.hubn; e.textContent = index().filter(m => k === 'fav' ? m.fav : k === 'course' ? m.courseId : 1).length; });
+  drawSelBar(); box.classList.toggle('k178-rows', pr.v === 'list');
+  if (!index().length && !fs.length) { box.innerHTML = K.empty('account_tree', 'Aucune carte pour l’instant', 'Pars d’une carte vierge, colle la réponse d’une IA ou utilise la fiche d’un cours.', '<button class="btn btn-p" data-hub="add"><span class="ms">add</span>Ma première carte</button>'); return; }
+  const live = list.filter(m => !m.fin), fin = list.filter(m => m.fin), narrow = q || pr.f !== 'all', grid = (k, L) => K.grid('m:' + k, L.map(cardHTML), SA);
+  const meta = L => K.pl(L.length, 'carte') + ' · ' + K.pl(L.reduce((t, m) => t + (m.n || 0), 0), 'idée'), can = L => L.some(m => (m.n || 0) >= 4);
+  let h = '';
+  fs.forEach((f, i) => {
+    const all = index().filter(m => m.folder === f.id && !m.fin), L = live.filter(m => m.folder === f.id); if (narrow && !L.length) return;
+    h += K.fold({ name: f.name, color: FCOL(f, i), open: q || !K.shut('m:' + f.id), sec: 'data-fdrop="' + esc(f.id) + '"', head: 'data-hub="fold" data-v="' + esc(f.id) + '"', meta: meta(all), p: mapStat(all).p, play: can(all) ? 'data-hub="fplay" data-v="' + esc(f.id) + '"' : '', menu: 'data-hub="fmenu" data-v="' + esc(f.id) + '"', body: L.length ? grid(f.id, L) : K.hollow('Dossier vide. Glisse une carte ici, ou ⋯ → « Ranger dans un dossier ».') });
+  });
+  const free = live.filter(m => !folderOfMap(m)), allFree = index().filter(m => !folderOfMap(m) && !m.fin);
+  if (free.length || (!narrow && allFree.length)) h += K.fold({ name: fs.length ? 'Sans dossier' : 'Mes cartes', icon: 'inbox', sys: 1, open: q || !K.shut('m:__none'), sec: 'data-fdrop="__none"', head: 'data-hub="fold" data-v="__none"', meta: meta(allFree), p: mapStat(allFree).p, play: can(allFree) ? 'data-hub="fplay" data-v="__none"' : '', body: grid('__none', free) });
+  if (fin.length) { const op = q || K.shut('m:done'); h += K.fold({ name: 'Terminés', icon: 'check_circle', sys: 1, open: op, cls: 'k178-done', head: 'data-hub="fold" data-v="done"', meta: K.pl(fin.length, 'carte'), body: grid('done', fin) }); }   /* fermé par défaut : la clé veut dire « ouvert » */
+  box.innerHTML = h || K.none();
 }
+KM.drawHub = () => drawHubList();
+const visIds = () => [...document.querySelectorAll('#kmh-list .k178-tl')].map(x => x.dataset.v);
 window.renderMindMapHub = function () {
   const host = document.getElementById('km-hub'); if (!host) return;
-  const pr = hubPrefs();
-  const chip = (k, l, ic) => '<button class="kmh-chip' + (pr.f === k ? ' on' : '') + '" data-hub="filt" data-v="' + k + '">' + (ic ? '<span class="ms">' + ic + '</span>' : '') + l + '</button>';
+  const pr = hubPrefs(), any = index().length || mfolders().length;
+  const chip = (k, l) => '<button type="button" class="' + (pr.f === k ? 'on' : '') + '" aria-pressed="' + (pr.f === k) + '" data-hub="filt" data-v="' + k + '">' + l + '<em data-hubn="' + k + '"></em></button>';
+  const ico = (h, i, t) => '<button type="button" class="k178-ib" data-hub="' + h + '" title="' + t + '" aria-label="' + t + '"><span class="ms">' + i + '</span></button>';
   host.innerHTML =
-    '<header class="kmh-head"><div class="hub-header kc-pagehead k176-h kmh-ttl"><button type="button" class="hub-back" onclick="switchTab(\'home\')" aria-label="Retour"><span class="ms">arrow_back</span></button><div class="k176-ht"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Cartes mentales</h1></div></div><p class="k176-lead">Organise un cours en carte visuelle, relie les notions entre elles, puis révise en masquant les idées.</p>' +
-      '<label class="kmh-search"><span class="ms">search</span><input id="kmh-q" type="search" autocomplete="off" placeholder="Rechercher une carte ou un cours…" value="' + esc(hubQ) + '"></label></header>' +
-    '<section class="kmh-create">' +
-      '<button class="kmh-new" data-hub="new"><span class="kmh-new-art" aria-hidden="true"><svg viewBox="0 0 160 90"><g fill="none" stroke-linecap="round" stroke-width="4"><path d="M80 45C100 45 104 20 124 20" stroke="#2f80ed"/><path d="M80 45C100 45 104 70 124 70" stroke="#1fa463"/><path d="M80 45C60 45 56 22 36 22" stroke="#f2711c"/><path d="M80 45C60 45 56 68 36 68" stroke="#9b51e0"/></g><rect x="56" y="33" width="48" height="24" rx="8" fill="currentColor"/><rect x="118" y="11" width="34" height="18" rx="6" fill="#2f80ed" opacity=".25"/><rect x="118" y="61" width="34" height="18" rx="6" fill="#1fa463" opacity=".25"/><rect x="8" y="13" width="34" height="18" rx="6" fill="#f2711c" opacity=".25"/><rect x="8" y="59" width="34" height="18" rx="6" fill="#9b51e0" opacity=".25"/></svg></span>' +
-        '<span class="kmh-new-t"><b><span class="ms">add</span>Carte vierge</b><small>Une idée au centre : appuie sur Tab pour ajouter des sous-idées</small></span></button>' +
-      '<div class="kmh-tiles">' +
-        '<button class="kmh-tile" data-hub="course" style="--c:#2f80ed"><span class="ms">school</span><b>Depuis un cours</b><small>La fiche et les QCM deviennent une carte</small></button>' +
-        '<button class="kmh-tile" data-hub="ai" style="--c:#9b51e0"><span class="ms">auto_awesome</span><b>Avec l’IA</b><small>ChatGPT ou Gemini écrit le plan, tu colles</small></button>' +
-        '<button class="kmh-tile" data-hub="paste" style="--c:#1fa463"><span class="ms">playlist_add</span><b>Coller un plan</b><small>Titres, puces ou tableau → carte</small></button>' +
-        '<button class="kmh-tile" data-hub="board" style="--c:#f2711c"><span class="ms">gesture</span><b>Tableau blanc</b><small>Post-it, formes, dessin libre</small></button>' +
-      '</div></section>' +
+    '<div class="hub-header kc-pagehead k176-h k178-head"><button type="button" class="hub-back" onclick="switchTab(\'home\')" aria-label="Retour"><span class="ms">arrow_back</span></button><div class="k176-ht"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Cartes mentales</h1></div>' +
+      '<div class="k178-acts">' + (index().length ? '<button class="btn btn-g kmh-selbtn" data-hub="sel" title="Sélectionner plusieurs cartes (ou Ctrl / Maj + clic)"><span class="ms">checklist</span>Sélectionner</button>' : '') +
+      '<button class="btn btn-g k178-dots" data-hub="plus" title="Autres actions" aria-label="Autres actions"><span class="ms">more_horiz</span></button><button class="btn btn-p" data-hub="add"><span class="ms">add</span>Nouvelle carte</button></div></div>' +
     (typeof KM.hubReview === 'function' ? KM.hubReview() : '') +
-    '<div class="kmh-sec kmh-sec-cards"><h2>Mes cartes <span id="kmh-count"></span></h2>' +
-      '<div class="kmh-tools"><div class="kmh-chips">' + chip('all', 'Toutes') + chip('fav', 'Favorites', 'star') + chip('course', 'Liées à un cours', 'school') + '</div>' +
-      '<select class="kmh-sort" data-hubsel="s" aria-label="Trier"><option value="recent"' + (pr.s === 'recent' ? ' selected' : '') + '>Plus récentes</option><option value="name"' + (pr.s === 'name' ? ' selected' : '') + '>Nom (A → Z)</option><option value="size"' + (pr.s === 'size' ? ' selected' : '') + '>Plus grandes</option></select>' +
-      '<div class="kmh-view"><button class="' + (pr.v === 'grid' ? 'on' : '') + '" data-hub="view" data-v="grid" title="Grille" aria-label="Grille"><span class="ms">grid_view</span></button><button class="' + (pr.v === 'list' ? 'on' : '') + '" data-hub="view" data-v="list" title="Liste" aria-label="Liste"><span class="ms">view_list</span></button></div>' +
-      '<button class="kmh-selbtn" data-hub="sel" title="Sélectionner plusieurs cartes (ou Ctrl / Maj + clic)"><span class="ms">checklist</span><span>Sélectionner</span></button>' +
-      '<button class="kmh-selbtn" data-hub="old" title="Ramener une carte supprimée ou une carte de l’ancienne version"><span class="ms">history</span><span>Anciennes cartes</span></button></div></div>' +
-    '<div class="kmh-folders" id="kmh-folders"></div>' +
+    (any ? '<div class="k178-bar"><div class="k178-chips">' + chip('all', 'Toutes') + chip('fav', 'Favorites') + chip('course', 'Liées à un cours') + '</div><div class="k178-qs">' + ico('sort', 'swap_vert', 'Trier') + ico('view', pr.v === 'list' ? 'grid_view' : 'view_list', pr.v === 'list' ? 'Affichage en grille' : 'Affichage en liste') +
+      '<label class="k178-q"><span class="ms">search</span><input id="kmh-q" type="search" autocomplete="off" placeholder="Rechercher" aria-label="Rechercher une carte ou un cours" value="' + esc(hubQ) + '"></label></div></div>' : '') +
     '<div id="kmh-list"></div>';
   SELMODE = false; SEL.clear(); host.classList.remove('kmh-selecting');
   drawHubList();
 };
-function drawFolders() {
-  const box = document.getElementById('kmh-folders'); if (!box) return;
-  const fs = mfolders(), pr = hubPrefs(), all = index();
-  const cnt = id => all.filter(m => id === '__none' ? !folderOfMap(m) : m.folder === id).length;
-  let h = '<button class="kmh-fd' + (!pr.d ? ' on' : '') + '" data-hub="fold" data-v=""><span class="ms">apps</span>Toutes<small>' + all.length + '</small></button>';
-  fs.forEach(f => { h += '<button class="kmh-fd' + (pr.d === f.id ? ' on' : '') + '" data-hub="fold" data-v="' + esc(f.id) + '" data-fdrop="' + esc(f.id) + '"><span class="ms">folder</span>' + esc(f.name) + '<small>' + cnt(f.id) + '</small></button>'; });
-  if (fs.length) h += '<button class="kmh-fd' + (pr.d === '__none' ? ' on' : '') + '" data-hub="fold" data-v="__none" data-fdrop="__none"><span class="ms">folder_off</span>Sans dossier<small>' + cnt('__none') + '</small></button>';
-  h += '<button class="kmh-fd add" data-hub="fnew"><span class="ms">create_new_folder</span>Nouveau dossier</button>';
-  if (pr.d && pr.d !== '__none') h += '<span class="kmh-fd-act"><button data-hub="fren" data-v="' + esc(pr.d) + '" title="Renommer le dossier" aria-label="Renommer le dossier"><span class="ms">edit</span></button><button data-hub="fdel" data-v="' + esc(pr.d) + '" title="Supprimer le dossier" aria-label="Supprimer le dossier"><span class="ms">delete</span></button></span>';
-  box.innerHTML = h;
-}
 function drawSelBar() {
   const host = document.getElementById('km-hub'); if (!host) return;
   let bar = document.getElementById('kmh-selbar');
   if (!SELMODE) { if (bar) bar.remove(); return; }
   if (!bar) { bar = el('div', 'kmh-selbar'); bar.id = 'kmh-selbar'; host.appendChild(bar); }
-  const n = SEL.size, vis = hubList(), allOn = vis.length && vis.every(m => SEL.has(m.id));
+  const n = SEL.size, vis = visIds(), allOn = vis.length && vis.every(i => SEL.has(i));
   bar.innerHTML = '<b>' + (n ? n + ' carte' + (n > 1 ? 's' : '') + ' sélectionnée' + (n > 1 ? 's' : '') : 'Clique sur des cartes pour les sélectionner') + '</b>' +
     '<button data-hub="selall"><span class="ms">' + (allOn ? 'deselect' : 'select_all') + '</span>' + (allOn ? 'Aucune' : 'Tout') + '</button>' +
     '<button data-hub="selmove"' + (n ? '' : ' disabled') + '><span class="ms">drive_file_move</span>Ranger dans…</button>' +
@@ -2656,17 +2643,17 @@ function drawSelBar() {
 function setSelMode(on) {
   SELMODE = !!on; if (!SELMODE) { SEL.clear(); LASTSEL = null; }
   const host = document.getElementById('km-hub'); if (host) host.classList.toggle('kmh-selecting', SELMODE);
-  const b = document.querySelector('#km-hub .kmh-selbtn'); if (b) b.classList.toggle('on', SELMODE);
-  drawHubList();
+  const b = document.querySelector('#km-hub .kmh-selbtn'); if (b) { b.classList.toggle('on', SELMODE); b.lastChild.textContent = SELMODE ? 'Terminer' : 'Sélectionner'; }
+  drawHubList(); drawSelBar();
 }
 function toggleSel(id, range) {
   if (!SELMODE) setSelMode(true);
   if (range && LASTSEL) {
-    const ids = hubList().map(m => m.id), a = ids.indexOf(LASTSEL), b = ids.indexOf(id);
+    const ids = visIds(), a = ids.indexOf(LASTSEL), b = ids.indexOf(id);
     if (a > -1 && b > -1) { ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => SEL.add(x)); }
   } else if (SEL.has(id)) SEL.delete(id); else SEL.add(id);
   LASTSEL = id;
-  document.querySelectorAll('#kmh-list .km-card').forEach(c => c.classList.toggle('sel', SEL.has(c.dataset.v)));
+  document.querySelectorAll('#kmh-list .k178-tl').forEach(c => c.classList.toggle('sel', SEL.has(c.dataset.v)));
   drawSelBar();
 }
 function askName(title, def, cb) {
@@ -2751,36 +2738,43 @@ function delMaps(ids) {
 /* glisser une carte (ou toute la sélection) sur un dossier */
 let DRAGIDS = null;
 document.addEventListener('dragstart', e => {
-  const c = e.target.closest && e.target.closest('#kmh-list .km-card'); if (!c) return;
+  const c = e.target.closest && e.target.closest('#kmh-list .k178-tl'); if (!c) return;
   DRAGIDS = SEL.has(c.dataset.v) ? [...SEL] : [c.dataset.v];
   try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', DRAGIDS.join(',')); } catch (err) { /* rien */ }
   document.getElementById('km-hub')?.classList.add('kmh-dragging');
 });
-document.addEventListener('dragend', () => { DRAGIDS = null; document.getElementById('km-hub')?.classList.remove('kmh-dragging'); document.querySelectorAll('.kmh-fd.over').forEach(x => x.classList.remove('over')); });
-document.addEventListener('dragover', e => { const f = DRAGIDS && e.target.closest && e.target.closest('#kmh-folders [data-fdrop]'); if (!f) return; e.preventDefault(); document.querySelectorAll('.kmh-fd.over').forEach(x => { if (x !== f) x.classList.remove('over'); }); f.classList.add('over'); });
-document.addEventListener('drop', e => { const f = DRAGIDS && e.target.closest && e.target.closest('#kmh-folders [data-fdrop]'); if (!f) return; e.preventDefault(); const ids = DRAGIDS; DRAGIDS = null; moveMaps(ids, f.dataset.fdrop); });
+document.addEventListener('dragend', () => { DRAGIDS = null; document.getElementById('km-hub')?.classList.remove('kmh-dragging'); document.querySelectorAll('#kmh-list .k178-over').forEach(x => x.classList.remove('k178-over')); });
+document.addEventListener('dragover', e => { const f = DRAGIDS && e.target.closest && e.target.closest('#kmh-list [data-fdrop]'); if (!f) return; e.preventDefault(); document.querySelectorAll('#kmh-list .k178-over').forEach(x => { if (x !== f) x.classList.remove('k178-over'); }); f.classList.add('k178-over'); });
+document.addEventListener('drop', e => { const f = DRAGIDS && e.target.closest && e.target.closest('#kmh-list [data-fdrop]'); if (!f) return; e.preventDefault(); const ids = DRAGIDS; DRAGIDS = null; moveMaps(ids, f.dataset.fdrop); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && SELMODE && document.getElementById('kmh-selbar') && !document.querySelector('.km-dlg')) { e.preventDefault(); setSelMode(false); } });
 document.addEventListener('input', e => { if (e.target && e.target.id === 'kmh-q') { hubQ = e.target.value; drawHubList(); } });
-document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.hubsel === 's' && e.target.closest('#km-hub')) { setHubPref('s', e.target.value); drawHubList(); } });
 function hubClick(e) {
   const b = e.target.closest('[data-hub]');
   if (!b || !b.closest('#km-hub')) { closeHubMenu(); return; }
-  const a = b.dataset.hub, v = b.dataset.v;
-  if (a !== 'more') closeHubMenu();
+  if (b.dataset.hub !== 'more') closeHubMenu();
+  hubDo(b.dataset.hub, b.dataset.v, e, b);
+}
+function hubDo(a, v, e, b) {
   switch (a) {
     case 'open': if (SELMODE || e.shiftKey || e.metaKey || e.ctrlKey) { e.preventDefault(); toggleSel(v, e.shiftKey); } else openBoard(v); break;
     case 'sel': setSelMode(!SELMODE); break;
     case 'seldone': setSelMode(false); break;
-    case 'selall': { const vis = hubList(), allOn = vis.length && vis.every(m => SEL.has(m.id)); if (allOn) vis.forEach(m => SEL.delete(m.id)); else vis.forEach(m => SEL.add(m.id)); drawHubList(); break; }
+    case 'selall': { const vis = visIds(), allOn = vis.length && vis.every(i => SEL.has(i)); vis.forEach(i => { if (allOn) SEL.delete(i); else SEL.add(i); }); drawHubList(); drawSelBar(); break; }
     case 'selmove': e.stopPropagation(); moveMenu(b, [...SEL]); break;
     case 'seldel': delMaps([...SEL]); break;
-    case 'fold': setHubPref('d', v); drawHubList(); break;
+    case 'fold': window.k178.flip('m:' + v); break;
+    case 'fplay': { const L = index().filter(m => !m.fin && (v === '__none' ? !folderOfMap(m) : m.folder === v)); if (KM.reviewAll) KM.reviewAll(L.map(m => m.id)); break; }
+    case 'fmenu': e.stopPropagation(); { const i = mfolders().findIndex(x => x.id === v), f = mfolders()[i]; if (!f) break; const go = k => () => hubDo(k, v);
+      window.kcAhMenu(b, [['edit', 'Renommer le dossier', go('fren')], ['palette', 'Couleur du dossier…', () => setTimeout(() => window.kcDirColor(FCOL(f, i), b, (c, fin) => { if (!fin) return; const a = mfolders(), x = a.find(y => y.id === v); if (x) { x.color = c; saveMFolders(a); drawHubList(); } }), 0)], ['checklist', 'Sélectionner', () => { if (window.k178.shut('m:' + v)) window.k178.flip('m:' + v); setSelMode(true); }], '-', ['delete', 'Supprimer le dossier', go('fdel'), 'bad']]); } break;
+    case 'add': e.stopPropagation(); window.kcAhMenu(b, [['add', 'Carte vierge', () => hubDo('new'), '', 'Une idée au centre'], ['school', 'Depuis un cours', () => hubDo('course'), '', 'À partir de la fiche et des QCM'], ['auto_awesome', 'Avec l’IA', () => hubDo('ai'), '', 'ChatGPT ou Gemini écrit le plan'], ['playlist_add', 'Coller un plan', () => hubDo('paste'), '', 'Titres, puces ou tableau'], ['gesture', 'Tableau blanc', () => hubDo('board'), '', 'Post-it, formes, dessin libre']]); break;
+    case 'plus': e.stopPropagation(); window.kcAhMenu(b, [['create_new_folder', 'Nouveau dossier', () => hubDo('fnew')], ['history', 'Anciennes cartes', () => hubDo('old')]]); break;
+    case 'sort': e.stopPropagation(); window.kcAhMenu(b, [['recent', 'Plus récentes'], ['name', 'Nom (A → Z)'], ['size', 'Plus grandes']].map(x => [hubPrefs().s === x[0] ? 'check' : '', x[1], () => { setHubPref('s', x[0]); drawHubList(); }])); break;
     case 'fnew': newFolder(); break;
     case 'fren': { const a = mfolders(), f = a.find(x => x.id === v); if (f) askName('Renommer le dossier', f.name, name => { f.name = name; saveMFolders(a); drawHubList(); }); break; }
     case 'fdel': {
       const a = mfolders(), f = a.find(x => x.id === v); if (!f) break;
       const n = index().filter(m => m.folder === v).length;
-      const go = () => { index().forEach(m => { if (m.folder === v) delete m.folder; }); saveIndex(); saveMFolders(a.filter(x => x.id !== v)); setHubPref('d', ''); drawHubList(); toast('Dossier « ' + f.name + ' » supprimé'); };
+      const go = () => { index().forEach(m => { if (m.folder === v) delete m.folder; }); saveIndex(); saveMFolders(a.filter(x => x.id !== v)); drawHubList(); toast('Dossier « ' + f.name + ' » supprimé'); };
       const msg = n ? 'Les ' + n + ' carte' + (n > 1 ? 's' : '') + ' qu’il contient ne sont pas supprimées : elles reviennent dans « Sans dossier ».' : 'Il est vide.';
       if (typeof showConfirm === 'function') showConfirm('Supprimer le dossier « ' + f.name + ' » ?', msg, 'Supprimer le dossier', go); else if (confirm('Supprimer le dossier ?')) go();
       break;
@@ -2794,8 +2788,8 @@ function hubClick(e) {
     case 'old': oldMapsDlg(); break;
     case 'more': e.stopPropagation(); hubMenu(b, v); break;
     case 'fav': { e.stopPropagation(); const m = metaOf(v); if (m) { m.fav = !m.fav; saveIndex(); drawHubList(); toast(m.fav ? 'Ajoutée aux favoris' : 'Retirée des favoris'); } break; }
-    case 'filt': setHubPref('f', v); document.querySelectorAll('#km-hub .kmh-chip').forEach(x => x.classList.toggle('on', x.dataset.v === v)); drawHubList(); break;
-    case 'view': setHubPref('v', v); document.querySelectorAll('#km-hub .kmh-view button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); drawHubList(); break;
+    case 'filt': setHubPref('f', v); document.querySelectorAll('#km-hub .k178-chips button').forEach(x => { const o = x.dataset.v === v; x.classList.toggle('on', o); x.setAttribute('aria-pressed', o); }); drawHubList(); break;
+    case 'view': { const l = hubPrefs().v !== 'list', t = l ? 'Affichage en grille' : 'Affichage en liste'; setHubPref('v', l ? 'list' : 'grid'); b.firstChild.textContent = l ? 'grid_view' : 'view_list'; b.title = t; b.setAttribute('aria-label', t); drawHubList(); break; }
   }
 }
 function closeHubMenu() { const m = document.querySelector('.km-hubmenu'); if (m) m.remove(); }
@@ -2803,7 +2797,7 @@ function hubMenu(btn, id) {
   closeHubMenu();
   const m = el('div', 'km-hubmenu km-menu show');
   const mm = metaOf(id);
-  m.innerHTML = '<button data-hm="open"><span class="ms">open_in_new</span><span>Ouvrir</span></button><button data-hm="rev"><span class="ms">school</span><span>Réviser</span></button><button data-hm="fav"><span class="ms">' + (mm && mm.fav ? 'star' : 'star_outline') + '</span><span>' + (mm && mm.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</span></button><button data-hm="rename"><span class="ms">edit</span><span>Renommer</span></button><button data-hm="move"><span class="ms">drive_file_move</span><span>Ranger dans un dossier…</span></button><button data-hm="dup"><span class="ms">content_copy</span><span>Dupliquer</span></button><hr><button data-hm="del" class="danger"><span class="ms">delete</span><span>Supprimer</span></button>';
+  m.innerHTML = '<button data-hm="open"><span class="ms">open_in_new</span><span>Ouvrir</span></button><button data-hm="rev"><span class="ms">school</span><span>Réviser</span></button><button data-hm="fav"><span class="ms">' + (mm && mm.fav ? 'star' : 'star_outline') + '</span><span>' + (mm && mm.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</span></button><button data-hm="rename"><span class="ms">edit</span><span>Renommer</span></button><button data-hm="move"><span class="ms">drive_file_move</span><span>Ranger dans un dossier…</span></button><button data-hm="fin"><span class="ms">' + (mm && mm.fin ? 'undo' : 'task_alt') + '</span><span>' + (mm && mm.fin ? 'Remettre à réviser' : 'Marquer comme terminée') + '</span></button><button data-hm="dup"><span class="ms">content_copy</span><span>Dupliquer</span></button><hr><button data-hm="del" class="danger"><span class="ms">delete</span><span>Supprimer</span></button>';
   document.body.appendChild(m);
   const r = btn.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, window.innerWidth - m.offsetWidth - 8)) + 'px';
@@ -2816,6 +2810,7 @@ function hubMenu(btn, id) {
     else if (b.dataset.hm === 'rev') { if (KM.review) KM.review(id); }
     else if (b.dataset.hm === 'move') moveMenu(btn, [id]);
     else if (b.dataset.hm === 'fav') { meta.fav = !meta.fav; saveIndex(); drawHubList(); }
+    else if (b.dataset.hm === 'fin') { if (meta.fin) delete meta.fin; else meta.fin = 1; saveIndex(); window.renderMindMapHub(); toast(meta.fin ? 'Carte terminée : rangée en bas de la page' : 'Carte de nouveau à réviser'); }
     else if (b.dataset.hm === 'dup') { duplicateBoard(id); window.renderMindMapHub(); toast('Carte dupliquée'); }
     else if (b.dataset.hm === 'rename') {
       dialog({
@@ -3144,7 +3139,6 @@ document.addEventListener('cut', e => onCopy(e, true));
 document.addEventListener('paste', onPaste);
 document.addEventListener('click', hubClick);
 document.addEventListener('pointerdown', menuClickGuard, true);
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('km-card') && document.getElementById('km-hub')) { e.preventDefault(); openBoard(e.target.dataset.v); } });
 window.addEventListener('pagehide', () => { if (B) { commitEdit(); saveNow(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && B) saveNow(); });
 if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { if (isActive()) { markAllDirty(); req(); } });
