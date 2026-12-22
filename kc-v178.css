@@ -67,7 +67,8 @@ body.cobalt .k178-q input{flex:1;width:100%;min-width:0;height:40px;padding:0;bo
 .k178-b .k178-f{background:none;box-shadow:none}.k178-b .k178-f>.k178-h .k178-ft b{font-size:16px;line-height:22px}.k178-b .k178-f:last-child{margin-bottom:0}.k178-b .k178-f+.k178-g{margin-top:12px}
 
 /* 5. tuiles */
-body.cobalt .k178-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:0;border:0;background:none}
+/* v181 : le nombre de colonnes suit la place réelle : jamais de tuile trop étroite */
+body.cobalt .k178-g{container-type:inline-size;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px;margin:0;padding:0;border:0;background:none}
 body.cobalt .k178-g[hidden]{display:none}
 .k178-tl,.kx-c.k178-tl{position:relative;box-sizing:border-box;min-width:0;min-height:84px;padding:12px 6px 12px 14px;display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid transparent;border-radius:12px;background:var(--kc-surface-2);color:var(--kc-ink);font-family:var(--kc-font);text-align:left;cursor:pointer;outline:0;transition:border-color .14s}
 .k178-tl:hover{border-color:color-mix(in srgb,var(--kc-primary) 60%,var(--kc-border))}
@@ -135,7 +136,7 @@ body.cobalt #kx-qcm .k141-fav.kx-cs{margin-bottom:24px}
 #screen-annales-hub .ah-act{width:auto}
 
 /* 9. téléphone */
-@media (max-width:900px){body.cobalt .k178-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:330px){.k178-tl>.k178-ring{width:40px;height:40px}.k178-tl>.k178-sq{width:40px;height:40px}.k178-tl{gap:10px}}
 @media (max-width:640px){
   body.cobalt .hub-header.k178-head{flex-wrap:wrap;gap:12px 8px}
   .k178-head>.k178-acts{order:1}body.cobalt .hub-header.k178-head>.k176-ht{order:2;flex:1 1 100%!important}body.cobalt .hub-header.k178-head>.k178-acts{flex:1 1 0!important;width:auto!important;justify-content:flex-end;flex-wrap:nowrap}

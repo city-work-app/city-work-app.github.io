@@ -154,7 +154,7 @@ async function readPdf(file,prog,opt){
   const showProgress=prog||showProgressModal;   /* prog : utilisé par cours-annales.js */
   if(typeof pdfjsLib==='undefined')throw new Error('le lecteur PDF n’est pas chargé, recharge la page');
   if(/^image\//.test(file.type||''))return readImage(file,showProgress);
-  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let nOcr=0,ocrErr=null;const over=[];
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let nOcr=0,ocrErr=null;const over=[],ocrP=[];
   const cv=document.createElement('canvas'),ctx=cv.getContext('2d',{willReadFrequently:true}),lines=[];
   for(let p=1;p<=pdf.numPages;p++){
     showProgress(`Lecture de la page ${p} sur ${pdf.numPages}…`,4+90*(p-1)/pdf.numPages);
@@ -172,28 +172,37 @@ async function readPdf(file,prog,opt){
       if(!it.str)continue;
       const t=pdfjsLib.Util.transform(vp.transform,it.transform),fh=Math.hypot(t[2],t[3])||Math.hypot(t[0],t[1])||10;
       const x=t[4],y=t[5],w=(it.width||0)*SCALE;
+      if(opt&&opt.garb&&(x+w*.5<0||x+w*.5>cv.width||y<0||y-fh*.6>cv.height))continue;   /* v181 : hors de la partie visible (page recadrée) */
       const fl=charFlags(img,cv.width,cv.height,x,y,w,fh,it.str,rects);
       items.push({str:it.str,x,y,w,h:fh,fl,ci:inkFlags(img,cv.width,cv.height,x,y,w,fh,it.str.length,fl),bo:isBold(it.fontName)?1:0,page:p,ph:cv.height,pw:cv.width});
     }
     /* page sans texte mais avec un dessin = scan ou photo */
     /* v179 : scan avec un peu de vrai texte posé dessus (note, nom, points d'un QCM corrigé par ordinateur) = scan quand même */
-    const nCh=items.reduce((a,o)=>a+o.str.trim().length,0);
-    if(opt&&opt.ocr&&img&&!ocrErr&&(nCh<25||nCh<420&&await isScan(page,img,items,cv.width,cv.height))&&hasInk(img)){
+    const nCh=items.reduce((a,o)=>a+(opt&&opt.garb?o.str.replace(/[\ufffd\u0000-\u001f\ue000-\uf8ff]/g,''):o.str).trim().length,0);
+    if(opt&&opt.ocr&&img&&!ocrErr&&(nCh<25||nCh<420&&await isScan(page,img,items,cv.width,cv.height)||opt.garb&&nCh<1500&&inkOut(img,items,cv.width,cv.height)>.5)&&hasInk(img)){
       try{showProgress(`Page ${p} sur ${pdf.numPages} : c’est une image, je lis le texte…`,4+90*(p-1)/pdf.numPages);
         const v2=page.getViewport({scale:1}),k=Math.min(4,Math.max(1.6,1900/v2.width)),vb=page.getViewport({scale:k}),c2=document.createElement('canvas');
         c2.width=Math.ceil(vb.width);c2.height=Math.ceil(vb.height);const x2=c2.getContext('2d',{willReadFrequently:true});x2.fillStyle='#fff';x2.fillRect(0,0,c2.width,c2.height);
         await page.render({canvasContext:x2,viewport:vb,intent:'print'}).promise;
         const im2=x2.getImageData(0,0,c2.width,c2.height),its=await ocrItems(c2,p),r=rects.map(R=>R.map(v=>v*k/SCALE));
         its.forEach(o=>{o.fl=charFlags(im2,c2.width,c2.height,o.x,o.y,o.w,o.h,o.str,r);o.ci=inkFlags(im2,c2.width,c2.height,o.x,o.y,o.w,o.h,o.str.length,o.fl);o.ph=c2.height;o.pw=c2.width;o.bo=0;});
-        if(its.length){items.forEach(o=>over.push({p,t:o.str,x:o.x/cv.width,y:(o.y-o.h*.35)/cv.height}));items.length=0;items.push(...its);nOcr++;}
+        if(its.length){items.forEach(o=>over.push({p,t:o.str,x:o.x/cv.width,y:(o.y-o.h*.35)/cv.height}));items.length=0;items.push(...its);nOcr++;ocrP.push(p);}
       }catch(e){console.warn('[annale-import] OCR',e);ocrErr=e;}
     }
     lines.push(...(items.length&&items[0].ln?ocrFix(toLines(items)):toLines(items)));
     page.cleanup();
   }
   pdf.destroy();
-  if(nOcr)lines.ocr=nOcr;if(ocrErr)lines.ocrErr=ocrErr;lines.over=over;
+  if(nOcr)lines.ocr=nOcr;if(ocrErr)lines.ocrErr=ocrErr;lines.over=over;lines.ocrP=ocrP;
   return lines;
+}
+/* v181 : police illisible (lettres dessinées sans leur code) : des lignes d'écriture entières n'ont aucun texte → part de ces lignes dans la page (0 à 1) */
+function inkOut(img,items,w,h){
+  const d=img.data,cov=new Uint8Array(h);items.forEach(t=>{if(t.str.trim().length>1||t.w>t.h)for(let y=Math.max(0,Math.round(t.y-t.h*.7));y<=Math.min(h-1,Math.round(t.y));y++)cov[y]=Math.min(250,cov[y]+Math.min(60,t.str.trim().length));});
+  let y=0,n=0,out=0;while(y<h){const cnt=yy=>{let c=0,ch=0,pv=0;for(let x=Math.round(w*.06);x<w*.94;x++){const o=(yy*w+x)*4,k=(d[o]+d[o+1]+d[o+2])/3<150?1:0;c+=k;if(k!==pv)ch++;pv=k;}return ch;};
+    if(cnt(y)<6){y++;continue;}let e=y,mx=0,cv=0;while(e<h){const c=cnt(e);if(c<6)break;mx=Math.max(mx,c);cv=Math.max(cv,cov[e]);e++;}
+    if(e-y>=5&&e-y<=34&&mx>50){n++;if(cv<12)out++;}y=e+1;}   /* une ligne d'écriture : basse, avec beaucoup d'allers-retours noir / blanc */
+  return n>5?out/n:0;
 }
 /* v179 : une grande image couvre la page et presque toute l'encre est en dehors du texte */
 async function isScan(page,img,items,w,h){

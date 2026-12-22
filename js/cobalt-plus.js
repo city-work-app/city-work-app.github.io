@@ -71,7 +71,7 @@ function row(f){
   const P=prog(qOf(f.id)),seen=P.ok+P.mid;
   const K=window.kcAnnCourse?window.kcAnnCourse(f):null;   /* v144 : le cours relié est écrit sur toutes les cartes */
   return tile({id:f.id,name:f.name,crs:K&&K.name,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:P.n>0,p:P.p,
-    meta:`${pl(P.n,'question')}${seen?` · ${seen===P.n?'toutes vues':seen+' vue'+(seen>1?'s':'')}`:''}`});
+    meta:`${pl(P.n,'question')}${seen?` · ${seen===P.n?'toutes vues':seen+' vue'+(seen>1?'s':'')}`:''}`.replace(/ (?!·)/g,(m,i,t)=>t[i-1]==='·'?m:'\u00a0')});
 }
 /* v178 : une annale, un cours relié, un PDF = la tuile commune (kc-v178.js) */
 function tile(x){const K=window.k178;return K.tile({cls:'ah-tile'+(x.col?' k143-col':'')+(x.fin?' k178-fin':''),name:x.name,meta:x.meta,

@@ -113,7 +113,7 @@ D.addEventListener('click',()=>{if($('ca-viewer'))setTimeout(trqUi,60);});
 /* ═════════ 3. Dossiers : Cours reliés / Mes PDF ═════════
    kp_ah_dirs = {cours:[{id,name,open}], pdf:[…]} ; kp_ah_dirmap = {idProjet: idDossier} */
 const DK='kp_ah_dirs',MK='kp_ah_dirmap';
-window.kcAhDirs={list:t=>dirs(t),save:(t,l)=>saveDirs(t,l),map:()=>dmap()};   /* v143 : repris par la page Annales */
+window.kcAhDirs={list:t=>dirs(t),save:(t,l)=>saveDirs(t,l),map:()=>dmap(),put:(id,g)=>setDir(id,g)};   /* v143 : repris par la page Annales */
 const dirs=t=>{const a=J(DK,{});return Array.isArray(a[t])?a[t]:[];};
 const saveDirs=(t,l)=>{const a=J(DK,{});a[t]=l;SS(DK,JSON.stringify(a));};
 const dmap=()=>J(MK,{});
