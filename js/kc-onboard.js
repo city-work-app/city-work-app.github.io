@@ -278,7 +278,7 @@ async function demoFit(){
   f.name=X.f;c.id=id;c.name=X.n;c.demo=p;
   questions=X.q.map(q=>({id:uid(),courseId:id,question:q[0],answers:q[1].slice(),correct:q[2],expl:q[3]}));
   fiches=X.md?[{id:uid(),courseId:id,content:X.md,updatedAt:new Date().toISOString()}]:[];
-  saveAll();
+  window._kcNoUndo=Date.now();saveAll();   /* l'exemple change : ce n'est pas une suppression */
   try{if(document.body.dataset.screen==='home'&&typeof renderHome==='function')renderHome();}catch(e){}
 }
 window.kcDemoFit=demoFit;

@@ -65,6 +65,7 @@ const UL=[['matière','matières'],['dossier','dossiers'],['cours','cours'],['qu
 let undoT=0;
 function undoHide(){const el=$('kc-undo');if(el){el.classList.remove('on');setTimeout(()=>{if(!el.classList.contains('on'))el.remove();},250);}clearTimeout(undoT);}
 window.kcUndoOffer=function(u){
+  if(window._kcNoUndo&&Date.now()-window._kcNoUndo<1500){window._kcNoUndo=0;return;}   /* v183 : remplacement de l'exemple */
   const parts=[];
   u.before.forEach((n,i)=>{const d=n-u.after[i];if(d>0)parts.push(d+' '+UL[i][d>1?1:0]);});
   if(!parts.length)return;

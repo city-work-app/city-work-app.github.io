@@ -76,7 +76,7 @@ function hooks(){
 }
 
 /* ── bugs ── */
-const SANS=/^Script error|ResizeObserver loop|extension|AbortError|aborted|NotAllowedError|play\(\)|Failed to fetch|NetworkError|Load failed|network|The Internet connection|timeout|QuotaExceeded.*_test/i;
+const SANS=/^Script error|ResizeObserver loop|extension|AbortError|aborted|NotAllowedError|play\(\)|Failed to fetch|NetworkError|Load failed|network|ServiceWorker|The Internet connection|timeout|QuotaExceeded.*_test/i;
 function clean(m){return String(m||'').replace(/https?:\/\/[^\s)]+\/([\w.-]+\.js)/g,'$1').replace(/(?:https?|blob|data|file):\S+/g,'[adresse]').replace(/\S+@\S+/g,'[e-mail]')
   .replace(/(reading|setting|property|variable:?|attribute) ?(['"“])([\w$.-]{1,40})['"”]/g,'$1 $3').replace(/"[^"]*("|$)|“[^”]*(”|$)|«[^»]*(»|$)|`[^`]*(`|$)/g,'…').replace(/(^|[\s(:,])'[^']*('|$)/g,'$1…').replace(/\d{4,}/g,'#').replace(/\s+/g,' ').trim().slice(0,200);}
 function where(st,f,l){const R=[];String(st||'').split('\n').forEach(x=>{const m=x.match(/([\w.-]+\.(?:js|html))(?:\?[^\s:)]*)?:(\d+)/);if(m&&R.length<3)R.push(m[1]+':'+m[2]);});
