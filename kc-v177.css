@@ -1,0 +1,147 @@
+/* ═══════════ kc-v177.css (22 déc. 2026) — mode simple, « Plus d'outils », téléphone ═══════════
+   body.k177-s = mode simple · body.k177-m = téléphone (kcPhone(), aussi couché). Chargé en dernier. */
+/* 1. Plus d'outils */
+.k177-none{display:none!important}
+.k177-b[aria-expanded="true"],.k177-nav[aria-expanded="true"]{background:var(--kc-surface-2)!important;color:var(--kc-ink)!important}
+.dl-nav .k177-nav{cursor:pointer;margin-top:6px}
+#kc-tb-more{display:none!important}
+.k177-pan{position:fixed;z-index:10060;display:flex;flex-direction:column;width:290px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:hidden;border:1px solid var(--kc-border);border-radius:16px;background:var(--kc-surface);color:var(--kc-ink);box-shadow:0 18px 50px rgba(0,0,0,.28);font-family:var(--kc-font);animation:k177in .14s ease-out}
+@keyframes k177in{from{opacity:0;transform:translateY(-4px)}}
+.k177-h{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 6px 16px;font-size:15px}.k177-h b{font-weight:600}
+.k177-x{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:10px;background:none;color:var(--kc-ink-2);cursor:pointer}.k177-x:hover{background:var(--kc-surface-2)}
+.k177-bd{overflow-y:auto;overscroll-behavior:contain;padding:0 8px 8px}
+.k177-t{padding:10px 8px 4px;font-size:13px;color:var(--kc-ink-2)}
+.k177-r{position:relative;display:flex;align-items:center;min-width:0;border-radius:11px}.k177-r:hover{background:var(--kc-surface-2)}
+.k177-go,.k177-st{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:42px;padding:0 8px;border:0;border-radius:11px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.k177-r .ms{font-size:20px;color:var(--kc-ink-2);flex:none}.k177-r b{flex:1;min-width:0;font-size:14.5px;font-weight:500;line-height:1.25}
+.k177-go:focus-visible,.k177-pin:focus-visible{outline:2px solid var(--kc-primary);outline-offset:-2px}
+.k177-pin{display:grid;place-items:center;width:36px;height:36px;margin-right:3px;border:0;border-radius:9px;background:none;opacity:0;cursor:pointer}.k177-r:hover .k177-pin,.k177-pin:focus-visible,.k177-pin.on{opacity:1}.k177-pin:hover{background:var(--kc-border)}.k177-pin.on .ms{color:var(--kc-primary);font-variation-settings:'FILL' 1}
+@media (hover:none){.k177-pin{opacity:1}}
+.k177-e{margin:0;padding:10px 8px;font-size:14px;color:var(--kc-ink-2)}
+.k177-f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--kc-border);cursor:pointer}.k177-f b{display:block;font-size:14px;font-weight:600}.k177-f small{font-size:13px;color:var(--kc-ink-2)}
+.k177-hint{position:fixed;z-index:10055;width:250px;padding:14px 16px;border-radius:14px;background:var(--kc-ink);color:var(--kc-bg);font-family:var(--kc-font);box-shadow:0 16px 40px rgba(0,0,0,.35)}
+.k177-hint b{font-size:15px;font-weight:600}.k177-hint p{margin:4px 0 10px;font-size:14px;line-height:1.4;opacity:.85}.k177-hint button{min-height:36px;padding:0 14px;border:0;border-radius:10px;background:var(--kc-bg);color:var(--kc-ink);font:600 14px var(--kc-font);cursor:pointer}
+/* feuille du téléphone */
+.k177-bg{position:fixed;inset:0;z-index:10059;background:rgba(5,6,12,.5)}
+.k177-pan.sheet{left:0!important;right:0;bottom:0;top:auto!important;width:auto;max-width:none;max-height:82dvh;border-width:1px 0 0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom);animation-name:k177up}
+@keyframes k177up{from{transform:translateY(40px);opacity:0}}
+.sheet .k177-bd{padding:0 12px 14px}.sheet .k177-h{padding:14px 12px 6px 20px;font-size:17px}.sheet .k177-x{width:44px;height:44px}
+.sheet .k177-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sheet .k177-r{border:1px solid var(--kc-border)}.sheet .k177-go{min-height:52px;padding:0 12px}
+.sheet .k177-st{grid-column:1/-1;padding:0 6px 0 12px;min-height:52px}.k177-sg{display:flex;align-items:center;gap:2px}.k177-sg button{min-width:46px;height:42px;border:0;border-radius:10px;background:var(--kc-surface-2);color:var(--kc-ink);font:600 16px var(--kc-font);cursor:pointer}.k177-sg em{min-width:54px;text-align:center;font-style:normal;font-size:14px;font-variant-numeric:tabular-nums}
+.kh-about .kh-legal{margin-top:14px;font-size:14px}.kh-legal a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+/* 2. téléphone, partout */
+body.k177-m #kine-tools-fab,body.k177-s #kine-tools-fab{display:none!important}
+body.k177-m :is(button,a,label,[role="button"],.opt){touch-action:manipulation}
+body.k177-m :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"]),textarea,select){font-size:16px!important}   /* sinon l'iPhone zoome tout seul en touchant le champ */
+body.k177-m header.topbar .fr{gap:6px!important}
+body.k177-m header.topbar .fr>[data-tb="collapse"]{display:none!important}
+
+/* 3. QCM sur téléphone : tout tient sur un écran */
+body.k177-m #screen-quiz .kq-bar{height:50px;gap:4px;padding:0 6px 0 2px}
+body.k177-m #screen-quiz .kq-tools{gap:0}
+body.k177-m #screen-quiz .kq-tools>.kq-only-m{display:none!important}   /* la taille du texte est dans « Plus d'outils » */
+body.k177-m #screen-quiz .kq-tools .kq-chip{display:inline-flex!important;padding:0 8px;font-size:13px}body.k177-m #screen-quiz .kq-tools .kq-chip .ms{display:none}
+body.k177-m #screen-quiz .kq-title{font-size:14.5px}
+body.k177-m #screen-quiz .kq-progress{padding:0 16px 6px;gap:4px}
+body.k177-m #screen-quiz .kq-main{padding:4px 16px calc(116px + env(safe-area-inset-bottom))}
+body.k177-m #screen-quiz .kq-col{gap:12px}
+body.k177-m #screen-quiz .kq-meta{flex-wrap:nowrap;min-height:40px}
+body.k177-m #screen-quiz .kq-badges{flex-wrap:nowrap;min-width:0;overflow:hidden;gap:6px}
+body.k177-m #screen-quiz .kq-mini{flex:none;gap:0}
+body.k177-m #screen-quiz .kq-question{font-size:calc(18px * var(--qs))!important;line-height:1.32!important;letter-spacing:-.01em!important}
+body.k177-m #screen-quiz .kq-question img{max-height:38dvh;width:auto}
+body.k177-m #screen-quiz .kq-answers{gap:8px!important}
+body.k177-m #screen-quiz .kq-answers .ob{min-height:50px;padding:9px 12px!important;gap:11px!important;border-radius:12px!important}
+body.k177-m #screen-quiz .kq-answers .ob .otxt{font-size:calc(15.5px * var(--qs))!important;line-height:1.35}
+body.k177-m #screen-quiz .kq-answers .ob .oltr{width:30px;height:30px}
+body.k177-m .kq-actions{padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
+/* le personnage : petit, au-dessus de la barre du bas, ne prend jamais un clic destiné à une réponse */
+body.k177-m .kbd{transform:scale(.62);transform-origin:100% 100%;right:6px;bottom:calc(66px + env(safe-area-inset-bottom));pointer-events:none}
+body.k177-m .kbd .kbd-av{pointer-events:none}
+body.k177-m .kbd .kbd-bub{display:none!important}
+body.k177-m #screen-quiz .kq-badges>:first-child:not(:only-child){display:none}
+body.k177-m #screen-quiz .kq-badges>*{flex:none}
+body.k177-m #screen-quiz .kq-answers .ob:is(.correct,.reveal,.wrong)::after{display:none!important}   /* la couleur, le ✓ / ✕ et le message du dessous le disent déjà ; sinon le texte se resserre et tout bouge */
+body.k177-m #kc-amb-fab{left:10px;bottom:calc(74px + env(safe-area-inset-bottom))}
+body.k177-m[data-screen="concept-fc"] #kc-amb-fab{bottom:auto;top:66px}
+
+/* 4. flashcards sur téléphone */
+body.k177-m .fc-topbar{padding:8px 12px;gap:8px}
+body.k177-m .fc-end-btn{width:42px;height:42px;padding:0;font-size:0;display:inline-grid;place-items:center;flex:none}
+body.k177-m .fc-counter{white-space:nowrap}
+body.k177-m .fcx-top-r{gap:6px}body.k177-m .fcx-top-r .fc-meta{display:none}
+body.k177-m .fcx-fz button{width:38px;height:36px}
+body.k177-m .fcx-dir{min-width:42px;height:42px}
+body.k177-m .fc-stage{padding:10px 12px}
+body.k177-m .fcx-g{padding:0 2px}body.k177-m .fcx-g b{font-size:14.5px}body.k177-m .fcx-g small{font-family:var(--kc-font);font-size:12px;white-space:nowrap;letter-spacing:-.01em}
+body.k177-m .fc-end-btn .ms{line-height:1;display:block}
+/* 5. accueil */
+body.k177-m .kh-head-actions>:is([aria-label*="Déplacer"],[title*="Déplacer"],#kh-avatar){display:none!important}
+
+/* 6. Ma ville sur téléphone : le jeu prend l'écran, quatre boutons + « Plus » */
+body.k177-m[data-screen="city"] header.topbar{display:none!important}
+body.k177-m[data-screen="city"] #screen-city{padding-top:0!important;margin-top:0!important}
+body.k177-m[data-screen="city"] #kc-amb-fab{display:none!important}
+body.k177-m .cty .cty-top{left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));max-width:none}
+body.k177-m .cty .cty-bar{flex-wrap:wrap;width:100%;gap:2px 0;padding:5px 6px}
+body.k177-m .cty .cty-sep{display:none}
+body.k177-m .cty .cty-bs{padding:0 5px}
+body.k177-m .cty .cty-idc{flex:1 1 40%;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:1px}
+body.k177-m .cty .cty-name{max-width:100%}
+body.k177-m .cty .cty-kpis{flex:none;margin-left:auto}
+body.k177-m .cty .cty-time{flex:1 1 100%;justify-content:space-between;padding:0 2px 0 6px;min-width:0}
+body.k177-m .cty .cty-date{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+body.k177-m .cty .cty-speed button{width:42px;height:34px}
+body.k177-m .cty .cty-cam{display:none}
+body.k177-m .cty .cty-side{top:calc(var(--cty-toph) + 18px + env(safe-area-inset-top));right:8px;bottom:auto;padding:4px;gap:2px;max-height:none;overflow:visible}
+body.k177-m .cty .cty-side button{width:44px;height:44px}
+body.k177-m .cty:not(.k177-more) .cty-side>button:not(.cty-quiz,.cty-patb,.cty-walkb,#k177-cty){display:none}
+body.k177-m .cty .cty-tools{width:100%;justify-content:flex-start;padding:4px}
+body.k177-m .cty .cty-tool{flex:1 0 58px;min-width:58px;width:auto;height:52px;flex-direction:column;gap:1px}
+body.k177-m .cty .cty-tool .lbl{display:block!important;font-size:11px;font-weight:500;line-height:1.1;white-space:nowrap}
+body.k177-m .cty .cty-toasts{left:8px;right:66px;top:calc(var(--cty-toph) + 18px + env(safe-area-inset-top))}
+body.k177-m .cty .cty-tuto{left:8px;width:min(250px,calc(100% - 78px))}
+body:not(.k177-m) #k177-cty{display:none!important}
+/* la grille « Plus » */
+body.k177-m .cty.k177-more::after{content:'';position:absolute;inset:0;z-index:20;background:rgba(5,8,12,.45)}
+body.k177-m .cty.k177-more .cty-side{z-index:22;top:auto;left:8px;right:8px;bottom:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px;border-radius:20px;max-height:80%;overflow-y:auto}
+body.k177-m .cty.k177-more .cty-side button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:auto;height:66px;border-radius:14px}
+body.k177-m .cty.k177-more .cty-side button .ms{font-size:24px}
+body.k177-m .cty.k177-more .cty-side .lbl{display:block!important;position:static;opacity:1;transform:none;padding:0;background:none;box-shadow:none;border:0;color:inherit;font:500 12.5px/1.15 var(--kc-font,sans-serif);white-space:nowrap;visibility:visible;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body.k177-m .cty.k177-more #k177-cty{order:99}body.k177-m .cty.k177-more #k177-cty .lbl::after{content:''}
+body.k177-m .cty.k177-more .cty-cam{display:flex;z-index:22;left:8px;right:8px;top:calc(var(--cty-toph) + 18px + env(safe-area-inset-top));bottom:auto;justify-content:space-around;padding:6px}
+body.k177-m .cty.k177-more .cty-cam button{display:grid;width:46px;height:46px}
+body.k177-m .cty .cty-panel,body.k177-m .cty .cty-panel[data-p]{left:0;right:0;bottom:0;max-height:82%;border-radius:20px 20px 0 0}
+body.k177-m[data-screen="city"] .city-wrap{margin-top:0;height:calc(100dvh - 64px - env(safe-area-inset-bottom))}
+body.k177-m .cty.k177-more :is(.cty-side,.cty-cam){background:var(--card)}
+body.k177-m .cty.dk.k177-more :is(.cty-side,.cty-cam),body.k177-m .cty.night.k177-more :is(.cty-side,.cty-cam){background:#1d1e22}
+body.k177-m .cty .cty-tool{min-width:66px}
+body.k177-m .cty:has(.cty-tray.open) .cty-tuto{visibility:hidden}
+/* 7. pages */
+body.k177-m .hub-header{flex-wrap:wrap;row-gap:10px}
+body.k177-m .hub-header:has(>.btn~.btn)>:nth-child(2){flex:1 1 calc(100% - 70px)}
+body.k177-m .matiere-hub-item{flex-wrap:wrap;gap:6px 10px;padding:12px 12px 6px}
+body.k177-m .matiere-hub-info{flex:1 1 0;min-width:0}
+body.k177-m .matiere-hub-arrow{order:1}
+body.k177-m .matiere-hub-actions{order:2;flex:1 0 100%;display:flex;justify-content:space-between;margin:0;border-top:1px solid var(--kc-border);padding-top:4px;opacity:1}
+body.k177-m .matiere-hub-actions .mha-btn{width:48px;height:42px}
+/* 8. téléphone couché */
+@media (max-height:500px){
+  body.k177-m .bnav{height:46px!important;padding-bottom:0!important}body.k177-m .bnav .ni{font-size:0!important;gap:0!important}
+  body.k177-m #screen-quiz .kq-bar{height:42px}body.k177-m #screen-quiz .kq-progress{padding-bottom:2px}
+  body.k177-m #screen-quiz .kq-main{padding-bottom:80px}body.k177-m #screen-quiz .kq-meta{min-height:0}
+  body.k177-m #screen-quiz .kq-badges{display:none}body.k177-m #screen-quiz .kq-meta{float:none;justify-content:flex-end;margin-bottom:-8px}
+  body.k177-m #screen-quiz .kq-answers{display:grid!important;grid-template-columns:1fr 1fr}
+  body.k177-m .kq-actions{padding:5px 16px}body.k177-m .kq-actions>*{height:40px!important;min-height:0!important}
+  body.k177-m .kbd{display:none!important}
+  body.k177-m[data-screen="city"] .city-wrap{height:calc(100dvh - 46px)}
+  body.k177-m .cty .cty-bar{flex-wrap:nowrap}body.k177-m .cty .cty-idc{flex:0 1 170px}body.k177-m .cty .cty-time{flex:1 1 auto}body.k177-m .cty .cty-util{display:none}
+  body.k177-m .cty .cty-kpis{margin-left:0}
+  body.k177-m .cty:not(.k177-more) .cty-side{flex-direction:row}
+  body.k177-m .cty .cty-tuto{display:none}
+  body.k177-m .cty.k177-more .cty-side{grid-template-columns:repeat(8,1fr);max-height:70%}body.k177-m .cty.k177-more .cty-side button{height:54px}
+  body.k177-m .cty .cty-tool{height:44px}
+}
+/* les messages passent en haut : en bas ils couvraient « Suivante » et les notes des flashcards */
+body.k177-m #notif{bottom:auto;top:calc(66px + env(safe-area-inset-top));left:12px;right:12px;max-width:none;transform:translateY(-30px)}body.k177-m #notif.show{transform:none}

@@ -2261,8 +2261,12 @@ function toggleFocusMode(e){
 // ── Taille du texte du quiz (A− / A+ dans l'en-tête, touches + et −) ──
 // Seul le texte grossit (variable CSS --qfs, voir la fin de styles7.css) ; le choix est mémorisé
 // (avant : zoom de tout l'écran, remis à 100 % à chaque session).
-const QFS_KEY='kp_quiz_fs',QFS_MIN=0.6,QFS_MAX=2,QFS_PRESETS=[.6,.7,.8,.9,1,1.1,1.2,1.3,1.5,1.75,2];   // 13 nov. 2026 : dès 60 %, menu de tailles
-let _qfs=(()=>{try{const v=parseFloat(localStorage.getItem(QFS_KEY));if(v>=QFS_MIN&&v<=QFS_MAX)return v;}catch(e){}return 1;})();
+/* v177 : téléphone (ou téléphone couché). Les tailles du téléphone sont rangées à part (clés « …_m », jamais envoyées aux autres appareils) */
+window.kcPhone=()=>{try{return matchMedia('(max-width:700px),(max-height:500px) and (pointer:coarse)').matches;}catch(e){return innerWidth<=700;}};
+const QFS_KEY=()=>kcPhone()?'kp_quiz_fs_m':'kp_quiz_fs',QFS_MIN=0.6,QFS_MAX=2,QFS_PRESETS=[.6,.7,.8,.9,1,1.1,1.2,1.3,1.5,1.75,2];   // 13 nov. 2026 : dès 60 %, menu de tailles
+const _qfsRead=()=>{try{const v=parseFloat(localStorage.getItem(QFS_KEY()));if(v>=QFS_MIN&&v<=QFS_MAX)return v;}catch(e){}return 1;};
+let _qfs=_qfsRead();
+window.kcQfsReload=()=>{_qfs=_qfsRead();_applyQFS();};
 function _applyQFS(){
   const area=document.getElementById('screen-quiz');
   if(area){area.style.setProperty('--qfs',_qfs);area.style.zoom='';}
@@ -2273,7 +2277,7 @@ function _applyQFS(){
 }
 function setQuizFontScale(v){
   _qfs=Math.min(QFS_MAX,Math.max(QFS_MIN,Math.round(v*10)/10));
-  try{localStorage.setItem(QFS_KEY,String(_qfs));}catch(e){}
+  try{localStorage.setItem(QFS_KEY(),String(_qfs));}catch(e){}
   _applyQFS();
 }
 function changeQuizZoom(delta){setQuizFontScale(_qfs+delta);}

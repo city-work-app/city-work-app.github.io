@@ -255,12 +255,13 @@ document.addEventListener('click',e=>{
   window.kcImgView(im.getAttribute('src'));
 },true);
 const FZ_MIN=.8,FZ_MAX=2;
-function fz(){const v=parseFloat(lsG('fcx_zoom','1.2'));return isNaN(v)?1.2:Math.max(FZ_MIN,Math.min(FZ_MAX,v));}
+const FZK=()=>window.kcPhone&&kcPhone()?'fcx_zoom_m':'fcx_zoom',FZ0=()=>window.kcPhone&&kcPhone()?1.15:1.2;   /* v177 : taille du téléphone à part */
+function fz(){const v=parseFloat(lsG(FZK(),String(FZ0())));return isNaN(v)?FZ0():Math.max(FZ_MIN,Math.min(FZ_MAX,v));}
 function fzApply(){
   const s=$('screen-concept-fc');if(s)s.style.setProperty('--fz',fz());
-  const l=$('fcx-fz-lbl');if(l)l.textContent=Math.round(fz()/1.2*100)+' %';
+  const l=$('fcx-fz-lbl');if(l)l.textContent=Math.round(fz()/FZ0()*100)+' %';
 }
-function fzSet(d){lsS('fcx_zoom',String(Math.round(Math.max(FZ_MIN,Math.min(FZ_MAX,fz()+d))*10)/10));fzApply();}
+function fzSet(d){lsS(FZK(),String(Math.round(Math.max(FZ_MIN,Math.min(FZ_MAX,fz()+d))*10)/10));fzApply();}
 window.fcxZoom=fzSet;
 function fzUI(){
   const r=document.querySelector('#screen-concept-fc .fcx-top-r');if(!r||$('fcx-fz'))return;

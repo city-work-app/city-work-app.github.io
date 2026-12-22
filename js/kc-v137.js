@@ -41,7 +41,8 @@ const ord=n=>n===1?'1re':n+'e';
 /* ═════════════ 1. affichage ═════════════ */
 const VIEWS=[['one','crop_portrait','Une par une','Une question à la fois'],['grid','grid_view','Réponses en grille','Une à la fois, réponses sur 2 colonnes'],
   ['list','view_agenda','Liste à faire défiler','Tout à la suite, corrigé à chaque réponse'],['sheet','assignment','Feuille d’examen','Tout à la suite, corrigé plus tard']];
-const view=()=>{const v=LSg('kp_qview','one');return VIEWS.some(x=>x[0]===v)?v:'one';};
+const QVK=()=>window.kcPhone&&kcPhone()?'kp_qview_m':'kp_qview';   /* v177 : affichage du téléphone à part */
+const view=()=>{const v=LSg(QVK(),'one');return VIEWS.some(x=>x[0]===v)?v:'one';};
 const WHENS=[['now','bolt','À chaque réponse'],['theme','bookmark','À la fin de chaque thème'],['end','flag','À la fin de tout']];
 const when=()=>{const v=view(),w=LSg('kp_qcorr','');if(v==='list')return 'now';if(v==='sheet')return w==='theme'?'theme':'end';return w==='theme'||w==='end'?w:'now';};
 /* corrigé plus tard en « une par une » / « grille » ? (l'examen blanc a ses propres règles) */
@@ -301,7 +302,7 @@ function headBtn(){
 function setView(v){
   const s=sess();
   if(S.on&&S.mode==='sheet'&&v!=='sheet'&&openPicks().length){notif('Fais d’abord corriger ce que tu as coché (bouton « Me corriger »)','err');return;}
-  const w=when();LSs('kp_qview',v);LSs('kp_qcorr',v==='list'?'now':v==='sheet'?(w==='now'?'end':w):w);told();
+  const w=when();LSs(QVK(),v);LSs('kp_qcorr',v==='list'?'now':v==='sheet'?(w==='now'?'end':w):w);told();
   if(inQuiz()&&s&&(v==='one'||v==='grid')&&S.on){leaveList();
     if(s.answers.length>=s.qs.length){s.cur=s.qs.length-1;}else s.cur=s.answers.length;
     if(typeof renderQ==='function')renderQ();}
@@ -313,7 +314,7 @@ function setWhen(w){
   const s=sess(),v=view(),P=S.on&&S.mode==='sheet'&&w==='now'?openPicks():[];if(w===when())return;
   if(exam(s)&&inQuiz()){notif('L’examen blanc est toujours corrigé à la fin','ok');return;}
   if(s&&when()==='now')(s.answers||[]).forEach(a=>{if(a)a._shown=true;});   /* déjà corrigées : elles le restent */
-  LSs('kp_qcorr',w);if(v==='list'&&w!=='now')LSs('kp_qview','sheet');else if(v==='sheet'&&w==='now')LSs('kp_qview','list');
+  LSs('kp_qcorr',w);if(v==='list'&&w!=='now')LSs(QVK(),'sheet');else if(v==='sheet'&&w==='now')LSs(QVK(),'list');
   told();if(!inQuiz()||!s)return;
   if(P.length)fixSet(P,'');
   if(S.on){S.mode=null;applyView();}else if(typeof renderQ==='function')renderQ();

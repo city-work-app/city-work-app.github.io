@@ -54,7 +54,7 @@ function _socialErr(e){
   const m=(e&&e.message)||String(e);
   const map={not_authenticated:'Connecte-toi d’abord.',username_taken:'Ce pseudo est déjà pris.',invalid_username:'Pseudo : 3 à 20 caractères (minuscules, chiffres, _ ou .).',
     not_found:'Introuvable (ou plus partagé).',too_many_requests:'Trop de demandes en attente.',payload_too_large:'Ce cours est trop volumineux pour être partagé.',
-    invalid_target:'Action impossible.',too_many_courses:'Tu as déjà partagé 500 cours.',
+    invalid_target:'Action impossible.',course_blocked:'Ce cours a été retiré après un signalement : il ne peut plus être partagé.',too_many_courses:'Tu as déjà partagé 500 cours.',
     'Invalid login credentials':'E-mail ou mot de passe incorrect.','Email not confirmed':'Confirme d’abord ton adresse e-mail (regarde tes mails).',
     'User already registered':'Un compte existe déjà avec cet e-mail.','Password should be at least':'Mot de passe trop court (6 caractères minimum).',
     'rate limit':'Trop de tentatives, réessaie dans quelques minutes.'};

@@ -474,7 +474,8 @@ function fabSync(){
   let f=$('kc-amb-fab');const b=$('kc-amb-btn'),scr=document.body.dataset.screen||'';
   const hidden=!b||!b.offsetParent||b.getBoundingClientRect().width===0;
   const modal=document.querySelector('.modal.open,.modal.show,.mdov.open,#fc-review.open,.fc-study.open');
-  const want=hidden&&(FAB_SCREENS.test(scr)||PLAY||!!modal);
+  const few=(window.kcSimple&&window.kcSimple.on())||(window.kcPhone&&window.kcPhone());   /* v177 : mode simple ou téléphone → seulement quand un son joue (sinon : Plus d'outils) */
+  const want=hidden&&(PLAY||(!few&&(FAB_SCREENS.test(scr)||!!modal)));
   if(!want){if(f)f.remove();return;}
   if(!f){f=document.createElement('button');f.id='kc-amb-fab';f.type='button';f.setAttribute('aria-label','Sons d’ambiance');f.innerHTML='<span class="ms">graphic_eq</span>';
     f.addEventListener('click',e=>window.kcAmbOpen(e));document.body.appendChild(f);}

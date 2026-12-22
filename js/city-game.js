@@ -3784,7 +3784,7 @@ function setClick(a,el){
 const HUD_D={top:['t',0],side:['r',.5],tools:['b',.5],cam:['b',1]},HUD_Q={top:'.cty-bar',side:'.cty-side',tools:'.cty-tools',cam:'.cty-cam'},HUD_N={top:'Infos de la ville',side:'Menus',tools:'Construction',cam:'Caméra'};
 const HUD_P=[['Classique',null],['Tout en bas',{top:['t',.5],side:['b',.5],tools:['b',.5],cam:['r',1]}],['Outils à gauche',{top:['t',.5],side:['r',.5],tools:['l',.5],cam:['b',1]}],['Infos à droite',{top:['r',0],side:['b',.5],tools:['l',.5],cam:['b',1]}]];
 let HUD_ED=null,HUD_K='';
-function hudOn(){const b=$('cty');return !!(S&&S.set&&S.set.hud)&&b&&b.clientWidth>700;}
+function hudOn(){const b=$('cty');return !!(S&&S.set&&S.set.hud)&&b&&b.clientWidth>700&&!(window.kcPhone&&window.kcPhone());}
 function hudMini(){const H=S.set.hud||HUD_D,p=k=>{const [e,u]=H[k]||HUD_D[k],v=e==='l'||e==='r',L={top:56,side:44,tools:50,cam:18}[k],W=v?5:L*.9,Hh=v?Math.min(40,L*.75):5,pos=v?`top:${clamp(u*62-Hh/2,4,58-Hh)}px;${e==='l'?'left':'right'}:4px`:`left:${clamp(u*96-W/2,4,92-W)}px;${e==='t'?'top':'bottom'}:4px`;return `<i class="m-${k}" style="width:${W}px;height:${Hh}px;${pos}"></i>`;};return `<span class="cty-hudm">${Object.keys(HUD_D).map(p).join('')}</span>`;}
 function hudEl(k){return ROOT&&ROOT.querySelector(HUD_Q[k]);}
 function hudLayout(force){

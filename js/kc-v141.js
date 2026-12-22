@@ -22,11 +22,11 @@ const TABS=[['gen','person','Général','Profil, filière, langue'],
   ['data','database','Mes données','Sauvegarde et imports'],
   ['qs','list_alt','Mes questions','Cours et questions']];
 /* [ce qu'on cherche dans la carte, onglets, ordre, demi-largeur] */
-const TAG=[['#mg-firstname','gen',1],['#kp-prof-grid','gen',2],['#klg-list,#klg-card','gen',3],['#goal-input-mg','gen',4,1],['[onclick*="openExamManager"]','gen',5,1],
+const TAG=[['#k177-set','gen home',0],['#mg-firstname','gen',1],['#kp-prof-grid','gen',2],['#klg-list,#klg-card','gen',3],['#goal-input-mg','gen',4,1],['[onclick*="openExamManager"]','gen',5,1],
   ['#mg-theme-grid','look wall',2],['#brightness-slider','look',3],['#kc-look-card','wall',1],
   ['[onclick*="kcHomeEdit"]','home',1],['#k89-set-card','home',2],['#k141-qcm','qcm',1],['#k141-qcm2','qcm',2],
   ['#kp-sound-body','sound',1],['#k141-voice','sound',3],['#kp-spotify-toggle','sound',2],['#kp-keys-body,#kp-keys-card','keys',1],
-  ['[onclick*="exportData"]','data',1],['#k141-sync','data',2],['[onclick*="kcImportOpen"]','data',3,1],['[onclick*="modal-notion"]','data',4,1],['[onclick*="resetStats"]','data',5,1],['[onclick*="clearAll"]','data',6,1]];
+  ['[onclick*="exportData"]','data',1],['#k141-sync','data',2],['[onclick*="kcImportOpen"]','data',3,1],['[onclick*="modal-notion"]','data',4,1],['[onclick*="resetStats"]','data',5,1],['[onclick*="clearAll"]','data',6,1],['#klg-acc','data',7]];
 let TAB='gen',Q='';
 const card=(id,ic,t,d,body)=>{const c=D.createElement('div');c.className='settings-card';c.id=id;
   c.innerHTML=`<div class="settings-card-header"><span class="ms" style="font-size:18px;color:var(--primary)">${ic}</span><div><div class="settings-card-title">${t}</div><div class="settings-card-desc">${d}</div></div></div>${body}`;return c;};
@@ -55,7 +55,7 @@ function build(){
     else if(a==='sync'&&window.kcSyncOpen)window.kcSyncOpen();});
 }
 function paint(){
-  const w=D.querySelector('#k141-qcm .k141-vw');if(!w)return;const v=LS('kp_qview','one');
+  const w=D.querySelector('#k141-qcm .k141-vw');if(!w)return;const v=LS(window.kcPhone&&kcPhone()?'kp_qview_m':'kp_qview','one');
   w.innerHTML=VW.map(x=>`<button type="button" class="k141-v${x[0]===v?' on':''}" data-k141v="${x[0]}" aria-pressed="${x[0]===v}"><span class="k141-pv ${x[0]}"><i></i><i></i><i></i><i></i><i></i></span><b>${x[2]}</b></button>`).join('');
   const wh=D.querySelector('#k141-qcm .k145-host');if(wh&&window.kcQView&&window.kcQView.whenHTML)wh.innerHTML=window.kcQView.whenHTML();
   D.querySelector('#k141-qcm2 .k141-sws').innerHTML=sw('auto',LS('kp_study_auto','1')!=='0','Le cours suit mes réponses','Après chaque réponse, le PDF à côté va au passage qui répond')
