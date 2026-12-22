@@ -15,7 +15,7 @@ const SP=Storage.prototype,OS=W.IDBObjectStore&&IDBObjectStore.prototype;
 const TABLE='kp_sync',BUCKET='kp-sync',INLINE=60000,CHUNK=20*1024*1024;
 const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_k177_hint)|_m$/;
 const QUIET=/^(kp_music)$/;   /* réécrites à chaque ouverture (heure dedans) : reçues sans recharger la page */
-const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'}};
+const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'},'kine-sujets':{v:1,s:'sujets'}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const notify=(m,t)=>{if(typeof W.showNotif==='function')W.showNotif(m,t||'ok');};
 
@@ -61,7 +61,11 @@ function mKind(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o))
 function cut(x,y,key){let o=x;for(const m of Object.keys(y))if(m[0]==='_'&&x[m]===undefined){if(o===x)o=Object.assign({},x);const d=key(m);o[m]=y[m];if(o[d]>0)o[d]=Math.max(0,o[d]+y[m]);}return o;}
 const dayOf=m=>m.slice(m.indexOf('@')+1);
 function mDaily(a,b){return mMap(cut(a,b,dayOf),cut(b,a,dayOf));}
-const MERGE={kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
+/* v179 : sujets d'examen (kc-sujet.js). Liste : réunie, le plus récent par sujet ; réponses (une clé par sujet) : la plus récente, question par question */
+function mSujI(a,b){const o=Object.assign({},a);Object.keys(b||{}).forEach(k=>{if(!o[k]||(b[k].u||0)>(o[k].u||0))o[k]=b[k];});return o;}
+function mSujA(a,b){const n=(a.at||0)>=(b.at||0),A=n?a:b,B=n?b:a,q=Object.assign({},B.q),d=z=>Math.max(z.at||0,z.t||0);Object.keys(A.q||{}).forEach(k=>{const v=q[k];if(!v||d(A.q[k])>=d(v))q[k]=A.q[k];});return Object.assign({},B,A,{q});}
+const SUJ=/^kcu_suj:/;
+const MERGE={kcu_sujets:mSujI,kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
 const LIVE={kcu_s:'stats',kcu_daily:'dailyCounts',kcu_dkind:'dailyKinds',kcu_weekly_h:'weeklyHistory'};
 /* met aussi à jour la variable déjà en mémoire (data.js), sinon le prochain saveAll() réécrirait l'ancienne valeur */
 function live(k,o){try{const g=(0,eval)(LIVE[k]);if(g&&typeof g==='object'){for(const x of Object.keys(g))if(!(x in o))delete g[x];Object.assign(g,o);}}catch(e){}}
@@ -265,7 +269,7 @@ async function pull(all){
       since=r.updated_at;
       if(M.seen[r.k]===r.updated_at){if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
       if(r.dev===DEV||(r.sha&&M.sh[r.k]===r.sha)){if(DIRTY[r.k])continue;M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
-      const mg=MERGE[r.k];
+      const mg=MERGE[r.k]||(SUJ.test(r.k)?mSujA:null);
       if(mg&&!r.deleted&&typeof r.v==='string'&&!r.v.startsWith('\u0001F:')){
         let lv=null,L=null,R=null;try{lv=LS.getItem(r.k);}catch(e){}
         try{R=JSON.parse(r.v);}catch(e){}try{L=lv?JSON.parse(lv):null;}catch(e){}
@@ -294,7 +298,7 @@ async function pull(all){
 /* ── 5. boucle ── */
 let lastPull=0,lastInput=Date.now(),setupMissing=false;
 ['pointerdown','keydown','wheel','touchstart'].forEach(e=>D.addEventListener(e,()=>{lastInput=Date.now();if(e!=='wheel')acted=true;},{passive:true,capture:true}));
-const busyScreen=()=>{const s=D.body&&D.body.dataset.screen;return s==='quiz'||D.body.classList.contains('kst-on')||!!D.getElementById('ca-viewer')||!!D.querySelector('.kc-dlg-bg.open')||!!D.querySelector('.modal.open,.modal-overlay.open');};
+const busyScreen=()=>{const s=D.body&&D.body.dataset.screen;return s==='quiz'||s==='sujet'||D.body.classList.contains('kst-on')||!!D.getElementById('ca-viewer')||!!D.querySelector('.kc-dlg-bg.open')||!!D.querySelector('.modal.open,.modal-overlay.open');};
 async function run(opt){
   opt=opt||{};if(busy||stopped||setupMissing)return;const u=me();if(!u||!linked()||M.uid!==u.id)return;
   busy=true;

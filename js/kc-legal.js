@@ -145,7 +145,7 @@ async function wipeFiles(sb,uid){
     }}
 }
 async function wipeLocal(){
-  try{if(window.indexedDB){const L=indexedDB.databases?(await indexedDB.databases()).map(x=>x.name):['kineplus-cours-annales','kineplus-study','kineplus_audio'];L.forEach(n=>{try{n&&indexedDB.deleteDatabase(n);}catch(e){}});}}catch(e){}
+  try{if(window.indexedDB){const L=indexedDB.databases?(await indexedDB.databases()).map(x=>x.name):['kineplus-cours-annales','kineplus-study','kineplus_audio','kine-sujets'];L.forEach(n=>{try{n&&indexedDB.deleteDatabase(n);}catch(e){}});}}catch(e){}
   try{localStorage.clear();sessionStorage.clear();}catch(e){}
 }
 window.kcDeleteAccount=async function(){

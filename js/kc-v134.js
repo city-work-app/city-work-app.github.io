@@ -141,7 +141,7 @@ window.kcAhDirNew=async function(t,thenMove){
   t=t||tab();const n=await kcPrompt('Nom du dossier','',{ok:'Créer',icon:'create_new_folder'});if(!n||!n.trim())return null;
   const l=dirs(t),g={id:rid(),name:n.trim().slice(0,60),open:true};l.push(g);saveDirs(t,l);
   if(thenMove)setDir(thenMove,g.id);
-  rerender();notify(`Dossier « ${g.name} » créé${thenMove?'':' · glisse un cours dessus, ou ⋯ → Ranger dans un dossier'}`,'ok');return g;
+  rerender();notify(`Dossier « ${g.name} » créé${thenMove?'':(t==='sujets'?' · glisse un sujet':' · glisse un cours')+' dessus, ou ⋯ → Ranger dans un dossier'}`,'ok');return g;
 };
 window.kcAhDirToggle=function(t,gid){const l=dirs(t),g=l.find(x=>x.id===gid);if(!g)return;g.open=g.open===false;saveDirs(t,l);rerender();};
 async function dirRename(t,gid){const l=dirs(t),g=l.find(x=>x.id===gid);if(!g)return;const n=await kcPrompt('Nouveau nom du dossier',g.name);if(!n||!n.trim())return;g.name=n.trim().slice(0,60);saveDirs(t,l);rerender();}
@@ -160,12 +160,12 @@ function moveMenu(t,pid,b){
 const _list=window.kcAhList;
 /* v163 : cours (ou PDF) terminés. kp_ah_done = {idProjet: date} ; comme les matières, ils quittent leur dossier pour le groupe « Terminés » en bas de la page */
 const FK='kp_ah_done',finMap=()=>J(FK,{})||{};
-const finName=id=>{const A=window.kcAhData?window.kcAhData():null,x=A&&[].concat(A.cours,A.pdf).find(y=>y.id===id);return x?x.name:'';};
+const finName=id=>{const A=window.kcAhData?window.kcAhData():null,x=A&&[].concat(A.cours,A.pdf,A.sujets||[]).find(y=>y.id===id);return x?x.name:'';};
 function setFin(ids,v,quiet){
   ids=ids.filter(id=>!!finMap()[id]!==!!v);if(!ids.length)return;
   const m=finMap(),one=ids.length===1?finName(ids[0]):'';ids.forEach(id=>{if(v)m[id]=new Date().toISOString();else delete m[id];});
   SS(FK,JSON.stringify(m));rerender();if(quiet)return;
-  const who=one?`« ${one} »`:ids.length+(tab()==='pdf'?' PDF':' cours'),s=ids.length>1?'s':'';
+  const who=one?`« ${one} »`:ids.length+(tab()==='pdf'?' PDF':tab()==='sujets'?' sujets':' cours'),s=ids.length>1?'s':'';
   notify(v?`${who} terminé${s} : rangé${s} en bas de la page`:`${who} : de nouveau à réviser`,'ok');
 }
 window.kcAhFin={set:setFin,is:id=>!!finMap()[id]};
@@ -175,17 +175,17 @@ window.kcAhRunDir=(t,gid)=>{const A=window.kcAhData(),m=dmap(),F=finMap(),g=dirs
 if(typeof _list==='function'){
   window.kcAhList=function(t,X,hit,empty){
     if(t==='annales'||!X||!X[t]||!X[t].length&&!dirs(t).length)return _list.apply(this,arguments);
-    const K=window.k178,gs=dirs(t),W=t==='pdf'?['PDF','PDF']:['cours','cours'],isQ=!hit('\u0000'),SA=isQ||!!(window.kcAhSel&&window.kcAhSel());   /* recherche ou sélection : toutes les tuiles */
+    const K=window.k178,gs=dirs(t),W=t==='pdf'?['PDF','PDF']:t==='sujets'?['sujet','sujets']:['cours','cours'],isQ=!hit('\u0000'),SA=isQ||!!(window.kcAhSel&&window.kcAhSel());   /* recherche ou sélection : toutes les tuiles */
     const F=finMap(),m=dmap(),valid=new Set(gs.map(g=>g.id)),all=X[t].filter(x=>!F[x.id]);
     const fin=X[t].filter(x=>F[x.id]).sort((a,b)=>F[a.id]<F[b.id]?1:-1).map(x=>{const g=gs.find(g=>g.id===m[x.id]);return Object.assign({},x,{fin:1,finG:g?g.name:''});});
     const info=L=>{let q=0,p=null,run=0;
       if(t==='cours'){q=L.reduce((s,x)=>s+(x.st&&x.st.inC||0),0);const Q=window.kcAhLinkedQs?window.kcAhLinkedQs(L):[];run=Q.length;if(run)p=window.kcAhProg(Q).p;}
-      else q=L.reduce((s,x)=>s+(x.n||0),0);
+      else{q=L.reduce((s,x)=>s+(x.n||0),0);if(t==='sujets'&&q)p=Math.round(L.reduce((s,x)=>s+x.c.ok,0)/q*100);}
       return {meta:`${K.pl(L.length,W[0],W[1])} · ${K.pl(q,t==='pdf'?'page':'question')}`,p,run};};
     const cards=(key,L)=>K.grid(t+':'+key,window.kcAhCards(t,L),SA);
     const dir=(g,gi,items,vis,open,o)=>{const I=info(items);return K.fold(Object.assign({name:g.name,color:dcol(g,gi),open,cls:'ah-grp',sec:`data-dir="${g.id}"`,head:`data-ddrop="${g.id}" onclick="kcAhDirToggle('${t}','${g.id}')"`,meta:I.meta,p:I.p,
       play:I.run?`onclick="event.stopPropagation();kcAhRunDir('${t}','${g.id}')"`:'',menu:`data-ahm="dir" data-id="${g.id}"`,mcls:'ah-mb',battr:`data-ddrop="${g.id}"`,
-      body:vis.length?cards(g.id,vis):K.hollow(`Dossier vide. Glisse ${t==='pdf'?'un PDF':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».`)},o||{}));};
+      body:vis.length?cards(g.id,vis):K.hollow(`Dossier vide. Glisse ${t==='pdf'?'un PDF':t==='sujets'?'un sujet':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».`)},o||{}));};
     /* v164 : dossier dont tous les cours sont finis = il part en entier dans « Terminés » */
     const over=g=>fin.some(x=>m[x.id]===g.id)&&!all.some(x=>m[x.id]===g.id);
     let html='';
@@ -193,7 +193,7 @@ if(typeof _list==='function'){
       if(isQ&&!vis.length&&!hit(g.name))return;const I=nf?{meta:`${info(items).meta} · ${nf} terminé${nf>1?'s':''}`}:null;html+=dir(g,gi,items,vis,isQ||g.open!==false,I);});
     const free=all.filter(x=>!m[x.id]||!valid.has(m[x.id])),loose=free.filter(x=>hit(x.name)),k='l:'+t;
     if(loose.length||(!isQ&&(free.length||gs.length&&all.length))){const I=info(free);
-      html+=K.fold({name:gs.length?'Sans dossier':t==='pdf'?'Mes PDF':'Mes cours reliés',icon:'inbox',sys:1,open:isQ||!K.shut(k),head:`data-ddrop="" onclick="k178.flip('${k}')"`,meta:I.meta,p:I.p,play:I.run?`onclick="event.stopPropagation();kcAhRunDir('${t}','')"`:'',battr:'data-ddrop=""',body:loose.length?cards('',loose):K.hollow('Tout est rangé.')});}
+      html+=K.fold({name:gs.length?'Sans dossier':t==='pdf'?'Mes PDF':t==='sujets'?'Mes sujets':'Mes cours reliés',icon:'inbox',sys:1,open:isQ||!K.shut(k),head:`data-ddrop="" onclick="k178.flip('${k}')"`,meta:I.meta,p:I.p,play:I.run?`onclick="event.stopPropagation();kcAhRunDir('${t}','')"`:'',battr:'data-ddrop=""',body:loose.length?cards('',loose):K.hollow('Tout est rangé.')});}
     if(!all.length&&!isQ&&fin.length)html=K.hollow('Tout est terminé, bravo !')+html;
     /* terminés : par dossier entier quand il est fini, sinon à la suite */
     const finV=fin.filter(x=>hit(x.name)||(x.finG&&hit(x.finG)));
@@ -209,9 +209,9 @@ window.kcAhMenuX=function(k,id,b){
   const t=tab();
   if(k==='dir'){
     /* v163 : terminer (ou remettre) tous les cours du dossier */
-    const A=window.kcAhData?window.kcAhData():{},mp=dmap(),In=(A[t]||[]).filter(x=>mp[x.id]===id).map(x=>x.id),todo=In.filter(i=>!finMap()[i]),w=t==='pdf'?'les PDF':'les cours';
+    const A=window.kcAhData?window.kcAhData():{},mp=dmap(),In=(A[t]||[]).filter(x=>mp[x.id]===id).map(x=>x.id),todo=In.filter(i=>!finMap()[i]),w=t==='pdf'?'les PDF':t==='sujets'?'les sujets':'les cours';
     const fi=!In.length?[]:[todo.length?['task_alt',`Marquer ${w} comme terminés`,()=>setFin(todo,true)]:['undo',`Remettre ${w} à réviser`,()=>setFin(In,false)]];
-    window.kcAhMenu(b,[...fi,['edit','Renommer le dossier',()=>dirRename(t,id)],['palette','Couleur du dossier…',()=>setTimeout(()=>dirColor(t,id,b),0)],['checklist','Sélectionner',()=>window.kcAhSelect&&window.kcAhSelect(id)],'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
+    window.kcAhMenu(b,[...fi,['edit','Renommer le dossier',()=>dirRename(t,id)],['palette','Couleur du dossier…',()=>setTimeout(()=>dirColor(t,id,b),0)],...(t==='sujets'?[]:[['checklist','Sélectionner',()=>window.kcAhSelect&&window.kcAhSelect(id)]]),'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
   if(typeof _menuX!=='function')return;
   const real=window.kcAhMenu;
   window.kcAhMenu=function(btn,items){

@@ -39,9 +39,9 @@ function open(file){
 }
 function close(){if(BUSY)return;if(typeof closeModal==='function')closeModal('modal-apdf');else $('modal-apdf').classList.remove('open');}
 function showDrop(err,ai){
-  $('apdf-body').innerHTML=`${err?`<div class="apdf-err"><span class="ms">error</span>${esc(err)}</div>`:''}${err&&ai&&window.KAI&&FILE?`<button type="button" class="btn btn-g apdf-ai" data-act="airead"><span class="ms">auto_awesome</span>Faire lire « ${esc(FILE.name)} » par l’IA (gratuit)</button>`:''}
-    <label class="apdf-drop" id="apdf-drop"><input type="file" id="apdf-input" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" hidden>
-      <span class="ms">upload_file</span><b>Glisse le PDF ici</b><small>ou clique pour le choisir · une photo ou un scan marche aussi</small></label>
+  $('apdf-body').innerHTML=`${err?`<div class="apdf-err"><span class="ms">error</span>${esc(err)}</div>`:''}${err&&ai&&window.KAI&&FILE&&!/\.(docx|odt|pptx|txt|md|rtf|html?|tex|ipynb|csv)$/i.test(FILE.name)?`<button type="button" class="btn btn-g apdf-ai" data-act="airead"><span class="ms">auto_awesome</span>Faire lire « ${esc(FILE.name)} » par l’IA (gratuit)</button>`:''}${err&&ai&&window.KSUJ&&FILE?`<button type="button" class="btn btn-p apdf-ai" data-act="sujet"><span class="ms">description</span>L’ouvrir comme un sujet à rédiger</button>`:''}
+    <label class="apdf-drop" id="apdf-drop"><input type="file" id="apdf-input" accept="application/pdf,.pdf,.docx,.odt,.pptx,.txt,.md,.rtf,.html,image/png,image/jpeg,image/webp" hidden>
+      <span class="ms">upload_file</span><b>Glisse ton document ici</b><small>PDF, Word, LibreOffice, texte, photo ou scan</small></label>
     <div class="apdf-tips">
       <div><span class="ms">format_color_fill</span><span>Les bonnes réponses <b>surlignées</b>, écrites <b>en couleur</b> ou <b>en gras</b> sont reconnues.</span></div>
       <div><span class="ms">emergency</span><span>Ça marche aussi avec un <b>*</b> ou un <b>✔</b> à côté de la réponse, une ligne « Respuesta correcta : c » ou une <b>grille</b> en fin de document (1-c, 2-b…).</span></div>
@@ -57,13 +57,18 @@ function showProgress(label,pct){
   if(!$('apdf-prog'))$('apdf-body').innerHTML=`<div class="apdf-prog" id="apdf-prog"><div class="apdf-spin"></div><b id="apdf-plabel"></b><div class="apdf-bar"><i id="apdf-pbar"></i></div><small>${esc(FILE?FILE.name:'')}</small></div>`;
   $('apdf-plabel').textContent=label;$('apdf-pbar').style.width=Math.round(pct)+'%';
 }
+function asSubject(m){const f=FILE;close();if(m&&typeof showNotif==='function')showNotif(m,'ok');if(window.kcAhGo&&document.body.dataset.screen==='annales-hub')window.kcAhGo('sujets');const F=[f];F.auto=1;window.KSUJ.import(F);}
 async function start(file){
   if(BUSY)return;
-  if(!/\.pdf$/i.test(file.name||'')&&file.type!=='application/pdf'&&!/^image\/(png|jpe?g|webp)$/.test(file.type||'')){showDrop('Ce fichier n’est ni un PDF ni une photo (JPG, PNG). Si c’est un Word, enregistre-le d’abord en PDF.');return;}
+  /* v179 : Word, LibreOffice, PowerPoint, texte… lus par kc-sujet-read.js */
+  const other=!/\.pdf$/i.test(file.name||'')&&file.type!=='application/pdf'&&!/^image\/(png|jpe?g|webp)$/.test(file.type||'');
+  if(other&&!window.KSR){showDrop('Ce fichier n’est ni un PDF ni une photo (JPG, PNG). Si c’est un Word, enregistre-le d’abord en PDF.');return;}
   FILE=file;BUSY=true;
   try{
     showProgress('Ouverture du PDF…',3);
-    const lines=await readPdf(file,null,{ocr:true});
+    const lines=other?window.KSR.annLines(await window.KSR.load([file],showProgress)):await readPdf(file,null,{ocr:true});
+    /* v179 : copie à cases corrigée par ordinateur (AMC) → page « Sujets », qui lit les croix du correcteur */
+    if(window.KSUJ&&!other&&lines.over&&lines.some(l=>/\+\s?\d+\s?\/\s?\d+\s?\/\s?\d+\s?\+/.test(l.text))&&lines.over.filter(o=>/^\d+(?:[.,]\d+)?\/\d+$/.test(String(o.t||'').trim())).length>1){BUSY=false;asSubject('C’est une copie à cases : je l’ouvre dans « Sujets », avec les bonnes réponses du correcteur');return;}
     showProgress('Recherche des questions…',96);
     const r=analyse(lines);QS=r.qs;STATS=r.stats;STATS.ocr=lines.ocr||0;
     BUSY=false;
@@ -74,7 +79,7 @@ async function start(file){
         :'J’ai bien lu le texte, mais je n’y trouve aucun QCM (une question suivie d’au moins deux réponses).',true);
       return;}
     showReview();
-  }catch(e){BUSY=false;console.error('[annale-import]',e);showDrop('Lecture impossible : '+(e&&e.message||e));}
+  }catch(e){BUSY=false;if(e&&e.user){showDrop(e.message);return;}console.error('[annale-import]',e);showDrop('Lecture impossible : '+(e&&e.message||e));}
 }
 
 // ── Lecture du PDF : texte + surlignage, caractère par caractère ──
@@ -142,14 +147,14 @@ async function readImage(file,showProgress){
   const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(bm,0,0,cv.width,cv.height);
   showProgress('Lecture de l’image (reconnaissance du texte)…',30);
   const img=ctx.getImageData(0,0,cv.width,cv.height),its=await ocrItems(cv,1);
-  its.forEach(o=>{o.fl=charFlags(img,cv.width,cv.height,o.x,o.y,o.w,o.h,o.str,[]);o.ci=inkFlags(img,cv.width,cv.height,o.x,o.y,o.w,o.h,o.str.length,o.fl);o.ph=cv.height;});
+  its.forEach(o=>{o.fl=charFlags(img,cv.width,cv.height,o.x,o.y,o.w,o.h,o.str,[]);o.ci=inkFlags(img,cv.width,cv.height,o.x,o.y,o.w,o.h,o.str.length,o.fl);o.ph=cv.height;o.pw=cv.width;});
   const L=ocrFix(toLines(its));L.ocr=1;return L;
 }
 async function readPdf(file,prog,opt){
   const showProgress=prog||showProgressModal;   /* prog : utilisé par cours-annales.js */
   if(typeof pdfjsLib==='undefined')throw new Error('le lecteur PDF n’est pas chargé, recharge la page');
   if(/^image\//.test(file.type||''))return readImage(file,showProgress);
-  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let nOcr=0,ocrErr=null;
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let nOcr=0,ocrErr=null;const over=[];
   const cv=document.createElement('canvas'),ctx=cv.getContext('2d',{willReadFrequently:true}),lines=[];
   for(let p=1;p<=pdf.numPages;p++){
     showProgress(`Lecture de la page ${p} sur ${pdf.numPages}…`,4+90*(p-1)/pdf.numPages);
@@ -168,25 +173,38 @@ async function readPdf(file,prog,opt){
       const t=pdfjsLib.Util.transform(vp.transform,it.transform),fh=Math.hypot(t[2],t[3])||Math.hypot(t[0],t[1])||10;
       const x=t[4],y=t[5],w=(it.width||0)*SCALE;
       const fl=charFlags(img,cv.width,cv.height,x,y,w,fh,it.str,rects);
-      items.push({str:it.str,x,y,w,h:fh,fl,ci:inkFlags(img,cv.width,cv.height,x,y,w,fh,it.str.length,fl),bo:isBold(it.fontName)?1:0,page:p,ph:cv.height});
+      items.push({str:it.str,x,y,w,h:fh,fl,ci:inkFlags(img,cv.width,cv.height,x,y,w,fh,it.str.length,fl),bo:isBold(it.fontName)?1:0,page:p,ph:cv.height,pw:cv.width});
     }
     /* page sans texte mais avec un dessin = scan ou photo */
-    if(opt&&opt.ocr&&img&&items.reduce((a,o)=>a+o.str.trim().length,0)<25&&!ocrErr&&hasInk(img)){
+    /* v179 : scan avec un peu de vrai texte posé dessus (note, nom, points d'un QCM corrigé par ordinateur) = scan quand même */
+    const nCh=items.reduce((a,o)=>a+o.str.trim().length,0);
+    if(opt&&opt.ocr&&img&&!ocrErr&&(nCh<25||nCh<420&&await isScan(page,img,items,cv.width,cv.height))&&hasInk(img)){
       try{showProgress(`Page ${p} sur ${pdf.numPages} : c’est une image, je lis le texte…`,4+90*(p-1)/pdf.numPages);
         const v2=page.getViewport({scale:1}),k=Math.min(4,Math.max(1.6,1900/v2.width)),vb=page.getViewport({scale:k}),c2=document.createElement('canvas');
         c2.width=Math.ceil(vb.width);c2.height=Math.ceil(vb.height);const x2=c2.getContext('2d',{willReadFrequently:true});x2.fillStyle='#fff';x2.fillRect(0,0,c2.width,c2.height);
         await page.render({canvasContext:x2,viewport:vb,intent:'print'}).promise;
         const im2=x2.getImageData(0,0,c2.width,c2.height),its=await ocrItems(c2,p),r=rects.map(R=>R.map(v=>v*k/SCALE));
-        its.forEach(o=>{o.fl=charFlags(im2,c2.width,c2.height,o.x,o.y,o.w,o.h,o.str,r);o.ci=inkFlags(im2,c2.width,c2.height,o.x,o.y,o.w,o.h,o.str.length,o.fl);o.ph=c2.height;o.bo=0;});
-        if(its.length){items.length=0;items.push(...its);nOcr++;}
+        its.forEach(o=>{o.fl=charFlags(im2,c2.width,c2.height,o.x,o.y,o.w,o.h,o.str,r);o.ci=inkFlags(im2,c2.width,c2.height,o.x,o.y,o.w,o.h,o.str.length,o.fl);o.ph=c2.height;o.pw=c2.width;o.bo=0;});
+        if(its.length){items.forEach(o=>over.push({p,t:o.str,x:o.x/cv.width,y:(o.y-o.h*.35)/cv.height}));items.length=0;items.push(...its);nOcr++;}
       }catch(e){console.warn('[annale-import] OCR',e);ocrErr=e;}
     }
     lines.push(...(items.length&&items[0].ln?ocrFix(toLines(items)):toLines(items)));
     page.cleanup();
   }
   pdf.destroy();
-  if(nOcr)lines.ocr=nOcr;if(ocrErr)lines.ocrErr=ocrErr;
+  if(nOcr)lines.ocr=nOcr;if(ocrErr)lines.ocrErr=ocrErr;lines.over=over;
   return lines;
+}
+/* v179 : une grande image couvre la page et presque toute l'encre est en dehors du texte */
+async function isScan(page,img,items,w,h){
+  try{
+    const ol=await page.getOperatorList(),O=pdfjsLib.OPS,v=page.view,A=(v[2]-v[0])*(v[3]-v[1]),st=[];let m=[1,0,0,1,0,0],big=0;
+    ol.fnArray.forEach((f,i)=>{const a=ol.argsArray[i];if(f===O.save)st.push(m);else if(f===O.restore)m=st.pop()||m;else if(f===O.transform)m=pdfjsLib.Util.transform(m,a);
+      else if(f===O.paintImageXObject||f===O.paintJpegXObject||f===O.paintImageMaskXObject||f===O.paintInlineImageXObject)big=Math.max(big,Math.abs(m[0]*m[3]-m[1]*m[2])/A);});
+    if(big<.5)return false;
+    const d=img.data;let n=0,out=0;for(let y=3;y<h;y+=5)for(let x=3;x<w;x+=5){const o=(y*w+x)*4;if((d[o]+d[o+1]+d[o+2])/3>150)continue;n++;if(!items.some(t=>x>=t.x-2&&x<=t.x+t.w+2&&y>=t.y-t.h&&y<=t.y+t.h*.3))out++;}
+    return n>60&&out/n>.6;
+  }catch(e){return false;}
 }
 /* Après une lecture d'image : lettres abîmées (« 1d) », « ul) », « e. » à la place de « c. », poussières au début) */
 function ocrFix(L){
@@ -219,7 +237,7 @@ function toLines(items){
   for(const it of items){
     const g=groups.length?groups[groups.length-1]:null;
     if(g&&it.ln?it.ln===g.ln:g&&Math.abs(it.y-g.y)<=Math.max(2,Math.min(it.h,g.h)*.45))g.items.push(it);
-    else groups.push({ln:it.ln,y:it.y,h:it.h,page:it.page,ph:it.ph,items:[it]});
+    else groups.push({ln:it.ln,y:it.y,h:it.h,page:it.page,ph:it.ph,pw:it.pw,items:[it]});
   }
   return groups.map(g=>{
     g.items.sort((a,b)=>a.x-b.x);
@@ -228,7 +246,7 @@ function toLines(items){
       if(end!==null&&(it.ln||it.x-end>it.h*.18)&&!/\s$/.test(text)&&!/^\s/.test(it.str)){text+=' ';fl.push(fl.length&&fl[fl.length-1]&&it.fl[0]?1:0);ci.push(0);}
       text+=it.str;for(let k=0;k<it.str.length;k++){fl.push(it.fl[k]||0);ci.push(it.ci&&it.ci[k]||0);}const nn=it.str.trim().length;bt+=nn;if(it.bo)bo+=nn;end=it.x+it.w;
     }
-    return{text,fl,ci,bo:bt?bo/bt:0,page:g.page,y:g.y,h:g.h,x:(g.items.find(i=>i.str.trim())||g.items[0]).x,x1:end,ph:g.ph};
+    return{text,fl,ci,bo:bt?bo/bt:0,page:g.page,y:g.y,h:g.h,x:(g.items.find(i=>i.str.trim())||g.items[0]).x,x1:end,ph:g.ph,pw:g.pw};
   });
 }
 
@@ -645,6 +663,7 @@ function onClick(e){
   else if(act==='undel'){QS[i].del=false;refreshCard(i);}
   else if(act==='ai')aiAnswers();
   else if(act==='airead')aiRead();
+  else if(act==='sujet')asSubject();
   else if(act==='save')save(b.dataset.mode);
 }
 
@@ -675,7 +694,8 @@ document.addEventListener('drop',e=>{
   const f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;e.preventDefault();
   if(document.querySelector('#ca-viewer,.kc-dlg-bg,.kpd'))return;
   if(window.kcAhTab&&window.kcAhTab()==='pdf'){window.kcPdfAdd([...e.dataTransfer.files]);return;}   /* v98 : onglet « Mes PDF » */
-  if(/\.pdf$/i.test(f.name)||f.type==='application/pdf')open(f);
+  if(window.kcAhTab&&window.kcAhTab()==='sujets'&&window.KSUJ){window.KSUJ.import([...e.dataTransfer.files]);return;}   /* v179 */
+  if(/\.(pdf|docx|odt|pptx|txt|md|rtf)$/i.test(f.name)||f.type==='application/pdf')open(f);
 });
 window.annaleImportOpen=open;
 window.annaleImportClose=close;

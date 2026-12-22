@@ -43,10 +43,12 @@ function groups(){try{const a=JSON.parse(localStorage.getItem(GK)||'[]');return 
 function saveGroups(a){try{localStorage.setItem(GK,JSON.stringify(a));}catch(e){}}
 function annales(){return (G('folders',[])||[]).filter(f=>f.isAnnale);}
 /* v98 (2 déc. 2026) : page refaite — trois onglets (Annales / Cours reliés / Mes PDF), une liste nette, un menu ⋯ toujours visible sur chaque ligne et chaque dossier */
-const TABS=[['annales','Annales'],['cours','Cours reliés'],['pdf','Mes PDF']];
-let TAB='annales',Q='';try{const t=localStorage.getItem('kp_ah_tab');if(TABS.some(x=>x[0]===t))TAB=t;}catch(e){}
+/* v179 : 4e onglet « Sujets » (kc-sujet.js) ; il passe en premier pour les filières sans QCM (droit, prépa, info, lettres…) */
+const TABS=[['annales','Annales'],['sujets','Sujets'],['cours','Cours reliés'],['pdf','Mes PDF']];
+const wr=()=>{let p='';try{p=(localStorage.getItem('kp_prof')||'').replace(/"/g,'');}catch(e){}const P=window.KC_PROFS&&KC_PROFS[p];return !!P&&P.g!=='sante';};
+let TAB='annales',Q='',TSET=0;try{const t=localStorage.getItem('kp_ah_tab');if(TABS.some(x=>x[0]===t)){TAB=t;TSET=1;}}catch(e){}
 window.kcAhTab=()=>TAB;
-window.kcAhGo=t=>{TAB=t;Q='';const i=$('ah-q');if(i)i.value='';try{localStorage.setItem('kp_ah_tab',t);}catch(e){}renderAnnalesHub();};
+window.kcAhGo=t=>{TAB=t;TSET=1;Q='';const i=$('ah-q');if(i)i.value='';try{localStorage.setItem('kp_ah_tab',t);}catch(e){}renderAnnalesHub();};
 const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const hit=n=>!Q||fold(n).includes(fold(Q));
 const pl=(n,w)=>n+' '+w+(n>1?'s':'');
@@ -104,15 +106,17 @@ function empty(ic,t,s,btn){return ic==='search_off'?window.k178.none():window.k1
 window.renderAnnalesHub=function(){
   const list=$('annales-hub-list'),tb=$('ah-tabs'),act=$('ah-act');if(!list||!tb)return;
   const X=window.kcAhData?window.kcAhData():{cours:[],pdf:[],ready:true},all=annales();
-  const LK=window.kcAnnLinked?window.kcAnnLinked():[],N={annales:all.length+LK.length,cours:X.cours.length,pdf:X.pdf.length};
-  tb.innerHTML=TABS.map(([k,n])=>`<button type="button" role="tab" aria-selected="${k===TAB}" class="${k===TAB?'on':''}" onclick="kcAhGo('${k}')">${n}${N[k]?`<em>${N[k]}</em>`:''}</button>`).join('');
+  if(!TSET)TAB=wr()&&!all.length?'sujets':'annales';
+  const LK=window.kcAnnLinked?window.kcAnnLinked():[],N={annales:all.length+LK.length,cours:X.cours.length,pdf:X.pdf.length,sujets:(X.sujets||[]).length};
+  tb.innerHTML=(wr()?[TABS[1],TABS[0],TABS[2],TABS[3]]:TABS).map(([k,n])=>`<button type="button" role="tab" aria-selected="${k===TAB}" class="${k===TAB?'on':''}" onclick="kcAhGo('${k}')">${n}${N[k]?`<em>${N[k]}</em>`:''}</button>`).join('');
   act.innerHTML=TAB==='annales'?`<button class="btn btn-g" onclick="anNewGroup()"><span class="ms">create_new_folder</span>Nouveau dossier</button><button class="btn btn-p" onclick="annaleImportOpen()"><span class="ms">add</span><span>Importer<span class="k178-xl"> une annale</span></span></button>`
-    :TAB==='cours'?`<button class="btn btn-p" onclick="coursAnnalesOpen()"><span class="ms">add</span>Relier un cours</button>`
+    :TAB==='sujets'?`<button class="btn btn-p" onclick="KSUJ.pick()"><span class="ms">add</span><span>Importer<span class="k178-xl"> un sujet</span></span></button>`:TAB==='cours'?`<button class="btn btn-p" onclick="coursAnnalesOpen()"><span class="ms">add</span>Relier un cours</button>`
     :`<button class="btn btn-g k178-dots" onclick="kcAhMenu(this,[['create_new_folder','Nouveau dossier',()=>kcAhDirNew('pdf')],['merge','Combiner des PDF',()=>kcPdfCombine()]])" aria-label="Autres actions" title="Autres actions"><span class="ms">more_horiz</span></button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
   $('ah-ql').hidden=!N[TAB]&&!Q;QX=qix();
   /* v178 : le bloc du jour, comme sur les 3 autres pages ; l'examen blanc reste à côté */
   const top=$('ah-top'),AQ=[].concat(...all.map(f=>qOf(f.id))),ex=c=>`<button class="btn ${c}" onclick="showScreen('annales')"><span class="ms">timer</span>Examen blanc</button>`;
   if(top)top.innerHTML=AQ.length?(()=>{const P=prog(AQ),d=dueQs().length;return window.k178.day({ok:P.ok,mid:P.mid,nw:P.nw,t:d?`${pl(d,'question')} à revoir aujourd’hui`:'Rien d’urgent aujourd’hui',s:d?'5 XP par bonne réponse':'Fais un examen blanc : chronomètre, puis une note sur 10.',btn:d?ex('btn-g')+'<button class="btn btn-p" onclick="kcAhDue()"><span class="ms">play_arrow</span>Commencer</button>':ex('btn-p')});})():'';
+  if(TAB==='sujets'){if(top)top.innerHTML=window.KSUJ?KSUJ.day():'';}
   if(TAB!=='annales'){list.innerHTML=window.kcAhList?window.kcAhList(TAB,X,hit,empty):'';bind(list);return;}
   /* v143 : les annales reliées à un cours se rangent comme les autres ; d'office dans le dossier de leur cours */
   const MR=mirror(X,all,LK),gs=groups(),valid=new Set(gs.map(g=>g.id));
@@ -144,7 +148,7 @@ window.renderAnnalesHub=function(){
 function bind(list){
   list.querySelectorAll('[data-ahplay]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();if(b.dataset.ahplay.startsWith('ca:')){window.kcAnnTest(b.dataset.ahplay.slice(3));return;}try{curF=b.dataset.ahplay;curSF=null;}catch(x){}startMatiere();}));
   list.querySelectorAll('.ah-mb').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();rowMenu(b);}));
-  list.querySelectorAll('[data-open]').forEach(el=>{const go=()=>{if(el.dataset.open.startsWith('ca:'))window.kcAnnRead(el.dataset.open.slice(3));else if(TAB==='annales')openRow(el.dataset.open);else if(typeof coursAnnalesView==='function')coursAnnalesView(el.dataset.open);};
+  list.querySelectorAll('[data-open]').forEach(el=>{const go=()=>{if(el.dataset.open.startsWith('ca:'))window.kcAnnRead(el.dataset.open.slice(3));else if(TAB==='annales')openRow(el.dataset.open);else if(TAB==='sujets')window.KSUJ.open(el.dataset.open);else if(typeof coursAnnalesView==='function')coursAnnalesView(el.dataset.open);};
     el.addEventListener('click',go);});
 }
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='ah-q'){Q=e.target.value.trim();renderAnnalesHub();}});
