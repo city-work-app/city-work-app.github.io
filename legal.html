@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Confidentialité, conditions et mentions légales · City Work</title>
+<meta name="description" content="Politique de confidentialité, conditions d’utilisation et mentions légales de City Work, l’application de révision pour les études de santé.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<link rel="stylesheet" href="kc-legal.css?v=1">
+<script src="js/config.js?v=3"></script>
+</head>
+<body class="klg-page">
+<header><a href="./"><span class="ms">arrow_back</span>City Work</a><nav class="klg-tabs"><a href="#priv">Confidentialité</a><a href="#cgu">Conditions</a><a href="#ment">Mentions légales</a></nav></header>
+<main class="klg-text" id="klg-main"><noscript>Active JavaScript pour lire cette page.</noscript></main>
+<script src="js/kc-legal.js?v=1"></script>
+<script>
+document.getElementById('klg-main').innerHTML=Object.entries(KC_LEGAL.docs).map(function(x){return '<section id="'+x[0]+'"><h2>'+x[1].t+'</h2><p class="klg-maj">Mis à jour le '+KC_LEGAL.maj+'</p>'+x[1].h+'</section>';}).join('');
+if(location.hash){var s=document.querySelector(location.hash);if(s)s.scrollIntoView();}
+</script>
+</body>
+</html>

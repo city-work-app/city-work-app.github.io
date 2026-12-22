@@ -57,23 +57,15 @@ function renderDiagramHub() {
   const el = document.getElementById('dg-hub-list');
   if (!el) return;
   if (!diagrams.length) {
-    el.innerHTML = `<div class="mm-empty-state">
-      <span class="ms">schema</span>
-      <p>Aucun diagramme pour l'instant.<br>Crée ton premier diagramme !</p>
-    </div>`;
+    el.innerHTML = `<div class="k176-empty"><span class="ms">schema</span><b>Aucun diagramme</b><p>Crée ton premier schéma avec « Nouveau diagramme ».</p></div>`;
     return;
   }
   el.innerHTML = diagrams.map(d => `
-    <div class="mm-hub-card" onclick="openDgEditor('${d.id}')">
-      <div class="mm-hub-icon"><span class="ms">schema</span></div>
-      <div class="mm-hub-info">
-        <div class="mm-hub-name">${_dgEsc(d.name)}</div>
-        <div class="mm-hub-meta">${d.nodes.length} nœuds · ${d.edges.length} liens</div>
-      </div>
-      <button class="icon-btn" onclick="event.stopPropagation();deleteDg('${d.id}')" title="Supprimer">
-        <span class="ms">delete</span>
-      </button>
-      <span class="ms" style="color:var(--c-text-muted)">chevron_right</span>
+    <div class="k176-tile" onclick="openDgEditor('${d.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'&&event.target===this)openDgEditor('${d.id}')">
+      <div class="k176-tt"><span class="k176-ic"><span class="ms">schema</span></span>
+        <button type="button" class="k176-mini" onclick="event.stopPropagation();deleteDg('${d.id}')" title="Supprimer" aria-label="Supprimer"><span class="ms">delete</span></button></div>
+      <b translate="no">${_dgEsc(d.name)}</b>
+      <small>${d.nodes.length} élément${d.nodes.length>1?'s':''} · ${d.edges.length} lien${d.edges.length>1?'s':''}</small>
     </div>`).join('');
 }
 

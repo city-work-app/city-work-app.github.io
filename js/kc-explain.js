@@ -56,6 +56,16 @@ Réponds en ${L}, très simplement, comme à un ami. Donne UNIQUEMENT ces partie
 3. **À retenir** : une phrase ou une astuce.
 Longueur : ${c.len==='tres'?'70 mots au maximum':c.len==='long'?'280 mots au maximum':'150 mots au maximum'}.
 Appuie-toi d'abord sur le passage du cours s'il est donné. La réponse marquée « ✓ » vient de l'annale : si elle te paraît fausse, dis-le en une phrase sans la changer. N'invente rien. Pas d'introduction. Markdown simple.`+perso;
+  /* v176 : un tableau entier → toutes les colonnes, une par une */
+  if(o.table)return `Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre un TABLEAU de son cours.
+Le tableau est donné en Markdown, avec ses vraies lignes et colonnes. Réponds en ${L}, très simplement, comme à un ami. Donne UNIQUEMENT ces parties, dans cet ordre, avec un petit titre en gras :
+1. **Ce que montre le tableau** : une phrase (ce que comparent les colonnes et les lignes).
+2. **Colonne par colonne** (ou ligne par ligne si c'est plus logique) : une puce pour CHACUNE, sans en oublier aucune, avec son nom en gras, ce qu'elle contient et pourquoi en quelques mots.
+3. **Ce qui est commun, ce qui change** : ce qui revient dans plusieurs colonnes, et ce qui n'existe que dans une seule (c'est ce qui tombe à l'examen).
+4. **À retenir** : une phrase ou une astuce.
+Écris les abréviations en entier la première fois. Une case vide veut dire « rien dans le tableau » : ne la remplis pas. N'attribue jamais à une colonne une valeur d'une autre. N'invente rien.
+Longueur : ${c.len==='tres'?'100 mots au maximum':c.len==='long'?'380 mots au maximum':'220 mots au maximum'}. Pas d'introduction. Markdown simple.
+Pour les questions suivantes, reste sur ce tableau (la longueur peut changer si on te le demande).`+perso;
   let parts=PARTS.filter(p=>c.parts.includes(p[0]));if(!parts.length)parts=PARTS.slice(0,2);
   const len=(LENS.find(l=>l[0]===c.len)||LENS[1])[2];
   let s=`Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre son cours.
@@ -73,6 +83,7 @@ Pour les questions suivantes, reste sur ce passage du cours (la longueur peut ch
 function firstMsg(o){
   let s='';
   if(o.mode==='q')return (o.course?`Cours : ${o.course}\n`:'')+(o.ctx?`Passage du cours relié à cette question :\n"""\n${o.ctx}\n"""\n\n`:'')+`Question de l'annale :\n${o.term}\n\nExplique-moi cette question.`;
+  if(o.table)return (o.course?`Cours : ${o.course}\n`:'')+(o.question?`Question du QCM que je suis en train de faire : ${o.question}\n`:'')+(o.ctx?`\nTexte de la page autour :\n"""\n${o.ctx}\n"""\n`:'')+`\nVoici le tableau de mon cours :\n\n${o.term}\n\nExplique-moi tout ce tableau.`;
   /* v142 : zone entourée qui contient du vrai texte (tableau, question…) : envoyée en texte, la réponse arrive tout de suite */
   if(o.zone)return (o.course?`Cours : ${o.course}\n`:'')+(o.question?`Question du QCM que je suis en train de faire : ${o.question}\n`:'')+(o.ctx?`\nTexte de la page autour :\n"""\n${o.ctx}\n"""\n`:'')+`\nVoici une zone de la page que j'ai entourée (si c'est un tableau, les colonnes peuvent être à la suite) :\n"""\n${o.term}\n"""\nExplique-moi ce qu'elle dit et ce que je dois en comprendre. Si c'est une question de QCM, dis la bonne réponse et pourquoi les autres sont fausses.`;
   if(o.mode==='tr'){if(o.img)return (o.ctx?`Texte lu dans la zone (peut aider) :\n"""\n${o.ctx}\n"""\n\n`:'')+'Traduis tout le texte de cette zone de mon cours (image jointe).';
@@ -83,6 +94,7 @@ function firstMsg(o){
   if(o.course)s+=`Cours : ${o.course}\n`;
   if(o.question)s+=`Question du QCM que je suis en train de faire : ${o.question}\n`;
   if(o.ctx&&o.ctx.replace(/\s+/g,' ').trim()!==o.term.trim())s+=`\nTexte du cours autour :\n"""\n${o.ctx}\n"""\n`;
+  if(o.term.split(/\s+/).length>30)return s+`\nVoici le passage que j'ai choisi :\n"""\n${o.term}\n"""\nExplique-le-moi EN ENTIER, du début à la fin, sans oublier d'idée importante.`;
   s+=`\nJe ne comprends pas : « ${o.term} ». Ça veut dire quoi, et ça fait référence à quoi ici ?`;
   return s;
 }
@@ -102,9 +114,49 @@ const CHIPS_TR=[['xp','Explique-le','Maintenant, explique-moi simplement ce que 
 function norm(o){
   o=Object.assign({term:'',ctx:'',course:'',question:'',rect:null,box:null},o||{});
   if(o.img&&!o.term)o.term='Zone choisie';
-  o.term=(o.mode==='tr'||o.mode==='q'||o.zone)&&!o.img?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,3000):String(o.term||'').replace(/\s+/g,' ').trim().slice(0,400);if(!o.term)return null;
+  o.term=(o.mode==='tr'||o.mode==='q'||o.zone||o.table)&&!o.img?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,o.table?6000:3000):String(o.term||'').replace(/\s+/g,' ').trim().slice(0,3000);if(!o.term)return null;
   o.ctx=String(o.ctx||'').replace(/[ \t]+/g,' ').trim().slice(0,2600);
   return o;
+}
+/* ── v176 : un tableau choisi à la souris est remis en lignes et colonnes AVANT de partir à l'IA.
+   Avant : les mots étaient lus ligne après ligne (toutes les colonnes mélangées) et coupés à 400 lettres → réponse vague.
+   W = mots {t,x0,x1,y0,y1} (fractions de page), ar = largeur / hauteur de la page. null = ce n'est pas un tableau. */
+function tableText(W,ar){
+  W=(W||[]).filter(w=>w&&String(w.t||'').trim());if(W.length<4)return null;ar=ar||.75;
+  const med=a=>a.slice().sort((x,y)=>x-y)[a.length>>1],h=med(W.map(w=>w.y1-w.y0));if(!(h>0))return null;
+  const cy=w=>(w.y0+w.y1)/2,gx=.95*h/ar,L=[];
+  W.slice().sort((a,b)=>cy(a)-cy(b)).forEach(w=>{const l=L[L.length-1];if(l&&Math.abs(cy(w)-l.c)<.45*h)l.w.push(w);else L.push({c:cy(w),w:[w]});});
+  const sg=[];
+  L.forEach((l,i)=>{l.w.sort((a,b)=>a.x0-b.x0);let s=null,n=0;l.w.forEach(w=>{if(s&&w.x0-s.x1<gx){s.t+=' '+w.t;s.x1=Math.max(s.x1,w.x1);s.y0=Math.min(s.y0,w.y0);s.y1=Math.max(s.y1,w.y1);}else{s={t:w.t,x0:w.x0,x1:w.x1,y0:w.y0,y1:w.y1,li:i};sg.push(s);n++;}});l.n=n;});
+  /* puce ou numéro seul devant une phrase : pas une colonne */
+  for(let i=sg.length-2;i>=0;i--){const a=sg[i],b=sg[i+1];if(a.li===b.li&&/^([^\p{L}\p{N}]{1,2}|\d{1,2}[.)]|[a-z][.)])$/iu.test(a.t)){b.t=a.t+' '+b.t;b.x0=a.x0;sg.splice(i,1);L[a.li].n--;}}
+  const multi=sg.filter(s=>L[s.li].n>1);if(new Set(multi.map(s=>s.li)).size<2)return null;
+  /* colonnes = bandes verticales où tombent les morceaux ; un titre très large ne compte pas */
+  const bands=src=>{const C=[];src.slice().sort((a,b)=>a.x0-b.x0).forEach(s=>{const c=C[C.length-1];if(c&&s.x0<c.x1-.002)c.x1=Math.max(c.x1,s.x1);else C.push({x0:s.x0,x1:s.x1});});return C;};
+  const mw=Math.max(...L.map(l=>l.n)),full=bands(sg.filter(s=>L[s.li].n===mw)),all=bands(multi),C=all.length>=2&&all.length>=full.length?all:full;
+  if(C.length<2||C.length>14)return null;
+  const wc=med(multi.map(s=>s.t.split(/\s+/).length));if(C.length===2&&wc>=6)return null;   /* texte sur deux colonnes, pas un tableau */
+  const free=[],col=C.map(()=>[]);
+  sg.forEach(s=>{const hit=C.map((c,i)=>[Math.min(c.x1,s.x1)-Math.max(c.x0,s.x0),i]).filter(z=>z[0]>.004);
+    if(hit.length>1&&L[s.li].n===1){free.push(s);return;}
+    const m=(s.x0+s.x1)/2;const i=hit.length?hit.sort((a,b)=>b[0]-a[0])[0][1]:C.map((c,k)=>[Math.abs((c.x0+c.x1)/2-m),k]).sort((a,b)=>a[0]-b[0])[0][1];col[i].push(s);});
+  C.forEach((c,i)=>col[i].forEach(s=>{c.x0=Math.min(c.x0,s.x0);c.x1=Math.max(c.x1,s.x1);}));   /* largeur réelle, lignes seules comprises */
+  if(col.filter(c=>c.length).length<2)return null;
+  const build=(lim)=>{
+    const B=[];col.forEach((ss,c)=>{let b=null;ss.sort((a,z)=>a.y0-z.y0).forEach(s=>{if(b&&cy(s)-b.lc<lim*h){b.t+=(/-$/.test(b.t)?'':' ')+s.t;b.y1=Math.max(b.y1,s.y1);b.lc=cy(s);}else{b={c,t:s.t,y0:s.y0,y1:s.y1,lc:cy(s)};B.push(b);}});});
+    const R=[];B.sort((a,z)=>(a.y1-a.y0)-(z.y1-z.y0)||a.y0-z.y0).forEach(b=>{
+      const hit=R.filter(r=>Math.min(r.y1,b.y1)-Math.max(r.y0,b.y0)>.3*h);
+      if(!hit.length){const r={y0:b.y0,y1:b.y1,k:[]};r.k[b.c]=b.t;R.push(r);return;}
+      hit.forEach(r=>{r.k[b.c]=r.k[b.c]?r.k[b.c]+' '+b.t:b.t;});
+      if(hit.length===1){hit[0].y0=Math.min(hit[0].y0,b.y0);hit[0].y1=Math.max(hit[0].y1,b.y1);}});
+    return R.sort((a,z)=>a.y0-z.y0);};
+  let R=build(1.75);
+  if(R.length<3&&L.length>=4)R=build(0);   /* lignes serrées : une ligne de texte = une ligne du tableau */
+  if(R.length<2)return null;
+  const cl=t=>String(t||'').replace(/\|/g,'/').replace(/\s+/g,' ').trim(),row=r=>'| '+C.map((_,i)=>cl(r.k[i])).join(' | ')+' |';
+  const y0=R[0].y0,up=free.filter(s=>s.y1<=y0+h).map(s=>s.t).join(' '),dn=free.filter(s=>s.y1>y0+h).map(s=>s.t).join(' ');
+  const head=C.map((_,i)=>cl(R[0].k[i])).filter(Boolean);
+  return {C,R:R.map(r=>({y0:r.y0,y1:r.y1})),h,md:(up?up+'\n\n':'')+[row(R[0]),'|'+C.map(()=>'---').join('|')+'|'].concat(R.slice(1).map(row)).join('\n')+(dn?'\n\n'+dn:''),cols:C.length,rows:R.length,head,show:'Tableau : '+(head.length>1?head.join(' · '):C.length+' colonnes, '+R.length+' lignes')};
 }
 const ckOf=(msgs,o)=>system(o)+'\u0001'+msgs.map(m=>m.role+':'+m.text+(m.img?':'+m.img.length+m.img.slice(-40):'')).join('\u0001');
 /* v137 : l'IA démarre AVANT le clic — dès que la souris arrive sur « Expliquer » / « Traduire » (≈ 0,3 à 1 s gagnées).
@@ -352,7 +404,7 @@ function engines(me){
   const L=[],sys=system(me.o);
   if(gem)L.push({name:'Gemini',delay:0,run:(signal,onText,onStatus)=>KAI.stream({system:sys,contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}].concat(m.img?[{inlineData:{mimeType:(m.img.match(/^data:([^;]+)/)||[])[1]||'image/jpeg',data:m.img.split(',')[1]}}]:[])})),temperature:.4,fast:cfg().speed!=='smart',signal,onText,onStatus})});
   /* v142 : une image → Groq (modèle qui voit les images, très rapide) et Gemini partent ensemble ; sans aucune clé, l'IA sans clé reçoit le texte lu dans la zone */
-  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:sys,msgs:hasImg?me.msgs:textMsgs,signal,onText,maxTokens:cfg().len==='long'||me.o.mode==='tr'?1600:900})});
+  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:sys,msgs:hasImg?me.msgs:textMsgs,signal,onText,maxTokens:cfg().len==='long'||me.o.mode==='tr'||me.o.table?1600:900})});
   if(hasImg&&(gem||gq||!zoneText))return L;
   if(window.KFAST)L.push({name:'IA sans clé',delay:(gem||gq)?2600:0,run:(signal,onText)=>KFAST.free({system:sys,msgs:textMsgs,signal,onText})});
   return L;
@@ -452,5 +504,6 @@ addEventListener('resize',()=>{if(wins().length>1){if(innerWidth>=640){wins().fo
 window.kcExplain=open;
 window.kcExplain.close=close;
 window.kcExplain.prefetch=prefetch;
+window.kcTableText=tableText;
 window._kexDbg={system,firstMsg,state:()=>S,wiki};
 })();

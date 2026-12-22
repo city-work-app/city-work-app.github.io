@@ -676,10 +676,9 @@ function renderHub(){
   const fmtD=t=>{try{return new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});}catch(e){return '';}};
   r.innerHTML=`
   <div class="kia-wrap">
-    <div class="kia-top"><button class="hub-back" onclick="showScreen('outils')" aria-label="Retour"><span class="ms">arrow_back</span></button></div>
+    <div class="hub-header kc-pagehead k176-h"><button class="hub-back" onclick="showScreen('outils')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+      <div class="k176-ht"><p class="hub-kicker">Gratuit · sans clé</p><h1 class="hub-title">Atelier IA</h1></div></div>
     <section class="kia-hero">
-      <div class="kia-badge"><span class="ms">lock_open</span>Gratuit · sans clé</div>
-      <h1>Atelier <em>IA</em></h1>
       <p>Gemini, ChatGPT ou Claude font le travail sur leur site, avec ton PDF. Tu ramènes le résultat ici en un copier-coller, et il devient un vrai outil de révision.</p>
       <ol class="kia-flow">
         <li><span class="ms">tune</span><div><b>Choisis</b><small>ce que tu veux créer</small></div></li>

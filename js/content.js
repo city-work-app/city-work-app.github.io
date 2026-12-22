@@ -2601,8 +2601,20 @@ function endSession(){
 // ════════════════════════════════════════════
 const MASTERY_EMOJI=['<span class="ms" style="font-size:18px;color:var(--on-sv)">radio_button_unchecked</span>','<span class="ms f" style="font-size:18px;color:var(--primary)">circle</span>','<span class="ms f" style="font-size:18px;color:var(--gold)">circle</span>','<span class="ms f" style="font-size:18px;color:#f97316">circle</span>','<span class="ms f" style="font-size:18px;color:var(--tertiary)">circle</span>','<span class="ms f" style="font-size:18px;color:#fbbf24">star</span>'];
 
+/* v176 : deux colonnes, et « Ajouter » = un menu */
+function _cptGrid(a){return `<div class="k176-cg">${a.map(renderConceptItem).join('')}</div>`;}
+function conceptAddMenu(b){window.kcAhMenu(b,[['add','Un concept',()=>openAddConceptManual()],['file_upload','Une liste de concepts',()=>openBulkConceptImport(null)]]);}
+function _cptToday(due){
+  const el=document.getElementById('concepts-today');if(!el)return;
+  const n=concepts.length,ok=concepts.filter(c=>c.state==='learned').length,def=concepts.filter(c=>c.definition&&c.state!=='learned').length,no=n-ok-def,rev=concepts.some(c=>c.definition);
+  if(!n){el.innerHTML='';return;}
+  el.innerHTML=`<section class="fcx-today"><div class="fcx-today-t"><b>${due?`${due} concept${due>1?'s':''} à réviser`:rev?'Tout est à jour':'Ajoute des définitions pour réviser'}</b><small>${rev?'Les termes surlignés pendant tes QCM, à revoir en cartes':'Clique sur un concept pour écrire sa définition, puis révise-le en carte'}</small></div>${rev?`<button class="btn btn-p" onclick="startConceptFlashcards(${!!due})"><span class="ms">play_arrow</span> ${due?'Commencer':'Tout revoir'}</button>`:''}
+    <div class="fcx-prog"><i class="m" style="flex:${ok}"></i><i class="l" style="flex:${def}"></i><i class="n" style="flex:${no}"></i></div>
+    <div class="fcx-leg"><span><i class="m"></i>${ok} appris</span><span><i class="l"></i>${def} en cours</span><span><i class="n"></i>${no} sans définition</span></div></section>`;
+}
 function renderConcepts(){
-  const due=getConceptsDue().length;
+  const due=getConceptsDue().length;_cptToday(due);
+  document.getElementById('screen-concepts')?.classList.toggle('k176-in',!!_activeFolderView&&conceptFolders.some(f=>f.id===_activeFolderView));
   const dueEl=document.getElementById('concepts-due-count');if(dueEl)dueEl.textContent=due;
   const list=document.getElementById('concepts-list');if(!list)return;
 
@@ -2627,8 +2639,8 @@ function renderConcepts(){
     const toExp=unfiled.filter(c=>c.state==='toExplain');
     const learned=unfiled.filter(c=>c.state==='learned');
     if(conceptFolders.length>0)html+=`<span class="sl" style="margin-top:8px">Sans dossier (${unfiled.length})</span>`;
-    if(toExp.length>0){if(conceptFolders.length===0)html+=`<span class="sl">À expliquer (${toExp.length})</span>`;html+=toExp.map(renderConceptItem).join('');}
-    if(learned.length>0){if(conceptFolders.length===0)html+=`<span class="sl">Appris (${learned.length})</span>`;html+=learned.map(renderConceptItem).join('');}
+    if(toExp.length>0){if(conceptFolders.length===0)html+=`<span class="sl">À expliquer (${toExp.length})</span>`;html+=_cptGrid(toExp);}
+    if(learned.length>0){if(conceptFolders.length===0)html+=`<span class="sl">Appris (${learned.length})</span>`;html+=_cptGrid(learned);}
   }
   list.innerHTML=html;
 }
@@ -2642,33 +2654,18 @@ function renderConceptFolderDetail(f){
   if(fc.length===0){
     cards=`<div style="text-align:center;padding:36px;color:var(--on-sv);font-size:13px">Aucun concept dans ce dossier.</div>`;
   } else {
-    if(toExp.length>0)cards+=`<span class="sl">À expliquer (${toExp.length})</span>`+toExp.map(renderConceptItem).join('');
-    if(learned.length>0)cards+=`<span class="sl">Appris (${learned.length})</span>`+learned.map(renderConceptItem).join('');
+    if(toExp.length>0)cards+=`<span class="sl">À expliquer (${toExp.length})</span>`+_cptGrid(toExp);
+    if(learned.length>0)cards+=`<span class="sl">Appris (${learned.length})</span>`+_cptGrid(learned);
   }
 
   return `
     <!-- En-tête dossier -->
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
-      <button class="btn btn-sm btn-g" onclick="exitConceptFolder()" style="flex-shrink:0">
-        <span class="ms" style="font-size:15px">arrow_back</span>
-      </button>
-      <span class="ms" style="font-size:20px;color:var(--primary)">folder_open</span>
-      <h2 style="font-size:20px;font-weight:800;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(f.name)}</h2>
-      <button class="btn btn-sm btn-g" onclick="editConceptFolder('${f.id}')" title="Modifier le dossier">
-        <span class="ms" style="font-size:14px">edit</span>
-      </button>
-    </div>
-    <!-- Actions scopées au dossier -->
-    <div class="fr" style="gap:8px;margin-bottom:18px;flex-wrap:wrap">
-      <button class="btn btn-p" onclick="startFolderFlashcards('${f.id}')">
-        <span class="ms" style="font-size:15px">style</span> Réviser
-      </button>
-      <button class="btn btn-g" onclick="openBulkConceptImport('${f.id}')">
-        <span class="ms" style="font-size:15px">file_upload</span> Import en lot
-      </button>
-      <button class="btn btn-g" onclick="openAddConceptInFolder('${f.id}')">
-        <span class="ms" style="font-size:15px">add</span> Ajouter
-      </button>
+    <div class="hub-header kc-pagehead k176-h">
+      <button class="hub-back" onclick="exitConceptFolder()" aria-label="Retour aux concepts"><span class="ms">arrow_back</span></button>
+      <div class="k176-ht"><p class="hub-kicker">Mes concepts</p><h1 class="hub-title" translate="no">${_esc(f.name)}</h1></div>
+      <button class="btn btn-sm btn-g" onclick="editConceptFolder('${f.id}')"><span class="ms">edit</span> Modifier</button>
+      <button class="btn btn-sm btn-g" onclick="window.kcAhMenu(this,[['add','Un concept',()=>openAddConceptInFolder('${f.id}')],['file_upload','Une liste de concepts',()=>openBulkConceptImport('${f.id}')]])"><span class="ms">add</span> Ajouter</button>
+      <button class="btn btn-sm btn-p" onclick="startFolderFlashcards('${f.id}')"><span class="ms">play_arrow</span> Réviser</button>
     </div>
     <!-- Concepts -->
     ${cards}
@@ -2695,8 +2692,8 @@ function renderConceptFolderSection(f,fc){
   if(isOpen){
     if(fc.length===0){body='<div class="cfoldr-empty">Aucun concept — déplacez-en un ici</div>';}
     else{
-      if(toExp.length>0)body+=`<div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--on-sv);margin:10px 4px 6px">À expliquer (${toExp.length})</div>`+toExp.map(renderConceptItem).join('');
-      if(learned.length>0)body+=`<div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--on-sv);margin:10px 4px 6px">Appris (${learned.length})</div>`+learned.map(renderConceptItem).join('');
+      if(toExp.length>0)body+=`<div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--on-sv);margin:10px 4px 6px">À expliquer (${toExp.length})</div>`+_cptGrid(toExp);
+      if(learned.length>0)body+=`<div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--on-sv);margin:10px 4px 6px">Appris (${learned.length})</div>`+_cptGrid(learned);
     }
   }
   return `<div class="cfoldr">
@@ -2728,14 +2725,14 @@ function renderConceptItem(c){
   const dots=Array.from({length:maxLvl},(_,i)=>`<span style="width:6px;height:6px;border-radius:50%;background:${i<lvl?'var(--tertiary)':'var(--outline-v)'};display:inline-block"></span>`).join('');
   const defPreview=c.definition
     ?`<p class="cpt-def">${c.definition.slice(0,100)}${c.definition.length>100?'…':''}</p>`
-    :`<p class="cpt-nodef">Tap pour ajouter une définition…</p>`;
+    :`<p class="cpt-nodef">Ajoute une définition</p>`;
 
   if(_conceptSelectMode){
     const checked=_selectedConceptIds.has(c.id);
     return `<div class="cpt-card${checked?' cpt-card-sel':''}" onclick="toggleConceptSelect('${c.id}')">
       <input type="checkbox" id="csel-${c.id}" ${checked?'checked':''} onclick="event.stopPropagation();toggleConceptSelect('${c.id}')" style="width:17px;height:17px;flex-shrink:0;accent-color:var(--primary);margin-top:2px">
       <div style="flex:1;min-width:0">
-        <div class="cpt-term">${_esc(c.term)}</div>
+        <div class="cpt-term" translate="no">${_esc((c.term||'').trim()||'Sans nom')}</div>
         ${defPreview}
       </div>
     </div>`;
@@ -2743,14 +2740,14 @@ function renderConceptItem(c){
   return `<div class="cpt-card" onclick="openConceptDef('${c.id}')">
     <div class="cpt-header">
       <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">
-        <div class="cpt-term">${_esc(c.term)}</div>
+        <div class="cpt-term" translate="no">${_esc((c.term||'').trim()||'Sans nom')}</div>
         ${isDue?`<span style="font-size:9px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary);padding:2px 6px;border-radius:var(--r-full);flex-shrink:0">À réviser</span>`:''}
       </div>
       <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">${dots}</div>
     </div>
     ${defPreview}
     <div class="cpt-footer">
-      <span class="cpt-meta">${c.state==='learned'?'✓ Appris':'⏳ À définir'} · Rév. ${nextRev}</span>
+      <span class="cpt-meta">${c.state==='learned'?'Appris':c.definition?'En cours':'Sans définition'} · Rév. ${nextRev}</span>
       <div class="cpt-actions" onclick="event.stopPropagation()">
         <button class="cpt-btn" title="Déplacer" onclick="openMoveConcept('${c.id}')"><span class="ms" style="font-size:14px">drive_file_move</span></button>
         <button class="cpt-btn" title="Prompt IA" onclick="genConceptPromptForId('${c.id}')"><span class="ms" style="font-size:14px">auto_awesome</span></button>
@@ -3586,11 +3583,7 @@ function renderPrompts(){
   const el=document.getElementById('prompts-list');
   if(!el)return;
   if(!prompts.length){
-    el.innerHTML=`<div style="text-align:center;padding:50px 20px;color:var(--muted)">
-      <div style="font-size:44px;margin-bottom:14px"><span class="ms" style="font-size:44px">auto_awesome</span></div>
-      <div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--on-bg)">Aucun prompt</div>
-      <div style="font-size:13px">Appuie sur <b>+</b> pour créer ton premier prompt IA</div>
-    </div>`;
+    el.innerHTML=`<div class="k176-empty"><span class="ms">auto_awesome</span><b>Aucun prompt</b><p>Crée ton premier prompt avec « Nouveau prompt ».</p></div>`;
     return;
   }
   el.innerHTML=prompts.map(p=>{
@@ -3598,24 +3591,11 @@ function renderPrompts(){
     const isExp=_expandedPrompts.has(p.id);
     const preview=(!isExp&&p.content.length>200)?p.content.slice(0,200)+'…':p.content;
     const canExpand=p.content.length>200;
-    return `<div style="background:var(--surf);border-radius:var(--r-xl);padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.06)">
-      <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px">
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:700;font-size:15px;color:var(--on-bg);margin-bottom:2px">${_escH(p.name)}</div>
-          <div style="font-size:11px;color:var(--muted)">${wc} mots</div>
-        </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;margin-top:2px">
-          <button onclick="editPrompt('${p.id}')" title="Modifier" style="background:var(--surf-low);border:none;border-radius:8px;width:32px;height:32px;cursor:pointer;display:flex;align-items:center;justify-content:center"><span class="ms" style="font-size:17px;color:var(--muted)">edit</span></button>
-          <button onclick="deletePrompt('${p.id}')" title="Supprimer" style="background:var(--surf-low);border:none;border-radius:8px;width:32px;height:32px;cursor:pointer;display:flex;align-items:center;justify-content:center"><span class="ms" style="font-size:17px;color:var(--error,#f87171)">delete</span></button>
-        </div>
-      </div>
-      <div style="font-size:12px;color:var(--on-sv);line-height:1.65;white-space:pre-wrap;background:var(--surf-low);border-radius:10px;padding:10px 12px;margin-bottom:10px;${isExp?'max-height:300px;overflow-y:auto;':''}">${_escH(preview)}</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <button onclick="copyPrompt('${p.id}')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--primary);color:#fff;border:none;border-radius:10px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;transition:opacity .15s" onmousedown="this.style.opacity='.75'" onmouseup="this.style.opacity='1'">
-          <span class="ms" style="font-size:16px">content_copy</span>Copier
-        </button>
-        ${canExpand?`<button onclick="togglePromptExpand('${p.id}')" style="background:var(--surf-low);border:none;border-radius:10px;padding:11px 14px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap">${isExp?'Réduire ↑':'Voir tout ↓'}</button>`:''}
-      </div>
+    return `<div class="k176-tile k176-pr">
+      <div class="k176-tt"><b translate="no">${_escH(p.name)}</b><button type="button" class="k176-mini" onclick="editPrompt('${p.id}')" title="Modifier" aria-label="Modifier"><span class="ms">edit</span></button><button type="button" class="k176-mini" onclick="deletePrompt('${p.id}')" title="Supprimer" aria-label="Supprimer"><span class="ms">delete</span></button></div>
+      <small>${wc} mots</small>
+      <div class="k176-px${isExp?' open':''}" translate="no">${_escH(preview)}</div>
+      <div class="k176-pa"><button type="button" class="btn btn-sm btn-g" onclick="copyPrompt('${p.id}')"><span class="ms">content_copy</span> Copier</button>${canExpand?`<button type="button" class="btn btn-sm btn-g" onclick="togglePromptExpand('${p.id}')">${isExp?'Réduire':'Voir tout'}</button>`:''}</div>
     </div>`;
   }).join('');
 }

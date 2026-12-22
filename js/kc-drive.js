@@ -80,7 +80,7 @@ function cardHTML(c,mine){
       <small>${stats}</small>
       <span class="kdr-by">${av(c.owner)}<span>${esc(name(c.owner))}</span><em>${ago(c.updated_at)}</em></span></span>
     <span class="kdr-side">${mine?'<span class="kdr-have"><span class="ms">check_circle</span>Déjà chez toi</span>':''}
-      <span class="kdr-imp" title="Nombre d’étudiants qui l’ont importé"><span class="ms">download</span>${c.import_count|0}</span></span>
+      <span class="kdr-imp" title="Nombre d’étudiants qui l’ont importé"><span class="ms">download</span>${c.import_count|0}</span><button type="button" class="klg-flag ic" data-kcrep="course|${esc(c.id)}|${esc(c.title)}" title="Signaler ce cours" aria-label="Signaler ce cours"><span class="ms">flag</span></button></span>
     ${(c.question_count|0)>0?`<button type="button" class="kdr-peekb" data-kdr="peek" data-id="${esc(c.id)}" aria-expanded="${op}"><span class="ms">${op?'expand_less':'visibility'}</span>${op?'Masquer les questions':'Voir les questions'}</button>`:''}
     ${op?`<div class="kdr-peek">${pk==='load'?'<div class="kdr-pl"><div class="house-spinner"></div></div>':pk&&pk.err?`<small class="kdr-pe">${esc(pk.err)}</small>`:pk?peekHTML(pk):pv?peekHTML({qs:pv,n:c.question_count}):''}</div>`:''}
   </div>`;
@@ -124,7 +124,7 @@ function bodyHTML(){
     <div class="kdr-cats" role="tablist" aria-label="Rubriques"><button type="button" class="kdr-catb kdr-school${D.school?' on':''}" data-kdr="school" title="${mySchool()?'Seulement les cours de '+esc(mySchool()):'Indique ton école'}"><span class="ms">apartment</span>${mySchool()?'Mon école':'Mon école ?'}</button>${CATS.map(([k,n,ic])=>{const cnt=D.list&&!D.v2?(k?D.list.filter(c=>catOf(c)===k).length:D.list.length):null;return `<button type="button" role="tab" class="kdr-catb${D.cat===k?' on':''}${k?' c-'+k:''}" data-kdr="cat" data-k="${k}" aria-selected="${D.cat===k}"><span class="ms">${ic}</span>${n}${cnt!=null&&D.list.length?`<em>${cnt}</em>`:''}</button>`;}).join('')}</div>
     ${subs.length?`<div class="kdr-chips"><button type="button" class="${D.subj?'':'on'}" data-kdr="subj" data-k="">Toutes</button>${subs.map(s=>`<button type="button" class="${D.subj===s.subject?'on':''}" data-kdr="subj" data-k="${esc(s.subject)}">${esc(s.subject)}<em>${s.n}</em></button>`).join('')}</div>`:''}
     <div class="kdr-list">${list}</div>
-    <div class="kdr-foot"><span class="ms">volunteer_activism</span><span>Tu as un bon cours ? Partage-le en <b>Public</b> pour aider tout le monde.</span>
+    <div class="kdr-foot"><span class="ms">volunteer_activism</span><span>Tu as un bon cours, écrit avec tes mots ? Partage-le en <b>Public</b>. <a href="#" data-kl="cgu">Ce qu’on peut partager</a></span>
       <button type="button" class="btn btn-sm btn-p" data-kdr="share"><span class="ms" style="font-size:16px">ios_share</span>Publier un cours</button></div>`;
 }
 function render(keepFocus){

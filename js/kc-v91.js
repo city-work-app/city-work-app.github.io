@@ -937,8 +937,24 @@ function lineReach(T,l0,x,y){
   const dn=y>=(l0.y0+l0.y1)/2,C=T.lines.filter(l=>l===l0||l.w.length&&l.x1>=l0.x0-.01&&l.x0<=l0.x1+.01&&(dn?l.y0<=y&&l.y0>=l0.y0-.002:l.y1>=y&&l.y1<=l0.y1+.002));
   return lineAim({lines:C,W:T.W,H:T.H},x,y,l0);
 }
+/* v176 : dans un tableau, glisser vers une AUTRE colonne prend toutes les cases entre le départ et la souris (avant : la sélection restait dans la colonne de départ).
+   null = pas un tableau, ou la souris est encore dans la même colonne → sélection de texte normale. */
+function tblWords(T,l0,x0,x,y){
+  if(typeof window.kcTableText!=='function')return null;const n=T.words.length;
+  if(!T._tb||T._tb.n!==n){let t=null;try{t=window.kcTableText(T.words,T.W/T.H);}catch(e){}T._tb={n,t};}
+  const t=T._tb.t;if(!t)return null;const C=t.C,R=t.R,h=t.h,cy=(l0.y0+l0.y1)/2;
+  const top=R[0].y0,bot=R[R.length-1].y1;if(cy<top-h*.3||cy>bot+h*.3||y<top-h*2.5||y>bot+h*4)return null;
+  const col=v=>{for(let i=0;i<C.length-1;i++)if(v<(C[i].x1+C[i+1].x0)/2)return i;return C.length-1;};
+  if(col(l0.x0+.002)!==col(l0.x1-.002))return null;   /* phrase sur toute la largeur */
+  const a=col(x0),b=col(x);if(a===b)return null;
+  if(T.lines.some(l=>l!==l0&&l.w.length&&y>=l.y0&&y<=l.y1&&x>=l.x0&&x<=l.x1&&col(l.x0+.002)!==col(l.x1-.002)))return null;
+  const c0=Math.min(a,b),c1=Math.max(a,b),lo=c0?(C[c0-1].x1+C[c0].x0)/2:C[0].x0-.02,hi=c1<C.length-1?(C[c1].x1+C[c1+1].x0)/2:C[c1].x1+.02;
+  const ya=Math.min(cy,y),yb=Math.max(cy,y),K=R.filter(r=>r.y1>=ya&&r.y0<=yb);if(!K.length)return null;
+  const y0=Math.min(...K.map(r=>r.y0))-h*.2,y1=Math.max(...K.map(r=>r.y1))+h*.2;
+  const W=T.words.filter(w=>{const mx=(w.x0+w.x1)/2,my=(w.y0+w.y1)/2;return mx>=lo&&mx<=hi&&my>=y0&&my<=y1;});return W.length?W:null;
+}
 function dragWords(T,l0,x0,x,y){
-  if(!l0)return [];const l1=lineReach(T,l0,x,y);if(!l1)return [];
+  if(!l0)return [];const tw=tblWords(T,l0,x0,x,y);if(tw)return tw;const l1=lineReach(T,l0,x,y);if(!l1)return [];
   const a=T.lines.indexOf(l0),b=T.lines.indexOf(l1),fw=a===b?x>=x0:b>a;
   const i=edgeWord(l0,x0,fw),j=edgeWord(l1,x,!fw);
   return fw?(i<=j?wordsBetween(T,i,j):[]):(j<=i?wordsBetween(T,j,i):[]);
@@ -1244,6 +1260,8 @@ function exWords(el,T,ws,pre){
   const R=selRects(ws===SEL.words?ws:W),pr=el.getBoundingClientRect();
   const rect={left:pr.left+Math.min(...R.map(r=>r[0]))*pr.width,right:pr.left+Math.max(...R.map(r=>r[2]))*pr.width,top:pr.top+Math.min(...R.map(r=>r[1]))*pr.height,bottom:pr.top+Math.max(...R.map(r=>r[3]))*pr.height};
   const kst=el.dataset.doc==='study'&&$('kst'),box=kst?kst.getBoundingClientRect():null;
+  const tb=!SEL.tt&&W.length>5&&typeof window.kcTableText==='function'?window.kcTableText(W,pr.width/pr.height):null;   /* v176 : tableau remis en lignes et colonnes */
+  if(tb){const set=new Set(W.map(w=>w.i)),near=fixText(T.words.filter(w=>!set.has(w.i)&&w.i>=lo-90&&w.i<=hi+60).map(w=>w.t).join(' '));(pre?window.kcExplain.prefetch:window.kcExplain)({table:1,term:tb.md,show:tb.show,ctx:near,course:exCourse(el),question:qq,rect,box});return;}
   (pre?window.kcExplain.prefetch:window.kcExplain)({term,ctx,course:exCourse(el),question:qq,rect,box});
 }
 function bgOf(el,R){const cv=el.querySelector('canvas');if(!cv||!cv.width)return '#fff';const r=R[0];return sampleColors(cv,{x0:clamp(r[0]-.01,0,1),y0:clamp(r[1]-.004,0,1),x1:clamp(r[2]+.01,0,1),y1:clamp(r[3]+.004,0,1)}).bg;}

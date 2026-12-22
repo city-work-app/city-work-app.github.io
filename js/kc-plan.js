@@ -250,8 +250,8 @@ function refreshHome(){_cache=null;try{if(typeof renderHome==='function'&&docume
 /* ───────── Boutons d'entrée ───────── */
 function buttons(){
   const pg=document.querySelector('#pg-list-view .btn.btn-sm.btn-g');
-  if(pg&&!$('kpl-btn-pg')){const b=document.createElement('button');b.id='kpl-btn-pg';b.className='btn btn-sm btn-p';b.style.marginRight='6px';
-    b.innerHTML='<span class="ms" style="font-size:15px;vertical-align:middle">event_upcoming</span> Planning auto';b.onclick=()=>window.kcPlanOpen();pg.parentNode.insertBefore(b,pg);}
+  if(pg&&!$('kpl-btn-pg')){const b=document.createElement('button');b.id='kpl-btn-pg';b.className='btn btn-sm btn-g';
+    b.innerHTML='<span class="ms">event_upcoming</span> Planning auto';b.onclick=()=>window.kcPlanOpen();pg.parentNode.insertBefore(b,pg);}
   const em=document.querySelector('#modal-exam-manager .md');
   if(em&&!em.querySelector('.kpl-em')){const b=document.createElement('button');b.className='btn btn-p kpl-em';b.style.cssText='margin:0 20px 16px;width:calc(100% - 40px);justify-content:center';
     b.innerHTML='<span class="ms" style="font-size:16px">event_upcoming</span> Voir mon planning jour par jour';b.onclick=()=>{if(typeof closeModal==='function')closeModal('modal-exam-manager');window.kcPlanOpen();};em.appendChild(b);}

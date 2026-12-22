@@ -164,7 +164,7 @@ function drawMsgs(toBottom) {
     h += `<div class="kch-m${mine ? ' me' : ''}${last ? ' last' : ''}${m._pend ? ' pend' : ''}${m._fail ? ' fail' : ''}" data-id="${esc(m.id)}">
       <div class="kch-b">${m.course ? courseCard(m.course, mine) : ''}${m._course ? courseCard(m._course, true) : ''}${m.body ? `<div class="kch-tx">${esc(m.body).replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>')}</div>` : ''}</div>
       ${last ? `<div class="kch-meta">${m._fail ? '<span class="kch-fail">Pas envoyé · <button data-k="resend" data-id="' + esc(m.id) + '">réessayer</button></span>' : m._pend ? 'Envoi…' : esc(when(m.created_at)) + (mine && m.read_at ? ' · Lu' : '')}</div>` : ''}
-      ${mine && !m._pend ? `<button class="kch-del" data-k="del" data-id="${esc(m.id)}" title="Supprimer ce message" aria-label="Supprimer ce message"><span class="ms">delete</span></button>` : ''}
+      ${mine && !m._pend ? `<button class="kch-del" data-k="del" data-id="${esc(m.id)}" title="Supprimer ce message" aria-label="Supprimer ce message"><span class="ms">delete</span></button>` : !mine && !m._pend ? `<button class="kch-del" data-kcrep="message|${esc(m.id)}|${esc(String(m.body || 'Cours envoyé').slice(0, 80))}" title="Signaler ce message" aria-label="Signaler ce message"><span class="ms">flag</span></button>` : ''}
     </div>`;
   });
   box.innerHTML = h;

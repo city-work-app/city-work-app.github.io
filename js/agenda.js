@@ -75,9 +75,9 @@ function renderAgenda(){
   const upcoming=_agUpcoming(todayKey).slice(0,6);
   root.innerHTML=`
     <div class="ag-hero">
-      <div>
-        <div class="ag-kicker">Agenda</div>
-        <h1 class="ag-title">${AG_MONTHS[m].charAt(0).toUpperCase()+AG_MONTHS[m].slice(1)} <span>${y}</span></h1>
+      <div class="k176-ag">
+        <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+        <div><p class="hub-kicker">Agenda</p><h1 class="ag-title">${AG_MONTHS[m].charAt(0).toUpperCase()+AG_MONTHS[m].slice(1)} <span>${y}</span></h1></div>
         <div class="ag-stats">
           <span><b>${monthSessions}</b> séance${monthSessions>1?'s':''} faite${monthSessions>1?'s':''}</span>
           <span><b>${monthExams}</b> examen${monthExams>1?'s':''}</span>

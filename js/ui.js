@@ -1777,22 +1777,13 @@ function _renderPartielsInner() {
   const seen = partiels.filter(p => p.status === 'seen').length;
   const todo = partiels.filter(p => p.status === 'todo').length;
   const pct = partielScore();
-  if (statsEl && total > 0) {
+  if (statsEl && total > 0 && partielGroups.length) {
     statsEl.style.display = '';
-    statsEl.innerHTML = `<div class="partiels-stats-inner">
-      <div>
-        <div class="hf" style="font-size:32px;font-weight:800;line-height:1;color:var(--primary)">${pct}%</div>
-        <div style="font-size:12px;color:var(--on-sv);margin-top:2px">${done+seen}/${total} thèmes couverts</div>
-      </div>
-      <div style="text-align:right;font-size:12px;color:var(--on-sv);line-height:2">
-        <span style="color:var(--tertiary);font-weight:700">✓ ${done}</span> maîtrisé${done>1?'s':''}<br>
-        <span style="color:var(--gold);font-weight:700">◑ ${seen}</span> en cours<br>
-        <span style="color:var(--on-sv)">○ ${todo}</span> à faire
-      </div>
-    </div>
-    <div class="partiel-bar-bg" style="height:8px;border-radius:6px;margin-top:10px">
-      <div class="partiel-bar-fill" style="width:${pct}%;height:8px;transition:width .8s var(--ease)"></div>
-    </div>`;
+    const next = partielGroups.map(g => [_pgDaysLeft(g), g]).filter(x => x[0] !== null && x[0] >= 0).sort((a, b) => a[0] - b[0])[0];
+    statsEl.className = 'fcx-today';
+    statsEl.innerHTML = `<div class="fcx-today-t"><b>${pct} % prêt</b><small>${done+seen} thème${done+seen>1?'s':''} vu${done+seen>1?'s':''} sur ${total}${next ? ` · prochain examen : <span translate="no">${escapeHTML(next[1].name)}</span> ${next[0] === 0 ? 'aujourd’hui' : 'dans ' + next[0] + ' jour' + (next[0] > 1 ? 's' : '')}` : ''}</small></div>
+      <div class="fcx-prog"><i class="m" style="flex:${done}"></i><i class="l" style="flex:${seen}"></i><i class="n" style="flex:${todo}"></i></div>
+      <div class="fcx-leg"><span><i class="m"></i>${done} maîtrisé${done>1?'s':''}</span><span><i class="l"></i>${seen} en cours</span><span><i class="n"></i>${todo} à faire</span></div>`;
   } else if (statsEl) statsEl.style.display = 'none';
 
   // Grille des matières
@@ -1800,20 +1791,13 @@ function _renderPartielsInner() {
   if (!grid) return;
 
   if (!partielGroups.length) {
-    grid.innerHTML = `<div style="text-align:center;padding:48px 20px">
-      <div style="margin-bottom:14px"><span class="ms" style="font-size:44px;color:var(--on-sv)">school</span></div>
-      <div style="font-size:17px;font-weight:800;color:var(--on-surface);margin-bottom:6px">Aucune matière</div>
-      <div style="font-size:13px;color:var(--on-sv);margin-bottom:20px">Crée ta première matière et ajoute les thèmes à réviser avant l'exam.</div>
-      <button class="btn btn-p" onclick="openPartielGroupModal(null)"><span class="ms" style="font-size:15px">add</span> Nouvelle matière</button>
-    </div>`;
+    grid.innerHTML = `<div class="k176-empty"><span class="ms">school</span><b>Aucune matière</b><p>Crée ta première matière et ajoute les thèmes à réviser avant l’examen.</p><button class="btn btn-p" onclick="openPartielGroupModal(null)"><span class="ms">add</span> Nouvelle matière</button></div>`;
+    const rc = document.getElementById('pg-right-col'); if (rc) rc.style.display = 'none';
     return;
   }
 
   // ── Grille des matières (toujours affichée en premier) ──
-  grid.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-    <span style="font-size:12px;font-weight:700;color:var(--on-sv);text-transform:uppercase;letter-spacing:.6px">${partielGroups.length} matière${partielGroups.length>1?'s':''}</span>
-    <button class="btn btn-sm btn-p" onclick="openPartielGroupModal(null)"><span class="ms" style="font-size:13px;vertical-align:middle">add</span> Nouvelle</button>
-  </div>` +
+  grid.innerHTML = `<div class="k176-sec">Matières <small>${partielGroups.length}</small></div><div class="k176-grid">` +
   partielGroups.map(g => {
     const themes = partiels.filter(p => p.groupId === g.id);
     const gpct = _groupScore(g.id);
@@ -1825,32 +1809,15 @@ function _renderPartielsInner() {
     const dColor = daysLeft === null ? 'var(--on-sv)' : daysLeft <= 3 ? '#ef4444' : daysLeft <= 7 ? '#f59e0b' : '#22c55e';
     const feelEmoji = g.feel === 'good' ? '<span class="ms" style="font-size:18px;color:#12A35E;vertical-align:-3px">sentiment_satisfied</span>' : g.feel === 'bad' ? '<span class="ms" style="font-size:18px;color:var(--error);vertical-align:-3px">sentiment_stressed</span>' : g.feel === 'medium' ? '<span class="ms" style="font-size:18px;color:var(--gold);vertical-align:-3px">sentiment_neutral</span>' : '';
     const examStr = g.examDate ? new Date(g.examDate).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) : null;
-    return `<div class="pg-matiere-card" onclick="openPGDetail('${g.id}')">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:16px;font-weight:800;color:var(--on-surface);margin-bottom:3px">${feelEmoji?feelEmoji+' ':''}${escapeHTML(g.name)}</div>
-          <div style="font-size:12px;color:var(--on-sv)">${themes.length} thème${themes.length>1?'s':''} · ✓${gdone} ◑${gseen} ○${gtodo}</div>
-        </div>
-        <div style="text-align:right;flex-shrink:0;margin-left:10px">
-          <div style="font-size:20px;font-weight:900;color:${barColor};font-family:'Manrope',sans-serif;line-height:1">${gpct}%</div>
-          ${daysLeft!==null?`<div style="font-size:11px;font-weight:800;color:${dColor};margin-top:2px">${daysLeft<0?'Passé':'J−'+daysLeft}</div>`:''}
-        </div>
-      </div>
-      <div style="height:6px;background:var(--surf-highest);border-radius:99px;overflow:hidden;margin-bottom:8px">
-        <div style="height:100%;width:${gpct}%;background:${barColor};border-radius:99px;transition:width .8s var(--ease)"></div>
-      </div>
-      <div style="display:flex;align-items:center;justify-content:space-between">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${examStr?`<span style="background:${dColor}18;color:${dColor};border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700">${examStr}</span>`:'<span style="font-size:11px;color:var(--on-sv)">Pas de date</span>'}
-          ${(()=>{const rem=gtodo+Math.round(gseen*.5);const dt=daysLeft>0&&rem>0?Math.ceil(rem/daysLeft):null;return dt?`<span style="background:var(--surf-mid);border-radius:99px;padding:2px 8px;font-size:11px;color:var(--on-sv)">${dt}/jour</span>`:'';})()}
-        </div>
-        <div style="display:flex;gap:4px">
-          <button onclick="event.stopPropagation();openPartielGroupModal('${g.id}')" style="background:none;border:1px solid var(--border-subtle);border-radius:8px;padding:5px 8px;cursor:pointer;color:var(--on-sv)" title="Modifier"><span class="ms" style="font-size:14px">edit</span></button>
-          <button onclick="event.stopPropagation();_deletePartielGroup('${g.id}')" style="background:none;border:1px solid var(--border-subtle);border-radius:8px;padding:5px 8px;cursor:pointer;color:var(--error)" title="Supprimer"><span class="ms" style="font-size:14px">delete</span></button>
-        </div>
-      </div>
+    const past = daysLeft !== null && daysLeft < 0;
+    const rem = gtodo + Math.round(gseen * .5), perDay = daysLeft > 0 && rem > 0 ? Math.ceil(rem / daysLeft) : 0;
+    return `<div class="k176-tile k176-pt${past ? ' past' : ''}" onclick="openPGDetail('${g.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'&&event.target===this)openPGDetail('${g.id}')">
+      <div class="k176-tt"><b translate="no">${escapeHTML(g.name)}</b>${feelEmoji}<button type="button" class="k176-mini" onclick="event.stopPropagation();partielGroupMenu(this,'${g.id}')" aria-label="Options" title="Options"><span class="ms">more_horiz</span></button></div>
+      <small>${themes.length} thème${themes.length>1?'s':''} · ${gdone} maîtrisé${gdone>1?'s':''} · ${gseen} en cours</small>
+      <div class="k176-bar"><i style="width:${gpct}%;background:${barColor}"></i></div>
+      <div class="k176-ft"><span>${gpct} %</span><span${past || daysLeft === null ? '' : ` style="color:${dColor}"`}>${daysLeft === null ? 'Pas de date' : (past ? 'Passé · ' : daysLeft === 0 ? 'Aujourd’hui · ' : 'J−' + daysLeft + ' · ') + examStr}${perDay ? ` · ${perDay} par jour` : ''}</span></div>
     </div>`;
-  }).join('');
+  }).join('') + '</div>';
 
   // ── Emploi du temps global (colonne droite) ──
   const rightCol = document.getElementById('pg-right-col');
@@ -1935,6 +1902,9 @@ function _renderPartielsInner() {
   }
 }
 
+function partielGroupMenu(b, id) {
+  window.kcAhMenu(b, [['edit', 'Modifier', () => openPartielGroupModal(id)], ['delete', 'Supprimer', () => _deletePartielGroup(id), 'bad']]);
+}
 function _deletePartielGroup(gid) {
   const g = partielGroups.find(x => x.id === gid);
   if (!g) return;
@@ -2208,7 +2178,7 @@ function renderPGDetail() {
   const siMap = {
     todo: { label: 'Non commencé', color: 'var(--error)',    icon: 'radio_button_unchecked' },
     seen: { label: 'En cours',     color: 'var(--gold)',     icon: 'timelapse' },
-    done: { label: 'Maîtrisé',     color: 'var(--tertiary)', icon: 'check_circle' },
+    done: { label: 'Maîtrisé',     color: 'var(--kc-success)', icon: 'check_circle' },
   };
 
   function themeCard(p, idx) {
@@ -2240,35 +2210,20 @@ function renderPGDetail() {
   }
 
   el.innerHTML = `<div class="wrap">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;padding-top:4px">
-      <button class="ib" onclick="renderPartiels()"><span class="ms">arrow_back</span></button>
-      <div style="flex:1">
-        <h2 style="font-size:20px;font-weight:800;color:var(--on-surface)">${feelEmoji} ${escapeHTML(g.name)}</h2>
-        <div style="font-size:12px;color:var(--on-sv)">${themes.length} thème${themes.length>1?'s':''} · ${gpct}% maîtrisé</div>
-      </div>
-      <button class="btn btn-sm btn-g" onclick="openPartielGroupModal('${g.id}')"><span class="ms" style="font-size:13px;vertical-align:middle">edit</span> Modifier</button>
+    <div class="hub-header kc-pagehead k176-h">
+      <button class="hub-back" onclick="renderPartiels()" aria-label="Retour aux partiels"><span class="ms">arrow_back</span></button>
+      <div class="k176-ht"><p class="hub-kicker">Mes partiels</p><h1 class="hub-title" translate="no">${escapeHTML(g.name)}</h1></div>
+      <button class="btn btn-sm btn-g" onclick="openPartielGroupModal('${g.id}')"><span class="ms">edit</span> Modifier</button>
+      <button class="btn btn-sm btn-p" onclick="openPartielModal(null,'${g.id}')"><span class="ms">add</span> Ajouter un thème</button>
     </div>
 
-    <div style="background:var(--surface);border-radius:var(--r-xl);padding:16px;margin-bottom:16px;border:1px solid var(--border-subtle);box-shadow:var(--sh)">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <span style="font-size:22px;font-weight:900;color:${barColor};font-family:'Manrope',sans-serif">${gpct}%</span>
-        ${daysLeft!==null?`<span style="font-size:18px;font-weight:800;color:${dColor}">${daysLeft<0?'Passé':'J−'+daysLeft}</span>`:''}
-      </div>
-      <div style="height:8px;background:var(--surf-highest);border-radius:99px;overflow:hidden;margin-bottom:10px">
-        <div style="height:100%;width:${gpct}%;background:${barColor};border-radius:99px;transition:width .8s var(--ease)"></div>
-      </div>
-      <div style="display:flex;gap:14px;font-size:12px;color:var(--on-sv)">
-        <span>✓ ${done.length}</span><span>◑ ${seen.length}</span><span>○ ${todo.length}</span>
-        ${totalTaches?`<span style="margin-left:auto;font-weight:700;color:var(--primary)">${totalTaches} tâches planifiées</span>`:''}
-      </div>
-    </div>
+    <section class="fcx-today"><div class="fcx-today-t"><b>${gpct} % prêt${daysLeft === null ? '' : daysLeft < 0 ? ' · examen passé' : daysLeft === 0 ? ' · examen aujourd’hui' : ` · examen dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`}</b><small>${themes.length} thème${themes.length>1?'s':''}${totalTaches ? ` · ${totalTaches} tâches planifiées` : ''}</small></div>
+      <div class="fcx-prog"><i class="m" style="flex:${done.length}"></i><i class="l" style="flex:${seen.length}"></i><i class="n" style="flex:${todo.length}"></i></div>
+      <div class="fcx-leg"><span><i class="m"></i>${done.length} maîtrisé${done.length>1?'s':''}</span><span><i class="l"></i>${seen.length} en cours</span><span><i class="n"></i>${todo.length} à faire</span></div></section>
 
     <div class="pg-detail-grid">
       <div class="pg-detail-left">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--on-sv)">Thèmes (${themes.length})</div>
-          <button class="btn btn-sm btn-p" style="font-size:11px" onclick="openPartielModal(null,'${g.id}')"><span class="ms" style="font-size:12px">add</span> Ajouter</button>
-        </div>
+        <div class="k176-sec">Thèmes <small>${themes.length}</small></div>
         ${themes.length ? themes.map((p, i) => themeCard(p, i)).join('') : `<div style="text-align:center;padding:32px;color:var(--on-sv)">
           <div style="margin-bottom:10px"><span class="ms" style="font-size:32px;color:var(--on-sv)">edit_note</span></div>
           <div style="font-size:14px;font-weight:600;margin-bottom:6px">Aucun thème</div>

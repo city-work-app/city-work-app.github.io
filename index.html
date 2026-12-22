@@ -113,6 +113,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v167.css?v=1">
 <link rel="stylesheet" href="kc-v173.css?v=1">
 <link rel="stylesheet" href="kc-v174.css?v=1">
+<link rel="stylesheet" href="kc-v176.css?v=1">
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://api.groq.com" crossorigin>
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
@@ -906,12 +907,9 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <!-- IMAGING HUB -->
 <div id="screen-imaging" class="screen">
 <div class="wrap">
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
-    <div>
-      <p style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--on-sv);margin-bottom:3px">Révision visuelle</p>
-      <h1 class="hf" style="font-size:26px;font-weight:800">Imagerie</h1>
-    </div>
-    <button class="btn btn-sm btn-g" onclick="switchTab('home')">← Accueil</button>
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Révision visuelle</p><h1 class="hub-title">Imagerie</h1></div>
   </div>
   <div class="img-tab-nav">
     <button class="img-tab-btn active" data-tab="add" onclick="imgSwitchTab('add')">
@@ -1493,26 +1491,15 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <!-- CONCEPTS HUB -->
 <div id="screen-concepts" class="screen">
 <div class="wrap">
-  <div style="margin-bottom:14px">
-    <button onclick="goBack()" class="btn btn-sm btn-g" style="margin-bottom:10px">← Retour</button>
-    <p style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--on-sv);margin-bottom:4px">Révision active</p>
-    <h1 class="hero-dash-title">Mes Concepts</h1>
-    <p class="muted" style="font-size:13px;margin-top:2px">Termes surlignés pendant les quiz.</p>
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="goBack()" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Mes concepts</h1></div>
+    <button class="btn btn-sm btn-g" onclick="toggleConceptSelectMode()" id="concept-select-btn"><span class="ms">checklist</span> Sélectionner</button>
+    <button class="btn btn-sm btn-g" onclick="openModal('modal-concept-folder');document.getElementById('cfol-name').value='';document.getElementById('cfol-prompt').value='';document.getElementById('cfol-delete-btn').style.display='none';document.getElementById('cfol-modal-title').textContent='Nouveau dossier';window._editConceptFolderId=null"><span class="ms">create_new_folder</span> Nouveau dossier</button>
+    <button class="btn btn-sm btn-p" onclick="conceptAddMenu(this)"><span class="ms">add</span> Ajouter</button>
   </div>
+  <div id="concepts-today"></div>
 
-  <!-- Actions principales -->
-  <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
-    <button class="btn btn-p" onclick="startConceptFlashcards(false)"><span class="ms" style="font-size:15px">style</span> Mode Flashcard</button>
-    <button class="btn btn-g" onclick="startConceptFlashcards(true)"><span class="ms" style="font-size:15px">calendar_today</span> À réviser (<span id="concepts-due-count">0</span>)</button>
-  </div>
-
-  <!-- Barre d'outils secondaire -->
-  <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
-    <button class="btn btn-g" onclick="openAddConceptManual()" style="font-size:12px;padding:7px 13px"><span class="ms" style="font-size:14px;vertical-align:middle">add</span> Ajouter</button>
-    <button class="btn btn-g" onclick="openBulkConceptImport(null)" style="font-size:12px;padding:7px 13px"><span class="ms" style="font-size:14px;vertical-align:middle">file_upload</span> Import en lot</button>
-    <button class="btn btn-g" onclick="openModal('modal-concept-folder');document.getElementById('cfol-name').value='';document.getElementById('cfol-prompt').value='';document.getElementById('cfol-delete-btn').style.display='none';document.getElementById('cfol-modal-title').textContent='Nouveau dossier';window._editConceptFolderId=null" style="font-size:12px;padding:7px 13px"><span class="ms" style="font-size:14px;vertical-align:middle">create_new_folder</span> Nouveau dossier</button>
-    <button id="concept-select-btn" class="btn btn-g" onclick="toggleConceptSelectMode()" style="font-size:12px;padding:7px 13px;margin-left:auto"><span class="ms" style="font-size:14px;vertical-align:middle">checklist</span> Sélectionner</button>
-  </div>
 
   <!-- Barre de sélection multiple (cachée par défaut) -->
   <div id="concepts-select-bar" style="display:none;position:sticky;top:70px;z-index:50;background:var(--surface);border:1px solid var(--border-subtle);border-radius:var(--r-xl);padding:10px 14px;align-items:center;gap:10px;box-shadow:var(--sh-lg);margin-bottom:14px;flex-wrap:wrap">
@@ -1591,10 +1578,10 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <!-- HEATMAP -->
 <div id="screen-plan" class="screen">
-<div class="wrap" style="padding-bottom:100px;max-width:900px">
-  <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
-    <button class="btn btn-sm btn-g" onclick="switchTab('home')" style="flex-shrink:0"><span class="ms" style="font-size:16px">arrow_back</span></button>
-    <div><p style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--on-sv);margin-bottom:2px">Révision intelligente</p><h1 class="hf" style="font-size:22px;font-weight:800">Plan de révision</h1></div>
+<div class="wrap">
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Révision intelligente</p><h1 class="hub-title">Plan de révision</h1></div>
   </div>
   <div id="plan-content"></div>
 </div>
@@ -1602,9 +1589,9 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <div id="screen-heatmap" class="screen">
 <div class="wrap">
-  <div class="kmy-head" style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
-    <button class="hub-back" onclick="showScreen('profil-hub')" aria-label="Retour" title="Retour"><span class="ms">arrow_back</span></button>
-    <div><p style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--on-sv);margin-bottom:4px">Visualisation</p><h1 class="hf" style="font-size:22px;font-weight:800">Carte de Maîtrise</h1></div>
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="showScreen('profil-hub')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Visualisation</p><h1 class="hub-title">Carte de maîtrise</h1></div>
   </div>
   <div id="heatmap-content"></div>
 </div>
@@ -1613,9 +1600,9 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <!-- BRAIN DUMP -->
 <div id="screen-braindump" class="screen">
 <div class="wrap">
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
-    <div><p style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--on-sv);margin-bottom:4px">Mode Mémorisation</p><h1 class="hf" style="font-size:22px;font-weight:800">Brain Dump</h1></div>
-    <button class="btn btn-sm btn-g" onclick="backFromBrainDump()">← Retour</button>
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="backFromBrainDump()" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Mémorisation</p><h1 class="hub-title">Brain Dump</h1></div>
   </div>
   <div id="braindump-content"></div>
 </div>
@@ -1626,19 +1613,11 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <div class="wrap" style="padding-bottom:100px">
 
   <!-- Header -->
-  <div class="audio-hub-header">
-    <div>
-      <p class="audio-eyebrow">Révision auditive</p>
-      <h1 class="hf" style="font-size:26px;font-weight:800">Mes Enregistrements</h1>
-    </div>
-    <div style="display:flex;gap:8px">
-      <button class="btn btn-g" onclick="audioOpenNewFolder()" style="font-size:13px">
-        <span class="ms" style="font-size:15px;vertical-align:middle">create_new_folder</span> Dossier
-      </button>
-      <button class="btn btn-p" onclick="audioOpenRecordModal(null)" style="font-size:13px">
-        <span class="ms" style="font-size:15px;vertical-align:middle">mic</span> Enregistrer
-      </button>
-    </div>
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Révision auditive</p><h1 class="hub-title">Mes enregistrements</h1></div>
+    <button class="btn btn-sm btn-g" onclick="audioOpenNewFolder()"><span class="ms">create_new_folder</span> Nouveau dossier</button>
+    <button class="btn btn-sm btn-p" onclick="audioOpenRecordModal(null)"><span class="ms">mic</span> Enregistrer</button>
   </div>
 
   <!-- Upload zone -->
@@ -1663,26 +1642,13 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <!-- AUDIO FOLDER VIEW -->
 <div id="screen-audio-folder" class="screen">
-<div class="wrap" style="padding-bottom:100px">
-  <div style="margin-bottom:18px">
-    <button class="btn btn-sm btn-g" onclick="showScreen('audio')" style="margin-bottom:12px">← Retour</button>
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-      <div>
-        <p class="audio-eyebrow">Dossier</p>
-        <h1 class="hf" style="font-size:24px;font-weight:800" id="audio-folder-title">Dossier</h1>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-g" onclick="audioUploadToFolder()" style="font-size:13px">
-          <span class="ms" style="font-size:14px;vertical-align:middle">upload</span> Importer
-        </button>
-        <button class="btn btn-p" onclick="audioOpenRecordModal(window._audioCurFolder)" style="font-size:13px">
-          <span class="ms" style="font-size:14px;vertical-align:middle">mic</span> Enregistrer
-        </button>
-        <button class="btn btn-g" onclick="audioEditFolder(window._audioCurFolder)" style="font-size:13px">
-          <span class="ms" style="font-size:14px;vertical-align:middle">edit</span>
-        </button>
-      </div>
-    </div>
+<div class="wrap">
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="showScreen('audio')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Dossier</p><h1 class="hub-title" id="audio-folder-title" translate="no">Dossier</h1></div>
+    <button class="btn btn-sm btn-g" onclick="audioEditFolder(window._audioCurFolder)"><span class="ms">edit</span> Modifier</button>
+    <button class="btn btn-sm btn-g" onclick="audioUploadToFolder()"><span class="ms">upload</span> Importer</button>
+    <button class="btn btn-sm btn-p" onclick="audioOpenRecordModal(window._audioCurFolder)"><span class="ms">mic</span> Enregistrer</button>
   </div>
   <div id="audio-folder-list"></div>
 </div>
@@ -2195,20 +2161,14 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <!-- ══════════ SCREEN: PROMPT STUDIO ══════════ -->
 <div id="screen-prompts" class="screen">
-  <div class="wrap">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding-top:4px">
-      <div>
-        <button onclick="goBack()" class="btn btn-sm btn-g" style="margin-bottom:10px">← Retour</button>
-        <h2 class="hf" style="font-size:22px;font-weight:800"><span class="ms" style="font-size:20px;vertical-align:middle;margin-right:4px">auto_awesome</span>Prompt Studio</h2>
-        <p class="muted" style="margin-top:2px;font-size:13px">Tes prompts IA, toujours à portée</p>
-      </div>
-    </div>
-    <div id="prompts-list" style="margin-top:16px"></div>
-    <div style="height:88px"></div>
+<div class="wrap">
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="goBack()" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Réviser autrement</p><h1 class="hub-title">Studio</h1></div>
+    <button class="btn btn-sm btn-p" onclick="openPromptNew()"><span class="ms">add</span> Nouveau prompt</button>
   </div>
-  <button onclick="openPromptNew()" title="Nouveau prompt" style="position:fixed;bottom:76px;right:20px;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--primary) 0%,#a78bfa 100%);color:#fff;border:none;cursor:pointer;box-shadow:0 4px 20px rgba(124,58,237,.35);display:flex;align-items:center;justify-content:center;z-index:200;transition:transform .15s">
-    <span class="ms" style="font-size:26px">add</span>
-  </button>
+  <div id="prompts-list"></div>
+</div>
 </div>
 
 <!-- ══════════ MODAL: PROMPT EDIT ══════════ -->
@@ -2235,23 +2195,21 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
   <!-- VUE LISTE des matières -->
   <div id="pg-list-view" class="wrap">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;padding-top:4px">
-      <button class="ib" onclick="showScreen('home')" aria-label="Retour à l'accueil"><span class="ms" aria-hidden="true">arrow_back</span></button>
-      <div style="flex:1">
-        <h2 class="hf" style="font-size:22px;font-weight:800"><span class="ms" style="font-size:20px;vertical-align:middle;margin-right:6px">school</span>Mes Partiels</h2>
-        <p style="font-size:12px;color:var(--on-sv);margin-top:1px">Suis ta progression avant chaque exam</p>
-      </div>
-      <button class="btn btn-sm btn-g" onclick="openModal('modal-partiel-import')"><span class="ms" style="font-size:14px;vertical-align:middle">content_paste</span> Importer</button>
-    </div>
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Organiser</p><h1 class="hub-title">Mes partiels</h1></div>
+    <button class="btn btn-sm btn-g" onclick="openModal('modal-partiel-import')"><span class="ms">content_paste</span> Importer</button>
+    <button class="btn btn-sm btn-p" onclick="openPartielGroupModal(null)"><span class="ms">add</span> Nouvelle matière</button>
+  </div>
     <!-- Layout 2 colonnes -->
-    <div id="pg-split-layout" style="display:flex;gap:16px;align-items:flex-start">
+    <div id="partiels-stats" class="partiels-stats-card"></div>
+    <div id="pg-split-layout">
       <!-- Colonne gauche : stats + matières -->
-      <div id="pg-left-col" style="flex:1;min-width:0">
-        <div id="partiels-stats" class="partiels-stats-card" style="margin-bottom:16px"></div>
+      <div id="pg-left-col">
         <div id="pg-matieres-grid"></div>
       </div>
       <!-- Colonne droite : emploi du temps global -->
-      <div id="pg-right-col" style="flex:1;min-width:0;display:none">
+      <div id="pg-right-col" style="display:none">
         <div id="pg-intensif-preview"></div>
       </div>
     </div>
@@ -2624,17 +2582,14 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <!-- ══════════════════ DIAGRAM HUB ══════════════════ -->
 <div id="screen-diagram" class="screen">
-  <div class="topbar">
-    <button class="icon-btn" onclick="switchTab('home')" aria-label="Retour à l'accueil"><span class="ms" aria-hidden="true">arrow_back</span></button>
-    <span class="topbar-title">Diagrammes</span>
-    <button class="icon-btn" onclick="newDg()" aria-label="Nouveau diagramme"><span class="ms" aria-hidden="true">add</span></button>
+<div class="wrap">
+  <div class="hub-header kc-pagehead k176-h">
+    <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
+    <div class="k176-ht"><p class="hub-kicker">Réviser autrement</p><h1 class="hub-title">Diagrammes</h1></div>
+    <button class="btn btn-sm btn-p" onclick="newDg()"><span class="ms">add</span> Nouveau diagramme</button>
   </div>
-  <div class="wrap" style="padding-top:72px;padding-bottom:100px">
-    <div id="dg-hub-list"></div>
-    <button class="btn btn-p" onclick="newDg()" style="width:100%;margin-top:4px">
-      <span class="ms" style="font-size:16px">add</span> Nouveau diagramme
-    </button>
-  </div>
+  <div id="dg-hub-list" class="k176-grid"></div>
+</div>
 </div>
 
 <!-- ══════════════════ DIAGRAM EDITOR ══════════════════ -->
@@ -2951,18 +2906,18 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <script>KBoot([
   "js/data.js?v=21",
   "js/kc-lang.js?v=4",
-  "js/content.js?v=85",
+  "js/content.js?v=86",
   "js/quiz.js?v=15",
-  "js/ui.js?v=35",
+  "js/ui.js?v=36",
   "js/premium.js?v=11",
   "js/features.js?v=7",
   "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
   "js/imaging.js?v=4",
-  "js/mindmap.js?v=18",
+  "js/mindmap.js?v=19",
   "js/mindmap-extra.js?v=3",
   "js/mindmap-review.js?v=2",
   "js/integrations.js?v=13",
-  "js/diagram.js?v=2",
+  "js/diagram.js?v=3",
   "js/friends.js?v=5",
   "js/audio.js?v=2",
   "js/datepicker.js?v=1",
@@ -2976,7 +2931,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/home-v2.js?v=3",
   "js/config.js?v=3",
   "js/gamification.js?v=14",
-  "js/agenda.js?v=4",
+  "js/agenda.js?v=5",
   "js/social.js?v=14",
   "js/kc-sync.js?v=6",
   "js/city.js?v=46",
@@ -2985,11 +2940,11 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/flashcards-cobalt.js?v=9",
   "js/ai-gemini.js?v=7",
   "js/fc-editor.js?v=10",
-  "js/ultra-ai.js?v=5",
+  "js/ultra-ai.js?v=6",
   "js/cobalt-plus.js?v=10",
   "js/ux-cobalt.js?v=6",
   "js/kc-extras.js?v=4",
-  "js/atelier-ia.js?v=5",
+  "js/atelier-ia.js?v=6",
   "js/kc-home-plus.js?v=8",
   "js/kc-layout.js?v=13",
   "js/kc-stats.js?v=10",
@@ -3003,7 +2958,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   "js/fc-import-ai.js?v=4",
   "js/kc-drive.js?v=4",
   "js/kc-onboard.js?v=4",
-  "js/kc-plan.js?v=2",
+  "js/kc-plan.js?v=3",
   "js/kc-buddy.js?v=3",
   "js/kc-imgedit.js?v=1",
   "js/kc-music.js?v=8",

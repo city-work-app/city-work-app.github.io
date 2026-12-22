@@ -240,7 +240,8 @@ function _socialRenderAuth(msg,isErr){
     </div>
     <div class="fg2"><label class="fl" for="au-school">École / fac (facultatif)</label><input class="fi" id="au-school" maxlength="60" value="${_socEsc(localStorage.getItem('kp_school')||'')}" placeholder="ex : Université Lyon 3"><small class="soc-hint">Pour trouver les cours de ta promo et le classement de ta fac.</small></div>
     <button class="btn btn-p soc-wide" id="au-go" onclick="_socialDoSignup()">Créer mon compte</button>
-    <p class="soc-small">Ton XP, ton personnage et ta carrière seront sauvegardés sur ton compte. Tes cours restent sur ton appareil, sauf ceux que tu choisis de partager.</p>`;
+    <p class="soc-small">Ton XP, ton personnage et ta carrière seront sauvegardés sur ton compte. Tes cours aussi, dans un espace privé, pour les retrouver sur tous tes appareils. Tu peux tout effacer quand tu veux.</p>
+    <p class="soc-small">En créant un compte, tu confirmes avoir 15 ans ou plus (ou l’accord d’un parent) et tu acceptes les <a href="#" data-kl="cgu">conditions d’utilisation</a>. Voir aussi la <a href="#" data-kl="priv">confidentialité</a>.</p>`;
   else if(_authMode==='login')form=`
     <div class="fg2"><label class="fl" for="au-email">E-mail</label><input class="fi" id="au-email" type="email" autocomplete="email" placeholder="toi@exemple.fr"></div>
     <div class="fg2"><label class="fl" for="au-pass">Mot de passe</label><input class="fi" id="au-pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')_socialDoLogin()"></div>
@@ -703,6 +704,7 @@ async function socialOpenFriend(id){
         :'<p class="soc-empty">Aucun cours partagé.</p>'}</div>
       <div class="fr" style="margin-top:16px;justify-content:space-between">
         ${p.is_friend?`<button class="soc-link danger" onclick="kcConfirm('Retirer ${_socEsc(_socName(p).replace(/'/g,'’'))} de tes amis ?',{ok:'Retirer',danger:true}).then(ok=>{if(ok)socialRemove('${p.id}')})">Retirer de mes amis</button>`:'<span></span>'}
+        <button type="button" class="klg-flag" data-kcrep="user|${p.id}|${_socEsc(_socName(p))}"><span class="ms">flag</span>Signaler</button>
         <button class="btn btn-g" onclick="closeModal('modal-soc-friend')">Fermer</button>
       </div>`;
     body.dataset.house=JSON.stringify({name:_socName(p),level:p.level,char:p.avatar,items:p.house||[]});
@@ -833,6 +835,7 @@ function _socialRenderShareFolder(body,s){
     ${already?`<small class="soc-hint ok">Déjà partagé : il sera mis à jour avec ta dernière version.</small>`:''}
     <div class="fl">Qui peut le voir ?</div>
     <div class="sh-vis">${Object.entries(SOCIAL_VIS).map(([k,v])=>`<button class="sh-vis-opt${s.vis===k?' on':''}" onclick="_shareSel.vis='${k}';_socialRenderShare()"><span class="ms">${v.icon}</span><b>${v.name}</b><small>${v.desc}</small></button>`).join('')}</div>
+    ${s.vis==='public'?`<label class="klg-ck"><input type="checkbox" id="sh-right"${s.right?' checked':''} onchange="_shareSel.right=this.checked"><span><b>J’ai le droit de le publier</b><small>Ce sont mes propres mots, ou l’auteur est d’accord. Pas le cours d’un prof recopié. <a href="#" data-kl="cgu">Les règles</a></small></span></label>`:''}
     <div class="fl" style="margin-top:14px">Envoyer directement à…</div>
     <div class="sh-friends">${friends.length?friends.map(f=>`<button class="sh-friend${s.to.has(f.id)?' on':''}" onclick="_shareToggle('${f.id}')">${gamAvatarSVG(f.avatar,28)}${_socEsc(_socName(f))}${s.to.has(f.id)?'<span class="ms">check</span>':''}</button>`).join(''):'<span class="soc-empty">Ajoute des amis pour leur envoyer tes dossiers.</span>'}</div>
     ${s.to.size?`<input class="fi" id="sh-msg" maxlength="280" placeholder="Petit message (facultatif)" style="margin-top:10px">`:''}
@@ -863,6 +866,7 @@ function _socialRenderShare(){
     </div>
     <div class="fl">Qui peut le voir ?</div>
     <div class="sh-vis">${Object.entries(SOCIAL_VIS).map(([k,v])=>`<button class="sh-vis-opt${s.vis===k?' on':''}" onclick="_shareSel.vis='${k}';_socialRenderShare()"><span class="ms">${v.icon}</span><b>${v.name}</b><small>${v.desc}</small></button>`).join('')}</div>
+    ${s.vis==='public'?`<label class="klg-ck"><input type="checkbox" id="sh-right"${s.right?' checked':''} onchange="_shareSel.right=this.checked"><span><b>J’ai le droit de le publier</b><small>Ce sont mes propres mots, ou l’auteur est d’accord. Pas le cours d’un prof recopié. <a href="#" data-kl="cgu">Les règles</a></small></span></label>`:''}
     <div class="fl" style="margin-top:14px">Envoyer directement à…</div>
     <div class="sh-friends">${friends.length?friends.map(f=>`<button class="sh-friend${s.to.has(f.id)?' on':''}" onclick="_shareToggle('${f.id}')">${gamAvatarSVG(f.avatar,28)}${_socEsc(_socName(f))}${s.to.has(f.id)?'<span class="ms">check</span>':''}</button>`).join(''):'<span class="soc-empty">Ajoute des amis pour leur envoyer tes cours.</span>'}</div>
     ${s.to.size?`<input class="fi" id="sh-msg" maxlength="280" placeholder="Petit message (facultatif)" style="margin-top:10px">`:''}
@@ -882,6 +886,7 @@ async function socialDoShare(){
   try{if(!payload.cat){const pf=(localStorage.getItem('kp_prof')||'').replace(/"/g,'');if(/^[a-z]{2,10}$/.test(pf)&&pf!=='autre')payload.cat=pf;}
     const sc=(localStorage.getItem('kp_school')||'').trim(),yr=(localStorage.getItem('kp_promo')||'').trim();
     if(sc&&!payload.school)payload.school=sc.slice(0,60);if(yr&&!payload.year)payload.year=yr.slice(0,24);}catch(e){}   /* v85 : Drive par filière, école et promo */   /* v84 : rubrique du Drive commun (kiné, véto…) */
+  if(s.vis==='public'&&!s.right){const k=document.getElementById('sh-right');if(k){const l=k.closest('label');l.classList.remove('need');void l.offsetWidth;l.classList.add('need');l.scrollIntoView({block:'nearest'});}showNotif('Coche d’abord la case : as-tu le droit de publier ce cours ?','err');return;}   /* v176 */
   const btn=document.getElementById('sh-go');if(btn)btn.disabled=true;
   try{
     if(JSON.stringify(payload).length>1900000)throw new Error('Ce dossier est trop gros pour être partagé d’un coup (images ou très nombreuses questions) : partage ses cours un par un.');
@@ -895,6 +900,7 @@ async function socialDoShare(){
   }catch(e){showNotif(e.message,'err');if(btn)btn.disabled=false;}
 }
 async function socialSetVisibility(id,v){
+  if(v==='public'&&!(await kcConfirm('Rendre ce cours public ?\nPublie seulement tes propres mots, ou un document dont l’auteur est d’accord.',{ok:'Oui, j’ai le droit',danger:false,icon:'public'}))){if(document.body.dataset.screen==='social')_socialRenderCourses();return;}
   try{await _rpc('set_course_visibility',{p_id:id,p_visibility:v});showNotif('Visibilité : '+SOCIAL_VIS[v].name,'ok');}catch(e){showNotif(e.message,'err');}
 }
 async function socialUnshare(id){
@@ -933,6 +939,7 @@ async function socialOpenCourse(id,inboxId,pub){   /* v75 : pub = cours du Drive
       <div class="fr" style="gap:8px;margin-top:16px">
         <button class="btn btn-p" onclick="socialImportCourse()"><span class="ms" style="font-size:16px">download</span> ${p.kind==='map'?'Ajouter à mes cartes mentales':p.kind==='fcdeck'?'Ajouter à mes flashcards':already?'Mettre à jour ma copie':p.kind==='subject'?'Importer la matière':p.kind==='folder'?'Importer le dossier':p.annale?'Ajouter à mes annales':'Importer dans mes cours'}</button>
         <button class="btn btn-g" onclick="closeModal('modal-soc-course')">Fermer</button>
+        ${c.owner&&_sbProfile&&c.owner.id===_sbProfile.id?'':`<button type="button" class="klg-flag" data-kcrep="course|${c.id}|${_socEsc(c.title)}"><span class="ms">flag</span>Signaler</button>`}
       </div>`;
   }catch(e){body.innerHTML=`<p class="soc-empty">${_socEsc(e.message)}</p><div class="fr"><button class="btn btn-g" onclick="closeModal('modal-soc-course')">Fermer</button></div>`;}
 }

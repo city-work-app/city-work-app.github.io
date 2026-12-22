@@ -96,8 +96,7 @@ function renderSetup(){
   root.innerHTML=U.smart?smartSetupHTML(s,langKnown):`
   <div class="ua-setup">
     <div class="ua-hero">
-      <div class="ua-badge"><span class="ms">auto_awesome</span>Apprentissage Ultra</div>
-      <h1>Ton prof particulier, <em>quand tu veux</em></h1>
+      <div class="hub-header kc-pagehead k176-h"><button class="hub-back" onclick="showScreen('outils')" aria-label="Retour"><span class="ms">arrow_back</span></button><div class="k176-ht"><p class="hub-kicker">Ton prof particulier</p><h1 class="hub-title">Apprentissage Ultra</h1></div></div>
       <p>Envoie ton cours en PDF : l’IA te l’explique pas à pas, te pose des questions pour vérifier que tu as compris, et répond à tout, dans la langue de ton choix.</p>
     </div>
     <div class="ua-grid">
@@ -162,8 +161,7 @@ function smartSetupHTML(s,langKnown){
   return `
   <div class="ua-setup">
     <div class="ua-hero">
-      <div class="ua-badge"><span class="ms">psychology</span>Révision intelligente</div>
-      <h1>Ton dossier, <em>expliqué ou en quiz</em></h1>
+      <div class="hub-header kc-pagehead k176-h"><button class="hub-back" onclick="showScreen('modes-hub')" aria-label="Retour"><span class="ms">arrow_back</span></button><div class="k176-ht"><p class="hub-kicker">Ton dossier, expliqué ou en quiz</p><h1 class="hub-title">Révision intelligente</h1></div></div>
       <p>Choisis une matière ou un dossier : l’IA part de tes questions les plus fragiles (algorithme d’oubli), t’interroge de façon interactive ou t’explique le cours comme un prof. Tu peux lui écrire à tout moment pour changer ta demande, dans la langue que tu veux.</p>
     </div>
     <div class="ua-grid">

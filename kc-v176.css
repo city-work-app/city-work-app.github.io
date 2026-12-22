@@ -1,0 +1,83 @@
+/* ═══════════ kc-v176.css (22 déc. 2026) — toutes les pages pareilles ═══════════
+   En-tête unique : .hub-header.kc-pagehead(.k176-h) = flèche ronde + petit mot + titre 34 px + boutons.
+   Largeur unique : 1080 px. Coins : 16 px (blocs), 14 px (tuiles). Nouvelle page → reprendre ce gabarit. */
+/* 1. largeur */
+body.cobalt :is(#screen-partiels,#screen-diagram,#screen-concepts,#screen-imaging,#screen-plan,#screen-heatmap,#screen-braindump,#screen-audio,#screen-audio-folder,#screen-prompts,#screen-matieres-hub,#screen-matiere-options,#screen-outils,#screen-profil-hub,#screen-modes-hub,#screen-mindmap,#screen-manage,#screen-agenda,#screen-social,#screen-profil) .wrap{max-width:1080px!important;margin-left:auto;margin-right:auto;box-sizing:border-box}
+body.cobalt :is(#screen-partiels,#screen-diagram,#screen-concepts,#screen-imaging,#screen-plan,#screen-heatmap,#screen-braindump,#screen-audio,#screen-audio-folder,#screen-prompts,#screen-mindmap) .wrap{padding-top:88px!important;padding-bottom:100px!important}
+#km-hub{max-width:none}
+body.cobalt #screen-atelier .kia-wrap{max-width:1080px;padding-top:24px;box-sizing:border-box}
+/* 2. en-têtes */
+body.cobalt .hub-header{margin-bottom:22px}
+body.cobalt .screen .hub-title{font-size:34px!important;font-weight:600!important;letter-spacing:-.025em;line-height:1.1}
+body.cobalt .screen .hub-kicker{font:700 11px var(--kc-font);letter-spacing:.14em;color:var(--kc-primary-text)}
+.k176-h .k176-ht{flex:1 1 0;min-width:0}
+body.cobalt .screen .k176-h .hub-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:3px}
+body.cobalt .hub-header>.btn{flex:none;height:40px;margin:0;padding:0 16px 0 13px;display:inline-flex;align-items:center;gap:7px;border-radius:12px;font-size:14px;white-space:nowrap}
+body.cobalt .hub-header>.btn .ms{font-size:19px!important;margin:0!important}
+body.cobalt .hub-header.k176-h{gap:10px}.hub-header.k176-h>.hub-back{margin-right:4px}
+body.cobalt .ks3-head h1{font-size:34px;font-weight:600;line-height:1.1}
+body.cobalt .ag-title{font-size:34px;line-height:1.1}
+body.cobalt .ag-hero{align-items:center}
+.k176-ag{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 14px;min-width:0}.k176-ag .ag-stats{grid-column:1/-1}
+body.cobalt .k176-ag .ag-title{margin:0}
+body.cobalt .ua-setup{max-width:1080px;padding:24px 20px 80px;box-sizing:border-box}
+body.cobalt .ua-hero{max-width:none;margin:0 0 24px;text-align:left}
+body.cobalt .ua-hero h1{margin:0}body.cobalt .ua-hero p:not(.hub-kicker){max-width:760px}
+.kia-hero{padding:0 0 26px}
+/* 3. briques communes */
+.k176-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.k176-sec{display:flex;align-items:baseline;gap:8px;margin:0 2px 12px;font:600 18px var(--kc-font);letter-spacing:-.01em;color:var(--kc-ink)}.k176-sec small{font-size:14px;font-weight:500;color:var(--kc-ink-2)}
+.k176-tile{display:flex;flex-direction:column;gap:5px;min-width:0;padding:14px 16px 16px;border:1px solid var(--kc-border);border-radius:14px;background:var(--kc-surface);box-shadow:var(--kc-shadow-card);font-family:var(--kc-font);cursor:pointer;transition:border-color .14s,background-color .14s}
+.k176-tile:hover{border-color:color-mix(in srgb,var(--kc-primary) 45%,var(--kc-border))}
+.k176-tile:focus-visible{outline:2px solid var(--kc-primary);outline-offset:2px}
+.k176-tile b{font-size:16px;font-weight:600;color:var(--kc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k176-tile small{font-size:13px;line-height:1.4;color:var(--kc-ink-2)}
+.k176-tt{display:flex;align-items:center;gap:8px;min-height:36px}.k176-tt b{flex:1;min-width:0}
+.k176-ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;margin-right:auto;background:var(--kc-primary-soft);color:var(--kc-primary-text)}.k176-ic .ms{font-size:20px}
+.k176-mini{flex:none;width:34px;height:34px;margin-right:-6px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--kc-ink-2);cursor:pointer}.k176-mini:hover{background:color-mix(in srgb,var(--kc-ink) 8%,transparent);color:var(--kc-ink)}.k176-mini .ms{font-size:20px}
+.k176-bar{height:6px;margin:8px 0 4px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--kc-ink) 12%,transparent)}.k176-bar i{display:block;height:100%;border-radius:99px}
+.k176-ft{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;color:var(--kc-ink-2)}.k176-ft span:first-child{color:var(--kc-ink)}
+.k176-pt.past{background:none;box-shadow:none}.k176-pt.past b{color:var(--kc-ink-2)}
+.k176-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:56px 24px;border:1px dashed var(--kc-border);border-radius:16px;text-align:center;font-family:var(--kc-font)}
+.k176-empty>.ms{font-size:36px;color:var(--kc-ink-2)}.k176-empty b{font-size:17px;font-weight:600;color:var(--kc-ink)}.k176-empty p{margin:0 0 10px;max-width:420px;font-size:14px;line-height:1.5;color:var(--kc-ink-2)}
+/* 4. Mes partiels : toute la largeur, planning à droite quand il existe */
+#pg-split-layout{display:flex;gap:24px;align-items:flex-start}
+#pg-left-col{flex:1 1 0;max-width:none;min-width:0}#pg-right-col{flex:0 0 380px;max-width:380px;min-width:0}
+/* 5. Mes concepts */
+.k176-cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-bottom:16px}
+#screen-concepts .cpt-card{margin:0;border-radius:14px;padding:14px 16px;box-shadow:none}
+#screen-concepts .cpt-card:hover{transform:none;border-color:color-mix(in srgb,var(--kc-primary) 45%,var(--kc-border))}
+#screen-concepts .cpt-term{font-size:15px;font-weight:600}
+#screen-concepts .cpt-nodef{color:var(--kc-ink-2);font-style:normal;opacity:1}
+#screen-concepts .cpt-meta{font-size:12px}
+#screen-concepts .cfoldr{margin-bottom:12px;border:1px solid var(--kc-border);border-radius:16px;box-shadow:none}
+#screen-concepts .cfoldr-hdr{padding:14px 16px}#screen-concepts .cfoldr-name{font-size:16px;font-weight:600}
+#screen-concepts .cfoldr-body{padding:12px;border-top:1px solid var(--kc-border)}#screen-concepts .cfoldr-body .k176-cg{margin-bottom:4px}
+#screen-concepts .cfoldr-body .cpt-card{background:var(--kc-surface-2)}
+#screen-concepts .sl{display:block;margin:18px 2px 12px!important;font:600 16px var(--kc-font);letter-spacing:-.01em;text-transform:none;color:var(--kc-ink)}
+#screen-concepts.k176-in .wrap>.kc-pagehead,#screen-concepts.k176-in #concepts-today{display:none}
+/* 6. coins : les anciens blocs à 24 px reviennent à 16 */
+body.cobalt :is(#screen-manage,#screen-audio,#screen-audio-folder,#screen-heatmap,#screen-plan,#screen-imaging,#screen-partiels,#screen-braindump,#screen-prompts,#screen-friends){--r-xl:16px}
+body.cobalt :is(#screen-manage .settings-card,#screen-audio .audio-upload-zone){border-radius:16px!important}
+body.cobalt #screen-audio .audio-upload-zone{border-width:1.5px}
+/* 7. Cartes mentales : mêmes couleurs et même police que le reste (l'éditeur ne change pas) */
+html body.cobalt #km-hub{--km-panel:var(--kc-surface);--km-border:var(--kc-border);--km-text:var(--kc-ink);--km-muted:var(--kc-ink-2);--km-bg:var(--kc-surface-2)}
+body.cobalt #km-hub,body.cobalt #km-hub :not(.ms):not(svg *){font-family:var(--kc-font)}
+#km-hub .kmh-head{align-items:center;gap:6px 18px;margin-top:0}
+#km-hub .kmh-ttl{flex:1 1 320px;max-width:none;margin:0}
+#km-hub .k176-lead{order:3;flex:1 1 100%;margin:0 0 4px;font-size:14px;color:var(--kc-ink-2)}
+/* 8. téléphone */
+@media (max-width:900px){#pg-split-layout{flex-direction:column}#pg-left-col,#pg-right-col{flex:none;width:100%;max-width:none}}
+@media (max-width:640px){
+  body.cobalt .screen .hub-title,body.cobalt .ks3-head h1{font-size:26px!important}body.cobalt .ag-title{font-size:26px}
+  .hub-header.k176-h{flex-wrap:wrap}.k176-h .k176-ht{flex:1 1 calc(100% - 60px)}
+  body.cobalt .hub-header.k176-h>.btn{flex:1 1 auto;justify-content:center;padding:0 12px}
+  .k176-cg{grid-template-columns:1fr}
+}
+/* 9. Profil : la bannière prend toute la largeur */
+.kvt-ban{width:100%;box-sizing:border-box}
+/* 10. Studio */
+#prompts-list{display:grid;gap:12px}
+.k176-pr{cursor:default}
+.k176-px{margin:6px 0 8px;padding:12px 14px;border-radius:10px;background:var(--kc-surface-2);color:var(--kc-ink-2);font-size:13.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.k176-px.open{max-height:320px;overflow-y:auto}
+.k176-pa{display:flex;gap:8px}
