@@ -256,17 +256,45 @@ function startFrom(g){
   else if(g==='exam'){if(!call('kcPlanOpen'))call('openExamManager');}
 }
 
+/* ───────── Cours d'exemple de la filière (v183) ─────────
+   Remplacé seulement s'il est intact : c'est le seul cours, et aucune de ses questions n'a reçu de réponse. */
+function demoOld(){
+  try{
+    if(courses.length!==1||folders.length!==1||subFolders.length)return null;
+    const c=courses[0];if(!c.demo&&c.name!=='SDRC I')return null;if(c.folderId!==folders[0].id)return null;
+    const Q=questions;if(Q.some(q=>q.courseId!==c.id||(diffData&&diffData[q.id])||(questionStats&&questionStats[q.id])))return null;
+    if(!c.demo&&Q.length!==25)return null;
+    const s=typeof session!=='undefined'?session:null;if(s&&document.body.dataset.screen==='quiz')return null;
+    return c;
+  }catch(e){return null;}
+}
+let demoN=0;
+async function demoFit(){
+  const p=prof();if(!p||p==='autre')return;
+  let c=demoOld();if(!c||(c.demo||'kine')===p)return;
+  const my=++demoN;try{await KNeed('demo',true);}catch(e){return;}
+  const X=window.KC_DEMO&&KC_DEMO[p];c=demoOld();if(my!==demoN||prof()!==p||!X||!c)return;
+  const f=folders[0],id=uid();
+  f.name=X.f;c.id=id;c.name=X.n;c.demo=p;
+  questions=X.q.map(q=>({id:uid(),courseId:id,question:q[0],answers:q[1].slice(),correct:q[2],expl:q[3]}));
+  fiches=X.md?[{id:uid(),courseId:id,content:X.md,updatedAt:new Date().toISOString()}]:[];
+  saveAll();
+  try{if(document.body.dataset.screen==='home'&&typeof renderHome==='function')renderHome();}catch(e){}
+}
+window.kcDemoFit=demoFit;
+document.addEventListener('kc-prof',demoFit);
+
 /* ───────── Démarrage ───────── */
 /* nouveau = seulement le cours d'exemple « SDRC I » (data.js le crée pour tout le monde) et presque aucune réponse */
 function isNewUser(){
-  try{const C=typeof courses!=='undefined'?courses:[];if(C.some(c=>c.name!=='SDRC I'))return false;}catch(e){}
+  try{const C=typeof courses!=='undefined'?courses:[];if(C.some(c=>!c.demo&&c.name!=='SDRC I'))return false;}catch(e){}
   try{if(typeof stats!=='undefined'&&(stats.totalAnswered||0)>15)return false;}catch(e){}
   return true;
 }
 function boot(){
-  applyFil();
+  applyFil();demoFit();
   if(LS('kp_onb','')!=='1'&&isNewUser()&&!/[?&]notour\b/.test(location.search)){
-    setTimeout(()=>{if(!document.querySelector('.mdbg.open,#kc-dlg,#kob'))window.kcOnboard();},1400);
+    setTimeout(()=>{if(!document.querySelector('.mdbg.open,#kc-dlg,#kob'))window.kcOnboard();},700);
   }
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();

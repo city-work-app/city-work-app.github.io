@@ -272,7 +272,7 @@ window.uaPickFile=async function(f){
   if(f.size>80*1024*1024){showNotif('PDF trop gros (80 Mo max)','err');return;}
   try{
     const buf=await f.arrayBuffer();
-    let pages=0;try{if(typeof pdfjsLib!=='undefined'){const d=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;pages=d.numPages;U.pdf=d;}}catch(e){U.pdf=null;}
+    let pages=0;try{await KNeed('pdf');if(typeof pdfjsLib!=='undefined'){const d=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;pages=d.numPages;U.pdf=d;}}catch(e){U.pdf=null;}
     U.src={kind:'pdf',file:f,name:f.name,size:f.size,pages,buf,mode:f.size<=14*1024*1024?'pdf':'text'};
     renderSetup();
   }catch(e){showNotif('Impossible de lire ce PDF','err');}

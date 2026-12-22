@@ -176,6 +176,50 @@ window.KStore={
 /* ── Démarrage de l'appli : KBoot([... scripts ...]) ──
    Les scripts sont chargés une fois IndexedDB lue. Pour eux rien ne change : la page est annoncée « en cours de
    chargement », et leurs écouteurs DOMContentLoaded / load sont appelés à la fin, dans l'ordre. */
+/* v182 : KPre(liste) dans le <head> : les scripts se téléchargent pendant que la page se lit, KBoot les lance ensuite */
+window.KPre=function(list){list.forEach(function(src){if(/^https?:/.test(src))return;var l=document.createElement('link');l.rel='preload';l.as='script';l.href=src;document.head.appendChild(l);});};
+
+/* v182 : groupes de scripts chargés seulement quand on en a besoin (PDF, sujets, cartes mentales).
+   KLazy({nom:{files:[…],stubs:['fonctionPublique',…],each:{'js/x.js':fn}}}) dans index.html, AVANT KBoot.
+   KNeed('pdf') → promesse (immédiate si déjà là). Les « stubs » : la vraie fonction n'est pas encore là → on charge puis on l'appelle.
+   Quelqu'un qui revient : tout se charge juste après l'affichage. Un nouveau : quand il quitte l'accueil (ou après 25 s).
+   Évènement document 'kc-lazy' (detail = nom) quand un groupe est prêt. */
+var LZ={};
+window.KLazy=function(g){
+  Object.keys(g).forEach(function(n){LZ[n]={def:g[n],p:null,ok:false};
+    (g[n].stubs||[]).forEach(function(f){var s=function(){var a=arguments,t=this;return window.KNeed(n).then(function(){if(window[f]&&window[f]!==s)return window[f].apply(t,a);},function(){});};s._stub=n;window[f]=s;});});
+};
+function lazyScript(src,k){return new Promise(function(res,rej){
+  var s=document.createElement('script');s.src=k?src+(src.indexOf('?')<0?'?':'&')+'r='+k:src;s.async=false;
+  s.onload=res;s.onerror=function(){s.remove();if(k>=2)rej(new Error(src));else setTimeout(function(){lazyScript(src,(k||0)+1).then(res,rej);},700);};
+  document.body.appendChild(s);});}
+window.KNeed=function(n,quiet){
+  var g=LZ[n];if(!g||g.ok)return Promise.resolve();
+  if(!quiet&&!g.said){g.said=1;setTimeout(function(){if(!g.ok&&g.p&&window.showNotif)window.showNotif('Ouverture…');},600);}
+  if(!g.p){
+    /* téléchargés ensemble, lancés dans l'ordre */
+    window.KPre(g.def.files);
+    g.p=g.def.files.reduce(function(p,src){return p.then(function(){return lazyScript(src);}).then(function(){var f=(g.def.each||{})[src.split('?')[0]];if(f)f();});},Promise.resolve())
+      .then(function(){g.ok=true;document.dispatchEvent(new CustomEvent('kc-lazy',{detail:n}));})
+      .catch(function(e){g.p=null;g.said=0;console.error('[City Work] chargement :',e);if(!quiet&&window.showNotif)window.showNotif('Impossible de charger cet outil : vérifie ta connexion puis réessaie.','err');throw e;});
+  }
+  return g.p;
+};
+window.KHas=function(n){return !LZ[n]||LZ[n].ok;};
+var lzT=0;
+function lazyAll(){Object.keys(LZ).filter(function(n){return !LZ[n].def.only;}).reduce(function(p,n){return p.then(function(){return window.KNeed(n,true);});},Promise.resolve()).catch(function(){});}
+function lazyIdle(ms){
+  if(!Object.keys(LZ).length)return;
+  var old=document.documentElement.classList.contains('kp-user');
+  clearTimeout(lzT);lzT=setTimeout(function(){(window.requestIdleCallback||setTimeout)(lazyAll,window.requestIdleCallback?{timeout:3000}:1);},ms||(old?1200:25000));
+}
+/* appelé par showScreen (content.js) */
+window.KScreen=function(id){
+  var need={'annales-hub':['pdf'],mindmap:['map'],'mindmap-editor':['map'],diagram:['map'],atelier:['map']}[id];
+  if(need)need.forEach(function(n){window.KNeed(n).catch(function(){});});
+  else if(id!=='home'&&window._kBooted)lazyIdle(2500);
+};
+
 window.KBoot=function(list){
   var dcl=[],ld=[],done=false,dAdd=document.addEventListener,wAdd=window.addEventListener;
   document.addEventListener=function(t,fn,o){if(!done&&t==='DOMContentLoaded'){dcl.push(fn);return;}return dAdd.call(document,t,fn,o);};
@@ -187,7 +231,9 @@ window.KBoot=function(list){
     try{delete document.readyState;}catch(e){}
     document.addEventListener=dAdd;window.addEventListener=wAdd;
     run(dcl,document,'DOMContentLoaded');
-    var fire=function(){setTimeout(function(){run(ld,window,'load');unboot();},0);};
+    /* v182 : la page se montre dès que l'accueil est prêt (avant : elle attendait la dernière image) */
+    setTimeout(function(){unboot();window._kBooted=Date.now();lazyIdle();},90);
+    var fire=function(){setTimeout(function(){run(ld,window,'load');},0);};
     if(document.readyState==='complete')fire();else wAdd.call(window,'load',fire);
     setTimeout(migrate,2500);
   }
@@ -204,7 +250,7 @@ window.KBoot=function(list){
     if(!left){finish();return;}
     list.forEach(function(src){
       var s=document.createElement('script');s.src=src;s.async=false;
-      s.onload=s.onerror=function(){if(--left<=0)finish();};
+      s.onload=function(){if(--left<=0)finish();};s.onerror=function(){(window._kErr=window._kErr||[]).push('Fichier du site introuvable : '+src.split('?')[0].split('/').pop());if(--left<=0)finish();};
       document.body.appendChild(s);
     });
   }

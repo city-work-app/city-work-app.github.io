@@ -943,7 +943,8 @@ async function socialOpenCourse(id,inboxId,pub){   /* v75 : pub = cours du Drive
       </div>`;
   }catch(e){body.innerHTML=`<p class="soc-empty">${_socEsc(e.message)}</p><div class="fr"><button class="btn btn-g" onclick="closeModal('modal-soc-course')">Fermer</button></div>`;}
 }
-function _socialImportMap(c,p){
+async function _socialImportMap(c,p){
+  await KNeed('map').catch(()=>{});
   const KMx=window.KM;if(!KMx||typeof KMx.createBoard!=='function'){showNotif('Ouvre une fois « Cartes mentales » puis réessaie','err');return;}
   const id=KMx.createBoard(String((p.map&&p.map.name)||c.title||'Carte reçue'),JSON.parse(JSON.stringify(p.map.items||[])),{style:false});
   closeModal('modal-soc-course');

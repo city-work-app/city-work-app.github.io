@@ -37,7 +37,7 @@ form.klg-body{display:flex;flex-direction:column;gap:16px;margin:0}
 .btn.klg-red{background:#d6383d;color:#fff;border-color:transparent}.btn.klg-red:disabled{opacity:.45}
 .klg-delb{display:inline-flex;align-items:center;gap:7px;min-height:40px;margin-top:10px;padding:0 4px;border:0;background:none;color:#e5484d;font:500 14px inherit;font-family:inherit;cursor:pointer}.klg-delb:hover{text-decoration:underline}.klg-delb .ms{font-size:18px}
 .klg-ok{display:grid;justify-items:center;gap:8px;padding:34px 24px;text-align:center}.klg-ok .ms{font-size:38px;color:#2fa36b}.klg-ok b{font-size:17px}.klg-ok p{margin:0 0 8px;font-size:14.5px;color:var(--kc-ink-2)}
-#klg-admb em{margin-left:4px;padding:1px 7px;border-radius:9px;background:rgba(255,255,255,.25);font-style:normal}
+#klg-admb em[hidden],#klg-mesb em[hidden],#klg-mesb[hidden]{display:none}.klg-mes{margin-top:6px}#klg-admb em,#klg-mesb em{margin-left:4px;padding:1px 7px;border-radius:9px;background:rgba(255,255,255,.25);font-style:normal}
 .klg-r{padding:14px 0;border-bottom:1px solid var(--kc-border)}.klg-r header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}.klg-r header em{font-style:normal;color:var(--kc-ink-2)}.klg-r time{margin-left:auto;font-size:13px;color:var(--kc-ink-2)}
 .klg-r p{margin:8px 0;font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}.klg-q{padding:9px 12px;border-radius:10px;background:var(--kc-surface-2)}.klg-r small{font-size:13px;color:var(--kc-ink-2)}.klg-r .klg-acts{margin-top:10px}.klg-off{color:#e5484d}
 /* bouton Signaler */

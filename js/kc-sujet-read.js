@@ -218,7 +218,7 @@ function html(s){
 /* — Word — */
 const kids=(n,l)=>n?[...n.children].filter(c=>c.localName===l):[],kid=(n,l)=>kids(n,l)[0]||null,at=(n,a)=>n?(n.getAttribute('w:'+a)??n.getAttribute(a)):null;
 const xml=s=>new DOMParser().parseFromString(s,'application/xml');
-async function openZip(f){if(typeof JSZip==='undefined')throw fail('Le lecteur de documents n’est pas chargé (pas d’internet ?). Recharge la page.');try{return await JSZip.loadAsync(await f.arrayBuffer());}catch(e){throw fail('Ce fichier est abîmé.');}}
+async function openZip(f){if(window.KNeed)await KNeed('zip').catch(()=>{});if(typeof JSZip==='undefined')throw fail('Le lecteur de documents n’est pas chargé (pas d’internet ?). Recharge la page.');try{return await JSZip.loadAsync(await f.arrayBuffer());}catch(e){throw fail('Ce fichier est abîmé.');}}
 const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',bmp:'image/bmp',svg:'image/svg+xml'};
 async function rels(z,part){const m={},p=part.replace(/([^/]+)$/,'_rels/$1.rels'),f=z.file(p);if(!f)return m;const dir=part.replace(/[^/]+$/,'');
   for(const r of xml(await f.async('string')).getElementsByTagName('Relationship')){let t=r.getAttribute('Target')||'';if(/^https?:/i.test(t))continue;t=t[0]==='/'?t.slice(1):dir+t;while(/[^/]+\/\.\.\//.test(t))t=t.replace(/[^/]+\/\.\.\//,'');m[r.getAttribute('Id')]=t;}return m;}

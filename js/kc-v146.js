@@ -45,6 +45,7 @@ const cut=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
 
 async function open(id,o){
   o=o||{};const tk=++OPN;if(V)close();
+  if(!KHas('pdf')){try{await KNeed('pdf');}catch(e){return;}if(tk!==OPN)return;}   /* v182 */
   if(!E()||typeof pdfjsLib==='undefined'){notif('Le lecteur de PDF n’est pas chargé','err');return;}
   const el=D.createElement('div');el.className='k146';el.id='k146';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','PDF de l’annale');
   el.innerHTML='<div class="k146-ld"><span class="ms">progress_activity</span>Ouverture du PDF…</div>';D.body.appendChild(el);D.documentElement.classList.add('k146-on');

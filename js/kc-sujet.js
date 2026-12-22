@@ -37,18 +37,14 @@ addEventListener('pagehide',()=>{if(svT)flush();});D.addEventListener('visibilit
 const cnt=x=>{const Q=st(x.id).q,o={ok:0,mid:0,nw:0,due:0},T=today()+DAY;(x.qs||[]).forEach(q=>{const a=Q[q];if(!a||a.s==null||a.bl)o.nw++;else{if(a.s===2)o.ok++;else o.mid++;if(a.due&&a.due<T)o.due++;}});return o;};
 const dur=m=>m?(m>=60?`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`:m+' min'):'';
 const items=()=>{relire();return idx().map(x=>{const c=cnt(x);return Object.assign({},x,{n:x.nq,p:x.nq?Math.round(c.ok/x.nq*100):0,c});});};
-const _data=window.kcAhData;
-if(_data)window.kcAhData=()=>{const A=_data();A.sujets=items().sort((a,b)=>(b.at||0)-(a.at||0));return A;};
-const _cards=window.kcAhCards;
-window.kcAhCards=function(t,L){if(t!=='sujets')return _cards.apply(this,arguments);
-  return L.map(x=>window.kcAhTile({id:x.id,name:x.name,k:'sujets',fin:x.fin,p:x.p,meta:[x.fin&&x.finG?`<span translate="no">${esc(x.finG)}</span>`:'',pl(x.nq,'question').replace(' ','\u00a0'),dur(x.min).replace(/ /g,'\u00a0'),x.c.due?`<b class="ksj-due">${x.c.due} à reprendre</b>`:''].filter(Boolean).join(' · ')}));};
-const _list=window.kcAhList;
-window.kcAhList=function(t,X,hit,empty){if(t!=='sujets')return _list.apply(this,arguments);
-  return empty('description','Aucun sujet pour l’instant','Exercices, dissertation, cas pratique, problème de maths, code, QCM à cases… Dépose ton sujet (et son corrigé si tu l’as) : le site le découpe en questions.','<button class="btn btn-p" onclick="KSUJ.pick()">Importer un sujet</button>');};
-const _menu=window.kcAhMenuX;
-window.kcAhMenuX=function(k,id,b){if(k!=='sujets')return _menu&&_menu.apply(this,arguments);
-  const x=idx().find(y=>y.id===id);if(!x)return;
-  window.kcAhMenu(b,[['edit_note','Travailler',()=>open(id)],['timer','Conditions d’examen',()=>open(id).then(()=>examAsk())],['content_cut','Vérifier la découpe',()=>edit(id)],['add_notes','Ajouter un corrigé',()=>pick(id)],'-',['edit','Renommer',()=>rename(id)],['delete','Supprimer',()=>del(id),'bad']]);};
+/* v182 : branché sur la page Annales par kc-v98.js (kcAhData / kcAhCards / kcAhList / kcAhMenuX), car ce fichier arrive après l'accueil */
+const HUB={
+  data:()=>items().sort((a,b)=>(b.at||0)-(a.at||0)),
+  cards(L){return L.map(x=>window.kcAhTile({id:x.id,name:x.name,k:'sujets',fin:x.fin,p:x.p,meta:[x.fin&&x.finG?`<span translate="no">${esc(x.finG)}</span>`:'',pl(x.nq,'question').replace(' ','\u00a0'),dur(x.min).replace(/ /g,'\u00a0'),x.c.due?`<b class="ksj-due">${x.c.due} à reprendre</b>`:''].filter(Boolean).join(' · ')}));},
+  empty(empty){return empty('description','Aucun sujet pour l’instant','Exercices, dissertation, cas pratique, problème de maths, code, QCM à cases… Dépose ton sujet (et son corrigé si tu l’as) : le site le découpe en questions.','<button class="btn btn-p" onclick="KSUJ.pick()">Importer un sujet</button>');},
+  menu(id,b){const x=idx().find(y=>y.id===id);if(!x)return;
+  window.kcAhMenu(b,[['edit_note','Travailler',()=>open(id)],['timer','Conditions d’examen',()=>open(id).then(()=>examAsk())],['content_cut','Vérifier la découpe',()=>edit(id)],['add_notes','Ajouter un corrigé',()=>pick(id)],'-',['edit','Renommer',()=>rename(id)],['delete','Supprimer',()=>del(id),'bad']]);}
+};
 const hub=()=>{if(D.body.dataset.screen==='annales-hub'&&window.renderAnnalesHub)window.renderAnnalesHub();};
 async function rename(id){const x=idx().find(y=>y.id===id);if(!x)return;const n=await kcPrompt('Nouveau nom',x.name);if(!n||!n.trim())return;x.name=n.trim().slice(0,120);idxPut(x);const r=await dbGet(id);if(r){r.name=x.name;await dbPut(r);}if(W&&W.recs[id])W.recs[id].name=x.name;hub();if(W&&onS())render();}
 async function del(id){const x=idx().find(y=>y.id===id);if(!x)return;if(!await kcConfirm(`Supprimer le sujet « ${x.name} » ? Tes réponses et tes photos de copie seront effacées aussi.`,{ok:'Supprimer',danger:true}))return;
@@ -508,7 +504,7 @@ ${t}`;
   }catch(e){if(!(e&&e.name==='AbortError')&&!ctl.signal.aborted)note('L’IA gratuite n’a pas réussi. Réessaie, ou découpe à la main.','err');}
   finally{if(AIC===ctl)AIC=null;if(b.isConnected)b.innerHTML=lbl;}}
 /* ═════════ 10. BRANCHEMENTS ═════════ */
-window.KSUJ={pick,import:F=>pick(null,F),open,edit,due,day,items,create,rec,show,_w:()=>W,_ai:prompt};
+window.KSUJ={hub:HUB,pick,import:F=>pick(null,F),open,edit,due,day,items,create,rec,show,_w:()=>W,_ai:prompt};
 /* on revient sur la page (bouton Retour) : à jour */
 D.addEventListener('kc-prof',hub);
 })();

@@ -171,6 +171,7 @@ async function stream(o){
 /* PDF → partie de message : le PDF lui-même (l'IA voit aussi les schémas) si ≤ 14 Mo, sinon le texte extrait */
 function b64(buf){let s='';const a=new Uint8Array(buf),n=0x8000;for(let i=0;i<a.length;i+=n)s+=String.fromCharCode.apply(null,a.subarray(i,i+n));return btoa(s);}
 async function pdfText(buf,max){
+  await KNeed('pdf').catch(()=>{});
   if(typeof pdfjsLib==='undefined')throw Err('Le lecteur PDF n’est pas chargé : recharge la page.','other');
   const pdf=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;let out='';
   for(let p=1;p<=pdf.numPages&&out.length<(max||900000);p++){

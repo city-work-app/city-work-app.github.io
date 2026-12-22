@@ -464,6 +464,7 @@ async function loadCourse(cid,force){
   const rec=await recGet(cid);
   if(ST.loading!==my||ST.cid!==cid)return;
   if(!rec){ST.loading=null;box.innerHTML=emptyHTML(cid);fillCA();return;}
+  if(!KHas('pdf')){sub('Ouverture du PDF…');try{await KNeed('pdf');}catch(e){}if(ST.loading!==my||ST.cid!==cid)return;}   /* v182 */
   ST.rec=rec;
   try{
     if(typeof pdfjsLib==='undefined')throw new Error('lecteur PDF absent');

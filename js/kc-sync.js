@@ -13,7 +13,7 @@
 const D=document,W=window;let LS;try{LS=W.localStorage;}catch(e){return;}
 const SP=Storage.prototype,OS=W.IDBObjectStore&&IDBObjectStore.prototype;
 const TABLE='kp_sync',BUCKET='kp-sync',INLINE=60000,CHUNK=20*1024*1024;
-const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_k177_hint)|_m$/;
+const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_k177_hint|kp_mes)|_m$/;
 const QUIET=/^(kp_music)$/;   /* réécrites à chaque ouverture (heure dedans) : reçues sans recharger la page */
 const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'},'kine-sujets':{v:1,s:'sujets'}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

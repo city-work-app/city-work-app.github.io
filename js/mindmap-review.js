@@ -16,11 +16,7 @@ const nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]
 const plu = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 
 /* ───────── Récompenses ───────── */
-window.kxGain = function (xp) {
-  if (!(xp > 0)) return '';
-  const m = xp * (typeof CITY_XP_MONEY !== 'undefined' ? CITY_XP_MONEY : 20);
-  return '<div class="kx-gain"><div><span class="ms f">bolt</span><b>+' + nf(xp) + '</b><small>XP gagnée</small></div><button type="button" onclick="showScreen(\'city\')" title="Ouvrir Ma ville"><span class="ms f">toll</span><b>+' + nf(m) + ' §</b><small>pour Ma ville</small></button></div>';
-};
+/* window.kxGain est dans kc-v178.js (v182) */
 KM.gainHTML = xp => window.kxGain(xp);
 
 /* ───────── Répétition espacée ───────── */

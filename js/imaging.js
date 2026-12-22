@@ -688,6 +688,7 @@ function _endImgRevSession() {
 // EXPORT / IMPORT (JSZip)
 // ════════════════════════════════════════════════════════
 async function imgExport() {
+  await KNeed('zip').catch(() => {});
   if (typeof JSZip === 'undefined') { showNotif('JSZip non disponible. Réessayez.', 'warn'); return; }
   if (!imgItems.length) { showNotif('Aucune image à exporter.', 'warn'); return; }
 
@@ -741,6 +742,7 @@ async function imgExport() {
 async function imgImport(e) {
   const file = e.target.files[0];
   if (!file) return;
+  await KNeed('zip').catch(() => {});
   if (typeof JSZip === 'undefined') { showNotif('JSZip non disponible. Réessayez.', 'warn'); return; }
 
   showNotif('Import en cours…');

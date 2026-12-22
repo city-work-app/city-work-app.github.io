@@ -21,7 +21,7 @@ function _dgEsc(s) {
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
-function _uid(prefix) {
+function _dgUid(prefix) {
   return (prefix || 'n') + Date.now() + Math.floor(Math.random() * 9999);
 }
 
@@ -72,7 +72,7 @@ function renderDiagramHub() {
 function newDg() {
   _dgLS();
   const d = {
-    id: _uid('dg'),
+    id: _dgUid('dg'),
     name: 'Nouveau diagramme',
     nodes: [],
     edges: [],
@@ -523,7 +523,7 @@ const _dgDefaultLabels = {
 function dgAddNode(type, wx, wy) {
   const sz = _dgDefaultSizes[type] || { w:140, h:70 };
   const node = {
-    id:        _uid('n'),
+    id:        _dgUid('n'),
     type:      type || 'rect',
     x:         wx != null ? wx : 200 + Math.random()*40,
     y:         wy != null ? wy : 200 + Math.random()*40,
@@ -565,7 +565,7 @@ function _dgAddEdge(fromId, toId) {
   // Avoid duplicates
   if (_dgEdges.some(e => e.fromId === fromId && e.toId === toId)) return;
   const edge = {
-    id:      _uid('e'),
+    id:      _dgUid('e'),
     fromId,  toId,
     label:   '',
     color:   '#64748b',

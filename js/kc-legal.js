@@ -24,10 +24,11 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <tr><td><b>Copie de tes données</b> : cours, questions, PDF, réglages, statistiques</td><td>Les mêmes données sur tous tes appareils</td><td>Toi seulement</td></tr>
 <tr><td><b>Cours partagés</b></td><td>Tu as choisi de les partager</td><td>Tes amis, ou tout le monde si tu choisis « Public »</td></tr>
 <tr><td><b>Messages privés</b></td><td>Discuter avec tes amis</td><td>Toi et ton ami. Le responsable du site ne lit un message que si la personne qui l’a reçu le signale</td></tr>
+<tr><td><b>Compteur anonyme</b> : nombre de visites, pages ouvertes, pannes</td><td>Savoir si le site sert et le réparer</td><td>Le responsable du site, qui peut partager les totaux</td></tr>
 <tr><td><b>Signalements</b></td><td>Retirer un contenu qui pose problème</td><td>Le responsable du site</td></tr></tbody></table>
 <p>L’école, la promo et le prénom sont facultatifs. Tu peux les laisser vides.</p>
 <h3>Pourquoi c’est permis</h3>
-<p>Le compte, la synchronisation, les amis et les messages : c’est le service que tu as demandé (contrat). Les signalements et la sécurité : c’est notre intérêt légitime à garder le site sain. Le reste (partager un cours, utiliser une IA, Spotify…) : c’est ton choix, à chaque fois.</p>
+<p>Le compte, la synchronisation, les amis et les messages : c’est le service que tu as demandé (contrat). Les signalements, la sécurité et le compteur anonyme : c’est notre intérêt légitime à garder le site sain. Le reste (partager un cours, utiliser une IA, Spotify…) : c’est ton choix, à chaque fois.</p>
 <h3>Où sont les données ?</h3>
 <ul><li><b>Supabase</b> : comptes, amis, messages, cours partagés et copie de tes données. Les serveurs sont en Irlande (Union européenne).</li>
 <li><b>GitHub Pages</b> (États-Unis) : affiche les pages du site. Comme tout hébergeur, il voit ton adresse IP.</li></ul>
@@ -40,7 +41,11 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <li><b>Météo, définitions, Notion</b>, si tu t’en sers : Open-Meteo, Wikipédia, Notion.</li></ul>
 <p>Certains de ces services sont hors de l’Union européenne, surtout aux États-Unis.</p>
 <h3>Cookies</h3>
-<p>Il n’y a ni publicité, ni mesure d’audience, ni pisteur. Le site garde seulement dans ton navigateur ce qu’il lui faut pour marcher (tes cours, tes réglages, ta connexion). C’est pour ça qu’il n’y a pas de bandeau de cookies.</p>
+<p>Il n’y a ni publicité, ni cookie de suivi, ni pisteur. Le site garde seulement dans ton navigateur ce qu’il lui faut pour marcher (tes cours, tes réglages, ta connexion). C’est pour ça qu’il n’y a pas de bandeau de cookies.</p>
+<h3 id="compteur">Compteur anonyme</h3>
+<p>Pour savoir si le site sert et quand il tombe en panne, on additionne des nombres : combien de visites aujourd’hui, quelle filière, quel type d’appareil, d’où vient la visite (Google, Instagram…), quelles pages sont ouvertes, à quelle étape on s’arrête, en combien de temps le site s’affiche. Exemple : « le 22 décembre, 14 visites sur téléphone ». Rien ne permet de savoir qui a fait quoi : aucun identifiant, ni ton nom, ni ton adresse IP, ni tes cours ne sont enregistrés avec ces nombres.</p>
+<p>Quand le site plante, il envoie le message d’erreur, l’endroit du programme, la page ouverte et le nom du navigateur. Les messages d’erreur sont effacés au bout de 90 jours. Ton navigateur garde une petite note (dates et étapes déjà comptées) pour ne pas te compter deux fois : elle ne quitte pas ton appareil.</p>
+<p>Tu ne veux pas être compté ? Coupe-le dans Paramètres → Mes données → Confidentialité et compte. Si ton navigateur demande « Ne pas me pister », c’est déjà coupé.</p>
 <h3>Combien de temps ?</h3>
 <p>Tant que ton compte existe. Quand tu le supprimes, tout est effacé tout de suite de la base : profil, amis, messages, cours partagés, copie de tes données. Une copie technique de l’hébergeur peut rester quelques jours de plus. Un signalement traité est gardé un an au plus.</p>
 <h3>Tes droits</h3>
@@ -193,11 +198,12 @@ async function adminOpen(open){
       <div class="klg-acts">${r.kind==='course'&&!r.blocked?`<button type="button" class="btn btn-g btn-sm" data-klsee="${esc(r.target)}">Voir</button>`:''}${open?`<button type="button" class="btn btn-g btn-sm" data-klact="keep" data-id="${esc(r.id)}">${r.kind==='contact'?'C’est lu':'Rien à retirer'}</button>${r.kind==='course'||r.kind==='message'?`<button type="button" class="btn btn-sm klg-red" data-klact="remove" data-id="${esc(r.id)}">Retirer</button>`:''}`:`<small>${r.status==='removed'?'Retiré':'Gardé'}</small>${r.kind==='course'&&r.blocked?`<button type="button" class="btn btn-g btn-sm" data-klact="keep" data-id="${esc(r.id)}">Remettre</button>`:''}`}</div></article>`).join(''):`<div class="klg-ok"><span class="ms">inbox</span><b>${open?'Rien à traiter':'Aucun signalement traité'}</b></div>`;
   }catch(x){y.innerHTML=`<p class="klg-err">${esc(x.message)}</p>`;}
 }
-window.kcReports=adminOpen;
+window.kcReports=adminOpen;window.kcLegalKit={box,shut,rpc,esc,X};
 let ADM=null;
+function mbadge(){const m=$('klg-mesb');if(!m)return;m.hidden=!ADM||!window.kcMes;const n=window.kcMes?kcMes.bugs:0,e=m.querySelector('em');e.textContent=n||'';e.hidden=!n;}
 async function badge(){
-  const b=$('klg-admb');if(!b)return;if(!logged()){b.hidden=true;ADM=null;return;}
-  try{if(ADM==null)ADM=!!(await rpc('is_app_admin'));b.hidden=!ADM;if(ADM){const n=(await rpc('admin_reports',{p_open:true})).length;b.querySelector('em').textContent=n||'';b.querySelector('em').hidden=!n;}}catch(e){b.hidden=true;}
+  const b=$('klg-admb');if(!b)return;if(!logged()){b.hidden=true;ADM=null;mbadge();return;}
+  try{if(ADM==null)ADM=!!(await rpc('is_app_admin'));b.hidden=!ADM;mbadge();if(ADM){try{localStorage.setItem('kp_mes_adm','1');}catch(e){}const n=(await rpc('admin_reports',{p_open:true})).length;b.querySelector('em').textContent=n||'';b.querySelector('em').hidden=!n;}}catch(e){b.hidden=true;}
 }
 /* ── carte dans Paramètres → Mes données ── */
 function card(){
@@ -205,9 +211,10 @@ function card(){
   const c=D.createElement('div');c.className='settings-card';c.id='klg-acc';c.dataset.st='data';
   c.innerHTML=`<div class="settings-card-header"><span class="ms" style="font-size:18px;color:var(--primary)">shield_person</span><div><div class="settings-card-title">Confidentialité et compte</div><div class="settings-card-desc">Ce qui est enregistré, les règles du site, et comment tout effacer</div></div></div>
     <div class="k141-bt"><button type="button" class="btn btn-g btn-sm" data-kl="priv"><span class="ms">shield_person</span>Confidentialité</button><button type="button" class="btn btn-g btn-sm" data-kl="cgu"><span class="ms">gavel</span>Conditions d’utilisation</button><button type="button" class="btn btn-g btn-sm" data-kl="ment"><span class="ms">info</span>Mentions légales</button><button type="button" class="btn btn-g btn-sm" data-kl="contact"><span class="ms">mail</span>Nous contacter</button>
-    <button type="button" class="btn btn-p btn-sm" id="klg-admb" hidden><span class="ms">flag</span>Signalements<em hidden></em></button></div>
+    <button type="button" class="btn btn-p btn-sm" id="klg-admb" hidden><span class="ms">flag</span>Signalements<em hidden></em></button><button type="button" class="btn btn-p btn-sm" id="klg-mesb" hidden><span class="ms">monitoring</span>Fréquentation et bugs<em hidden></em></button></div>
+    ${window.kcMes?`<label class="k141-sw klg-mes"><span><b>Compteur anonyme</b><small>${kcMes.refus?'Coupé : ton navigateur demande de ne pas te suivre':'Aide à savoir si le site sert et quand il plante. Ni nom, ni cours, ni cookie'}</small></span><span class="kp-switch"><input type="checkbox" id="klg-mes"${kcMes.on()?' checked':''}${kcMes.refus?' disabled':''}><span></span></span></label>`:''}
     <button type="button" class="klg-delb" onclick="kcDeleteAccount()"><span class="ms">person_remove</span>Supprimer mon compte</button>`;
-  p.appendChild(c);$('klg-admb').addEventListener('click',()=>adminOpen(true));badge();
+  p.appendChild(c);$('klg-admb').addEventListener('click',()=>adminOpen(true));$('klg-mesb').addEventListener('click',()=>window.kcMes.open());if($('klg-mes'))$('klg-mes').addEventListener('change',e=>window.kcMes.set(e.target.checked));D.addEventListener('kc-mes',mbadge);badge();
 }
 if($('mg-panel-settings')){card();new MutationObserver(()=>{if(D.body.dataset.screen==='manage'){card();badge();}}).observe(D.body,{attributes:true,attributeFilter:['data-screen']});}
 if(location.hash==='#compte')setTimeout(()=>{if(window.kcSettings)window.kcSettings('data');},900);

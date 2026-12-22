@@ -97,7 +97,7 @@ async function hDel(){
     questions=questions.filter(q=>!C.has(q.courseId));courses=courses.filter(c=>!C.has(c.id));folders=folders.filter(f=>!F.has(f.id));
     await delPdfs([...P]);HS.sel.clear();HS.on=false;saveAll();window.renderAnnalesHub();
   }else{
-    const E=window._caEngine;if(!E||!E.dbDel){notif('Suppression impossible pour l’instant, recharge la page','err');return;}
+    await KNeed('pdf').catch(()=>{});const E=window._caEngine;if(!E||!E.dbDel){notif('Suppression impossible pour l’instant, recharge la page','err');return;}
     const msg=HS.tab==='pdf'?`Supprimer ${hw(n)} ? ${n>1?'Ils seront effacés':'Il sera effacé'} de City Work avec tes modifications. Les fichiers sur ton ordinateur ne bougent pas.`
       :`Supprimer ${hw(n)} ? Le cours, l’annale et tous les liens seront effacés de City Work.`;
     if(!(await ask(msg)))return;

@@ -414,6 +414,7 @@ function defaults(kind,o){
 }
 function optDefault(kind){return {course:'auto',cards:'30',cases:'5',fiche:'full',map:'auto'}[kind]||null;}
 window.kiaNew=function(kind,o){
+  if(!kind||kind==='map')KNeed('map',true).catch(()=>{});   /* v182 */
   if(kind==='annales'){goAnnales();return;}
   W=defaults(kind||null,o);if(kind)W.opt=optDefault(kind);
   openDlg();

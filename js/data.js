@@ -550,39 +550,28 @@ function toggleFavorite(qid){if(favoritedQuestions[qid]){delete favoritedQuestio
 function isFavorite(qid){return !!favoritedQuestions[qid];}
 
 // ════════════════════════════════════════════
-// PRELOAD SDRC
+// COURS D’EXEMPLE
 // ════════════════════════════════════════════
 (function(){
-  if(questions.length>0)return;
+  /* v183 : exemple de départ, valable pour tout le monde. Dès que la filière est choisie, il est remplacé par celui de la filière
+     (js/kc-demo.js, kcDemoFit dans kc-onboard.js). Créé une seule fois (kp_demo) : supprimé, il ne revient plus. */
+  if(questions.length||courses.length||folders.length)return;
+  try{if(localStorage.getItem('kp_demo'))return;localStorage.setItem('kp_demo','1');}catch(e){}
   const fid=uid(),cid=uid();
-  folders.push({id:fid,name:'Kinésithérapie',color:'#2D5A3D'});
-  courses.push({id:cid,folderId:fid,name:'SDRC I'});
-  [{q:"Lequel de ces termes est un synonyme clinique du Syndrome Douloureux Régional Complexe de Type I (SDRC I) ?",a:["Syndrome de Sudeck","Neuropathie périphérique diabétique","Fibromyalgie généralisée","Arthrose précoce"],c:0,e:""},
-  {q:"Concernant l'étiologie traumatique du SDRC I, quelle affirmation est exacte ?",a:["L'intensité du syndrome est proportionnelle à la gravité du traumatisme initial.","Il n'y a pas de parallélisme entre la cause et l'effet.","Le syndrome apparaît systématiquement dans les 24 h suivant l'accident.","Seules les fractures ouvertes déclenchent ce syndrome."],c:1,e:""},
-  {q:"Selon la théorie de Leriche (1923), quel changement biochimique est induit par la stase circulatoire ?",a:["Une augmentation du pH local","Une diminution du PpCO₂","Une diminution du pH et de la PpO₂","Une vasoconstriction permanente et irréversible"],c:2,e:""},
-  {q:"Quelle est la caractéristique principale de la douleur lors de la \"phase chaude\" du SDRC I ?",a:["Elle disparaît totalement au repos.","Elle a un début progressif et ne répond pas aux analgésiques communs.","Elle est purement mécanique et diurne.","Elle est localisée strictement à un seul point précis."],c:1,e:""},
-  {q:"Lequel de ces signes cliniques est typique de la \"phase froide\" ?",a:["Peau rouge et luisante","Cyanose et hypothermie locale","Hyper-sudation abondante","Augmentation de la température cutanée"],c:1,e:""},
-  {q:"Quel facteur psychologique favorise l'apparition du SDRC I ?",a:["L'extraversion excessive","Un état anxio-dépressif ou hyper-émotif","Une grande résistance au stress","L'absence totale d'émotions"],c:1,e:""},
-  {q:"Quelle est la règle d'or absolue en kinésithérapie pour traiter un SDRC I ?",a:["La règle de la \"No douleur\"","Le renforcement musculaire intensif immédiat","L'immobilisation stricte prolongée","L'application de chaleur intense en phase chaude"],c:0,e:""},
-  {q:"Selon les critères de Doury, à quoi correspond le \"Groupe B\" du diagnostic ?",a:["Aux signes cliniques identifiables par le kinésithérapeute","À la déminéralisation osseuse locale ou régionale","À l'examen histologique de l'os","À la réponse aux bétabloquants"],c:1,e:""},
-  {q:"Quel outil est utilisé pour la rééducation sensitive via le système nerveux central ?",a:["Le dynamomètre","La Mirror Box (Boîte miroir)","Le goniomètre","Les poids et haltères"],c:1,e:""},
-  {q:"Quel est l'objectif prioritaire de la kinésithérapie en phase chaude ?",a:["Récupérer la force maximale de préhension","Lutter contre la douleur et normaliser les troubles vasomoteurs","Forcer sur les articulations pour éviter la fibrose","Préparer le patient à une chirurgie correctrice"],c:1,e:""},
-  {q:"Dans le mécanisme du SDRC, qu'est-ce qui déclenche initialement le cycle de la douleur ?",a:["Une infection bactérienne","Une lésion initiale (injury) envoyant un influx douloureux au SNC","Une carence en calcium","Une paralysie motrice soudaine"],c:1,e:""},
-  {q:"Quelle technique est recommandée pour diminuer l'œdème en phase chaude ?",a:["Massage transversal profond","Massage superficiel et drainage","Cryothérapie par immersion prolongée dans la glace","Ultrasons à forte intensité"],c:1,e:""},
-  {q:"Selon Harden et al. (2013), quel signe appartient à la catégorie \"Vasomotrice\" ?",a:["Allodynie au toucher léger","Asymétrie de température ou changement de couleur de la peau","Tremblements ou dystonie","Changements de croissance des ongles"],c:1,e:""},
-  {q:"En phase froide, que peut-on observer au niveau radiologique ?",a:["Une condensation osseuse massive","Une ostéopénie péri-articulaire","La disparition totale des espaces articulaires","Une ossification des tendons"],c:1,e:""},
-  {q:"Quel est le \"juste milieu\" pour le traitement kiné du SDRC ?",a:["Travailler uniquement un jour sur deux","Éviter un traitement trop intense (aggravation) et un traitement trop faible (raideur)","Mélanger kinésithérapie et ostéopathie systématiquement","Utiliser la même intensité pour tous les patients"],c:1,e:""},
-  {q:"Les \"Bains de contraste\" sont utilisés pour quel objectif ?",a:["Augmenter la force musculaire","La désensibilisation et la rééducation vasomotrice","Nettoyer les plaies chirurgicales","Étendre les ligaments rétractés"],c:1,e:""},
-  {q:"Quelle est la durée habituelle de la phase chaude ?",a:["2 à 3 jours","Plusieurs années","De quelques semaines à quelques mois","Exactement 12 mois pour tous les patients"],c:2,e:""},
-  {q:"Dans l'étude RCT d'Oerlemans et al. (2000), quels groupes étaient comparés ?",a:["Kinésithérapie vs Ergothérapie vs Groupe contrôle (travail social)","Chirurgie vs Médicaments uniquement","Acupuncture vs Kinésithérapie","Repos complet vs Exercice intensif"],c:0,e:""},
-  {q:"Quel est l'effet de l'ischémie locale selon le processus de Leriche ?",a:["Elle favorise la guérison rapide","Elle déclenche une vasodilatation secondaire et une perméabilité accrue","Elle renforce la structure osseuse","Elle n'a aucun impact sur la douleur"],c:1,e:""},
-  {q:"L'impuissance fonctionnelle dans le SDRC est définie comme :",a:["Une envie de ne pas bouger par paresse","Une limitation majeure de la mobilité dans tous les sens due à la douleur","Une paralysie nerveuse totale et irréversible","Une augmentation de la souplesse articulaire"],c:1,e:""},
-  {q:"En phase froide, quelle complication tissulaire redoute-t-on particulièrement ?",a:["Une hyper-élasticité cutanée","La fibrose avec rétractions tendineuses et capsulaires","La repousse excessive des poils","Une hypertrophie musculaire"],c:1,e:""},
-  {q:"Quel signe appartient à la catégorie \"Sudomotrice/Œdème\" des critères diagnostiques ?",a:["Peau bleue","Changements de sudation ou asymétrie de sudation","Perte de force","Douleur au mouvement articulaire"],c:1,e:""},
-  {q:"Quel est l'intérêt principal du TENS dans le SDRC ?",a:["Faire fondre les graisses locales","Le contrôle de la douleur via la théorie du Gate Control","Remplacer totalement les médicaments","Provoquer des contractions musculaires puissantes"],c:1,e:""},
-  {q:"Quelle attitude du kinésithérapeute est un \"facteur nocif\" ?",a:["Éduquer le patient sur sa pathologie","Provoquer intentionnellement de la douleur pendant la séance","Utiliser la Mirror Box dès le début","Encourager une mobilisation active très douce"],c:1,e:""},
-  {q:"Quel est le pronostic général du SDRC I si le traitement est adéquat ?",a:["Amputation systématique du membre","Pronostic bénin mais avec un risque de séquelles fonctionnelles","Dégénérescence en cancer des os","Guérison totale et instantanée en 48 heures"],c:1,e:""}
-  ].forEach(d=>questions.push({id:uid(),courseId:cid,question:d.q,answers:d.a,correct:d.c,expl:d.e}));
+  folders.push({id:fid,name:'Méthode',color:'#2B5CFF'});
+  courses.push({id:cid,folderId:fid,name:'Bien réviser',demo:'autre'});
+  [
+  ["Quelle méthode fait le mieux retenir un cours ?",["Le relire plusieurs fois","Se tester dessus","Le surligner","Le recopier au propre"],1,"Chercher la réponse de mémoire renforce le souvenir. Des études l'ont montré depuis longtemps : c'est l'effet de test."],
+  ["Comment répartir quatre heures de révision sur un chapitre ?",["Une heure par jour pendant quatre jours","Quatre heures la veille","Deux heures la veille, deux heures le matin","Peu importe, seul le total compte"],0,"Espacer les séances fait mieux retenir que tout regrouper, à temps égal."],
+  ["Qui a mesuré la « courbe de l'oubli » en 1885 ?",["Sigmund Freud","Louis Pasteur","Hermann Ebbinghaus","Marie Curie"],2,"Il a appris des listes de syllabes sans sens et mesuré ce qu'il en restait avec le temps."],
+  ["Quand revoir une carte que tu as eue juste facilement ?",["Dix minutes après","Le lendemain, puis chaque jour","Jamais","Plus tard que la fois précédente"],3,"C'est le principe de la révision espacée : l'intervalle grandit à chaque réussite. City Work le calcule pour toi."],
+  ["Tu te trompes à une question. Quelle réaction aide le plus ?",["Passer vite à la suite","Lire l'explication, puis refaire la question plus tard","Relire tout le chapitre","Arrêter la séance"],1,"Une erreur corrigée tout de suite se retient bien, surtout si on la retrouve quelques jours après."],
+  ["Quel est l'effet du sommeil après une séance ?",["Il aide à fixer ce qu'on vient d'apprendre","Il efface les détails","Il n'a aucun effet","Il ne compte que pour le sport"],0,"Une nuit complète avant l'examen vaut mieux qu'une nuit blanche de révision."],
+  ["Pourquoi mélanger les chapitres dans une séance ?",["Pour aller plus vite","Pour éviter les questions difficiles","Pour apprendre à reconnaître quel type de question on a devant soi","Pour réviser moins"],2,"C'est plus difficile sur le moment, mais plus proche de l'examen."],
+  ["Quelle consigne donne un bon objectif du jour ?",["Travailler beaucoup","Finir le programme","Être motivé","Faire 20 questions sur le chapitre 3"],3,"Un objectif précis et atteignable se tient plus facilement qu'une intention vague."],
+  ["Que faire de ton téléphone pendant une séance ?",["Le poser face visible sur le bureau","Le laisser hors de vue, notifications coupées","Répondre entre deux questions","Regarder une vidéo en même temps"],1,"Chaque interruption coûte aussi le temps de se remettre dans le sujet."],
+  ["Comment vérifier que tu as vraiment compris une notion ?",["L'expliquer avec tes mots, sans le cours","La reconnaître en relisant","La trouver facile","L'avoir surlignée"],0,"Reconnaître un texte donne l'impression de savoir. L'expliquer montre ce qui manque."]
+  ].forEach(q=>questions.push({id:uid(),courseId:cid,question:q[0],answers:q[1],correct:q[2],expl:q[3]}));
   saveAll();
 })();
 

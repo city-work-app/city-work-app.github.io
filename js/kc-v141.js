@@ -181,6 +181,7 @@ function more(P,f){
 }
 window.kcAnnMore=P=>{const f=(GV('folders',[])||[]).find(f=>f.isAnnale&&f.caId===P.id);return f?more(P,f):0;};
 async function convert(id){
+  await KNeed('pdf');   /* v182 */
   const P=await E().dbGet(id);if(!P){notif('Cette annale est introuvable','err');return null;}
   if(E().annOld&&E().annOld(P)&&P.annV===4){notif('Je lis la fin de l’annale (questions après Q999)…');try{await E().annGrow(P);}catch(e){console.warn('[annale] fin',e);}}
   const x={id:P.id,ak:(P.annaleName||'')+'|'+(P.annale?P.annale.byteLength:0),tq:(P.qs||[]).filter(q=>!q.dup).map(q=>[tkey(q.text),q.id]),tx:(P.qs||[]).slice(0,60).map(q=>tkey(q.text))},ex=folderFor(x);if(ex){more(P,ex);return ex;}

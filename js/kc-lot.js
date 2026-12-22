@@ -161,6 +161,7 @@ async function countPages(f){
   if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){
     if(typeof pdfjsLib==='undefined')throw new Error('lecteur PDF absent');
     const task=pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}),pdf=await task.promise,n=pdf.numPages;try{await task.destroy();}catch(e){}return n;}
+  if(/\.(pptx|docx)$/i.test(f.name))await KNeed('zip').catch(()=>{});
   if(/\.(pptx|docx)$/i.test(f.name)&&window.JSZip){
     const z=await window.JSZip.loadAsync(f),s=Object.keys(z.files).filter(x=>/^ppt\/slides\/slide\d+\.xml$/.test(x)).length;if(s)return s;
     const a=z.file('docProps/app.xml'),x=a?await a.async('string'):'',m=x.match(/<Pages>(\d+)<\/Pages>/);return m?+m[1]:0;}

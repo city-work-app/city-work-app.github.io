@@ -107,6 +107,7 @@
     }
 
     try {
+      await KNeed('pdf').catch(() => {});
       if (typeof pdfjsLib === 'undefined') {
         throw new Error('PDF.js non chargé — recharge la page.');
       }

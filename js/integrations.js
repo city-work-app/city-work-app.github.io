@@ -624,6 +624,7 @@ KinePlugins.register({
 
       // Réutilise le pdfjsLib chargé dans index.html (v3 UMD, workerSrc déjà fixé)
       if (!this._pdfjsLib) {
+        await KNeed('pdf');
         this._pdfjsLib = window.pdfjsLib;
         if (!this._pdfjsLib) throw new Error('PDF.js non disponible — rechargez la page.');
       }

@@ -224,6 +224,7 @@ function showScreen(id){
   if(id==='mindmap'&&typeof renderMindMapHub==='function')renderMindMapHub();
   if(id!=='mindmap-editor'&&typeof kmapSleep==='function')kmapSleep();
   if(id==='diagram'&&typeof renderDiagramHub==='function')renderDiagramHub();
+  if(window.KScreen)KScreen(id);   /* v182 : outils chargés à la demande (kstore.js) */
   if(id==='friends'&&typeof renderFriends==='function')renderFriends();
   if(id==='house'&&typeof renderHouse==='function')renderHouse();
   else if(typeof houseSleep==='function')houseSleep();

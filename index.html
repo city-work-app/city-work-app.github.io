@@ -20,13 +20,130 @@
   })();
 </script>
 <style>html.kboot body{visibility:hidden}</style>
-<script src="js/kstore.js?v=1"></script>
+<script src="js/kstore.js?v=2"></script>
+<!-- v183 : liste des scripts. KCORE = chargés au démarrage (dans l'ordre), les autres groupes seulement quand on en a besoin (KLazy, js/kstore.js).
+     Nouveau script : dans KCORE, ou dans « pdf » (PDF, annales, sujets), « map » (cartes mentales, diagrammes). Bumper ?v= ici. -->
+<script>
+window.KCORE=[
+  "js/data.js?v=22",
+  "js/kc-lang.js?v=4",
+  "js/kc-v178.js?v=183",
+  "js/content.js?v=89",
+  "js/quiz.js?v=15",
+  "js/ui.js?v=37",
+  "js/premium.js?v=11",
+  "js/features.js?v=7",
+  "js/imaging.js?v=5",
+  "js/integrations.js?v=14",
+  "js/friends.js?v=5",
+  "js/audio.js?v=2",
+  "js/datepicker.js?v=1",
+  "js/app.js?v=13",
+  "js/spotify.js?v=20",
+  "js/pdf-import.js?v=8",
+  "js/home-v2.js?v=3",
+  "js/config.js?v=3",
+  "js/gamification.js?v=14",
+  "js/agenda.js?v=5",
+  "js/social.js?v=16",
+  "js/kc-sync.js?v=9",
+  "js/city.js?v=47",
+  "js/home-cobalt.js?v=18",
+  "js/quiz-cobalt.js?v=10",
+  "js/flashcards-cobalt.js?v=182",
+  "js/ai-gemini.js?v=8",
+  "js/fc-editor.js?v=10",
+  "js/ultra-ai.js?v=7",
+  "js/cobalt-plus.js?v=183",
+  "js/ux-cobalt.js?v=6",
+  "js/kc-extras.js?v=4",
+  "js/atelier-ia.js?v=7",
+  "js/kc-home-plus.js?v=8",
+  "js/kc-layout.js?v=13",
+  "js/kc-stats.js?v=10",
+  "js/kc-polish.js?v=7",
+  "js/kc-shortcuts.js?v=17",
+  "js/kc-v72.js?v=5",
+  "js/kc-ambiance.js?v=6",
+  "js/kc-colors.js?v=5",
+  "js/fc-knowt.js?v=1",
+  "js/kc-import.js?v=6",
+  "js/fc-import-ai.js?v=4",
+  "js/kc-drive.js?v=5",
+  "js/kc-onboard.js?v=6",
+  "js/kc-plan.js?v=3",
+  "js/kc-buddy.js?v=3",
+  "js/kc-imgedit.js?v=1",
+  "js/kc-music.js?v=8",
+  "js/kc-tts.js?v=1",
+  "js/kc-say.js?v=1",
+  "js/kc-voice.js?v=4",
+  "js/kc-look.js?v=7",
+  "js/kc-rooms.js?v=1",
+  "js/kc-study.js?v=34",
+  "js/kc-v86.js?v=3",
+  "js/kc-v87.js?v=2",
+  "js/kc-v88.js?v=12",
+  "js/kc-v89.js?v=13",
+  "js/kc-v98.js?v=11",
+  "js/kc-v100.js?v=1",
+  "js/kc-v101.js?v=182",
+  "js/kc-v125.js?v=183",
+  "js/kai-fast.js?v=2",
+  "js/kc-explain.js?v=9",
+  "js/kc-chat.js?v=3",
+  "js/kc-v132.js?v=1",
+  "js/kc-v133.js?v=5",
+  "js/kc-math.js?v=1",
+  "js/kc-v134.js?v=182",
+  "js/kc-v137.js?v=11",
+  "js/kc-v138.js?v=2",
+  "js/kc-v141.js?v=183",
+  "js/kc-v142.js?v=1",
+  "js/kc-v143.js?v=182",
+  "js/kc-career-data.js?v=1",
+  "js/kc-career.js?v=2",
+  "js/kc-v146.js?v=11",
+  "js/kc-select.js?v=2",
+  "js/kc-mesure.js?v=1",
+  "js/kc-legal.js?v=3",
+  "js/kc-v177.js?v=1"
+];
+KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
+ demo:{files:["js/kc-demo.js?v=1"],only:1},
+ zip:{files:["https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"]},
+ pdf:{files:[
+  "js/pdf.min.js?v=1",
+  "js/annale-import.js?v=11",
+  "js/kc-sujet-read.js?v=3",
+  "js/kc-pdfsync.js?v=1",
+  "js/kc-smooth.js?v=1",
+  "js/cours-annales.js?v=174",
+  "js/kc-tema.js?v=1",
+  "js/kc-v90.js?v=168",
+  "js/kc-fonts.js?v=1",
+  "js/kc-v91.js?v=35",
+  "js/kc-v96.js?v=9",
+  "js/kc-sujet.js?v=3",
+  "js/kc-annq.js?v=3",
+  "js/kc-lot.js?v=2"],
+  stubs:['coursAnnalesOpen','coursAnnalesView','annaleImportOpen','kcLotOpen'],
+  each:{'js/pdf.min.js':function(){pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('js/pdf.worker.min.js',document.baseURI).href;}}},
+ map:{files:[
+  "js/mindmap.js?v=182",
+  "js/mindmap-extra.js?v=3",
+  "js/mindmap-review.js?v=4",
+  "js/diagram.js?v=4"],
+  stubs:['renderMindMapHub','newMM','openMM','kmapOpenForCourse','renderDiagramHub','newDg']}
+});
+KPre(KCORE);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>City Work</title>
-<script>window._kpTitle=document.title;
+<title>City Work – réviser avec QCM, flashcards et annales</title>
+<script>window._kpTitle='City Work';
 /* Le texte « À propos » de l'accueil ne s'affiche que pour un nouveau venu (et pour Google, qui arrive toujours sans données) */
 try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.classList.add('kp-user');}catch(e){}</script>
-<meta name="description" content="City Work est l’application gratuite de révision pour les études de santé (kiné, médecine) : QCM, flashcards, annales, agenda et cours interactifs avec l’IA.">
+<meta name="description" content="L’application de révision gratuite pour toutes les études : santé, droit, éco, prépa, sciences, lettres, lycée… Tes cours et tes PDF deviennent des QCM, des flashcards et des fiches.">
 <meta name="application-name" content="City Work">
 <link rel="canonical" href="https://city-work-app.github.io/">
 <meta name="robots" content="index, follow">
@@ -34,15 +151,22 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <meta property="og:site_name" content="City Work">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:url" content="https://city-work-app.github.io/">
-<meta property="og:title" content="City Work – l’application de révision pour les études de santé">
-<meta property="og:description" content="QCM, flashcards, annales corrigées, agenda des partiels et cours interactifs avec l’IA. Gratuit, dans le navigateur.">
-<meta property="og:image" content="https://city-work-app.github.io/apple-touch-icon.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:title" content="City Work – révise tes cours, quelles que soient tes études">
+<meta property="og:description" content="Tes cours et tes PDF deviennent des QCM, des flashcards et des fiches. 16 filières, du lycée à la médecine. Gratuit, sans rien installer.">
+<meta property="og:image" content="https://city-work-app.github.io/img/partage.jpg?v=1">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="City Work : un QCM de révision à l’écran">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="City Work – révise tes cours, quelles que soient tes études">
+<meta name="twitter:description" content="Tes cours et tes PDF deviennent des QCM, des flashcards et des fiches. Gratuit.">
+<meta name="twitter:image" content="https://city-work-app.github.io/img/partage.jpg?v=1">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
  {"@type":"WebSite","@id":"https://city-work-app.github.io/#site","name":"City Work","alternateName":["CityWork","City Work révision"],"url":"https://city-work-app.github.io/","inLanguage":"fr-FR"},
  {"@type":"WebApplication","name":"City Work","url":"https://city-work-app.github.io/","applicationCategory":"EducationalApplication","operatingSystem":"Navigateur web","inLanguage":"fr-FR",
-  "description":"Application de révision pour les étudiants en kinésithérapie, médecine et études de santé : QCM, flashcards à répétition espacée, annales, agenda des partiels et cours interactifs créés avec l’IA.",
+  "description":"Application de révision pour les étudiants et les lycéens de toutes les filières (santé, droit, économie, prépa, sciences, informatique, lettres, psychologie…) : QCM, flashcards à répétition espacée, annales, planning d’examen et fiches créées avec l’IA.",
   "audience":{"@type":"EducationalAudience","educationalRole":"student"},
   "offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
 ]}
@@ -51,22 +175,20 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="City Work" />
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&family=DM+Serif+Display&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<!-- v183 : icônes = une seule police allégée (130 Ko au lieu de 7 Mo), refaite par outils/icones.py quand une nouvelle icône est utilisée -->
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/icones.woff2?v=cec6c8f7">
+<style>
+@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=cec6c8f7) format('woff2')}
+@font-face{font-family:'Material Symbols Outlined';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=cec6c8f7) format('woff2')}
+.material-symbols-outlined,.material-symbols-rounded{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&family=DM+Serif+Display&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=IBM+Plex+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="js/pdf.min.js"></script>
 <!-- v160 : ce fichier ne doit PAS être chargé dans la page sur le site : sinon pdf.js fait tout son travail dans la page (blocages). Seulement si le site est ouvert en file://. -->
 <script>if(location.protocol==='file:')document.write('<script src="js/pdf.worker.min.js"><\/script>');</script>
-<script>
-  if (window.pdfjsLib) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      new URL('js/pdf.worker.min.js', document.baseURI).href;
-  }
-</script>
 <link rel="stylesheet" href="styles7.css?v=25">
 <link rel="stylesheet" href="premium.css?v=7">
 <link rel="stylesheet" href="desktop.css?v=19">
@@ -114,7 +236,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v173.css?v=1">
 <link rel="stylesheet" href="kc-v174.css?v=1">
 <link rel="stylesheet" href="kc-v176.css?v=1">
-<link rel="stylesheet" href="kc-legal.css?v=1">
+<link rel="stylesheet" href="kc-legal.css?v=2">
 <link rel="stylesheet" href="kc-v177.css?v=1">
 <link rel="stylesheet" href="kc-v178.css?v=182">
 <link rel="stylesheet" href="kc-v180.css?v=2">
@@ -170,7 +292,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
 <header class="topbar">
   <div class="logo" style="display:flex;align-items:center;gap:8px">
-    <img id="topbar-logo" src="logo_kineplus.png" alt="City Work" style="height:52px;width:52px;object-fit:contain">
+    <img id="topbar-logo" alt="City Work" style="height:52px;width:52px;object-fit:contain">
     <span>City <em>Work</em></span>
   </div>
   <div id="sp-topbar" class="sp-topbar">
@@ -290,7 +412,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   <div class="tp-exam-legacy" hidden>
   <div class="tp-label">Examen <span id="exam-days-chip" style="font-size:10px;color:var(--tertiary);font-weight:700;letter-spacing:.5px"></span></div>
   <div style="padding:2px 8px 6px;display:flex;flex-direction:column;gap:5px">
-    <input type="text" id="exam-name-input" placeholder="Nom (ex: Concours kiné)" maxlength="40"
+    <input type="text" id="exam-name-input" placeholder="Nom (ex : Partiel de janvier)" maxlength="40"
       style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--surf-low);color:var(--on-surface);font-size:12px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
     <input type="date" id="exam-date-input"
       style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--surf-low);color:var(--on-surface);font-size:12px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
@@ -322,7 +444,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   <header class="kh-head">
     <div>
       <div class="kh-date" id="kh-date"></div>
-      <h1 class="kh-sr">City Work, l’application de révision pour les études de santé</h1>
+      <h1 class="kh-sr">City Work, l’application de révision pour toutes les études</h1>
       <h2 class="kh-title"><span id="kh-hello">Bonjour</span> <span id="kh-name">Étudiant</span></h2>
     </div>
     <div class="kh-head-actions">
@@ -439,7 +561,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   <!-- Texte de présentation (référencement Google, 16 nov. 2026) -->
   <section class="kh-about" aria-labelledby="kh-about-t">
     <h2 id="kh-about-t">Qu’est-ce que City Work ?</h2>
-    <p><b>City Work</b> est une <b>application de révision gratuite</b> pour les étudiants en <b>kinésithérapie</b>, en <b>médecine</b>, en dentaire et en vétérinaire. Elle fonctionne directement dans le navigateur, sur ordinateur comme sur téléphone, sans rien installer.</p>
+    <p><b>City Work</b> est une <b>application de révision gratuite</b> pour <b>toutes les études</b> : santé (médecine, kiné, infirmier, pharmacie…), <b>droit</b>, économie et commerce, prépa, sciences, informatique, lettres, psychologie et lycée. Elle fonctionne directement dans le navigateur, sur ordinateur comme sur téléphone, sans rien installer.</p>
     <h3>Tout pour réviser tes cours et tes partiels</h3>
     <ul>
       <li><b>QCM et annales d’examen</b> corrigés, avec ta difficulté suivie question par question</li>
@@ -460,7 +582,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   <header class="kd-head">
     <div class="kd-date" id="kd-date"></div>
     <h1 class="kd-title">Bonjour <span id="dash-name">Étudiant</span>,<br>on continue <em id="dash-adverb">doucement</em>.</h1>
-    <p class="kd-sub" id="dash-hero-sub">Continuez votre progression en kinésithérapie.</p>
+    <p class="kd-sub" id="dash-hero-sub">Continue ta progression.</p>
   </header>
 
   <!-- ── Carte session interrompue (hero card) ── -->
@@ -1704,7 +1826,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
   <div class="mdttl" id="audio-folder-modal-title">Nouveau dossier</div>
   <div class="fg2">
     <label class="fl">Nom du dossier</label>
-    <input class="fi" id="audio-folder-name-input" type="text" placeholder="ex : Cours de kiné, TD Anatomie…" maxlength="60"
+    <input class="fi" id="audio-folder-name-input" type="text" placeholder="ex : Cours magistraux, TD…" maxlength="60"
       onkeydown="if(event.key==='Enter')audioSaveFolder()">
   </div>
   <div class="fr" style="margin-top:16px">
@@ -1900,7 +2022,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
     <div class="fg2"><label class="fl">Question</label><textarea class="fi" id="eq-q" style="min-height:85px"></textarea></div>
     <div class="fg2"><label class="fl">Réponses <span style="font-weight:400;font-size:11px;letter-spacing:0;text-transform:none">(● = bonne réponse)</span></label><div id="eq-ans"></div></div>
     <div class="fg2"><label class="fl">Explication (optionnel)</label><input class="fi" id="eq-expl" placeholder="Feedback / Justification de la bonne réponse…"></div>
-    <div class="fg2"><label class="fl">Tags <span style="font-weight:400;font-size:11px;letter-spacing:0;text-transform:none">(séparés par des virgules)</span></label><input class="fi" id="eq-tags" placeholder="ex: anatomie, SDRC, phase chaude…"></div>
+    <div class="fg2"><label class="fl">Tags <span style="font-weight:400;font-size:11px;letter-spacing:0;text-transform:none">(séparés par des virgules)</span></label><input class="fi" id="eq-tags" placeholder="ex : définition, chapitre 2, difficile…"></div>
     <div id="eq-err" style="color:var(--error);font-size:13px;margin-bottom:8px;display:none"></div>
     <div class="fr" style="margin-top:16px"><button class="btn btn-p" onclick="saveEQ()">Enregistrer</button><button class="btn btn-g" onclick="closeModal('modal-eq')">Annuler</button></div>
   </div>
@@ -2909,108 +3031,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 </div>
 
 <!-- 16 nov. 2026 : les scripts sont chargés par KBoot (js/kstore.js) une fois la grande mémoire (IndexedDB) lue. Ordre = ordre de la liste. -->
-<script>KBoot([
-  "js/data.js?v=21",
-  "js/kc-lang.js?v=4",
-  "js/kc-v178.js?v=182",
-  "js/content.js?v=88",
-  "js/quiz.js?v=15",
-  "js/ui.js?v=36",
-  "js/premium.js?v=11",
-  "js/features.js?v=7",
-  "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
-  "js/imaging.js?v=4",
-  "js/mindmap.js?v=182",
-  "js/mindmap-extra.js?v=3",
-  "js/mindmap-review.js?v=3",
-  "js/integrations.js?v=13",
-  "js/diagram.js?v=3",
-  "js/friends.js?v=5",
-  "js/audio.js?v=2",
-  "js/datepicker.js?v=1",
-  "js/app.js?v=13",
-  "js/spotify.js?v=20",
-  "js/pdf-import.js?v=7",
-  "js/annale-import.js?v=11",
-  "js/kc-sujet-read.js?v=2",
-  "js/kc-pdfsync.js?v=1",
-  "js/kc-smooth.js?v=1",
-  "js/cours-annales.js?v=174",
-  "js/home-v2.js?v=3",
-  "js/config.js?v=3",
-  "js/gamification.js?v=14",
-  "js/agenda.js?v=5",
-  "js/social.js?v=15",
-  "js/kc-sync.js?v=8",
-  "js/city.js?v=47",
-  "js/home-cobalt.js?v=18",
-  "js/quiz-cobalt.js?v=10",
-  "js/flashcards-cobalt.js?v=182",
-  "js/ai-gemini.js?v=7",
-  "js/fc-editor.js?v=10",
-  "js/ultra-ai.js?v=6",
-  "js/cobalt-plus.js?v=182",
-  "js/ux-cobalt.js?v=6",
-  "js/kc-extras.js?v=4",
-  "js/atelier-ia.js?v=6",
-  "js/kc-home-plus.js?v=8",
-  "js/kc-layout.js?v=13",
-  "js/kc-stats.js?v=10",
-  "js/kc-polish.js?v=7",
-  "js/kc-shortcuts.js?v=17",
-  "js/kc-v72.js?v=5",
-  "js/kc-ambiance.js?v=6",
-  "js/kc-colors.js?v=5",
-  "js/fc-knowt.js?v=1",
-  "js/kc-import.js?v=6",
-  "js/fc-import-ai.js?v=4",
-  "js/kc-drive.js?v=5",
-  "js/kc-onboard.js?v=5",
-  "js/kc-plan.js?v=3",
-  "js/kc-buddy.js?v=3",
-  "js/kc-imgedit.js?v=1",
-  "js/kc-music.js?v=8",
-  "js/kc-tts.js?v=1",
-  "js/kc-say.js?v=1",
-  "js/kc-voice.js?v=4",
-  "js/kc-look.js?v=7",
-  "js/kc-rooms.js?v=1",
-  "js/kc-study.js?v=33",
-  "js/kc-v86.js?v=3",
-  "js/kc-v87.js?v=2",
-  "js/kc-v88.js?v=12",
-  "js/kc-v89.js?v=13",
-  "js/kc-tema.js?v=1",
-  "js/kc-v90.js?v=168",
-  "js/kc-fonts.js?v=1",
-  "js/kc-v91.js?v=35",
-  "js/kc-v96.js?v=9",
-  "js/kc-v98.js?v=10",
-  "js/kc-v100.js?v=1",
-  "js/kc-v101.js?v=182",
-  "js/kc-v125.js?v=182",
-  "js/kai-fast.js?v=2",
-  "js/kc-explain.js?v=9",
-  "js/kc-chat.js?v=3",
-  "js/kc-v132.js?v=1",
-  "js/kc-v133.js?v=5",
-  "js/kc-math.js?v=1",
-  "js/kc-sujet.js?v=2",
-  "js/kc-v134.js?v=182",
-  "js/kc-v137.js?v=11",
-  "js/kc-v138.js?v=2",
-  "js/kc-v141.js?v=182",
-  "js/kc-v142.js?v=1",
-  "js/kc-v143.js?v=182",
-  "js/kc-career-data.js?v=1",
-  "js/kc-career.js?v=2",
-  "js/kc-v146.js?v=10",
-  "js/kc-select.js?v=2",
-  "js/kc-annq.js?v=3",
-  "js/kc-legal.js?v=2",
-  "js/kc-v177.js?v=1",
-  "js/kc-lot.js?v=1"
-]);</script>
+<script>KBoot(KCORE);</script>
 
 <!-- ══════════ MODAL: RECHERCHE GLOBALE ══════════ -->
 <div class="search-overlay" id="search-overlay" onclick="closeSearch(event)">
@@ -3045,7 +3066,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 
       <div style="margin-bottom:14px">
         <label class="fl">Nom</label>
-        <input class="fi" id="exam-edit-name" type="text" placeholder="ex : Concours kiné">
+        <input class="fi" id="exam-edit-name" type="text" placeholder="ex : Partiel de janvier">
       </div>
 
       <div style="margin-bottom:16px">
