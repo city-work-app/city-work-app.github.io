@@ -4,7 +4,7 @@
    Cartes mentales (mindmap.js) écrivent leur page avec les MÊMES briques, ici :
      k178.day({…})   bloc du jour : phrase, bouton, barre acquises / en cours / jamais vues
      k178.fold({…})  carte d'un dossier (en-tête cliquable, « Tout réviser », ⋯, chevron)
-     k178.grid(clé, [html…], tout)  tuiles sur 3 colonnes ; au-delà de 9 (4 sur téléphone) → « Afficher les N autres » (kp_k178_more)
+     k178.grid(clé, [html…], tout)  4 tuiles par ligne ; au-delà de 12 (4 sur téléphone) → « Afficher les N autres » (kp_k178_more)
      k178.tile({…})  une tuile : aperçu, nom, détail, ⋯ ; k178.ring(p) = l'anneau du pourcentage
      k178.shut(clé) / k178.flip(clé)  dossier fermé ? / ouvrir-fermer (kp_k178_col)
    Doit être chargé AVANT ces pages dans KBoot. Styles : kc-v178.css. Script classique.
@@ -42,7 +42,7 @@ const K=window.k178={esc,pl,nf,small,acq,redraw,
       ${o.open?`<div class="k178-b"${o.battr?' '+o.battr:''}>${o.play?`<button type="button" class="k178-all k178-allm" ${o.play}>${ic('play_arrow')}Tout réviser</button>`:''}${o.body||''}</div>`:''}</section>`;
   },
   grid(key,arr,all,cls){
-    const max=small()?4:9,op=all||!!J(MORE)[key],cut=arr.length>max+1,L=cut&&!op?arr.slice(0,max):arr;
+    const max=small()?4:12,op=all||!!J(MORE)[key],cut=arr.length>max+1,L=cut&&!op?arr.slice(0,max):arr;
     return `<div class="k178-g${cls?' '+cls:''}">${L.join('')}</div>${cut&&!all?`<button type="button" class="k178-more" data-k178more="${esc(key)}">${op?'Afficher moins':`Afficher les ${arr.length-max} autres`}</button>`:''}`;
   },
   tile:o=>`<div class="k178-tl${o.cls?' '+o.cls:''}" role="button" tabindex="0" ${o.attr||''}>${o.pv||''}<span class="k178-tt"><b title="${esc(o.name)}"><span${o.tr?'':' translate="no"'}>${esc(o.name)}</span>${o.tag||''}</b><small>${o.meta||''}</small>${o.extra||''}</span>${o.acts||''}</div>`,
@@ -54,6 +54,6 @@ const K=window.k178={esc,pl,nf,small,acq,redraw,
 D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-k178more]');if(!b)return;e.stopPropagation();const o=J(MORE),k=b.dataset.k178more;if(o[k])delete o[k];else o[k]=1;JS(MORE,o);redraw();},true);
 /* clavier : Entrée / Espace sur un dossier ou une tuile = clic */
 D.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target;if(!t.matches||!t.matches('.k178-h,.k178-tl'))return;e.preventDefault();e.stopImmediatePropagation();t.click();});
-/* téléphone ↔ ordinateur : 4 ou 9 tuiles */
+/* téléphone ↔ ordinateur : 4 ou 12 tuiles */
 let was=small(),t=0;addEventListener('resize',()=>{if(small()===was)return;was=small();clearTimeout(t);t=setTimeout(redraw,150);});
 })();

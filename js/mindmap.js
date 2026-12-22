@@ -2607,7 +2607,7 @@ function drawHubList() {
   });
   const free = live.filter(m => !folderOfMap(m)), allFree = index().filter(m => !folderOfMap(m) && !m.fin);
   if (free.length || (!narrow && allFree.length)) h += K.fold({ name: fs.length ? 'Sans dossier' : 'Mes cartes', icon: 'inbox', sys: 1, open: q || !K.shut('m:__none'), sec: 'data-fdrop="__none"', head: 'data-hub="fold" data-v="__none"', meta: meta(allFree), p: mapStat(allFree).p, play: can(allFree) ? 'data-hub="fplay" data-v="__none"' : '', body: grid('__none', free) });
-  if (fin.length) { const op = q || K.shut('m:done'); h += K.fold({ name: 'Terminés', icon: 'check_circle', sys: 1, open: op, cls: 'k178-done', head: 'data-hub="fold" data-v="done"', meta: K.pl(fin.length, 'carte'), body: grid('done', fin) }); }   /* fermé par défaut : la clé veut dire « ouvert » */
+  if (fin.length) { const op = q || K.shut('m:done'); h += K.fold({ name: 'Déjà fait', icon: 'check_circle', sys: 1, open: op, cls: 'k178-done', head: 'data-hub="fold" data-v="done"', meta: K.pl(fin.length, 'carte'), body: grid('done', fin) }); }   /* fermé par défaut : la clé veut dire « ouvert » */
   box.innerHTML = h || K.none();
 }
 KM.drawHub = () => drawHubList();

@@ -142,7 +142,7 @@ window.kcAnnTwins=function(all,LK,qsOf){
 window.kcAnnTwinTag=function(id){
   const t=TW.get(id),a=IT.get(id),b=t&&IT.get(t.to);if(!b)return '';
   const nm=fold(a.name)===fold(b.name)?(b.cours&&b.cours!==a.cours?`celle reliée à <span translate="no">«\u00a0${esc(b.cours)}\u00a0»</span>`:`l’autre (${pl(b.n,'question')})`):`<span translate="no">«\u00a0${esc(b.name)}\u00a0»</span>`;
-  return `<button type="button" class="k144-tw" data-k144="${esc(id)}" title="Comparer les deux annales"><span class="ms">content_copy</span><span>${t.t==='same'?'Presque pareille que':'Déjà dans'} ${nm}</span></button>`;
+  return `<button type="button" class="k144-tw" data-k144="${esc(id)}" title="${(t.t==='same'?'Presque pareille que ':'Déjà dans ')+nm.replace(/<[^>]*>/g,'')} : comparer"><span class="ms">content_copy</span><span>${t.t==='same'?'Presque pareille':'Déjà dans une autre'}</span></button>`;
 };
 window.kcAnnCompare=function(id){
   const t=TW.get(id),a=IT.get(id),b=t&&IT.get(t.to);if(!b)return;

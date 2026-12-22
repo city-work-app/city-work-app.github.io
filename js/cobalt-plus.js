@@ -54,7 +54,7 @@ const hit=n=>!Q||fold(n).includes(fold(Q));
 const pl=(n,w)=>n+' '+w+(n>1?'s':'');
 function qsOf(fid){const c=new Set((G('courses',[])||[]).filter(x=>x.folderId===fid).map(x=>x.id));return (G('questions',[])||[]).filter(q=>c.has(q.courseId));}
 /* v178 : questions par annale en une seule passe (refait à chaque affichage) ; mêmes règles que la page QCM : moyennes = sues */
-let QX=null,PLACED=new Map();
+let QX=null,PLACED=new Map(),INGRP=new Map();   /* PLACED : à réviser, INGRP : tout le dossier */
 function qix(){const by=new Map((G('courses',[])||[]).map(c=>[c.id,c.folderId])),m=new Map(),boy=typeof isBoycotted==='function'?isBoycotted:()=>false;(G('questions',[])||[]).forEach(q=>{const f=by.get(q.courseId);if(!f||boy(q.id))return;const a=m.get(f);if(a)a.push(q);else m.set(f,[q]);});return m;}
 const qOf=id=>QX&&QX.get(id)||[];
 function prog(qs){const gd=typeof getDiff==='function'?getDiff:()=>'new';let ok=0,mid=0;qs.forEach(q=>{const d=gd(q.id);if(d==='easy'||d==='acquired'||d==='medium')ok++;else if(d!=='new')mid++;});return {n:qs.length,ok,mid,nw:qs.length-ok-mid,p:qs.length?Math.round(ok/qs.length*100):0};}
@@ -70,7 +70,7 @@ window.kcAhRunGroup=gid=>{const g=groups().find(x=>x.id===gid);if(!g)return;QX=q
 function row(f){
   const P=prog(qOf(f.id)),seen=P.ok+P.mid;
   const K=window.kcAnnCourse?window.kcAnnCourse(f):null;   /* v144 : le cours relié est écrit sur toutes les cartes */
-  return tile({id:f.id,name:f.name,crs:K&&K.name,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:P.n>0,p:P.p,
+  return tile({id:f.id,name:f.name,fin:isFin(f.id),crs:K&&K.name,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:P.n>0,p:P.p,
     meta:`${pl(P.n,'question')}${seen?` · ${seen===P.n?'toutes vues':seen+' vue'+(seen>1?'s':'')}`:''}`.replace(/ (?!·)/g,(m,i,t)=>t[i-1]==='·'?m:'\u00a0')});
 }
 /* v178 : une annale, un cours relié, un PDF = la tuile commune (kc-v178.js) */
@@ -95,12 +95,24 @@ function menu(btn,items){
 window.kcAhMenu=menu;
 function rowMenu(b){
   const k=b.dataset.ahm,id=b.dataset.id;
-  if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],['open_in_full','Ouvrir',()=>openRow(id)],['timer','Examen blanc',()=>window.kcExamFor&&window.kcExamFor(id)],...(()=>{const K=window.kcAnnCourse&&window.kcAnnCourse(annales().find(x=>x.id===id));return K?[['picture_as_pdf','Voir le PDF de l’annale',()=>window.kcAnnRead(K.id)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(K.id)]]:[];})(),'-',['edit','Modifier le titre',()=>_annaleRename(id)],['edit_note','Modifier les questions…',()=>window.kcAnnEditQs(id)],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
+  if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],finM([id]),['open_in_full','Ouvrir',()=>openRow(id)],['timer','Examen blanc',()=>window.kcExamFor&&window.kcExamFor(id)],...(()=>{const K=window.kcAnnCourse&&window.kcAnnCourse(annales().find(x=>x.id===id));return K?[['picture_as_pdf','Voir le PDF de l’annale',()=>window.kcAnnRead(K.id)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(K.id)]]:[];})(),'-',['edit','Modifier le titre',()=>_annaleRename(id)],['edit_note','Modifier les questions…',()=>window.kcAnnEditQs(id)],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
   /* v143 : annale reliée à un cours — le bouton … n'avait aucun menu */
-  else if(k==='lann'){const x=lkOf(id),pid=x?x.id:id.replace(/^ca:/,'');menu(b,[['play_arrow','Réviser',()=>window.kcAnnTest(pid)],['picture_as_pdf','Voir le PDF de l’annale',()=>window.kcAnnRead(pid)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(pid)],['timer','Examen blanc',async()=>{const f=await window.kcAnnConvert(pid);if(f)window.kcExamFor(f.id);}],'-',['edit','Modifier le titre',()=>window.kcAnnRenameLk(id)],['edit_note','Modifier les questions…',async()=>{const f=await window.kcAnnConvert(pid);if(f){renderAnnalesHub();window.kcAnnEditQs(f.id);}}],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Retirer des annales',()=>window.kcAnnHideAsk(id),'bad']]);}
-  else if(k==='group')menu(b,[['edit','Renommer le dossier',()=>window.anRenameGroup(id)],...(window.kcDirColor?[['palette','Couleur du dossier…',()=>{const l=groups(),i=l.findIndex(x=>x.id===id);if(i<0)return;kcDirColor(kcDirCol(l[i],i),b,(c,fin)=>{const g=groups(),x=g.find(y=>y.id===id);if(!x)return;x.color=c;saveGroups(g);toDir(x);if(fin)renderAnnalesHub();else{const el=document.querySelector(`.ah-grp[data-gid="${id}"]`);if(el)el.style.setProperty('--dc',c);}});}]]:[]),['checklist','Sélectionner',()=>window.kcAhSelect&&window.kcAhSelect(id)],'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
+  else if(k==='lann'){const x=lkOf(id),pid=x?x.id:id.replace(/^ca:/,'');menu(b,[['play_arrow','Réviser',()=>window.kcAnnTest(pid)],finM([id]),['picture_as_pdf','Voir le PDF de l’annale',()=>window.kcAnnRead(pid)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(pid)],['timer','Examen blanc',async()=>{const f=await window.kcAnnConvert(pid);if(f)window.kcExamFor(f.id);}],'-',['edit','Modifier le titre',()=>window.kcAnnRenameLk(id)],['edit_note','Modifier les questions…',async()=>{const f=await window.kcAnnConvert(pid);if(f){renderAnnalesHub();window.kcAnnEditQs(f.id);}}],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Retirer des annales',()=>window.kcAnnHideAsk(id),'bad']]);}
+  else if(k==='group')menu(b,[...((INGRP.get(id)||[]).length?[finM(INGRP.get(id))]:[]),['edit','Renommer le dossier',()=>window.anRenameGroup(id)],...(window.kcDirColor?[['palette','Couleur du dossier…',()=>{const l=groups(),i=l.findIndex(x=>x.id===id);if(i<0)return;kcDirColor(kcDirCol(l[i],i),b,(c,fin)=>{const g=groups(),x=g.find(y=>y.id===id);if(!x)return;x.color=c;saveGroups(g);toDir(x);if(fin)renderAnnalesHub();else{const el=document.querySelector(`.ah-grp[data-gid="${id}"]`);if(el)el.style.setProperty('--dc',c);}});}]]:[]),['checklist','Sélectionner',()=>window.kcAhSelect&&window.kcAhSelect(id)],'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
   else if(window.kcAhMenuX)window.kcAhMenuX(k,id,b);
 }
+/* v182 : « Déjà fait » (annales) : une annale = archivedFolders (plus proposée dans les révisions du jour, rien n'est effacé),
+   une annale reliée « ca:… » = kp_ann_lk[clé].d ; un dossier dont tout est fait passe en entier dans la catégorie */
+function isFin(id){id=String(id);if(id.startsWith('ca:')){const x=lkOf(id);return !!(x&&(window.kcAnnMeta()[x.ak]||{}).d);}return typeof isFolderArchived==='function'&&isFolderArchived(id);}
+window.kcAnnFin={is:isFin,set(ids,v){
+  ids=ids.filter(i=>isFin(i)!==!!v);if(!ids.length)return;
+  const one=ids.length===1?(ids[0].startsWith('ca:')?lkOf(ids[0]):annales().find(f=>f.id===ids[0])):null,re=ids.filter(i=>!i.startsWith('ca:'));
+  ids.forEach(i=>{if(i.startsWith('ca:'))lkSet(i,{d:v?1:0});});
+  if(re.length&&window.kcFinish)window.kcFinish(re,!!v);
+  renderAnnalesHub();const w=one?`« ${one.name} »`:pl(ids.length,'annale');
+  showNotif(v?`${w} : dans « Déjà fait », en bas de la page`:`${w} : de nouveau à réviser`,'ok');
+}};
+const finM=ids=>{const f=ids.length&&ids.every(isFin);return [f?'undo':'task_alt',f?'Remettre à réviser':'Mettre dans « Déjà fait »',()=>window.kcAnnFin.set(ids,!f)];};
 function openRow(id){window._matiereSource='annales-hub';openFolder(id);}
 function empty(ic,t,s,btn){return ic==='search_off'?window.k178.none():window.k178.empty(ic,t,s,btn);}
 window.renderAnnalesHub=function(){
@@ -114,7 +126,7 @@ window.renderAnnalesHub=function(){
     :`<button class="btn btn-g k178-dots" onclick="kcAhMenu(this,[['create_new_folder','Nouveau dossier',()=>kcAhDirNew('pdf')],['merge','Combiner des PDF',()=>kcPdfCombine()]])" aria-label="Autres actions" title="Autres actions"><span class="ms">more_horiz</span></button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
   $('ah-ql').hidden=!N[TAB]&&!Q;QX=qix();
   /* v178 : le bloc du jour, comme sur les 3 autres pages ; l'examen blanc reste à côté */
-  const top=$('ah-top'),AQ=[].concat(...all.map(f=>qOf(f.id))),ex=c=>`<button class="btn ${c}" onclick="showScreen('annales')"><span class="ms">timer</span>Examen blanc</button>`;
+  const top=$('ah-top'),AQ=[].concat(...all.filter(f=>!isFin(f.id)).map(f=>qOf(f.id))),ex=c=>`<button class="btn ${c}" onclick="showScreen('annales')"><span class="ms">timer</span>Examen blanc</button>`;
   if(top)top.innerHTML=AQ.length?(()=>{const P=prog(AQ),d=dueQs().length;return window.k178.day({ok:P.ok,mid:P.mid,nw:P.nw,t:d?`${pl(d,'question')} à revoir aujourd’hui`:'Rien d’urgent aujourd’hui',s:d?'5 XP par bonne réponse':'Fais un examen blanc : chronomètre, puis une note sur 10.',btn:d?ex('btn-g')+'<button class="btn btn-p" onclick="kcAhDue()"><span class="ms">play_arrow</span>Commencer</button>':ex('btn-p')});})():'';
   if(TAB==='sujets'){if(top)top.innerHTML=window.KSUJ?KSUJ.day():'';}
   if(TAB!=='annales'){list.innerHTML=window.kcAhList?window.kcAhList(TAB,X,hit,empty):'';bind(list);return;}
@@ -130,18 +142,28 @@ window.renderAnnalesHub=function(){
   if(kept)try{saveAll();}catch(e){}
   if(!IT.length&&!gs.length){list.innerHTML=empty('quiz','Aucune annale pour l’instant','Importe un PDF d’examen : les questions et les bonnes réponses sont reconnues toutes seules.','<button class="btn btn-p" onclick="annaleImportOpen()">Importer une annale</button>');return;}
   if(window.kcAnnTwins)window.kcAnnTwins(all,LK,qsOf);   /* v144 : annales presque pareilles */
-  let html='';const K=window.k178,SA=!!(window.kcAhSel&&window.kcAhSel());PLACED=new Map(gs.map(g=>[g.id,IT.filter(f=>f.g===g.id).map(f=>f.id)]));
+  let html='';const K=window.k178,SA=!!(window.kcAhSel&&window.kcAhSel());
+  IT.forEach(x=>{x.fin=isFin(x.id);});const LV=IT.filter(x=>!x.fin),FN=IT.filter(x=>x.fin),by=L=>new Map(gs.map(g=>[g.id,L.filter(f=>f.g===g.id).map(f=>f.id)]));PLACED=by(LV);INGRP=by(IT);
+  const over=g=>FN.some(x=>x.g===g.id)&&!LV.some(x=>x.g===g.id);
   const info=items=>{const q=[].concat(...items.map(x=>qOf(x.id))),n=q.length+items.reduce((t,x)=>t+(x.nq||0),0);return {meta:`${pl(items.length,'annale')} · ${pl(n,'question')}`,p:q.length?prog(q).p:null,q:q.length};};
-  gs.forEach((g,gi)=>{
-    const items=IT.filter(f=>f.g===g.id),vis=hit(g.name)?items:items.filter(f=>hit(f.name));if(Q&&!vis.length&&!hit(g.name))return;
+  const dir=(g,gi,done)=>{
+    const items=(done?FN:LV).filter(f=>f.g===g.id),nf=done?0:FN.filter(f=>f.g===g.id).length,vis=hit(g.name)?items:items.filter(f=>hit(f.name));if(Q&&!vis.length&&(done||!hit(g.name)))return;
     const open=!!Q||g.open!==false,I=info(items);
-    html+=K.fold({name:g.name,color:window.kcDirCol?kcDirCol(g,gi):g.color||'',open,cls:'ah-grp',sec:`data-gid="${g.id}"`,hcls:'ah-gh',head:`data-drop="${g.id}" onclick="anToggleGroup('${g.id}')"`,nattr:`data-gname="${g.id}"`,meta:I.meta,p:I.p,
-      play:I.q?`onclick="event.stopPropagation();kcAhRunGroup('${g.id}')"`:'',menu:`data-ahm="group" data-id="${g.id}"`,mcls:'ah-mb',battr:'data-body',
+    html+=K.fold({name:g.name,color:window.kcDirCol?kcDirCol(g,gi):g.color||'',open,cls:'ah-grp',sec:`data-gid="${g.id}"`,hcls:'ah-gh',head:`data-drop="${g.id}" onclick="anToggleGroup('${g.id}')"`,nattr:`data-gname="${g.id}"`,meta:I.meta+(nf?` · ${nf} déjà faite${nf>1?'s':''}`:''),p:I.p,
+      play:I.q&&!done?`onclick="event.stopPropagation();kcAhRunGroup('${g.id}')"`:'',menu:`data-ahm="group" data-id="${g.id}"`,mcls:'ah-mb',battr:'data-body',
       body:vis.length?K.grid('a:'+g.id,vis.map(x=>x.html()),!!Q||SA):K.hollow('Dossier vide. Glisse une annale ici.')});
-  });
-  const free=IT.filter(f=>!f.g),loose=free.filter(f=>hit(f.name));
-  if(loose.length||(gs.length&&!Q&&IT.length)){const I=info(free),op=!!Q||!K.shut('a');
+  };
+  gs.forEach((g,gi)=>{if(!over(g))dir(g,gi);});
+  const free=LV.filter(f=>!f.g),loose=free.filter(f=>hit(f.name));
+  if(loose.length||(gs.length&&!Q&&LV.length)){const I=info(free),op=!!Q||!K.shut('a');
     html+=K.fold({name:gs.length?'Sans dossier':'Mes annales',icon:'inbox',sys:1,open:op,head:`data-drop="" onclick="k178.flip('a')"`,meta:I.meta,p:I.p,body:loose.length?K.grid('a',loose.map(x=>x.html()),!!Q||SA):K.hollow('Toutes tes annales sont rangées.')});}
+  if(!LV.length&&!Q&&FN.length)html=K.hollow('Tout est fait, bravo !')+html;
+  const FV=FN.filter(f=>hit(f.name)||f.g&&hit((gs.find(g=>g.id===f.g)||{}).name));
+  if(FV.length){
+    const op=!!Q||(()=>{try{return localStorage.getItem('kp_ah_done_open')==='1';}catch(e){return false;}})(),out=html;let h='';html='';
+    if(op){gs.forEach((g,gi)=>{if(over(g))dir(g,gi,1);});h=html;const rest=FV.filter(f=>{const g=f.g&&gs.find(x=>x.id===f.g);return !g||!over(g);});if(rest.length)h+=K.grid('a:fin',rest.map(x=>x.html()),!!Q||SA);}
+    html=out+K.fold({name:'Déjà fait',icon:'check_circle',sys:1,open:op,cls:'k178-done',head:'data-findrop onclick="kcAhDoneToggle()"',meta:info(Q?FV:FN).meta,body:h});
+  }
   list.innerHTML=html||window.k178.none();
   bind(list);initDnD(list);
 };
@@ -157,7 +179,7 @@ const LKK='kp_ann_lk';
 window.kcAnnMeta=()=>{try{const a=JSON.parse(localStorage.getItem(LKK)||'{}');return a&&typeof a==='object'&&!Array.isArray(a)?a:{};}catch(e){return {};}};
 function lkOf(id){const p=String(id).replace(/^ca:/,'');return (window.kcAnnLinked?window.kcAnnLinked():[]).find(x=>x.id===p||x.ids.includes(p));}
 function lkSet(id,o){const x=lkOf(id);if(!x)return false;const m=window.kcAnnMeta();m[x.ak]=Object.assign({},m[x.ak],o);try{localStorage.setItem(LKK,JSON.stringify(m));}catch(e){}return true;}
-const lkRow=x=>tile({id:'ca:'+x.id,p:0,name:x.name,col:x.col,drag:'ca:'+x.id,k:'lann',play:x.nk>0,crs:x.cours,tw:1,meta:pl(x.nq,'question')});
+const lkRow=x=>tile({id:'ca:'+x.id,fin:isFin('ca:'+x.id),p:0,name:x.name,col:x.col,drag:'ca:'+x.id,k:'lann',play:x.nk>0,crs:x.cours,tw:1,meta:pl(x.nq,'question')});
 /* dossiers de « Cours reliés » (kp_ah_dirs) → le même dossier ici (g.cd = id du dossier de cours), même nom, même couleur */
 function mirror(X,all,LK){
   const A=window.kcAhDirs,out={dir:new Map(),named:[],ak:new Map()};if(!A)return out;
@@ -203,6 +225,11 @@ window.kcAnnColor=(id,b)=>{
 };
 function initDnD(root){
   let dragId=null;
+  /* v182 : déposer sur « Déjà fait » = fait ; sortir de « Déjà fait » vers un dossier = de nouveau à réviser */
+  const drop=(el,g)=>{const id=dragId;setGroup(id,g);if(isFin(id)&&!el.closest('.k178-done'))window.kcAnnFin.set([id],false);};
+  const fd=root.querySelector('[data-findrop]');
+  if(fd){fd.addEventListener('dragover',e=>{if(!dragId)return;e.preventDefault();fd.classList.add('an-over');});fd.addEventListener('dragleave',()=>fd.classList.remove('an-over'));
+    fd.addEventListener('drop',e=>{if(!dragId)return;e.preventDefault();window.kcAnnFin.set([dragId],true);});}
   root.querySelectorAll('.ah-tile').forEach(r=>{
     r.addEventListener('dragstart',e=>{dragId=r.dataset.annaleFid;r.classList.add('an-dragging');try{e.dataTransfer.setData('text/x-annale',dragId);e.dataTransfer.effectAllowed='move';}catch(x){}});
     r.addEventListener('dragend',()=>{r.classList.remove('an-dragging');root.querySelectorAll('.an-over').forEach(x=>x.classList.remove('an-over'));dragId=null;});
@@ -210,14 +237,14 @@ function initDnD(root){
   root.querySelectorAll('[data-drop]').forEach(t=>{
     t.addEventListener('dragover',e=>{if(!dragId)return;e.preventDefault();e.stopPropagation();t.classList.add('an-over');});
     t.addEventListener('dragleave',()=>t.classList.remove('an-over'));
-    t.addEventListener('drop',e=>{if(!dragId)return;e.preventDefault();e.stopPropagation();t.classList.remove('an-over');setGroup(dragId,t.dataset.drop||null);});
+    t.addEventListener('drop',e=>{if(!dragId)return;e.preventDefault();e.stopPropagation();t.classList.remove('an-over');drop(t,t.dataset.drop||null);});
   });
   // déposer sur la liste d'un dossier ouvert = ranger dans ce dossier
   root.querySelectorAll('.ah-grp').forEach(g=>{
     const l=g.querySelector('[data-body]');if(!l)return;
     l.addEventListener('dragover',e=>{if(!dragId)return;e.preventDefault();g.classList.add('an-over');});
     l.addEventListener('dragleave',e=>{if(!l.contains(e.relatedTarget))g.classList.remove('an-over');});
-    l.addEventListener('drop',e=>{if(!dragId)return;e.preventDefault();g.classList.remove('an-over');setGroup(dragId,g.dataset.gid);});
+    l.addEventListener('drop',e=>{if(!dragId)return;e.preventDefault();g.classList.remove('an-over');drop(g,g.dataset.gid);});
   });
 }
 window.anToggleGroup=function(gid){

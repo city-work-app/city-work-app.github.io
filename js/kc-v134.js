@@ -199,7 +199,7 @@ if(typeof _list==='function'){
     const finV=fin.filter(x=>hit(x.name)||(x.finG&&hit(x.finG)));
     if(finV.length){const open=isQ||LS('kp_ah_done_open','0')==='1',rest=new Set(finV);let h='';
       if(open)gs.forEach((g,gi)=>{if(!over(g))return;const A=finV.filter(x=>m[x.id]===g.id);if(!A.length)return;A.forEach(x=>rest.delete(x));h+=dir(g,gi,A,A.map(x=>Object.assign({},x,{finG:''})),isQ||g.open!==false,{play:''});});
-      html+=K.fold({name:'Terminés',icon:'check_circle',sys:1,open,cls:'k178-done',head:'onclick="kcAhDoneToggle()"',meta:K.pl(isQ?finV.length:fin.length,W[0],W[1]),body:open?h+(rest.size?cards('fin',[...rest]):''):''});}
+      html+=K.fold({name:'Déjà fait',icon:'check_circle',sys:1,open,cls:'k178-done',head:'onclick="kcAhDoneToggle()"',meta:K.pl(isQ?finV.length:fin.length,W[0],W[1]),body:open?h+(rest.size?cards('fin',[...rest]):''):''});}
     return html||empty('search_off');
   };
 }

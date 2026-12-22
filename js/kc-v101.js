@@ -116,7 +116,7 @@ function renderQcm(){
   const shown=sel?M.filter(m=>m.f.id===sel):live;
   let h=shown.map(sec).join('');
   if(!sel&&done.length){const op=DONE||q||!live.some(m=>m.n),dh=op?done.map(sec).join(''):'';
-    if(!q||dh)h+=k178.fold({name:'Terminés',icon:'check_circle',sys:1,open:op,cls:'k178-done',head:'data-kq="done"',meta:pl(done.length,'matière'),body:dh});}
+    if(!q||dh)h+=k178.fold({name:'Déjà fait',icon:'check_circle',sys:1,open:op,cls:'k178-done',head:'data-kq="done"',meta:pl(done.length,'matière'),body:dh});}
   list.innerHTML=h||(q?k178.none():'');
   if(SEL.on){const sec=list.querySelector(`.kx-mat[data-mid="${SEL.f}"]`);if(sec){sec.insertAdjacentHTML('beforeend',`<div class="k125-bar" id="k129-bar"><b></b><small>Maj + clic : plusieurs d’affilée</small><button type="button" class="btn btn-sm btn-g" data-sel="all"></button><button type="button" class="btn btn-sm btn-g" data-sel="ns" title="Compter ou non ces cours dans tes pourcentages"><span class="ms">bar_chart_off</span>Hors stats</button><button type="button" class="btn btn-sm k125-bad" data-sel="del"><span class="ms">delete</span>Supprimer…</button><button type="button" class="btn btn-sm btn-g" data-sel="end">Terminer</button></div>`);selBar();}else SEL.on=false;}
 }

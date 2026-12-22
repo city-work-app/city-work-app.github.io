@@ -361,7 +361,7 @@ function hubList(){
   if(ck.length)html+=fold('__crs__','Flashcards de cours',ck,[].concat(...ck.map(x=>x.items)),{icon:'menu_book',sys:1,play:''});
   const done=cf.filter(f=>f.fin&&!ancestors(f.id).some(a=>a.fin)).map(T);
   if(done.length){const v=done.filter(x=>show(x)),op=!!q||K.shut('f:done');   /* fermé par défaut : ici la clé veut dire « ouvert » */
-    if(v.length||!(q||FF))html+=K.fold({name:'Terminés',icon:'check_circle',sys:1,open:op,cls:'k178-done',head:`onclick="k178.flip('f:done')"`,meta:K.pl(done.length,'paquet'),body:v.length?K.grid('f:done',v.map(card),SA):K.none()});}
+    if(v.length||!(q||FF))html+=K.fold({name:'Déjà fait',icon:'check_circle',sys:1,open:op,cls:'k178-done',head:`onclick="k178.flip('f:done')"`,meta:K.pl(done.length,'paquet'),body:v.length?K.grid('f:done',v.map(card),SA):K.none()});}
   if(q)html+=`<button type="button" class="k178-more" onclick="fcxDeepSearch()"><span class="ms">manage_search</span> Chercher « <span translate="no">${esc(FQ.trim())}</span> » dans le texte des cartes</button>`;
   list.innerHTML=html||(FF?K.empty('task_alt',FF==='due'?'Rien à revoir':'Tout a déjà été vu','Choisis « Toutes » pour voir tous tes paquets.'):poolAll().length?K.none():'');
   if(SEL)syncSel();

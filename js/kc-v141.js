@@ -196,6 +196,7 @@ async function convert(id){
   const mt=(window.kcAnnMeta?window.kcAnnMeta():{})[x.ak]||{};
   const name=mt.n||String(P.annaleName||P.name||'Annale').replace(/\.pdf$/i,'').replace(/_+/g,' ').trim()||'Annale',fid=uid();
   F.push(Object.assign({id:fid,name,color:mt.c||'#5B8DEF',icon:'📄',isAnnale:true,caId:P.id,caKey:x.ak},mt.c?{kcol:1}:{},mt.g!=null?{annaleGroup:mt.g}:{}));
+  if(mt.d){const ar=GV('archivedFolders',null);if(ar)ar[fid]=new Date().toISOString();}   /* v182 : déjà faite → le reste */
   const sq=q=>q.secO!=null?q.secO:q.sec;   /* v143 : thème corrigé à la main d'abord */
   const secs=(P.secs||[]).filter(s=>ok.some(q=>sq(q)===s.i)),th=secs.length>1,cid=new Map();
   const course=(k,n)=>{if(!cid.has(k)){const c={id:uid(),folderId:fid,subFolderId:null,name:n,caId:P.id};C.push(c);cid.set(k,c.id);}return cid.get(k);};
