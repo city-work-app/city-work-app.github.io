@@ -1,0 +1,40 @@
+/* v174 (22 déc. 2026) : traduction plus discrète, curseur texte dans les questions, cadre violet du clic droit, bouton « J'aime » Spotify (js/kc-v91.js) */
+
+/* ── texte traduit : aucun trait autour de chaque ligne ; un seul contour fin, arrondi, autour du passage, quand la souris est dessus ou que sa barre est ouverte ── */
+.k91-tsg .k91-ts-b{border-radius:5px;box-shadow:none;transition:box-shadow .15s}
+.k91-tsg .k91-ts-b:hover{box-shadow:0 0 0 1px rgba(47,123,255,.38)}
+.k91-tsg.k174-on .k91-ts-b{box-shadow:0 0 0 1.5px #2f7bff}
+.k91-sg.sel.ca-c1,.k91-sg.sel.ca-c2,.k91-sg.sel.ca-c3{box-shadow:none}
+.k91-sg.user{box-shadow:none}
+.k91-ts-b .k91-r,.k91-tb-b .k91-r{border-radius:4px}
+.ca-page .ca-mk.k91-trx,.ca-page .ca-mk.k91-trx:hover{box-shadow:none!important;border-color:transparent!important}
+
+/* ── sa barre ── */
+.k174-ts .k174-t{display:inline-flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap}
+.k174-ts .k174-t .ms{opacity:.8}
+.k174-ts .k174-t.on{background:rgba(255,255,255,.16)}
+.k174-ts .k174-go{color:#9cc3ff}
+.k174-ts .k91-trl{background:none}
+.k174-ts .k91-trl:hover{background:rgba(255,255,255,.12)}
+
+/* ── mot sous la souris ── */
+.k166-w{border-radius:3px}
+
+/* ── questions de l'annale : le curseur « texte » dès qu'on peut attraper des mots ── */
+#ca-viewer .ca-page.k136-tx .ca-qz{cursor:text}
+
+/* ── clic droit + glisser ── */
+.k173-live.k174-v i{border-color:#7a3ff2;background:rgba(122,63,242,.12)!important}
+body.k174-rd,body.k174-rd *{cursor:crosshair!important;-webkit-user-select:none!important;user-select:none!important}
+
+/* ── texte qu'on déplace : ses couleurs viennent avec, l'ancienne place se vide ── */
+.k174-hole{position:absolute;pointer-events:none}
+.k174-gm{position:absolute;display:block;box-sizing:border-box;mix-blend-mode:multiply;border-radius:3px}
+
+/* ── Spotify : « J'aime » collé aux boutons précédent / suivant ── */
+.sp-topbar-player .sp-like{margin:0 -7px 0 0}
+.k174-mk{border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.k174-dk:not(.k91-sgoff){color:#1b1c20!important}
+/* le texte traduit apparaît tout de suite (avant : flou pendant une demi-seconde) */
+.k91-tsg.k91-in>div,.k91-tr.k91-in>div{animation:k174f .14s ease-out both!important;animation-delay:0s!important}
+@keyframes k174f{from{opacity:.25}}

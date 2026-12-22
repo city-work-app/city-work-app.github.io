@@ -453,15 +453,33 @@ function famCss(f){
   return (base?base+',':'')+(f&&f.serif?"Georgia,'Times New Roman',serif":"'Segoe UI','Helvetica Neue',Arial,sans-serif");
 }
 /* v101 : beaucoup de cours sont écrits avec des polices Google (Poppins, Montserrat…) → la vraie police est chargée quand on modifie leur texte */
-const GF=['Poppins','Montserrat','Open Sans','Roboto','Roboto Condensed','Lato','Raleway','Nunito','Nunito Sans','Inter','Source Sans 3','Ubuntu','Oswald','Merriweather','Playfair Display','PT Sans','PT Serif','Noto Sans','Noto Serif','Work Sans','Quicksand','Mulish','Rubik','DM Sans','Barlow','Josefin Sans','Comfortaa','League Spartan','Manrope','Karla','Cabin','Titillium Web','Fira Sans','Exo 2','Dosis','Anton','Bebas Neue','Lora','Crimson Text','EB Garamond','Libre Baskerville','Libre Franklin','Archivo','Public Sans','Plus Jakarta Sans','Outfit','Sora','Urbanist','Red Hat Display','Figtree','Lexend','Maven Pro','Asap','Varela Round','Heebo','IBM Plex Sans','Arimo','Tinos','Carlito','Caladea'];
+const GF=['Poppins','Montserrat','Open Sans','Roboto','Roboto Condensed','Lato','Raleway','Nunito','Nunito Sans','Inter','Source Sans 3','Ubuntu','Oswald','Merriweather','Playfair Display','PT Sans','PT Serif','Noto Sans','Noto Serif','Work Sans','Quicksand','Mulish','Rubik','DM Sans','Barlow','Josefin Sans','Comfortaa','League Spartan','Manrope','Karla','Cabin','Titillium Web','Fira Sans','Exo 2','Dosis','Anton','Bebas Neue','Lora','Crimson Text','EB Garamond','Libre Baskerville','Libre Franklin','Archivo','Public Sans','Plus Jakarta Sans','Outfit','Sora','Urbanist','Red Hat Display','Figtree','Lexend','Maven Pro','Asap','Varela Round','Heebo','IBM Plex Sans','Arimo','Tinos','Carlito','Caladea','Roboto Slab','Bitter','Space Grotesk','Jost','Hind','Kanit','Prompt','Overpass','Assistant','Catamaran','Questrial','Barlow Condensed','PT Sans Narrow','Arvo','Zilla Slab','Cormorant Garamond','Source Serif 4','Alegreya Sans','Albert Sans','Be Vietnam Pro','Gelasio','Cousine','Signika','Abhaya Libre','Archivo Narrow','Schibsted Grotesk','Hanken Grotesk','Onest','Instrument Sans','Geist','Didact Gothic','Tenor Sans','Fredoka','Baloo 2','Abril Fatface','DM Serif Display','Yanone Kaffeesatz','Encode Sans','Mukta','Oxygen','Cairo','Tajawal','Sarabun','Merriweather Sans','Alegreya','Vollkorn','Cardo','Spectral','Domine','Noticia Text','Caveat','Pacifico','Atkinson Hyperlegible'];
 const GFK=new Map(GF.map(n=>[n.toLowerCase().replace(/[^a-z0-9]/g,''),n]));GFK.set('sourcesanspro','Source Sans 3');
 const GFP=new Map();
 function gName(n){const k=String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'');return GFK.get(k)||GFK.get(k.replace(/(roman|regular|medium|semibold|extrabold|bold|light|thin|black|italic|vf|variable)+$/,''))||null;}
 function gFont(fam){
   const m=String(fam||'').split(',').map(s=>gName(s.replace(/['"]/g,'').trim())).find(Boolean);if(!m)return Promise.resolve();
-  if(!GFP.has(m))GFP.set(m,new Promise(res=>{const one=/^(Anton|Bebas Neue|Varela Round)$/.test(m),l=D.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+m.replace(/ /g,'+')+(one?'':/^(Oswald|Quicksand|Comfortaa|League Spartan|Dosis|Manrope|Outfit|Sora|Lexend|Maven Pro|Heebo)$/.test(m)?':wght@400;700':':ital,wght@0,400;0,700;1,400;1,700')+'&display=swap';
-    l.onload=()=>Promise.all([400,700].map(w=>D.fonts.load(`${w} 16px "${m}"`).catch(()=>{}))).then(()=>res());l.onerror=()=>res();D.head.appendChild(l);}));
+  /* v174 : une police sans italique ou sans gras refuse l'adresse complète → on essaie plus simple (avant : elle n'était jamais chargée) */
+  if(!GFP.has(m))GFP.set(m,new Promise(res=>{const V=[':ital,wght@0,400;0,700;1,400;1,700',':wght@400;700',''];let k=/^(Anton|Bebas Neue|Varela Round|Questrial|Abril Fatface|Pacifico|Didact Gothic|Tenor Sans)$/.test(m)?2:/^(Oswald|Quicksand|Comfortaa|League Spartan|Dosis|Manrope|Outfit|Sora|Lexend|Maven Pro|Heebo)$/.test(m)?1:0;
+    (function go(){const l=D.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+m.replace(/ /g,'+')+V[k]+'&display=swap';
+    l.onload=()=>Promise.all([400,700].map(w=>D.fonts.load(`${w} 16px "${m}"`).catch(()=>{}))).then(()=>res());l.onerror=()=>{l.remove();if(++k<V.length)go();else res();};D.head.appendChild(l);})();}));
   return GFP.get(m);
+}
+/* v174 : la police d'un morceau de page, même si le PDF cache son nom (« 9 », « 11 »… → Inter) : js/kc-fonts.js la reconnaît à la largeur de ses lettres. null = vraiment inconnue */
+const FCLN={Carlito:'calibri',Arimo:'arial',Tinos:'timesnewroman',Caladea:'cambria'},SERF=/serif|slab|times|tinos|caladea|georgia|gelasio|garamond|merriweather$|playfair|lora|crimson|baskerville|bitter|arvo|abhaya|alegreya$|vollkorn|cardo|spectral|domine|noticia|abril/i;
+function famOf(f,fn){
+  const n=String(f&&f.fam||'').toLowerCase().replace(/[^a-z]/g,'');
+  if(n&&(gName(f.fam)||Object.keys(FAM).some(x=>n.startsWith(x))))return famCss(f).replace(/"/g,"'");
+  const r=window.kcFontId?window.kcFontId(fn,f?!!f.bold:null):null;if(!r)return null;
+  if(FCLN[r.n])return FAM[FCLN[r.n]]+(SERF.test(r.n)?',serif':',sans-serif');
+  return `'${r.n}',`+(SERF.test(r.n)?"Georgia,'Times New Roman',serif":r.n==='Cousine'?"'Courier New',monospace":"'Helvetica Neue',Arial,sans-serif");
+}
+/* police de chaque paragraphe ; un inconnu prend celle qui domine la page */
+function groupFams(el,G){
+  const c=new Map();G.forEach(g=>{g._fam=famOf(g.fn&&g.fnf||g.font,g.fn);g._fx=!!g._fam;if(g._fam)c.set(g._fam,(c.get(g._fam)||0)+g.runs.reduce((a,r)=>a+r.t.length,0));});
+  const top=[...c.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0];let dv=null;
+  G.forEach(g=>{if(!g._fam)g._fam=top||(dv=dv||docFont(el,G));});
+  return [...new Set(G.map(g=>g._fam))];
 }
 let WEBF=false;
 function webFonts(){if(WEBF)return;WEBF=true;try{const l=D.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&family=Caladea:ital,wght@0,400;0,700;1,400&display=swap';D.head.appendChild(l);}catch(e){}}
@@ -501,10 +519,10 @@ function ringBg(X,r){
 const hexA=(c,o)=>{const m=String(c||'').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);return m?`rgba(${parseInt(m[1],16)},${parseInt(m[2],16)},${parseInt(m[3],16)},${o==null?.45:o})`:c;};
 const inR=(r,x,y)=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3];
 /* style de chaque mot de la page : couleur, gras, italique, surlignage du PDF, mes modifications, passage coloré du cours */
-async function wordStyles(el,doc,p,T){
+async function wordStyles(el,doc,p,T,skip){
   const cv=el.querySelector('canvas');if(!cv||!cv.width)return null;
   const X=pxData(cv),V=VV();let page=null;try{page=await V.pdf[doc].getPage(p);}catch(e){}
-  const ed=edList(doc).filter(o=>o.p===p&&o.rects);
+  const ed=edList(doc).filter(o=>o.p===p&&o.rects&&!(skip&&skip.has(o.id)));
   const shown=new Set([...el.querySelectorAll('.ca-ov .ca-mk[data-s]')].map(m=>m.dataset.s));
   const segs=doc==='course'?(V.P.segs||[]).filter(s=>s.p===p&&shown.has(String(s.id))&&s.r):[];
   /* v94 : gras « dessiné » (PowerPoint épaissit les lettres sans police grasse) → lu sur l'image : traits nettement plus épais que la moyenne de la page */
@@ -570,7 +588,8 @@ function prepGroup(T,ws,S,X){
   const fc=new Map();body.forEach(w=>{if(w.fn)fc.set(w.fn,(fc.get(w.fn)||0)+1);});const fn=[...fc.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||null;
   /* v167 : ce qui est écrit à gauche de la 1re ligne (« Q244 », « 2) ») et que le cadre de la traduction va cacher */
   const W=new Set(body),b0=body[0],lead=b0.x0-r[0]>.004?T.words.filter(w=>!W.has(w)&&w.x0>=r[0]-.004&&w.x1<=b0.x0+.002&&Math.abs((w.y0+w.y1)-(b0.y0+b0.y1))<b0.h*.8).map(w=>({t:w.t,x:w.x0,fg:S[w.i]&&S[w.i].fg,b:S[w.i]&&(S[w.i].b||S[w.i].eb)})):[];
-  return {runs,src,r,cover,h,pitch,ink,font:fonts[0]||null,fn,nLines:bls.length||1,ocr:body.filter(w=>w.ocr).length>body.length/2,bullet,lead,ind:Math.max(0,body[0].x0-r[0]),wi:ws.map(w=>w.i)};
+  const bl0=(T.lines[body[0].li]||{}).bl;const fnw=fn&&body.find(w=>w.fn===fn),fnf=fnw&&S[fnw.i]&&S[fnw.i].f||null;   /* v174 : infos de la police la plus fréquente (pas celle du 1er mot) */
+  return {runs,src,r,cover,h,pitch,ink,font:fonts[0]||null,fn,fnf,bl0,nLines:bls.length||1,ocr:body.filter(w=>w.ocr).length>body.length/2,bullet,lead,ind:Math.max(0,body[0].x0-r[0]),wi:ws.map(w=>w.i)};
 }
 function unEnt(s){return String(s).replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;/g,"'");}
 function parseTags(out,n){
@@ -638,6 +657,7 @@ function partHtml(t,st,g,run){
   const dec=[];if(st.u)dec.push('underline');if(st.s)dec.push('line-through');
   if(dec.length)css+=`text-decoration:${dec.join(' ')} ${st.s||st.u} 2px;text-underline-offset:2px;`;
   if(st.sg){cl.push('k91-sg');}
+  if((st.sg||st.eh)&&g.cover&&lumi(g.cover)<110&&!hl)cl.push('k174-dk');   /* v174 : texte clair sur fond foncé, puis surligné en jaune → écrit en noir, comme dans la page d'origine (avant : blanc sur jaune, illisible) */
   return `<span class="${cl.join(' ')}"${st.sg?` data-s="${esc(st.sg)}"`:''}${css?` style="${css}"`:''}>${esc(t)}</span>`;
 }
 /* v93 : un trait horizontal dessiné entre deux lignes (tableau) = deux paragraphes différents (avant : cellules de lignes différentes fusionnées) */
@@ -652,12 +672,15 @@ function splitBlocks(T,X,doc){
   const out0=splitBlocks0(T,X);if(doc!=='annale')return out0;
   /* v134 : annale — une réponse = un bloc (avant : « C … ⏎ D … » traduits ensemble → réponses collées sur une ligne),
      la lettre A/B/C… et le numéro Q017 restent ceux du PDF (Google faisait « A » → « À »), la ligne « Cours : p. 31 » n'est pas traduite (« Parcours ») */
+  /* v174 : lettres dans leur propre colonne (« A) » à gauche, la réponse à droite) : la lettre n'est jamais traduite (« A) » → « UN) ») et chaque réponse reste en face de la sienne */
+  const LT=T.lines.filter(l=>l.w&&l.w.length===1&&/^[A-Ha-h][.)]$/.test(l.w[0].t.trim())),isL=l=>LT.includes(l),face=l=>LT.some(k=>k.x1<=l.x0+.002&&l.x0-k.x1<.07&&Math.abs((k.y0+k.y1)-(l.y0+l.y1))<(l.y1-l.y0)*.9);
   const res=[];
   out0.forEach(b=>{let cur=[];const flush=()=>{if(cur.length)res.push({lines:cur});cur=[];};
     b.lines.forEach(l=>{const ws=l.w||[],t0=((ws[0]&&ws[0].t)||'').trim(),txt=ws.map(w=>w.t).join(' ').trim();
       if(/^(📖\s*)?(Cours|Curso|Course)\s*:/i.test(txt)||(t0==='📖'&&/^(Cours|Curso|Course)$/i.test(((ws[1]&&ws[1].t)||'').trim()))){flush();return;}
       if(ws.length>1&&(/^[A-H][.)]?$/.test(t0)||/^Q\d{2,4}$/i.test(t0))){flush();cur.push(Object.assign({},l,{w:ws.slice(1)}));return;}
-      if(ws.length===1&&/^Q\d{2,4}$/i.test(t0)){flush();return;}
+      if(ws.length===1&&(/^Q\d{2,4}$/i.test(t0)||isL(l))){flush();return;}
+      if(LT.length&&face(l))flush();
       cur.push(l);});
     flush();});
   return res;
@@ -665,7 +688,9 @@ function splitBlocks(T,X,doc){
 function splitBlocks0(T,X){
   const bg=X&&X.d?modeColor(boxPx(X,.02,.02,.98,.98,900)):null,out=[];
   T.blocks.forEach(b=>{if(!bg||b.lines.length<2){out.push(b);return;}let cur=[];
-    b.lines.forEach((l,i)=>{if(i&&ruleBetween(X,b.lines[i-1],l,bg)){out.push({lines:cur});cur=[];}cur.push(l);});out.push(cur.length===b.lines.length?b:{lines:cur});});
+    /* v174 : « VPP : 91 % » ⏎ « VPN : 50 % » = une ligne chacun (avant : recollés à la suite dans la traduction) */
+    const lb=t=>/^\p{Lu}[\p{L}\d.\-]{0,14}(?: [\p{L}\d]{1,12})?\s?:\s*\S/u.test(t),lt=l=>(l.w||[]).map(w=>w.t).join(' ').trim(),cut=i=>{const a=lt(b.lines[i-1]),c=lt(b.lines[i]);return lb(c)&&(/[.;!?%)]$/.test(a)||lb(a)&&a.length<40);};
+    b.lines.forEach((l,i)=>{if(i&&(cut(i)||ruleBetween(X,b.lines[i-1],l,bg))){out.push({lines:cur});cur=[];}cur.push(l);});out.push(cur.length===b.lines.length?b:{lines:cur});});
   return out;
 }
 /* place place à droite (ligne seule) : jusqu'au prochain dessin / texte */
@@ -676,30 +701,39 @@ function roomRight(X,T,g){
   while(x<lim){const px=boxPx(X,x,r[1],Math.min(lim,x+.012),r[3],60);if(px.some(c=>dst(c,g.cover)>60)){lim=x-.006;break;}x+=.012;}
   return Math.max(r[2],lim);
 }
+/* v174 : place libre SOUS un paragraphe (jusqu'au prochain texte ou dessin) : une traduction plus longue prend une ligne de plus au lieu de rapetisser */
+function roomDown(X,T,g,x1){
+  const r=g.r;let lim=Math.min(.985,r[3]+g.pitch*2.2);
+  T.lines.forEach(l=>{if(l.y0>r[3]-.002&&l.x0<x1&&l.x1>r[0])lim=Math.min(lim,l.y0-g.h*.12);});
+  if(!X||!X.d)return r[3];const st=Math.max(.0015,1/X.h);
+  for(let y=r[3]+st;y<lim;y+=st){const px=boxPx(X,r[0],y,x1,Math.min(1,y+st),160);if(px.some(c=>dst(c,g.cover)>40)){lim=y-g.h*.2;break;}}
+  return Math.max(r[3],lim);
+}
 /* dessine les groupes traduits dans un calque de la page */
 function drawGroups(el,lay,G,T,X,cls,force){
-  const PW=el.clientWidth,PH=el.clientHeight;let h='';const dk=el.dataset.doc+':'+el.dataset.p+':',FM=docFont(el,G);
+  const PW=el.clientWidth,PH=el.clientHeight;let h='';const dk=el.dataset.doc+':'+el.dataset.p+':',FMS=groupFams(el,G);
   G.forEach((g,gi)=>{
     if(!g.parts)return;
     const txt=g.parts.map(x=>x.t).join('').trim(),orig=g.runs.map(x=>x.t).join(' ').trim();
     if(!txt||(txt===orig&&!force))return;
-    const fam=FM;
+    const fam=g._fam;
     const hasHl=g.runs.some(x=>hlOf(x.st,g.cover)||x.st.eh);
     const px=hasHl?.006:.0028,py=.0018;
     /* v93 : une ligne seule prend la hauteur de sa ligne (avant : interligne trop grand → le texte était rapetissé de ~10 %) */
-    const fs=Math.max(6,g.h*PH*.98),lh=g.nLines>1?Math.max(fs*1.05,g.pitch*PH):Math.max(fs*1.02,(g.r[3]-g.r[1])*PH);
-    const room=g.nLines===1?roomRight(X,T,g):g.r[2];
+    const fs=Math.max(6,g.h*PH*(g._fx?1:.98)),lh=g.nLines>1?Math.max(fs*1.05,g.pitch*PH):Math.max(fs*1.02,(g.r[3]-g.r[1])*PH);
+    const room=g.nLines===1?roomRight(X,T,g):Math.min(roomRight(X,T,g),g.r[2]+.012),dn=g.ocr?0:Math.max(0,(roomDown(X,T,g,room)-g.r[3])*PH);
     const parts=g.parts.map((x,k)=>{if(x.sp)return ' ';const st=x.i>=0?g.runs[x.i].st:(g.runs[Math.max(0,(g.parts[k-1]||{}).i||0)]||g.runs[0]).st;const run=x.i>=0?g.runs[x.i]:null;return partHtml(x.t,st,g,run);}).join('');
     /* v167 : « Q244 », « 2) » caché sous le cadre (2e ligne qui revient au bord) → réécrit à sa place */
 const bl=(g.lead||[]).map(w=>`<span class="k167-bl" style="left:${((w.x-g.r[0]+px)*PW).toFixed(1)}px;${w.fg?`color:${rgb(w.fg)};`:''}${w.b?'font-weight:700':''}">${esc(w.t)}</span>`).join('');
-    h+=`<div class="${cls}${g.ocr?' k142-oc':''}${cls==='k91-tb-b'&&TDH.has(dk+gi)?' k93-off':''}" data-g="${gi}" style="left:${((g.r[0]-px)*100).toFixed(3)}%;top:${((g.r[1]-py)*100).toFixed(3)}%;min-width:${((g.r[2]-g.r[0]+2*px)*100).toFixed(3)}%;max-width:${((room-g.r[0]+2*px)*100).toFixed(3)}%;height:${((g.r[3]-g.r[1]+2*py)*100).toFixed(3)}%;padding:${(py*PH).toFixed(1)}px ${(px*PW).toFixed(1)}px;background:${rgb(g.cover)};color:${rgb(g.ink)};font-family:${fam};font-size:${fs.toFixed(1)}px;line-height:${lh.toFixed(1)}px${g.ind>.004?`;text-indent:${(g.ind*PW).toFixed(1)}px`:''}" title="${esc(orig)}">${bl}${parts}</div>`;
+    h+=`<div class="${cls}${g.ocr?' k142-oc':''}${cls==='k91-tb-b'&&TDH.has(dk+gi)?' k93-off':''}" data-g="${gi}" data-dn="${dn.toFixed(1)}" style="left:${((g.r[0]-px)*100).toFixed(3)}%;top:${((g.r[1]-py)*100).toFixed(3)}%;min-width:${((g.r[2]-g.r[0]+2*px)*100).toFixed(3)}%;max-width:${((room-g.r[0]+2*px)*100).toFixed(3)}%;height:${((g.r[3]-g.r[1]+2*py)*100).toFixed(3)}%;padding:${(py*PH).toFixed(1)}px ${(px*PW).toFixed(1)}px;background:${rgb(g.cover)};color:${rgb(g.ink)};font-family:${fam};font-size:${fs.toFixed(1)}px;line-height:${lh.toFixed(1)}px${g.ind>.004?`;text-indent:${(g.ind*PW).toFixed(1)}px`:''}">${bl}${parts}</div>`;
   });
-  const fr=fontReady(FM),tk=lay._dk=(lay._dk||0)+1;if(!fr.ok)fr.p.then(()=>{if(lay._dk===tk&&lay.isConnected){drawGroups(el,lay,G,T,X,cls,force);sgSync(el);}});
-  lay.innerHTML=h;
+  const FR=FMS.map(fontReady).filter(f=>!f.ok),tk=lay._dk=(lay._dk||0)+1;if(FR.length)Promise.all(FR.map(f=>f.p)).then(()=>{if(lay._dk===tk&&lay.isConnected){drawGroups(el,lay,G,T,X,cls,force);sgSync(el);}});
+  lay.innerHTML=h;lay._G=G;
   /* le texte traduit est souvent plus long : on rapetisse un peu, jamais coupé (au pire le cadre grandit) */
   lay.querySelectorAll('.'+cls).forEach(d=>{
     let fs=parseFloat(d.style.fontSize),lh=parseFloat(d.style.lineHeight);const f0=fs;let k=0;
-    const oc=d.classList.contains('k142-oc'),lim=oc?.4:.66,kx=oc?22:14;   /* v142 : mots d'une image → jamais coupés ni les uns sur les autres */
+    const oc=d.classList.contains('k142-oc'),lim=oc?.4:.66,kx=oc?22:14,dn=+d.dataset.dn||0;   /* v142 : mots d'une image → jamais coupés ni les uns sur les autres */
+    if(dn>lh*.6&&d.scrollHeight>d.clientHeight+1){const h0=d.offsetHeight;d.style.height=Math.min(h0+dn,d.scrollHeight+1)+'px';}   /* v174 : une ligne de plus s'il y a la place dessous, plutôt que des lettres plus petites */
     while((d.scrollHeight>d.clientHeight+1||(oc&&d.scrollWidth>d.clientWidth+1))&&fs>f0*lim&&k<kx){fs*=.95;lh*=.96;d.style.fontSize=fs.toFixed(1)+'px';d.style.lineHeight=lh.toFixed(1)+'px';k++;}
     d._f=[f0,fs,lh,oc];
   });
@@ -707,13 +741,20 @@ const bl=(g.lead||[]).map(w=>`<span class="k167-bl" style="left:${((w.x-g.r[0]+p
   const BX=[...lay.querySelectorAll('.'+cls)].filter(d=>d._f&&!d._f[3]);
   BX.forEach(d=>{const k=BX.filter(x=>Math.abs(x._f[0]-d._f[0])<=d._f[0]*.06).reduce((m,x)=>Math.min(m,Math.max(.84,x._f[1]/x._f[0])),1),[f0,fs,lh]=d._f;if(fs>f0*k*1.005){const q=f0*k/fs;d.style.fontSize=(f0*k).toFixed(1)+'px';d.style.lineHeight=(lh*Math.max(q,.9)).toFixed(1)+'px';}});
   lay.querySelectorAll('.'+cls).forEach(d=>{const f=d._f;if(!f)return;if(f[1]<f[0]*.8)d.style.letterSpacing='-.01em';if(d.scrollHeight>d.clientHeight+1){d.style.height='auto';d.style.minHeight='0';}});
+  /* v174 : la 1re ligne traduite est posée exactement sur la ligne du PDF (avant : un peu plus bas dans les textes aérés) */
+  lay.querySelectorAll('.'+cls).forEach(d=>{const g=G[+d.dataset.g],bl=g&&g.bl0;if(bl==null||g.ocr)return;
+    const fs=parseFloat(d.style.fontSize),lh=parseFloat(d.style.lineHeight),pt=parseFloat(d.style.paddingTop)||0,t0=parseFloat(d.style.top)/100*PH;MC.font=`${fs}px ${g._fam}`;const m=MC.measureText('x');if(!(m.fontBoundingBoxAscent>0))return;
+    const up=t0+pt+(lh-m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2+m.fontBoundingBoxAscent-bl*PH;if(Math.abs(up)<.4||Math.abs(up)>lh)return;
+    if(up<0){d.style.paddingTop=(pt-up).toFixed(1)+'px';if(d.style.height!=='auto')d.style.height=(d.offsetHeight-up).toFixed(1)+'px';}
+    else{const h=d.offsetHeight,c=d.style.backgroundColor;d.style.top=((t0-up)/PH*100).toFixed(3)+'%';d.style.background=`linear-gradient(${c},${c}) 0 ${up.toFixed(1)}px/100% 100% no-repeat`;if(d.style.height!=='auto')d.style.height=(h+up).toFixed(1)+'px';}});
+  if(lay._aft)lay._aft();
 }
 /* couleurs des passages du cours (1×, 2×, 3×+) recopiées sur le texte traduit ; les cadres d'origine deviennent invisibles (mais cliquables) */
 function sgSync(el){
   const lay=el.querySelectorAll('.k91-tr .k91-tb-b,.k91-ts .k91-ts-b');
   const boxes=[];lay.forEach(d=>{if(d.closest('.k91-tr')&&!d.closest('.k91-trd'))return;if(d.classList.contains('k93-off')||d.closest('.k91-tsg.k91-off'))return;boxes.push(d.getBoundingClientRect());});
   el.querySelectorAll('.k91-sg').forEach(s=>{const mk=el.querySelector(`.ca-ov .ca-mk[data-s="${CSS.escape(s.dataset.s)}"]`);
-    const keep=['k91-r','k91-sg'].concat(s.classList.contains('k91-rh')?['k91-rh']:[]);
+    const keep=['k91-r','k91-sg'].concat(s.classList.contains('k91-rh')?['k91-rh']:[],s.classList.contains('k174-dk')?['k174-dk']:[]);
     s.className=keep.concat(mk?(mk.className.match(/\bca-c\d\b|\bunsure\b|\bsel\b|\buser\b/g)||[]):['k91-sgoff']).join(' ');});
   /* v172 : page sans traduction → rien à cacher, aucune mesure (avant : chaque surlignage de chaque page mesuré à chaque clic) */
   if(!boxes.length){el.querySelectorAll('.k91-trx').forEach(m=>m.classList.remove('k91-trx'));return;}
@@ -866,7 +907,7 @@ function place(m,btn){
 function outsideClose(m,btn,cb){setTimeout(()=>D.addEventListener('pointerdown',function f(e){if(!m.isConnected){D.removeEventListener('pointerdown',f,true);return;}if(m.contains(e.target)||(btn&&btn.contains(e.target))||(e.target.closest&&e.target.closest('.ksy-m,.kc-dlg-bg')))return;m.remove();D.removeEventListener('pointerdown',f,true);if(cb)cb();},true),0);}
 
 /* ═════════════════════ 2. Sélection de texte (bleue) + barre d'actions ═════════════════════ */
-const SEL={on:false,el:null,doc:null,p:0,i0:-1,i1:-1,T:null,rect:null,words:[]};
+const SEL={tt:null,on:false,el:null,doc:null,p:0,i0:-1,i1:-1,T:null,rect:null,words:[]};
 const tkey=el=>{const V=VV();return V?tkeyOf(V,el.dataset.doc,+el.dataset.p):'';};
 function wordAt(T,x,y){
   let best=-1,bd=1e9,bt=1e9;
@@ -911,7 +952,27 @@ function blockAim(T,x,y,strict){   /* v167 : strict = la souris est sur une lign
 }
 /* le mot précis sous la souris, marqué d'un trait fin quand un outil est en main → on voit ce qu'on va toucher avant de cliquer */
 let WMK=null;
+/* v174 : mots d'un cadre traduit, là où on les VOIT (avant : la place des mots espagnols cachés dessous → deux moitiés de mots en bleu) */
+function trToks(el,d){
+  const k=el.clientWidth+':'+d.style.cssText;if(d._tk&&d._tk.k===k)return d._tk;
+  const pr=el.getBoundingClientRect(),K=txToks(d).filter(t=>t.R.length).map(t=>({R:t.R,F:t.R.map(r=>[(r.left-pr.left)/pr.width,(r.top-pr.top)/pr.height,(r.right-pr.left)/pr.width,(r.bottom-pr.top)/pr.height])}));
+  const t=[];(function w(x){for(const c of x.childNodes){if(c.nodeType===3){for(const m of c.data.matchAll(/\S+/g))t.push(m[0]);}else if(c.nodeType===1)w(c);}})(d);K.forEach((q,i)=>{q.t=t[i]||'';});return d._tk={k,K};
+}
+const trTok=(K,x,y,k)=>{let b=-1,bd=1e9;K.forEach((t,i)=>t.F.forEach(r=>{const dx=(x<r[0]?r[0]-x:x>r[2]?x-r[2]:0)*k,dy=y<r[1]?r[1]-y:y>r[3]?y-r[3]:0,q=dx+dy*3;if(q<bd){bd=q;b=i;}}));return b;};
+/* mots traduits du mot a au mot b → rectangles (un par ligne), texte, et les mots du PDF qui correspondent (à peu près la même place dans la phrase) */
+function trPick(el,d,T,a,b){
+  const {K}=trToks(el,d),i0=Math.min(a,b),i1=Math.max(a,b),L=[];
+  K.slice(i0,i1+1).flatMap(t=>t.F).forEach(r=>{const m=(r[1]+r[3])/2,l=L.find(q=>m>q[1]&&m<q[3]);if(l){l[0]=Math.min(l[0],r[0]);l[2]=Math.max(l[2],r[2]);}else L.push(r.slice());});
+  const lay=d.parentNode,g=lay&&lay._G&&lay._G[+d.dataset.g],W=g?g.wi.map(i=>T.words[i]).filter(w=>w&&w!==g.bullet):[],n=K.length;
+  const o0=Math.min(W.length-1,Math.round(i0/n*W.length)),o1=Math.max(o0+1,Math.round((i1+1)/n*W.length));
+  return {tt:{t:K.slice(i0,i1+1).map(t=>t.t).join(' '),R:L.map(r=>[r[0]-.0015,r[1],r[2]+.0015,r[3]]),d,g:+d.dataset.g,a:i0,b:i1},ws:W.slice(o0,o1)};
+}
 function wordMark(el,T,x,y){
+  if(T&&!PD&&ED.on&&!ED.editId){const b=el.getBoundingClientRect(),d=trBox(el,b.left+x*b.width,b.top+y*b.height);
+    if(d){const {K}=trToks(el,d),i=trTok(K,x,y,b.width/b.height),r=i>=0&&K[i].F.find(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]),lay=el.querySelector('.k91-ed');
+      if(!r||!lay){if(WMK)WMK.style.display='none';return;}
+      if(!WMK||WMK.parentNode!==lay){if(WMK)WMK.remove();WMK=D.createElement('div');WMK.className='k166-w';lay.appendChild(WMK);}
+      WMK.style.cssText=pos([r[0]-.001,r[1],r[2]+.001,r[3]])+';--c:'+(ED.tool==='hl'?ED.c:'#2f7bff');return;}}
   let w=null;if(T&&!PD&&ED.on&&!ED.editId){const l=lineAim(T,x,y);if(l&&lineGap(T,l,x,y)<l.h*T.H*.12)w=l.w.find(q=>x>=q.x0&&x<=q.x1)||null;}
   if(!w){if(WMK)WMK.style.display='none';return;}
   const lay=el.querySelector('.k91-ed');if(!lay)return;
@@ -924,11 +985,13 @@ function lineAt(T,y){let best=null,bd=1e9;T.lines.forEach(l=>{const d=y<l.y0?l.y
    wide (surligneur, gras, souligné, barré, doigt) : jusqu'à une lettre à côté. Plus loin = -1 : on trace un cadre exactement là où est la souris. */
 function nearWord(T,x,y,wide){
   if(!T||!T.words||!T.words.length)return -1;
-  const l=lineAim(T,x,y);if(!l)return -1;const h=l.h*T.H,mx=h*(wide?.9:.2),my=h*(wide?.3:.06);
+  const l=lineAim(T,x,y);if(!l)return -1;const h=l.h*T.H,mx=h*(wide===2?3:wide?.9:.2),my=h*(wide===2?.75:wide?.3:.06);
   if((x<l.x0?l.x0-x:x>l.x1?x-l.x1:0)*T.W>mx||(y<l.y0?l.y0-y:y>l.y1?y-l.y1:0)*T.H>my)return -1;
   const i=wordOnLine(T,l,x);if(i<0)return -1;const w=T.words[i],d=(x<w.x0?w.x0-x:x>w.x1?x-w.x1:0)*T.W;
   return d<=Math.max(mx,h*.6)?i:-1;   /* grand blanc au milieu d'une ligne (tableau, colonnes) : rien */
 }
+/* v174 : dans une question d'annale, la souris attrape le texte même un peu à côté (entre deux lignes, au bout d'une ligne) */
+const aimW=(el,x,y,touch)=>{if(el.dataset.doc==='annale'){const b=[...el.querySelectorAll('.ca-ov .ca-qz')].some(z=>{const r=stR(z);return x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3];});if(b)return 2;}return touch||(ED.on&&TXTOOL.includes(ED.tool));};
 function wordOnLine(T,l,x){let best=-1,bd=1e9;l.w.forEach(w=>{const d=x<w.x0?w.x0-x:x>w.x1?x-w.x1:0;if(d<bd){bd=d;best=w.i;}});return best;}
 /* v93 : mots entre deux mots, dans la même colonne (une page à deux colonnes ne mélange plus les colonnes) */
 /* v135 : texte des mots dont le centre est dans le cadre r = [x0,y0,x1,y1] */
@@ -970,6 +1033,7 @@ function trFix(el,rects){
   return out;
 }
 function selRects(words){
+  if(SEL.tt&&words===SEL.words)return SEL.tt.R;
   const T=SEL.T||(SEL.el&&TXTR.get(tkey(SEL.el)));
   if(T&&words.length)return trFix(SEL.el,lineRects(T,words));
   const by=new Map();words.forEach(w=>{const k=w.li;const r=by.get(k);if(r){r[0]=Math.min(r[0],w.x0);r[1]=Math.min(r[1],w.y0);r[2]=Math.max(r[2],w.x1);r[3]=Math.max(r[3],w.y1);}else by.set(k,[w.x0,w.y0,w.x1,w.y1]);});
@@ -997,8 +1061,8 @@ function liveBox(el,r,b){
   st.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;st.width=((r[2]-r[0])*b.width).toFixed(1)+'px';st.height=((r[3]-r[1])*b.height).toFixed(1)+'px';
 }
 function liveEnd(){if(LBX){LBX.w.remove();LBX=null;}}
-function selClear(){SEL.el=null;SEL.words=[];SEL.rect=null;SEL.T=null;SEL.at=null;selDraw();const b=$('k91-selbar');if(b)b.remove();const t=$('k91-trpop');if(t)t.remove();}
-function selText(){return fixText(SEL.words.map(w=>w.t).join(' '));}
+function selClear(){SEL.tt=null;SEL.el=null;SEL.words=[];SEL.rect=null;SEL.T=null;SEL.at=null;selDraw();const b=$('k91-selbar');if(b)b.remove();const t=$('k91-trpop');if(t)t.remove();}
+function selText(){if(SEL.tt)return SEL.tt.t;return fixText(SEL.words.map(w=>w.t).join(' '));}
 const wc=w=>[(w.x0+w.x1)/2,(w.y0+w.y1)/2];
 const hitW=(o,w)=>{const [cx,cy]=wc(w);return o.rects.some(r=>inR(r,cx,cy));};
 /* quels effets couvrent déjà tous les mots choisis (pour proposer « enlever ») */
@@ -1018,8 +1082,7 @@ function recAdd(kind,c){const a=REC(kind);if(a.some(x=>ceq(x,c)))return;a.unshif
 function cName(c){const f=PALH.concat(PALI).find(x=>ceq(x[0],c));return f?f[1]:(CNAME[String(c).toLowerCase()]||'Ma couleur');}
 function swatchHtml(kind,cur,attr){
   const on=c=>cur&&ceq(cur,c)?' on':'';
-  if(kind==='note')return `<span class="k93-sw">${NOTEC.map(c=>`<i ${attr}="${c}" class="k93-c${on(c)}" style="--c:${c}" title="${CNAME[c.toLowerCase()]||''}"></i>`).join('')}</span>`;
-  let list=REC(kind);if(cur&&!list.some(c=>ceq(c,cur)))list=[cur].concat(list.slice(0,4));   /* la couleur en cours est toujours visible */
+  let list=kind==='note'?NOTEC.slice():REC(kind);if(cur&&!list.some(c=>ceq(c,cur)))list=[cur].concat(list.slice(0,4));   /* la couleur en cours est toujours visible */
   return `<span class="k93-sw${kind==='ink'?' ink':''}">${list.map(c=>`<i ${attr}="${c}" class="k93-c${on(c)}" style="--c:${c}" title="${esc(cName(c))}"></i>`).join('')}<button type="button" class="k94-palb" data-cpal="${kind}" title="Plus de couleurs${kind==='hl'?', intensité':''}"><span class="ms">palette</span></button></span>`;
 }
 /* la palette (petite fenêtre) : grille de couleurs + autre couleur + intensité (surligneur) / épaisseur (stylo) */
@@ -1030,8 +1093,8 @@ function palPop(anchor,kind,cur,cb,opt){
   let col=cur;
   const G=kind==='ink'?PALI:PALH;
   const draw=()=>{
-    const extra=REC(kind).filter(c=>!G.some(x=>ceq(x[0],c)));
-    m.innerHTML=`<div class="k90-pal-h">${kind==='ink'?'Couleur de l’encre':'Couleur du surligneur'}</div>
+    const extra=(kind==='note'?NOTEC:REC(kind)).filter(c=>!G.some(x=>ceq(x[0],c)));
+    m.innerHTML=`<div class="k90-pal-h">${kind==='ink'?'Couleur de l’encre':kind==='note'?'Couleur de la note':'Couleur du surligneur'}</div>
       <div class="k90-pal-g">${G.map(([c,n])=>`<button type="button" class="k89-ac${ceq(col,c)?' on':''}" data-pc="${c}" title="${esc(n)}" style="--c:${c}"></button>`).join('')}
         ${extra.map(c=>`<button type="button" class="k89-ac${ceq(col,c)?' on':''}" data-pc="${c}" title="Ma couleur" style="--c:${c}"></button>`).join('')}
         <label class="k90-cc" title="Choisir n’importe quelle couleur"><input type="color" value="${/^#[0-9a-f]{6}$/i.test(col||'')?col:'#ffd43b'}"><span class="ms">colorize</span></label></div>
@@ -1047,7 +1110,7 @@ function palPop(anchor,kind,cur,cb,opt){
   const up=r.top>innerHeight*.55;
   m.style.top=Math.round(up?Math.max(8,r.top-m.offsetHeight-10):Math.min(r.bottom+10,innerHeight-m.offsetHeight-8))+'px';
   m.style.left=Math.round(clamp(r.left+r.width/2-m.offsetWidth/2,8,innerWidth-m.offsetWidth-8))+'px';
-  const pick=c=>{col=c;recAdd(kind,c);cb(c);if(opt.closeOnPick){m.remove();return;}draw();};
+  const pick=c=>{col=c;if(kind!=='note')recAdd(kind,c);cb(c);if(opt.closeOnPick){m.remove();return;}draw();};
   m.addEventListener('pointerdown',e=>{e.stopPropagation();if(!e.target.closest('input'))e.preventDefault();});
   m.addEventListener('click',e=>{e.stopPropagation();
     const c=e.target.closest('[data-pc]');if(c){pick(c.dataset.pc);return;}
@@ -1085,7 +1148,8 @@ function selBar(){
       ${orig?row('data-sa="tr"','translate',tsHit?'Traduire à nouveau':'Traduire'):''}${sbList(txt).map(a=>row(`data-sa="${a}"`,SBT[a][0],SBT[a][1])).join('')}
       ${row('data-sbp','palette','Autre couleur')}${st.hl&&!cur?row('data-sa="hlx"','format_color_reset','Enlever le surlignage'):''}</div>`;
   D.body.appendChild(b);
-  {const exb=b.querySelector('[data-sa="ex"]');if(exb){const go=()=>{try{if(SEL.el&&SEL.words.length)exWords(SEL.el,SEL.T||TXTR.get(tkey(SEL.el)),SEL.words.slice(),true);}catch(e){}};exb.addEventListener('pointerenter',go,{once:true});exb.addEventListener('pointerdown',go,{once:true});}}   /* v137 : l'IA démarre dès le survol */
+  {const exb=b.querySelector('[data-sa="ex"]');if(exb){const go=()=>{try{if(SEL.el&&SEL.words.length)exWords(SEL.el,SEL.T||TXTR.get(tkey(SEL.el)),SEL.words,true);}catch(e){}};exb.addEventListener('pointerenter',go,{once:true});exb.addEventListener('pointerdown',go,{once:true});}}   /* v137 : l'IA démarre dès le survol */
+  if(txt&&!orig&&!SEL.tt)trWarm(SEL.el,SEL.words.map(w=>w.i));
   if(window.KAI&&KAI.warm&&KAI.hasKey&&KAI.hasKey())KAI.warm();if(window.KFAST)KFAST.warm();   /* v132 : connexion à l'IA préparée → « Expliquer » répond plus vite */
   selPlace();
   b.addEventListener('pointerdown',e=>e.stopPropagation());
@@ -1115,9 +1179,10 @@ function selPlace(){
   let x0=Math.max(8,sr.left+6),x1=Math.min(innerWidth-8,sr.right-6);if(x1-x0<w){x0=8;x1=innerWidth-8;}
   b.classList.toggle('dn',dn);b.style.top=Math.round(y)+'px';b.style.left=Math.round(clamp(clamp(ax,l,r)-w/2,x0,Math.max(x0,x1-w)))+'px';
 }
-let SPR=0;
+let SPR=0,TPR=0;
 D.addEventListener('scroll',()=>{
   if(PD&&PD.moved&&PD.le&&(PD.k==='rect'||PD.k==='txt')){MVE=PD.le;if(!MVR)MVR=requestAnimationFrame(moveNow);return;}   /* molette pendant qu'on trace : le cadre continue jusqu'à la souris */
+  if($('k91-tsbar')&&!TPR)TPR=requestAnimationFrame(()=>{TPR=0;tsPlace();});
   if(SEL.el&&!SPR&&$('k91-selbar'))SPR=requestAnimationFrame(()=>{SPR=0;selPlace();});
 },{capture:true,passive:true});
 /* ajoute un effet (surligner, gras, souligner, barrer) sur des mots ; s'il couvre déjà tout → il s'enlève (comme Ctrl + B) */
@@ -1134,7 +1199,7 @@ function applyMark(el,type,ws,c,o){
   over.forEach(m=>{const mw=T.words.filter(w=>hitW(m,w));const rest=mw.filter(w=>!set.has(w.i));if(rest.length)m.rects=lineRects(T,rest);else m._del=1;});
   VV().P.ed[doc]=edList(doc).filter(m=>!m._del);
   let made=null;
-  if(!off){made={id:uid(),t:type,p,rects:type==='hl'?trFix(el,lineRects(T,ws)):lineRects(T,ws),tw:1};if(type==='hl'){made.c=c||ED.c;made.o=o||ED.o;}else if(type!=='bd')made.c=c||ED.cl;attOn(doc,made);edList(doc).push(made);ED.lastMk={doc,id:made.id,t:Date.now()};}
+  if(!off){made={id:uid(),t:type,p,rects:type==='hl'&&!SEL.tt?trFix(el,lineRects(T,ws)):lineRects(T,ws),tw:1};if(type==='hl'){made.c=c||ED.c;made.o=o||ED.o;}else if(type!=='bd')made.c=c||ED.cl;attOn(doc,made);edList(doc).push(made);if(SEL.tt&&SEL.tt.g!=null){const bx=SEL.tt.d.closest('.k91-tsg'),it=bx&&TS.find(t=>t.id===bx.dataset.ts);if(it)(it.mk=it.mk||[]).push({id:made.id,g:SEL.tt.g,a:SEL.tt.a,b:SEL.tt.b});}ED.lastMk={doc,id:made.id,t:Date.now()};}
   edSave();edDrawPage(doc,p);
   if(off)etoast(type==='hl'?'Surlignage enlevé':type==='bd'?'Gras enlevé':type==='ul'?'Soulignement enlevé':'Texte plus barré');
   return made;
@@ -1144,7 +1209,7 @@ async function selAct(a,c){
   const el=SEL.el,doc=el.dataset.doc,p=+el.dataset.p,R=SEL.rect?[SEL.rect]:selRects(SEL.words),txt=selText(),ws=SEL.words.slice();
   if(a==='tr'&&ws.some(w=>w.gi!=null)){trPop(txt,el.querySelector('.k91-sel i')||el,true);return;}   /* mots d'une photo déplacée : traduction dans la bulle */
   if(a==='tr'){trSel();return;}
-  if(a==='ex'){exWords(el,SEL.T||TXTR.get(tkey(el)),ws);selClear();return;}
+  if(a==='ex'){exWords(el,SEL.T||TXTR.get(tkey(el)),SEL.words);selClear();return;}
   /* v135 : zone entourée à la souris → l'IA l'explique / la traduit (kc-v133.js) */
   if(a==='zex'||a==='ztr'){const r=SEL.rect;selClear();if(r&&a==='ztr'){zoneTr(el,r);return;}if(r&&window.kcZoneDo)window.kcZoneDo(el,r,'ex');return;}
   if(a==='more'){palPop($('k91-selbar'),'hl',ED.c,col=>{ED.c=col;SS('kp_k91_c',col);selAct('hl',col);},{closeOnPick:true});return;}
@@ -1173,10 +1238,10 @@ function exWords(el,T,ws,pre){
   if(typeof window.kcExplain!=='function'||!el||!T||!ws||!ws.length)return;
   if(pre&&typeof window.kcExplain.prefetch!=='function')return;
   const W=ws.slice().sort((a,b)=>a.i-b.i),lo=W[0].i,hi=W[W.length-1].i;
-  const raw=fixText(W.map(w=>w.t).join(' ')),term=raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,'')||raw;
+  const raw=SEL.tt&&ws===SEL.words?SEL.tt.t:fixText(W.map(w=>w.t).join(' ')),term=raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,'')||raw;
   const ctx=fixText(T.words.filter(w=>w.i>=lo-130&&w.i<=hi+130).sort((a,b)=>a.i-b.i).map(w=>w.t).join(' '));
   const qq=el.dataset.doc==='study'&&$('qq')?$('qq').textContent.replace(/\s+/g,' ').trim().slice(0,400):'';
-  const R=selRects(W),pr=el.getBoundingClientRect();
+  const R=selRects(ws===SEL.words?ws:W),pr=el.getBoundingClientRect();
   const rect={left:pr.left+Math.min(...R.map(r=>r[0]))*pr.width,right:pr.left+Math.max(...R.map(r=>r[2]))*pr.width,top:pr.top+Math.min(...R.map(r=>r[1]))*pr.height,bottom:pr.top+Math.max(...R.map(r=>r[3]))*pr.height};
   const kst=el.dataset.doc==='study'&&$('kst'),box=kst?kst.getBoundingClientRect():null;
   (pre?window.kcExplain.prefetch:window.kcExplain)({term,ctx,course:exCourse(el),question:qq,rect,box});
@@ -1189,6 +1254,29 @@ function tsLayer(el){let l=el.querySelector('.k91-ts');if(!l){l=D.createElement(
 function tsPage(it){return pageEl(it.doc,it.p);}
 /* traductions de sélection qui touchent ces mots */
 function tsAt(el,ws){const doc=el.dataset.doc,p=+el.dataset.p,set=new Set(ws.map(w=>w.i));return TS.filter(t=>t.doc===doc&&t.p===p&&t.idx.some(i=>set.has(i)));}
+/* ═════ v174 : traduction instantanée ═════
+   Dès que des mots sont choisis (ou qu'on passe sur une question de l'annale), leur traduction est demandée en silence : le clic sur « Traduire » n'attend plus Internet. */
+async function tsGroups(el,doc,p,idx,skip){
+  const T=await pageText(doc,p);if(!T)return null;const St=await wordStyles(el,doc,p,T,skip);if(!St)return null;const X=pxData(el.querySelector('canvas:not(.k91-bdc)')),set=new Set(idx);
+  return {T,X,G:splitBlocks(T,X,doc).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w).filter(w=>set.has(w.i)),St,X)).filter(Boolean)};
+}
+const WARM=new Map();
+async function trWarm(el,idx,lang){
+  if(!el||!idx||!idx.length||!(el.dataset.r||el.dataset.done))return;const cv=el.querySelector('canvas:not(.k91-bdc)');if(!cv||!cv.width||cv._busy)return;
+  const doc=el.dataset.doc,p=+el.dataset.p,to=lang||TRS.lang,V=VV();if(!V)return;
+  const k=tkeyOf(V,doc,p)+':'+to+':'+idx[0]+':'+idx[idx.length-1]+':'+idx.length;if(WARM.has(k))return;if(WARM.size>400)WARM.clear();WARM.set(k,1);
+  try{const R=await tsGroups(el,doc,p,idx);if(!R||!R.G.length)return;groupFams(el,R.G).forEach(fontReady);
+    const r=await translate(R.G.map(g=>g.src),to,{quiet:true,eng:'google'});if(r.some(x=>x==null))WARM.delete(k);}catch(e){WARM.delete(k);}
+}
+/* page d'annale sous la souris : toutes ses questions d'un coup (un seul appel) */
+let WQT=0;
+D.addEventListener('pointerover',e=>{
+  if(e.pointerType==='touch'||e.buttons)return;const z=e.target.closest&&e.target.closest('#ca-pages-annale .ca-qz');if(!z)return;
+  clearTimeout(WQT);WQT=setTimeout(async()=>{const el=pageOf(z),V=VV();if(!el||!V||!z.isConnected||!navigator.onLine)return;const S=tdState(),T=await pageText('annale',+el.dataset.p);if(!T)return;
+    const lg=(S&&S.lang)||TRS.lang,q=V.P.qs&&V.P.qs.find(x=>x.id===z.dataset.q),k=q&&q.id+lg;trWarm(el,T.words.map(w=>w.i),lg);
+    if(q&&!WARM.has(k)){WARM.set(k,1);translate([q.text].concat(q.answers.map(a=>String(a&&typeof a==='object'?a.text||'':a==null?'':a).trim())),lg,{quiet:true}).then(r=>{if(r.some(x=>x==null))WARM.delete(k);}).catch(()=>WARM.delete(k));}   /* et la même question dans la liste de droite */
+  },260);
+},{passive:true});
 async function trSel(){
   if(!SEL.el||!SEL.words.length)return;
   const el=SEL.el,it={id:uid(),doc:el.dataset.doc,p:+el.dataset.p,idx:SEL.words.map(w=>w.i),lang:TRS.lang,rects:selRects(SEL.words)};
@@ -1217,6 +1305,13 @@ async function zoneTr(el,r,o){   /* v166 : o.q = question de l'annale (kc-annq.j
     TS.push(it);w.classList.add('out');await tsDraw(it,true);w.remove();if(TS.includes(it)&&!it.q)tsBar(it);return it;
   }catch(e){console.warn('[v142] zone',e);w.remove();notify('Traduction impossible pour cette zone','err');}
 }
+/* v174 : ce que je surligne / souligne / barre SUR une traduction reste sur les mots français que j'ai choisis (et, dans le PDF, sur les mots espagnols qui correspondent) */
+function tsMarks(it,box){
+  if(!it.mk)return;const E=edList(it.doc);it.mk=it.mk.filter(m=>E.some(o=>o.id===m.id));
+  it.mk.forEach(m=>{const o=E.find(x=>x.id===m.id),d=box.querySelector(`.k91-ts-b[data-g="${m.g}"]`);if(!d)return;let n=0;const N=[];
+    (function w(x){for(const c of [...x.childNodes]){if(c.nodeType===3){const K=[...c.data.matchAll(/\S+/g)].map(q=>[n++,q.index,q.index+q[0].length]).filter(q=>q[0]>=m.a&&q[0]<=m.b);if(K.length)N.push([c,K[0][1],K[K.length-1][2],K[K.length-1][0]<m.b]);}else if(c.nodeType===1&&!c.classList.contains('k91-h'))w(c);}})(d);
+    N.forEach(([c,a,b,more])=>{const r=D.createRange(),s=D.createElement('span');r.setStart(c,a);r.setEnd(c,more?c.data.length:b);s.className='k174-mk';s.style.cssText=o.t==='hl'?`background:${hexA(o.c,Math.min(1,(o.o||.45)*1.8))}`:o.t==='bd'?'font-weight:700':`text-decoration:${o.t==='ul'?'underline':'line-through'} ${o.c||'#e03131'} 1.5px`;try{r.surroundContents(s);}catch(e){}});});
+}
 async function tsDraw(it,anim){
   const el=tsPage(it);if(!el||!(el.dataset.r||el.dataset.done))return;   /* v136 : panneau du QCM = data-done (avant : rien ne se traduisait) */
   const cv=el.querySelector('canvas');if(!cv||!cv.width)return;
@@ -1226,11 +1321,11 @@ async function tsDraw(it,anim){
   if(anim)box.innerHTML=it.rects.map(r=>`<i class="k91-tsw" style="${pos([r[0]-.003,r[1]-.002,r[2]+.003,r[3]+.002])}"></i>`).join('');
   const T=await pageText(it.doc,it.p);if(!T)return;webFonts();
   if(it.z)it.idx=T.words.filter(x=>inZ(x,it.z)).map(x=>x.i);   /* les numéros des mots changent quand une autre image est lue */
-  const St=await wordStyles(el,it.doc,it.p,T);if(!St)return;
-  const X=pxData(cv),set=new Set(it.idx);
-  const G=splitBlocks(T,X,it.doc).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w).filter(w=>set.has(w.i)),St,X)).filter(Boolean);
-  try{await translateGroups(G,it.lang,it.doc==='annale'?'d’une annale (questions d’examen)':'d’un cours');}catch(e){box.innerHTML='';notify('Traduction impossible (pas d’internet ?)','err');return;}
-  if(!TS.includes(it)||!box.isConnected)return;
+  const GR=await tsGroups(el,it.doc,it.p,it.idx,it.mk&&new Set(it.mk.map(m=>m.id)));if(!GR)return;const {G,X}=GR;box._aft=()=>tsMarks(it,box);
+  /* v174 : avec Gemini, la version Google (déjà prête) s'affiche tout de suite, puis Gemini la remplace */
+  if(TRS.eng==='gemini'&&anim&&!it.off){try{const r=await groupsReady(G,it.lang,'gemini');if(r.full<G.length){await translateGroups(G,it.lang,null,'google');if(TS.includes(it)&&box.isConnected){drawGroups(el,box,G,T,X,'k91-ts-b',true);sgSync(el);}}}catch(e){}}
+  try{await translateGroups(G,it.lang,it.doc==='annale'?'d’une annale (questions d’examen)':'d’un cours');}catch(e){if(!anim&&box.childElementCount)return;box.innerHTML='';notify('Traduction impossible (pas d’internet ?)','err');return;}
+  if(!TS.includes(it)||!box.isConnected)return;el._tsSg=tsSig(edList(it.doc).filter(o=>o.p===it.p));
   /* v93 : tout le passage est posé (même les morceaux qui ne changent pas) → plus jamais un seul mot traduit au milieu */
   const S=tdState(),force=!!(S&&S[it.doc]);
   const changed=G.some(g=>g.parts&&g.parts.map(x=>x.t).join('').trim()!==g.runs.map(x=>x.t).join(' ').trim());
@@ -1245,31 +1340,53 @@ function tsRemove(it,quiet){const i=TS.indexOf(it);if(i>=0)TS.splice(i,1);const 
 function tsBar(it){
   let b=$('k91-tsbar');if(b)b.remove();
   const el=tsPage(it);const box=el&&el.querySelector(`.k91-tsg[data-ts="${it.id}"]`);if(!box)return;
-  b=D.createElement('div');b.id='k91-tsbar';b.className='k91-selbar k91-tsbar';b.dataset.ts=it.id;
-  const talking=SPK.it===it;
-  b.innerHTML=`<span class="ms k91-tsi">translate</span><button class="k91-trl" data-tb="lang" title="Changer de langue">${esc(LN(it.lang).replace(/\s*\(.*\)/,''))}<span class="ms">expand_more</span></button><span class="k91-sep"></span>
-    <button data-tb="x" class="k93-orig" title="Enlever cette traduction : le texte d’origine revient"><span class="ms">undo</span>Remettre l’original</button>
-    <button data-tb="orig" class="${it.off?'on':''}" title="Comparer : voir le texte d’origine sans enlever la traduction"><span class="ms">${it.off?'visibility_off':'compare'}</span>${it.off?'Voir la traduction':'Comparer'}</button>
-    <span class="k91-sep"></span>
-    <button data-tb="copy" title="Copier la traduction"><span class="ms">content_copy</span></button>
-    <button data-tb="say" class="${talking?'k93-spk':''}" title="${talking?'Arrêter la lecture':'Écouter la traduction'}"><span class="ms">${talking?'stop_circle':'volume_up'}</span></button><button data-tb="voice" class="k101-vc" title="Choisir la voix"><span class="ms">expand_more</span></button>`;
+  b=D.createElement('div');b.id='k91-tsbar';b.className='k91-selbar k91-tsbar k174-ts';b.dataset.ts=it.id;
+  const talking=SPK.it===it,L=tsLinks(it,el,box);
+  b.innerHTML=`<button data-tb="x" class="k174-t" title="Enlever la traduction : le texte d’origine revient"><span class="ms">undo</span>Original</button><button data-tb="orig" class="k174-t${it.off?' on':''}" title="${it.off?'Revoir la traduction':'Voir le texte d’origine sans enlever la traduction'}"><span class="ms">${it.off?'translate':'compare'}</span>${it.off?'Traduction':'Comparer'}</button>${L?`<button data-tb="go" class="k174-t k174-go" title="${L.t}"><span class="ms">${L.ic}</span>${esc(L.n)}</button>`:''}
+    <span class="k91-sep"></span><button class="k91-trl" data-tb="lang" title="Changer de langue">${esc(LN(it.lang).replace(/\s*\(.*\)/,''))}<span class="ms">expand_more</span></button><button data-tb="copy" title="Copier la traduction"><span class="ms">content_copy</span></button><button data-tb="say" class="${talking?'k93-spk':''}" title="${talking?'Arrêter la lecture':'Écouter la traduction'}"><span class="ms">${talking?'stop_circle':'volume_up'}</span></button><button data-tb="voice" class="k101-vc" title="Choisir la voix"><span class="ms">expand_more</span></button>`;
   D.body.appendChild(b);
-  const R=[...box.children].map(c=>c.getBoundingClientRect()).filter(r=>r.width);const pr=el.getBoundingClientRect();
-  const top=R.length?Math.min(...R.map(r=>r.top)):pr.top+it.rects[0][1]*pr.height,bot=R.length?Math.max(...R.map(r=>r.bottom)):top+20;
-  const l=R.length?Math.min(...R.map(r=>r.left)):pr.left,r=R.length?Math.max(...R.map(r=>r.right)):pr.right;
-  let y=top-b.offsetHeight-10;if(y<70)y=bot+10;
-  b.style.top=Math.round(clamp(y,60,innerHeight-b.offsetHeight-8))+'px';
-  b.style.left=Math.round(clamp((l+r)/2-b.offsetWidth/2,8,innerWidth-b.offsetWidth-8))+'px';
+  box.classList.add('k174-on');tsPlace();
   b.addEventListener('pointerdown',e=>e.stopPropagation());
   b.addEventListener('click',e=>{const x=e.target.closest('[data-tb]');if(!x)return;e.stopPropagation();const a=x.dataset.tb;
-    if(a==='x'){tsRemove(it);etoast('Texte d’origine remis');return;}
+    if(a==='x'){tsRemove(it);etoast('Texte d’origine remis',true);return;}
+    if(a==='go'){if(L)L.go();return;}
     if(a==='orig'){it.off=!it.off;box.classList.toggle('k91-off',it.off);sgSync(el);tsBar(it);return;}
     if(a==='copy'){navigator.clipboard&&navigator.clipboard.writeText(it.text||'').then(()=>notify('Traduction copiée','ok')).catch(()=>{});return;}
     if(a==='say'){spkToggle(x,it.text||'',it.lang,it);return;}
     if(a==='voice'){spkStop();window.kcSay&&window.kcSay.menu(x,it.lang);return;}
     if(a==='lang')langPick(x,c=>{TRS.lang=c;SS('kp_k91_lang',c);it.lang=c;x.firstChild.textContent=LN(c).replace(/\s*\(.*\)/,'');tsDraw(it,true);});
   });
-  outsideClose(b,null,()=>spkUi(!!SPK.key));
+  outsideClose(b,null,()=>{D.querySelectorAll('.k91-tsg.k174-on').forEach(x=>x.classList.remove('k174-on'));spkUi(!!SPK.key);});
+}
+function tsPlace(){
+  const b=$('k91-tsbar'),it=b&&TS.find(t=>t.id===b.dataset.ts),el=it&&tsPage(it),box=el&&el.querySelector(`.k91-tsg[data-ts="${it.id}"]`);if(!box)return;
+  const R=[...box.children].map(c=>c.getBoundingClientRect()).filter(r=>r.width);const pr=el.getBoundingClientRect();
+  const top=R.length?Math.min(...R.map(r=>r.top)):pr.top+it.rects[0][1]*pr.height,bot=R.length?Math.max(...R.map(r=>r.bottom)):top+20;
+  const l=R.length?Math.min(...R.map(r=>r.left)):pr.left,r=R.length?Math.max(...R.map(r=>r.right)):pr.right;
+  const sc=scrollerOf(it.doc),q=sc?sc.getBoundingClientRect():{top:0,bottom:innerHeight};b.style.visibility=bot<q.top||top>q.bottom?'hidden':'';
+  let y=top-b.offsetHeight-10;if(y<Math.max(60,q.top+6))y=bot+10;
+  b.style.top=Math.round(clamp(y,60,innerHeight-b.offsetHeight-8))+'px';
+  b.style.left=Math.round(clamp((l+r)/2-b.offsetWidth/2,8,innerWidth-b.offsetWidth-8))+'px';
+}
+/* ce qui est relié au passage traduit : la ou les questions de l'annale (cours), ou la page du cours (annale) */
+function tsLinks(it,el,box){
+  const V=VV(),a=API();if(!V||V===SV||!a||!a.goToQ||V.P.solo)return null;const B=[...box.children].map(c=>c.getBoundingClientRect()).filter(r=>r.width),hit=r=>B.some(b=>Math.min(b.right,r.right)-Math.max(b.left,r.left)>4&&Math.min(b.bottom,r.bottom)-Math.max(b.top,r.top)>3);
+  if(it.doc==='course'){
+    const S=[...new Set([...el.querySelectorAll('.ca-ov .ca-mk[data-s]')].filter(m=>hit(m.getBoundingClientRect())).map(m=>m.dataset.s))],Q=[...new Map(S.flatMap(x=>a.qsOfSeg(x)).map(q=>[q.id,q])).values()];if(!Q.length)return null;
+    const nm=q=>q.label||(q.num?'Q'+q.num:'Question');
+    return {n:Q.length>1?Q.length+' questions':nm(Q[0]),ic:'quiz',t:Q.length>1?'Aller aux questions de l’annale (re-clique pour la suivante)':'Aller à la question de l’annale',go(){it._k=((it._k==null?-1:it._k)+1)%Q.length;a.goToQ(Q[it._k].id);if(!a.isSplit()){const b=$('k91-tsbar');if(b)b.remove();box.classList.remove('k174-on');}}};
+  }
+  const z=[...el.querySelectorAll('.ca-ov .ca-qz[data-q]')].find(m=>hit(m.getBoundingClientRect())),l=z&&V.P.links[z.dataset.q],s=l&&l.segs&&V.segById.get(l.segs[0]);
+  return s?{n:'Cours p. '+s.p,ic:'menu_book',t:'Aller au passage du cours',go(){a.goToSeg(s.id);}}:null;
+}
+/* traduction posée sous ce point (même si un surlignage invisible est par-dessus) */
+function tsUnder(el,cx,cy){
+  for(const g of el.querySelectorAll('.k91-tsg')){const it=TS.find(t=>t.id===g.dataset.ts);if(it&&[...g.children].some(d=>{const r=d.getBoundingClientRect();return cx>=r.left-2&&cx<=r.right+2&&cy>=r.top-2&&cy<=r.bottom+2;}))return it;}
+  return null;
+}
+/* cadre traduit VISIBLE sous ce point (sélection traduite, ou document traduit en entier) */
+function trBox(el,cx,cy){
+  return [...el.querySelectorAll('.k91-ts-b,.k91-trd .k91-tb-b,.k91-tb-b')].find(d=>{if(d.classList.contains('k93-off')||d.closest('.k91-off'))return false;const r=d.getBoundingClientRect();return r.width&&cx>=r.left-1&&cx<=r.right+1&&cy>=r.top-1&&cy<=r.bottom+1;})||null;
 }
 /* ── lecture à voix haute : le même bouton lance et arrête ── */
 const SPK={btn:null,it:null,key:null};
@@ -1314,8 +1431,16 @@ function langPick(btn,cb){
   m.addEventListener('click',ev=>{const l=ev.target.closest('[data-l]');if(!l)return;m.remove();cb(l.dataset.l);});
   outsideClose(m);
 }
-/* clic sur un texte traduit → sa petite barre revient */
-D.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('#ca-viewer .k91-tsg,#kst .k91-tsg');if(!g||(Date.now()-justSel<350))return;const it=TS.find(t=>t.id===g.dataset.ts);if(it){tsBar(it);}},true);
+/* v174 : clic sur un texte traduit → sa barre revient TOUJOURS (avant : un surlignage invisible par-dessus prenait le clic). Les deux documents côte à côte : la question s'affiche aussi à côté. */
+let TSC=null;
+D.addEventListener('click',e=>{
+  if(REFGO||Date.now()-justSel<350||Date.now()-justObj<350||(ED.on&&ED.tool!=='sel'))return;const el=pageOf(e.target);if(!el||!el.querySelector('.k91-tsg')||(VV()||{}).placing)return;
+  if(e.target.closest('.ca-mkx,.k166-b,.ca-qdl button,.ca-qtag,.k91-tx,.k91-img,.k91-note,.k91-pen'))return;
+  const it=tsUnder(el,e.clientX,e.clientY);if(!it||it.q)return;TSC=e;
+  const a=API(),thru=el.dataset.doc!=='study'&&a&&a.isSplit()&&e.target.closest('.ca-mk,.ca-qz');
+  if(!thru){e.stopPropagation();e.preventDefault();}
+  if(e.detail<2)setTimeout(()=>{if(TS.includes(it))tsBar(it);},thru?30:0);
+},true);
 /* petite fenêtre de traduction (survol) */
 async function trPop(text,anchor,word){
   let p=$('k91-trpop');if(p)p.remove();
@@ -1369,8 +1494,8 @@ try{if(!localStorage.getItem('kp_k135_o')){localStorage.setItem('kp_k91_o','.45'
 const ED={lastT:0,histN:0,on:false,tool:'sel',c:LS('kp_k91_c','#ffe066'),cl:LS('kp_k91_cl','#e03131'),o:+LS('kp_k91_o','.45'),w:+LS('kp_k91_w','.0035'),undo:[],redo:[],selId:null,editId:null,last:LS('kp_k91_tool',''),back:null,
   tx:Object.assign({ff:'sans',fs:.016,color:'#1f2328',bold:false,bg:null},J('kp_k93_tx',{})),nc:LS('kp_k93_nc',NOTEC[0]),obPush:null};
 function txSave(){SS('kp_k93_tx',JSON.stringify(ED.tx));}
-/* v162 : « Modifier » se rouvre sur le dernier outil choisi (surligneur, gomme…) ; texte / note / agrandir = usage unique, pas retenus */
-function toolKeep(){ED.back=null;if(['tx','note','zoom','img'].includes(ED.tool))return;ED.last=ED.tool;SS('kp_k91_tool',ED.tool);}
+/* v162 : « Modifier » se rouvre sur le dernier outil choisi (surligneur, gomme…) ; v174 : tous les outils sont retenus (texte, note et « agrandir » aussi) */
+function toolKeep(){ED.back=null;if(ED.tool==='img')return;ED.last=ED.tool;SS('kp_k91_tool',ED.tool);}
 function edList(doc){const V=VV();if(!V)return [];const P=V.P;P.ed=P.ed||{course:[],annale:[]};P.ed[doc]=P.ed[doc]||[];return P.ed[doc];}
 function edSave(){const a=API();if($('ca-viewer')&&a){a.saveSoon();SV=null;if(a.V)lkSave(a.V,['course','annale'].filter(d=>a.V.P[d]));}else if(SV&&VV()===SV)stSave();}
 /* v160 : les photos ne sont pas recopiées à chaque étape d'« Annuler » (des Mo de texte → petit blocage au début d'un déplacement) */
@@ -1404,10 +1529,13 @@ function edDrawPage(doc,p){const el=pageEl(doc,p);if(el)edDraw(el);}
 const bbox=R=>[Math.min(...R.map(r=>r[0])),Math.min(...R.map(r=>r[1])),Math.max(...R.map(r=>r[2])),Math.max(...R.map(r=>r[3]))];
 const penBox=o=>{const xs=o.pts.map(q=>q[0]),ys=o.pts.map(q=>q[1]),w=(o.w||.0035);return [Math.min(...xs)-w,Math.min(...ys)-w,Math.max(...xs)+w,Math.max(...ys)+w];};
 const penD=o=>o.pts.map((q,i)=>(i?'L':'M')+(q[0]*1000).toFixed(1)+' '+(q[1]*1000).toFixed(1)).join(' ');
+const tsSig=L=>L.filter(o=>o.rects&&o.t!=='wo').map(o=>o.id+(o.c||'')+(o.o||'')+o.rects.length).join();
 function edDraw(el){
   const lay=el.querySelector('.k91-ed');if(!lay)return;
   const doc=el.dataset.doc,p=+el.dataset.p,hid=doc==='annale'&&window.kcAnnQ&&VV()?kcAnnQ.hidden(VV().P):null,L=edList(doc).filter(o=>o.p===p&&!(hid&&hid.has(o.id)));
   const keepSel=lay.querySelector('.k91-sel');
+  /* v174 : un surlignage, un soulignement… posé sur un passage traduit se voit tout de suite SUR la traduction (elle est réécrite avec) */
+  if(TS.length){const T1=TS.filter(t=>t.doc===doc&&t.p===p),sg=tsSig(L);if(T1.length&&el._tsSg!=null&&el._tsSg!==sg)setTimeout(()=>T1.forEach(t=>{if(TS.includes(t))tsDraw(t);}),0);el._tsSg=sg;}else el._tsSg=null;
   /* v140 : le dernier surlignage posé gagne, les plus anciens sont découpés dessous → plus jamais deux couleurs l'une sur l'autre */
   const HL=L.filter(o=>o.t==='hl'),cutR=new Map();{let top=[];for(let i=HL.length-1;i>=0;i--){cutR.set(HL[i].id,top.length?rSub(HL[i].rects,top):HL[i].rects);top=top.concat(HL[i].rects);}el._hlR=top;}
   let mk='',mkT='',mkD='',h='',svg='',wo='';const onI=new Set(L.filter(o=>o.t==='img').map(o=>o.id));   /* v162 : mkT = surlignages posés SUR une image, toujours au-dessus d'elle */   /* v121 : les caches blancs (texte déplacé / photo détachée) toujours SOUS les images et textes ajoutés */
@@ -1491,7 +1619,7 @@ function refPaint(el){
   const lay=el.querySelector('.k91-ed');if(!lay||!el.dataset.p)return;lay.querySelectorAll('.k162-rf').forEach(x=>x.remove());
   const G=groupsOf(el.dataset.doc||'study',+el.dataset.p);if(!G.length)return;
   const ref=[...el.querySelectorAll('.kst-ov .kst-hl:not(.srch),.ca-ov .ca-mk:not(.ca-hit)')],RR=ref.map(stR),mine=el._hlR||[],A={i:'',t:''};
-  const put=(r,c,img)=>G.forEach(g=>{if(!inWo(g.w,r)||(!g.img&&!img))return;let q=g.f(r);if(!g.img&&!(q=txClip(el,g,r,q)))return;rSub([q],mine).forEach(z=>{if(z[2]-z[0]>.003)A[g.img?'i':'t']+=`<i style="${pos(z)};background:${c}"></i>`;});});
+  const put=(r,c,img)=>G.forEach(g=>{if(!inWo(g.w,r)||(!g.img&&!img))return;let q=g.f(r);if(!g.img&&!(q=txClip(el,g,r,q)))return;rSub([q],mine).forEach(z=>{if(z[2]-z[0]>.003)A[g.img?'i':'t']+=`<i data-o="${g.c.id}" style="${pos(z)};background:${c}"></i>`;});});
   ref.forEach((x,i)=>put(RR[i],getComputedStyle(x).backgroundColor,true));
   (el._anh||[]).forEach(a=>rSub(a.r,RR).forEach(r=>put(r,a.c,false)));   /* dans un texte, ils sont déjà écrits avec lui (ctText) */
   if(A.t){const d=D.createElement('div');d.className='k162-rf';d.innerHTML=A.t;const n=[...lay.children].find(x=>!x.classList.contains('k91-wo'));lay.insertBefore(d,n||null);}
@@ -1528,7 +1656,10 @@ function darkAt(doc,im,R){   /* image foncée (capture en mode sombre) : la coul
     x.drawImage(n,r[0]*n.naturalWidth,r[1]*n.naturalHeight,Math.max(1,(r[2]-r[0])*n.naturalWidth),Math.max(1,(r[3]-r[1])*n.naturalHeight),0,0,16,16);
     const A=x.getImageData(0,0,16,16).data;let s=0;for(let i=0;i<A.length;i+=4)s+=.299*A[i]+.587*A[i+1]+.114*A[i+2];return s/256<105;}catch(e){return false;}
 }
-const attList=(doc,o)=>o.t==='img'?edList(doc).filter(m=>m.on===o.id).map(m=>({m,r0:m.rects.map(r=>r.slice())})):[];
+const attList=(doc,o)=>o.t==='img'?edList(doc).filter(m=>m.on===o.id).map(m=>({m,r0:m.rects.map(r=>r.slice())}))
+  /* v174 : pareil pour un texte : ce qui est surligné / souligné / barré dessus part avec lui */
+  :o.t==='tx'?edList(doc).filter(m=>m.p===o.p&&['hl','ul','st'].includes(m.t)&&!m.on&&m.rects&&m.rects.every(r=>inR(txBox(doc,o),...mid(r)))).map(m=>({m,r0:m.rects.map(r=>r.slice())})):[];
+const txBox=(doc,o)=>{const el=pageEl(doc,o.p),d=el&&el.querySelector(`.k91-tx[data-id="${o.id}"]`),h=d&&el.clientHeight?d.offsetHeight/el.clientHeight:o.h||.03;return [o.x-.004,o.y-.003,o.x+o.w+.004,o.y+h+.003];};
 function attMove(doc,o,A,B0){if(!A||!A.length)return;const f=boxMap(B0,obox(o));A.forEach(a=>{a.m.rects=a.r0.map(f);a.m.p=o.p;});}
 function attShow(el,A){A.forEach(a=>{const g=el.querySelector(`[data-id="${a.m.id}"]`);if(!g)return;const I=g.querySelectorAll('i');if(I.length!==a.m.rects.length){g.style.visibility='hidden';return;}a.m.rects.forEach((r,i)=>{I[i].style.cssText+=';'+pos(r);});});}
 /* surlignages faits avant la v162 sur une photo déplacée : ils étaient restés à l'ancienne place (une seule fois par document) */
@@ -1801,29 +1932,43 @@ async function ctFr(el){
 }
 function ctFrames(){if(WMK)WMK.style.display='none';if(!ctOn())D.querySelectorAll('.k101-fl').forEach(x=>x.remove());const v=HOST();if(v)v.querySelectorAll('.ca-page,.kst-pg').forEach(el=>{if(ctOn()||el.querySelector('.k101-fl'))ctFr(el);});}
 ['ca-rendered','kst-rendered'].forEach(n=>D.addEventListener(n,e=>{if(ctOn())ctFr(e.target);}));
+/* v174 : un texte repris du PDF garde son nombre de lignes (avant : le dernier mot pouvait passer à la ligne) : le cadre s'élargit s'il y a la place, sinon les lettres se resserrent d'un cheveu */
+function txTight(el,o,nl){
+  const go=()=>{const d=el.isConnected&&el.querySelector(`.k91-tx[data-id="${o.id}"]`);if(!d||!edList(el.dataset.doc).includes(o)||ED.editId===o.id&&o.text!==o._t0)return;
+    const PW=el.clientWidth,PH=el.clientHeight,rows=()=>{const Y=[];txToks(d).flatMap(k=>k.R).forEach(r=>{const m=(r.top+r.bottom)/2;if(!Y.some(y=>Math.abs(y-m)<r.height*.6))Y.push(m);});return Y.length;};let ch=false;
+    if(nl===1&&rows()>1){const s=d.style,w0=s.width,ws=s.whiteSpace;s.width='max-content';s.whiteSpace='pre';const w=d.offsetWidth/PW+.004;s.whiteSpace=ws;s.width=w0;const mx=.985-o.x;o.w=Math.min(w,Math.max(o.w,mx));s.width=o.w*100+'%';ch=true;}
+    for(let i=0;i<8&&rows()>nl;i++){o.fs*=.988;d.style.fontSize=(o.fs*PH).toFixed(2)+'px';ch=true;}
+    if(ch){edSave();obarPlace();}};
+  go();const f=o.fam&&fontReady(o.fam);if(f&&!f.ok)f.p.then(go);
+}
+const TSBK=new Map();   /* v174 : traduction à remettre si rien n'a été changé */
 async function ctText(el,x,y,mv){
   const B=await ctBlocks(el);if(!B)return false;const {T,X}=B,doc=el.dataset.doc,p=+el.dataset.p;
   const b=ctHit(await ctList(el),x,y,'tx');
   if(!b)return edList(doc).some(o=>o.p===p&&o.t==='wo'&&o.rects.some(r=>inR(r,x,y)));
   const ws=b.lines.flatMap(l=>l.w);if(ws.some(w=>edList(doc).some(o=>o.p===p&&o.t==='wo'&&hitW(o,w))))return true;
   const S=await wordStyles(el,doc,p,T),g=prepGroup(T,ws,S,X);if(!g)return false;
+  /* v174 : ce texte est affiché traduit → c'est la traduction qu'on modifie (avant : retour brutal au texte d'origine) */
+  let trd=null;const tsIt=TS.filter(t=>t.doc===doc&&t.p===p&&!t.off&&g.wi.some(i=>t.idx.includes(i)))[0],tds=tdState(),lgT=tsIt?tsIt.lang:tds&&tds[doc]?tds.lang:null;
+  if(lgT){try{await translateGroups([g],lgT,null,TRS.eng);if(g.parts&&g.parts.some(x=>x.t.trim())){trd=g.parts;famOf(g.fnf||g.font,g.fn);}}catch(e){}}
   const body=ws.filter(w=>w!==g.bullet),bg=rgb(g.cover),id=uid();
   const hex=c=>'#'+c.map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('');
-  let base=hex(g.ink);const rich=g.runs.map((r,i)=>{const st=r.st,o={t:(i?' ':'')+r.t,b:!!(st.b||st.eb)};if(st.fg&&(!isDark(st.fg)||(st.bg&&lumi(st.bg)<110)))o.c=hex(st.fg);if(st.i)o.i=1;if(st.u)o.u=st.u;if(st.s)o.s=st.s;const h=hlOf(st,g.cover);if(h)o.h=hex(h);if(st.eh){o.h=ehMix(st.eh);o.hc=st.ec;}return o;});
+  let base=hex(g.ink);const PT=trd?trd.map(x=>({t:x.t,st:(g.runs[Math.max(0,x.i)]||g.runs[0]).st})).filter(x=>x.t):null,rich=(PT||g.runs).map((r,i)=>{const st=r.st,o={t:(i&&!PT?' ':'')+r.t,b:!!(st.b||st.eb)};if(st.fg&&(!isDark(st.fg)||(st.bg&&lumi(st.bg)<110)))o.c=hex(st.fg);if(st.i)o.i=1;if(st.u)o.u=st.u;if(st.s)o.s=st.s;const h=hlOf(st,g.cover);if(h)o.h=hex(h);if(st.eh){o.h=ehMix(st.eh);o.hc=st.ec;}return o;});
   if(rich.length&&rich[0].c&&rich.every(r=>r.c===rich[0].c)){base=rich[0].c;rich.forEach(r=>delete r.c);}
   const R=lineRects(T,body).map(r=>[r[0]-.002,r[1]-.0015,r[2]+.002,r[3]+.0015]);
   edPush(doc);ED.undo[ED.undo.length-1].g=id;
   /* v140 : surligné / souligné / barré / gras déjà posés sur ces mots → ils passent DANS le texte (et restent modifiables) */
-  edList(doc).filter(m=>m.p===p&&['hl','ul','st','bd'].includes(m.t)&&m.rects&&body.some(w=>hitW(m,w))).forEach(m=>{const keep=m.zone?rSub(m.rects,R):lineRects(T,T.words.filter(w=>hitW(m,w)&&!body.includes(w)&&w!==g.bullet));if(keep.length)m.rects=keep;else m._del=1;});
+  edList(doc).filter(m=>m.p===p&&['hl','ul','st','bd'].includes(m.t)&&m.rects&&body.some(w=>hitW(m,w))).forEach(m=>{const ar=q=>q.reduce((a,r)=>a+(r[2]-r[0])*(r[3]-r[1]),0),lf=m.zone?rSub(m.rects,R):null,keep=lf?(ar(lf)>ar(m.rects)*.5?lf:[]):lineRects(T,T.words.filter(w=>hitW(m,w)&&!body.includes(w)&&w!==g.bullet));if(keep.length)m.rects=keep;else m._del=1;});
   VV().P.ed[doc]=edList(doc).filter(m=>!m._del);
   edAdd(doc,{t:'wo',p,rects:R,bg,g:id},true);
   const room=g.nLines===1?Math.min(.97,Math.max(roomRight(X,T,g),g.r[2]+.004)):Math.min(.98,g.r[2]+.008);
   const t0=rich.map(r=>r.t).join('');
-  const o=edAdd(doc,{t:'tx',p,x:g.r[0],y:g.r[1]-(g.pitch-g.h*1.1)*(g.nLines>1?.5:0)*.6,w:room-g.r[0],h:Math.max(g.h*1.15,g.r[3]-g.r[1]),text:t0,rich,fs:g.h*.97,lh:g.nLines>1?g.pitch:g.h*1.2,color:base,bold:rich.every(r=>r.b),ff:'doc',fam:famCss(g.font),g:id},true);o.o0=[o.x,o.y];
+  const o=edAdd(doc,{t:'tx',p,x:g.r[0],y:g.r[1]-(g.pitch-g.h*1.1)*(g.nLines>1?.5:0)*.6,w:room-g.r[0],h:Math.max(g.h*1.15,g.r[3]-g.r[1]),text:t0,rich,fs:g.h*(famOf(g.fnf||g.font,g.fn)?.995:.97),lh:g.nLines>1?g.pitch:g.h*1.2,color:base,bold:rich.every(r=>r.b),ff:'doc',fam:famOf(g.fnf||g.font,g.fn)||famCss(g.font),g:id},true);o.o0=[o.x,o.y];
+  if(tsIt){tsRemove(tsIt,true);sgSync(el);}
   webFonts();gFont(o.fam);
-  if(mv){if(g.nLines===1)o.w=Math.min(o.w,g.r[2]-g.r[0]+.014);o.x+=mv[0];o.y+=mv[1];edSave();edDraw(el);edSelect(doc,o.id);etoast('Texte déplacé');return true;}
-  o._t0=t0;ED.selId=o.id;ED.obPush=o.id;edDraw(el);
-  const at=ctChar(T,body,t0,x,y);
+  if(mv){if(g.nLines===1)o.w=Math.min(o.w,g.r[2]-g.r[0]+.014);o.x+=mv[0];o.y+=mv[1];edSave();edDraw(el);txTight(el,o,g.nLines);edSelect(doc,o.id);etoast('Texte déplacé');return true;}
+  o._t0=t0;ED.selId=o.id;ED.obPush=o.id;if(tsIt)TSBK.set(id,tsIt);edDraw(el);if(!trd)txTight(el,o,g.nLines);
+  const at=trd?-1:ctChar(T,body,t0,x,y);
   setTimeout(()=>{txEdit(el,o);if(!caretTo(el,o,at))ctCaret(el,o,x,y);obarShow();},10);return true;
 }
 /* v166 : la lettre visée = le mot du PDF sous la souris + où on est dans ce mot (le texte réécrit n'a pas toujours exactement la même largeur que l'original) */
@@ -2138,7 +2283,7 @@ function edToolbar(){
     tb.addEventListener('pointerdown',e=>{if(!e.target.closest('input'))e.preventDefault();});
     tb.addEventListener('click',e=>{
       const x=e.target.closest('[data-ccx]');if(x){e.stopPropagation();ccDel(x.dataset.cck,x.dataset.ccx);edToolbar();return;}
-      const add=e.target.closest('[data-cpal]');if(add){const kind=add.dataset.cpal;const cur=ED.tool==='tx'?ED.tx.color:kind==='ink'?ED.cl:ED.c;
+      const add=e.target.closest('[data-cpal]');if(add){const kind=add.dataset.cpal;const cur=kind==='note'?ED.nc:ED.tool==='tx'?ED.tx.color:kind==='ink'?ED.cl:ED.c;
         palPop(add,kind,cur,c=>{tbColor(c);},kind==='hl'?{o:ED.o,onInt:v=>{ED.o=v;SS('kp_k91_o',v);}}:ED.tool==='pen'?{w:ED.w,onW:w=>{ED.w=w;SS('kp_k91_w',w);}}:{});return;}
       const ec=e.target.closest('[data-ec]');if(ec){tbColor(ec.dataset.ec);return;}
       const elv=e.target.closest('[data-el]');if(elv){setLvl(+elv.dataset.el);const s=selObj(),lm=lastMk();const o=s&&s.o.t==='hl'?s.o:lm;if(o){o.o=ED.o;edSave();edDrawAll();}edToolbar();if(s)obarShow();return;}
@@ -2236,7 +2381,7 @@ async function onDown(e){
     /* en lecture : un clic sur un texte / une photo reliés à une question y va ; on ne l'attrape que si on le déplace */
     const lz=!ED.on&&!hnd&&ED.selId!==o.id&&(o.t==='tx'||o.t==='img')&&!!refAt(el,pt.x,pt.y,o.t==='tx'?o:null);
     if(ED.selId!==o.id&&!lz)edSelect(doc,o.id);
-    PD={k:'obj',el,doc,o,h:hnd?hnd.dataset.h:null,x0:pt.x,y0:pt.y,ox:o.x,oy:o.y,ow:o.w,oh:o.h,pts0:o.pts?o.pts.map(q=>q.slice()):null,moved:false,id:e.pointerId,pushed:false,lz,att:attList(doc,o),b0:obox(o)};
+    PD={k:'obj',el,doc,o,h:hnd?hnd.dataset.h:null,x0:pt.x,y0:pt.y,ox:o.x,oy:o.y,ow:o.w,oh:o.h,pts0:o.pts?o.pts.map(q=>q.slice()):null,moved:false,id:e.pointerId,pushed:false,lz,att:o.t==='tx'&&hnd&&hnd.dataset.h!=='mv'?[]:attList(doc,o),b0:obox(o)};
     e.preventDefault();return;
   }
   /* v94 : un clic ailleurs pendant qu'on écrit (ou avec un texte / une note sélectionné) = juste terminer / désélectionner, jamais une nouvelle note */
@@ -2246,7 +2391,7 @@ async function onDown(e){
     e.preventDefault();if(ED.selId)edSelect(null);
     if(wasBusy){justObj=Date.now();return;}
     /* outil à usage unique : après avoir posé le texte / la note, on revient à « Sélectionner » (re-choisir T ou la note pour en poser une autre) */
-    const t=ED.tool;ED.tool='sel';edToolbar();
+    const t=ED.tool;ED.tool='sel';toolKeep();edToolbar();
     if(t==='tx')newText(el,pt.x,pt.y);else newNote(el,pt.x,pt.y);justObj=Date.now();return;}
   if(ED.on&&ED.tool==='ct'){e.preventDefault();if(ED.selId)edSelect(null);if(wasBusy){justObj=Date.now();return;}const pd=PD={k:'ct',el,doc,id:e.pointerId,moved:false,x0:pt.x,y0:pt.y,T:null,fr:null};ctList(el).then(L=>{pd.fr=ctHit(L,pt.x,pt.y,'tx')||ctHit(L,pt.x,pt.y,'im');});return;}
   pageDown(e,el,doc,pt,seq);
@@ -2256,7 +2401,8 @@ async function pageDown(e,el,doc,pt,seq,onImg){
   if(USEQ>=seq||(PD&&PD.id===e.pointerId))return;   /* le bouton est déjà relâché : pas de sélection fantôme */
   const free=e.altKey||(ED.on&&(ED.tool==='zoom'||ED.tool==='pen'));
   PD={k:ED.on&&ED.tool==='pen'?'pen':free?'rect':'txt',el,doc,T,x0:pt.x,y0:pt.y,moved:false,id:e.pointerId,pts:[[pt.x,pt.y]],up:false,onImg};
-  if(PD.k==='txt'&&T){PD.i0=nearWord(T,pt.x,pt.y,ED.on&&TXTOOL.includes(ED.tool)||e.pointerType==='touch');PD.near=PD.i0>=0;if(PD.near)PD.l0=T.lines[T.words[PD.i0].li];
+  if(PD.k==='txt'&&T){PD.i0=nearWord(T,pt.x,pt.y,aimW(el,pt.x,pt.y,e.pointerType==='touch'));PD.near=PD.i0>=0;if(PD.near)PD.l0=T.lines[T.words[PD.i0].li];
+    const tb=T.words.length&&!onImg?trBox(el,e.clientX,e.clientY):null;if(tb){const i=trTok(trToks(el,tb).K,pt.x,pt.y,pt.b.width/pt.b.height);if(i>=0){PD.near=true;PD.tb=tb;PD.t0=i;PD.k='txt';}}
     if(!PD.near){PD.k='rect';ocrSoon(el,pt);}}
   else if(PD.k==='txt')PD.k='rect';
 }
@@ -2277,7 +2423,7 @@ function curHover(e){
   const pt=pagePt(el,e),q=++CURQ;
   liveText(el).then(T=>{
     if(q!==CURQ||CURP!==el||!T)return;
-    const on=e.altKey?false:nearWord(T,pt.x,pt.y,ED.on&&TXTOOL.includes(ED.tool))>=0;wordMark(el,e.altKey?null:T,pt.x,pt.y);
+    const on=e.altKey?false:nearWord(T,pt.x,pt.y,aimW(el,pt.x,pt.y))>=0||!!trBox(el,e.clientX,e.clientY);wordMark(el,e.altKey?null:T,pt.x,pt.y);
     el.classList.toggle('k136-tx',on);el.classList.toggle('k136-fr',!on);
     if(!on)ocrSoon(el,pt);
   });
@@ -2323,6 +2469,7 @@ function slide(el,o,size){
   const d=el.querySelector(`.k91-o[data-id="${o.id}"]`);if(!d)return;const b=el.getBoundingClientRect();
   if(d._x0==null){d._x0=parseFloat(d.style.left)/100;d._y0=parseFloat(d.style.top)/100;d.style.willChange='transform';}
   d.style.transform=`translate3d(${((o.x-d._x0)*b.width).toFixed(2)}px,${((o.y-d._y0)*b.height).toFixed(2)}px,0)`;
+  if(!size)el.querySelectorAll(`.k162-rf i[data-o="${o.id}"]`).forEach(x=>{x.style.transform=d.style.transform;});   /* v174 : la couleur du passage glisse avec lui */
   if(size){d.style.width=o.w*100+'%';if(o.t==='img')d.style.height=o.h*100+'%';}
 }
 function unslide(el,o){const d=el.querySelector(`.k91-o[data-id="${o.id}"]`);if(!d)return;d._x0=d._y0=null;d.style.transform=d.style.willChange='';d.style.left=o.x*100+'%';d.style.top=o.y*100+'%';}
@@ -2349,10 +2496,18 @@ function doMove(e){
   if(PD.k==='pen'){PD.pts.push([pt.x,pt.y]);let s=el.querySelector('.k91-penlive');if(!s){s=D.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','k91-svg k91-penlive');s.setAttribute('viewBox','0 0 1000 1000');s.setAttribute('preserveAspectRatio','none');el.querySelector('.k91-ed').appendChild(s);}
     s.innerHTML=`<path d="${PD.pts.map((q,i)=>(i?'L':'M')+q[0]*1000+' '+q[1]*1000).join(' ')}" stroke="${ED.cl}" stroke-width="${ED.w*1000}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;return;}
   /* v101 : glisser un cadre = le déplacer (le cadre suit la souris) */
-  if(PD.k==='ct'&&PD.fr){let g=el.querySelector('.k101-gh');if(!g){g=D.createElement('div');const c=ctCrop(el,ctBox(PD.fr));if(c)g.appendChild(c);el.querySelector('.k91-ed').appendChild(g);}const b=ctBox(PD.fr),dx=pt.x-PD.x0,dy=pt.y-PD.y0;g.className='k96-hov k101-gh'+(PD.fr.t==='im'?' im':'');g.style.cssText=pos([b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy]);PD.x1=pt.x;PD.y1=pt.y;return;}
+  if(PD.k==='ct'&&PD.fr){let g=el.querySelector('.k101-gh:not(.k174-hole)');if(!g){g=D.createElement('div');const bx=ctBox(PD.fr),c=ctCrop(el,bx);if(c)g.appendChild(c);if(PD.fr.t==='tx')ghMarks(el,bx,g);el.querySelector('.k91-ed').appendChild(g);}const b=ctBox(PD.fr),dx=pt.x-PD.x0,dy=pt.y-PD.y0;g.className='k96-hov k101-gh'+(PD.fr.t==='im'?' im':'');g.style.cssText=pos([b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy]);PD.x1=pt.x;PD.y1=pt.y;return;}
   PD.le=e;
   if(PD.k==='rect'||PD.k==='ct'){SEL.words=[];SEL.rect=[Math.min(PD.x0,pt.x),Math.min(PD.y0,pt.y),Math.max(PD.x0,pt.x),Math.max(PD.y0,pt.y)];liveBox(el,SEL.rect,pt.b);return;}
+  if(PD.k==='txt'&&PD.tb){if(!PD.tb.isConnected)return;if(WMK)WMK.style.display='none';const q=trPick(el,PD.tb,PD.T,PD.t0,trTok(trToks(el,PD.tb).K,pt.x,pt.y,pt.b.width/pt.b.height));SEL.tt=q.tt;SEL.words=q.ws;SEL.rect=null;selDraw();return;}
   if(PD.k==='txt'&&PD.T){if(PD.i0<0||!PD.l0)return;if(WMK)WMK.style.display='none';SEL.words=dragWords(PD.T,PD.l0,PD.x0,pt.x,pt.y);SEL.rect=null;selDraw();}
+}
+/* v174 : les couleurs posées sur ce texte partent avec lui dès le début du geste ; l'ancienne place devient vide tout de suite */
+function ghMarks(el,b,g){
+  const pr=el.getBoundingClientRect(),W=b[2]-b[0],H=b[3]-b[1],h=D.createElement('div');h.className='k101-gh k174-hole';h.style.cssText=pos([b[0]-.001,b[1]-.002,b[2]+.001,b[3]+.002])+';background:'+bgOf(el,[[b[0]+.005,b[1]+.0025,b[2]-.005,b[3]-.0025]]);
+  const M=[...el.querySelectorAll('.ca-ov .ca-mk:not(.ca-hit),.kst-ov .kst-hl:not(.srch),.k140-an>i,.k91-ed .k93-hlg>i,.k91-ed .k91-ul,.k91-ed .k91-st')].map(m=>{const r=m.getBoundingClientRect();return {m,r:[(r.left-pr.left)/pr.width,(r.top-pr.top)/pr.height,(r.right-pr.left)/pr.width,(r.bottom-pr.top)/pr.height]};}).filter(k=>k.r[2]>k.r[0]&&inR(b,...mid(k.r)));
+  M.forEach(({m,r})=>{const s=getComputedStyle(m),i=D.createElement('i');if(+s.opacity===0||s.visibility==='hidden')return;i.className='k174-gm';i.style.cssText=`left:${(r[0]-b[0])/W*100}%;top:${(r[1]-b[1])/H*100}%;width:${(r[2]-r[0])/W*100}%;height:${(r[3]-r[1])/H*100}%;background:${s.backgroundColor};opacity:${s.opacity};border-bottom:${s.borderBottomStyle==='none'?'0':s.borderBottom}`;g.appendChild(i);});
+  el.querySelector('.k91-ed').appendChild(h);
 }
 /* v160 : le texte / la photo suit vraiment la souris (petite copie du morceau de page), plus seulement un cadre vide */
 function ctCrop(el,b){const cv=el.querySelector('canvas:not(.k91-bdc)');if(!cv||!cv.width)return null;const x=Math.round(b[0]*cv.width),y=Math.round(b[1]*cv.height),w=Math.round((b[2]-b[0])*cv.width),h=Math.round((b[3]-b[1])*cv.height);if(w<2||h<2)return null;
@@ -2401,7 +2556,7 @@ function onUp(e){
 let CLK=null;   /* v162 : premier clic d'un double-clic (où, et ce qu'il a changé) */
 /* un clic : sur un de mes surlignages → il est sélectionné (couleur, intensité, enlever) ; avec le surligneur en main → il s'enlève */
 D.addEventListener('click',e=>{
-  const el=pageOf(e.target);if(!el||REFGO)return;
+  const el=pageOf(e.target);if(!el||REFGO||TSC===e)return;
   if(Date.now()-justSel<350||Date.now()-justObj<350){e.stopPropagation();e.preventDefault();return;}
   const V=VV();if(!V||V.placing)return;
   if(e.target.closest('.ca-mkx,.k166-b,.ca-qdl button,.k91-tx,.k91-img,.k91-note,.k91-pen,.k91-tsg'))return;
@@ -2425,7 +2580,8 @@ D.addEventListener('dblclick',e=>{
   /* v140 : double-clic dans le vide pendant qu'on modifie → retour à la lecture normale */
   const quit=()=>{edFinish();if(ED.selId)edSelect(null);selClear();ED.on=false;ED.tool='sel';edToolbar();edBtn();D.querySelectorAll('.k96-hov').forEach(x=>x.remove());etoast('Modification terminée',true);};
   if(!el){if(ED.on&&!(VV()||{}).placing&&e.target.closest&&e.target.closest('#ca-viewer .ca-scroll,#kst-sc')&&!e.target.closest('button,input,.k91-edtb'))quit();return;}
-  if((VV()||{}).placing||e.target.closest('.k91-tx,.k91-img,.k91-note,.k91-pen,.k91-tsg,.ca-mkx,.k166-b,.ca-qdl button'))return;
+  if((VV()||{}).placing||e.target.closest('.k91-tx,.k91-img,.k91-note,.k91-pen,.ca-mkx,.k166-b,.ca-qdl button'))return;
+  {const b=$('k91-tsbar');if(b)b.remove();}
   let pt=pagePt(el,e);
   /* v162 : double-clic sur un texte surligné = modifier ce texte, avec n'importe quel outil ; ce que le 1er clic a fait (surlignage enlevé) est remis */
   const C1=CLK&&CLK.el===el&&Date.now()-CLK.t<900?CLK:null,TT=['sel'].concat(TXTOOL);CLK=null;if(C1&&C1.x!=null)pt=Object.assign(pt,{x:C1.x,y:C1.y});undoClk(C1);
@@ -2477,8 +2633,8 @@ function txEdit(el,o){
     const t=d.innerText.replace(/ /g,' ').replace(/\n$/,'');d.contentEditable='false';
     if(o.rich&&d)o.rich=richRead(d).map(r=>{delete r.k;return r;});
     if(t!==o.text){if(ED.obPush!==o.id){edPush(el.dataset.doc);ED.obPush=o.id;}o.text=t;if(o.rich)o.rich=richRead(d);}
-    if(o.g&&o._t0!=null&&t===o._t0){   /* rien changé : on remet le texte d'origine du PDF */
-      const g=o.g,u=ED.undo[ED.undo.length-1],mine=u&&u.g===g;VV().P.ed[el.dataset.doc]=mine?unsnap(u.list):edList(el.dataset.doc).filter(x=>x.g!==g);ED.selId=null;obarClose();edSave();edDraw(el);if(mine)ED.undo.pop();edTbState();return;}
+    if(o.g&&o._t0!=null&&t.replace(/\s+/g,' ').trim()===o._t0.replace(/\s+/g,' ').trim()){   /* rien changé : on remet le texte d'origine du PDF */
+      const g=o.g,u=ED.undo[ED.undo.length-1],mine=u&&u.g===g;VV().P.ed[el.dataset.doc]=mine?unsnap(u.list):edList(el.dataset.doc).filter(x=>x.g!==g);ED.selId=null;obarClose();edSave();edDraw(el);if(mine)ED.undo.pop();edTbState();const bk=TSBK.get(g);TSBK.delete(g);if(bk&&!TS.includes(bk)){TS.push(bk);tsDraw(bk);}return;}
     delete o._t0;
     if(!o.text.trim()){VV().P.ed[el.dataset.doc]=edList(el.dataset.doc).filter(x=>x.id!==o.id);if(ED.selId===o.id){ED.selId=null;obarClose();}}
     edSave();edDraw(el);if(ED.selId===o.id)obarShow();};
@@ -2565,11 +2721,38 @@ D.addEventListener('dragover',e=>{if(pageOf(e.target)&&[...(e.dataTransfer&&e.da
 D.addEventListener('drop',async e=>{const el=pageOf(e.target);if(!el)return;const f=[...(e.dataTransfer.files||[])].find(f=>f.type.startsWith('image/'));if(!f)return;e.preventDefault();const pt=pagePt(el,e);addImage(await readImg(f),el,pt.x,pt.y);});
 /* clic droit sur une page */
 let MENU_AT=null;
-D.addEventListener('contextmenu',async e=>{
+/* v174 : clic droit + glisser = cadre violet ; dès qu'on relâche, l'IA explique ce qu'il y a dedans. Clic droit sans bouger = le menu, comme avant.
+   (Sur Mac, le menu est demandé dès l'appui : il attend donc qu'on relâche.) */
+let RD=null,RDT=0;
+const rdEnd=()=>{RD=null;liveEnd();D.body.classList.remove('k174-rd');};
+D.addEventListener('pointerdown',e=>{
+  if(RD)rdEnd();if(e.button!==2||e.pointerType==='touch'||!VV()||VV().placing)return;const el=pageOf(e.target);if(!el||e.target.closest('.editing'))return;
+  const pt=pagePt(el,e);RD={el,id:e.pointerId,x0:pt.x,y0:pt.y,cx:e.clientX,cy:e.clientY,r:null,menu:null,on:false};
+},true);
+D.addEventListener('pointermove',e=>{
+  const d=RD;if(!d||e.pointerId!==d.id)return;if(!(e.buttons&2)){const m=d.menu,on=d.on;rdEnd();if(on)RDT=Date.now();else if(m)pgMenu(m);return;}
+  if(!d.on){if(Math.hypot(e.clientX-d.cx,e.clientY-d.cy)<6)return;d.on=true;D.body.classList.add('k174-rd');if(SEL.el)selClear();D.querySelectorAll('.k91-ctx,#k91-trpop,.k91-hvb,#k91-tsbar').forEach(x=>x.remove());try{d.el.setPointerCapture(e.pointerId);}catch(_){}}
+  const b=d.el.getBoundingClientRect(),x=clamp((e.clientX-b.left)/b.width,0,1),y=clamp((e.clientY-b.top)/b.height,0,1);
+  d.r=[Math.min(d.x0,x),Math.min(d.y0,y),Math.max(d.x0,x),Math.max(d.y0,y)];liveBox(d.el,d.r,b);LBX.w.classList.add('k174-v');
+},true);
+D.addEventListener('pointerup',e=>{
+  const d=RD;if(!d||e.pointerId!==d.id||e.button!==2)return;rdEnd();
+  if(!d.on){if(d.menu)pgMenu(d.menu);return;}
+  RDT=Date.now();const b=d.el.getBoundingClientRect(),w=(d.r[2]-d.r[0])*b.width,h=(d.r[3]-d.r[1])*b.height;
+  if(w<12||h<8){etoast('Cadre trop petit : garde le clic droit appuyé et entoure ce que tu veux comprendre',true);return;}
+  if(window.kcZoneDo)window.kcZoneDo(d.el,d.r,'ex');
+},true);
+D.addEventListener('pointercancel',rdEnd,true);
+D.addEventListener('keydown',e=>{if(RD&&RD.on&&e.key==='Escape'){rdEnd();RDT=Date.now();e.stopPropagation();e.preventDefault();}},true);
+D.addEventListener('contextmenu',e=>{
+  if(RD||Date.now()-RDT<500){e.preventDefault();e.stopImmediatePropagation();if(RD&&!RD.on)RD.menu=e;return;}
+  if(pageOf(e.target)){e.preventDefault();pgMenu(e);}
+},true);
+async function pgMenu(e){
   const el=pageOf(e.target);if(!el)return;
-  e.preventDefault();const pt=pagePt(el,e);MENU_AT={el,x:pt.x,y:pt.y};
+  const pt=pagePt(el,e);MENU_AT={el,x:pt.x,y:pt.y};
   D.querySelectorAll('.k91-ctx').forEach(x=>x.remove());
-  const T=liveT(el,await pageText(el.dataset.doc,+el.dataset.p));const b=blockAim(T,pt.x,pt.y);
+  const T=liveT(el,await pageText(el.dataset.doc,+el.dataset.p));const b=blockAim(T,pt.x,pt.y);if(b)trWarm(el,b.lines.flatMap(l=>l.w).map(w=>w.i));
   const obEl=e.target.closest('.k91-tx,.k91-img,.k91-note,.k91-pen'),doc=el.dataset.doc,im0=obEl?null:await ctImgAt(el,pt.x,pt.y);
   const ob=obEl?edList(doc).find(x=>x.id===obEl.dataset.id):marksAt(doc,+el.dataset.p,pt.x,pt.y);
   const wi=T&&b?wordAt(T,pt.x,pt.y):null,wd=wi&&wi.i>=0&&wi.d<.002?fixText(T.words[wi.i].t).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,''):'';
@@ -2596,7 +2779,7 @@ D.addEventListener('contextmenu',async e=>{
     else if(a==='ctt'){if(!ED.on){ED.on=true;}ED.tool='ct';edToolbar();edBtn();ctText(el,pt.x,pt.y);}
     else if(a==='cti'||a==='ctd'){await ctLift(el,im0);if(a==='ctd'){const s=selObj();if(s&&s.o.t==='img')edDel(s.doc,s.o.id);}}
     else if(a==='trsel')trSel();
-    else if(a==='exsel'){exWords(SEL.el,SEL.T||TXTR.get(tkey(SEL.el)),SEL.words.slice());selClear();}
+    else if(a==='exsel'){exWords(SEL.el,SEL.T||TXTR.get(tkey(SEL.el)),SEL.words);selClear();}
     else if(a==='exw'){exWords(el,T,[T.words[wi.i]]);}
     else if(a==='trw'){selClear();SEL.el=el;SEL.T=T;SEL.words=[T.words[wi.i]];selDraw();trPop(wd,el.querySelector('.k91-sel i')||el,true);}
     else if(a==='trb'){const ws=b.lines.flatMap(l=>l.w);selClear();SEL.el=el;SEL.T=T;SEL.words=ws;trSel();}
@@ -2610,7 +2793,7 @@ D.addEventListener('contextmenu',async e=>{
     else if(a==='zoom'){ED.on=true;ED.tool='zoom';edToolbar();edBtn();htoast('Trace un cadre autour de l’image à agrandir');}
   });
   outsideClose(m);
-},true);
+}
 
 /* v93 : « Pas ici » n'apparaît que quand la souris est sur la ligne surlignée (ou sur le bouton) */
 let MKX=null,MKXT=0,TOUCHY=false;

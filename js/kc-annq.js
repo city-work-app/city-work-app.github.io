@@ -56,13 +56,12 @@ async function trToggle(q){
   if(M.has(q.id)){M.delete(q.id);k.TS.filter(t=>t.q===q.id).slice().forEach(t=>k.tsRemove(t));A().renderAll();return;}
   const o={busy:1};M.set(q.id,o);A().renderAll();
   try{
-    const lg=lang(),R=await k.translate([q.text].concat(q.answers.map(txt)),lg);if(VV()!==V||M.get(q.id)!==o)return;
+    const lg=lang();
+    /* sur la page : les mots sont remplacés à leur place, avec le même format. v174 : en même temps que la liste (avant : l'un après l'autre → deux fois plus d'attente) */
+    const pg=q.mod||(!(V.lay==='split'||V.lay==='split2')&&V.doc!=='annale')?[]:zones(q.id).map(async z=>{const el=z.closest('.ca-page');if(!el.dataset.r)return;const it=await k.zoneTr(el,pct(z),{q:q.id,lang:lg});if(it&&M.get(q.id)!==o)k.tsRemove(it);});
+    const R=await k.translate([q.text].concat(q.answers.map(txt)),lg);if(VV()!==V||M.get(q.id)!==o)return;
     o.text=R[0]||q.text;o.answers=q.answers.map((a,i)=>R[i+1]||txt(a));delete o.busy;A().renderAll();
-    if(!q.mod){
-      /* sur la page : les mots sont remplacés à leur place, avec le même format */
-      if(!(V.lay==='split'||V.lay==='split2')&&V.doc!=='annale')return;
-      for(const z of zones(q.id)){const el=z.closest('.ca-page');if(el.dataset.r&&M.get(q.id)===o){const it=await k.zoneTr(el,pct(z),{q:q.id,lang:lg});if(it&&!M.has(q.id))k.tsRemove(it);}}
-    }
+    await Promise.all(pg);
   }catch(e){console.warn('[annq] traduction',e);M.delete(q.id);A().renderAll();notify('Traduction impossible (pas d’internet ?)','err');}
 }
 

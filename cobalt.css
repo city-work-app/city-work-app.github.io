@@ -410,7 +410,8 @@ body.cobalt .apdf-undo { font-family: var(--kc-font); }
 /* ─────────────── 2. Habillage global ─────────────── */
 body.cobalt .ms{font-family:'Material Symbols Rounded';}
 body.cobalt :is(button,input,textarea,select){font-family:inherit;}
-body.cobalt [style*="Manrope"],body.cobalt [style*="Inter"],body.cobalt [style*="Bricolage"],body.cobalt [style*="DM Serif"]{font-family:var(--kc-font)!important;}
+/* v174 : jamais dans les pages d’un PDF (le texte traduit ou modifié y garde la police du document) */
+body.cobalt [style*="Manrope"]:not(.ca-page *,.kst-pg *,.k93-fpop *,#k93-obar *),body.cobalt [style*="Inter"]:not(.ca-page *,.kst-pg *,.k93-fpop *,#k93-obar *),body.cobalt [style*="Bricolage"]:not(.ca-page *,.kst-pg *,.k93-fpop *,#k93-obar *),body.cobalt [style*="DM Serif"]:not(.ca-page *,.kst-pg *,.k93-fpop *,#k93-obar *){font-family:var(--kc-font)!important;}
 body.cobalt :is(h1,h2,h3,.ttl,.sttl,.mdttl){letter-spacing:-.02em;}
 body.cobalt ::selection{background:color-mix(in srgb,var(--primary) 20%,transparent);}
 body.cobalt :focus-visible{outline:2px solid var(--primary);outline-offset:2px;}

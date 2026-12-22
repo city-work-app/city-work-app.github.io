@@ -1200,7 +1200,8 @@ button.cty-kpi:hover{background:var(--hov)}
 .cty-hvt{position:absolute;z-index:3;display:flex;flex-direction:column;padding:6px 10px;border-radius:10px;background:#14191c;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;white-space:nowrap}
 .cty-hvt b{font:800 13px 'Manrope',sans-serif;font-variant-numeric:tabular-nums}.cty-hvt span{font:500 11px 'Inter',sans-serif;color:#b9c4c0}
 .cty.dk .cty-hvt{background:#f1f4f3;color:#14191c}.cty.dk .cty-hvt span{color:#55625c}
-.cty:has(.cty-panel[data-p="quiz"].open) .cty-toasts *{pointer-events:none}
+/* v174 : plus de « * » après un :has() → le navigateur recalculait les 36 000 éléments du site (≈ 100 ms) à chaque élément ajouté, partout */
+.cty:has(.cty-panel[data-p="quiz"].open) .cty-toasts{visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 .cty.dk :is(.cty-qk-b>i,.cty-qo>i){filter:brightness(1.7) saturate(1.15)}
 /* v139 : plus de flou derrière les barres — recalculé à chaque image du jeu, il coûtait plus cher que la ville elle-même */
 .cty :is(.cty-card,.cty-tools,.cty-util,.cty-glass,.cty-bar,.cty-side,.cty-tuto,.cty-bn,.cty-event,.cty-cam,.cty-camg,.cty-tray,.cty-toast,.cty-panel,.cty-walk-b,.cty-joy){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
