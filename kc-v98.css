@@ -270,3 +270,16 @@ body.k98-grabbing,body.k98-grabbing *{cursor:grabbing!important;user-select:none
 @media (prefers-reduced-motion:reduce){.k98-sorting>*,.ah-chev,.kpd,.kpd-t canvas,.ah-menu{transition:none!important;animation:none!important}}
 button.apdf-chip{border:0;cursor:pointer}button.apdf-chip:hover{filter:brightness(1.12)}
 #pdf-preview-info{display:none!important}   /* le nombre est déjà écrit au-dessus de la liste et sur le bouton */
+
+/* v175 : Organiser les pages — choisir en glissant (Cmd / Option / Ctrl), choix « de … à … » */
+.kpd-grid.sweeping{cursor:crosshair;user-select:none}.kpd-grid.sweeping .kpd-pg{cursor:crosshair}
+.kpd-tip{position:fixed;left:0;top:0;z-index:10070;padding:6px 11px;border-radius:9px;background:var(--kc-ink);color:var(--kc-surface);font:600 12.5px var(--kc-font);white-space:nowrap;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.kpd-pick{width:min(400px,94vw);max-height:min(520px,82vh);padding:6px 12px 12px}
+.kpd-pick>div{overflow-x:hidden}.kpd-pick h4{margin:12px 0 6px}
+.kpd-ft{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kpd-ft.th{grid-template-columns:1fr}
+.kpd-ft label{display:flex;flex-direction:column;gap:4px;min-width:0;font:500 12.5px var(--kc-font);color:var(--kc-ink-2)}
+.kpd-lib .kpd-ft input,.kpd-ft select{width:100%;height:38px;margin:0;box-sizing:border-box;padding:0 10px;border:1px solid var(--kc-border);border-radius:10px;background:var(--kc-surface-2);color:var(--kc-ink);font:500 13.5px var(--kc-font)}
+.kpd-pick p{margin:0;font:500 13px var(--kc-font);color:var(--kc-ink-2)}.kpd-pick .kpd-res{min-height:20px;margin-top:12px;color:var(--kc-ink);font-weight:600}
+.kpd-pick footer{display:flex;gap:8px;margin-top:10px;padding:0;border:0}
+.kpd-pick footer .btn{flex:1;width:auto;min-height:38px;justify-content:center;font-size:13px}
+.kpd-pick footer .btn-p{background:var(--kc-primary);color:var(--kc-on-primary,#fff)}.kpd-pick footer .btn[disabled]{opacity:.45;cursor:default}

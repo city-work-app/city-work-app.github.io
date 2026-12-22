@@ -408,5 +408,5 @@ new MutationObserver(ms=>{
   clearTimeout(cT);cT=setTimeout(caBuild,150);
 }).observe(D.body,{subtree:true,childList:true});
 
-window._k90={CA,KS};window.kcTocDetect=detect;   /* pour les tests */
+window._k90={CA,KS,outline};window.kcTocDetect=detect;   /* pour les tests */
 })();
