@@ -231,6 +231,17 @@ function ocrPage(el,Z){
   if(todo.length){todo.forEach(r=>OCRB.add(zk(r)));const pr=ocrPage1(el,todo,V,doc,p,key).catch(()=>{todo.forEach(r=>OCRB.delete(zk(r)));}).finally(()=>todo.forEach(r=>OCRP.delete(zk(r))));todo.forEach(r=>OCRP.set(zk(r),pr));wait.push(pr);}
   return Promise.all(wait);
 }
+/* v190 : image préparée pour la lecture — surligneur → blanc, traits longs et fins (mots soulignés, cadres) effacés.
+   Avant : les phrases surlignées ou soulignées d'une diapo en image n'étaient pas lues (4 lignes sur 9). */
+function ocrClean(c){
+  const x=c.getContext('2d'),W=c.width,H=c.height,I=x.getImageData(0,0,W,H),d=I.data,min=60,th=7;
+  for(let i=0;i<d.length;i+=4){const m=Math.max(d[i],d[i+1],d[i+2]),l=.3*d[i]+.59*d[i+1]+.11*d[i+2];d[i]=d[i+1]=d[i+2]=m>215&&l>140?255:l;}
+  const G=new Uint8Array(W*H);for(let i=0;i<G.length;i++)G[i]=d[i*4]<150?1:0;
+  for(let Y=0;Y<H;Y++)for(let X=0,a=-1;X<=W;X++){const on=X<W&&G[Y*W+X];if(on){if(a<0)a=X;continue;}
+    if(a>=0&&X-a>min){let thin=0;for(let k=1;k<8;k++){const q=a+Math.floor((X-a)*k/8);let n=1;for(let y=Y-1;y>=0&&n<=th&&G[y*W+q];y--)n++;for(let y=Y+1;y<H&&n<=th&&G[y*W+q];y++)n++;if(n<=th)thin++;}   /* bande foncée épaisse (fond de titre) = gardée */
+      if(thin>=4)for(let k=a;k<X;k++){const j=(Y*W+k)*4;d[j]=d[j+1]=d[j+2]=255;}}a=-1;}
+  x.putImageData(I,0,0);
+}
 async function ocrPage1(el,Z,V,doc,p,key){
   el.classList.add('k136-ocr');
   try{
@@ -245,10 +256,16 @@ async function ocrPage1(el,Z,V,doc,p,key){
       const x=Math.max(0,Math.floor(r[0]*cv.width)),y=Math.max(0,Math.floor(r[1]*cv.height)),cw=Math.min(cv.width-x,Math.ceil((r[2]-r[0])*cv.width)),ch=Math.min(cv.height-y,Math.ceil((r[3]-r[1])*cv.height));
       if(cw<24||ch<14)continue;
       const c2=D.createElement('canvas');c2.width=cw;c2.height=ch;c2.getContext('2d').drawImage(cv,x,y,cw,ch,0,0,cw,ch);
-      const {data}=await wk.recognize(c2,{},{blocks:true,text:true});
-      const L=data.lines||(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(g=>g.lines||[]));
+      /* v190 : deux lectures — image nettoyée, mots dispersés (phrases soulignées, surlignées) ; puis image d'origine (petites légendes d'un schéma). Page scannée : une seule, comme un texte. */
+      const full=cw*ch>cv.width*cv.height*.9,read=async m=>{await wk.setParameters({tessedit_pageseg_mode:m});const {data}=await wk.recognize(c2,{},{blocks:true,text:true});return data.lines||(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(g=>g.lines||[]));};
+      const okW=o=>{const t=(o.text||'').trim();return t&&/[\p{L}\d]/u.test(t)&&o.confidence>(full?(t.length<3?78:52):t.length<3?88:t.length<5?80:52);};
+      const B=full?null:await read('3');ocrClean(c2);let L=await read(full?'3':'11');
+      if(B){const hit=(a,b)=>{const x=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),y=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);return x>1&&y>Math.min(a.y1-a.y0,b.y1-b.y0)*.4;};
+        const A=L.flatMap(l=>(l.words||[]).filter(okW)),off=new Set(),add=new Set();
+        B.forEach(l=>(l.words||[]).filter(okW).forEach(o=>{const h=A.filter(a=>hit(a.bbox,o.bbox)),w=h.reduce((n,a)=>n+a.bbox.x1-a.bbox.x0,0);if(!h.length)add.add(o);else if(o.confidence>70&&w<(o.bbox.x1-o.bbox.x0)*.75){h.forEach(a=>off.add(a));add.add(o);}}));
+        L=L.map(l=>Object.assign({},l,{words:(l.words||[]).filter(o=>!off.has(o))})).concat(B.map(l=>Object.assign({},l,{words:(l.words||[]).filter(o=>add.has(o))})));}
       L.forEach(l=>{
-        const ws=(l.words||[]).filter(o=>{const t=(o.text||'').trim();return t&&/[\p{L}\d]/u.test(t)&&o.confidence>(t.length<3?78:52);});if(!ws.length)return;
+        const ws=(l.words||[]).filter(okW);if(!ws.length)return;
         const hs=ws.map(o=>o.bbox.y1-o.bbox.y0).sort((a,b)=>a-b),hm=hs[hs.length>>1]*1.15,es=ws.map(o=>{MC.font='100px Arial, sans-serif';return (o.bbox.x1-o.bbox.x0)/(MC.measureText(o.text.trim()).width||1)*100;}).sort((a,b)=>a-b),h=Math.max(6,Math.min(hm,es[es.length>>1]*1.04)),bl=l.baseline&&l.baseline.y1>l.baseline.y0-50?(l.baseline.y0+l.baseline.y1)/2:l.bbox.y1-h*.15;
         ws.forEach(o=>items.push({s:o.text.trim(),x:(x+o.bbox.x0)/sc,y:(y+bl)/sc,w:(o.bbox.x1-o.bbox.x0)/sc,h:h/sc,f:'Arial, sans-serif',fn:null,sb:true,ocr:1}));
       });
@@ -2476,10 +2493,12 @@ D.addEventListener('pointercancel',()=>{const d=PD;PD=null;dragEnd();if(d&&d.mov
    ailleurs : flèche (on trace un cadre rectangulaire) */
 const CURT=['sel','hl','bd','ul','st'];let CURP=null,CURQ=0;
 function curOff(el){if(el)el.classList.remove('k136-tx','k136-fr');if(WMK&&!ctOn())WMK.style.display='none';}
+/* v190 : la souris reste un instant sur une page où une image cache un ancien texte → les vrais mots sont lus tout de suite */
+let HDT=0;function hidSoon(el){clearTimeout(HDT);HDT=setTimeout(async()=>{if(CURP!==el||!(el.dataset.r||el.dataset.done))return;const T=await pageText(el.dataset.doc||'study',+el.dataset.p);if(T&&T.hid.length&&CURP===el)ocrPage(el,T.hid);},350);}
 function curHover(e){
   if(e.pointerType==='touch'||e.buttons)return;
   const el=pageOf(e.target);
-  if(CURP&&CURP!==el)curOff(CURP);CURP=el;
+  if(CURP&&CURP!==el)curOff(CURP);if(el&&CURP!==el)hidSoon(el);CURP=el;
   if(!el)return;
   if((ED.on&&!CURT.includes(ED.tool))||!(el.dataset.r||el.dataset.done)||e.target.closest('.k91-o,.k91-h,.k91-selbar')){curOff(el);return;}
   const pt=pagePt(el,e),q=++CURQ;

@@ -120,7 +120,8 @@ body.k177-m .cty .cty-tool{min-width:66px}
 body.k177-m .cty:has(.cty-tray.open) .cty-tuto{visibility:hidden}
 /* 7. pages */
 body.k177-m .hub-header{flex-wrap:wrap;row-gap:10px}
-body.k177-m .hub-header:has(>.btn~.btn)>:nth-child(2){flex:1 1 calc(100% - 70px)}
+/* v190 : retour + titre + au moins 2 boutons. Sans :has() : « :has(>.btn~.btn)>… » recalculait les 37 000 éléments du site (≈ 110 ms) à CHAQUE élément ajouté, même sur ordinateur → chaque page de PDF qui arrivait bloquait le défilement */
+body.k177-m .hub-header>:nth-child(2):not(:nth-last-child(-n+2)){flex:1 1 calc(100% - 70px)}
 body.k177-m .matiere-hub-item{flex-wrap:wrap;gap:6px 10px;padding:12px 12px 6px}
 body.k177-m .matiere-hub-info{flex:1 1 0;min-width:0}
 body.k177-m .matiere-hub-arrow{order:1}
