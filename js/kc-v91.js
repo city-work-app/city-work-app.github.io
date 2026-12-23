@@ -142,6 +142,45 @@ async function pageRules(page,vp){
   });
   return R;
 }
+/* v190 : texte INVISIBLE — le prof a collé une image par-dessus d'anciennes phrases : elles restent dans le PDF, on ne les voit plus.
+   Avant : la souris visait ces phrases et « Traduire » posait leur traduction sur l'image. Rend {hid : éléments cachés, zones : images qui les cachent}. */
+async function hidText(page,vp,items){
+  const O=pdfjsLib.OPS,U=pdfjsLib.Util,none={hid:new Set(),zones:[]},ol=await page.getOperatorList().catch(()=>null);if(!ol)return none;
+  const IM=[O.paintImageXObject,O.paintInlineImageXObject,O.paintJpegXObject];if(!ol.fnArray.some(f=>IM.includes(f)))return none;
+  const st=[],tx=[],im=[],W=vp.width,H=vp.height;let g={m:vp.transform.slice(),clip:[0,0,W,H],a:1,fs:1,cs:0,ws:0,ld:0,md:0},path=null,tm=[1,0,0,1,0,0],x=0,y=0,lx=0,ly=0;
+  const bb=(P,M)=>{const q=P.map(a=>U.applyTransform(a,M)),xs=q.map(a=>a[0]),ys=q.map(a=>a[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];},cut=(a,b)=>[Math.max(a[0],b[0]),Math.max(a[1],b[1]),Math.min(a[2],b[2]),Math.min(a[3],b[3])];
+  const mv=(a,b)=>{x=lx+=a;y=ly+=b;},show=(L,i)=>{const q=U.applyTransform([x,y],U.transform(g.m,tm));tx.push({x:q[0],y:q[1],i,md:g.md});
+    (L||[]).forEach(c=>{if(typeof c==='number')x-=c*g.fs/1000;else if(c)x+=(c.width||0)*g.fs/1000+g.cs+(c.isSpace?g.ws:0);});};
+  const pop=()=>{const z=st.pop();if(z)g=z;},push=()=>st.push(Object.assign({},g));
+  ol.fnArray.forEach((fn,i)=>{const a=ol.argsArray[i];
+    if(fn===O.save)push();else if(fn===O.restore)pop();else if(fn===O.transform)g.m=U.transform(g.m,a);
+    else if(fn===O.paintFormXObjectBegin){push();if(a&&Array.isArray(a[0])&&a[0].length===6)g.m=U.transform(g.m,a[0]);if(a&&a[1]){const q=a[1];g.clip=cut(g.clip,bb([[q[0],q[1]],[q[2],q[3]],[q[0],q[3]],[q[2],q[1]]],g.m));}}
+    else if(fn===O.paintFormXObjectEnd)pop();
+    else if(fn===O.setGState)(a[0]||[]).forEach(([k,v])=>{if(k==='ca')g.a=v;else if(k==='BM')g.bm=v&&v!=='source-over'&&v!=='Normal';else if(k==='SMask')g.sm=!!v;});
+    else if(fn===O.setFont)g.fs=a[1];else if(fn===O.setCharSpacing)g.cs=a[0];else if(fn===O.setWordSpacing)g.ws=a[0];else if(fn===O.setLeading)g.ld=-a[0];else if(fn===O.setTextRenderingMode)g.md=a[0];
+    else if(fn===O.beginText){tm=[1,0,0,1,0,0];x=y=lx=ly=0;}else if(fn===O.setTextMatrix){tm=a.slice();x=y=lx=ly=0;}
+    else if(fn===O.moveText)mv(a[0],a[1]);else if(fn===O.setLeadingMoveText){g.ld=a[1];mv(a[0],a[1]);}else if(fn===O.nextLine)mv(0,g.ld);
+    else if(fn===O.showText||fn===O.showSpacedText)show(a[0],i);
+    else if(fn===O.constructPath&&a){const P=[],c=a[1];let k=0;(a[0]||[]).forEach(o=>{if(o===O.rectangle){P.push([c[k],c[k+1]],[c[k]+c[k+2],c[k+1]+c[k+3]],[c[k],c[k+1]+c[k+3]],[c[k]+c[k+2],c[k+1]]);k+=4;}
+      else{const n=o===O.moveTo||o===O.lineTo?2:o===O.curveTo?6:o===O.curveTo2||o===O.curveTo3?4:0;for(let z=0;z<n;z+=2)P.push([c[k+z],c[k+z+1]]);k+=n;}});path=P.length?bb(P,g.m):null;}
+    else if((fn===O.clip||fn===O.eoClip)&&path)g.clip=cut(g.clip,path);
+    else if(IM.includes(fn)&&g.a>.97&&!g.bm&&!g.sm&&Math.abs(g.m[1])+Math.abs(g.m[2])<1){const f=bb([[0,0],[1,0],[0,1],[1,1]],g.m);im.push({i,f,fx:g.m[0]<0,fy:g.m[3]>0,b:cut(f,g.clip),o:a[0]});}
+  });
+  if(!im.length||!tx.length)return none;
+  /* image vraiment opaque à cet endroit ? (une image détourée laisse voir le texte dessous) */
+  const data=o=>{if(o&&typeof o==='object')return o;try{return (String(o).startsWith('g_')?page.commonObjs:page.objs).get(o);}catch(e){return null;}};
+  const solidAt=(q,b)=>{const d=data(q.o);if(!d||!d.data)return false;if(d.kind!==3)return true;let n=0,k=0;
+    for(let u=0;u<12;u++)for(let v=0;v<5;v++){let X=(b[0]+(b[2]-b[0])*(u+.5)/12-q.f[0])/(q.f[2]-q.f[0]),Y=(b[1]+(b[3]-b[1])*(v+.5)/5-q.f[1])/(q.f[3]-q.f[1]);if(q.fx)X=1-X;if(q.fy)Y=1-Y;
+      const j=(Math.min(d.height-1,Math.max(0,Math.floor(Y*d.height)))*d.width+Math.min(d.width-1,Math.max(0,Math.floor(X*d.width))))*4+3;n++;if(d.data[j]>235)k++;}return k/n>.95;};
+  const by=new Map();
+  items.forEach(t=>{const b=[t.x,t.y-t.h*.7,t.x+t.w,t.y],c=im.filter(q=>q.b[0]<=b[0]+1&&q.b[2]>=b[2]-1&&q.b[1]<=b[1]+1&&q.b[3]>=b[3]-1);if(!c.length)return;
+    const S=tx.filter(o=>Math.abs(o.y-t.y)<1.2&&o.x>t.x-1.5&&o.x<t.x+Math.max(t.w-.5,1));if(!S.length||S.some(o=>o.md===3||o.md===7))return;   /* mode 3 = texte de reconnaissance d'un scan : utile, on le garde */
+    const last=Math.max(...S.map(o=>o.i)),q=c.find(z=>z.i>last&&solidAt(z,b));if(q){if(!by.has(q))by.set(q,[]);by.get(q).push(t);}});
+  const R={hid:new Set(),zones:[]};
+  by.forEach((L,q)=>{if((q.b[2]-q.b[0])*(q.b[3]-q.b[1])>W*H*.86&&L.length>7)return;   /* scan de toute la page posé sur son texte reconnu : ce texte est le bon */
+    L.forEach(t=>R.hid.add(t));R.zones.push([q.b[0]/W,q.b[1]/H,q.b[2]/W,q.b[3]/H].map(v=>clamp(v,0,1)));});
+  return R;
+}
 /* v101 : où couper une rangée en cases : un trait entre deux mots, ou une colonne qui revient à la même place sur les rangées voisines */
 async function colCuts(rows,page,vp,W,H){
   const cuts=new Set(),A=[],pre=new Map();
@@ -174,7 +213,8 @@ const inZ=(w,r)=>{const cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;return cx>r[0]&&cx<r[2
 async function ocrZones(doc,p){
   const T=await pageText(doc,p);if(!T)return [];
   if(!T.words.length)return [[0,0,1,1]];   /* page scannée */
-  return (await pageImgs(doc,p)).filter(r=>!r.mask&&(r[2]-r[0])>.06&&(r[3]-r[1])>.025&&T.words.filter(w=>!w.ocr&&inZ(w,r)).length<3).slice(0,8);
+  const cv=r=>T.hid.some(z=>z.every((v,i)=>Math.abs(v-r[i])<.01)),big=r=>(r[2]-r[0])*(r[3]-r[1])>.12;   /* v190 : image qui cache un vieux texte, ou grande image avec 2-3 étiquettes posées dessus → lue aussi */
+  return (await pageImgs(doc,p)).filter(r=>!r.mask&&(r[2]-r[0])>.06&&(r[3]-r[1])>.025&&(cv(r)||T.words.filter(w=>!w.ocr&&inZ(w,r)).length<(big(r)?12:3))).slice(0,8);
 }
 function ocrSoon(el,pt){
   if(!el||!pt)return;clearTimeout(OCRS.get(el));
@@ -199,6 +239,8 @@ async function ocrPage1(el,Z,V,doc,p,key){
     const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
     await page.render({canvasContext:ctx,viewport:vp,intent:'print'}).promise;
     const wk=await ocrWorker(),items=[];
+    /* v190 : les vrais mots posés sur l'image sont effacés avant la lecture (« reflejo.De » lu d'un bloc) */
+    {const T0=await pageText(doc,p),w=cv.width,h=cv.height;(T0?T0.words:[]).forEach(o=>{if(o.ocr)return;const x=Math.floor(o.x0*w),y=Math.floor(o.y0*h),d=ctx.getImageData(clamp(x,0,w-1),clamp(y,0,h-1),1,1).data;ctx.fillStyle=`rgb(${d[0]},${d[1]},${d[2]})`;ctx.fillRect(x,y,Math.ceil((o.x1-o.x0)*w),Math.ceil((o.y1-o.y0)*h));});}
     for(const r of Z){
       const x=Math.max(0,Math.floor(r[0]*cv.width)),y=Math.max(0,Math.floor(r[1]*cv.height)),cw=Math.min(cv.width-x,Math.ceil((r[2]-r[0])*cv.width)),ch=Math.min(cv.height-y,Math.ceil((r[3]-r[1])*cv.height));
       if(cw<24||ch<14)continue;
@@ -239,6 +281,7 @@ async function pageText(doc,p){
       const w=(it.width||0)*(vp.scale||1)||h*it.str.length*.5;
       items.push({s:it.str,x:t[4],y:t[5],w,h,f:(tc.styles[it.fontName]||{}).fontFamily||'sans-serif',fn:it.fontName,sb});
     }
+    const HD=items.length?await hidText(page,vp,items).catch(e=>{console.warn('[v190]',e);return null;}):null;if(HD&&HD.hid.size)for(let k=items.length-1;k>=0;k--)if(HD.hid.has(items[k]))items.splice(k,1);
     (OCRI.get(key)||[]).forEach(o=>items.push(o));   /* v136 : mots lus dans les images (Tesseract) */
     /* mots, avec une largeur mesurée (proportionnelle) */
     const words=[],miss=new Set();
@@ -294,7 +337,7 @@ async function pageText(doc,p){
       else{const nb={lines:[l],x0:l.x0,x1:l.x1,y0:l.y0,y1:l.y1,h:l.h};blocks.push(nb);bOf.set(l,nb);}
     });
     blocks.forEach(b=>{let s='';b.lines.forEach(l=>{s=!s?l.t:/[a-záéíóúñ]-$/i.test(s)?s.slice(0,-1)+l.t:s+' '+l.t;});b.raw=s;b.t=fixText(s);});
-    const R={words:flat,lines,blocks:blocks.filter(b=>b.t.length>1),W,H,miss:[...miss]};TXTR.set(key,R);return R;
+    const R={words:flat,lines,blocks:blocks.filter(b=>b.t.length>1),W,H,miss:[...miss],hid:HD?HD.zones:[]};TXTR.set(key,R);return R;
   })();
   TXT.set(key,prom);
   return prom;
@@ -770,10 +813,11 @@ async function tdPage(el){
   if(!lay){if(!S||!S[doc])return;lay=D.createElement('div');lay.className='k91-tr';const o2=el.querySelector('.k91-ed');if(o2)o2.before(lay);else el.appendChild(lay);}
   if(!S||!S[doc]){if(lay.childElementCount){lay.innerHTML='';sgSync(el);}lay.dataset.k='';return;}
   const cv=el.querySelector('canvas:not(.k91-bdc)');if(!cv||!cv.width||cv._busy||!cv._k93ok)return;   /* v167 : _k93ok = page vraiment peinte (toile vide → bandes noires) ; l'événement « rendered » rappelle tdPage. v140 : page pas encore dessinée → pas de lecture des couleurs (titres devenus noirs) */
-  const eng=TRS.eng,key=S.lang+':'+eng+':'+cv.width+':'+segSig(el)+':'+edSig(doc,p);
+  const eng=TRS.eng,key=S.lang+':'+eng+':'+cv.width+':'+segSig(el)+':'+edSig(doc,p)+':'+(OCRI.get(tkeyOf(V,doc,p))||[]).length;   /* v190 : + mots lus dans les images (avant : lus mais jamais ajoutés à la page traduite) */
   if(lay.dataset.k===key)return;
   lay.dataset.k=key;
-  const T=await pageText(doc,p);if(!T||!T.blocks.length)return;
+  const T=await pageText(doc,p);if(!T)return;if(T.hid.length)ocrPage(el,T.hid);   /* v190 : page traduite en entier → les phrases de l'image qui cache l'ancien texte sont lues puis traduites aussi (ocrPage1 rappelle tdPage) */
+  if(!T.blocks.length)return;
   webFonts();tdPrefetch();
   const St=await wordStyles(el,doc,p,T);if(!St){lay.dataset.k='';return;}
   const X=pxData(cv);

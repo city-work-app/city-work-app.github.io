@@ -1319,3 +1319,17 @@ button.cty-kpi:hover{background:var(--hov)}
 .cty-ver b{display:flex;align-items:center;justify-content:space-between;font:800 14px/1.3 'Manrope',sans-serif}.cty-ver b .ms{font-size:19px;color:#9aa8a0}.cty-ver button.on b .ms{color:var(--teal)}
 .cty-ver small{font:500 12px/1.4 'Inter',sans-serif;color:var(--soft,#55625a)}
 .cty.dk .cty-ver button{background:rgba(255,255,255,.07)}.cty.dk .cty-ver button:hover{background:rgba(79,209,197,.14)}.cty.dk .cty-ver button.on{background:rgba(79,209,197,.16);border-color:#4fd1c5}.cty.dk .cty-ver button.on b .ms{color:#4fd1c5}
+
+/* ═══ v189 (23 déc. 2026) : concert en vrai son ═══ */
+.cty-live{position:absolute;left:50%;bottom:calc(var(--cty-both) + 18px);transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;background:#15181d;color:#fff;border-radius:14px;padding:8px 8px 8px 14px;box-shadow:0 10px 28px rgba(0,0,0,.3);font:600 13px 'Inter',sans-serif;max-width:min(460px,calc(100% - 32px));animation:ctyUp .25s ease}
+.cty-live[hidden]{display:none}
+.cty-live>.ms{color:#ff5fa2;font-size:22px;flex:none}
+.cty-live .tx{display:flex;flex-direction:column;min-width:0;margin-right:6px;line-height:1.25}
+.cty-live .tx b,.cty-live .tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cty-live .tx small{color:#aab2bd;font-weight:500;font-size:12px}
+.cty-live button{border:none;border-radius:10px;min-height:36px;padding:0 14px;background:#fff;color:#15181d;font:700 12.5px 'Manrope',sans-serif;cursor:pointer;white-space:nowrap;flex:none}
+.cty-live button.ic{width:36px;padding:0;background:#2a2f37;color:#fff;display:grid;place-items:center}
+.cty-live button.ic:hover{background:#3a414b}.cty-live button .ms{font-size:20px;color:inherit}
+.cty-live button:focus-visible{outline:2px solid #ff5fa2;outline-offset:2px}
+.cty.walkm .cty-live{bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+.cty.photo .cty-live,.cty.win .cty-live{display:none}
