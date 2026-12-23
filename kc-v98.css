@@ -304,3 +304,8 @@ button.apdf-chip{border:0;cursor:pointer}button.apdf-chip:hover{filter:brightnes
 .kpd-np{flex:none;font:500 12.5px var(--kc-font);color:var(--kc-ink-2)}
 .kpd-ord .kpd-r>button{flex:none;width:32px;min-height:32px;height:32px;padding:0;display:grid;place-items:center;gap:0}
 .kpd-ord .kpd-r>button[disabled]{opacity:.3;cursor:default}
+/* v191 : supprimer un thème */
+.kpd-ord{width:min(520px,94vw)}
+.kpd-ord .kpd-r>button[data-rm]:not([disabled]):hover{color:#ef4444}
+.kpd-ord .kpd-r.rm .kpd-n,.kpd-ord .kpd-r.rm .kpd-np{opacity:.5;text-decoration:line-through}
+@media (max-width:480px){.kpd-ord .kpd-r{flex-wrap:wrap;row-gap:0}.kpd-ord .kpd-r .kpd-n{flex:1 1 calc(100% - 40px)}.kpd-ord .kpd-np{flex:1;padding-left:27px}}
