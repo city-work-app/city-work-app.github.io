@@ -151,7 +151,7 @@ async function pdfOf(s){if(!s.pdf)s.pdf=await pdfjsLib.getDocument({data:new Uin
 let SK=0;
 async function source(name,buf,ed){const s={k:'s'+(++SK),name:String(name).replace(/\.pdf$/i,''),buf:buf.slice?buf.slice(0):buf,ed:ed||[]};if(s.buf.buffer)s.buf=s.buf.buffer.slice(s.buf.byteOffset,s.buf.byteOffset+s.buf.byteLength);s.n=(await pdfOf(s)).numPages;return s;}
 async function srcFiles(files){const out=[];for(const f of files){try{out.push(await source(f.name,await f.arrayBuffer()));}catch(e){notify(`« ${f.name} » : ${why(e)}`,'err');}}return out;}
-async function srcProject(id,doc){const P=await E().dbGet(id);if(!P||!P[doc||'course'])return null;return source(doc==='annale'?(P.annaleName||P.name+' (annale)'):P.name,P[doc||'course'],(P.ed||{})[doc||'course']);}
+async function srcProject(id,doc){const P=await E().dbGet(id);if(!P||!P[doc||'course'])return null;const s=await source(doc==='annale'?(P.annaleName||P.name+' (annale)'):P.name,P[doc||'course'],(P.ed||{})[doc||'course']);if(doc!=='annale'){s.segs=P.segs;s.pages=P.pages;}return s;}
 /* PDF déjà dans City Work : mes PDF, cours reliés + leurs annales, PDF rangés dans les cours */
 async function library(){
   const L=await readAll(),out=[];L.sort((a,b)=>b.at-a.at);
@@ -179,8 +179,10 @@ function shell(cls,title,body,foot){
   D.querySelectorAll('.kpd').forEach(x=>x.remove());const m=D.createElement('div');m.className='kpd '+cls;
   m.innerHTML=`<div class="kpd-w" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><b>${esc(title)}</b><small></small><button type="button" data-k="x" aria-label="Fermer"><span class="ms">close</span></button></header><div class="kpd-b">${body}</div><footer>${foot}</footer></div>`;
   D.body.appendChild(m);requestAnimationFrame(()=>m.classList.add('on'));
-  const key=e=>{if(e.key==='Escape'&&!D.querySelector('.kc-dlg-bg')){e.stopPropagation();e.preventDefault();m._close();}else if(!/^(Escape|Tab)$/.test(e.key))e.stopPropagation();};
+  const key=e=>{if(e.key==='Escape'&&!D.querySelector('.kc-dlg-bg')){e.stopPropagation();e.preventDefault();m._back();}else if(!/^(Escape|Tab)$/.test(e.key))e.stopPropagation();};
   m._close=()=>{D.removeEventListener('keydown',key,true);D.querySelectorAll('.kpd-lib').forEach(x=>x.remove());m.remove();};D.addEventListener('keydown',key,true);
+  /* v186 : « retour » (flèche du navigateur, bouton du lecteur) : petit menu ouvert → il se ferme ; sinon on quitte cette fenêtre */
+  m._back=()=>{const l=D.querySelectorAll('.kpd-lib');if(l.length)l.forEach(x=>x.remove());else if(m._try)m._try();else m._close();};
   ['dragover','dragenter'].forEach(k=>m.addEventListener(k,e=>{e.preventDefault();m.classList.add('over');}));m.addEventListener('dragleave',e=>{if(!m.contains(e.relatedTarget))m.classList.remove('over');});
   m.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();m.classList.remove('over');const f=[...(e.dataTransfer.files||[])].filter(isPdf);if(f.length&&m._files)m._files(f);});
   return m;
@@ -216,20 +218,46 @@ window.kcPdfCombine=async ids=>{await KNeed('pdf');return combine(Array.isArray(
 
 /* ═════════ 4. Organiser les pages (v101 : aussi pour un cours relié, et dans le lecteur comme un onglet) ═════════
    o = {after:page, add:[sources], ask:bouton} ; dans le lecteur ouvert, la fenêtre prend la place du document (.kpd-in) */
-async function srcBlank(w,h){const L=await window._k96.pdfLib(),d=await L.PDFDocument.create();d.addPage([w,h]);const b=await d.save();return source('Page blanche',b);}
+async function srcBlank(w,h){const L=await window._k96.pdfLib(),d=await L.PDFDocument.create();d.addPage([w,h]);const b=await d.save();const s=await source('Page blanche',b);s.misc=1;return s;}
 async function srcImages(files,w,h){
   const L=await window._k96.pdfLib(),d=await L.PDFDocument.create();
   for(const f of files){const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight)),c=D.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
       const e=await d.embedJpg(await (await fetch(c.toDataURL('image/jpeg',.9))).arrayBuffer()),pg=d.addPage([w,h]),m=Math.min(w,h)*.04,s=Math.min((w-2*m)/c.width,(h-2*m)/c.height);pg.drawImage(e,{x:(w-c.width*s)/2,y:(h-c.height*s)/2,width:c.width*s,height:c.height*s});}
     catch(e){notify(`« ${f.name} » : image illisible`,'err');}finally{URL.revokeObjectURL(u);}}
-  return d.getPageCount()?source('Image',await d.save()):null;
+  if(!d.getPageCount())return null;const s=await source('Image',await d.save());s.misc=1;return s;
 }
 function chooseImg(cb){const i=D.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=()=>cb([...i.files].filter(f=>f.type.startsWith('image/')));i.click();}
-/* ce qu'on peut insérer : un PDF, une photo, une page blanche → cb(sources) */
-function insertMenu(btn,size,cb){
-  window.kcAhMenu(btn,[['upload_file','Un PDF de l’ordinateur',()=>choose(async f=>{if(f.length)cb(await srcFiles(f));})],['folder_open','Un PDF de City Work',async()=>{const s=await libPick(btn);if(s)cb([s]);}],
-    ['image','Une photo ou une capture',()=>chooseImg(async f=>{if(f.length){const s=await srcImages(f,...size());if(s)cb([s]);}})],['note_add','Une page blanche',async()=>cb([await srcBlank(...size())])]]);
-  const m=D.querySelector('.ah-menu');if(m)m.style.zIndex=10060;
+/* petite fenêtre sous un bouton : se ferme avec Échap ou un clic à côté */
+function pop(btn,cls,html){
+  D.querySelectorAll('.kpd-lib').forEach(x=>x.remove());const m=D.createElement('div');m.className='kpd-lib '+cls;m.innerHTML=html;D.body.appendChild(m);
+  m._place=()=>{const r=btn.getBoundingClientRect();m.style.left=clamp(r.left,8,Math.max(8,innerWidth-m.offsetWidth-8))+'px';m.style.top=clamp(r.bottom+6,8,Math.max(8,innerHeight-m.offsetHeight-8))+'px';};m._place();
+  const end=()=>{m.remove();D.removeEventListener('pointerdown',out,true);window.removeEventListener('keydown',ky,true);},out=e=>{if(!m.isConnected||!m.contains(e.target))end();},ky=e=>{if(!m.isConnected){end();return;}if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();end();btn.focus();}};
+  setTimeout(()=>{if(m.isConnected)D.addEventListener('pointerdown',out,true);},0);window.addEventListener('keydown',ky,true);m._end=end;return m;
+}
+/* v186 : « Où ? » (au début, après la page n, avant un thème, à la fin) ; w = {n, after (page proposée, 0 = aucune), T:[{label,title,at}]} */
+function whereHTML(w){
+  const d=w.after?'p':'z',row=(k,t,x)=>`<div class="kpd-w1"><label><input type="radio" name="kpd-w" value="${k}"${k===d?' checked':''}><span>${t}</span></label>${x||''}</div>`;
+  return `<h4>Où ?</h4><div class="kpd-wh">${row('a','Au début du PDF')}${row('p','Après la page',`<input type="text" inputmode="numeric" autocomplete="off" data-w="p" aria-label="Après la page" value="${w.after||''}" placeholder="1 à ${w.n}">`)}${w.T.length?row('t','Avant le thème',`<select data-w="t" aria-label="Avant le thème" translate="no">${w.T.map((t,i)=>`<option value="${i}">${esc(t.label+(t.title?' — '+t.title:''))}</option>`).join('')}</select>`):''}${row('z','À la fin du PDF')}</div>`;
+}
+/* rend l'endroit choisi (nombre de pages avant) ou -1 si la page n'existe pas */
+function whereGet(m,w){
+  const k=(m.querySelector('[name="kpd-w"]:checked')||{}).value;if(k==='a')return 0;if(k==='z')return w.n;if(k==='t')return w.T[+m.querySelector('[data-w="t"]').value].at;
+  const v=m.querySelector('[data-w="p"]').value.trim(),n=+v;return v&&n%1===0&&n>=0&&n<=w.n?n:-1;
+}
+/* écrire un numéro ou choisir un thème coche la bonne ligne */
+function whereBind(m){['focusin','input','change'].forEach(t=>m.addEventListener(t,e=>{const k=e.target.dataset.w;if(k)m.querySelector(`[name="kpd-w"][value="${k}"]`).checked=true;}));}
+/* ce qu'on peut insérer : un PDF, une photo, une page blanche → cb(sources, endroit) */
+function insertMenu(btn,size,cb,w){
+  const B=(k,ic,t)=>`<button type="button" data-ins="${k}"><span class="ms">${ic}</span><b>${t}</b></button>`;
+  const m=pop(btn,'kpd-pick kpd-insm',`<div>${whereHTML(w)}<h4>Quoi ?</h4>${B('file','upload_file','Un PDF de l’ordinateur')}${B('lib','folder_open','Un PDF de City Work')}${B('img','image','Une photo ou une capture')}${B('blank','note_add','Une page blanche')}<p class="kpd-res" aria-live="polite"></p></div>`);
+  whereBind(m);
+  m.addEventListener('click',async e=>{const b=e.target.closest('[data-ins]');if(!b)return;const at=whereGet(m,w);
+    if(at<0){m.querySelector('.kpd-res').textContent=`Écris un numéro de page entre 1 et ${w.n}.`;m.querySelector('[data-w="p"]').focus();return;}
+    m._end();const k=b.dataset.ins,go=A=>cb(A,at);
+    if(k==='file')choose(async f=>{if(f.length)go(await srcFiles(f));});
+    else if(k==='lib'){const s=await libPick(btn);if(s)go([s]);}
+    else if(k==='img')chooseImg(async f=>{if(f.length){const s=await srcImages(f,...size());if(s)go([s]);}});
+    else go([await srcBlank(...size())]);});
 }
 /* cours relié à une annale : les passages suivent leur page, les questions restent reliées */
 async function relink(P,parts,buf,ed,S0,prog){
@@ -242,6 +270,8 @@ async function relink(P,parts,buf,ed,S0,prog){
   /* pages écrites dans l'annale (« Cours : p. 12 ») → où elles sont maintenant */
   const m={};if(P.pgMap)Object.keys(P.pgMap).forEach(a=>{const z=to[P.pgMap[a]];m[a]=z?z.n:0;});else for(let a=1;a<=S0.n;a++)m[a]=to[a]?to[a].n:0;P.pgMap=m;
   P.hist=[];P.temaR=null;P.ed=Object.assign({},P.ed,{course:ed});
+  /* v186 : surlignages numérotés des pages ajoutées → passages reliés aux questions */
+  let n=0;try{n=await E().hlAdd(P,R.hl||[]);P.hlAddV=1;}catch(e){console.warn('[v186] surlignages ajoutés',e);}return n;
 }
 const MAC=/mac|iphone|ipad/i.test(navigator.platform||'');
 /* v175 : Cmd / Option / Ctrl + glisser (ou glisser depuis un endroit vide) = choisir toutes les pages entre le départ et la souris.
@@ -275,12 +305,61 @@ function sweep(g,e,o){
     o.done(new Set(C.filter((c,i)=>want(i)).map(c=>c.dataset.id)),at(cx,cy));on=false;}
   EV.forEach(([k,f])=>window.addEventListener(k,f,{capture:true,passive:false}));window.addEventListener('contextmenu',cm,true);
 }
+/* v186 : glisser une des pages choisies = déplacer toutes les pages choisies ; un trait montre où elles vont tomber → done(endroit) */
+function dragSel(g,e,ids,done){
+  const C=[...g.children],S=g.getBoundingClientRect(),cs=C.filter(c=>ids.has(c.dataset.id));let cx=e.clientX,cy=e.clientY,on=false,raf=0,rows=[],tip=null,bar=null,at=-1;
+  const start=()=>{on=true;const st=g.scrollTop;C.forEach((c,i)=>{const b=c.getBoundingClientRect(),y=b.top-S.top+st;let r=rows[rows.length-1];if(!r||Math.abs(r.y-y)>4)rows.push(r={y,h:b.height,c:[]});r.c.push({i,l:b.left,r:b.right});});
+    cs.forEach(c=>c.classList.add('kpd-mv'));tip=D.createElement('div');tip.className='kpd-tip';bar=D.createElement('div');bar.className='kpd-drop';D.body.append(bar,tip);D.body.classList.add('k98-grabbing');try{getSelection().removeAllRanges();}catch(_){}};
+  const paint=()=>{const y=clamp(cy,S.top,S.bottom)-S.top+g.scrollTop;let r=rows[0];rows.forEach(q=>{if(y>=q.y-3)r=q;});
+    const k=r.c.findIndex(c=>cx<(c.l+c.r)/2),z=r.c[r.c.length-1];at=k<0?z.i+1:r.c[k].i;const x=k<0?z.r+2:r.c[k].l-4,t=S.top+r.y-g.scrollTop;
+    bar.style.transform=`translate(${x}px,${Math.max(S.top,t)}px)`;bar.style.height=Math.max(0,Math.min(S.bottom,t+r.h)-Math.max(S.top,t))+'px';
+    tip.textContent=npg(cs.length)+(at?' · après la page '+at:' · au début');tip.style.transform=`translate(${clamp(cx+16,8,innerWidth-tip.offsetWidth-8)}px,${clamp(cy+18,8,innerHeight-tip.offsetHeight-8)}px)`;};
+  const loop=()=>{raf=0;if(!on)return;const z=46,d=cy<S.top+z?cy-S.top-z:cy>S.bottom-z?cy-S.bottom+z:0;if(d){const b=g.scrollTop;g.scrollTop+=clamp(d/2,-45,45);if(g.scrollTop!==b)raf=requestAnimationFrame(loop);}paint();};
+  const mv=v=>{if(v.pointerId!==e.pointerId)return;cx=v.clientX;cy=v.clientY;if(!on){if(Math.hypot(cx-e.clientX,cy-e.clientY)<4)return;start();}v.preventDefault();if(!raf)raf=requestAnimationFrame(loop);};
+  const wh=()=>{if(on&&!raf)raf=requestAnimationFrame(loop);},ky=v=>{if(on&&v.key==='Escape'){v.stopImmediatePropagation();v.preventDefault();end(null);}},up=v=>{if(v.pointerId===e.pointerId)end(v.type==='pointerup'?v:null);};
+  const EV=[['pointermove',mv],['pointerup',up],['pointercancel',up],['wheel',wh],['keydown',ky]];
+  function end(v){EV.forEach(([k,f])=>window.removeEventListener(k,f,true));cancelAnimationFrame(raf);if(!on)return;if(v){cx=v.clientX;cy=v.clientY;paint();}on=false;
+    cs.forEach(c=>c.classList.remove('kpd-mv'));tip.remove();bar.remove();D.body.classList.remove('k98-grabbing');
+    const eat=c=>{c.stopPropagation();c.preventDefault();};window.addEventListener('click',eat,{capture:true,once:true});setTimeout(()=>window.removeEventListener('click',eat,{capture:true}),60);
+    if(v)done(at);}
+  EV.forEach(([k,f])=>window.addEventListener(k,f,{capture:true,passive:k==='wheel'}));
+}
+/* v186 : « Déplacer » ; o = {n, sel (nombre de pages choisies), first (rang de la première), w, pages(i,j), go(ids ou null, endroit)} */
+function moveMenu(btn,o){
+  const w=o.w,m=pop(btn,'kpd-pick',`<div>${o.sel?'':`<h4>Quelles pages ?</h4><div class="kpd-ft"><label>De la page<input type="text" inputmode="numeric" autocomplete="off" data-f="a" placeholder="1"></label><label>à la page<input type="text" inputmode="numeric" autocomplete="off" data-f="b" placeholder="${o.n}"></label></div>`}${whereHTML(w)}<p class="kpd-res" aria-live="polite"></p></div><footer><button type="button" class="btn btn-p" data-go>Déplacer${o.sel?' '+npg(o.sel):''}</button></footer>`);
+  whereBind(m);m.querySelector('[name="kpd-w"][value="a"]').checked=true;const res=m.querySelector('.kpd-res'),f=k=>m.querySelector(`[data-f="${k}"]`);
+  const go=()=>{let ids=null;if(!o.sel){const x=f('a').value.trim(),y=f('b').value.trim();let i=+(x||y),j=+(y||x);if(i>j)[i,j]=[j,i];if(!(x||y)||i%1||j%1||!(i>=1&&j<=o.n)){res.textContent=`Écris les pages à déplacer (de 1 à ${o.n}).`;f('a').focus();return;}ids=o.pages(i,j);}
+    const at=whereGet(m,w);if(at<0){res.textContent=`Écris un numéro de page entre 1 et ${w.n}.`;m.querySelector('[data-w="p"]').focus();return;}m._end();o.go(ids,at);};
+  m.addEventListener('click',e=>{if(e.target.closest('[data-go]'))go();});m.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();go();}});
+  if(!o.sel)f('a').focus();
+}
+/* v186 : « Ordre des thèmes » ; B = groupes de pages (voir blocks), go(nouvel ordre) */
+function orderMenu(btn,B,go){
+  let O=B.slice();const num=B.filter(b=>b.t&&b.t.n!=null).length>1;
+  const m=pop(btn,'kpd-pick kpd-ord',`<h4>Ordre des thèmes</h4><p>Glisse un thème, ou utilise les flèches. Toutes ses pages suivent.</p><div class="kpd-list" translate="no"></div><footer>${num?'<button type="button" class="btn btn-g" data-go="num">Trier par numéro</button>':''}<button type="button" class="btn btn-p" data-go="ok" disabled>Appliquer</button></footer>`);
+  const box=m.querySelector('.kpd-list'),ok=m.querySelector('[data-go="ok"]');
+  box.innerHTML=B.map((b,i)=>`<div class="kpd-r" data-i="${i}"><span class="ms kpd-g">drag_indicator</span><span class="kpd-n"><b>${esc(b.label)}</b>${b.title?`<small>${esc(b.title)}</small>`:''}</span><small class="kpd-np" title="${npg(b.x.length)}">p. ${b.at+1}${b.x.length>1?'–'+(b.at+b.x.length):''}</small><button type="button" data-mv="-1" aria-label="Monter" title="Monter"><span class="ms">arrow_upward</span></button><button type="button" data-mv="1" aria-label="Descendre" title="Descendre"><span class="ms">arrow_downward</span></button></div>`).join('');
+  const rows=[...box.children],ui=()=>{ok.disabled=O.every((b,i)=>b===B[i]);O.forEach((b,i)=>{const r=rows[B.indexOf(b)];r.querySelector('[data-mv="-1"]').disabled=!i;r.querySelector('[data-mv="1"]').disabled=i===O.length-1;});},put=()=>{O.forEach(b=>box.appendChild(rows[B.indexOf(b)]));ui();};
+  ui();m._place();
+  box.addEventListener('pointerdown',e=>{const r=e.target.closest('.kpd-r');if(!r||e.target.closest('button'))return;window.kcSortRow(r,e,{axis:'y',done:L=>{O=L.map(x=>B[+x.dataset.i]);ui();}});});
+  m.addEventListener('click',e=>{const a=e.target.closest('[data-mv]');
+    if(a){const b=B[+a.closest('.kpd-r').dataset.i],i=O.indexOf(b),j=i+ +a.dataset.mv;if(j<0||j>=O.length)return;O.splice(i,1);O.splice(j,0,b);put();const r=a.closest('.kpd-r');r.scrollIntoView({block:'nearest'});(a.disabled?r.querySelector('[data-mv]:not([disabled])'):a).focus();return;}
+    const k=(e.target.closest('[data-go]')||{dataset:{}}).dataset.go;
+    if(k==='num'){const v=b=>b.head?[-1,0]:b.t&&b.t.n!=null?[b.t.part||1,b.t.n]:[1e6,0];O=O.map((b,i)=>({b,i,v:v(b)})).sort((a,c)=>a.v[0]-c.v[0]||a.v[1]-c.v[1]||a.i-c.i).map(x=>x.b);put();}
+    else if(k==='ok'){m._end();go(O);}});
+}
+/* thèmes d'un PDF ajouté : ceux trouvés dedans, sinon un seul (« Tema 5 » écrit sur la couverture, sinon le nom du fichier) */
+async function srcThemes(s){
+  let T=[];try{if(!s.segs){const R=await E().readCourse(new Uint8Array(s.buf.slice(0)));s.segs=R.segs;s.pages=R.pages;}T=(window.kcTocDetect(s.segs,s.pages,s.n)||[]).filter(t=>!t.flat);}catch(e){console.warn('[v186] thèmes',e);}
+  if(T.length<2){let t=null;try{t=window._k90.one(s.segs||[],s.pages||[],s.n);}catch(e){}T=[Object.assign({n:null,x:1,part:1,label:s.name.replace(/_+/g,' ').trim(),title:''},t,{p:1})];}
+  return T.map((t,i)=>({label:t.label,title:t.tt||t.title||'',a:i?t.p:1,b:T[i+1]?Math.max(t.p,T[i+1].p-1):s.n,t}));
+}
 /* thèmes du cours : [{label, title, a, b}] (mêmes que les boutons « Tema n » du lecteur) */
 async function themesFor(P,S0){
   const V=window._caView&&window._caView(),Z=window._k90;let T=V&&V.P&&V.P.id===P.id&&Z&&Z.CA.P===V.P?Z.CA.T:[];
   if(T.length<2&&window.kcTocDetect)try{T=window.kcTocDetect(P.segs||[],P.pages||[],S0.n);}catch(e){T=[];}
   if(T.length<2&&Z&&Z.outline)T=(await Z.outline(await pdfOf(S0)))||[];
-  return T.length<2?[]:T.map((t,i)=>{const x=T.find((q,k)=>k>i&&q.p>=t.p);return {label:t.label,title:t.tt||t.title||'',part:t.part,a:t.p,b:x?Math.max(t.p,x.p-1):S0.n};});
+  return T.length<2?[]:T.map((t,i)=>{const x=T.find((q,k)=>k>i&&q.p>=t.p);return {label:t.label,title:t.tt||t.title||'',part:t.part,t,a:t.p,b:x?Math.max(t.p,x.p-1):S0.n};});
 }
 /* v175 : fenêtre « de la page … à la page … » / « du thème … au thème … » ; o = {n, themes, pages(i,j), theme(i,j), pick(ids,première), del()} */
 function pickMenu(btn,o){
@@ -288,7 +367,7 @@ function pickMenu(btn,o){
   const opt=k=>T.map((t,i)=>`<option value="${i}"${i===k?' selected':''}>${esc(t.label+(t.title?' — '+t.title:''))} (p. ${t.a}${t.b>t.a?'-'+t.b:''})</option>`).join('');
   m.innerHTML=`<div><h4>Des pages</h4><div class="kpd-ft"><label>De la page<input type="text" inputmode="numeric" autocomplete="off" data-f="a" placeholder="1"></label><label>à la page<input type="text" inputmode="numeric" autocomplete="off" data-f="b" placeholder="${o.n}"></label></div>`
     +(T.length?`<h4>Des thèmes</h4><div class="kpd-ft th"><label>Du thème<select data-f="ta" translate="no"><option value="">Choisir…</option>${opt(-1)}</select></label><label>au thème<select data-f="tb" translate="no"><option value="">Choisir…</option>${opt(-1)}</select></label></div>`:'<h4>Des thèmes</h4><p>Aucun thème trouvé dans ce PDF.</p>')
-    +`<p class="kpd-res" aria-live="polite"></p></div><footer><button type="button" class="btn btn-g" data-go="sel" disabled>Choisir seulement</button><button type="button" class="btn btn-p" data-go="del" disabled>Supprimer</button></footer>`;
+    +`<p class="kpd-res" aria-live="polite"></p></div><footer><button type="button" class="btn btn-g" data-go="sel" disabled>Choisir</button><button type="button" class="btn btn-g" data-go="mv" disabled>Déplacer…</button><button type="button" class="btn btn-p" data-go="del" disabled>Supprimer</button></footer>`;
   D.body.appendChild(m);const r=btn.getBoundingClientRect();m.style.left=clamp(r.left,8,Math.max(8,innerWidth-m.offsetWidth-8))+'px';m.style.top=clamp(r.bottom+6,8,Math.max(8,innerHeight-m.offsetHeight-8))+'px';
   const f=k=>m.querySelector(`[data-f="${k}"]`),B=k=>m.querySelector(`[data-go="${k}"]`),res=m.querySelector('.kpd-res');let ids=[];
   const end=()=>{m.remove();D.removeEventListener('pointerdown',out,true);window.removeEventListener('keydown',esc_,true);},out=e=>{if(!m.isConnected)end();else if(!m.contains(e.target))end();},esc_=e=>{if(!m.isConnected){end();return;}if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();end();btn.focus();}else if(e.key==='Enter'&&e.target.matches&&e.target.matches('.kpd-pick input')){e.preventDefault();if(ids.length)B('sel').click();}};
@@ -296,9 +375,9 @@ function pickMenu(btn,o){
   const upd=who=>{let t='';ids=[];
     if(who==='t'){if(f('a'))f('a').value=f('b').value='';let i=f('ta').value,j=f('tb').value;if(i!==''||j!==''){i=+(i===''?j:i);j=+(j===''?i:j);if(i>j)[i,j]=[j,i];ids=o.theme(T[i].a,T[j].b);t=(i===j?T[i].label:`${T[i].label} à ${T[j].label}`)+' : '+npg(ids.length);}}
     else{if(T.length)f('ta').value=f('tb').value='';const x=f('a').value.trim(),y=f('b').value.trim();if(x||y){let i=+(x||y),j=+(y||x);if(i>j)[i,j]=[j,i];if(i<1||j>o.n||i%1||j%1)t=`Ce PDF va de la page 1 à la page ${o.n}.`;else{ids=o.pages(i,j);t=(i===j?`Page ${i}`:`Pages ${i} à ${j}`)+' : '+npg(ids.length);}}}
-    res.textContent=t;B('sel').disabled=!ids.length;B('del').disabled=!ids.length;B('del').textContent=ids.length?'Supprimer '+npg(ids.length):'Supprimer';if(ids.length)o.pick(ids);};
+    res.textContent=t;B('sel').disabled=B('mv').disabled=!ids.length;B('del').disabled=!ids.length;B('del').textContent=ids.length?'Supprimer '+npg(ids.length):'Supprimer';if(ids.length)o.pick(ids);};
   m.addEventListener('input',e=>{const k=e.target.dataset.f;if(k)upd(k[0]==='t'?'t':'p');});
-  m.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const d=b.dataset.go==='del';end();if(d)o.del();});
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const d=b.dataset.go;end();if(d==='del')o.del();else if(d==='mv')o.move();});
   f('a').focus();
 }
 async function pagesOpen(id,o){
@@ -309,13 +388,16 @@ async function pagesOpen(id,o){
   let L=Array.from({length:S0.n},(_,i)=>({s:S0,p:i+1,rot:0,id:rid('p')})),sel=new Set(),last=-1;const H=[];
   /* questions reliées à chaque page */
   const qn={};if(lk){const sp=new Map((P.segs||[]).map(s=>[s.id,s.p]));Object.values(P.links||{}).forEach(l=>new Set((l&&l.segs||[]).map(s=>sp.get(s))).forEach(p=>{if(p)qn[p]=(qn[p]||0)+1;}));}
-  const m=shell('kpd-p'+(here?' kpd-in':''),'Organiser les pages',`<div class="kpd-bar"><button type="button" class="btn btn-p" data-k="ins"><span class="ms">add</span>Insérer</button><button type="button" class="btn btn-g" data-k="pick" title="De telle page à telle page, ou de tel thème à tel thème"><span class="ms">checklist</span>Choisir des pages ou des thèmes</button><span class="kpd-sp"></span><button type="button" class="btn btn-g" data-k="undo" disabled><span class="ms">undo</span>Annuler</button><button type="button" class="btn btn-g" data-k="rot" disabled><span class="ms">rotate_right</span>Tourner</button><button type="button" class="btn btn-g" data-k="ext" disabled title="Faire un nouveau PDF avec les pages choisies"><span class="ms">file_copy</span>Extraire</button><button type="button" class="btn btn-g" data-k="del" disabled><span class="ms">delete</span>Supprimer</button></div><div class="kpd-grid"></div>`,
-    `<span class="kpd-i">Clic : choisir une page. ${MAC?'⌘, ⌥ ou Ctrl':'Ctrl ou Alt'} + glisser : en choisir plusieurs. Double-clic : ouvrir. Glisser : déplacer.</span><button type="button" class="btn btn-g" data-k="x">${here?'Retour à la lecture':'Fermer'}</button><button type="button" class="btn btn-p" data-k="go" disabled>Enregistrer</button>`);
+  const m=shell('kpd-p'+(here?' kpd-in':''),'Organiser les pages',`<div class="kpd-bar"><button type="button" class="btn btn-p" data-k="ins"><span class="ms">add</span>Insérer</button><button type="button" class="btn btn-g" data-k="mv" title="Mettre des pages au début, à la fin, après une page ou avant un thème"><span class="ms">drive_file_move</span>Déplacer</button><button type="button" class="btn btn-g" data-k="pick" title="De telle page à telle page, ou de tel thème à tel thème"><span class="ms">checklist</span>Choisir des pages ou des thèmes</button><button type="button" class="btn btn-g" data-k="ord" title="Changer l’ordre des thèmes du PDF"><span class="ms">swap_vert</span>Ordre des thèmes</button><span class="kpd-sp"></span><button type="button" class="btn btn-g" data-k="undo" disabled><span class="ms">undo</span>Annuler</button><button type="button" class="btn btn-g" data-k="rot" disabled><span class="ms">rotate_right</span>Tourner</button><button type="button" class="btn btn-g" data-k="ext" disabled title="Faire un nouveau PDF avec les pages choisies"><span class="ms">file_copy</span>Extraire</button><button type="button" class="btn btn-g" data-k="del" disabled><span class="ms">delete</span>Supprimer</button></div><div class="kpd-grid"></div>`,
+    `<span class="kpd-i">Clic : choisir une page. ${MAC?'⌘, ⌥ ou Ctrl':'Ctrl ou Alt'} + glisser : en choisir plusieurs. Double-clic : ouvrir. Glisser : déplacer (toutes les pages choisies suivent).</span><button type="button" class="btn btn-g" data-k="x">${here?'Retour à la lecture':'Fermer'}</button><button type="button" class="btn btn-p" data-k="go" disabled>Enregistrer</button>`);
   const g=m.querySelector('.kpd-grid'),io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);const x=L.find(y=>y.id===e.target.dataset.id);if(x)thumb(e.target.querySelector('canvas'),x.s,x.p,190);}}),{root:g,rootMargin:'400px'});
   const fit=()=>{if(!m.isConnected){removeEventListener('resize',fit);return;}const b=D.querySelector('#ca-viewer .ca-docs');if(!here||!b)return;const r=b.getBoundingClientRect();m.style.left=r.left+'px';m.style.top=r.top+'px';m.style.right='0';m.style.bottom='0';};
   if(here){fit();addEventListener('resize',fit);}
   const rail=()=>{if(window.kcRailUi)window.kcRailUi();};
-  const c0=m._close;m._close=()=>{removeEventListener('resize',fit);io.disconnect();c0();rail();};
+  /* v186 : le bouton « retour » du lecteur ramène à la lecture ; et si le lecteur se ferme quand même, cette fenêtre ne reste jamais seule à l'écran */
+  const bk=e=>{if(!e.target.closest||!e.target.closest('#ca-viewer [data-a="close"]'))return;e.preventDefault();e.stopImmediatePropagation();m._back();};
+  const mo=here?new MutationObserver(()=>{if(!m._saving&&!$('ca-viewer'))m._close();}):null;if(mo){D.addEventListener('click',bk,true);mo.observe(D.body,{childList:true});}
+  const c0=m._close;m._close=()=>{if(mo){mo.disconnect();D.removeEventListener('click',bk,true);}removeEventListener('resize',fit);io.disconnect();c0();rail();};
   m._try=async()=>{if(H.length&&!(await kcConfirm('Quitter sans enregistrer ? Tes changements de pages seront perdus.',{ok:'Quitter',danger:true})))return false;m._close();return true;};
   const ui=()=>{m.querySelector('header small').textContent=npg(L.length)+(sel.size?` · ${sel.size} choisie${sel.size>1?'s':''}`:'');['rot','del','ext'].forEach(k=>m.querySelector(`[data-k="${k}"]`).disabled=!sel.size);m.querySelector('[data-k="undo"]').disabled=!H.length;m.querySelector('[data-k="go"]').disabled=!H.length||!L.length;
     [...g.children].forEach((c,i)=>{c.classList.toggle('on',sel.has(c.dataset.id));const n=c.querySelector('em');if(n.textContent!==String(i+1))n.textContent=i+1;});};
@@ -324,10 +406,38 @@ async function pagesOpen(id,o){
     L.forEach((x,i)=>{let c=old.get(x.id);if(!c){c=cell(x);io.observe(c);}c.querySelector('canvas').style.transform=`rotate(${x.rot}deg)`;if(g.children[i]!==c)g.insertBefore(c,g.children[i]||null);});ui();};
   const hist=()=>{H.push(L.map(x=>Object.assign({},x)));if(H.length>60)H.shift();};
   const add=(A,at)=>{A=(A||[]).filter(Boolean);if(!A.length)return;hist();if(at==null){at=L.length;if(sel.size)at=Math.max(...L.map((x,i)=>sel.has(x.id)?i+1:0));}at=clamp(at,0,L.length);const N=A.flatMap(s=>Array.from({length:s.n},(_,i)=>({s,p:i+1,rot:0,id:rid('p')})));L.splice(at,0,...N);sel=new Set(N.map(x=>x.id));draw();const c=g.children[at];if(c)c.scrollIntoView({block:'center'});const s=N.length>1?'s':'';notify(`${npg(N.length)} ajoutée${s} ${at?'après la page '+at:'au début'}. Vérifie la place, puis « Enregistrer ».`,'ok');};
+  /* v186 : déplacer les pages choisies ; at = nombre de pages avant l'endroit voulu */
+  const moveTo=(ids,at)=>{const S=new Set(ids),mv=L.filter(x=>S.has(x.id)),n=L.slice(0,at).filter(x=>!S.has(x.id)).length,N=L.filter(x=>!S.has(x.id));N.splice(n,0,...mv);if(!mv.length)return;sel=S;
+    if(N.every((x,i)=>x===L[i])){ui();notify(`${mv.length>1?'Ces pages sont':'Cette page est'} déjà à cette place`,'info');return;}
+    hist();L=N;last=n;draw();const c=g.children[n];if(c)c.scrollIntoView({block:'center'});const s=mv.length>1?'s':'';notify(`${npg(mv.length)} déplacée${s} ${n?'après la page '+n:'au début'}. « Annuler » pour revenir en arrière, « Enregistrer » pour garder.`,'ok');};
+  /* v186 : pages rangées par thème, dans l'ordre de l'écran → [{label, title, t:thème, head, x:[pages], at:rang de la 1re}].
+     Une photo, une page blanche ou une ou deux pages sorties de leur thème suivent le groupe où elles sont. */
+  const TS=new Map();
+  const blocks=async()=>{
+    for(const s of new Set(L.map(x=>x.s)))if(!TS.has(s)&&!s.misc){let T=[];if(s===S0){try{T=await themesFor(P,S0);}catch(e){console.warn('[v186] thèmes',e);}if(!T.length)T=[{label:P.name,title:'',a:1,b:S0.n,t:{n:null,x:1,part:1,label:P.name,title:''}}];}else T=await srcThemes(s);TS.set(s,T);}
+    const head={},key=x=>x.s.misc?null:(TS.get(x.s).find(t=>x.p>=t.a&&x.p<=t.b)||(x.s===S0?head:null));
+    const join=R=>{const o=[];R.forEach(r=>{const l=o[o.length-1];if(l&&(r.k==null||l.k===r.k))l.x=l.x.concat(r.x);else if(l&&l.k==null){l.k=r.k;l.x=l.x.concat(r.x);}else o.push({k:r.k,x:r.x});});return o;};
+    let R=join(L.map(x=>({k:key(x),x:[x]})));const mx=new Map();R.forEach(r=>mx.set(r.k,Math.max(mx.get(r.k)||0,r.x.length)));
+    R=join(R.map(r=>r.x.length<3&&r.x.length<mx.get(r.k)?{k:null,x:r.x}:r));const seen=new Set();let at=0;
+    return R.map(r=>{const h=r.k===head||!r.k,b={k:r.k,t:h?null:r.k.t,head:h,label:h?'Début du cours':r.k.label+(seen.has(r.k)?' (suite)':''),title:h?'Pages avant le premier thème':r.k.title,x:r.x,at};seen.add(r.k);at+=r.x.length;return b;});
+  };
+  const where=async()=>{let B=[];try{B=await blocks();}catch(e){console.warn('[v186]',e);}return {n:L.length,after:sel.size?Math.max(...L.map((x,i)=>sel.has(x.id)?i+1:0)):0,T:B.length>1?B.filter(b=>!b.head):[]};};
+  /* l'ordre choisi est écrit sur la première page de chaque thème (P.pages[i].tm) : l'appli n'a plus à le deviner (detect, kc-v90.js) */
+  let ordered=(P.pages||[]).some(p=>p&&p.tm);
+  const marks=async()=>{if(!ordered){const T=await themesFor(P,S0).catch(()=>[]);let l=0;if(T.length>1)for(const t of T){const i=L.findIndex(x=>x.s===S0&&x.p===t.a);if(i<0)continue;if(i<l){ordered=true;break;}l=i;}}
+    if(!ordered)return null;const B=(await blocks()).filter(b=>!b.head);if(B.length<2)return null;
+    const num=new Set();B.forEach(b=>{if(b.x[0].s===S0&&b.t.n!=null)num.add(b.t.n);});const top=Math.max(1,...B.map(b=>b.t.part||1));
+    return B.map(b=>{const o={};['n','n2','label','title','part','x','who','flat'].forEach(k=>{if(b.t[k]!=null)o[k]=b.t[k];});if(b.x[0].s!==S0&&o.n!=null&&num.has(o.n))o.part=top+1;return {i:b.at,tm:o};});};
+  const order=async b=>{b.disabled=true;let B=[];try{B=await blocks();}catch(x){console.error('[v186] ordre',x);}b.disabled=false;if(!m.isConnected)return;
+    if(B.length<2){notify('Aucun thème trouvé dans ce PDF. Utilise « Déplacer » pour changer la place des pages.','info');return;}
+    orderMenu(b,B,O=>{hist();L=O.flatMap(b=>b.x);sel.clear();last=-1;ordered=true;draw();g.scrollTop=0;notify('Thèmes rangés. « Annuler » pour revenir en arrière, « Enregistrer » pour garder.','ok');});};
+  const insert=async b=>{b.disabled=true;const w=await where();b.disabled=false;if(m.isConnected)insertMenu(b,size,(A,at)=>add(A,at),w);};
+  const move=async b=>{b.disabled=true;const w=await where();b.disabled=false;if(m.isConnected)moveMenu(b,{n:L.length,sel:sel.size,w:Object.assign(w,{after:0}),pages:(i,j)=>L.slice(i-1,j).map(x=>x.id),go:(ids,at)=>moveTo(ids||sel,at)});};
   const size=()=>{const q=(P.pages||[])[0];return q&&q.w?[q.w,q.h]:[595,842];};
   m._files=async f=>{m.classList.add('busy');add(await srcFiles(f));m.classList.remove('busy');};
   g.addEventListener('pointerdown',e=>{const c=e.target.closest('.kpd-pg');if(e.pointerType==='touch'||e.button!==0)return;
     if(e.altKey||e.metaKey||e.ctrlKey||!c){if(!c&&e.clientX>g.getBoundingClientRect().left+g.clientWidth)return;/* barre de défilement */sweep(g,e,{sel:()=>sel,done:(s,i)=>{sel=s;last=i;ui();}});return;}
+    if(sel.size>1&&sel.has(c.dataset.id)){dragSel(g,e,new Set(sel),at=>moveTo(sel,at));return;}
     window.kcSortRow(c,e,{axis:'xy',done:o=>{hist();const M=new Map(L.map(x=>[x.id,x]));L=o.map(c=>M.get(c.dataset.id));ui();}});});
   /* v174 : double-clic = entrer dans la page (les deux clics s'annulent : le choix des pages ne change pas) */
   g.addEventListener('dblclick',async e=>{const c=e.target.closest('.kpd-pg'),x=c&&L.find(y=>y.id===c.dataset.id);if(!x)return;e.preventDefault();
@@ -340,22 +450,25 @@ async function pagesOpen(id,o){
       const k=sel.size;hist();L=L.filter(x=>!sel.has(x.id));sel.clear();last=-1;draw();notify(`${npg(k)} supprimée${k>1?'s':''}. « Annuler » pour revenir en arrière, « Enregistrer » pour garder.`,'ok');};
   const pick=async b=>{b.disabled=true;let T=[];try{T=await themesFor(P,S0);}catch(x){console.warn('[v175] thèmes',x);}b.disabled=false;if(!m.isConnected)return;
     pickMenu(b,{n:L.length,themes:T,pages:(i,j)=>L.slice(i-1,j).map(x=>x.id),theme:(i,j)=>L.filter(x=>x.s===S0&&x.p>=i&&x.p<=j).map(x=>x.id),
-      pick:ids=>{sel=new Set(ids);last=L.findIndex(x=>x.id===ids[0]);ui();const c=g.children[last];if(c)g.scrollTop+=c.getBoundingClientRect().top-g.getBoundingClientRect().top-8;},del:delSel});};
+      pick:ids=>{sel=new Set(ids);last=L.findIndex(x=>x.id===ids[0]);ui();const c=g.children[last];if(c)g.scrollTop+=c.getBoundingClientRect().top-g.getBoundingClientRect().top-8;},del:delSel,move:()=>move(m.querySelector('[data-k="mv"]'))});};
   m.addEventListener('click',async e=>{
     const c=e.target.closest('.kpd-pg');if(c){const i=[...g.children].indexOf(c),k=c.dataset.id;if(e.shiftKey&&last>=0){for(let z=Math.min(i,last);z<=Math.max(i,last);z++)sel.add(L[z].id);}else{sel.has(k)?sel.delete(k):sel.add(k);last=i;}ui();return;}
     const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
     if(k==='x')m._try();
-    else if(k==='ins')insertMenu(b,size,A=>add(A));
+    else if(k==='ins')insert(b);
+    else if(k==='mv')move(b);
+    else if(k==='ord')order(b);
     else if(k==='undo'){if(H.length){L=H.pop();sel.clear();draw();}}
     else if(k==='pick')pick(b);
     else if(k==='del')await delSel();
     else if(k==='ext'){const A=L.filter(x=>sel.has(x.id)),w=wait('Préparation…');try{const r=await compose(A.map(x=>({s:x.s,p:x.p,rot:((x.rot%360)+360)%360})),w),Q=await make(P.name+' (extrait)',r.buf,r.ed,(t,f)=>w.set('Dernière lecture…',.7+f*.3));w.end();refresh();notify(`« ${Q.name} » est dans Mes PDF : ${npg(A.length)}`,'ok');}catch(x){console.error('[v101] extraire',x);w.end();notify('Impossible : '+why(x),'err');}}
     else if(k==='rot'){const no=L.filter(x=>sel.has(x.id)&&((x.s.ed||[]).some(o=>o.p===x.p)||(x.s===S0&&qn[x.p])));if(no.length)notify(lk?'Les pages modifiées ou reliées à une question ne peuvent pas être tournées':'Les pages que tu as modifiées ne peuvent pas être tournées','err');
       const ok=L.filter(x=>sel.has(x.id)&&!no.includes(x));if(!ok.length)return;hist();L=L.map(x=>ok.includes(x)?Object.assign({},x,{rot:x.rot+90}):x);draw();}
-    else if(k==='go'){const w=wait('Préparation…'),parts=L.map(x=>({s:x.s,p:x.p,rot:((x.rot%360)+360)%360}));try{const r=await compose(parts,w),pr=(t,f)=>w.set('Dernière lecture…',.7+f*.3);
-        if(open)E().closeViewer(true);
-        if(lk)await relink(P,parts,r.buf,r.ed,S0,pr);else{await readInto(P,r.buf,pr);P.ed=Object.assign({},P.ed,{course:r.ed});}
-        P.updated=Date.now();await E().dbPut(P);w.end();m._close();refresh();notify('Pages enregistrées','ok');coursAnnalesView(id);}
+    else if(k==='go'){const w=wait('Préparation…'),parts=L.map(x=>({s:x.s,p:x.p,rot:((x.rot%360)+360)%360}));try{const TM=await marks(),r=await compose(parts,w),pr=(t,f)=>w.set('Dernière lecture…',.7+f*.3);
+        m._saving=true;if(open)E().closeViewer(true);
+        let na=0;if(lk)na=await relink(P,parts,r.buf,r.ed,S0,pr);else{await readInto(P,r.buf,pr);P.ed=Object.assign({},P.ed,{course:r.ed});}
+        if(TM)TM.forEach(x=>{if(P.pages[x.i])P.pages[x.i].tm=x.tm;});
+        P.updated=Date.now();await E().dbPut(P);w.end();m._close();refresh();notify('Pages enregistrées'+(na?` : ${na} question${na>1?'s':''} reliée${na>1?'s':''} grâce aux surlignages des pages ajoutées`:''),'ok');coursAnnalesView(id);}
       catch(x){console.error('[v98] pages',x);w.end();notify('Impossible : '+why(x),'err');}}});
   {const q=size();g.style.setProperty('--kh',Math.round(clamp(172*q[1]/q[0],96,210))+'px');}
   /* v142 : la page qu'on était en train de lire est encadrée (« Tu es ici ») et visible tout de suite */
@@ -365,12 +478,14 @@ async function pagesOpen(id,o){
     if(c){c.classList.add('k142-here');c.insertAdjacentHTML('beforeend','<b class="k142-hb"><span class="ms">location_on</span>Tu es ici</b>');if(!o.add&&!o.after)requestAnimationFrame(()=>c.scrollIntoView({block:'center'}));}}
   if(o.add)add(o.add,o.after);
   else if(o.after&&g.children[o.after-1])g.children[o.after-1].scrollIntoView({block:'center'});
-  if(o.ask)setTimeout(()=>insertMenu(m.querySelector('[data-k="ins"]'),size,A=>add(A)),250);
+  if(o.ask)setTimeout(()=>insert(m.querySelector('[data-k="ins"]')),250);
   return m;
 }
 window.kcPdfPages=pagesOpen;
 /* « Insérer » depuis le lecteur : on choisit quoi, puis les pages s'affichent avec l'ajout à la bonne place */
 window.kcPdfInsert=function(btn,id,after){
-  const P=E().isOpen();insertMenu(btn,()=>{const q=P&&(P.pages||[])[Math.max(0,after-1)];return q&&q.w?[q.w,q.h]:[595,842];},A=>{A=(A||[]).filter(Boolean);if(A.length)pagesOpen(id,{add:A,after});});
+  const P=E().isOpen(),n=P&&(P.pages||[]).length||after,Z=window._k90,T=Z&&Z.CA.P===P?Z.CA.T:[];
+  insertMenu(btn,()=>{const q=P&&(P.pages||[])[Math.max(0,after-1)];return q&&q.w?[q.w,q.h]:[595,842];},(A,at)=>{A=(A||[]).filter(Boolean);if(A.length)pagesOpen(id,{add:A,after:at});},
+    {n,after,T:T.length>1?T.map(t=>({label:t.label,title:t.title||'',at:t.p-1})):[]});
 };
 })();

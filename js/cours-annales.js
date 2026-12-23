@@ -114,12 +114,12 @@ function hlCollect(ann,vp,p,out){
   }
 }
 /* Les surlignages numérotés → passages + liens vers les questions de même numéro (si les numéros sont uniques dans l'annale) */
-function hlImport(C,qs){
+function hlImport(C,qs,min){   /* min : nombre de questions à reconnaître (3 par défaut) */
   if(!C.hl||!C.hl.length)return null;
   const byNum=new Map();qs.forEach(q=>{if(q.num!=null)byNum.set(q.num,byNum.has(q.num)?null:q);});   // null = numéro en double → ambigu
   const codes=new Set();C.hl.forEach(h=>h.codes.forEach(c=>codes.add(c)));
   let ok=0;codes.forEach(c=>{if(byNum.get(c))ok++;});
-  if(ok<Math.max(3,codes.size*.5))return null;
+  if(ok<Math.max(min||3,codes.size*.5))return null;
   const segs=[],links=new Map(),pSegs={};C.segs.forEach(s=>{(pSegs[s.p]=pSegs[s.p]||[]).push(s);});
   C.hl.forEach((h,i)=>{
     const qsH=h.codes.map(c=>byNum.get(c)).filter(Boolean);if(!qsH.length)return;
@@ -1208,14 +1208,18 @@ async function openViewer(id){
   zoomChip();
   renderAll();
   const nq0=(P.qs||[]).length,v4=P.annV===4;
-  if(!P.solo)annUpgrade(P).then(ch=>{if(!V||V.P!==P)return;const plus=ch&&v4?P.qs.length-nq0:0;
-    let nx=0;if(ch||P.exV!==3){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
+  if(!P.solo)annUpgrade(P).then(async ch=>{
+    /* v186 : cours où des pages surlignées ont été ajoutées avant cette version : lues une fois */
+    let na=0;if(P.pgMap&&P.hlAddV!==1){try{na=await hlAdd(P);P.hlAddV=1;}catch(e){console.warn('[cours-annales] surlignages des pages ajoutées',e);}}
+    if(!V||V.P!==P)return;const plus=ch&&v4?P.qs.length-nq0:0;
+    let nx=0;if(ch||na||P.exV!==3){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
     temaSetup(P);
     /* « par défaut » = les liens d'origine + les corrections automatiques des thèmes */
     if(P.temaV!==1){const D={qs:P.qs,segs:P.segs,temaR:P.temaR,secs:P.secs,links:clone(P.links0||P.links),temaTried:{}};temaFix(D);P.linksD=D.links;P.temaV=1;ch=true;}
     const n=temaFix(P);if(ch||n)saveSoon();V.qById=new Map(P.qs.map(q=>[q.id,q]));renderAll();
     if(ch&&window.kcAnnMore)window.kcAnnMore(P);
-    if(plus>0)notify(`${plus} questions ajoutées : l’annale était lue seulement jusqu’à Q999`,'ok');
+    if(na)notify(`Surlignages des pages ajoutées activés : ${na} question${na>1?'s':''} reliée${na>1?'s':''}`,'ok');
+    else if(plus>0)notify(`${plus} questions ajoutées : l’annale était lue seulement jusqu’à Q999`,'ok');
     else if(nx)notify(`Pages de l’annale respectées : ${nx} question${nx>1?'s':''} remise${nx>1?'s':''} à la page écrite dans l’annale`,'ok');
     else if(n)notify(`${n} question${n>1?'s':''} remise${n>1?'s':''} dans le bon thème du cours (à vérifier)`,'ok');
     document.dispatchEvent(new CustomEvent('ca-secs'));}).catch(e=>console.warn('[cours-annales] mise à jour',e));
@@ -1827,6 +1831,29 @@ async function hlMore(P,nq){
   H.links.forEach((L2,qid)=>{if(!P.links[qid])P.links[qid]={segs:L2.map(x=>id.get(x)),conf:1,src:'hl',ok:false};});
   return H.links.size;
 }
+/* v186 : pages ajoutées avec « Organiser les pages » : leurs surlignages numérotés (Q001…) deviennent des passages reliés.
+   hl = surlignages déjà lus (readCourse) ou rien (relus ici). Pages ajoutées = celles qu'aucune page d'origine n'occupe (P.pgMap).
+   Un même numéro existe dans toutes les annales : on vérifie que le texte surligné parle bien de ces questions-là.
+   Question sans passage → reliée ; question déjà reliée → le nouveau passage s'ajoute. Rend le nombre de questions touchées. */
+async function hlAdd(P,hl){
+  if(!P.pgMap||!P.course||!(P.qs||[]).length)return 0;
+  const own=new Set(Object.values(P.pgMap)),isNew=p=>!own.has(p);let any=false;for(let p=1;p<=(P.pages||[]).length&&!any;p++)any=isNew(p);if(!any)return 0;
+  if(!hl){hl=[];const pdf=await pdfjsLib.getDocument({data:copyBuf(P.course)}).promise;
+    try{for(let p=1;p<=pdf.numPages;p++){if(!isNew(p))continue;const pg=await pdf.getPage(p);hlCollect(await pg.getAnnotations(),pg.getViewport({scale:1}),p,hl);pg.cleanup();}}finally{pdf.destroy();}}
+  hl=hl.filter(h=>isNew(h.p));if(!hl.length)return 0;
+  const H=hlImport({hl,segs:P.segs.filter(s=>!s.hl&&!s.user&&isNew(s.p))},P.qs,1);if(!H)return 0;
+  const sp=new Map(H.segs.map(s=>[s.id,s])),qi=new Map(P.qs.map((q,i)=>[q.id,i])),bag=q=>new Set(toks(q.text+' '+(q.answers||[]).join(' ')));
+  let a=0,b=0,c=0;H.links.forEach((L,id)=>{const t=L.map(x=>sp.get(x).t).filter(t=>!/^Zone surlign/.test(t)).join(' ');if(!t)return;const W=new Set(toks(t));if(!W.size)return;
+    const i=qi.get(id),cov=q=>{const B=bag(q);let n=0;W.forEach(w=>{if(B.has(w))n++;});return n/W.size;};a+=cov(P.qs[i]);b+=cov(P.qs[(i+Math.floor(P.qs.length/2)+c*7)%P.qs.length]);c++;});
+  if(c&&(a/c<.08||a<b*1.6)){console.info('[cours-annales] surlignages ajoutés ignorés : autre annale ?',a/c,b/c);return 0;}
+  const at=s=>s.p+'|'+JSON.stringify(s.r),old=new Set(P.segs.filter(s=>s.hl||s.user).map(at)),id=new Map(),k='Ha'+Date.now().toString(36)+'_';
+  H.segs.forEach((s,i)=>{if(old.has(at(s)))return;const n=k+i;id.set(s.id,n);s.id=n;s.add=1;P.segs.push(s);});
+  const live=new Set(P.segs.map(s=>s.id)),done=new Set();
+  [P.links,P.links0,P.linksD].forEach(T=>{if(!T)return;H.links.forEach((L,q)=>{const ids=L.map(x=>id.get(x)).filter(Boolean);if(!ids.length)return;done.add(q);
+    const l=T[q],cur=l&&(l.segs||[]).filter(x=>live.has(x))||[];if(cur.length)l.segs=cur.concat(ids.filter(x=>!cur.includes(x)));else T[q]={segs:ids.slice(),conf:1,src:'hl',ok:false};});});
+  if(P.pending)P.pending=P.pending.filter(q=>!done.has(q));
+  return done.size;
+}
 /* annale arrêtée à Q999, hors du lecteur (QCM, « Réviser ») : relue puis enregistrée ; rend le nombre de questions ajoutées */
 const GROW=new Map();
 function annGrow(P){
@@ -2132,7 +2159,7 @@ function searchIn(P,q,R){
 }
 function temaFix(P,only,force){
   if(!P.temaR)return 0;
-  const segP=new Map(P.segs.map(s=>[s.id,s.p])),pg=sid=>segP.get(sid)||0;
+  const segP=new Map(P.segs.map(s=>[s.id,s.p])),pg=sid=>segP.get(sid)||0,adds=new Set(P.segs.filter(s=>s.add).map(s=>s.id));   /* v186 : surlignages des pages ajoutées : jamais déplacés */
   const ok=(p,R)=>p>=R.a-1&&p<=R.b+1;   /* une page de bord peut finir un thème et commencer le suivant */
   const inR=(l,R)=>l&&l.segs&&l.segs.length&&l.segs.every(sid=>ok(pg(sid),R));
   let n=0;
@@ -2146,7 +2173,7 @@ function temaFix(P,only,force){
     const l=P.links[q.id];
     if(l&&l.segs&&l.segs.length){
       if(!force&&(l.src==='main'||(l.ok&&!l.moved)))return;
-      const keep=l.segs.filter(sid=>ok(pg(sid),R));
+      const keep=l.segs.filter(sid=>adds.has(sid)||ok(pg(sid),R));
       if(keep.length===l.segs.length)return;
       const from=[...new Set(l.segs.filter(x=>!keep.includes(x)).map(pg))].sort((a,b)=>a-b);
       if(keep.length){l.segs=keep;l.moved={from};n++;return;}
@@ -2197,5 +2224,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={annOld,annGrow,hlMore,ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={annOld,annGrow,hlMore,hlAdd,ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();

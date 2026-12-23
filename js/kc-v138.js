@@ -17,6 +17,7 @@ function want(){
   if(scr()!=='home')n+=Math.max(1,H.length-1);
   if(D.getElementById('ca-viewer'))n++;
   if(dlgs().length)n++;
+  if(D.querySelector('.kpd'))n++;
   return Math.min(n,45);
 }
 let have=(history.state&&history.state.kn)|0,own=0,t=0,go=0;
@@ -43,6 +44,8 @@ function closeDlg(d){
 /* un pas en arrière dans l'appli */
 function back(){
   const L=dlgs();if(L.length){closeDlg(L[L.length-1]);return true;}
+  /* v186 : fenêtre des pages d'un PDF (« Organiser les pages », « Combiner ») : on la quitte d'abord, le lecteur reste ouvert dessous */
+  const kp=D.querySelector('.kpd');if(kp&&kp._back){kp._back();return true;}
   const v=D.getElementById('ca-viewer');
   if(v){const b=v.querySelector('[data-a="close"]');if(b){b.click();return true;}}
   const s=scr();if(s==='home')return false;

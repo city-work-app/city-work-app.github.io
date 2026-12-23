@@ -283,3 +283,24 @@ button.apdf-chip{border:0;cursor:pointer}button.apdf-chip:hover{filter:brightnes
 .kpd-pick footer{display:flex;gap:8px;margin-top:10px;padding:0;border:0}
 .kpd-pick footer .btn{flex:1;width:auto;min-height:38px;justify-content:center;font-size:13px}
 .kpd-pick footer .btn-p{background:var(--kc-primary);color:var(--kc-on-primary,#fff)}.kpd-pick footer .btn[disabled]{opacity:.45;cursor:default}
+
+/* v186 : Organiser les pages — « Où ? », déplacer les pages choisies, ordre des thèmes */
+.kpd-wh{display:flex;flex-direction:column;gap:2px}
+.kpd-w1{display:flex;align-items:center;gap:10px;min-height:40px}
+.kpd-w1 label{flex:none;display:flex;align-items:center;gap:10px;min-height:36px;font:500 13.5px var(--kc-font);color:var(--kc-ink);cursor:pointer}
+.kpd-lib .kpd-w1 input[type=radio]{appearance:none;-webkit-appearance:none;flex:none;width:18px;height:18px;margin:0;padding:0;box-sizing:border-box;border:2px solid var(--kc-ink-2);border-radius:50%;background:none;cursor:pointer}
+.kpd-lib .kpd-w1 input[type=radio]:checked{border:5.5px solid var(--kc-primary)}
+.kpd-lib .kpd-w1 input[type=text],.kpd-w1 select{flex:1;min-width:0;height:36px;margin:0;box-sizing:border-box;padding:0 10px;border:1px solid var(--kc-border);border-radius:10px;background:var(--kc-surface-2);color:var(--kc-ink);font:500 13.5px var(--kc-font)}
+.kpd-lib .kpd-w1 input[type=text]{flex:0 1 110px}
+.kpd-insm .kpd-res:empty{display:none}
+.kpd-insm button .ms{font-size:19px;color:var(--kc-ink-2)}
+.kpd-pg.kpd-mv{opacity:.35}
+.kpd-drop{position:fixed;left:0;top:0;z-index:10060;width:4px;border-radius:4px;background:var(--kc-primary);pointer-events:none}
+.kpd-ord{width:min(480px,94vw);max-height:min(640px,84vh)}
+.kpd-ord>p{margin:0 0 10px}
+.kpd-ord .kpd-list{flex:1 1 auto;overflow:auto}
+.kpd-ord .kpd-r{gap:8px;padding:8px 8px 8px 6px}
+.kpd-ord .kpd-r .kpd-n small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpd-np{flex:none;font:500 12.5px var(--kc-font);color:var(--kc-ink-2)}
+.kpd-ord .kpd-r>button{flex:none;width:32px;min-height:32px;height:32px;padding:0;display:grid;place-items:center;gap:0}
+.kpd-ord .kpd-r>button[disabled]{opacity:.3;cursor:default}

@@ -116,6 +116,8 @@ function merge(themes,sure){
 
 function detect(segs,pages,numPages){
   segs=segs||[];pages=pages||[];
+  /* v186 : ordre des thèmes choisi par l'utilisateur (« Organiser les pages ») : écrit sur la 1re page de chaque thème */
+  const own=[];pages.forEach((p,i)=>{if(p&&p.tm&&i<numPages)own.push(Object.assign({title:''},p.tm,{p:i+1}));});if(own.length>1)return parts(own,segs,pages,numPages);
   /* v167 : modèle entraîné d'abord (kc-tema.js) ; les règles d'avant ne servent que s'il ne trouve rien */
   const tm=window.kcTema?window.kcTema.find(segs,pages,numPages,mt,window._kcTemaM):[];if(tm.length>1)return parts(tm,segs,pages,numPages);
   const byP={};segs.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s);});
@@ -408,5 +410,7 @@ new MutationObserver(ms=>{
   clearTimeout(cT);cT=setTimeout(caBuild,150);
 }).observe(D.body,{subtree:true,childList:true});
 
-window._k90={CA,KS,outline};window.kcTocDetect=detect;   /* pour les tests */
+/* v186 : PDF d'un seul thème → son nom écrit sur la couverture, ou null */
+function one(segs,pages,n){let t=((window.kcTema?window.kcTema.find(segs,pages,n,mt,window._kcTemaM):[])||[])[0];if(t&&t.p<=2)return t;for(const x of [(pages[0]||{}).title].concat(segs.filter(s=>s.p===1).slice(0,6).map(s=>s.t))){const m=mt(x);if(m)return {n:m.n,n2:m.n2,part:1,label:m.label,title:m.rest,x:0};}return null;}
+window._k90={CA,KS,outline,one};window.kcTocDetect=detect;   /* pour les tests */
 })();
