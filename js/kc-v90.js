@@ -295,7 +295,7 @@ function listOpen(btn,T,go,curP){
 function curIdx(T,p){let k=-1;T.forEach((t,i)=>{if(t.p<=p&&!(t.k150&&t.b<p))k=i;});return k;}
 function mark(bar,T,p){
   const k=curIdx(T,p);
-  bar.querySelectorAll('[data-k90="go"]').forEach(b=>{const on=+b.dataset.i===k;if(b.classList.contains('on')!==on){b.classList.toggle('on',on);if(on){const sc=bar,br=sc.getBoundingClientRect(),r=b.getBoundingClientRect();if(r.left<br.left+40||r.right>br.right-10)sc.scrollTo({left:sc.scrollLeft+r.left-br.left-60,behavior:'smooth'});}}});
+  bar.querySelectorAll('[data-k90="go"]').forEach(b=>{const on=+b.dataset.i===k;if(b.classList.contains('on')!==on){b.classList.toggle('on',on);/* v188 : le recentrage est fait par kc-v91.js (§8), une seule fois */}});
 }
 D.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=D.querySelector('.k90-tocl');if(o){o.remove();e.stopPropagation();}}},true);
 

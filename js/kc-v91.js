@@ -2989,12 +2989,14 @@ D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#ca-m
 let TOCD=null;
 function tocFade(bar){if(!bar)return;const max=bar.scrollWidth-bar.clientWidth,l=bar.scrollLeft>2,r=bar.scrollLeft<max-2;if(bar.classList.contains('k91-fl')!==l)bar.classList.toggle('k91-fl',l);if(bar.classList.contains('k91-fr')!==r)bar.classList.toggle('k91-fr',r);}
 function tocFadeAll(){D.querySelectorAll('.k90-toc').forEach(tocFade);}
-function tocStop(bar){if(bar._k93raf){cancelAnimationFrame(bar._k93raf);bar._k93raf=0;}bar._k93tx=null;}
+function tocStop(bar){if(bar._k93in){cancelAnimationFrame(bar._k93in);bar._k93in=0;}if(bar._k93raf){cancelAnimationFrame(bar._k93raf);bar._k93raf=0;}bar._k93tx=null;}
 function tocGlide(bar){   /* vers bar._k93tx, en douceur */
-  if(bar._k93raf)return;let last=performance.now();
-  const step=now=>{const t=bar._k93tx;if(t==null){bar._k93raf=0;return;}const dt=Math.min(48,now-last);last=now;const d=t-bar.scrollLeft;
+  /* v188 : la position est comptée ici (x), jamais relue : le navigateur arrondit scrollLeft, le glissement ne finissait donc jamais
+     et ramenait la barre à sa place dès qu'on la faisait défiler */
+  if(bar._k93raf)return;let last=performance.now(),x=bar.scrollLeft;
+  const step=now=>{const t=bar._k93tx;if(t==null){bar._k93raf=0;return;}const dt=Math.min(48,now-last);last=now;const d=t-x;
     if(Math.abs(d)<.5){bar.scrollLeft=t;bar._k93tx=null;bar._k93raf=0;tocFade(bar);return;}
-    bar.scrollLeft+=d*(1-Math.pow(.78,dt/16));tocFade(bar);bar._k93raf=requestAnimationFrame(step);};
+    x+=d*(1-Math.pow(.78,dt/16));bar.scrollLeft=x;tocFade(bar);bar._k93raf=requestAnimationFrame(step);};
   bar._k93raf=requestAnimationFrame(step);
 }
 D.addEventListener('pointerdown',e=>{const bar=e.target.closest&&e.target.closest('.k90-toc');if(!bar||e.button!==0||e.pointerType==='touch')return;tocStop(bar);
@@ -3014,7 +3016,10 @@ D.addEventListener('pointerdown',e=>{const bar=e.target.closest&&e.target.closes
 D.addEventListener('click',e=>{const bar=e.target.closest&&e.target.closest('.k90-toc');if(bar&&bar._k91nc&&Date.now()-bar._k91nc<300){e.stopPropagation();e.preventDefault();}},true);
 D.addEventListener('wheel',e=>{const bar=e.target.closest&&e.target.closest('.k90-toc');if(!bar||e.ctrlKey||bar.scrollWidth<=bar.clientWidth)return;
   if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();const k=e.deltaMode===1?32:e.deltaMode===2?bar.clientWidth:1;const base=bar._k93tx!=null?bar._k93tx:bar.scrollLeft;
-    bar._k93tx=clamp(base+e.deltaY*k,0,bar.scrollWidth-bar.clientWidth);tocGlide(bar);}},{passive:false,capture:true});
+    bar._k93tx=clamp(base+e.deltaY*k,0,bar.scrollWidth-bar.clientWidth);tocGlide(bar);}
+  else if(e.deltaX)tocStop(bar);   /* v188 : geste de côté = c'est la main qui décide */
+},{passive:false,capture:true});
+D.addEventListener('touchstart',e=>{const bar=e.target.closest&&e.target.closest('.k90-toc');if(bar)tocStop(bar);},{passive:true,capture:true});
 D.addEventListener('scroll',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('k90-toc'))tocFade(e.target);},true);
 /* le thème actif reste visible dans le bandeau */
 new MutationObserver(ms=>{let any=false;ms.forEach(m=>{const t=m.target;if(t.classList&&t.classList.contains('k90-tocb')&&t.classList.contains('on')){any=true;const bar=t.closest('.k90-toc');if(bar&&!TOCD&&!bar._k93in){const b=bar.getBoundingClientRect(),r=t.getBoundingClientRect();if(r.left<b.left+24||r.right>b.right-30){bar._k93tx=clamp(bar.scrollLeft+(r.left-b.left)-b.width/3,0,bar.scrollWidth-bar.clientWidth);tocGlide(bar);}}}});if(any)setTimeout(tocFadeAll,350);}).observe(D.body,{attributes:true,attributeFilter:['class'],subtree:true});
