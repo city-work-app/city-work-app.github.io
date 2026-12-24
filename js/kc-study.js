@@ -414,7 +414,7 @@ window._kstTitle=docTitle;
    Une question ne renvoie qu'à SON thème : pages écrites dans l'annale ∩ pages du thème. Le reste est dit (« p. 303 · Tema 7 ») mais jamais ouvert tout seul. */
 const SEEN=new WeakMap();
 function onlySet(T){
-  const s=sess(),old=ST.only;ST.only=null;ST.own=null;if(!s||!s.qs||!window.kcThemePages||!T||!ST.rec)return;
+  const s=sess();ST.only=null;ST.own=null;if(!s||!s.qs||!window.kcThemePages||!T||!ST.rec)return;
   const set=SEEN.get(s)||new Set();s.qs.forEach(q=>{if(q&&q.courseId)set.add(q.courseId);});SEEN.set(s,set);   /* une question enlevée en route ne change pas les thèmes */
   const me=courseOf(ST.cid),nm=pdfNames(),n0=nm[ST.cid],all=G('courses',[])||[];
   const sib=me&&me.caId&&ST.rec.virt?all.filter(c=>c.caId===me.caId):all.filter(c=>c.id===ST.cid||n0&&nm[c.id]&&nm[c.id].n===n0.n&&nm[c.id].s===n0.s);
@@ -427,7 +427,7 @@ function onlySet(T){
   if(lost.length)return;   /* un thème révisé dont on ne connaît pas les pages : tout le cours reste visible */
   const R=[];sel.forEach(c=>{const o=own[c.id];if(o&&!R.some(r=>r.a===o.a))R.push(o);});R.sort((a,b)=>a.a-b.a);
   if(!R.length||R.length>=T.length)return;
-  const key=R.map(r=>r.a).join();ST.only={key,R,all:!!(old&&old.key===key&&old.all)};
+  const key=R.map(r=>r.a).join();ST.only={key,R,all:LS('kp_study_all','0')==='1'};   /* v201 : choisi dans la fenêtre Réviser ou avec le bouton du panneau */
 }
 const onlyOn=()=>!!(ST.only&&!ST.only.all);
 const pageOk=p=>!onlyOn()||ST.only.R.some(r=>p>=r.a&&p<=r.b);
@@ -444,13 +444,13 @@ function onlyApply(keep){
 }
 function onlyStart(){const o=ownOf(curQ());if(!o)return;const p=ST.pages[o.a-1],sc=$('kst-sc');if(p&&sc)sc.scrollTop=Math.max(0,p.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-10);}
 window.kcStudyOnly=function(v){
-  if(!ST.only)return;ST.only.all=v===undefined?!ST.only.all:!!v;onlyApply();if(onlyOn()){const sc=$('kst-sc'),y=sc.getBoundingClientRect().top+10,vis=ST.pages.find(p=>p.getBoundingClientRect().bottom>y);if(!vis||!ownOk(curQ(),+vis.dataset.p))onlyStart();}
+  if(!ST.only)return;ST.only.all=v===undefined?!ST.only.all:!!v;SS('kp_study_all',ST.only.all?'1':'0');onlyApply();if(onlyOn()){const sc=$('kst-sc'),y=sc.getBoundingClientRect().top+10,vis=ST.pages.find(p=>p.getBoundingClientRect().bottom>y);if(!vis||!ownOk(curQ(),+vis.dataset.p))onlyStart();}
   const q=curQ();if(q&&q.courseId===ST.cid&&ST.mode==='pdf'){computeHits(q);renderHits();redrawAll();}
   if(window.kcStudyBar)window.kcStudyBar();const f=document.querySelector('#k96-fb input');if(f&&f.value)f.dispatchEvent(new Event('input'));ST.srchT=null;
 };
 async function loadCourse(cid,force){
   if(!ST.open)return;
-  if(!force&&cid===ST.cid&&(ST.pdf||ST.mode==='fiche'||ST.loading)){if(ST.pdf&&!ST.loading&&ST.toc){const k=ST.only&&ST.only.key;onlySet(ST.toc);if((ST.only&&ST.only.key)!==k){onlyApply();onlyStart();if(window.kcStudyBar)window.kcStudyBar();}}return afterLoad();}
+  if(!force&&cid===ST.cid&&(ST.pdf||ST.mode==='fiche'||ST.loading)){if(ST.pdf&&!ST.loading&&ST.toc){const K=()=>ST.only&&ST.only.key+ST.only.all,k=K();onlySet(ST.toc);if(K()!==k){onlyApply();onlyStart();if(window.kcStudyBar)window.kcStudyBar();}}return afterLoad();}
   {const o=ST.pdf;if(o)setTimeout(()=>{try{if(ST.pdf!==o)o.destroy();}catch(e){}},3000);if(ST.pgr){ST.pgr.stop();ST.pgr=null;}}   /* v160 : l'ancien PDF est vraiment fermé */
   ST.cid=cid;ST.rec=null;ST.pdf=null;ST.toc=null;ST.pages=[];ST.hits=[];ST.mode='pdf';
   const c=courseOf(cid);$('kst-name').textContent=c?c.name:'Cours';setTitle('');
@@ -1076,18 +1076,40 @@ function blocksResume(){
   box.querySelector('.kr3-no').onclick=e=>{e.stopPropagation();if(typeof window.kcForgetResume==='function')window.kcForgetResume(d);box.hidden=true;
     try{const r=$('kc-course-resume');if(r)r.remove();}catch(_){}notify('QCM en pause oublié : choisis tes questions','ok');};
 }
+/* v201 : « Le cours à côté ? » : sans · les pages des thèmes révisés · tout le cours (kp_study_pref = 0/1, kp_study_all = 0/1) */
+let CRSASK=false;   /* « avec le cours » choisi alors qu'aucun PDF n'est encore là */
 async function blocksStudyRow(){
   const row=$('mb2-study');if(!row)return;
-  const cid=window._blockMode==='course'?G('curC',null):null;
-  const ids=cid?[cid]:[...new Set((window._blockQs||[]).map(q=>q.courseId).filter(Boolean))];let has=false;for(const c of ids)if(await hasPdf(c)){has=true;break;}   /* v146 : aussi pour plusieurs thèmes */
-  const sw=$('mb2-study-sw'),lbl=$('mb2-study-sub'),gr=$('k146-go-row');if(gr)gr.hidden=!has;if(!cid)row.hidden=!has;else row.hidden=false;
-  if(sw)sw.checked=has&&LS('kp_study_pref','0')==='1';
-  const inf=has&&cid?await pdfInfo(cid):null;
-  if(lbl)lbl.innerHTML=has&&cid?`<span class="mb2-pdf" title="${esc(inf?inf.n:'')}"><span class="ms">picture_as_pdf</span><b>${esc(inf?inf.n:'PDF du cours')}</b>${inf&&inf.s?`<em>${fmtSize(inf.s)}</em>`:''}</span> <button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Changer</button>`:cid?'<button type="button" class="mb2-link" onclick="event.stopPropagation();kcStudyChoosePdf(curC)">Ajouter le PDF de ce cours</button> pour l’afficher à côté':'Le cours de chaque question s’affiche à côté';
+  const cid=window._blockMode==='course'?G('curC',null):null,mb=$('modal-blocks');if(mb&&!mb.classList.contains('open'))CRSASK=false;
+  const ids=cid?[cid]:[...new Set((window._blockQs||[]).map(q=>q.courseId).filter(id=>id&&courseOf(id)))],my=blocksStudyRow.n=(blocksStudyRow.n||0)+1;
+  const no=[];for(const c of ids)if(!await hasPdf(c))no.push(c);
+  const has=no.length<ids.length,inf=has&&ids.length===1?await pdfInfo(ids[0]):null;if(my!==blocksStudyRow.n)return;
+  const gr=$('k146-go-row');if(gr)gr.hidden=!has;row.hidden=!ids.length;
+  const on=LS('kp_study_pref','0')==='1'&&(has||CRSASK),v=!on?'no':LS('kp_study_all','0')==='1'?'all':'tm',one=ids.length===1;
+  const O=[['no','visibility_off','Sans'],['tm','bookmark',one?'Seulement ce thème':'Seulement ces thèmes'],['all','menu_book','Tout le cours']];
+  const add=`<button type="button" class="mb2-link" data-crs="add">${has?'Ajouter':'Ajouter le PDF du cours'}</button>`;
+  const t=v==='no'?'':!has?`${one?'Ce thème n’a':'Ces thèmes n’ont'} pas encore de PDF. ${add}`:
+    (v==='all'?'Le PDF entier s’ouvre à côté des questions.':`Le PDF s’ouvre à côté, sur les pages ${one?'de ce thème':'des thèmes choisis'}.`)
+    +(inf?` <span translate="no">${esc(inf.n)}</span> <button type="button" class="mb2-link" data-crs="add">Changer</button>`:no.length?` ${no.length} thème${no.length>1?'s':''} sans PDF. ${add}`:'');
+  row.innerHTML=`<div class="mb3-sec">Le cours à côté ?</div><div class="k145-wh">${O.map(x=>`<button type="button" class="k143-k${x[0]===v?' on':''}" data-crs="${x[0]}" aria-pressed="${x[0]===v}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</div>${t?`<p class="k145-p">${t}</p>`:''}`;
+  row.dataset.on=on?'1':'';row._ids=ids;row._no=no;
 }
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='mb2-study-sw'){SS('kp_study_pref',e.target.checked?'1':'0');
-  const cid=window._blockMode==='course'?G('curC',null):null;if(e.target.checked&&cid){hasPdf(cid).then(h=>{if(!h){e.target.checked=false;choosePdf(cid);}});}}});
-function wantStudy(){const sw=$('mb2-study-sw');ST.want=!!(sw&&sw.checked);}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#mb2-study [data-crs]');if(!b)return;e.preventDefault();const k=b.dataset.crs,row=$('mb2-study');
+  if(k==='add'){crsAdd(b,row._no&&row._no.length?row._no:row._ids||[]);return;}
+  CRSASK=k!=='no';SS('kp_study_pref',k==='no'?'0':'1');if(k!=='no')SS('kp_study_all',k==='all'?'1':'0');blocksStudyRow();});
+/* un seul PDF pour tous les thèmes qui n'en ont pas (fichier, ou cours déjà ouvert dans Cours ↔ Annales) : lu une fois, chaque thème y retrouve ses pages */
+async function crsAdd(btn,ids){
+  if(!ids.length)return;const L=await caProjects().catch(()=>[]);
+  const save=async(name,buf,o)=>{
+    if(buf.byteLength*ids.length>6e8){notify('PDF trop lourd pour autant de thèmes : ajoute-le thème par thème','err');return;}
+    if(!o.segs&&ids.length>1)try{notify('Lecture du PDF…','ok');await KNeed('pdf');const C=await E().readCourse(buf.slice(0),()=>{});E().addContext(C.segs,C.pages);o={segs:C.segs,pages:C.pages};}catch(e){notify('PDF illisible : '+(e&&e.message||e),'err');return;}
+    for(const c of ids)await savePdf(c,name,buf.slice(0),Object.assign({quiet:ids.length>1},o));
+    if(ids.length>1)notify(`PDF « ${name} » ajouté à ${ids.length} thèmes`,'ok');SS('kp_study_pref','1');blocksStudyRow();};
+  const file=()=>{const i=document.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.onchange=async()=>{const f=i.files&&i.files[0];if(!f)return;if(f.size>150e6){notify('PDF trop lourd (150 Mo max)','err');return;}save(f.name,await f.arrayBuffer(),{});};i.click();};
+  if(!L.length||typeof window.kcAhMenu!=='function'){file();return;}
+  window.kcAhMenu(btn,[['upload_file','Choisir un PDF',file],'-'].concat(L.slice(0,8).map(p=>['link',p.courseName||p.name||'Cours relié',()=>save(p.courseName||(p.name||'Cours')+'.pdf',p.course,{})])));
+}
+function wantStudy(){const r=$('mb2-study');ST.want=!!(r&&!r.hidden&&r.dataset.on);if(r&&!r.hidden&&!r.dataset.on)(r._ids||[]).forEach(c=>openMark(c,false));}   /* « Sans le cours » : le panneau resté ouvert la dernière fois ne revient pas */
 wrapFn('launchAllQuestions',null,wantStudy);
 wrapFn('launchWithBlocks',null,wantStudy);
 window.kcStartCourseStudy=function(){SS('kp_study_pref','1');if(typeof startCourse==='function')startCourse();};

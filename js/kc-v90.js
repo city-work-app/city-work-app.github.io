@@ -264,6 +264,13 @@ window.kcThemePages=function(T,L){
   C.sort((a,b)=>b.sc-a.sc).forEach(c=>{const two=T[c.i].n2&&(nU[c.i]||0)<=T[c.i].n2-T[c.i].n;if(R[c.x.id]||used.has(c.i)&&!two)return;if(C.some(d=>d!==c&&d.x===c.x&&!used.has(d.i)&&c.sc-d.sc<.15))return;put(c.x,c.i);});
   /* v156 : « Ejercicio terapéutico (Noemí Valtueña) » = toutes les parties de ce prof qui se suivent */
   L.forEach(x=>{const r=R[x.id];if(!r)return;const [a,b]=whoSpan(T,r.i,x.name,used);r.a=T[a].p;r.b=T[b].b;});
+  /* v201 : titres sans le mot « Tema » (« 5. Estudios urodinámicos », « 3-4. Disfunción… ») : le numéro du début suffit, si ces numéros montent.
+     Un titre sans numéro (« Impacto científico ») appartient au thème numéroté qui le précède. */
+  if(!T.some(t=>RXN.test(t.label||''))){
+    const N=T.map(t=>{const m=/^\s*(\d{1,2})(?:\s*[-–y&\/]\s*(\d{1,2}))?\s*[.):·–-]\s*[^\d\s.]/.exec(t.label||'');return m&&{n:+m[1],m:+(m[2]||m[1])};}),I=N.map((x,i)=>i).filter(i=>N[i]);
+    if(I.length>1&&I.every((i,k)=>!k||N[i].n>=N[I[k-1]].n))L.forEach(x=>{if(R[x.id])return;const m=RXN.exec(x.name||'');if(!m||kwOf(m[1])!=='tema')return;const n=toNum(m[2]),J=I.filter(i=>n>=N[i].n&&n<=N[i].m);if(!J.length)return;
+      const a=J[0],z=I.find(i=>i>J[J.length-1]),b=(z==null?T.length:z)-1;R[x.id]={a:T[a].p,b:T[b].b,label:T[a].label,i:a};});
+  }
   return R;
 };
 

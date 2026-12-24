@@ -180,3 +180,6 @@ body:has(#modal-blocks.open) #kine-tools-fab{display:none!important}
 #screen-quiz .k153-n2{display:grid;gap:8px}#screen-quiz .k153-n2>span{display:flex;gap:8px;align-items:flex-start}
 ::highlight(ksel){background-color:color-mix(in srgb,var(--kc-primary,#4f6bff) 55%,transparent);color:#fff}
 .k146-q span.no{background:var(--kc-surface-2);color:var(--kc-ink-2)}
+
+/* v201 : « Le cours à côté ? » dans la fenêtre Réviser */
+.mb4 .k201-crs[hidden],.mb4 .mb3-opts:not(:has(>.mb3-opt:not([hidden]))){display:none}
