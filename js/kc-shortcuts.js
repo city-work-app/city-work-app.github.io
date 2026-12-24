@@ -322,7 +322,7 @@ window.addEventListener('keydown',e=>{
   const ov=$('search-overlay');if(ov&&ov.classList.contains('open'))return;
   const c=combo(e);if(!c)return;
   /* « Mes notes » ouvertes par-dessus la page : I les ferme, les autres touches ne font rien derrière */
-  if($('knt-w')){if(e.key==='Escape')return;if(c===keyOf(ACT.find(a=>a.id==='notes'))&&!$('knt-v')){e.preventDefault();RUN.notes();}e.stopImmediatePropagation();return;}
+  if($('knt-w')){if(e.key==='Escape')return;if(c===keyOf(ACT.find(a=>a.id==='notes'))&&!$('knt-v')&&!$('knt-ai')){e.preventDefault();RUN.notes();}e.stopImmediatePropagation();return;}
   const sp=spOn();
   const hit=LST().find(a=>(!a.quiz||inQuiz)&&(!a.sp||sp)&&(!a.spr||remoteOn())&&keyOf(a)===c);
   if(hit){e.preventDefault();e.stopImmediatePropagation();try{RUN[hit.id]();}catch(err){console.warn(err);}return;}

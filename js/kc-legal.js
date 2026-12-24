@@ -89,7 +89,7 @@ function box(id,cls,html){let b=$(id);if(b)b.remove();b=D.createElement('div');b
   D.body.appendChild(b);b.addEventListener('pointerdown',e=>{if(e.target===b)b._dn=1;else b._dn=0;});b.addEventListener('click',e=>{if((e.target===b&&b._dn)||e.target.closest('[data-klx]'))shut(b);});
   requestAnimationFrame(()=>b.classList.add('on'));const f=b.querySelector('[autofocus]');if(f&&matchMedia('(pointer:fine)').matches)setTimeout(()=>f.focus(),60);return b;}
 function shut(b){if(!b)return;b.classList.remove('on');setTimeout(()=>b.remove(),160);}
-D.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const A=D.querySelectorAll('.klg-bg');if(!A.length)return;e.preventDefault();e.stopImmediatePropagation();shut(A[A.length-1]);},true);
+D.addEventListener('keydown',e=>{if(e.key!=='Escape'||D.querySelector('.kai-dlg-bg'))return;const A=D.querySelectorAll('.klg-bg');if(!A.length)return;e.preventDefault();e.stopImmediatePropagation();shut(A[A.length-1]);},true);
 const X='<button type="button" class="klg-x" data-klx aria-label="Fermer"><span class="ms">close</span></button>';
 const tabs=t=>Object.entries(L.docs).map(([k,d])=>`<button type="button" role="tab" class="${k===t?'on':''}" data-klt="${k}" aria-selected="${k===t}">${d.t}</button>`).join('');
 const docHTML=t=>`<p class="klg-maj">Mis à jour le ${MAJ}</p>${L.docs[t].h}`;
