@@ -8,13 +8,13 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
 <style>@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=7e5dc683) format('woff2')}</style>
-<link rel="stylesheet" href="kc-legal.css?v=3">
+<link rel="stylesheet" href="kc-legal.css?v=4">
 <script src="js/config.js?v=3"></script>
 </head>
 <body class="klg-page">
 <header><a href="./"><span class="ms">arrow_back</span>City Work</a><nav class="klg-tabs"><a href="#priv">Confidentialité</a><a href="#cgu">Conditions</a><a href="#ment">Mentions légales</a></nav></header>
 <main class="klg-text" id="klg-main"><noscript>Active JavaScript pour lire cette page.</noscript></main>
-<script src="js/kc-legal.js?v=4"></script>
+<script src="js/kc-legal.js?v=5"></script>
 <script>
 document.getElementById('klg-main').innerHTML=Object.entries(KC_LEGAL.docs).map(function(x){return '<section id="'+x[0]+'"><h2>'+x[1].t+'</h2><p class="klg-maj">Mis à jour le '+KC_LEGAL.maj+'</p>'+x[1].h+'</section>';}).join('');
 if(location.hash){var s=document.querySelector(location.hash);if(s)s.scrollIntoView();}

@@ -15,7 +15,7 @@ const SP=Storage.prototype,OS=W.IDBObjectStore&&IDBObjectStore.prototype;
 const TABLE='kp_sync',BUCKET='kp-sync',INLINE=60000,CHUNK=20*1024*1024;
 const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_k177_hint|kp_mes)|_m$/;
 const QUIET=/^(kp_music)$/;   /* réécrites à chaque ouverture (heure dedans) : reçues sans recharger la page */
-const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'},'kine-sujets':{v:1,s:'sujets'},'kine-schemas':{v:1,s:'schemas'}};
+const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'},'kine-sujets':{v:1,s:'sujets'},'kine-schemas':{v:1,s:'schemas'},'kine-notes':{v:1,s:'notes'}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const notify=(m,t)=>{if(typeof W.showNotif==='function')W.showNotif(m,t||'ok');};
 
@@ -300,7 +300,7 @@ async function pull(all){
 /* ── 5. boucle ── */
 let lastPull=0,lastInput=Date.now(),setupMissing=false;
 ['pointerdown','keydown','wheel','touchstart'].forEach(e=>D.addEventListener(e,()=>{lastInput=Date.now();if(e!=='wheel')acted=true;},{passive:true,capture:true}));
-const busyScreen=()=>{const s=D.body&&D.body.dataset.screen;return s==='quiz'||s==='sujet'||D.body.classList.contains('kst-on')||!!D.getElementById('ca-viewer')||!!D.querySelector('.kc-dlg-bg.open')||!!D.querySelector('.modal.open,.modal-overlay.open');};
+const busyScreen=()=>{const s=D.body&&D.body.dataset.screen;return s==='quiz'||s==='sujet'||D.body.classList.contains('kst-on')||!!D.getElementById('ca-viewer')||!!D.getElementById('knt-w')||!!D.querySelector('.kc-dlg-bg.open')||!!D.querySelector('.modal.open,.modal-overlay.open');};
 async function run(opt){
   opt=opt||{};if(busy||stopped||setupMissing)return;const u=me();if(!u||!linked()||M.uid!==u.id)return;
   busy=true;

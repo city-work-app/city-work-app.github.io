@@ -231,8 +231,11 @@ const ACT=[
   {id:'sp_unlike',grp:'Musique',n:'Spotify : enlever le titre de mes Titres likés',def:'u',soft:1,sp:1,spr:1},
   {id:'amb',grp:'Musique',n:'Sons d’ambiance : lecture / pause',def:''},
   /* v76 (20 nov. 2026) : F = plein écran partout (pendant un quiz, F reste « Réponse D » ; Ma ville a déjà son propre F) */
-  {id:'fs',grp:'Partout',n:'Plein écran',def:'f',soft:1,also:'Pendant un quiz'}   /* v134 : visible aussi dans l'onglet du quiz */
+  {id:'fs',grp:'Partout',n:'Plein écran',def:'f',soft:1,also:'Pendant un quiz'},   /* v134 : visible aussi dans l'onglet du quiz */
+  /* v193 : I = « Mes notes » (kc-notes.js) ; adm = seulement pour le responsable du site, invisible pour les autres */
+  {id:'notes',grp:'Partout',n:'Mes notes (ce que je veux changer sur le site)',def:'i',adm:1}
 ];
+const LST=()=>{const ok=!!(window.kcNotesOk&&window.kcNotesOk());return ok?ACT:ACT.filter(a=>!a.adm);};
 function fsToggle(){
   const d=document,el=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement;
   try{
@@ -288,6 +291,7 @@ const RUN={
     else if(r==='none')spToast('music_off','Aucun morceau en cours');
     else spToast('error','Spotify a refusé · reconnecte Spotify si ça continue');}).catch(()=>spToast('error','Spotify ne répond pas'));},
   fs:()=>fsToggle(),
+  notes:()=>fn('kcNotesOpen'),
   amb:()=>{if(typeof window.kcAmbToggle!=='function')return;const on=window.kcAmbToggle();spToast(on?'graphic_eq':'pause',on?'Sons d’ambiance':'Sons d’ambiance en pause');}
 };
 function ans(n){const o=[...document.querySelectorAll('#qopts .ob:not(.ob-off)')][n];if(o){o.focus();o.click();}}
@@ -317,8 +321,10 @@ window.addEventListener('keydown',e=>{
   if(['mindmap-editor','city','diagram-editor'].includes(scr))return;/* ces écrans ont leurs propres raccourcis */
   const ov=$('search-overlay');if(ov&&ov.classList.contains('open'))return;
   const c=combo(e);if(!c)return;
+  /* « Mes notes » ouvertes par-dessus la page : I les ferme, les autres touches ne font rien derrière */
+  if($('knt-w')){if(e.key==='Escape')return;if(c===keyOf(ACT.find(a=>a.id==='notes'))&&!$('knt-v')){e.preventDefault();RUN.notes();}e.stopImmediatePropagation();return;}
   const sp=spOn();
-  const hit=ACT.find(a=>(!a.quiz||inQuiz)&&(!a.sp||sp)&&(!a.spr||remoteOn())&&keyOf(a)===c);
+  const hit=LST().find(a=>(!a.quiz||inQuiz)&&(!a.sp||sp)&&(!a.spr||remoteOn())&&keyOf(a)===c);
   if(hit){e.preventDefault();e.stopImmediatePropagation();try{RUN[hit.id]();}catch(err){console.warn(err);}return;}
   /* touche d'origine qui ne sert plus (réattribuée) : on l'empêche de faire son ancienne action */
   const cu=custom();
@@ -334,7 +340,7 @@ function recKey(e){
   const c=combo(e);if(!c)return;/* touche de modification seule : on attend la suite */
   if(/^[1-5]$/.test(c)||c==='Enter'||c==='ArrowRight'){notify('Cette touche est déjà réservée (1–5, Entrée et → servent toujours au quiz)','err');return;}
   const me=ACT.find(x=>x.id===id)||{};
-  const other=ACT.find(x=>x.id!==id&&keyOf(x)===c&&!((me.soft&&x.quiz)||(me.quiz&&x.soft)));
+  const other=LST().find(x=>x.id!==id&&keyOf(x)===c&&!((me.soft&&x.quiz)||(me.quiz&&x.soft)));
   if(other){setKey(other.id,'');notify(`« ${pretty(c).join(' + ')} » est retirée de « ${other.n} »`,'ok');}
   setKey(id,c);REC=null;drawKeys();
 }
@@ -348,19 +354,19 @@ function setKey(id,k){
 const KTAB='kp_keys_tab';
 function drawKeys(){
   const box=$('kp-keys-body');if(!box)return;
-  const grps=[...new Set(ACT.map(a=>a.grp))],cu=custom();
+  const AL=LST(),grps=[...new Set(AL.map(a=>a.grp))],cu=custom();
   let tab=(()=>{try{return localStorage.getItem(KTAB)||grps[0];}catch(e){return grps[0];}})();
   if(REC){const ra=ACT.find(a=>a.id===REC);if(ra&&ra.grp!==tab&&ra.also!==tab)tab=ra.grp;}
   if(!grps.includes(tab))tab=grps[0];
-  const nChg=g=>ACT.filter(a=>a.grp===g&&Object.prototype.hasOwnProperty.call(cu,a.id)).length;
+  const nChg=g=>AL.filter(a=>a.grp===g&&Object.prototype.hasOwnProperty.call(cu,a.id)).length;
   const inTab=(a,g)=>a.grp===g||a.also===g;
   const soft=(()=>{try{return (localStorage.getItem('kp_fs_soft')||'0')==='1';}catch(e){return false;}})();
   /* v134 : sous « Plein écran », le choix sans message / vrai plein écran */
   const fsMode=()=>`<div class="k134-fsm"><span class="ms">fit_screen</span><span class="k134-fsl">Plein écran avec la touche</span>
       <span class="k134-fst"><button type="button" data-kfs="1" class="${soft?'on':''}" title="Le site cache ses menus. Aucun message.">Sans message<small>menus cachés</small></button><button type="button" data-kfs="0" class="${soft?'':'on'}" title="Cache aussi la barre du navigateur, mais le navigateur affiche « Échap pour quitter » 2 à 3 secondes (impossible à enlever pour un site)">Vrai plein écran<small>message du navigateur 2-3 s</small></button></span></div>`;
-  box.innerHTML=`<div class="kpk-top"><div class="kpk-tabs" role="tablist">${grps.map(g=>`<button type="button" role="tab" class="${g===tab?'on':''}" data-ktab="${esc(g)}">${esc(g)}<small>${ACT.filter(a=>inTab(a,g)).length}</small>${nChg(g)?'<i title="Touches modifiées"></i>':''}</button>`).join('')}</div>
+  box.innerHTML=`<div class="kpk-top"><div class="kpk-tabs" role="tablist">${grps.map(g=>`<button type="button" role="tab" class="${g===tab?'on':''}" data-ktab="${esc(g)}">${esc(g)}<small>${AL.filter(a=>inTab(a,g)).length}</small>${nChg(g)?'<i title="Touches modifiées"></i>':''}</button>`).join('')}</div>
       <button type="button" class="kpk-reset" data-kall title="Remettre toutes les touches d’origine"><span class="ms">restart_alt</span><span>Touches d’origine</span></button></div>
-    <div class="kpk-rows">${ACT.filter(a=>inTab(a,tab)).map(a=>{const k=keyOf(a),rec=REC===a.id,chg=Object.prototype.hasOwnProperty.call(cu,a.id);
+    <div class="kpk-rows">${AL.filter(a=>inTab(a,tab)).map(a=>{const k=keyOf(a),rec=REC===a.id,chg=Object.prototype.hasOwnProperty.call(cu,a.id);
       return `<div class="kpk-row${rec?' rec':''}"><span class="kpk-n" title="${esc(a.n)}">${esc(a.n)}</span>
         <button type="button" class="kpk-key${k?'':' none'}" data-kk="${a.id}" title="Clique puis appuie sur la touche voulue">${rec?'<span class="kpk-wait">Appuie…</span>':k?kbd(k,'kq-kbd'):'Aucune'}</button>
         ${chg?`<button type="button" class="kpk-undo" data-kr="${a.id}" title="Touche d’origine${a.def?' : '+esc(pretty(a.def).join(' + ')):' : aucune'}"><span class="ms">undo</span></button>`:'<span class="kpk-undo-ph"></span>'}</div>`;}).join('')}</div>

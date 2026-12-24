@@ -156,7 +156,7 @@ async function wipeFiles(sb,uid){
     }}
 }
 async function wipeLocal(){
-  try{if(window.indexedDB){const L=indexedDB.databases?(await indexedDB.databases()).map(x=>x.name):['kineplus-cours-annales','kineplus-study','kineplus_audio','kine-sujets','kine-schemas'];L.forEach(n=>{try{n&&indexedDB.deleteDatabase(n);}catch(e){}});}}catch(e){}
+  try{if(window.indexedDB){const L=indexedDB.databases?(await indexedDB.databases()).map(x=>x.name):['kineplus-cours-annales','kineplus-study','kineplus_audio','kine-sujets','kine-schemas','kine-notes','kine-notes-br'];L.forEach(n=>{try{n&&indexedDB.deleteDatabase(n);}catch(e){}});}}catch(e){}
   try{localStorage.clear();sessionStorage.clear();}catch(e){}
 }
 window.kcDeleteAccount=async function(){
@@ -205,11 +205,17 @@ async function adminOpen(open){
   }catch(x){y.innerHTML=`<p class="klg-err">${esc(x.message)}</p>`;}
 }
 window.kcReports=adminOpen;window.kcLegalKit={box,shut,rpc,esc,X};
-let ADM=null;
+let ADM=null,ADU=null;
+/* v193 : « Mes notes » (kc-notes.js) : seulement le compte du responsable, retenu par compte (kp_mes_* n'est jamais synchronisé) */
+window.kcNotesOk=()=>{const u=window.kcSbUser&&window.kcSbUser();try{return !!u&&localStorage.getItem('kp_mes_nt')===u.id;}catch(e){return false;}};
+function mine(){const u=window.kcSbUser&&window.kcSbUser();try{if(u&&localStorage.getItem('kp_mes_adm')==='1'&&!window.kcNotesOk())badge();}catch(e){}nbtn();}
+function nbtn(){const n=$('klg-ntb');if(n)n.hidden=!window.kcNotesOk();}
+D.addEventListener('kc-auth',()=>setTimeout(mine,0));D.addEventListener('kc-mes',mine);
 function mbadge(){const m=$('klg-mesb');if(!m)return;m.hidden=!ADM||!window.kcMes;const n=window.kcMes?kcMes.bugs:0,e=m.querySelector('em');e.textContent=n||'';e.hidden=!n;}
 async function badge(){
-  const b=$('klg-admb');if(!b)return;if(!logged()){b.hidden=true;ADM=null;mbadge();return;}
-  try{if(ADM==null)ADM=!!(await rpc('is_app_admin'));b.hidden=!ADM;mbadge();if(ADM){try{localStorage.setItem('kp_mes_adm','1');}catch(e){}const n=(await rpc('admin_reports',{p_open:true})).length;b.querySelector('em').textContent=n||'';b.querySelector('em').hidden=!n;}}catch(e){b.hidden=true;}
+  const b=$('klg-admb');if(!b)return;if(!logged()){b.hidden=true;ADM=null;mbadge();nbtn();return;}
+  const me=(window.kcSbUser&&window.kcSbUser()||{}).id;if(ADU!==me){ADU=me;ADM=null;}
+  try{if(ADM==null){ADM=!!(await rpc('is_app_admin'));try{if(ADM)localStorage.setItem('kp_mes_nt',me);else if(localStorage.getItem('kp_mes_nt')===me)localStorage.removeItem('kp_mes_nt');}catch(e){}if(window.kcKeysDraw)window.kcKeysDraw();}nbtn();b.hidden=!ADM;mbadge();if(ADM){try{localStorage.setItem('kp_mes_adm','1');}catch(e){}const n=(await rpc('admin_reports',{p_open:true})).length;b.querySelector('em').textContent=n||'';b.querySelector('em').hidden=!n;}}catch(e){b.hidden=true;}
 }
 /* ── carte dans Paramètres → Mes données ── */
 function card(){
@@ -217,10 +223,10 @@ function card(){
   const c=D.createElement('div');c.className='settings-card';c.id='klg-acc';c.dataset.st='data';
   c.innerHTML=`<div class="settings-card-header"><span class="ms" style="font-size:18px;color:var(--primary)">shield_person</span><div><div class="settings-card-title">Confidentialité et compte</div><div class="settings-card-desc">Ce qui est enregistré, les règles du site, et comment tout effacer</div></div></div>
     <div class="k141-bt"><button type="button" class="btn btn-g btn-sm" data-kl="priv"><span class="ms">shield_person</span>Confidentialité</button><button type="button" class="btn btn-g btn-sm" data-kl="cgu"><span class="ms">gavel</span>Conditions d’utilisation</button><button type="button" class="btn btn-g btn-sm" data-kl="ment"><span class="ms">info</span>Mentions légales</button><button type="button" class="btn btn-g btn-sm" data-kl="contact"><span class="ms">mail</span>Nous contacter</button>
-    <button type="button" class="btn btn-p btn-sm" id="klg-admb" hidden><span class="ms">flag</span>Signalements<em hidden></em></button><button type="button" class="btn btn-p btn-sm" id="klg-mesb" hidden><span class="ms">monitoring</span>Fréquentation et bugs<em hidden></em></button></div>
+    <button type="button" class="btn btn-p btn-sm" id="klg-admb" hidden><span class="ms">flag</span>Signalements<em hidden></em></button><button type="button" class="btn btn-p btn-sm" id="klg-mesb" hidden><span class="ms">monitoring</span>Fréquentation et bugs<em hidden></em></button><button type="button" class="btn btn-p btn-sm" id="klg-ntb" hidden><span class="ms">edit_note</span>Mes notes</button></div>
     ${window.kcMes?`<label class="k141-sw klg-mes"><span><b>Compteur anonyme</b><small>${kcMes.refus?'Coupé : ton navigateur demande de ne pas te suivre':'Aide à savoir si le site sert et quand il plante. Ni nom, ni cours, ni cookie'}</small></span><span class="kp-switch"><input type="checkbox" id="klg-mes"${kcMes.on()?' checked':''}${kcMes.refus?' disabled':''}><span></span></span></label>`:''}
     <button type="button" class="klg-delb" onclick="kcDeleteAccount()"><span class="ms">person_remove</span>Supprimer mon compte</button>`;
-  p.appendChild(c);$('klg-admb').addEventListener('click',()=>adminOpen(true));$('klg-mesb').addEventListener('click',()=>window.kcMes.open());if($('klg-mes'))$('klg-mes').addEventListener('change',e=>window.kcMes.set(e.target.checked));D.addEventListener('kc-mes',mbadge);badge();
+  p.appendChild(c);$('klg-admb').addEventListener('click',()=>adminOpen(true));$('klg-mesb').addEventListener('click',()=>window.kcMes.open());$('klg-ntb').addEventListener('click',()=>window.kcNotesOpen());if($('klg-mes'))$('klg-mes').addEventListener('change',e=>window.kcMes.set(e.target.checked));D.addEventListener('kc-mes',mbadge);badge();
 }
 if($('mg-panel-settings')){card();new MutationObserver(()=>{if(D.body.dataset.screen==='manage'){card();badge();}}).observe(D.body,{attributes:true,attributeFilter:['data-screen']});}
 if(location.hash==='#compte')setTimeout(()=>{if(window.kcSettings)window.kcSettings('data');},900);
