@@ -582,7 +582,7 @@ const RR_MIN=-1;   // note minimale de l'IA de relecture pour relier (réglée s
 /* v195 : ~8 fois plus rapide. Avant : chaque question relue seule contre ~10-20 passages. Maintenant :
    1. une petite IA (loadSorter) lit tout le cours et toutes les questions (quelques secondes) ; avec les mots (BM25),
       elle classe les passages de chaque idée ;
-   2. l'IA de relecture note les 2 premiers, puis les 2 suivants seulement s'il reste un doute (RR_HI / RR_LO) ;
+   2. l'IA de relecture note les 2 premiers (4 si l'annale a 300 questions ou moins), puis autant de suivants seulement s'il reste un doute (RR_HI / RR_LO) ;
    3. les couples de toutes les questions sont mélangés et triés par longueur, par paquets de 32. */
 const RR_K=2,RR_HI=1,RR_LO=-3,RR_W=.045;
 const leftTxt=s=>s<50?' · encore moins d’une minute':` · encore environ ${Math.max(1,Math.round(s/60))} min`;
@@ -613,7 +613,7 @@ async function rerankMatch(segs,qs,prog){
     qv=await sortVecs(ext,U.map(x=>x.a),'query: ',f=>prog(`L’IA lit les ${qs.length} questions…`,.05+f*.05));
   }catch(e){if(e&&e.kind==='stop')throw e;console.warn('[cours-annales] tri par les mots seulement',e);sv=qv=null;}
   /* classement des passages de chaque idée */
-  const K=sv?RR_K:3;let lastQ=null,lq=null,mq=1;
+  const K=qs.length<=300?RR_K*2:sv?RR_K:3;let lastQ=null,lq=null,mq=1;
   for(let n=0;n<U.length;n++){
     const x=U[n];
     if(x.q!==lastQ){lastQ=x.q;lq=bm25(ix,unitWeights({main:x.q.text+' '+x.q.answers.join(' '),ctx:''}));mq=.01;for(const v of lq)if(v>mq)mq=v;}
@@ -639,8 +639,8 @@ async function rerankMatch(segs,qs,prog){
     const tot=todo.reduce((a,p)=>a+p.n,0)||1;let done=0;const t0=performance.now();
     for(let k=0;k<todo.length;k+=32){
       const c=todo.slice(k,k+32),f=done/tot;
-      if(done)speed=done/(performance.now()-t0);
-      const left=speed&&done>tot*.03?((tot-done)+(r?0:tot*.55))/speed/1000:0;
+      if(done>tot*.03)speed=done/(performance.now()-t0);
+      const left=speed&&(r||done>tot*.03)?((tot-done)+(r?0:tot*.55))/speed/1000:0;
       prog(`L’IA relit ton cours pour les ${qs.length} questions${left?leftTxt(left):'…'}`,.12+.88*(r?R1+(1-R1)*f:R1*f));
       const sc=await rrPairs(rr,c);
       c.forEach((p,j)=>{p.s=sc[j];done+=p.n;});
