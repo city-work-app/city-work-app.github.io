@@ -166,3 +166,5 @@ body.cobalt #kx-qcm .k141-fav.kx-cs{margin-bottom:24px}
   body.cobalt .k178-g{grid-template-columns:1fr;gap:8px}
 }
 @media (prefers-reduced-motion:reduce){.k178-chev{transition:none}}
+/* v197 : cours tout juste créé, montré un instant */
+.k178-tl.k197-new{outline:2px solid var(--kc-primary);outline-offset:2px}

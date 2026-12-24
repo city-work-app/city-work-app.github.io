@@ -77,6 +77,9 @@ function groups(m,L,rs,q){
 function noStat(ids,v){(G('courses',[])||[]).forEach(c=>{if(ids.includes(c.id)){if(v)c.nostat=1;else delete c.nostat;}});if(typeof saveAll==='function')saveAll();renderQcm();
   notif(v?pl(ids.length,'cours','cours')+' : plus compté'+(ids.length>1?'s':'')+' dans tes pourcentages':'De nouveau compté dans tes stats','ok');}
 window.kcNoStat=noStat;
+/* v197 : un cours créé depuis moins de 7 jours est toujours montré, même sans question (la date est dans son id, voir uid() de data.js), les derniers créés d'abord */
+const bornAt=id=>{const t=/^[a-z0-9]{11,}$/.test(id||'')?parseInt(id.slice(0,8),36):0;return t>16e11&&t<Date.now()+6e4?t:0;};
+const freshC=id=>Date.now()-bornAt(id)<6048e5;
 function renderQcm(){
   const el=$('kx-qcm');if(!el)return;
   const B=byCourse(),M=mats(B),live=M.filter(m=>!m.arch),done=M.filter(m=>m.arch&&m.n);
@@ -108,9 +111,9 @@ function renderQcm(){
   const sec=m=>{
     let L=m.L;if(q&&!fold(m.f.name).includes(q))L=L.filter(x=>fold(x.c.name+' '+(x.sf?x.sf.name:'')).includes(q));
     if(q&&!L.length)return '';
-    const full=L.filter(x=>x.s.n),none=L.filter(x=>!x.s.n),op=q||sel===m.f.id||!col[m.f.id],p=m.sn?Math.round(m.sok/m.sn*100):0;
-    const showNone=sel===m.f.id||none.length<3||q;
-    const body=!op?'':`${groups(m,SEL.on&&SEL.f===m.f.id?L:full.concat(showNone?none:[]),rs,q)}${!m.L.length?`<div class="k178-g">${k178.tile({cls:'none',attr:`data-kq="nc" data-id="${m.f.id}"`,name:'Créer un cours',tr:1,meta:'Cette matière est vide',pv:k178.sq('add')})}</div>`:''}${!showNone&&none.length?`<button type="button" class="k178-more" data-kq="f" data-id="${m.f.id}">${pl(none.length,'cours','cours')} sans question</button>`:''}`;
+    const full=L.filter(x=>x.s.n),fr=L.filter(x=>!x.s.n&&freshC(x.c.id)).sort((a,b)=>Math.floor(bornAt(b.c.id)/6e4)-Math.floor(bornAt(a.c.id)/6e4)),none=L.filter(x=>!x.s.n&&!freshC(x.c.id)),op=q||sel===m.f.id||!col[m.f.id],p=m.sn?Math.round(m.sok/m.sn*100):0;
+    const vid=!!J('kp_qcm_vides',{})[m.f.id],showNone=sel===m.f.id||none.length<3||q||vid;
+    const body=!op?'':`${groups(m,SEL.on&&SEL.f===m.f.id?L:fr.concat(full,showNone?none:[]),rs,q)}${!m.L.length?`<div class="k178-g">${k178.tile({cls:'none',attr:`data-kq="nc" data-id="${m.f.id}"`,name:'Créer un cours',tr:1,meta:'Cette matière est vide',pv:k178.sq('add')})}</div>`:''}${none.length>2&&sel!==m.f.id&&!q&&!(SEL.on&&SEL.f===m.f.id)?`<button type="button" class="k178-more" data-kq="vid" data-id="${m.f.id}" aria-expanded="${vid}">${vid?'Cacher les':'Voir les'} ${none.length} cours sans question</button>`:''}`;
     return k178.fold({name:m.f.name,color:m.f.color||'',open:op,cls:'kx-mat',sec:`data-mid="${m.f.id}"`,head:`data-kq="fold" data-id="${m.f.id}"`,meta:`${pl(m.L.length,'cours','cours')} · ${pl(m.n,'question')}`,p:m.n?p:null,
       play:m.n?`data-kq="all" data-id="${m.f.id}"`:'',menu:`data-kq="mm" data-id="${m.f.id}"`,mcls:'kx-mb',body});};
   const shown=sel?M.filter(m=>m.f.id===sel):live;
@@ -121,6 +124,13 @@ function renderQcm(){
   if(SEL.on){const sec=list.querySelector(`.kx-mat[data-mid="${SEL.f}"]`);if(sec){sec.insertAdjacentHTML('beforeend',`<div class="k125-bar" id="k129-bar"><b></b><small>Maj + clic : plusieurs d’affilée</small><button type="button" class="btn btn-sm btn-g" data-sel="all"></button><button type="button" class="btn btn-sm btn-g" data-sel="ns" title="Compter ou non ces cours dans tes pourcentages"><span class="ms">bar_chart_off</span>Hors stats</button><button type="button" class="btn btn-sm k125-bad" data-sel="del"><span class="ms">delete</span>Supprimer…</button><button type="button" class="btn btn-sm btn-g" data-sel="end">Terminer</button></div>`);selBar();}else SEL.on=false;}
 }
 window.kcQcmRender=()=>{if($('kx-qcm'))renderQcm();};
+/* v197 : après « Nouveau cours » depuis cette page (saveCourse, content.js) : on ouvre sa matière et on montre sa tuile */
+window.kcQcmShow=cid=>{const c=(G('courses',[])||[]).find(x=>x.id===cid);if(!c||!$('kx-qcm'))return;
+  Q='';const f=LS('kp_qcm_f','');if(f&&f!==c.folderId)SS('kp_qcm_f','');
+  [['kp_qcm_col',c.folderId],['kp_qcm_gcol',c.subFolderId||'x'+c.folderId]].forEach(([k,i])=>{const o=J(k,{});if(o[i]){delete o[i];JS(k,o);}});
+  renderQcm();
+  /* la fermeture de la fenêtre remet la page à sa place juste après : on se déplace ensuite */
+  setTimeout(()=>{const t=document.querySelector(`#kx-qcm #kx-list [data-id="${CSS.escape(cid)}"]`);if(!t)return;t.scrollIntoView({block:'center'});t.classList.add('k197-new');setTimeout(()=>t.classList.remove('k197-new'),2600);},160);};
 /* v129 : supprimer des cours depuis la page QCM (un seul : menu ⋯ ; plusieurs : « Sélectionner ») → fenêtre de kc-v125.js
    (tout / seulement les questions / seulement les PDF) */
 const selIds=()=>[...document.querySelectorAll('#kx-qcm [data-pk]')].map(x=>x.dataset.pk);
@@ -172,6 +182,7 @@ const ACT={
   go(id){const c=(G('courses',[])||[]).find(x=>x.id===id);if(!c)return;setCur(c.folderId,id);startCourse();},
   add:addTo,
   nc:newCourse,
+  vid(id){const o=J('kp_qcm_vides',{});if(o[id])delete o[id];else o[id]=1;JS('kp_qcm_vides',o);const y=window.scrollY;renderQcm();window.scrollTo(0,y);},
   res(k){if(typeof kcResume==='function')kcResume(k);},
   all(id){setCur(id);startMatiere();},
   due(){kcLaunchDailySRS();},

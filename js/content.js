@@ -1255,7 +1255,7 @@ function saveEQ(){
 // ════════════════════════════════════════════
 // FOLDER/COURSE CRUD
 // ════════════════════════════════════════════
-function saveFolder(){const name=document.getElementById('nf-name').value.trim();if(!name){showNotif('Donne un nom à la matière.','err');return;}folders.push({id:uid(),name,color:selC});saveAll();closeModal('modal-nf');renderHome();if(typeof renderMatieresHub==='function')renderMatieresHub();showNotif('Matière créée : '+name,'ok');}
+function saveFolder(){const name=document.getElementById('nf-name').value.trim();if(!name){showNotif('Donne un nom à la matière.','err');return;}folders.push({id:uid(),name,color:selC});saveAll();closeModal('modal-nf');renderHome();if(typeof renderMatieresHub==='function')renderMatieresHub();if(document.body.dataset.screen==='qcm-hub'&&window.kcQcmRender)window.kcQcmRender();showNotif('Matière créée : '+name,'ok');}
 function deleteFolder(fid){const f=folders.find(x=>x.id===fid);const fc=courses.filter(c=>c.folderId===fid);const nq=questions.filter(q=>fc.some(c=>c.id===q.courseId)).length;showConfirm(`Supprimer "${f.name}" ?`,`${fc.length} cours et ${nq} questions seront supprimés définitivement.`,'Supprimer',()=>{const cids=fc.map(c=>c.id);questions=questions.filter(q=>!cids.includes(q.courseId));courses=courses.filter(c=>c.folderId!==fid);subFolders=subFolders.filter(s=>s.folderId!==fid);folders=folders.filter(x=>x.id!==fid);delete archivedFolders[fid];// Nettoyer kp_exam_folders
 const ef=JSON.parse(localStorage.getItem('kp_exam_folders')||'[]').filter(id=>id!==fid);if(ef.length)localStorage.setItem('kp_exam_folders',JSON.stringify(ef));else localStorage.removeItem('kp_exam_folders');saveAll();renderHome();if(typeof renderDesktopSidebar==='function')renderDesktopSidebar();});}
 let _ncMode = 'single';
@@ -1284,6 +1284,8 @@ function updateNCBulkPreview() {
 function saveCourse(){
   const inSub=document.getElementById('screen-subfolder').classList.contains('active');
   const sfid=inSub?curSF:null;
+  const n0=courses.length,hub=document.body.dataset.screen==='qcm-hub';
+  const redraw=()=>{if(inSub)renderSubFolder();else renderMatiere();if(hub&&window.kcQcmShow)window.kcQcmShow(courses[n0].id);};   /* v197 : la page QCM montre tout de suite le nouveau cours */
   if(_ncMode==='bulk'){
     const prefix=(document.getElementById('nc-prefix').value||'Thème').trim();
     const from=parseInt(document.getElementById('nc-from').value)||1;
@@ -1292,13 +1294,13 @@ function saveCourse(){
     const count=to-from+1;
     for(let i=from;i<=to;i++){courses.push({id:uid(),folderId:curF,subFolderId:sfid||null,name:`${prefix} ${i}`});}
     saveAll();closeModal('modal-nc');
-    if(inSub){renderSubFolder();}else{renderMatiere();}
+    redraw();
     showNotif(`${count} cours créés ✓`,'ok');
   } else {
     const name=document.getElementById('nc-name').value.trim();if(!name){showNotif('Donne un nom au cours.','err');return;}
     courses.push({id:uid(),folderId:curF,subFolderId:sfid||null,name});
     saveAll();closeModal('modal-nc');
-    if(inSub){renderSubFolder();}else{renderMatiere();}
+    redraw();
     showNotif('Cours créé : '+name,'ok');
   }
 }
