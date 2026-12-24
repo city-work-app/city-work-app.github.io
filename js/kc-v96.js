@@ -238,41 +238,90 @@ function parsePages(t,n){const s=new Set();String(t||'').replace(/(\d+)\s*(?:[-�
 const npg=n=>n+' page'+(n>1?'s':'');
 function dlOpen(btn){
   const k=K(),V=k.VV();if(!V)return;D.querySelectorAll('.k96-dl').forEach(x=>x.remove());
-  const ca=inCA()&&!V.P.solo;let doc=ca?'course':curDoc(),sel=new Set(),busy=false;   /* v132 : toujours « Le cours » d'abord */
+  const ca=inCA()&&!V.P.solo;let doc=ca?'course':curDoc(),sel=new Set(),busy=false,man=new Map();   /* v132 : toujours « Le cours » d'abord */
   const m=D.createElement('div');m.className='k91-pop k96-dl';D.body.appendChild(m);
-  const draw=()=>{const T=themesOf(doc).filter(t=>!t.flat||themesOf(doc).length<60),n=pagesN(doc),cur=k.curP(doc),ci=T.reduce((a,t,i)=>t.p<=cur?i:a,-1),P=prompts_(),ps=LS('kp_k96_pr','');
+  const draw=()=>{const T=themesOf(doc).filter(t=>!t.flat||themesOf(doc).length<60),n=pagesN(doc),cur=k.curP(doc),ci=T.reduce((a,t,i)=>t.p<=cur?i:a,-1),P=prompts_(),ps=LS('kp_k96_pr',''),many=T.length>1||!!(T[0]&&T[0].k150);   /* k150 : QCM limité à un seul thème d'un gros PDF */
     m.innerHTML=`<div class="k91-ph"><span class="ms">download</span>Télécharger / extraire</div>
       ${ca?`<div class="k91-tg"><button data-dd="course" class="${doc==='course'?'on':''}"><span class="ms">menu_book</span>Le cours</button><button data-dd="annale" class="${doc==='annale'?'on':''}"><span class="ms">quiz</span>L’annale</button></div>`:''}
       <button class="k96-all" data-a="all"><span class="ms">picture_as_pdf</span><span><b>Tout le document modifié</b><small>${n} pages, avec tes surlignages, textes, photos et notes</small></span><span class="ms">download</span></button>
-      ${T.length>1?`<label class="k91-lab">Ou seulement un ou plusieurs thèmes</label>
+      ${many?`<label class="k91-lab">Ou seulement un ou plusieurs thèmes</label>
       <div class="k96-tl">${T.map((t,i)=>{const r=range(T,i,doc);return `<label class="${i===ci?'cur':''}"><input type="checkbox" data-i="${i}" ${sel.has(i)?'checked':''}><span><b>${esc(t.label)}${i===ci?'<u>tu es ici</u>':''}</b>${esc(t.tt||t.title||'')}</span><em><b>${npg(r[1]-r[0]+1)}</b>${r[0]===r[1]?`page ${r[0]}`:`page ${r[0]} à ${r[1]}`}</em></label>`;}).join('')}</div>`:''}
-      <label class="k91-lab">${T.length>1?'Ou des pages':'Ou seulement des pages'}</label><input class="k96-pg" type="text" placeholder="ex. 397-421, 430">
+      <label class="k91-lab">${many?'Ou des pages':'Ou seulement des pages'}</label><input class="k96-pg" type="text" placeholder="ex. 397-421, 430">
       <label class="k96-one" ${sel.size>1?'':'hidden'}><input type="checkbox" data-one ${LS('kp_k96_one','0')==='1'?'checked':''}>Un fichier par thème</label>
       <button class="k96-go" data-a="ex" ${sel.size?'':'disabled'}><span class="ms">content_cut</span><span class="k96-gl">Extraire en PDF</span></button>
       <div class="k96-ia"><div class="k96-iah"><span class="ms">auto_awesome</span>Faire faire les QCM par une IA</div>
-        ${P.length?`<select class="k96-pr">${P.map(p=>`<option value="${esc(p.id||p.name)}" ${String(p.id||p.name)===ps?'selected':''}>${esc(p.name||'Consigne')}</option>`).join('')}</select><button data-a="cp"><span class="ms">content_copy</span>Copier la consigne</button>`:'<small>Ajoute une consigne dans le Studio : tu pourras la copier ici.</small>'}
+        <select class="k96-pr" aria-label="Consigne">${P.map(p=>`<option value="${esc(p.id||p.name)}" ${String(p.id||p.name)===ps?'selected':''} translate="no">${esc(p.name||'Consigne')}</option>`).join('')}<option value="_cw" ${ps==='_cw'||!P.length?'selected':''}>Consigne conseillée par City Work</option></select>
+        <div class="k96-q"></div>
+        <button data-a="cp"><span class="ms">content_copy</span><span class="k96-cl">Copier la consigne</span></button>
         <div class="k96-ias"><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a></div>
-        <small>Extrais le thème, copie la consigne, puis dépose le PDF dans l’IA et colle la consigne.</small></div>`;
+        <small>Extrais les thèmes, copie la consigne, puis dépose les PDF dans l’IA et colle la consigne.</small>
+        <button data-a="back" hidden><span class="ms">content_paste</span>J’ai la réponse : ranger par thème</button></div>`;
     const c=m.querySelector('.k96-tl .cur');if(c)c.parentNode.scrollTop=c.offsetTop-c.parentNode.offsetTop-70;
   };
-  draw();k.place(m,btn&&btn.isConnected?btn:D.body);
-  const upd=()=>{const n=sel.size,pg=m.querySelector('.k96-pg').value.trim(),b=m.querySelector('[data-a="ex"]');b.disabled=!n&&!pg;
+  /* v198 : nombre de questions de chaque thème coché, calculé avec ses pages (réglages partagés avec « QCM de plusieurs documents », kc-lot.js) */
+  const Q=window.kcLotDl,pv=()=>{const s=m.querySelector('.k96-pr');return s?s.value:'';},pn=v=>{const p=prompts_().find(x=>String(x.id||x.name)===v);return p?String(p.name||''):'';};
+  const qmap=()=>{try{return JSON.parse(LS('kp_k96_q','{}'))||{};}catch(e){return {};}};
+  const qon=()=>{const v=pv(),s=qmap()[v];return v==='_cw'||(s==null?!/surlign|subray|highlight|annot/i.test(pn(v)):!!s);};   /* une consigne de surlignage n'a pas de nombre de questions */
+  const lab=(t,sep)=>t.label+(t.tt||t.title?sep+(t.tt||t.title):'');
+  const seq=(x,y)=>{const o=[];for(let i=x;i<=y;i++)o.push(i);return o;};
+  /* les PDF que « Extraire » va créer, et ce que chacun contient */
+  const jobsOf=()=>{const T=themesOf(doc),nm=nameOf(doc),pg=m.querySelector('.k96-pg').value.trim(),S=[...sel].sort((x,y)=>x-y),one=S.length>1&&m.querySelector('[data-one]').checked;
+    if(one)return S.map(i=>({ps:seq(...range(T,i,doc)),name:lab(T[i],' - '),S:[i],pg:''}));
+    if(!S.length&&!pg)return [];
+    const ps=new Set();S.forEach(i=>seq(...range(T,i,doc)).forEach(p=>ps.add(p)));parsePages(pg,pagesN(doc)).forEach(p=>ps.add(p));
+    return [{ps:[...ps].sort((x,y)=>x-y),name:S.length===1&&!pg?lab(T[S[0]],' - '):S.length?nm+' - '+S.map(i=>T[i].label).join(', '):nm+' - p. '+pg,S,pg}];};
+  const docsOf=()=>{const T=themesOf(doc),o=[];jobsOf().forEach(j=>{if(!j.ps.length)return;const file=safe(j.name)+'.pdf',alone=j.S.length+(j.pg?1:0)===1,pos=p=>j.ps.indexOf(p)+1;
+      j.S.forEach(i=>{const r=range(T,i,doc);o.push(Object.assign({k:'t'+i,name:lab(T[i],' · ').slice(0,90),file,pages:r[1]-r[0]+1},alone?{}:{a:pos(r[0]),b:pos(r[1])}));});
+      if(j.pg){const x=parsePages(j.pg,pagesN(doc)).filter(p=>!j.S.some(i=>{const r=range(T,i,doc);return p>=r[0]&&p<=r[1];}));
+        if(x.length){const a=pos(x[0]),b=pos(x[x.length-1]);o.push(Object.assign({k:'pg',name:'Pages '+j.pg.slice(0,60),file,pages:x.length},alone||b-a+1!==x.length?{}:{a,b}));}}});
+    /* PDF d'un seul thème, rien de choisi : tout le document (bouton « Tout le document modifié ») */
+    if(!o.length&&!m.querySelector('.k96-tl')&&pagesN(doc)&&!m.querySelector('.k96-pg').value.trim())o.push({k:'all',name:nameOf(doc).replace(/_+/g,' ').slice(0,90),file:safe(nameOf(doc)+' (modifié)')+'.pdf',pages:pagesN(doc)});
+    o.forEach(d=>{d.n=man.get(d.k)||null;});return o;};
+  const wantQ=d=>d.n||Q.auto(d.pages),qs=n=>n+' question'+(n>1?'s':'');
+  const qtot=()=>{const l=m.querySelector('.k96-cl');if(!l)return;const n=Q&&qon()?docsOf().reduce((s,d)=>s+wantQ(d),0):0;l.textContent='Copier la consigne'+(n?' · '+qs(n):'');};
+  const qrow=d=>`<div class="k96-qr" data-k="${d.k}"><span><b translate="no">${esc(d.name)}</b><small>${npg(d.pages)}${d.n?'<button type="button" data-q="auto">remettre auto</button>':''}</small></span><button type="button" data-q="dec" aria-label="Moins de questions"><i class="ms">remove</i></button><input type="text" inputmode="numeric" data-no-step value="${wantQ(d)}" aria-label="Nombre de questions" autocomplete="off"><button type="button" data-q="inc" aria-label="Plus de questions"><i class="ms">add</i></button></div>`;
+  const qdraw=only=>{const b=m.querySelector('.k96-q');if(!b||!Q)return;const on=qon(),c=Q.cfg(),A=on?docsOf():[];
+    if(!only||!b.querySelector('.k96-ql'))b.innerHTML=`${pv()==='_cw'?'':`<label class="k96-qt"><input type="checkbox" data-qon ${on?'checked':''}>Nombre de questions selon les pages</label>`}
+      ${on?`<div class="k96-qc"><label><input type="range" class="kc-range" min="0.1" max="2" step="0.05" value="${c.coef}" data-no-step data-qc="coef" aria-label="Questions par page"><output></output></label>
+        <label>Au moins <input type="text" inputmode="numeric" data-no-step data-qc="min" value="${c.min||''}" placeholder="0"></label><label>Au plus <input type="text" inputmode="numeric" data-no-step data-qc="max" value="${c.max||''}" placeholder="∞"></label></div><div class="k96-ql"></div>`:''}`;
+    if(on){b.querySelector('output').textContent=String(+c.coef.toFixed(2)).replace('.',',')+' par page';const l=b.querySelector('.k96-ql'),y=l.scrollTop;l.innerHTML=A.length?A.map(qrow).join(''):`<small>${m.querySelector('.k96-tl')?'Coche des thèmes plus haut : le nombre de questions de chacun s’affiche ici.':'Ces pages n’existent pas dans ce PDF.'}</small>`;l.scrollTop=y;}
+    qtot();const r=m.getBoundingClientRect();if(m.style.top&&r.bottom>innerHeight-8)m.style.top=Math.max(8,Math.round(innerHeight-m.offsetHeight-8))+'px';};   /* la liste a grandi : la fenêtre reste dans l'écran */
+  const qback=()=>{const b=m.querySelector('[data-a="back"]');if(b&&Q)b.hidden=!Q.state().docs;};
+  /* où ranger la réponse : la matière dont les cours portent les mêmes titres, sinon celle du cours ouvert, sinon une nouvelle */
+  const same=(a,b)=>{const A=tk(a),B=tk(b),c=[...A].filter(w=>B.has(w)).length;return c>1?c/Math.min(A.size,B.size)>=.6:c===1&&A.size===1&&B.size===1;};   /* « patología » en commun ne suffit pas */
+  const destOf=A=>{const H={};let best='',bs=0;try{const F=new Set(folders.filter(f=>f.type!=='annales'&&!f.isAnnale).map(f=>f.id));
+      courses.forEach(c=>{if(!F.has(c.folderId))return;const k=c.subFolderId?'s:'+c.subFolderId:'f:'+c.folderId;(H[k]=H[k]||[]).push(c.name);});
+      Object.keys(H).forEach(k=>{const s=A.filter(d=>H[k].some(n=>same(d.name,n))).length;if(s>bs){bs=s;best=k;}});
+      if(bs<A.length/2)best='';
+      if(!best&&doc==='study'&&ST()){const c=courses.find(x=>x.id===ST().cid);if(c&&F.has(c.folderId))best=c.subFolderId?'s:'+c.subFolderId:'f:'+c.folderId;}}catch(e){}
+    return best||'new';};
+  const copyT=async t=>{try{await navigator.clipboard.writeText(t);return true;}catch(e){const a=D.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';D.body.appendChild(a);a.select();let ok=false;try{ok=D.execCommand('copy');}catch(x){}a.remove();return ok;}};
+  draw();qdraw();qback();k.place(m,btn&&btn.isConnected?btn:D.body);
+  const upd=()=>{qdraw(true);const n=sel.size,pg=m.querySelector('.k96-pg').value.trim(),b=m.querySelector('[data-a="ex"]');b.disabled=!n&&!pg;
     /* v98 : nombre total de pages dans le bouton */
     const T=themesOf(doc),ps=new Set();sel.forEach(i=>{const r=range(T,i,doc);for(let p=r[0];p<=r[1];p++)ps.add(p);});parsePages(pg,pagesN(doc)).forEach(p=>ps.add(p));
     m.querySelector('.k96-gl').textContent=(n===1?`Extraire ${T[[...sel][0]].label}`:n>1?`Extraire ${n} thèmes`:pg?'Extraire ces pages':'Extraire en PDF')+(ps.size?` · ${npg(ps.size)}`:'');m.querySelector('.k96-one').hidden=n<2;};
   m.addEventListener('pointerdown',e=>e.stopPropagation());m.addEventListener('keydown',e=>e.stopPropagation());
-  m.addEventListener('input',e=>{if(e.target.classList.contains('k96-pg'))upd();});
-  m.addEventListener('change',e=>{const t=e.target;if(t.dataset.i!=null){const i=+t.dataset.i;t.checked?sel.add(i):sel.delete(i);upd();}else if(t.dataset.one!=null)SS('kp_k96_one',t.checked?'1':'0');else if(t.classList.contains('k96-pr'))SS('kp_k96_pr',t.value);});
-  m.addEventListener('click',async e=>{const d=e.target.closest('[data-dd]');if(d){doc=d.dataset.dd;sel.clear();draw();return;}
+  const nOf=v=>{const x=String(v).match(/\d+/);return x?Math.min(9999,+x[0]):0;};
+  m.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('k96-pg')){man.delete('pg');upd();}
+    else if(t.dataset.qc){Q.set({[t.dataset.qc]:t.dataset.qc==='coef'?+t.value:nOf(t.value)});qdraw(true);}
+    else if(t.closest('.k96-qr')){const n=nOf(t.value);if(n){man.set(t.closest('.k96-qr').dataset.k,n);qtot();}}});
+  m.addEventListener('change',e=>{const t=e.target;if(t.dataset.i!=null){const i=+t.dataset.i;t.checked?sel.add(i):sel.delete(i);upd();}else if(t.dataset.one!=null){SS('kp_k96_one',t.checked?'1':'0');qdraw(true);}else if(t.classList.contains('k96-pr')){SS('kp_k96_pr',t.value);qdraw();}
+    else if(t.dataset.qon!=null){const o=qmap();o[pv()]=t.checked?1:0;SS('kp_k96_q',JSON.stringify(o));qdraw();}else if(t.closest('.k96-qr'))qdraw(true);});
+  m.addEventListener('click',async e=>{const d=e.target.closest('[data-dd]');if(d){doc=d.dataset.dd;sel.clear();man.clear();draw();qdraw();qback();return;}
+    const q=e.target.closest('[data-q]');if(q){const k=q.closest('.k96-qr').dataset.k,x=docsOf().find(z=>z.k===k),a=q.dataset.q;if(!x)return;if(a==='auto')man.delete(k);else man.set(k,Math.max(1,wantQ(x)+(a==='inc'?1:-1)));qdraw(true);const f=m.querySelector(`.k96-qr[data-k="${k}"] [data-q="${a}"]`);if(f)f.focus();return;}
     const a=e.target.closest('[data-a]');if(!a||busy)return;
-    if(a.dataset.a==='cp'){const v=m.querySelector('.k96-pr').value,p=prompts_().find(x=>String(x.id||x.name)===v);if(p){try{await navigator.clipboard.writeText(String(p.content));a.innerHTML='<span class="ms">check</span>Consigne copiée';setTimeout(()=>{if(a.isConnected)a.innerHTML='<span class="ms">content_copy</span>Copier la consigne';},2200);}catch(x){notify('Copie impossible','err');}}return;}
+    if(a.dataset.a==='back'){m.remove();window.kcLotOpen({step:3});return;}
+    if(a.dataset.a==='cp'){const v=pv(),p=prompts_().find(x=>String(x.id||x.name)===v),A=Q&&qon()?docsOf():[];let t=p?String(p.content):'';
+      if(!A.length&&!p){notify('Coche d’abord un ou plusieurs thèmes','err');return;}
+      if(A.length){const l=Q.lost(A);if(l&&typeof kcConfirm==='function'&&!await kcConfirm(`Tu as déjà collé ${qs(l)} pour d’autres thèmes, sans les importer. Les remplacer ?`,{ok:'Remplacer',danger:true}))return;
+        t=Q.make({src:v==='_cw'?'':v,docs:A.map(({k,...d})=>d),dest:destOf(A),newf:nameOf(doc).replace(/_+/g,' ').slice(0,60)});}
+      if(!await copyT(t)){notify('Copie impossible','err');return;}
+      qback();const i=a.querySelector('.ms'),c=a.querySelector('.k96-cl');i.textContent='check';c.textContent='Consigne copiée';setTimeout(()=>{if(a.isConnected){i.textContent='content_copy';qtot();}},2200);return;}
     if(inCA()&&!K().VV().pdf[doc]){const x=D.querySelector(`#ca-viewer .ca-seg-doc [data-d="${doc}"]`);if(x)x.click();for(let i=0;i<60&&!K().VV().pdf[doc];i++)await new Promise(r=>setTimeout(r,100));}
-    const T=themesOf(doc),jobs=[],nm=nameOf(doc),pg=m.querySelector('.k96-pg').value.trim(),seq=(x,y)=>{const o=[];for(let i=x;i<=y;i++)o.push(i);return o;};
+    const jobs=[],nm=nameOf(doc);
     if(a.dataset.a==='all')jobs.push([null,nm+' (modifié)']);
-    else{const S=[...sel].sort((x,y)=>x-y);
-      const lab=i=>T[i].label+(T[i].tt||T[i].title?' - '+(T[i].tt||T[i].title):'');
-      if(S.length>1&&m.querySelector('[data-one]').checked)S.forEach(i=>jobs.push([seq(...range(T,i,doc)),lab(i)]));
-      else if(S.length||pg){const ps=new Set();S.forEach(i=>seq(...range(T,i,doc)).forEach(p=>ps.add(p)));parsePages(pg,pagesN(doc)).forEach(p=>ps.add(p));if(!ps.size){notify('Pages introuvables','err');return;}jobs.push([[...ps].sort((x,y)=>x-y),S.length===1&&!pg?lab(S[0]):S.length?nm+' - '+S.map(i=>T[i].label).join(', '):nm+' - p. '+pg]);}}
+    else{jobsOf().forEach(j=>jobs.push([j.ps,j.name]));if(!jobs.length||!jobs[0][0].length){notify('Pages introuvables','err');return;}}
     busy=true;m.classList.add('busy');const g=a.querySelector('b,.k96-gl')||a,old=g.textContent;
     try{for(const [ps,name] of jobs){save(await build(doc,ps,t=>{g.textContent=t;}),name);await new Promise(r=>setTimeout(r,350));}notify(jobs.length>1?`${jobs.length} PDF dans tes téléchargements`:'PDF enregistré dans tes téléchargements','ok');}
     catch(x){console.error('[v96] export',x);notify('Export impossible : '+(x&&x.message||x),'err');}

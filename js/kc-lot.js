@@ -10,6 +10,8 @@
      3 Ranger     : réponse collée en une ou plusieurs fois (read), lue par parseQCM, rangée grâce aux lignes
                     « === DOC n : nom === » ; compteur reçu / demandé, demande du reste (missing), un cours par document.
    Stockage : kp_lot (lot en cours, avec les questions déjà reçues), kp_lot_cfg (coefficient, au moins, au plus).
+   v198 (24 déc. 2026) : kcLotDl = même calcul et même consigne depuis « Télécharger / extraire » (kc-v96.js) ;
+     titres reconnus par numéro de Tema ou par nom (nameIdx) ; kcLotOpen({step:3}) et kcLotOpen({text}) = ranger directement.
    Script classique. Styles : kc-lot.css.
    ========================================================= */
 (function(){
@@ -65,12 +67,12 @@ C. Proposition
 D. Proposition
 Réponse correcte : B
 Feedback : Explication courte`;
-function base(){const p=L.src&&studio().find(x=>x.id===L.src);let t=p?String(p.content):DEF;
+function base(){const p=L.src&&studio().find(x=>String(x.id||x.name)===String(L.src));let t=p?String(p.content):DEF;
   t=t.replace(/\s*\[\s*(?:COLLEZ?|INS[ÉE]REZ?|METS?|METTEZ)\b[^\]]*\]\s*$/i,'').trim();
   return /r[ée]ponse\s*correcte\s*:/i.test(t)?t:t+'\n\n'+FMT;}
 function kindOf(d){if(d.kind==='own')return (d.note||'').trim();const k=KIND.find(x=>x[0]===d.kind);return k?k[2]:'';}
 const head=(d,i)=>`=== DOC ${i+1} : ${d.name} ===`;
-function where(d){return (d.file?`fichier « ${d.file} »`:'')+(d.a?`${d.file?', ':''}seulement les pages ${d.a} à ${d.b}`:d.pages?`${d.file?' ':''}(${pl(d.pages,'page')})`:'');}
+function where(d){return (d.file?`fichier « ${d.file} »`:'')+(d.a?`${d.file?', ':''}seulement les pages ${d.a} à ${d.b} du fichier`:d.pages?`${d.file?' ':''}(${pl(d.pages,'page')})`:'');}
 function build(){
   const n=L.docs.length;
   return `Je te joins ${n>1?n+' documents':'un document'}. À la fin de ce message, un PLAN donne le nombre et le genre de questions pour chacun : il remplace tout autre nombre de questions écrit dans la consigne.
@@ -105,25 +107,45 @@ ${M.map(x=>{const k=kindOf(x.d);return `${head(x.d,x.i)}\n${x.g?`encore ${pl(x.w
 
 /* ───────── Lire la réponse ───────── */
 const QST=/^\W{0,4}(?:\d+\s*[.)]|question\s*\d+|q\s*\d+\s*[.):-])/i;
-function headOf(line,next){
-  const m=line.match(/^([\s#=*_\-–—>\[(«"']*)(DOC(?:UMENT)?|TH[EÈ]ME|TEMA)\s*(?:n\s*[°º]\s*)?(\d{1,3})(?!\d)\s*(.*)$/i);
-  if(!m||line.length>220)return null;
-  const deco=/[#=*\[]/.test(m[1]),rest=m[4].replace(/[\s=*_#\])»"']+$/,'').replace(/^[\s:=|.)\]\-–—]+/,'');
-  if(!deco&&!(next!=null&&(QST.test(next)||/^\W*DOC\b/i.test(next))))return null;   /* « Tema 3 … » au milieu d'une explication */
-  const doc=/^doc/i.test(m[2]),nm=norm(rest),full=norm(m[2]+' '+m[3]+' '+rest),N=L.docs.map(d=>norm(d.name));
-  const i=+m[3]-1;
-  if(doc&&N[i]!=null&&(!nm||N[i]===nm))return i;
-  let k=N.findIndex(x=>x&&(x===nm||x===full));
-  if(k<0&&!doc)k=N.findIndex(x=>x&&x.startsWith(norm(m[2]+' '+m[3])+' '));   /* « Tema 23 » = le document « Tema 23 Cardio » */
-  if(k>=0)return k;
-  return doc&&L.docs[i]?i:null;
+const THW='TH[EÈ]ME|TEMA|CHAPITRE|CHAPTER|CAP[IÍ]TULO|UNIDAD|UNIT|LECCI[OÓ]N|LE[CÇ]ON|BLOQUE|PARTIE';
+const HRE=new RegExp('^([\\s#=*_\\-–—>\\[(«"\']*)(DOC(?:UMENT)?|'+THW+')\\s*(?:n\\s*[°º]\\s*)?(\\d{1,3})(?!\\d)\\s*(.*)$','i');
+/* « (20 questions) », « — 20 preguntas » en fin de titre ne font pas partie du nom */
+const trimT=s=>s.replace(/[\s=*_#\])»"']+$/,'').replace(/^[\s:=|.)\]\-–—*_·•]+/,'').replace(/\s*[(\[·:,\-–—]*\s*\d+\s*(?:questions?|preguntas?)\s*[)\]]*$/i,'').trim();
+/* titre d'un document : {w: mot, n: numéro, nm: nom}. next = les 3 lignes non vides d'après */
+function titleOf(line,next,known){
+  const m=line.match(HRE),q=(next||[]).some(x=>QST.test(x));if(line.length>220)return null;
+  if(m){const doc=/^doc/i.test(m[2]);
+    if(doc?!/[#=*\[]/.test(m[1])&&!q:!(q||(next||[]).some(x=>/^\W*DOC\b/i.test(x)))||(!doc&&!/[#=*\[]/.test(m[1])&&!QST.test(next[0]||'')))return null;   /* « Tema 3 … » au milieu d'une explication */
+    return {doc,w:m[2],n:+m[3],nm:trimT(m[4])};}
+  /* titre sans numéro (« ## Obstrucción Urinaria »), juste avant une question */
+  if(/^\s*(?:#{1,6}\s|={2,}|\*\*)/.test(line)&&QST.test((next||[])[0]||'')&&!QST.test(line)&&!/r[ée]ponse|respuesta|feedback|explica/i.test(line)){const t=trimT(line.replace(/^[\s#=*_]+/,''));if(norm(t).length>5)return {t:1,nm:t};}
+  /* même chose sans aucun signe : seulement si la ligne entière est la fin du nom d'un document */
+  if(known&&line.length<120&&QST.test((next||[])[0]||'')&&!QST.test(line)){const nm=trimT(line),k=norm(nm);if(k.length>5&&L.docs.some(d=>norm(d.name)===k||norm(d.name).endsWith(' '+k)))return {t:1,nm};}
+  return null;
 }
+/* de quel document parle ce titre ? nom exact, puis numéro de Tema (deux fois le même numéro : le nom tranche), puis nom seul */
+function nameIdx(h){
+  const N=L.docs.map(d=>norm(d.name)),nm=norm(h.nm),full=h.w&&!h.doc?norm(h.w+' '+h.n+' '+h.nm):nm;
+  if(!nm&&(h.doc||h.t))return -1;
+  let k=N.findIndex(x=>x&&(x===nm||x===full));if(k>=0)return k;
+  const t=h.t?null:h.doc?numIn(h.nm):h.n;
+  if(t!=null){const C=N.map((x,i)=>i).filter(i=>numIn(L.docs[i].name)===t);if(C.length===1)return C[0];
+    if(C.length){const W=full.split(' ').filter(w=>w.length>3),sc=i=>W.filter(w=>N[i].includes(w)).length;return C.sort((a,b)=>sc(b)-sc(a)||a-b)[0];}}
+  if(nm.length>5){const C=N.map((x,i)=>i).filter(i=>N[i].endsWith(' '+nm)||(N[i].length>5&&nm.endsWith(' '+N[i])));if(C.length===1)return C[0];}
+  return -1;
+}
+function headOf(line,next){
+  const h=titleOf(line,next,true);if(!h)return null;
+  if(h.doc&&!h.nm)return L.docs[h.n-1]?h.n-1:null;
+  const k=nameIdx(h);if(k>=0)return k;
+  return h.doc&&L.docs[h.n-1]?h.n-1:null;
+}
+const nextOf=(A,k)=>{const o=[];for(let j=k+1;j<A.length&&j<k+9&&o.length<3;j++)if(A[j].trim())o.push(A[j].trim());return o;};
 function chunks(text){
   let t=String(text||'').replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ');
   if(/r[ée]ponse\s*correcte|respuesta\s*correcta|bonne\s*r[ée]ponse/i.test(t))t=t.replace(/\*\*/g,'');
   const A=t.split('\n').filter(l=>!/^\s*(```|~~~)/.test(l)),out=[{i:null,l:[]}];
-  A.forEach((l,k)=>{let nx=null;for(let j=k+1;j<A.length&&j<k+5;j++)if(A[j].trim()){nx=A[j].trim();break;}
-    const h=headOf(l.trim(),nx);if(h!=null)out.push({i:h,l:[]});else if(!/^\W*(suite|continue)\W*$/i.test(l))out[out.length-1].l.push(l);});
+  A.forEach((l,k)=>{const h=headOf(l.trim(),nextOf(A,k));if(h!=null)out.push({i:h,l:[]});else if(!/^\W*(suite|continue)\W*$/i.test(l))out[out.length-1].l.push(l);});
   return out.map(c=>({i:c.i,l:c.l,q:c.l.length?parseQCM(c.l.join('\n')):[]})).filter(c=>c.q.length);
 }
 const firstNo=c=>{for(const l of c.l){const m=l.trim().match(/^\W{0,3}(?:question\s*|q\s*)?(\d+)\s*[.):-]/i);if(m)return +m[1];}return 0;};
@@ -139,7 +161,7 @@ function read(text){
       if(j>=0){if(g[j].noKey&&!q.noKey)g[j]=q;R.dup++;return;}
       g.push(q);R.add++;});L.last=d.id;};
   C.forEach(c=>{
-    if(c.i!=null){put(L.docs[c.i],c.q);return;}
+    if(c.i!=null){put(L.docs[c.i],c.q);if(L.docs[c.i].txt)L.docs[c.i].n=got(L.docs[c.i]).length;return;}
     if(L.docs.length===1){put(L.docs[0],c.q);return;}
     const li=L.docs.findIndex(d=>d.id===L.last);
     if(li>=0){   /* suite sans titre : le document en cours, ou le suivant s'il est complet et que ça repart à 1 */
@@ -201,15 +223,29 @@ window.kcLotOpen=function(o){
   if(L.src&&!studio().some(p=>p.id===L.src))L.src='';
   if(!L.src&&!L.docs.length){const P=studio();if(P.length)L.src=P[0].id;}
   if(o.dest&&!Object.keys(L.got).length)L.dest=o.dest;
+  if(o.step&&L.docs.length)L.step=o.step;
+  if(o.text)fromText(o.text);
   if(!L.docs.length)L.step=1;
   const op=()=>{W=window.kcDlg({title:'QCM de plusieurs documents',sub:'Une seule consigne, et le bon nombre de questions pour chaque document',icon:'library_add',
     body:'<div class="klt"></div>',foot:'<div class="klt-f"></div>',
     onOpen(bg){bg.classList.add('klt-dlg');bg.querySelector('.kc-dlg-b').insertAdjacentHTML('beforebegin','<nav class="imp3-tabs klt-tabs"></nav>');},
     onClose(){save(true);W=null;}});
-    bind(W.el);draw();};
+    bind(W.el);draw();if(o.text)take(o.text);};
   /* venir d'une autre fenêtre maison : la laisser se fermer */
   if(D.getElementById('kc-dlg'))setTimeout(op,200);else op();
 };
+/* réponse collée ailleurs (« Importer des QCM ») : ses titres deviennent des documents si le lot en cours ne les connaît pas */
+function fromText(text){
+  const A=String(text).replace(/\r\n?/g,'\n').split('\n'),T=[],S=new Set();
+  A.forEach((l,k)=>{const h=titleOf(l.trim(),nextOf(A,k));if(!h)return;const n=h.doc?h.nm||'Document '+h.n:h.t?h.nm:h.w[0].toUpperCase()+h.w.slice(1).toLowerCase()+' '+h.n+(h.nm?' · '+h.nm:'');
+    if(!S.has(norm(n))){S.add(norm(n));T.push({h,n});}});
+  if(!T.length)return;
+  /* même numéro mais autre titre (« Tema 1 » de deux blocs) = un autre thème */
+  const known=h=>{const k=h.doc&&!h.nm?(L.docs[h.n-1]?h.n-1:-1):nameIdx(h);if(k<0)return false;const N=norm(L.docs[k].name),W=norm(h.nm).split(' ').filter(w=>w.length>3&&!/^(tema|theme|chapitre|chapter|capitulo|unidad|unit|leccion|lecon|bloque|partie)$/.test(w));return !W.length||W.filter(w=>N.includes(w)).length>W.length*.6;};
+  if(!T.some(x=>known(x.h)))L=Object.assign(blank(),{src:L.src,dest:L.dest});
+  T.forEach(x=>{if(!known(x.h))L.docs.push({id:nid(),name:x.n.slice(0,90),file:'',pages:0,n:null,kind:'',note:'',dest:'',txt:1});});
+  L.step=3;
+}
 const STEP=['Documents','Envoyer à l’IA','Ranger les QCM'];
 function draw(){
   if(!W)return;const b=el('.klt'),n=L.docs.length;if(L.step>1&&!n)L.step=1;
@@ -266,7 +302,7 @@ function place(){const [k,id]=[L.dest.slice(0,1),L.dest.slice(2)];
   if(k==='f'&&(G('folders',[])||[]).some(x=>x.id===id))return {f:id,s:null};return null;}
 function coursesHere(){const p=place();return p?(G('courses',[])||[]).filter(c=>c.folderId===p.f&&(!p.s||c.subFolderId===p.s)):[];}
 /* même nom, ou même numéro de thème, qu'un cours déjà là */
-const numIn=s=>{const m=norm(s).match(/^(?:tema|theme|chapitre|cours|unidad|capitulo|lecon)?\s*(\d{1,2})\b/);return m?+m[1]:null;};
+const numIn=s=>{const m=norm(s).match(/^(?:tema|theme|chapitre|chapter|cours|unidad|unit|capitulo|lecon|leccion|bloque|partie|t)?\s*(\d{1,2})\b/);return m?+m[1]:null;};
 function destOf(d,C){
   if(d.dest==='new')return '';
   if(d.dest&&C.some(c=>c.id===d.dest))return d.dest;
@@ -320,6 +356,8 @@ function go(){
     saveAll({quiet:true});L.msg=`<span class="bad">${ic('error')}La mémoire du navigateur est pleine : rien n’a été importé.</span>`;draw();return;}
   L=Object.assign(blank(),{src:L.src});FILES.clear();W.close();save(true);
   notify(`${pl(nq.length,'question importée','questions importées')} dans ${pl(A.length,'cours','cours')}`,'ok');
+  if(D.body.dataset.screen==='quiz'||D.body.classList.contains('kst-on')&&!D.getElementById('ca-viewer'))return;   /* pendant un QCM : on ne quitte pas la page */
+  if(D.getElementById('ca-viewer')&&window._caEngine)window._caEngine.closeViewer(true);
   if(P.s&&typeof openSubFolder==='function'){try{curF=P.f;}catch(e){}openSubFolder(P.s);}else if(typeof openFolder==='function')openFolder(P.f);
 }
 const intOf=v=>{const m=String(v).match(/\d+/);return m?Math.min(9999,+m[0]):null;};
@@ -379,5 +417,17 @@ D.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('.klt-imp
   const c=(G('courses',[])||[]).find(x=>x.id===G('curC',null)),src=localStorage.getItem('kp_imp_psrc')||'';
   if(typeof closeModal==='function')closeModal('modal-import');
   window.kcLotOpen(Object.assign({dest:c?(c.subFolderId?'s:'+c.subFolderId:'f:'+c.folderId):''},src?{src}:{}));});
+/* v198 : le même calcul et la même consigne, depuis « Télécharger / extraire » (kc-v96.js) */
+const keyD=d=>[norm(d.name),d.pages||0].join('|');
+window.kcLotDl={
+  cfg,set(o){JS('kp_lot_cfg',Object.assign(cfg(),o));},auto:pages=>auto({pages}),
+  state(){const l=load();return {docs:l.dl?l.docs.length:0,got:Object.keys(l.got).reduce((s,k)=>s+l.got[k].length,0)};},
+  /* questions déjà collées qui ne sont pas dans ces thèmes : elles seraient perdues */
+  lost(docs){const l=load(),K=new Set(docs.map(keyD));return l.docs.reduce((s,d)=>s+(K.has(keyD(d))?0:(l.got[d.id]||[]).length),0);},
+  make({src,docs,dest,newf}){const o=load(),g={};
+    const N=docs.map(d=>{const x=o.docs.find(y=>keyD(y)===keyD(d)),id=x?x.id:nid();if(x&&o.got[id])g[id]=o.got[id];return Object.assign({id,file:'',n:null,kind:'',note:'',dest:''},d);});
+    const keep=Object.keys(g).length&&o.dest;
+    L=Object.assign(blank(),{step:3,src:src||'',docs:N,dest:keep?o.dest:dest||'',newf:keep?o.newf||'':newf||'',got:g,sent:1,dl:1});save(true);return build();}
+};
 window._kcLot={get L(){return L;},set L(v){L=v;},blank,build,read,askRest,auto,addFiles,draw};
 })();

@@ -451,4 +451,9 @@ wrap('showScreen',(_,a)=>{if(a[0]==='qcm-hub')renderQcm();});
 wrap('closeModal',()=>{if(scr()==='qcm-hub')setTimeout(()=>{if(scr()==='qcm-hub')renderQcm();},60);});
 if(scr()==='qcm-hub')renderQcm();
 if(scr()==='annales')renderExam();
+/* v198 : réponse d'IA avec plusieurs thèmes collée dans « Importer des QCM » → proposer de ranger chaque thème dans son cours (kc-lot.js) */
+const themesIn=t=>{const S=new Set();String(t||'').split('\n').forEach(l=>{const m=l.match(/^\s*(?:[>*_\s]*={2,}\s*(DOC)\s*(\d{1,3})\b|[#=*\s]*[#=*]\s*(TEMA|TH[EÈ]ME|CHAPITRE|CAP[IÍ]TULO|UNIDAD)\s*(\d{1,3})\b)/i);if(m)S.add(l.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim());});return S.size;};
+wrap('previewParse',()=>{const o=document.getElementById('iprev'),a=document.getElementById('import-txt');if(!o||!a)return;const n=themesIn(a.value);if(n<2)return;
+  o.insertAdjacentHTML('afterbegin',`<button type="button" class="imp3-hint k101-th"><span class="ms">account_tree</span><span><b>${n} thèmes dans ce texte</b>Ranger chaque thème dans son cours</span><span class="ms">chevron_right</span></button>`);
+  o.firstChild.onclick=()=>{const t=a.value,c=typeof courses!=='undefined'&&courses.find(x=>x.id===curC);a.value='';if(typeof closeModal==='function')closeModal('modal-import');window.kcLotOpen({text:t,dest:c?(c.subFolderId?'s:'+c.subFolderId:'f:'+c.folderId):''});};});
 })();
