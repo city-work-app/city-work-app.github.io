@@ -244,7 +244,7 @@ function fromText(text){
   const known=h=>{const k=h.doc&&!h.nm?(L.docs[h.n-1]?h.n-1:-1):nameIdx(h);if(k<0)return false;const N=norm(L.docs[k].name),W=norm(h.nm).split(' ').filter(w=>w.length>3&&!/^(tema|theme|chapitre|chapter|capitulo|unidad|unit|leccion|lecon|bloque|partie)$/.test(w));return !W.length||W.filter(w=>N.includes(w)).length>W.length*.6;};
   if(!T.some(x=>known(x.h)))L=Object.assign(blank(),{src:L.src,dest:L.dest});
   T.forEach(x=>{if(!known(x.h))L.docs.push({id:nid(),name:x.n.slice(0,90),file:'',pages:0,n:null,kind:'',note:'',dest:'',txt:1});});
-  L.step=3;
+  L.step=3;L.one=0;   /* on vient de demander à séparer les thèmes */
 }
 const STEP=['Documents','Envoyer à l’IA','Ranger les QCM'];
 function draw(){
@@ -309,16 +309,21 @@ function destOf(d,C){
   const e=C.find(c=>norm(c.name)===norm(d.name));if(e)return e.id;
   const k=numIn(d.name),m=k==null?[]:C.filter(c=>numIn(c.name)===k);return m.length===1&&L.docs.filter(x=>numIn(x.name)===k).length===1?m[0].id:'';
 }
+/* v199 : un cours par thème, ou toutes les questions dans un seul cours (choix gardé pour la fois d'après : kp_lot_cfg.one) */
+const isOne=()=>L.docs.length>1&&!!(L.one==null?cfg().one:L.one);
+function oneName(){if(L.oneName!=null)return L.oneName;const F=files();return (L.newf||(F.length===1?cleanName(F[0]):'')||'Tous les thèmes').slice(0,90);}
 function v3(){
   if(!L.dest||(L.dest!=='new'&&!place())){const f=(G('folders',[])||[]).find(x=>x.id===G('curF',null)&&x.type!=='annales'&&!x.isAnnale);L.dest=f?'f:'+f.id:'new';}   /* la matière ouverte en dernier, sinon une nouvelle */
-  const C=coursesHere(),any=L.docs.some(d=>got(d).length),M=any?missing():[],nk=L.docs.reduce((s,d)=>s+got(d).filter(q=>q.noKey).length,0);
+  const one=isOne(),C=coursesHere(),any=L.docs.some(d=>got(d).length),M=any?missing():[],nk=L.docs.reduce((s,d)=>s+got(d).filter(q=>q.noKey).length,0);
   return `<textarea id="klt-in" class="fi klt-in${any?' sm':''}" spellcheck="false" placeholder="${any?'Colle ici la suite de la réponse…':'Colle ici toute la réponse de l’IA (Ctrl / ⌘ + V)'}"></textarea>
     <p class="klt-msg" role="status">${L.msg||''}</p>
     <div class="klt-row"><label for="klt-dest">Ranger dans</label><select id="klt-dest" class="fi" translate="no">${destOpts()}<option value="new"${L.dest==='new'?' selected':''}>+ Nouvelle matière</option></select>${L.dest==='new'?`<input id="klt-newf" class="fi" maxlength="60" placeholder="Nom de la matière" value="${esc(L.newf||'')}" autocomplete="off">`:''}</div>
-    <div class="klt-l">${L.docs.map((d,i)=>{const g=got(d),w=want(d),t=destOf(d,C),st=!g.length?'no':g.length<w?'mi':'ok';
+    ${L.docs.length>1?`<div class="klt-row klt-how"><label id="klt-hl">Cours</label><div class="imp3-seg" role="radiogroup" aria-labelledby="klt-hl">${[[0,'Un cours par thème'],[1,'Tout dans un seul cours']].map(([v,t])=>`<button type="button" role="radio" aria-checked="${one===!!v}" class="${one===!!v?'on':''}" data-l="how" data-v="${v}">${t}</button>`).join('')}</div></div>`:''}
+    ${one?`<div class="klt-row"><label for="klt-one">Dans le cours</label><select id="klt-one" class="fi" translate="no"><option value="new">+ Nouveau cours</option>${C.map(c=>`<option value="${esc(c.id)}"${c.id===L.oneDest?' selected':''}>${esc(c.name)}</option>`).join('')}</select>${C.some(c=>c.id===L.oneDest)?'':`<input id="klt-onen" class="fi" maxlength="90" aria-label="Nom du cours" placeholder="Nom du cours" value="${esc(oneName())}" translate="no" autocomplete="off">`}</div>`:''}
+    <div class="klt-l${one?' one':''}">${L.docs.map((d,i)=>{const g=got(d),w=want(d),t=destOf(d,C),st=!g.length?'no':g.length<w?'mi':'ok';
       return `<article class="klt-r ${st}" data-id="${d.id}"><details${g.length?'':' class="none"'}><summary><em>${i+1}</em><span class="klt-t"><b translate="no">${esc(d.name)}</b><small>${ic(st==='ok'?'check_circle':st==='mi'?'timelapse':'radio_button_unchecked')}${g.length} / ${w} questions</small></span>${g.length?ic('expand_more'):''}</summary>
         ${g.length?`<ol translate="no">${g.map(q=>`<li><b>${esc(q.question)}</b><small class="${q.noKey?'bad':''}">${q.noKey?'Bonne réponse non trouvée (A par défaut)':esc(q.answers[q.correct]||'')}</small></li>`).join('')}</ol>`:''}</details>
-        <select class="fi" data-f="dest" aria-label="Cours où ranger ces questions" translate="no"><option value="new">Nouveau cours</option>${C.map(c=>`<option value="${esc(c.id)}"${c.id===t?' selected':''}>${esc(c.name)}</option>`).join('')}</select></article>`;}).join('')}</div>
+        ${one?'':`<select class="fi" data-f="dest" aria-label="Cours où ranger ces questions" translate="no"><option value="new">Nouveau cours</option>${C.map(c=>`<option value="${esc(c.id)}"${c.id===t?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`}</article>`;}).join('')}</div>
     ${nk?`<p class="klt-w">${ic('error')}${pl(nk,'question')} sans bonne réponse lisible : à corriger après l’import.</p>`:''}
     ${M.length?`<div class="klt-miss"><span>Il manque ${pl(M.reduce((s,x)=>s+x.w-x.g,0),'question')} dans ${pl(M.length,'document')}.</span><button type="button" class="btn btn-g" data-l="rest">${ic('content_copy')}Copier la demande du reste</button></div>`:''}
     ${any?`<button type="button" class="klt-lk" data-l="clear">${ic('restart_alt')}Effacer les réponses collées</button>`:''}`;
@@ -347,15 +352,16 @@ function go(){
   const cs=G('courses',null),qs=G('questions',null),fs=G('folders',null);if(!cs||!qs||!fs)return;
   let P=place(),nf=null;
   if(!P){const nm=(L.newf||'').trim();if(!nm){notify('Donne un nom à la nouvelle matière','err');const i=el('#klt-newf');if(i)i.focus();return;}nf={id:nid(),name:nm,color:'#2B5CFF'};P={f:nf.id,s:null};}
-  const C=nf?[]:coursesHere(),nc=[],nq=[];
-  A.forEach(d=>{let c=destOf(d,C);if(!c){c=nid();nc.push({id:c,folderId:P.f,subFolderId:P.s,name:d.name.trim()||'Document'});}
+  const C=nf?[]:coursesHere(),nc=[],nq=[],one=isOne();let oc=one&&C.some(c=>c.id===L.oneDest)?L.oneDest:'';
+  if(one&&!oc){const nm=oneName().trim();if(!nm){notify('Donne un nom au cours','err');const i=el('#klt-onen');if(i)i.focus();return;}oc=nid();nc.push({id:oc,folderId:P.f,subFolderId:P.s,name:nm});}
+  A.forEach(d=>{let c=one?oc:destOf(d,C);if(!c){c=nid();nc.push({id:c,folderId:P.f,subFolderId:P.s,name:d.name.trim()||'Document'});}
     got(d).forEach(q=>nq.push({id:nid(),courseId:c,question:q.question,answers:q.answers,correct:q.correct,expl:q.expl||''}));});
   if(nf)fs.push(nf);cs.push(...nc);qs.push(...nq);
   if(typeof saveAll==='function'&&saveAll({quiet:true})===false){   /* mémoire pleine : on ne garde rien à moitié */
     [[fs,nf?[nf]:[]],[cs,nc],[qs,nq]].forEach(([a,b])=>{const S=new Set(b.map(x=>x.id));for(let i=a.length-1;i>=0;i--)if(S.has(a[i].id))a.splice(i,1);});
     saveAll({quiet:true});L.msg=`<span class="bad">${ic('error')}La mémoire du navigateur est pleine : rien n’a été importé.</span>`;draw();return;}
   L=Object.assign(blank(),{src:L.src});FILES.clear();W.close();save(true);
-  notify(`${pl(nq.length,'question importée','questions importées')} dans ${pl(A.length,'cours','cours')}`,'ok');
+  notify(`${pl(nq.length,'question importée','questions importées')} dans ${pl(one?1:A.length,'cours','cours')}`,'ok');
   if(D.body.dataset.screen==='quiz'||D.body.classList.contains('kst-on')&&!D.getElementById('ca-viewer'))return;   /* pendant un QCM : on ne quitte pas la page */
   if(D.getElementById('ca-viewer')&&window._caEngine)window._caEngine.closeViewer(true);
   if(P.s&&typeof openSubFolder==='function'){try{curF=P.f;}catch(e){}openSubFolder(P.s);}else if(typeof openFolder==='function')openFolder(P.f);
@@ -375,6 +381,7 @@ function bind(bg){
     else if(a==='copy'){L.sent=1;save();copy(build(),b,'Consigne copiée : joins tes fichiers dans l’IA et colle-la');}
     else if(a==='rest')copy(askRest(),b,'Demande copiée : colle-la dans la même conversation');
     else if(a==='paste'){let t='';try{t=await navigator.clipboard.readText();}catch(x){}if(!W)return;if(t.trim())take(t);else{const i=el('#klt-in');if(i)i.focus();notify('Colle la réponse ici (Ctrl / ⌘ + V)','ok');}}
+    else if(a==='how'){L.one=+b.dataset.v;const c=cfg();c.one=L.one;JS('kp_lot_cfg',c);save();draw();const x=el(`[data-l="how"][data-v="${L.one}"]`);if(x)x.focus();}
     else if(a==='clear'){L.got={};L.last='';L.msg='';save();draw();}
     else if(a==='go')go();
   });
@@ -382,13 +389,15 @@ function bind(bg){
     if(t.id==='klt-coef'){const c=cfg();c.coef=+t.value;JS('kp_lot_cfg',c);autos();}
     else if(f==='min'||f==='max'){const c=cfg();c[f]=intOf(t.value)||0;JS('kp_lot_cfg',c);autos();}
     else if(t.id==='klt-newf'){L.newf=t.value;save();}
+    else if(t.id==='klt-onen'){L.oneName=t.value;save();}
     else if(d&&f==='name'){d.name=t.value;save();}
     else if(d&&f==='note'){d.note=t.value;save();}
     else if(d&&f==='pages'){d.pages=intOf(t.value)||0;save();autos();}
     else if(d&&f==='n'){const v=intOf(t.value);if(v){d.n=v;save();foot();}}});
   bg.addEventListener('change',e=>{const t=e.target,f=t.dataset.f,d=docOf(t);
     if(t.id==='klt-src'){L.src=t.value;save();}
-    else if(t.id==='klt-dest'){L.dest=t.value;L.docs.forEach(x=>x.dest='');save();draw();const i=el('#klt-newf');if(i)i.focus();}
+    else if(t.id==='klt-dest'){L.dest=t.value;L.docs.forEach(x=>x.dest='');L.oneDest='';save();draw();const i=el('#klt-newf');if(i)i.focus();}
+    else if(t.id==='klt-one'){L.oneDest=t.value==='new'?'':t.value;save();draw();}
     else if(t.id==='klt-in'){if(t.value.trim())take(t.value);}
     else if(d&&f==='kind'){d.kind=t.value;save();refresh(d);if(d.kind==='own'){const i=el(`.klt-d[data-id="${d.id}"] [data-f="note"]`);if(i)i.focus();}}
     else if(d&&f==='name'){if(!t.value.trim()){d.name=d.file?cleanName(d.file):'Thème';t.value=d.name;save();}}

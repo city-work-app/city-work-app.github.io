@@ -76,3 +76,7 @@ body.cobalt .klt-r>.fi{width:100%;height:38px}
   .klt-row{flex-wrap:wrap;gap:6px 12px}.klt-row .fi{flex:1 1 100%}
   .klt-f{flex-wrap:wrap}.klt-tot{flex:1 1 100%}.klt-f .btn{flex:1;height:46px;display:inline-flex;align-items:center;justify-content:center}
 }
+/* v199 : un cours par thème / tout dans un seul cours */
+.klt-l.one .klt-r{grid-template-columns:minmax(0,1fr)}
+.klt-how .imp3-seg{padding:3px;border:1px solid var(--kc-border);border-radius:11px}
+.klt-how .imp3-seg button{height:32px;padding:0 13px}

@@ -3152,19 +3152,38 @@ function fitQzNow(el,T){
         /* v133 : le cadre prend toute la largeur de la colonne (les autres lignes de la page qui commencent au même endroit), pas seulement la largeur du texte de CETTE question */
         const qx=ls[0].x0,col=L.filter(l=>Math.abs(l.x0-qx)<.09&&l.x1-l.x0>.04);
         if(col.length>2){const cr=Math.max(...col.map(l=>l.x1)),cl=Math.min(...col.map(l=>l.x0));bb[2]=Math.max(bb[2],cr);bb[0]=Math.min(bb[0],cl);}
+        /* v199 : une case plus large que le texte : le cadre va jusqu'à son bord droit (sauf s'il y a une autre colonne à droite) */
+        if(X&&!L.some(l=>l.x0>bb[2]-.01&&l.y1>bb[1]&&l.y0<bb[3])){const R=vRules(X,bb[1],bb[3],bb[2]+.002,.985,bg);if(R.length)bb[2]=R[R.length-1][1];}
         o.box=[bb[0]-.014,bb[1]-.008,bb[2]+.014,bb[3]+.009];}
     });
+    /* v199 : même bord droit pour toutes les questions d'une colonne → étiquettes alignées */
+    zs.forEach(o=>{if(!o.box||o.snap)return;const S=zs.filter(n=>n.box&&!n.snap&&Math.abs(n.box[0]-o.box[0])<.03),m=Math.max(...S.map(n=>n.box[2]));
+      if(m>o.box[2]&&!L.some(l=>l.x0>o.box[2]-.01&&l.y1>o.box[1]&&l.y0<o.box[3]))o.box[2]=m;});
     /* jamais deux cadres l'un sur l'autre */
     zs.forEach((o,k)=>{const n=zs.slice(k+1).find(x=>x.box);if(o.box&&n&&o.box[3]>n.box[1]-.003){const m=(o.box[3]+n.box[1])/2;o.box[3]=m-.0015;n.box[1]=m+.0015;}});
     res=new Map();zs.forEach(o=>{if(!o.box)return;const b=o.box.map(v=>clamp(v,.003,.997));
       /* v167 : lignes de la question (de bas en haut) avec la place libre à leur droite : [milieu, place, hauteur] → l'étiquette se pose sur une ligne courte, jamais sur du texte ni sur la question suivante */
       const rows=[];o.ls.slice().reverse().forEach(l=>{const m=(l.y0+l.y1)/2,r=rows.find(q=>Math.abs(q[0]-m)<(l.y1-l.y0)*.5);if(r)r[1]=Math.min(r[1],b[2]-l.x1);else rows.push([m,b[2]-l.x1,l.y1-l.y0]);});
-      if(X)rows.forEach(r=>{let x=b[2]-.012;const lo=Math.max(b[0],b[2]-r[1]+.004);while(x>lo){const px=boxPx(X,Math.max(lo,x-.012),r[0]-r[2]*.35,x,r[0]+r[2]*.35,40);if(px.some(c=>dst(c,bg)>70))break;x-=.012;}if(x>lo)r[1]=Math.max(0,b[2]-x);});   /* image, trait ou fond à droite de la ligne : pas libre */
-      res.set(o.id+':'+o.t.toFixed(3),{b,snap:o.snap,fs:o.fs,rows});});
+      const rt=X?ruleAt(X,rows,b,bg):0;   /* v199 : le trait de la case, à droite, n'est pas du texte : on part juste à sa gauche */
+      if(X)rows.forEach(r=>{const x0=b[2]-(rt?rt+.003:.012);let x=x0;const lo=Math.max(b[0],b[2]-r[1]+.004);while(x>lo){const px=boxPx(X,Math.max(lo,x-.012),r[0]-r[2]*.35,x,r[0]+r[2]*.35,40);if(px.some(c=>dst(c,bg)>70))break;x-=.012;}if(x>lo||x0<=lo)r[1]=Math.max(0,b[2]-x);});   /* image ou texte à droite de la ligne : pas libre */
+      res.set(o.id+':'+o.t.toFixed(3),{b,snap:o.snap,fs:o.fs,rows,rt});});
     if(ready)el._k93fit={sig,res};
   }
   zs.forEach(o=>{const r=res.get(o.id+':'+o.t.toFixed(3));if(!r)return;const b=r.b;
     o.z.style.top=(b[1]*100).toFixed(2)+'%';o.z.style.height=((b[3]-b[1])*100).toFixed(2)+'%';o.z.style.left=(b[0]*100).toFixed(2)+'%';o.z.style.width=((b[2]-b[0])*100).toFixed(2)+'%';o.z.style.right='auto';o.z.classList.add('k93-fit');o.z.classList.toggle('k93-snap',!!r.snap);if(r.fs)o.z._fs=r.fs;tagPlace(el,o.z,r);});
+}
+/* v199 : traits verticaux continus (bord d'une case) entre xa et xb, sur toute la hauteur ya–yb → [gauche, droite] de chacun.
+   Vus sur presque toutes les hauteurs : une lettre, une coche ou une large zone colorée ne comptent pas. */
+function vRules(X,ya,yb,xa,xb,bg){
+  const W=X.w,H=X.h,ink=(x,y)=>{const i=(y*W+x)*4;return Math.abs(X.d[i]-bg[0])+Math.abs(X.d[i+1]-bg[1])+Math.abs(X.d[i+2]-bg[2])>40;},ys=[],out=[];
+  for(let i=0;i<=14;i++)ys.push(clamp(Math.round((ya+(yb-ya)*i/14)*H),0,H-1));
+  const x0=Math.max(1,Math.round(xa*W)),x1=Math.min(W-1,Math.round(xb*W)),full=x=>{let n=0;for(let i=0;i<15;i++){if(ink(x,ys[i]))n++;else if(i-n>=2)return false;}return n>=13;};
+  for(let x=x0;x<=x1;x++)if(full(x)){let n=x;while(n<x1&&full(n+1))n++;if(n-x<=Math.max(6,W*.006))out.push([x/W,(n+1)/W]);x=n;}
+  return out;
+}
+/* distance entre le bord droit du cadre et le trait de la case juste à sa gauche (0 = pas de trait) */
+function ruleAt(X,rows,b,bg){
+  const R=vRules(X,Math.min(...rows.map(r=>r[0])),Math.max(...rows.map(r=>r[0])),b[2]-.045,b[2]+.002,bg);return R.length?Math.max(0,b[2]-R[0][0]):0;
 }
 /* v167 : petite étiquette « p. 191, 192 » + boutons, sur une même ligne, à droite d'une ligne courte de LA question */
 /* v168 : toutes les étiquettes d'un coup, juste avant l'affichage — d'abord lire la taille des pages, ensuite écrire.
@@ -3177,11 +3196,11 @@ function tagPlace(el,z,r){
 function tagPut(z,r,PW,PH){
   const f=z.querySelector('.k167-f');if(!f)return;const tag=f.querySelector('.ca-qtag'),b=r.b,bh=(b[3]-b[1])*PH;if(!PW||!tag)return;
   const lh=(r.fs||.012)*PH,fs=clamp(lh*.8,8,10.5);f.style.setProperty('--k7s',fs.toFixed(1)+'px');
-  const n=tag.textContent.length,tw=n*fs*.56+10,bw=5*Math.max(18,fs*2)+6,th=fs*1.25+2,
+  const n=tag.textContent.length,tw=n*fs*.56+10,bw=5*Math.max(18,fs*2)+6,th=fs*1.25+2,rt=(r.rt||0)*PW+4,
     /* place vraiment libre : aussi celle des lignes voisines que l'étiquette toucherait */
-    R=r.rows.map(q=>[q[0],Math.min(...r.rows.filter(o=>Math.abs(o[0]-q[0])*PH<(o[2]*PH*.8+th)/2).map(o=>o[1]),q[1])]),row=R.find(q=>q[1]*PW>=tw+bw+8)||R.filter(q=>q[1]*PW>=tw+6).sort((x,y)=>y[1]-x[1])[0];
+    R=r.rows.map(q=>[q[0],Math.min(...r.rows.filter(o=>Math.abs(o[0]-q[0])*PH<(o[2]*PH*.8+th)/2).map(o=>o[1]),q[1])]),row=R.find(q=>q[1]*PW-rt>=tw+bw+4)||R.filter(q=>q[1]*PW-rt>=tw+2).sort((x,y)=>y[1]-x[1])[0];
   f.classList.toggle('k167-m',!row);
-  if(row){f.style.top=clamp((row[0]-b[1])*PH,fs*.8,bh-fs*.8).toFixed(1)+'px';f.style.right='4px';return;}
+  if(row){f.style.top=clamp((row[0]-b[1])*PH,fs*.8,bh-fs*.8).toFixed(1)+'px';f.style.right=rt.toFixed(1)+'px';return;}
   /* toutes les lignes sont pleines : dans la marge de droite, hors du texte, à hauteur de la dernière ligne (une page par ligne) */
   const l=r.rows[0]||[b[3],0,0],mg=(1-b[2])*PW-4;f.style.top=clamp((l[0]-b[1])*PH,fs*.8,bh-fs*.8).toFixed(1)+'px';f.style.right=mg>=fs*2.6?(-mg)+'px':'2px';f.style.setProperty('--k7w',Math.max(fs*2.6,mg)+'px');
 }
