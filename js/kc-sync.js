@@ -15,7 +15,7 @@ const SP=Storage.prototype,OS=W.IDBObjectStore&&IDBObjectStore.prototype;
 const TABLE='kp_sync',BUCKET='kp-sync',INLINE=60000,CHUNK=20*1024*1024;
 const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_k177_hint|kp_mes)|_m$/;
 const QUIET=/^(kp_music)$/;   /* réécrites à chaque ouverture (heure dedans) : reçues sans recharger la page */
-const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'},'kine-sujets':{v:1,s:'sujets'}};
+const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'},'kine-sujets':{v:1,s:'sujets'},'kine-schemas':{v:1,s:'schemas'}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const notify=(m,t)=>{if(typeof W.showNotif==='function')W.showNotif(m,t||'ok');};
 
@@ -64,8 +64,10 @@ function mDaily(a,b){return mMap(cut(a,b,dayOf),cut(b,a,dayOf));}
 /* v179 : sujets d'examen (kc-sujet.js). Liste : réunie, le plus récent par sujet ; réponses (une clé par sujet) : la plus récente, question par question */
 function mSujI(a,b){const o=Object.assign({},a);Object.keys(b||{}).forEach(k=>{if(!o[k]||(b[k].u||0)>(o[k].u||0))o[k]=b[k];});return o;}
 function mSujA(a,b){const n=(a.at||0)>=(b.at||0),A=n?a:b,B=n?b:a,q=Object.assign({},B.q),d=z=>Math.max(z.at||0,z.t||0);Object.keys(A.q||{}).forEach(k=>{const v=q[k];if(!v||d(A.q[k])>=d(v))q[k]=A.q[k];});return Object.assign({},B,A,{q});}
+/* v192 : journal de « Mon année » (kc-an.js) : jour → appareil → compteurs ; pour chaque appareil, le plus rempli gagne */
+function mAn(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o))if(a[k]&&b[k]){const d=Object.assign({},b[k],a[k]);for(const v of Object.keys(d))if(a[k][v]&&b[k][v])d[v]=(+a[k][v].n||0)>=(+b[k][v].n||0)?a[k][v]:b[k][v];o[k]=d;}return o;}
 const SUJ=/^kcu_suj:/;
-const MERGE={kcu_sujets:mSujI,kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
+const MERGE={kcu_sujets:mSujI,kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap,kcu_an:mAn};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
 const LIVE={kcu_s:'stats',kcu_daily:'dailyCounts',kcu_dkind:'dailyKinds',kcu_weekly_h:'weeklyHistory'};
 /* met aussi à jour la variable déjà en mémoire (data.js), sinon le prochain saveAll() réécrirait l'ancienne valeur */
 function live(k,o){try{const g=(0,eval)(LIVE[k]);if(g&&typeof g==='object'){for(const x of Object.keys(g))if(!(x in o))delete g[x];Object.assign(g,o);}}catch(e){}}

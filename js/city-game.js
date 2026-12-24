@@ -13,6 +13,8 @@ const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/+esm');
 const KM_SRC=window.KineCityModels||await new Promise(res=>{const s=document.createElement('script');s.src='js/city-models.js?v=1';s.onload=()=>res(window.KineCityModels||null);s.onerror=()=>res(null);document.head.appendChild(s);});
 /* v187 (23 déc. 2026) : version « Détaillée » de tous les bâtiments (js/city-hd.js) ; sans ce fichier, la ville garde la version légère */
 const KH=await(async()=>{try{const f=window.KineCityHD||await new Promise(res=>{const s=document.createElement('script');s.src='js/city-hd.js?v=2';s.onload=()=>res(window.KineCityHD||null);s.onerror=()=>res(null);document.head.appendChild(s);});return f?f(THREE):null;}catch(e){console.warn('[ville] version détaillée indisponible',e);return null;}})();
+/* v192 (24 déc. 2026) : le Grand chantier de la promo (js/city-chantier.js : 16 monuments × 7 états ; js/kc-chantier.js : avancement, membres) */
+const CHT_SRC=window.CityChantier||await new Promise(res=>{const s=document.createElement('script');s.src='js/city-chantier.js?v=1';s.onload=()=>res(window.CityChantier||null);s.onerror=()=>res(null);document.head.appendChild(s);});
 
 // =========================================================
 // Réglages
@@ -60,6 +62,7 @@ const BLD=[
   {id:'fac',name:'Faculté de kiné',cat:'monuments',w:3,cost:9000,upkeep:120,cov:{edu:12,edu2:18},tour:3,lvl:5,icon:'school',desc:'Forme les kinés de demain : éducation sur un grand rayon.'},
   {id:'poste',name:'Bureau de poste',cat:'services',w:1,cost:800,upkeep:15,cov:{lv:3},ms:1,icon:'local_post_office',desc:'Les facteurs font leurs tournées dans les quartiers, le matin et l’après-midi.'},
   {id:'mahouse',name:'Mon cabinet',cat:'monuments',w:3,cost:500,upkeep:0,cov:{park:4,lv:4},tour:1,lvl:1,icon:'work',desc:'Ton lieu de travail (tes salles, ton matériel, ton personnage) posé dans ta ville. Il grandit à chaque examen réussi. Zoome dessus pour voir l’intérieur.'},
+  {id:'chantier',name:'Grand chantier',cat:'monuments',w:4,cost:0,upkeep:0,cov:{park:10,lv:10},tour:4,ms:0,unique:true,icon:'flag',desc:'Le monument de ta promo : chaque bonne réponse le fait monter. Il a sept visages et il est différent pour chaque filière.'},
   {id:'reeduc',name:'Centre de rééducation',cat:'monuments',w:3,cost:9000,upkeep:110,cov:{health:18,park:6},tour:3,lvl:8,icon:'self_improvement',desc:'Balnéo et plateau technique : santé et bonheur.'},
   {id:'pool',name:'Piscine olympique',cat:'monuments',w:3,cost:11000,upkeep:90,cov:{park:12,lv:8},tour:6,lvl:12,icon:'pool',desc:'Natation et aquagym pour toute la ville.'},
   {id:'stadium',name:'Stade',cat:'monuments',w:4,cost:16000,upkeep:150,cov:{park:20},tour:12,lvl:16,icon:'stadium',desc:'Les soirs de match, toute la ville vibre.'},
@@ -3977,6 +3980,7 @@ function panelInspect(){
     if(b.pol)R.push(['cloud','Pollution',`rayon ${b.pol.r} cases`,'bad']);
     R.push(['payments','Entretien',money(b.upkeep)+' / mois']);
     R.push([ok?'check_circle':'error','Accès routier',ok?'Relié à l’autoroute':'Non relié : il ne fonctionne pas',ok?'':'bad']);
+    if(s.t==='chantier'&&window.kcChantier)return head('flag',esc(window.kcChantier.title(chtInfo().prof)),VISIT?'Le chantier de ton ami':'')+(VISIT?'':window.kcChantier.card())+`<button class="cty-btn" data-act="brot" title="Touche T"><span class="ms">rotate_right</span>Tourner<kbd class="cty-kbd2">T</kbd></button><button class="cty-btn danger" data-act="demolish"><span class="ms">delete</span>Enlever de la ville</button>`;
     return head(b.icon,esc(b.name),esc(b.desc))+rows(R)+extInspectSvc(s)+`<button class="cty-btn" data-act="brot" title="Touche T"><span class="ms">rotate_right</span>${s.w===s.d?'Tourner le bâtiment':'Retourner le bâtiment (demi-tour)'}<kbd class="cty-kbd2">T</kbd></button><button class="cty-btn danger" data-act="demolish"><span class="ms">delete</span>Démolir · +${money(svcRefund(s))} remboursés</button>`;
   }
   if(road[i])return head('add_road',road[i]===2?'Autoroute':ter[i]?'Pont':'Route',road[i]===2?'Elle relie ta ville au reste du monde.':'')+
@@ -10734,7 +10738,7 @@ function lmSplat(x,z,sig,r,g,b,reach){const px=x*LM_S,pz=z*LM_S,sg=sig*LM_S,R=Ma
 function lmRect(x0,z0,x1,z1,r,g,b,reach){const f=.3;
   for(let j=Math.max(0,Math.floor((z0-f)*LM_S));j<=Math.min(LM_N-1,Math.ceil((z1+f)*LM_S));j++)for(let i=Math.max(0,Math.floor((x0-f)*LM_S));i<=Math.min(LM_N-1,Math.ceil((x1+f)*LM_S));i++){
     const wx=(i+.5)/LM_S,wz=(j+.5)/LM_S,d=Math.hypot(Math.max(x0-wx,0,wx-x1),Math.max(z0-wz,0,wz-z1)),w=Math.max(0,1-d/f);if(w<=0)continue;const o=(j*LM_N+i)*4;LM_F[o]+=r*w;LM_F[o+1]+=g*w;LM_F[o+2]+=b*w;if(reach>LM_F[o+3])LM_F[o+3]=reach;}}
-const LIT_T=new Set(['mairie','musee','gare','cinema','biblio','fac','statue','duelstatue','arc','tower','observ','stadium','chu','pool','reeduc','anato','wheel','funfair','plaza','marina','school','lycee','hospital','poste']);
+const LIT_T=new Set(['chantier','mairie','musee','gare','cinema','biblio','fac','statue','duelstatue','arc','tower','observ','stadium','chu','pool','reeduc','anato','wheel','funfair','plaza','marina','school','lycee','hospital','poste']);
 function lmBuild(PL){
   LM_F.fill(0);
   for(let k=0;k<PL.length;k+=2)lmSplat(PL[k],PL[k+1],.47,1.15,.8,.46,.8);                                            // lampadaires : lumière chaude
@@ -11216,6 +11220,16 @@ coolTower=function(cx,cz,h){const R0=.545,RT=.345,yT=h*.78,f=y=>RT*Math.sqrt(1+M
   if(HD){for(let k=0;k<6;k++){const a=k/6*6.28319;ico(cx+Math.cos(a)*(f(h)+.014),h-.02,cz+Math.sin(a)*(f(h)+.014),.010,'#ff4b3a',1,'basic');}for(let k=0;k<11;k++){const a=L[k],b=L[k+1];for(const s of[-.012,.012])wire(cx+s,a[0],cz+a[1]+.008,cx+s,b[0],cz+b[1]+.008,.0014,'#6d757c~n');}}};
 const LV_H={landfill:()=>.3};
 for(const k in V188)if(k[0]!=='_'){SVB[k]=V188[k];SVH[k]=V188[k];}
+/* v192 : le Grand chantier. État et filière = window.kcChantier.info() ; redessiné à chaque palier. */
+const CHT=CHT_SRC?CHT_SRC({bx,bc,cyl,cone,ico,tube,beam,annulus,hedge,tree3,lamp,bench,V,G,CC,triN,tri,jet:(x,y,z,vx,vy,vz)=>{if(!(CUR&&CUR.jets))return false;jetPt(x,y,z,vx,vy,vz,.62,26);return true;}}):null;
+const chtInfo=()=>{try{const v=typeof VISIT!=='undefined'&&VISIT&&S.cht;if(v)return v;return window.kcChantier?window.kcChantier.info():{prof:S.prof||'kine',stage:0};}catch(e){return {prof:'kine',stage:0};}};
+SVB.chantier=SVH.chantier=()=>{const I=chtInfo();return CHT?CHT.draw(I.prof,CHT.F!=null?CHT.F:I.stage):.3;};
+/* fabrique les images img/chantier/*.webp (voir docs/ville.md § v192) : const c=(await KineCityReady)._debug().chtShot('kine',3,560,560) → canvas */
+function chtShot(p,st_,W,H,az){const keep=[GB,CUR,TX.x,TX.z,TX.k,OVC,DK,HD,HDF],t0=TOP[0];let out=null;try{if(!TH_R)thumbGen('chtinit',1,()=>.1);HDF=1;GB=new Map();CUR={emit:[],rot:[],wh:[]};TX.x=TX.z=TX.k=0;OVC=null;DK=0;HD=1;HDB.seed=90;const h=CHT.draw(p,st_),g=TH_R.g;while(g.children.length)g.children.pop().geometry.dispose();
+    for(const [k,gg] of GB)if(gg.p.length)g.add(new THREE.Mesh(toGeo(gg),E.mat[k]||E.mat.plain));const top=Math.max(2.4,h),cam=TH_R.cam.clone(),ca=.62;cam.aspect=W/H;const a=az==null?.55:az,ty=top*.44,rad=Math.hypot(1.95,top*.5)*1.04,dist=rad/Math.sin(14*Math.PI/180)*Math.max(1,.92*H/W);cam.position.set(Math.sin(a)*dist*Math.cos(.36),ty+Math.sin(.36)*dist,Math.cos(a)*dist*Math.cos(.36));cam.lookAt(0,ty,0);cam.updateProjectionMatrix();
+    TH_R.r.setSize(W*2,H*2);TH_R.r.render(TH_R.sc,cam);out=document.createElement('canvas');out.width=W;out.height=H;const x=out.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(TH_R.r.domElement,0,0,W,H);out.tris=[...GB.values()].reduce((n,q)=>n+q.p.length/9,0);out.top=h;}
+  finally{TH_R.r.setSize(176,128);GB=keep[0];CUR=keep[1];TX.x=keep[2];TX.z=keep[3];TX.k=keep[4];OVC=keep[5];DK=keep[6];HD=keep[7];HDF=keep[8];TOP[0]=t0;}return out;}
+document.addEventListener('kc-chantier',e=>{if(!S||(typeof VISIT!=='undefined'&&VISIT))return;const I=chtInfo();S.cht={prof:I.prof,stage:I.stage};if(!E)return;let on=false;for(const s of SV.values())if(s.t==='chantier'){touchSvc(s);on=true;}THUMBS.delete('chantier');if(on&&e.detail&&e.detail.up)setTimeout(()=>fireworks(7,`Le chantier de la promo passe à l’étape « ${window.kcChantier.names[I.stage]} » !`),700);});
 /*V188M-END*/
 /*V188L*/
 // =========================================================
@@ -11312,6 +11326,10 @@ function lvFrame(dt,run){
   lvJets();
 }
 const LV_F={};
+/* v192 : le Grand chantier vit : ouvriers et camionneurs tant qu'il n'est pas fini, visiteurs et lucioles d'or quand il l'est */
+LV_F.chantier=(w,dt,run,h,vis)=>{if(!vis)return;const st=chtInfo().stage;if(!w.R||w.st!==st){w.st=st;w.R=[];const hot=['#ff8a1f','#ffc21f','#ff6a2b'];for(let k=0;k<6;k++){const a=k*1.05+.4,r=st>4?1.5:1.42;w.R.push({P0:st<6?[[1.3,-1.42],[1.25-.2*k,-1.25+.1*k],[Math.cos(a)*r,Math.sin(a)*r],[Math.cos(a+.5)*r,Math.sin(a+.5)*r]]:[[k%2?.25:-.25,1.95],[k%2?.3:-.3,1.5],[Math.cos(1.2+k*.5)*1.45,Math.sin(1.2+k*.5)*1.45],[Math.cos(2+k*.7)*1.5,Math.sin(2+k*.7)*1.5]],L:humLookC(w.s.id*19+k,{v:st<6?14:(k*5)%12,top:st<6?hot[k%3]:['#e63946','#2f6fd6','#f2c14e','#2a9d8f','#8f74d6','#f25f5c'][k]})});}}
+  const day=st<6?h>7&&h<19.5:h>8&&h<23;w.R.forEach((q,k)=>lvWalker(w,q,q.P0,run,day,q.L,.085+.01*(k%3),5+k,.03));
+  if(st>5)for(let k=0;k<10;k++){const u=((E.t*.07+k*.1)%1),a=k*2.4+E.t*.22,r=.95+.3*Math.sin(k*3+E.t*.3);lvOne(w,'lamp',Math.cos(a)*r,.3+u*3.4,Math.sin(a)*r,0,.05*Math.sin(u*Math.PI),0,0,0,0,0,0,k%3?'#ffd45a':'#fff6d8');}};
 /* ── animaux : ils broutent, relèvent la tête, marchent vers un autre coin du pré, boivent, se couchent la nuit ── */
 function lvHerd(w,L,run,h,B_,o){const nt=h<6||h>21.3;
   for(const a of L){const K=o[a.k];a.t-=run;const gz=a.m==='g';if(a.hd==null){a.hd=0;a.v=0;a.ph=Math.random()*6;a.ly=0;a.hT=0;}
@@ -13275,6 +13293,6 @@ function unmount(){
   walkStop();toolCancel();PTR.clear();GEST=null;extUnmount();save();
 }
 function refresh(){if(E&&E.running){if(!VISIT)syncGrants();refreshHUD(true);extRefresh();}}
-return {mount,unmount,refresh,hush:()=>{if(!sndHere())sndSuspend();if(window.CityIn&&document.body.dataset.screen!=='city')window.CityIn.hush();},visit:uid=>{const go=()=>{if(VISIT&&VISIT.user===uid)return;if(VISIT)visitEnd();visitStart(uid);};E?go():setTimeout(go,1500);},_debug:()=>({save,S,ST,E,CAM,road,zone,lvl,st,ter,tree,svcAt,SV,pw,wt,lval,hap,cap,setTool,simDay,simRefresh,placeAt,commitRoad,commitRect,applyCam,setView,openPanel,SEL:()=>SEL,setSel:t=>{SEL=t;showSelection();openPanel('inspect');},
+return {mount,unmount,refresh,chantier:()=>{const go=()=>{if(VISIT)visitEnd();const s=[...SV.values()].find(q=>q.t==='chantier');if(s){SEL={x:s.x,z:s.z};showSelection();openPanel('inspect');flyTo(s.x+s.w/2,s.z+s.d/2,17);}else{setTool('place','chantier');toast('Choisis un terrain libre de 4 × 4 cases : le Grand chantier est offert.','flag');}};E?go():setTimeout(go,1600);},hush:()=>{if(!sndHere())sndSuspend();if(window.CityIn&&document.body.dataset.screen!=='city')window.CityIn.hush();},visit:uid=>{const go=()=>{if(VISIT&&VISIT.user===uid)return;if(VISIT)visitEnd();visitStart(uid);};E?go():setTimeout(go,1500);},_debug:()=>({chtShot,save,S,ST,E,CAM,road,zone,lvl,st,ter,tree,svcAt,SV,pw,wt,lval,hap,cap,setTool,simDay,simRefresh,placeAt,commitRoad,commitRect,applyCam,setView,openPanel,SEL:()=>SEL,setSel:t=>{SEL=t;showSelection();openPanel('inspect');},
   X:{stepBoats,stepBoats2,rebuildBoats,T3:()=>THREE,processDirty,rebuildChunk,hgStep,adaptRes,shadowGate,wk:{wkBouquet,wkBike,wkJump,wkDo,wkFlower,wkDeck,wkSup,wpGrid,walkFrame,walkStart,walkStop,wkNear,wkAtDoor,walkEnter,wpHit,navPath,walkNew,walkStep,wkTile,inOpen:(...a)=>inOpen(...a)},ovs:()=>S.ovs,EVK,SVB,HG:()=>HG,hum:fn=>{const G_=new THREE.Group(),H=inHum(G_),h=E.hum;E.hum=H;humBegin();H.rain=false;fn(humPut,humLook);humEnd();E.hum=h;return G_;},mkM:fn=>{const s=[GB,TX.x,TX.z,TX.k,CUR];GB=new Map();TX.x=TX.z=TX.k=0;CUR=null;const G_=new THREE.Group();try{fn();for(const [k,g] of GB)if(g.p.length)G_.add(new THREE.Mesh(toGeo(g),E.mat[k]||E.mat.plain));}finally{[GB,TX.x,TX.z,TX.k,CUR]=s;}return G_;},loop,renderFrame,wpCell,wpPush,wpDyn,wpSpot,wpOut,TR,trCross,trJ,sim:dt=>{E.t+=dt;calStep(dt);stepCars(dt*animK());extFrame(dt,1);},seen:(x,z)=>seenXZ(x,z),WK:()=>WK,placeLow,patientSpawn,patientAnswer,crisisMonth,crisisQuiz,fireworks,followStart,followStop,refreshRepairs,festCheck,tlMaybeSnap,checkAch,catMonth,recomputeTraffic,distNew,visitStart,visitEnd,extToolUp,extPreview,extPick,TOOL:()=>TOOL,trf,rail,rx,deco,hill,dist,renderPanel,TORN:()=>TORN,setTorn:t=>{TORN=t;},tradeIncome,FOLLOW:()=>FOLLOW,SND,sndInit,citySnapshot,SOC,quizAnswer,QZ:()=>QZ,quizNext,PANEL:()=>PANEL,news,SIG,sigState,carTarget,timeK,animK,newLandscape,setProf,BIO,mtnH,mtn,nextMove,ovpY,OVT,REW,patientDay,extToolUp,lane,E6:()=>E.v6,sosStart,sosWin,sosActive,v6Quest,gzStats,gzSection,anaAsk,skyPick,moonPhase,evSend,v6FireTruck,ignite,laneCount,hourNow,svcFront,carsSaved,ANAT,accStart,accClear,RL,setBuilding,siteStage,addSvc,placeCheck,thumbFor,THUMBS,rebuildLights,D,humLook,svcOK,lmBuild,showStart,xmasBuild,V15:()=>V15}})};
 })();

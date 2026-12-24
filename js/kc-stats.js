@@ -237,6 +237,7 @@ function render(){
   <header class="ks3-head">
     <div class="ks3-hl"><button class="hub-back ks3-back" onclick="showScreen('profil-hub')" aria-label="Retour" data-t3="Retour"><span class="ms">arrow_back</span></button>
       <div><p class="ks3-kick">Mon espace</p><h1>Statistiques</h1></div></div>
+    <button class="btn btn-g" onclick="kcAnnee()"><span class="ms">movie</span>Mon année en 60 s</button>
     <div class="ks3-seg" role="tablist" aria-label="Période">${RANGES.map(([v,l,t])=>`<button class="${v===range?'on':''}" data-ks2="range" data-v="${v}" role="tab" aria-selected="${v===range}" data-t3="${esc(t)}">${l}</button>`).join('')}</div>
   </header>
   <div class="k143-vw" role="tablist" aria-label="Ce que montrent les statistiques">${kTabs(P)}</div>

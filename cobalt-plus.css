@@ -653,3 +653,7 @@ body.kc-calm .kc-spot,body.kc-calm .kc-rip{display:none!important;}
 .kh-about b{color:var(--kc-ink);font-weight:600;}
 html.kp-user .kh-about{display:none;}
 #screen-home .kh .kh-about h3{margin:12px 0 4px;color:var(--kc-ink);font-size:14px;font-weight:600;}
+
+/* v192 : la fenêtre de la clé IA passe devant l'oral, les schémas et les autres pages plein écran */
+.kai-dlg-bg{z-index:10080}
+#notif{z-index:10090}

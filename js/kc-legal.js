@@ -9,7 +9,7 @@
 'use strict';
 const D=document,$=id=>D.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MAJ='22 décembre 2026';
+const MAJ='24 décembre 2026';
 const L=window.KC_LEGAL={maj:MAJ,docs:{
 priv:{t:'Confidentialité',ic:'shield_person',h:`
 <p class="klg-lead">En bref : pas de publicité, pas de pisteur, tes données ne sont jamais vendues. Sans compte, tes cours restent sur ton appareil. Avec un compte, ils sont aussi copiés dans ton espace privé pour que tu les retrouves partout. Tu peux tout effacer toi-même, quand tu veux.</p>
@@ -23,6 +23,9 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <tr><td><b>Activité</b> : XP, niveau, nombre de questions, temps de révision de la semaine</td><td>Classement</td><td>Les autres utilisateurs connectés</td></tr>
 <tr><td><b>Copie de tes données</b> : cours, questions, PDF, réglages, statistiques</td><td>Les mêmes données sur tous tes appareils</td><td>Toi seulement</td></tr>
 <tr><td><b>Cours partagés</b></td><td>Tu as choisi de les partager</td><td>Tes amis, ou tout le monde si tu choisis « Public »</td></tr>
+<tr><td><b>Liens partagés</b> : le contenu du lien, ton pseudo, le nombre d’ouvertures</td><td>Envoyer un QCM, un cours ou une carte à quelqu’un</td><td>Toute personne qui a le lien, jusqu’à sa date de fin ou jusqu’à ce que tu le coupes</td></tr>
+<tr><td><b>Notes d’un lien</b> : pseudo choisi et résultat</td><td>Le classement du lien, si tu choisis d’y mettre ta note</td><td>Toute personne qui a le lien</td></tr>
+<tr><td><b>Grand chantier</b> : pseudo et nombre de bonnes réponses</td><td>Construire le monument à plusieurs</td><td>Les membres du chantier</td></tr>
 <tr><td><b>Messages privés</b></td><td>Discuter avec tes amis</td><td>Toi et ton ami. Le responsable du site ne lit un message que si la personne qui l’a reçu le signale</td></tr>
 <tr><td><b>Compteur anonyme</b> : nombre de visites, pages ouvertes, pannes</td><td>Savoir si le site sert et le réparer</td><td>Le responsable du site, qui peut partager les totaux</td></tr>
 <tr><td><b>Signalements</b></td><td>Retirer un contenu qui pose problème</td><td>Le responsable du site</td></tr></tbody></table>
@@ -36,6 +39,8 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <p>Certaines fonctions passent par un autre service. Il reçoit alors ton adresse IP et seulement ce qu’il faut pour te répondre :</p>
 <ul><li><b>Affichage du site</b> : polices de Google Fonts, petits programmes de jsDelivr, cdnjs et Hugging Face.</li>
 <li><b>Expliquer, cours et cartes créés par l’IA</b> : Google Gemini ou Groq (avec ta clé), Pollinations (sans clé). Ils reçoivent le passage ou l’image que tu envoies.</li>
+<li><b>Oral avec l’IA</b>, si tu le lances : ta voix est envoyée à Google Gemini (ou à Groq) pendant la séance, avec le cours choisi, pour te répondre. City Work ne garde aucun enregistrement : seulement la note et le bilan, dans tes données.</li>
+<li><b>Schémas</b>, si tu demandes à l’IA : l’image du schéma est envoyée à Google Gemini. Sans clé, les mots sont lus dans ton navigateur.</li>
 <li><b>Traduire</b> : Google Traduction, MyMemory. Ils reçoivent le texte à traduire.</li>
 <li><b>Musique et vidéos</b>, si tu les ouvres : Spotify, YouTube, Deezer, Apple Music, SoundCloud. Ils peuvent poser leurs propres cookies.</li>
 <li><b>Météo, définitions, Notion</b>, si tu t’en sers : Open-Meteo, Wikipédia, Notion.</li></ul>
@@ -47,7 +52,7 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <p>Quand le site plante, il envoie le message d’erreur, l’endroit du programme, la page ouverte et le nom du navigateur. Les messages d’erreur sont effacés au bout de 90 jours. Ton navigateur garde une petite note (dates et étapes déjà comptées) pour ne pas te compter deux fois : elle ne quitte pas ton appareil.</p>
 <p>Tu ne veux pas être compté ? Coupe-le dans Paramètres → Mes données → Confidentialité et compte. Si ton navigateur demande « Ne pas me pister », c’est déjà coupé.</p>
 <h3>Combien de temps ?</h3>
-<p>Tant que ton compte existe. Quand tu le supprimes, tout est effacé tout de suite de la base : profil, amis, messages, cours partagés, copie de tes données. Une copie technique de l’hébergeur peut rester quelques jours de plus. Un signalement traité est gardé un an au plus.</p>
+<p>Tant que ton compte existe. Quand tu le supprimes, tout est effacé tout de suite de la base : profil, amis, messages, cours et liens partagés, participation au chantier, copie de tes données. Une copie technique de l’hébergeur peut rester quelques jours de plus. Un signalement traité est gardé un an au plus.</p>
 <h3>Tes droits</h3>
 <p>Tu peux voir, corriger, récupérer ou effacer tes données, et t’opposer à leur utilisation :</p>
 <ul><li><b>Récupérer</b> : Paramètres → Mes données → Exporter.</li><li><b>Corriger</b> : Amis → modifier mon profil.</li>
@@ -66,7 +71,7 @@ cgu:{t:'Conditions d’utilisation',ic:'gavel',h:`
 <h3>4. Patients</h3><p>N’écris jamais le nom, la photo ou un détail qui permet de reconnaître un vrai patient : ni dans un cours, ni dans un message, ni dans une question à l’IA. Le secret professionnel vaut aussi pour les étudiants.</p>
 <h3>5. Interdit</h3><p>Insultes, harcèlement, haine, contenu sexuel, publicité, arnaque, données privées de quelqu’un, tentative de piratage, triche pour le classement.</p>
 <h3>6. Signaler un contenu</h3>
-<p>Chaque cours public, profil et message reçu a un bouton <span class="ms" style="font-size:16px;vertical-align:-3px">flag</span> « Signaler ». Tu es l’auteur d’un document publié ici sans ton accord ? Tu n’as pas besoin de compte : utilise ce bouton dans le Drive commun, ou <a href="#" data-kl="copy">écris-nous ici</a>.</p>
+<p>Chaque cours public, lien partagé, profil et message reçu a un bouton <span class="ms" style="font-size:16px;vertical-align:-3px">flag</span> « Signaler ». Tu es l’auteur d’un document publié ici sans ton accord ? Tu n’as pas besoin de compte : utilise ce bouton dans le Drive commun, ou <a href="#" data-kl="copy">écris-nous ici</a>.</p>
 <p>Un cours signalé par trois comptes différents est caché tout de suite, le temps d’une vérification. Si le signalement est juste, il est retiré. Sinon il revient. Si ton cours a été retiré et que tu n’es pas d’accord, <a href="#" data-kl="contact">dis-le-nous</a>.</p>
 <h3>7. Si les règles ne sont pas respectées</h3><p>Le contenu peut être retiré, et le compte fermé si c’est grave ou répété.</p>
 <h3>8. Santé et IA</h3><p>Le site sert à réviser. Ce n’est pas un avis médical : ne t’en sers pas pour soigner quelqu’un. Les réponses des IA et les traductions peuvent être fausses. En cas de doute, ton cours et tes profs font foi.</p>
@@ -118,7 +123,7 @@ const logged=()=>!!(window.kcSbUser&&kcSbUser());
 
 /* ── Signaler / Nous contacter ── */
 const WHY={copyright:'Publié sans l’accord de l’auteur',personal:'Données d’un patient ou d’une personne',offensive:'Insulte, harcèlement ou contenu choquant',spam:'Publicité ou arnaque',wrong:'Contenu faux ou dangereux',data:'Mes données personnelles',other:'Autre raison'};
-const KN={course:['Signaler ce cours',['copyright','personal','offensive','spam','wrong','other']],user:['Signaler cette personne',['offensive','spam','personal','other']],message:['Signaler ce message',['offensive','spam','personal','other']],contact:['Nous contacter',['other','data','copyright','wrong']]};
+const KN={course:['Signaler ce cours',['copyright','personal','offensive','spam','wrong','other']],user:['Signaler cette personne',['offensive','spam','personal','other']],link:['Signaler ce lien',['copyright','personal','offensive','spam','wrong','other']],message:['Signaler ce message',['offensive','spam','personal','other']],contact:['Nous contacter',['other','data','copyright','wrong']]};
 const CW={other:'Une question ou une idée',data:'Mes données personnelles',copyright:'Mon document est publié sans mon accord',wrong:'Une erreur sur le site'};
 function kcReport(o){
   o=o||{};const kind=KN[o.kind]?o.kind:'contact',K=KN[kind],ct=kind==='contact',lg=logged();
@@ -141,6 +146,7 @@ window.kcReport=kcReport;
 
 /* ── Supprimer mon compte ── */
 async function wipeFiles(sb,uid){
+  if(window.kcLienWipe)await window.kcLienWipe().catch(()=>{});   /* v192 : liens partagés */
   const B=sb.storage.from('kp-sync');
   for(const d of ['b','k','r']){
     for(let n=0;n<200;n++){   /* toujours relu depuis le début : les fichiers effacés disparaissent de la liste */
@@ -150,7 +156,7 @@ async function wipeFiles(sb,uid){
     }}
 }
 async function wipeLocal(){
-  try{if(window.indexedDB){const L=indexedDB.databases?(await indexedDB.databases()).map(x=>x.name):['kineplus-cours-annales','kineplus-study','kineplus_audio','kine-sujets'];L.forEach(n=>{try{n&&indexedDB.deleteDatabase(n);}catch(e){}});}}catch(e){}
+  try{if(window.indexedDB){const L=indexedDB.databases?(await indexedDB.databases()).map(x=>x.name):['kineplus-cours-annales','kineplus-study','kineplus_audio','kine-sujets','kine-schemas'];L.forEach(n=>{try{n&&indexedDB.deleteDatabase(n);}catch(e){}});}}catch(e){}
   try{localStorage.clear();sessionStorage.clear();}catch(e){}
 }
 window.kcDeleteAccount=async function(){
@@ -191,11 +197,11 @@ async function adminOpen(open){
     const s=e.target.closest('[data-klsee]');if(s&&typeof socialOpenCourse==='function'){shut(b);socialOpenCourse(s.dataset.klsee,null,true);return;}
     const a=e.target.closest('[data-klact]');if(!a)return;a.disabled=true;try{await rpc('admin_report_act',{p_id:a.dataset.id,p_act:a.dataset.klact});adminOpen(open);badge();}catch(x){said(x.message,'err');a.disabled=false;}};
   try{const R=await rpc('admin_reports',{p_open:open});
-    const KI={course:['menu_book','Cours'],user:['person','Personne'],message:['chat','Message'],contact:['mail','Message reçu']};
+    const KI={course:['menu_book','Cours'],user:['person','Personne'],message:['chat','Message'],link:['link','Lien partagé'],contact:['mail','Message reçu']};
     y.innerHTML=R.length?R.map(r=>`<article class="klg-r"><header><span class="ms">${KI[r.kind][0]}</span><b>${KI[r.kind][1]}</b><em>${r.kind==='contact'?CW[r.reason]||WHY[r.reason]:WHY[r.reason]}</em><time>${new Date(r.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</time></header>
       ${r.snapshot&&(r.snapshot.title||r.snapshot.text||r.snapshot.username)?`<p class="klg-q" translate="no">${esc(r.snapshot.title||r.snapshot.text||'@'+r.snapshot.username)}</p>`:''}${r.details?`<p translate="no">${esc(r.details)}</p>`:''}
       <small>${r.owner?'Publié par <b translate="no">@'+esc(r.owner)+'</b> · ':''}${r.reporter?'signalé par <b translate="no">@'+esc(r.reporter)+'</b>':'sans compte'}${r.contact?' · <a href="mailto:'+esc(r.contact)+'" translate="no">'+esc(r.contact)+'</a>':''}${r.blocked?' · <b class="klg-off">caché</b>':''}</small>
-      <div class="klg-acts">${r.kind==='course'&&!r.blocked?`<button type="button" class="btn btn-g btn-sm" data-klsee="${esc(r.target)}">Voir</button>`:''}${open?`<button type="button" class="btn btn-g btn-sm" data-klact="keep" data-id="${esc(r.id)}">${r.kind==='contact'?'C’est lu':'Rien à retirer'}</button>${r.kind==='course'||r.kind==='message'?`<button type="button" class="btn btn-sm klg-red" data-klact="remove" data-id="${esc(r.id)}">Retirer</button>`:''}`:`<small>${r.status==='removed'?'Retiré':'Gardé'}</small>${r.kind==='course'&&r.blocked?`<button type="button" class="btn btn-g btn-sm" data-klact="keep" data-id="${esc(r.id)}">Remettre</button>`:''}`}</div></article>`).join(''):`<div class="klg-ok"><span class="ms">inbox</span><b>${open?'Rien à traiter':'Aucun signalement traité'}</b></div>`;
+      <div class="klg-acts">${r.kind==='course'&&!r.blocked?`<button type="button" class="btn btn-g btn-sm" data-klsee="${esc(r.target)}">Voir</button>`:''}${open?`<button type="button" class="btn btn-g btn-sm" data-klact="keep" data-id="${esc(r.id)}">${r.kind==='contact'?'C’est lu':'Rien à retirer'}</button>${r.kind==='course'||r.kind==='message'||r.kind==='link'?`<button type="button" class="btn btn-sm klg-red" data-klact="remove" data-id="${esc(r.id)}">Retirer</button>`:''}`:`<small>${r.status==='removed'?'Retiré':'Gardé'}</small>${r.kind==='course'&&r.blocked?`<button type="button" class="btn btn-g btn-sm" data-klact="keep" data-id="${esc(r.id)}">Remettre</button>`:''}`}</div></article>`).join(''):`<div class="klg-ok"><span class="ms">inbox</span><b>${open?'Rien à traiter':'Aucun signalement traité'}</b></div>`;
   }catch(x){y.innerHTML=`<p class="klg-err">${esc(x.message)}</p>`;}
 }
 window.kcReports=adminOpen;window.kcLegalKit={box,shut,rpc,esc,X};

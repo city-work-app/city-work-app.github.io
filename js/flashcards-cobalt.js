@@ -298,6 +298,7 @@ window.fcxFoldMenu=function(b,key){
   L.unshift(['open_in_full','Ouvrir',()=>afcOpenView(key)]);
   if(ed){const f=cfAll().find(x=>x.id===key)||{};
     L.push('-',['create_new_folder','Ajouter un paquet dedans',()=>fcxNewSubfolder(key)],['edit','Renommer',()=>renameF(key)],['drive_file_move','Ranger dans un dossier…',()=>fcxEditFolder(key)],['palette','Couleur…',()=>colorF(key,b)],['task_alt',f.fin?'Remettre à réviser':'Marquer comme terminé',()=>finF([key],!f.fin)],['checklist','Sélectionner',()=>{fcxSelectMode(true);fcxFoldClick(null,key);}],'-',['delete','Supprimer',()=>fcxDeleteFolders([key]),'bad']);}
+  if(window.kcLienItem&&(ed||key==='__none__')){const i=L.indexOf('-');L.splice(i<0?L.length:i,0,window.kcLienItem('fc',key));}
   if(window.kcAhMenu)kcAhMenu(b,L);else fceOpen(key);
 };
 window.fcxNewFolder=function(){openModal('modal-concept-folder');$('cfol-name').value='';$('cfol-delete-btn').style.display='none';$('cfol-modal-title').textContent='Nouveau dossier';window._editConceptFolderId=null;};

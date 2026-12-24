@@ -1218,7 +1218,7 @@ function selBar(){
   const row=(at,ic,t,c)=>`<button type="button" ${at} class="k173-r ${c||''}"><span class="ms">${ic}</span><span>${t}</span></button>`;
   let cols=REC('hl');if(cur&&!cols.some(c=>ceq(c,cur)))cols=[cur].concat(cols.slice(0,4));
   const orig=tsHit?bt('tsx','undo','Remettre l’original','k93-orig'):tdOn&&txt?bt('tdo','visibility','Original ici','k93-orig'):'';
-  b.innerHTML=(orig||bt(txt?'tr':'ztr','translate','Traduire','k173-tr'))+bt(txt?'ex':'zex','psychology_alt','Expliquer','k173-ex')
+  b.innerHTML=(orig||bt(txt?'tr':'ztr','translate','Traduire','k173-tr'))+bt(txt?'ex':'zex','psychology_alt','Expliquer','k173-ex')+(txt?'':bt('zsc','image_search','Schéma à compléter'))
     +`<span class="k91-sep"></span><span class="k173-cs">${cols.map(c=>{const on=cur&&ceq(c,cur),t=on?'Enlever le surlignage':esc(cName(c));return `<button type="button" data-sc="${c}" class="k173-c${on?' on':''}" style="--c:${c}" data-tip="${t}" aria-label="${t}">${on?'<span class="ms">close</span>':''}</button>`;}).join('')}</span><span class="k91-sep"></span>`
     +bt(last,SBT[last][0],nm(last),st[last]?'k93-on':'')+`<button type="button" data-sbm data-tip="Plus d’outils" aria-label="Plus d’outils" aria-expanded="false"><span class="ms">more_horiz</span></button>
     <div class="k173-m" hidden>${txt?`<div class="k173-f">${['bd','ul','st'].map(a=>`<button type="button" data-sa="${a}" class="${st[a]?'k93-on':''}" title="${nm(a)}" aria-label="${nm(a)}"><span class="ms">${SBT[a][0]}</span></button>`).join('')}</div>`:''}
@@ -1288,6 +1288,7 @@ async function selAct(a,c){
   if(a==='tr'){trSel();return;}
   if(a==='ex'){exWords(el,SEL.T||TXTR.get(tkey(el)),SEL.words);selClear();return;}
   /* v135 : zone entourée à la souris → l'IA l'explique / la traduit (kc-v133.js) */
+  if(a==='zsc'){const r=SEL.rect;selClear();if(r&&window.kcSchemaZone)window.kcSchemaZone(el,r);return;}   /* v192 */
   if(a==='zex'||a==='ztr'){const r=SEL.rect;selClear();if(r&&a==='ztr'){zoneTr(el,r);return;}if(r&&window.kcZoneDo)window.kcZoneDo(el,r,'ex');return;}
   if(a==='more'){palPop($('k91-selbar'),'hl',ED.c,col=>{ED.c=col;SS('kp_k91_c',col);selAct('hl',col);},{closeOnPick:true});return;}
   if(a==='copy'){try{await navigator.clipboard.writeText(txt);notify('Texte copié','ok');}catch(e){}selClear();return;}

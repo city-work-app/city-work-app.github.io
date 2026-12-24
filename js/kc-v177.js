@@ -146,7 +146,7 @@ function setCard(){
 
 /* ── une seule fois : dire où sont passés les boutons ── */
 function hint(){
-  if(LS('kp_k177_hint','')||!simple()||!LS('kcu_c',''))return;const b=$('k177-top');if(!b||!b.offsetWidth||B.dataset.screen!=='home'||D.querySelector('.modal.open,.klg-bg,.kob-bg'))return;
+  if(LS('kp_k177_hint','')||!simple()||!LS('kcu_c',''))return;const b=$('k177-top');if(!b||!b.offsetWidth||B.dataset.screen!=='home'||D.querySelector('.modal.open,.klg-bg,.kob-bg,.kln,#kor'))return;
   SS('kp_k177_hint','1');const r=b.getBoundingClientRect(),h=D.createElement('div');h.className='k177-hint';h.setAttribute('role','status');h.innerHTML='<b>Moins de boutons à l’écran</b><p>Les autres sont rangés ici, dans « Plus d’outils ».</p><button type="button">D’accord</button>';
   B.appendChild(h);h.style.top=Math.round(r.bottom+12)+'px';h.style.right=Math.max(10,Math.round(innerWidth-r.right-6))+'px';
   const off=()=>h.remove();h.querySelector('button').addEventListener('click',off);b.addEventListener('click',off,{once:true});setTimeout(off,20000);

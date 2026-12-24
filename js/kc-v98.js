@@ -90,7 +90,7 @@ window.kcAhMenuX=function(k,id,b){
   const x=AH[k]&&AH[k].find(y=>y.id===id);if(!x)return;
   const ren=async()=>{const n=await kcPrompt('Nouveau nom',x.name);if(!n||!n.trim())return;const P=await E().dbGet(id);if(!P)return;P.name=n.trim();await E().dbPut(P);refresh();};
   const del=()=>E().delProject(id,x.name,false,x.solo);
-  window.kcAhMenu(b,[['open_in_full','Ouvrir',()=>coursAnnalesView(id)]].concat(k==='cours'&&x.ann?[['quiz','Me tester sur l’annale',()=>window.kcAnnTest(id)],['history_edu','Lire l’annale',()=>window.kcAnnRead(id)]]:[],k==='pdf'?[['view_module','Organiser les pages',()=>pagesOpen(id)],['merge','Combiner avec un autre PDF',()=>combine([id])]]:[],[['edit','Renommer',ren],'-',['delete','Supprimer',del,'bad']]));
+  window.kcAhMenu(b,[['open_in_full','Ouvrir',()=>coursAnnalesView(id)]].concat(k==='cours'&&x.ann?[['quiz','Me tester sur l’annale',()=>window.kcAnnTest(id)],['history_edu','Lire l’annale',()=>window.kcAnnRead(id)]]:[],k==='pdf'?[['view_module','Organiser les pages',()=>pagesOpen(id)],['merge','Combiner avec un autre PDF',()=>combine([id])]]:[],[...(window.kcLienItem?[window.kcLienItem(k==='pdf'?'pdf':'linked',id)]:[]),['edit','Renommer',ren],'-',['delete','Supprimer',del,'bad']]));
 };
 window.kcPdfHub=function(){if(typeof showScreen==='function')showScreen('annales-hub');window.kcAhGo('pdf');};
 

@@ -2797,7 +2797,7 @@ function hubMenu(btn, id) {
   closeHubMenu();
   const m = el('div', 'km-hubmenu km-menu show');
   const mm = metaOf(id);
-  m.innerHTML = '<button data-hm="open"><span class="ms">open_in_new</span><span>Ouvrir</span></button><button data-hm="rev"><span class="ms">school</span><span>Réviser</span></button><button data-hm="fav"><span class="ms">' + (mm && mm.fav ? 'star' : 'star_outline') + '</span><span>' + (mm && mm.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</span></button><button data-hm="rename"><span class="ms">edit</span><span>Renommer</span></button><button data-hm="move"><span class="ms">drive_file_move</span><span>Ranger dans un dossier…</span></button><button data-hm="fin"><span class="ms">' + (mm && mm.fin ? 'undo' : 'task_alt') + '</span><span>' + (mm && mm.fin ? 'Remettre à réviser' : 'Marquer comme terminée') + '</span></button><button data-hm="dup"><span class="ms">content_copy</span><span>Dupliquer</span></button><hr><button data-hm="del" class="danger"><span class="ms">delete</span><span>Supprimer</span></button>';
+  m.innerHTML = '<button data-hm="open"><span class="ms">open_in_new</span><span>Ouvrir</span></button><button data-hm="rev"><span class="ms">school</span><span>Réviser</span></button><button data-hm="fav"><span class="ms">' + (mm && mm.fav ? 'star' : 'star_outline') + '</span><span>' + (mm && mm.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</span></button><button data-hm="rename"><span class="ms">edit</span><span>Renommer</span></button><button data-hm="move"><span class="ms">drive_file_move</span><span>Ranger dans un dossier…</span></button><button data-hm="fin"><span class="ms">' + (mm && mm.fin ? 'undo' : 'task_alt') + '</span><span>' + (mm && mm.fin ? 'Remettre à réviser' : 'Marquer comme terminée') + '</span></button><button data-hm="dup"><span class="ms">content_copy</span><span>Dupliquer</span></button>' + (window.kcLienShare ? '<button data-hm="link"><span class="ms">link</span><span>Partager par lien</span></button>' : '') + '<hr><button data-hm="del" class="danger"><span class="ms">delete</span><span>Supprimer</span></button>';
   document.body.appendChild(m);
   const r = btn.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, window.innerWidth - m.offsetWidth - 8)) + 'px';
@@ -2808,6 +2808,7 @@ function hubMenu(btn, id) {
     const meta = metaOf(id); if (!meta) return;
     if (b.dataset.hm === 'open') openBoard(id);
     else if (b.dataset.hm === 'rev') { if (KM.review) KM.review(id); }
+    else if (b.dataset.hm === 'link') window.kcLienShare({ kind: 'map', id });
     else if (b.dataset.hm === 'move') moveMenu(btn, [id]);
     else if (b.dataset.hm === 'fav') { meta.fav = !meta.fav; saveIndex(); drawHubList(); }
     else if (b.dataset.hm === 'fin') { if (meta.fin) delete meta.fin; else meta.fin = 1; saveIndex(); window.renderMindMapHub(); toast(meta.fin ? 'Carte terminée : rangée en bas de la page' : 'Carte de nouveau à réviser'); }

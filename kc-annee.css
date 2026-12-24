@@ -1,0 +1,34 @@
+/* kc-annee.css — v192 : « Mon année en 60 secondes » (js/kc-an.js, js/kc-annee.js) */
+html.kan-on,html.kan-on body{overflow:hidden!important}
+html.kan-on :is(.k177-hint,#kc-wx,#kc-undo,#kc-mus){visibility:hidden}
+.kan{--kb:#17124A;position:fixed;inset:0;z-index:10040;display:flex;align-items:center;justify-content:center;gap:22px;overflow:auto;background:color-mix(in srgb,var(--kb) 55%,#0b0920);transition:background .5s;color:#fff;font:500 16px/1.5 var(--kc-font);overscroll-behavior:contain}
+.kan-w{text-align:center}
+/* choix */
+.kan-m{position:relative;width:min(520px,calc(100% - 32px));margin:auto;padding:30px 30px 26px;border-radius:26px;background:#2B1FE0;box-sizing:border-box}
+.kan-m h1{margin:0 44px 8px 0;font:800 36px/1.04 "Bricolage Grotesque",var(--kc-font);letter-spacing:-.025em;color:#fff;text-wrap:balance}.kan-m p{margin:0 0 20px;color:#dcd9ff}.kan-m h2{margin:22px 0 8px;font:600 16px var(--kc-font);color:#fff}
+.kan-x{position:absolute;right:18px;top:18px;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;cursor:pointer}
+.kan-sw{display:flex;gap:4px;margin-bottom:14px;padding:4px;border-radius:14px;background:rgba(10,6,70,.35)}.kan-sw button{flex:1;min-height:40px;padding:6px 8px;border:0;border-radius:11px;background:none;color:#dcd9ff;font:600 14px var(--kc-font);cursor:pointer}.kan-sw [aria-pressed=true]{background:#fff;color:#17124A}
+.kan-m ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}.kan-m li button{display:grid;grid-template-columns:1fr auto;align-items:center;width:100%;padding:13px 16px;border:0;border-radius:16px;background:#FFD23F;color:#17124A;font:inherit;text-align:left;cursor:pointer}
+.kan-m li b{font:800 21px/1.2 "Bricolage Grotesque",var(--kc-font);letter-spacing:-.015em}.kan-m li small{grid-row:2;font-size:14px}.kan-m li .ms{grid-row:1/3;grid-column:2;font-size:34px}.kan-m li .yr{background:#FF5C8A}.kan-m li button:disabled{background:rgba(255,255,255,.13);color:#dcd9ff;cursor:default}
+/* film */
+.kan-f{position:relative;flex:none;height:min(calc(100dvh - 40px),calc((100vw - 200px)*16/9));aspect-ratio:9/16;border-radius:26px;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.45);background:var(--kb)}
+.kan-f canvas{display:block;width:100%;height:100%}
+.kan-pg{position:absolute;inset:12px 14px auto;display:flex;gap:4px}.kan-pg i{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.38);box-shadow:0 0 0 .5px rgba(0,0,0,.12);overflow:hidden}.kan-pg b{display:block;height:100%;background:#fff;transform:scaleX(0);transform-origin:left}
+.kan-t{position:absolute;inset:22px 8px auto;z-index:2;display:flex;gap:0;opacity:0;transition:opacity .2s}.kan-t span:not(.ms){flex:1}.kan-t button{display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer}.kan-t .ms{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(12,8,40,.55);font-size:20px}
+.kan-f:hover .kan-t,.kan-t:focus-within,.kan-f.end .kan-t{opacity:1}
+.kan-l,.kan-r{position:absolute;top:80px;bottom:0;width:34%;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.kan-l{left:0}.kan-r{right:0;width:66%}
+.kan-ar{flex:none;display:grid;place-items:center;width:52px;height:52px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;cursor:pointer}.kan-ar.p{order:-1}.kan-ar .ms{font-size:30px}.kan-ar:hover{background:rgba(255,255,255,.26)}
+.kan-e{position:absolute;inset:auto 0 0;z-index:3;display:grid;gap:8px;padding:10px 16px 14px;background:#2B1FE0;animation:kanup .4s cubic-bezier(.2,.8,.2,1)}.kan-e[hidden],.kan-rc[hidden],.kan-e [hidden]{display:none!important}@keyframes kanup{from{opacity:0;transform:translateY(24px)}}
+.kan-e>div{display:flex;gap:8px}body.cobalt :is(.kan-e,.kan-rc) .btn{flex:1;margin:0;height:44px;justify-content:center;border:0;border-radius:14px;background:rgba(255,255,255,.18);color:#fff;font:600 15px var(--kc-font);white-space:nowrap}body.cobalt .kan-e .kan-1{background:#FFD23F;color:#17124A}
+.kan.rec :is(.kan-t,.kan-ar,.kan-pg,.kan-l,.kan-r){visibility:hidden}.kan-rc{position:absolute;inset:auto 12px 12px;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:#0f0b33}.kan-rc p{flex:1;margin:0;font-size:14px;line-height:1.35}body.cobalt .kan-rc .btn{flex:none;height:40px}
+.kan-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.kan :focus-visible{outline:3px solid #FFD23F;outline-offset:2px}
+@media(max-width:760px){.kan-ar{display:none}.kan-f{height:min(100dvh,calc(100vw*16/9));border-radius:0;max-width:100vw}.kan-t{opacity:1}.kan-m{padding:26px 20px 22px}}
+/* carte de l'accueil */
+.kan-home{position:relative;display:flex;align-items:center;gap:22px;margin:0 0 20px;padding:20px 60px 20px 22px;border-radius:22px;background:#2B1FE0;color:#fff;overflow:hidden}.kan-home>div{flex:1;min-width:0}.kan-home h2{margin:0;font:800 25px/1.1 "Bricolage Grotesque",var(--kc-font);letter-spacing:-.02em;color:#fff}.kan-home p{margin:5px 0 0;color:#dcd9ff;font:500 15px/1.4 var(--kc-font)}
+.kan-hx{flex:none;display:grid;grid-template-columns:30px 30px;gap:6px}.kan-hx i{width:30px;height:30px;border-radius:50%;background:#FFD23F}.kan-hx i:nth-child(2){background:#FF5C8A}.kan-hx i:nth-child(3){background:#7CF0C4}.kan-hx i:nth-child(4){background:#fff}
+body.cobalt #kan-home .btn{flex:none;margin:0;height:46px;border:0;border-radius:14px;background:#FFD23F;color:#17124A;font-weight:600}.kan-no{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer}.kan-no .ms{font-size:20px}
+@media(max-width:640px){.kan-home{flex-wrap:wrap}.kan-hx{display:none}.kan-home .btn{width:100%;justify-content:center}.kan-home{padding-right:22px}.kan-home>div{padding-right:34px}}
+@media(prefers-reduced-motion:reduce){.kan,.kan-t{transition:none}.kan-e{animation:none}}
+
+.kan-f.end [data-a=menu],.kan-f.end [data-a=pp],.kan-f.end [data-a=mute]{display:none}

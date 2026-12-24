@@ -293,7 +293,7 @@ function isNewUser(){
 }
 function boot(){
   applyFil();demoFit();
-  if(LS('kp_onb','')!=='1'&&isNewUser()&&!/[?&]notour\b/.test(location.search)){
+  if(LS('kp_onb','')!=='1'&&isNewUser()&&!/[?&](notour|l=|c=)/.test(location.search)){
     setTimeout(()=>{if(!document.querySelector('.mdbg.open,#kc-dlg,#kob'))window.kcOnboard();},700);
   }
 }

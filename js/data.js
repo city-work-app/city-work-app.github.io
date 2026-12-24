@@ -135,14 +135,14 @@ let dailyCounts=ls(KDaily,{});
    Ce qui compte dans l'objectif du jour : kcu_goal_kinds (liste de types, tout par défaut). */
 const KKinds='kcu_dkind';
 let dailyKinds=ls(KKinds,{});if(!dailyKinds||typeof dailyKinds!=='object'||Array.isArray(dailyKinds))dailyKinds={};
-const KC_KINDS=[['q','QCM','quiz'],['a','Annales','history_edu'],['f','Flashcards','style'],['m','Cartes mentales','account_tree'],['v','Ville et cabinet','location_city']];
+const KC_KINDS=[['q','QCM','quiz'],['a','Annales','history_edu'],['f','Flashcards','style'],['m','Cartes et schémas','account_tree'],['v','Ville et cabinet','location_city'],['o','Oral','mic']];   /* v192 : o = questions répondues à l'oral */
 const KC_ALLK=KC_KINDS.map(k=>k[0]);
 window.KC_KINDS=KC_KINDS;
-function kcGoalKinds(){try{const a=JSON.parse(localStorage.getItem('kcu_goal_kinds')||'null');if(Array.isArray(a)){const r=KC_ALLK.filter(k=>a.includes(k));if(r.length)return r;}}catch(e){}return KC_ALLK.slice();}
+function kcGoalKinds(){try{const a=JSON.parse(localStorage.getItem('kcu_goal_kinds')||'null');if(Array.isArray(a)){if(['q','a','f','m','v'].every(k=>a.includes(k)))return KC_ALLK.slice();const r=KC_ALLK.filter(k=>a.includes(k));if(r.length)return r;}}catch(e){}return KC_ALLK.slice();}
 function kcSetGoalKinds(a){const r=KC_ALLK.filter(k=>a.includes(k));try{localStorage.setItem('kcu_goal_kinds',JSON.stringify(r.length?r:KC_ALLK));}catch(e){}}
 /* « tout », « Annales », « QCM + annales »… */
 function kcKindsLabel(a){a=a||kcGoalKinds();if(a.length===KC_ALLK.length)return '';return KC_KINDS.filter(k=>a.includes(k[0])).map((k,i)=>i?k[1].charAt(0).toLowerCase()+k[1].slice(1):k[1]).join(' + ').replace(' + qCM',' + QCM');}
-function kcDayParts(key){const d=dailyKinds[key]||{},t=dailyCounts[key]||0,a=Math.min(t,d.a||0);return {q:t-a,a,f:d.f||0,m:d.m||0,v:d.v||0};}
+function kcDayParts(key){const d=dailyKinds[key]||{},t=dailyCounts[key]||0,a=Math.min(t,d.a||0);return {q:t-a,a,f:d.f||0,m:d.m||0,v:d.v||0,o:d.o||0};}
 function kcDayN(key,kinds){const p=kcDayParts(key);return (kinds||KC_ALLK).reduce((s,k)=>s+(p[k]||0),0);}
 function kcDayMap(kinds){const o={};Object.keys(dailyCounts).concat(Object.keys(dailyKinds)).forEach(k=>{if(k[0]!=='_'&&o[k]===undefined)o[k]=kcDayN(k,kinds);});return o;}
 function kcCountKind(k,n){

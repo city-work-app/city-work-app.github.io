@@ -350,11 +350,12 @@ function renderSocial(){
       <div class="soc-top-actions">
         <button class="btn btn-sm btn-g kch-open" onclick="kcChatOpen()"><span class="ms" style="font-size:16px">chat</span> Messages<span class="kch-badge"${window.kcChatUnread&&kcChatUnread()?'':' hidden'}>${window.kcChatUnread?kcChatUnread()||'':''}</span></button>
         <button class="btn btn-sm btn-g" onclick="socialOpenShare()"><span class="ms" style="font-size:16px">share</span> Partager un cours</button>
+        ${window.kcLienMine?'<button class="btn btn-sm btn-g" onclick="kcLienMine()"><span class="ms" style="font-size:16px">link</span> Mes liens</button>':''}
         <button class="btn btn-sm btn-p" onclick="socialOpenAdd()"><span class="ms" style="font-size:16px">person_add</span> Ajouter des amis</button>
       </div>
     </div>
     <div class="soc-layout">
-      <div class="soc-main"><div id="soc-lb"></div><div id="soc-courses"></div></div>
+      <div class="soc-main"><div id="kgc-soc">${window.kcChantier?kcChantier.strip():''}</div><div id="soc-lb"></div><div id="soc-courses"></div></div>
       <aside class="soc-side" id="soc-side"></aside>
     </div>`;
   _socialRenderLB();_socialRenderSide();_socialRenderCourses();
@@ -583,6 +584,7 @@ function _socialRenderCourses(){
         <h2 class="sc-title">Cours partagés</h2>
         <button class="btn btn-sm btn-g" onclick="kcDriveOpen()"><span class="ms" style="font-size:16px">cloud</span> Drive commun</button>
         <button class="btn btn-sm btn-g" onclick="socialOpenShare()"><span class="ms" style="font-size:16px">share</span> Partager un cours</button>
+        ${window.kcLienMine?'<button class="btn btn-sm btn-g" onclick="kcLienMine()"><span class="ms" style="font-size:16px">link</span> Mes liens</button>':''}
       </div>
       <div class="soc-tabs">
         <button class="${tab==='amis'?'on':''}" onclick="_soc.ctab='amis';_socialRenderCourses()">De mes amis</button>
@@ -831,6 +833,7 @@ function _socialRenderShareFolder(body,s){
   body.innerHTML=`
     <div class="mdttl">Partager ${isM?'une matière':'un dossier'}</div>
     <div class="mddesc">Tes amis pourront importer ${isM?'toute la matière : ses dossiers, ':'tout le dossier : '}ses ${cs.length} cours, leurs questions, fiches et flashcards.</div>
+    ${window.kcLienShare?`<button type="button" class="kln-by" onclick="closeModal('modal-soc-share');kcLienShare({kind:'${isM?'subject':'sub'}',id:'${isM?s.matId:s.sfId}'})"><span class="ms">link</span><span><b>Partager par lien</b><small>Pour ta promo, sur WhatsApp par exemple : pas besoin de compte pour l’ouvrir, et le PDF part avec.</small></span><span class="ms">chevron_right</span></button>`:''}
     <div class="sh-folder"><span class="ms">${isM?'school':'folder'}</span><div><b>${_socEsc(T?T.name:'')}</b><small>${isM&&T.nsf?T.nsf+' dossier'+(T.nsf>1?'s':'')+' · ':''}${cs.length} cours · ${nq} question${nq!==1?'s':''}</small></div></div>
     ${already?`<small class="soc-hint ok">Déjà partagé : il sera mis à jour avec ta dernière version.</small>`:''}
     <div class="fl">Qui peut le voir ?</div>
@@ -857,6 +860,7 @@ function _socialRenderShare(){
   body.innerHTML=`
     <div class="mdttl">Partager un cours</div>
     <div class="mddesc">Tes amis pourront l’importer dans leurs matières (questions, fiche et flashcards).</div>
+    ${window.kcLienShare?`<button type="button" class="kln-by" onclick="closeModal('modal-soc-share');kcLienShare(${s.courseId?`{kind:'course',id:'${s.courseId}'}`:''})"><span class="ms">link</span><span><b>Partager par lien</b><small>Pour ta promo, sur WhatsApp par exemple : pas besoin de compte pour l’ouvrir, et le PDF part avec.</small></span><span class="ms">chevron_right</span></button>`:''}
     <div class="fg2"><label class="fl" for="sh-course">Cours</label>
       <select class="fi" id="sh-course" onchange="_shareSel.courseId=this.value;_socialRenderShare()">
         <option value="">— Choisis un cours —</option>
