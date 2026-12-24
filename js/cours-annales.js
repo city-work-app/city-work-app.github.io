@@ -437,7 +437,6 @@ function unitWeights(u){const m=new Map(),add=(s,w)=>{for(const t of toks(s))m.s
 
 /* ───────────────────────── 4. IA gratuite du navigateur (Transformers.js) ───────────────────────── */
 const TJS_URL='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1/dist/transformers.min.js';
-const EMB_MODEL='Xenova/multilingual-e5-small';
 let tjsP=null;
 const tjs=()=>tjsP||(tjsP=import(TJS_URL).then(T=>{T.env.allowLocalModels=false;return T;}).catch(e=>{tjsP=null;throw e;}));
 function dlProgress(onProg){   // additionne la progression de tous les fichiers téléchargés
@@ -449,14 +448,6 @@ function dlProgress(onProg){   // additionne la progression de tous les fichiers
     let l=0,t=0;Object.values(files).forEach(f=>{l+=f.l;t+=f.t;});
     if(t>2e6)onProg(l,t);
   };
-}
-let embP=null;
-function loadEmbedder(onProg){
-  if(!embP)embP=(async()=>{
-    const T=await tjs();
-    return await T.pipeline('feature-extraction',EMB_MODEL,{dtype:'q8',progress_callback:dlProgress(onProg)});
-  })().catch(e=>{embP=null;throw e;});
-  return embP;
 }
 /* IA de relecture (bge-reranker-v2-m3) : lit la question ET le passage ensemble et
    note si le passage contient la réponse. Beaucoup plus précise, mais il faut la carte
@@ -476,37 +467,82 @@ function loadReranker(onProg){
 /* v195 : un seul calcul à la fois sur la carte graphique (une recherche arrêtée finit son dernier paquet pendant que la suivante démarre) */
 let gpuQ=Promise.resolve();
 const gpuDo=f=>{const p=gpuQ.then(f);gpuQ=p.catch(()=>{});return p;};
-/* v195 : petite IA de tri (même e5-small que la méthode simple, mais sur la carte graphique) : choisit quels passages faire relire */
-let sortP=null;
-function loadSorter(onProg){
-  if(!sortP)sortP=tjs().then(T=>T.pipeline('feature-extraction',EMB_MODEL,{dtype:'q4f16',device:'webgpu',progress_callback:dlProgress(onProg)})).catch(e=>{sortP=null;throw e;});
-  return sortP;
-}
-async function sortVecs(ext,texts,prefix,onProg){
-  const o=texts.map((t,i)=>[i,prefix+t.slice(0,600)]).sort((a,b)=>a[1].length-b[1].length),out=new Array(texts.length),B=64;
-  for(let i=0;i<o.length;i+=B){
-    onProg(i/o.length);
-    const c=o.slice(i,i+B),r=await gpuDo(()=>ext(c.map(x=>x[1]),{pooling:'mean',normalize:true})),d=r.data,n=r.dims[1];
-    c.forEach((x,k)=>{out[x[0]]=d.slice(k*n,(k+1)*n);});
-  }
-  return out;
-}
 /* note des couples [question, passage] différents, par paquets */
 async function rrPairs(rr,ps){
   const inp=rr.tok(ps.map(p=>p.a),{text_pair:ps.map(p=>p.b),padding:true,truncation:true,max_length:320});
   const {logits}=await gpuDo(()=>rr.model(inp)),d=logits.data,n=(logits.dims&&logits.dims[1])||1;
   return ps.map((_,k)=>n===1?d[k]:d[k*n+n-1]);
 }
-async function rrScore(rr,query,ps){
-  const out=[],B=16;
-  for(let i=0;i<ps.length;i+=B){
-    const chunk=ps.slice(i,i+B);
-    const inp=rr.tok(new Array(chunk.length).fill(query),{text_pair:chunk,padding:true,truncation:true,max_length:320});
-    const {logits}=await gpuDo(()=>rr.model(inp));
-    const d=logits.data,n=(logits.dims&&logits.dims[1])||1;
-    for(let k=0;k<chunk.length;k++)out.push(n===1?d[k]:d[k*n+n-1]);
+
+/* titre, étiquette de schéma, en-tête de tableau : jamais une réponse */
+function isHeading(s){
+  if(s.title||s.hd)return true;
+  if(toks(s.t).length<3)return true;   // 1-2 mots : étiquette de schéma, en-tête de tableau…
+  const letters=s.t.replace(/[^A-Za-zÀ-ÿ]/g,'');
+  return letters.length>6&&letters.replace(/[^A-ZÀ-ÖØ-Þ]/g,'').length/letters.length>.7;
+}
+/* ───────────────────────── 5. Recherche complète : IA gratuite ───────────────────────── */
+/* v200 : 1. kc-ref.js relit le cours ligne par ligne (tableaux avec leurs titres de colonnes) et classe les passages de chaque question ;
+   2. si la carte graphique le permet, l'IA de relecture note les 6 premiers et choisit ; sinon, le premier est gardé (ou sensMatch si l'annale porte surtout sur d'autres cours).
+   Mesuré sur 5 cours surlignés (500 questions) : 210 bonnes lignes au lieu de 160 (voir docs/cours-annales.md). */
+/* note minimale de l'IA pour relier : -1. Si au moins la moitié de l'annale atteint -1, l'annale est bien celle du cours → on relie aussi les autres (jusqu'à -4), « à vérifier ».
+   Banc outils/banc-ia (19 questions du cours sur 133) : -4 partout = 50 faux liens, -1 = 3. */
+const RR_MIN=-1,RR_LOW=-4;
+const leftTxt=s=>s<50?' · encore moins d’une minute':` · encore environ ${Math.max(1,Math.round(s/60))} min`;
+const yieldUI=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0);});   // pas ralenti quand l'onglet est en arrière-plan
+let warmP=null;
+/* prépare l'IA (dès le clic sur « Relier », pendant la lecture des PDF) */
+function warmAI(onProg){
+  if(onProg)warmAI.cb=onProg;
+  if(!warmP)warmP=loadReranker((l,t)=>{if(warmAI.cb)warmAI.cb(l,t);}).then(rr=>{try{localStorage.setItem('kp_ca_ai','1');}catch(e){}return rr;}).catch(e=>{warmP=null;throw e;});
+  return warmP;
+}
+function hitsOut(hits,conf){const h=hits.slice(0,3);return{segs:[...new Set(h.flatMap(x=>x.ids))],cut:Object.assign({},...h.map(x=>x.cut)),conf};}
+async function rerankMatch(segs,qs,prog){
+  prog('Préparation de l’IA gratuite…',0);
+  const rr=await warmAI((l,t)=>{try{prog(`Téléchargement de l’IA gratuite (une seule fois) : ${Math.round(l/1e6)} / ${Math.round(t/1e6)} Mo…`,l/t);}catch(e){}});
+  prog('L’IA lit ton cours…',0);
+  const K=window.KREF,out=new Map(),Z=new Map(),seen=new Map();
+  for(let n=0;n<qs.length;n++){
+    const z=K.prep(qs[n],segs,{K:qs.length>300?3:6});if(!z){out.set(qs[n].id,{segs:[],conf:0});continue;}
+    Z.set(qs[n].id,z);z.pairs.forEach(x=>{const k=x.a+'\u0001'+x.b;let p=seen.get(k);if(!p){p={a:x.a,b:x.b,n:x.a.length+x.b.length};seen.set(k,p);}x.o=p;});
+    if(n%25===24){prog(`Je cherche les passages : ${n+1} / ${qs.length} questions…`,.08*n/qs.length);await yieldUI();}
   }
+  const todo=[...seen.values()].sort((a,b)=>b.n-a.n),tot=todo.reduce((a,p)=>a+p.n,0)||1,t0=performance.now();let done=0;   // les plus longs d'abord : le temps restant affiché ne remonte pas
+  for(let k=0;k<todo.length;k+=32){
+    const c=todo.slice(k,k+32),left=done>tot*.03?(tot-done)/(done/(performance.now()-t0))/1000:0;
+    prog(`L’IA relit ton cours pour les ${qs.length} questions${left?leftTxt(left):'…'}`,.08+.92*done/tot);
+    const sc=await rrPairs(rr,c);c.forEach((p,j)=>{p.s=sc[j];done+=p.n;});
+    await yieldUI();
+  }
+  const D=[...Z].map(([id,z])=>[id,K.decide(z,z.pairs.map(x=>x.o.s))]),min=D.filter(d=>d[1].raw>=RR_MIN).length>=qs.length*.5?RR_LOW:RR_MIN;
+  D.forEach(([id,r])=>{out.set(id,r.raw>=min?hitsOut(r.hits,1/(1+Math.exp(-(r.raw+1)))):{segs:[],conf:0});});
+  return busySegs(out);
+}
+/* un même passage choisi pour 4 questions ou plus (souvent un cas clinique qui « ressemble » à tout) : à vérifier */
+function busySegs(out){
+  const use=new Map();let n=0;out.forEach(m=>m.segs.forEach(s=>{use.set(s,(use.get(s)||0)+1);n++;}));const lim=Math.max(4,3*n/(use.size||1));   // v200 : petit cours et grosse annale (1395 questions, 15 pages) : c'est normal que chaque ligne serve souvent
+  out.forEach(m=>{if(m.segs.some(s=>use.get(s)>=lim))m.conf=Math.min(m.conf,.5);});
   return out;
+}
+/* IA gratuite : la relecture si la carte graphique le permet, sinon la recherche seule (instantanée) */
+async function freeMatch(segs,qs,prog){
+  if(await hasWebGPU()){
+    try{return{out:await rerankMatch(segs,qs,prog),src:'ia'};}
+    catch(e){if(e&&e.kind==='stop')throw e;console.warn('[cours-annales] IA de relecture impossible, recherche sans IA',e);notify('IA indisponible sur cet appareil : recherche sans IA utilisée','err');}
+  }
+  return{out:await localMatch(segs,qs,prog),src:'local'};
+}
+/* v200 : sans carte graphique, quand l'annale porte surtout sur d'autres cours : petite IA du sens (e5-small) + mots, plus sévère que kc-ref.js
+   (banc outils/banc-ia : 10 questions sur 19 et 9 faux liens, contre 2 et 10) */
+const EMB_MODEL='Xenova/multilingual-e5-small';
+let embP=null;
+function loadEmbedder(onProg){
+  if(!embP)embP=(async()=>{
+    const T=await tjs();
+    return await T.pipeline('feature-extraction',EMB_MODEL,{dtype:'q8',progress_callback:dlProgress(onProg)});
+  })().catch(e=>{embP=null;throw e;});
+  return embP;
 }
 async function embed(ext,texts,prefix,onProg){
   const out=[],B=24;
@@ -521,15 +557,6 @@ async function embed(ext,texts,prefix,onProg){
 }
 const dot=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s;};
 
-/* Pour une « idée » : le passage qui la contient. On exige que le passage reprenne
-   vraiment les mots importants de la réponse (sinon : « pas dans ce cours »),
-   puis on départage avec l'IA (le sens) et les mots communs. */
-function isHeading(s){
-  if(s.title||s.hd)return true;
-  if(toks(s.t).length<3)return true;   // 1-2 mots : étiquette de schéma, en-tête de tableau…
-  const letters=s.t.replace(/[^A-Za-zÀ-ÿ]/g,'');
-  return letters.length>6&&letters.replace(/[^A-ZÀ-ÖØ-Þ]/g,'').length/letters.length>.7;
-}
 function coverage(ix,i,words){
   const d=ix.docs[i].tf;let on=0,tot=0;
   for(const w of words){const n=ix.df.get(w)||0,idf=Math.log(1+(ix.N-n+.5)/(n+.5));tot+=idf;if(d.has(w))on+=idf*Math.min(1,d.get(w));}
@@ -571,103 +598,7 @@ function matchQuestion(q,ix,segs,segVec,uVecs){
   const list=[...found.values()].sort((a,b)=>b.conf-a.conf).slice(0,4);
   return{segs:list.map(m=>segs[m.i].id),conf:list.length?list.reduce((a,m)=>a+m.conf,0)/list.length:0,units:us.length};
 }
-/* ───────────────────────── 5. Recherche complète : IA gratuite ───────────────────────── */
-/* Candidats : les meilleurs passages par les mots, pour chaque idée et pour la question entière */
-function lexTop(q,ix,segs,K){
-  const set=new Set(),top=u=>{const sc=bm25(ix,unitWeights(u));Array.from(sc.keys()).filter(i=>sc[i]>0&&!isHeading(segs[i])).sort((a,b)=>sc[b]-sc[a]).slice(0,K).forEach(i=>set.add(i));};
-  queryUnits(q).forEach(top);top({main:q.text+' '+q.answers.join(' '),ctx:''});
-  return [...set];
-}
-const RR_MIN=-1;   // note minimale de l'IA de relecture pour relier (réglée sur la correction faite à la main)
-/* v195 : ~8 fois plus rapide. Avant : chaque question relue seule contre ~10-20 passages. Maintenant :
-   1. une petite IA (loadSorter) lit tout le cours et toutes les questions (quelques secondes) ; avec les mots (BM25),
-      elle classe les passages de chaque idée ;
-   2. l'IA de relecture note les 2 premiers (4 si l'annale a 300 questions ou moins), puis autant de suivants seulement s'il reste un doute (RR_HI / RR_LO) ;
-   3. les couples de toutes les questions sont mélangés et triés par longueur, par paquets de 32. */
-const RR_K=2,RR_HI=1,RR_LO=-3,RR_W=.045;
-const leftTxt=s=>s<50?' · encore moins d’une minute':` · encore environ ${Math.max(1,Math.round(s/60))} min`;
-let warmP=null;
-/* prépare les deux IA l'une après l'autre (dès le clic sur « Relier », pendant la lecture des PDF) */
-function warmAI(onProg){
-  if(onProg)warmAI.cb=onProg;
-  if(!warmP)warmP=(async()=>{
-    const cb=(l,t)=>{if(warmAI.cb)warmAI.cb(l,t);};
-    const ext=await loadSorter(cb).catch(e=>{console.warn('[cours-annales] tri par les mots seulement',e);return null;});
-    const rr=await loadReranker(cb);try{localStorage.setItem('kp_ca_ai','1');}catch(e){}
-    return{ext,rr};
-  })().catch(e=>{warmP=null;throw e;});
-  return warmP;
-}
-async function rerankMatch(segs,qs,prog){
-  prog('Préparation de l’IA gratuite…',0);
-  const {ext,rr}=await warmAI((l,t)=>{try{prog(`Téléchargement de l’IA gratuite (une seule fois) : ${Math.round(l/1e6)} / ${Math.round(t/1e6)} Mo…`,l/t);}catch(e){}});
-  prog('L’IA lit ton cours…',0);
-  const ix=buildIndex(segs),out=new Map(),pt=segs.map(passageText);   // titre de diapo + cellules voisines + texte : le contexte évite les faux liens
-  const yieldUI=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0);});
-  const use0=[];segs.forEach((s,i)=>{if(!isHeading(s))use0.push(i);});
-  const U=[];qs.forEach(q=>queryUnits(q).forEach(u=>U.push({q,u,a:(u.ctx?u.ctx+' ':'')+u.main,b:null})));
-  let sv=null,qv=null;
-  if(ext&&use0.length&&U.length)try{
-    const v=await sortVecs(ext,use0.map(i=>pt[i]),'passage: ',f=>prog('L’IA lit ton cours…',f*.05));
-    sv=new Array(segs.length);use0.forEach((i,k)=>{sv[i]=v[k];});
-    qv=await sortVecs(ext,U.map(x=>x.a),'query: ',f=>prog(`L’IA lit les ${qs.length} questions…`,.05+f*.05));
-  }catch(e){if(e&&e.kind==='stop')throw e;console.warn('[cours-annales] tri par les mots seulement',e);sv=qv=null;}
-  /* classement des passages de chaque idée */
-  const K=qs.length<=300?RR_K*2:sv?RR_K:3;let lastQ=null,lq=null,mq=1;
-  for(let n=0;n<U.length;n++){
-    const x=U[n];
-    if(x.q!==lastQ){lastQ=x.q;lq=bm25(ix,unitWeights({main:x.q.text+' '+x.q.answers.join(' '),ctx:''}));mq=.01;for(const v of lq)if(v>mq)mq=v;}
-    const lx=bm25(ix,unitWeights(x.u));let ml=.01;for(const v of lx)if(v>ml)ml=v;
-    const top=[];
-    for(const i of use0){
-      const w=lx[i]/ml+.5*lq[i]/mq;if(!sv&&!w)continue;
-      const v=sv?dot(sv[i],qv[n])+RR_W*w:w;
-      if(top.length<K*2||v>top[top.length-1][0]){let k=top.length;while(k&&top[k-1][0]<v)k--;top.splice(k,0,[v,i]);if(top.length>K*2)top.pop();}
-    }
-    x.top=top.map(t=>t[1]);
-    if(n%40===39){prog('L’IA choisit les passages à relire…',.1+.02*n/U.length);await yieldUI();}
-  }
-  /* relecture : 2 tours, couples de longueur proche ensemble */
-  const seen=new Map(),R1=.62;let speed=0;
-  for(let r=0;r<2;r++){
-    const todo=[];
-    for(const x of U){
-      if(r&&(!x.b||x.b.s>RR_HI||x.b.s<RR_LO))continue;
-      x.top.slice(r*K,(r+1)*K).forEach(i=>{const k=x.a+'\u0001'+i;let p=seen.get(k);if(!p){p={a:x.a,b:pt[i],n:x.a.length+pt[i].length,to:[]};seen.set(k,p);todo.push(p);}p.to.push([x,i]);});
-    }
-    todo.sort((a,b)=>b.n-a.n);   // les plus longs d'abord : le temps restant affiché ne remonte pas
-    const tot=todo.reduce((a,p)=>a+p.n,0)||1;let done=0;const t0=performance.now();
-    for(let k=0;k<todo.length;k+=32){
-      const c=todo.slice(k,k+32),f=done/tot;
-      if(done>tot*.03)speed=done/(performance.now()-t0);
-      const left=speed&&(r||done>tot*.03)?((tot-done)+(r?0:tot*.55))/speed/1000:0;
-      prog(`L’IA relit ton cours pour les ${qs.length} questions${left?leftTxt(left):'…'}`,.12+.88*(r?R1+(1-R1)*f:R1*f));
-      const sc=await rrPairs(rr,c);
-      c.forEach((p,j)=>{p.s=sc[j];done+=p.n;});
-      await yieldUI();
-    }
-    todo.forEach(p=>p.to.forEach(([x,i])=>{if(!x.b||p.s>x.b.s)x.b={i,s:p.s};}));
-  }
-  const byQ=new Map();U.forEach(x=>{const a=byQ.get(x.q.id)||[];a.push(x);byQ.set(x.q.id,a);});
-  for(const q of qs){
-    const picked=new Map();
-    (byQ.get(q.id)||[]).forEach(({b})=>{if(b&&b.s>=RR_MIN&&(!picked.has(b.i)||picked.get(b.i)<b.s))picked.set(b.i,b.s);});
-    const list=[...picked.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4);
-    out.set(q.id,{segs:list.map(x=>segs[x[0]].id),conf:list.length?1/(1+Math.exp(-(list[0][1]+1))):0});
-  }
-  const use=new Map();out.forEach(m=>m.segs.forEach(s=>use.set(s,(use.get(s)||0)+1)));
-  out.forEach(m=>{if(m.segs.some(s=>use.get(s)>=4))m.conf=Math.min(m.conf,.5);});
-  return out;
-}
-/* IA gratuite : la relecture si la carte graphique le permet, sinon l'ancienne méthode */
-async function freeMatch(segs,qs,prog){
-  if(await hasWebGPU()){
-    try{return{out:await rerankMatch(segs,qs,prog),src:'ia'};}
-    catch(e){if(e&&e.kind==='stop')throw e;console.warn('[cours-annales] IA de relecture impossible, méthode simple',e);notify('IA précise indisponible sur cet appareil : méthode simple utilisée','err');}
-  }
-  return{out:await localMatch(segs,qs,prog),src:'local'};
-}
-async function localMatch(segs,qs,prog){
+async function sensMatch(segs,qs,prog){
   let segVec=null,U=null;
   try{
     prog('Préparation de l’IA gratuite…',0);
@@ -689,10 +620,14 @@ async function localMatch(segs,qs,prog){
   }
   const ix=buildIndex(segs),out=new Map();
   qs.forEach(q=>{const m=matchQuestion(q,ix,segs,segVec,U?U.get(q.id):null);out.set(q.id,{segs:m.segs,conf:segVec?m.conf:m.conf*.8});});
-  // un même passage choisi pour 4 questions ou plus (souvent un cas clinique qui « ressemble » à tout) : à vérifier
-  const use=new Map();out.forEach(m=>m.segs.forEach(s=>use.set(s,(use.get(s)||0)+1)));
-  out.forEach(m=>{if(m.segs.some(s=>use.get(s)>=4))m.conf=Math.min(m.conf,.5);});
   return out;
+}
+async function localMatch(segs,qs,prog){
+  const out=new Map(),R=[];
+  for(let n=0;n<qs.length;n++){R.push(window.KREF.pick(qs[n],segs));if(n%25===24){prog(`Je cherche les passages : ${n+1} / ${qs.length} questions…`,n/qs.length);await yieldUI();}}
+  if(R.filter(r=>r&&r.c>=.5).length<qs.length*.5)return busySegs(await sensMatch(segs,qs,prog));
+  qs.forEach((q,n)=>{const r=R[n];out.set(q.id,r&&r.c>=.12?hitsOut(r.hits,r.hits[0].sure?.8:.5):{segs:[],conf:0});});
+  return busySegs(out);
 }
 
 /* ───────────────────────── 6. Recherche complète : Gemini ───────────────────────── */
@@ -800,7 +735,7 @@ function segShown(P,s){
   const key=s.id+'|'+qs.map(q=>{const l=linkOf(P,q.id);return q.id+(l.src==='main'||l.ok?'!':'');}).join(',');V.cutC=V.cutC||new Map();if(V.cutC.has(key))return V.cutC.get(key);
   if(!V.pidf)V.pidf=pinIndex(P);
   const keep=new Set();let all=false;
-  for(const q of qs){const l=linkOf(P,q.id);if(l.src==='main'||l.ok){all=true;break;}const rp=tbRow(P,q,s),k=rp&&rp.cut[s.id]||lineCut(q,s,V.pidf);if(!k){all=true;break;}k.forEach(i=>keep.add(i));}
+  for(const q of qs){const l=linkOf(P,q.id);if(l.cut&&l.cut[s.id]){l.cut[s.id].forEach(i=>keep.add(i));continue;}if(l.src==='main'||l.ok){all=true;break;}const rp=tbRow(P,q,s),k=rp&&rp.cut[s.id]||lineCut(q,s,V.pidf);if(!k){all=true;break;}k.forEach(i=>keep.add(i));}
   const out=all?s.r:s.r.filter((r,i)=>keep.has(i));V.cutC.set(key,out);return out;
 }
 function stats(P){const pend=new Set(P.pending||[]);let inC=0,uns=0,none=0;P.qs.forEach(q=>{const l=linkOf(P,q.id);if(!l){if(!pend.has(q.id))none++;}else{inC++;if(isUnsure(l))uns++;}});return{inC,uns,none,pend:pend.size};}
@@ -850,7 +785,7 @@ function wzForm(err){
     (R?'':`<div class="ca-drops">${dropHtml('course','Le cours (PDF)','clique ou glisse le PDF ici')}${dropHtml('annale','L’annale (PDF)','avec les bonnes réponses (surlignées, ✔ ou « Bonne réponse : C »)')}</div>`)+
     `<div class="ca-lbl">Qui cherche les passages ?</div>
     <div class="ca-meth">
-      <button class="ca-m${WZ.method==='local'?' on':''}" data-a="meth" data-m="local"><span class="ms">memory</span><span><b>IA gratuite du navigateur</b><small>Gratuite et illimitée, rien à régler. Elle relit chaque passage avec la question (≈ 8 liens justes sur 10). La 1<sup>re</sup> fois : téléchargement d’environ 0,9 Go, puis environ 1 minute pour 500 questions. Sur un appareil sans carte graphique compatible : méthode simple, moins précise.</small></span></button>
+      <button class="ca-m${WZ.method==='local'?' on':''}" data-a="meth" data-m="local"><span class="ms">memory</span><span><b>IA gratuite du navigateur</b><small>Gratuite et illimitée, rien à régler. Elle cherche la ligne exacte (même dans les tableaux), puis relit les meilleurs passages avec la question. La 1<sup>re</sup> fois : téléchargement d’environ 0,7 Go. Sur un appareil sans carte graphique compatible : recherche sans IA, immédiate, un peu moins précise.</small></span></button>
       <button class="ca-m${WZ.method==='pdfs'?' on':''}" data-a="meth" data-m="pdfs"><span class="ms">picture_as_pdf</span><span><b>ChatGPT, Gemini ou Claude lit tes 2 PDF · le plus fiable</b><small>Gratuit, sans clé. Tu joins le cours et l’annale sur le site de l’IA avec ma consigne (un clic) : elle lit tout, même les schémas, et repère les questions en double. Tu ramènes sa réponse ici. Conseillé pour les gros cours.</small></span></button>
       <button class="ca-m${WZ.method==='relais'?' on':''}" data-a="meth" data-m="relais"><span class="ms">content_paste</span><span><b>Gemini ou ChatGPT, avec le texte du cours dans la consigne</b><small>Gratuit, sans clé. Je mets le texte de ton cours et tes questions dans la consigne : tu la colles dans l’IA (un clic), puis tu ramènes sa réponse ici. Pour les cours pas trop longs.</small></span></button>
       <button class="ca-m${WZ.method==='gemini'?' on':''}" data-a="meth" data-m="gemini"><span class="ms">auto_awesome</span><span><b>Gemini · plus précis</b><small>Gratuit avec une clé Google. Nombre de demandes limité par jour : si la limite est atteinte, tu pourras finir avec l’IA gratuite ou reprendre le lendemain.</small></span></button>
@@ -975,7 +910,7 @@ async function runMethod(P,todo,method,key,prog){
   prog('Enregistrement…',1);
   await save(P);
 }
-function applyOut(P,out,src){out.forEach((m,qid)=>{P.links[qid]={segs:m.segs,conf:m.conf,src,ok:false};});}
+function applyOut(P,out,src){out.forEach((m,qid)=>{const l=P.links[qid]={segs:m.segs,conf:m.conf,src,ok:false};if(m.cut)l.cut=m.cut;});}
 async function afterDaily(P,e){
   WZ._pid=P.id;WZ.rerun=P;WZ.busy=false;
   const st=stats(P);
@@ -2320,5 +2255,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
-window._caEngine={annOld,annGrow,hlMore,hlAdd,ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,warmAI,rrPairs,freeMatch,lexTop,hasWebGPU,loadReranker,rrScore,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,matchUnit,matchQuestion,isHeading,loadEmbedder,embed,dot,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={annOld,annGrow,hlMore,hlAdd,ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,warmAI,rrPairs,freeMatch,hasWebGPU,loadReranker,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,isHeading,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();

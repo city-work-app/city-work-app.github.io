@@ -39,6 +39,7 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <p>Certaines fonctions passent par un autre service. Il reçoit alors ton adresse IP et seulement ce qu’il faut pour te répondre :</p>
 <ul><li><b>Affichage du site</b> : polices de Google Fonts, petits programmes de jsDelivr, cdnjs et Hugging Face.</li>
 <li><b>Expliquer, cours et cartes créés par l’IA</b> : Google Gemini ou Groq (avec ta clé), Pollinations (sans clé). Ils reçoivent le passage ou l’image que tu envoies.</li>
+<li><b>Vérifier les passages avec Gemini</b>, si tu l’actives à côté d’un QCM : le texte du cours et les questions sont envoyés à Google Gemini avec ta clé. Sans cette option, la recherche se fait dans ton navigateur.</li>
 <li><b>Oral avec l’IA</b>, si tu le lances : ta voix est envoyée à Google Gemini (ou à Groq) pendant la séance, avec le cours choisi, pour te répondre. City Work ne garde aucun enregistrement : seulement la note et le bilan, dans tes données.</li>
 <li><b>Schémas</b>, si tu demandes à l’IA : l’image du schéma est envoyée à Google Gemini. Sans clé, les mots sont lus dans ton navigateur.</li>
 <li><b>Traduire</b> : Google Traduction, MyMemory. Ils reçoivent le texte à traduire.</li>
