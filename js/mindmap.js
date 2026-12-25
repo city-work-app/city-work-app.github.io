@@ -85,14 +85,39 @@ let INDEX = null;
 function index() {
   if (INDEX) return INDEX;
   let a = readJSON(IDX_KEY, null);
-  if (!Array.isArray(a)) {
-    a = [];
-    if (typeof KM.migrate === 'function') { try { a = KM.migrate() || []; } catch (e) { console.warn('[cartes] migration', e); a = []; } }
-    writeJSON(IDX_KEY, a);
+  const none = !Array.isArray(a); if (none) a = [];
+  const back = rescue(a);
+  if (none) {
+    if (!back.length && typeof KM.migrate === 'function') { try { a = KM.migrate() || []; } catch (e) { console.warn('[cartes] migration', e); a = []; } }
   }
-  INDEX = a.filter(m => m && m.id);
+  INDEX = back.concat(a).filter(m => m && m.id);
+  if (none || back.length) writeJSON(IDX_KEY, INDEX);
+  if (back.length) {
+    BACK += back.length;
+    if (window._kcSync && window._kcSync.mark) back.forEach(m => window._kcSync.mark(MAP_PREFIX + m.id));
+  }
   return INDEX;
 }
+/* v202 : cartes dont le contenu est encore là mais qui ne sont plus dans la liste (liste remplacée par celle d'un autre appareil) :
+   elles y reviennent toutes seules. Pas celles supprimées exprès, ni celles d'un autre compte. */
+let BACK = 0;
+function rescue(a) {
+  if (window._kcSync && window._kcSync.pulling) return [];
+  const out = [], have = new Set(a.map(m => m && m.id)), del = readJSON('kcu_maps_del', {}) || {}, al = readJSON('kp_sync_alien', {}) || {};
+  trashList().forEach(x => have.add(x.m.id));
+  let ks = []; try { ks = window.KStore && window.KStore.keys ? window.KStore.keys() : Object.keys(localStorage); } catch (e) { return out; }
+  for (const k of ks) {
+    if (k.indexOf(MAP_PREFIX) !== 0) continue;
+    const id = k.slice(MAP_PREFIX.length); if (!id || have.has(id) || del[id] || al[id]) continue;
+    const d = readJSON(k, null), it = d && Array.isArray(d.items) ? d.items.filter(Boolean) : []; if (!it.length) continue;
+    const nodes = it.filter(i => i.k === 'node'), root = nodes.find(i => !i.p), t = root && String(root.t || '').replace(/\s+/g, ' ').trim();
+    if (it.length === 1 && root && (!t || t === 'Sujet central')) continue;   /* carte jamais commencée */
+    out.push({ id, name: (t && t !== 'Sujet central' ? t : 'Carte retrouvée').slice(0, 80), created: Date.now(), updated: Date.now(), n: nodes.length, courseId: null, th: '', bgc: d.bg ? swatchOf(d.bg) : '', rec: 1 });
+  }
+  return out;
+}
+/* la liste a changé dans la mémoire (reçue d'un autre appareil) : la relire */
+KM.reindex = function () { INDEX = null; if (document.body.dataset.screen === 'mindmap' && !SELMODE && !document.querySelector('.km-dlg') && !(document.activeElement && document.activeElement.id === 'kmh-q')) window.renderMindMapHub(); };
 function saveIndex() { return writeJSON(IDX_KEY, index()); }
 function metaOf(id) { return index().find(m => m.id === id) || null; }
 KM.index = index; KM.saveIndex = saveIndex; KM.metaOf = metaOf;
@@ -107,6 +132,7 @@ KM.createBoard = function (name, items, o) {
   if (!writeJSON(MAP_PREFIX + id, data)) { toast('Stockage du navigateur plein : impossible de créer la carte.', 'error'); return null; }
   index().unshift({ id, name: name || 'Nouvelle carte', created: now, updated: now, n: items.filter(i => i.k === 'node').length, courseId: o.courseId || null, th: '', bgc: st ? swatchOf(st.bg) : '' });
   saveIndex();
+  if (window.KStore && window.KStore.persist) window.KStore.persist();
   return id;
 };
 const TRASH_KEY = 'kcu_maps_trash';
@@ -116,6 +142,7 @@ function deleteBoard(id) {
   /* v132 : la carte va dans « Anciennes cartes » (60 jours) au lieu d'être perdue */
   if (i >= 0) { const d = readJSON(MAP_PREFIX + id, null); if (d) { const t = trashList(); t.unshift({ m: a[i], d, at: Date.now() }); if (!writeJSON(TRASH_KEY, t.slice(0, 40))) writeJSON(TRASH_KEY, t.slice(0, 8)); } }
   if (i >= 0) a.splice(i, 1);
+  { const x = readJSON('kcu_maps_del', {}) || {}; x[id] = Date.now(); writeJSON('kcu_maps_del', x); }   /* v202 : supprimée exprès, ne doit pas revenir d'un autre appareil */
   saveIndex();
   try { localStorage.removeItem(MAP_PREFIX + id); } catch (e) { /* rien */ }
 }
@@ -944,7 +971,7 @@ function saveNow() {
   if (!dataDirty) { setSave('ok'); return true; }
   const ok = writeJSON(MAP_PREFIX + B.id, { v: 4, items: B.items, view: { x: V.x, y: V.y, z: V.z }, bg: B.bg || undefined, theme: B.theme && B.theme !== 'arc' ? B.theme : undefined });
   if (!ok) { setSave('error'); toast('Stockage du navigateur plein : la carte n’a pas pu être enregistrée (supprime des images ou d’anciennes cartes).', 'error'); return false; }
-  m.updated = Date.now(); m.name = B.name; m.bgc = bgSwatch();
+  m.updated = Date.now(); delete m.rec; m.name = B.name; m.bgc = bgSwatch();
   m.n = B.items.filter(i => i.k === 'node').length;
   try { m.th = typeof KM.thumb === 'function' ? KM.thumb() : ''; } catch (e) { m.th = ''; }
   saveIndex();
@@ -2614,6 +2641,7 @@ KM.drawHub = () => drawHubList();
 const visIds = () => [...document.querySelectorAll('#kmh-list .k178-tl')].map(x => x.dataset.v);
 window.renderMindMapHub = function () {
   const host = document.getElementById('km-hub'); if (!host) return;
+  index(); if (BACK) { const n = BACK; BACK = 0; toast(n > 1 ? n + ' cartes mentales retrouvées' : '1 carte mentale retrouvée'); }
   const pr = hubPrefs(), any = index().length || mfolders().length;
   const chip = (k, l) => '<button type="button" class="' + (pr.f === k ? 'on' : '') + '" aria-pressed="' + (pr.f === k) + '" data-hub="filt" data-v="' + k + '">' + l + '<em data-hubn="' + k + '"></em></button>';
   const ico = (h, i, t) => '<button type="button" class="k178-ib" data-hub="' + h + '" title="' + t + '" aria-label="' + t + '"><span class="ms">' + i + '</span></button>';

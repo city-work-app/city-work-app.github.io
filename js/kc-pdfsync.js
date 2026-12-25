@@ -27,9 +27,9 @@ async function edit(k,id,fn){const d=await odb(k);if(!d)return false;return new 
 const bytes=b=>b instanceof ArrayBuffer?new Uint8Array(b):ArrayBuffer.isView(b)?new Uint8Array(b.buffer,b.byteOffset,b.byteLength):null;
 function hash(b){const u=bytes(b);if(!u||!u.length)return '';let h=2166136261;const n=u.length,st=Math.max(1,Math.floor(n/16384));for(let i=0;i<n;i+=st)h=Math.imul(h^u[i],16777619);for(let i=Math.max(0,n-2048);i<n;i++)h=Math.imul(h^u[i],16777619);return n+':'+(h>>>0).toString(36);}
 /* une page = ses mots, sans ordre ni accents (deux lectures du même PDF ne coupent pas les lignes pareil) */
-function pageWords(segs,n){const W=Array.from({length:n},()=>new Set());(segs||[]).forEach(s=>{if(!s||!s.p||s.p>n||s.user||s.mine)return;String(s.t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().split(/[^a-z0-9]+/).forEach(w=>{if(w.length>1)W[s.p-1].add(w);});});return W.map(w=>{const a=[...w].sort();return {a,s:a.join(' ')};});}
+function pageWords(segs,n){const W=Array.from({length:n},()=>new Set());(segs||[]).forEach(s=>{if(!s||!s.p||s.p>n||s.user||s.mine||s.ocr)return;String(s.t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().split(/[^a-z0-9]+/).forEach(w=>{if(w.length>1)W[s.p-1].add(w);});});return W.map(w=>{const a=[...w].sort();return {a,s:a.join(' ')};});}
 const nPages=(pages,segs)=>(pages&&pages.length)||(segs||[]).reduce((a,s)=>Math.max(a,s.p||0),0);
-const own=segs=>(segs||[]).reduce((n,s)=>n+(s&&!s.user&&!s.mine?1:0),0);
+const own=segs=>(segs||[]).reduce((n,s)=>n+(s&&!s.user&&!s.mine&&!s.ocr?1:0),0);
 let IX=null,IXP=null,VER=0;const MC=new Map();
 function put(key,k,id,doc,buf,segs,pages,up,x){const n=nPages(pages,segs);
   IX.set(key,Object.assign({key,k,id,doc,h:hash(buf),n,ns:own(segs),pg:doc==='annale'?null:pageWords(segs,n),R:(pages||[]).map(p=>p&&p.h?p.w/p.h:0),up:up||0,v:++VER},x));}

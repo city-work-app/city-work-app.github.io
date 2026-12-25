@@ -67,7 +67,23 @@ function mSujA(a,b){const n=(a.at||0)>=(b.at||0),A=n?a:b,B=n?b:a,q=Object.assign
 /* v192 : journal de « Mon année » (kc-an.js) : jour → appareil → compteurs ; pour chaque appareil, le plus rempli gagne */
 function mAn(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o))if(a[k]&&b[k]){const d=Object.assign({},b[k],a[k]);for(const v of Object.keys(d))if(a[k][v]&&b[k][v])d[v]=(+a[k][v].n||0)>=(+b[k][v].n||0)?a[k][v]:b[k][v];o[k]=d;}return o;}
 const SUJ=/^kcu_suj:/;
-const MERGE={kcu_sujets:mSujI,kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap,kcu_an:mAn};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
+/* v202 : cartes mentales. Avant : la liste (kcu_maps) d'un appareil REMPLAÇAIT celle de l'autre, et se connecter avec un appareil
+   qui n'avait que des cartes (aucun cours) les faisait disparaître. Maintenant les listes sont réunies, carte par carte.
+   kcu_maps_del = cartes supprimées exprès {id: date} ; kp_sync_alien = cartes d'un autre compte utilisé avant sur cet appareil {id: compte}. */
+const MAPX=/^kcu_map_/,J=(k,d)=>{try{const v=LS.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}};
+const mapGone=(m,del)=>(+del[m.id]||0)>=(+m.updated||0)&&!!del[m.id];
+function mMaps(a,b,mine){
+  const del=J('kcu_maps_del',{})||{},al=J('kp_sync_alien',{})||{},L=new Map(),o=[],seen=new Set();
+  (Array.isArray(a)?a:[]).forEach(m=>{if(m&&m.id&&!al[m.id])L.set(m.id,m);});
+  b.forEach(m=>{if(!m||!m.id||seen.has(m.id))return;seen.add(m.id);const x=L.get(m.id);let w=m;
+    if(x){const t=(+x.updated||0)-(+m.updated||0);w=x.rec&&!m.rec?m:m.rec&&!x.rec?x:t>0||(t===0&&mine)?x:m;}
+    if(!mapGone(w,del))o.push(w);});
+  const plus=[];L.forEach((m,id)=>{if(!seen.has(id)&&!mapGone(m,del))plus.push(m);});
+  return plus.concat(o);
+}
+function putKeep(k,v){applying=true;try{LS.setItem(k,JSON.stringify(v));}finally{applying=false;}}
+function mapsLive(){try{if(W.KM&&W.KM.reindex)W.KM.reindex();}catch(e){}}
+const MERGE={kcu_sujets:mSujI,kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap,kcu_an:mAn,kcu_maps_del:mMap};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
 const LIVE={kcu_s:'stats',kcu_daily:'dailyCounts',kcu_dkind:'dailyKinds',kcu_weekly_h:'weeklyHistory'};
 /* met aussi à jour la variable déjà en mémoire (data.js), sinon le prochain saveAll() réécrirait l'ancienne valeur */
 function live(k,o){try{const g=(0,eval)(LIVE[k]);if(g&&typeof g==='object'){for(const x of Object.keys(g))if(!(x in o))delete g[x];Object.assign(g,o);}}catch(e){}}
@@ -260,7 +276,22 @@ async function applyRow(r){
   await idbDo(I.db,'readwrite',s=>_put.call(s,rec),true);
   M.rec[k]=NR;M.fp[k]=fpN;saveBins();return true;
 }
-async function pull(all){
+/* v202 : contenu d'une carte effacé du compte sans que la carte ait été supprimée exprès (« Les données de cet appareil » choisi ailleurs) :
+   elle part dans « Anciennes cartes » (60 jours) au lieu de disparaître */
+function mapLeave(id,lost){
+  const ix=J('kcu_maps',[]);if(!Array.isArray(ix))return;const i=ix.findIndex(m=>m&&m.id===id);if(i<0)return;
+  const m=ix[i],d=J('kcu_map_'+id,null);if(d&&!mapGone(m,J('kcu_maps_del',{})||{}))lost.push({m,d,at:Date.now()});
+  ix.splice(i,1);putKeep('kcu_maps',ix);DIRTY.kcu_maps=Date.now();saveDirty();mapsLive();
+}
+let pulling=0;
+async function pull(all){pulling++;const lost=[];
+  try{return await pull0(all,lost);}
+  finally{pulling--;
+    if(lost.length){let t=J('kcu_maps_trash',[]);if(!Array.isArray(t))t=[];const add=lost.filter(x=>!t.some(y=>y&&y.m&&y.m.id===x.m.id));
+      if(add.length)try{putKeep('kcu_maps_trash',add.concat(t).slice(0,40));DIRTY.kcu_maps_trash=Date.now();saveDirty();}catch(e){}}
+    mapsLive();}
+}
+async function pull0(all,lost){
   const c=sb(),u=me();if(!c||!u||!linked()||M.uid!==u.id)return 0;
   let since=all?'1970-01-01T00:00:00Z':new Date(Math.max(0,tms(M.cur)-120000)).toISOString();
   let changed=0,fail=false,max=M.cur||since;
@@ -270,7 +301,21 @@ async function pull(all){
     for(const r of L){
       since=r.updated_at;
       if(M.seen[r.k]===r.updated_at){if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
-      if(r.dev===DEV||(r.sha&&M.sh[r.k]===r.sha)){if(DIRTY[r.k])continue;M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
+      if((r.dev===DEV&&!all)||(r.sha&&M.sh[r.k]===r.sha)){if(DIRTY[r.k])continue;M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
+      if(r.k==='kcu_maps'){                     /* v202 : listes de cartes réunies, jamais remplacées */
+        const done=()=>{M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;};
+        if(r.deleted||r.v==null){done();continue;}
+        let rv=r.v,kp=null,R=null;
+        try{if(rv.startsWith('\u0001F:')){const o=JSON.parse(rv.slice(3));rv=await ungz(await down(o.p),o.z);kp=o.p;}}catch(e){console.warn('[sync] cartes',e);fail=true;continue;}
+        try{R=JSON.parse(rv);}catch(e){}
+        if(Array.isArray(R)){
+          let lv=null;try{lv=LS.getItem(r.k);}catch(e){}
+          const out=mMaps(J(r.k,[]),R,!!DIRTY[r.k]&&!BOOT[r.k]),sv=JSON.stringify(out);
+          if(sv!==lv){putKeep(r.k,out);mapsLive();}
+          if(kp)M.kp[r.k]=kp;else delete M.kp[r.k];delete BOOT[r.k];
+          if(sv!==rv)DIRTY[r.k]=Date.now();else delete DIRTY[r.k];saveDirty();done();continue;
+        }
+      }
       const mg=MERGE[r.k]||(SUJ.test(r.k)?mSujA:null);
       if(mg&&!r.deleted&&typeof r.v==='string'&&!r.v.startsWith('\u0001F:')){
         let lv=null,L=null,R=null;try{lv=LS.getItem(r.k);}catch(e){}
@@ -287,6 +332,7 @@ async function pull(all){
         if(!BOOT[r.k])continue;                                   /* changé ici par toi, pas encore envoyé : celui d'ici gagne */
         delete DIRTY[r.k];delete BOOT[r.k];saveDirty();           /* écrit tout seul à l'ouverture : celui du compte gagne */
       }
+      if(r.deleted&&MAPX.test(r.k))mapLeave(r.k.slice(8),lost);
       try{if(await applyRow(r)&&!QUIET.test(r.k))changed++;M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;}
       catch(e){console.warn('[sync] réception',r.k,e);fail=true;}
     }
@@ -339,12 +385,13 @@ D.addEventListener('visibilitychange',()=>{if(D.visibilityState==='visible'){if(
 W.addEventListener('online',()=>{setupMissing=false;run({pull:true});});
 
 /* ── 6. première connexion sur cet appareil ── */
-const hasLocal=()=>{try{const q=LS.getItem('kcu_q'),c=LS.getItem('kcu_c');return (q&&q.length>4)||(c&&c.length>4);}catch(e){return false;}};
+/* v202 : flashcards, fiches et concepts comptent aussi (avant : seulement les cours, le reste était remplacé sans rien demander). Les cartes mentales sont réunies */
+const hasLocal=()=>{try{return ['kcu_q','kcu_c','kcu_flashcards','kcu_fiches','kcu_concepts'].some(k=>{const v=LS.getItem(k);return !!v&&v.length>4;});}catch(e){return false;}};
 function allLocalKeys(){let ks=[];try{ks=W.KStore&&W.KStore.keys?W.KStore.keys():Object.keys(LS);}catch(e){ks=Object.keys(LS);}return ks.filter(k=>!SKIP.test(k));}
 async function allIdbKeys(){const out=[];for(const db of Object.keys(SDB)){try{const ks=await idbDo(db,'readonly',s=>s.getAllKeys());(ks||[]).forEach(k=>out.push(idbName(db,SDB[db].s,k)));}catch(e){}}return out;}
 async function remoteKeys(){const c=sb(),out=new Set();let from=0;for(;;){const {data,error}=await c.from(TABLE).select('k').eq('deleted',false).range(from,from+999);if(error)throw error;(data||[]).forEach(r=>out.add(r.k));if(!data||data.length<1000)break;from+=1000;}return out;}
 let linking=false;
-async function link(u){
+async function link(u,other){
   if(linking)return;linking=true;
   try{
     const c=sb();
@@ -357,7 +404,7 @@ async function link(u){
       notify('Tes données sont envoyées dans ton compte : tu les retrouveras sur tous tes appareils','ok');
       run();return;
     }
-    if(!hasLocal()){await takeAccount(u,false);return;}
+    if(!hasLocal()){await takeAccount(u,!other);return;}
     choose(u,count,lastAt);
   }catch(e){console.warn('[sync] liaison',e);status('err',(e&&e.message)||String(e));}
   finally{linking=false;}
@@ -369,11 +416,12 @@ async function takeAccount(u,keepLocalOnly){
   try{
     const R=await remoteKeys();
     await pull(true);
-    if(keepLocalOnly){(await allIdbKeys()).concat(allLocalKeys()).forEach(k=>{if(!R.has(k))DIRTY[k]=Date.now();});saveDirty();await push();}
+    if(keepLocalOnly){const al=J('kp_sync_alien',{})||{};(await allIdbKeys()).concat(allLocalKeys()).forEach(k=>{if(!R.has(k)&&!(MAPX.test(k)&&al[k.slice(8)]))DIRTY[k]=Date.now();});saveDirty();await push();}
   }catch(e){ov.remove();throw e;}
   reloadWith('C’est prêt : ce sont maintenant les données de ton compte');
 }
 async function giveDevice(u){
+  wr('kp_sync_alien',{});
   M=fresh(u.id);saveMeta();
   const R=await remoteKeys();const mine=(await allIdbKeys()).concat(allLocalKeys());
   mine.forEach(k=>{DIRTY[k]=Date.now();});R.forEach(k=>{if(!mine.includes(k))DIRTY[k]=Date.now();});   /* absent d'ici = effacé du compte */
@@ -401,8 +449,12 @@ D.addEventListener('kc-auth',e=>{
   if(!u){stopped=true;status('off');return;}
   stopped=false;setupMissing=false;
   if(M&&M.uid===u.id){run({pull:true});return;}
-  if(M&&M.uid&&M.uid!==u.id){DIRTY={};saveDirty();}            /* autre compte que la dernière fois : on repart de zéro */
-  link(u);
+  const other=!!(M&&M.uid&&M.uid!==u.id);
+  if(other){                                                   /* autre compte que la dernière fois : on repart de zéro */
+    const al=J('kp_sync_alien',{})||{};allLocalKeys().forEach(k=>{if(MAPX.test(k)&&M.sh&&M.sh[k])al[k.slice(8)]=M.uid;});   /* v202 : ses cartes restent à lui */
+    Object.keys(al).forEach(i=>{if(al[i]===u.id)delete al[i];});wr('kp_sync_alien',al);
+    DIRTY={};saveDirty();}
+  link(u,other);
 });
 
 /* ── 7. état visible (menu du profil + fenêtre) ── */
@@ -429,5 +481,5 @@ W.kcSyncOpen=function(){
       if(e.target.closest('[data-now]')){setupMissing=false;if(!linked()||M.uid!==u.id)link(u);else run({pull:true});}
       if(e.target.closest('[data-in]')&&typeof W.socialOpenAuth==='function'){bg.querySelector('[data-x]').click();W.socialOpenAuth('login');}})});
 };
-W._kcSync={get M(){return M;},get DIRTY(){return DIRTY;},run,push,pull,link,DEV,status:()=>ST};
+W._kcSync={get M(){return M;},get DIRTY(){return DIRTY;},run,push,pull,link,DEV,get pulling(){return pulling>0;},mark(k){if(!linked()||freeze||(M.sh&&M.sh[k]))return;DIRTY[k]=Date.now();saveDirty();schedule(6000);},_mMaps:mMaps,status:()=>ST};
 })();

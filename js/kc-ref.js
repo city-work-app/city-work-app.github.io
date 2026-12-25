@@ -12,6 +12,7 @@
    KREF.units(segs)               toutes les unités du cours (gardées en mémoire tant que segs ne change pas)
    KREF.rank(q, segs, {pages,ok}) unités triées par les mots : [{u, v}]
    KREF.pick(q, segs, {pages,ok}) → {hits:[{p, ids, cut, v, sure}]} ou null (sans IA)
+   KREF.imgPages(q, segs, {ok})   v202 : pages à lire en image pour cette question (kc-study.js, ocrRun)
    KREF.ai(q, segs, {score, vec, pages, ok}) → même forme, relu par l'IA
    Banc d'essai : outils/banc-ref/ (toujours mesurer avant de changer un réglage).
    ========================================================= */
@@ -108,9 +109,11 @@ function pageUnits(p,list){
   /* tout ce qui n'est pas dans un tableau : lignes → blocs → phrases */
   TB.forEach(t=>{for(let k=t.a;k<=t.b;k++)B[k].a.forEach(l=>inT.add(l));});
   const free=A.filter(l=>!inT.has(l)).sort((a,b)=>a.y0-b.y0||a.x0-b.x0),L=[];
+  /* v202 : deux encadrés côte à côte → le bord gauche du 2e revient sur plusieurs lignes : jamais recollés en une seule phrase */
+  const edge=(q,l)=>{if(q.t0.length<4||l.x0-q.x1<l.h*.15)return false;let n=0;free.forEach(o=>{if(o!==l&&Math.abs(o.x0-l.x0)<.006&&Math.abs(o.y0-l.y0)>l.h*.5&&Math.abs(o.y0-l.y0)<l.h*14&&Math.abs(o.h-l.h)<l.h*.2)n++;});return n>=2;};
   free.forEach(l=>{   /* même ligne à l'écran (une pastille ou un mot en gras l'avait coupée) */
-    let c=null;for(let k=L.length-1;k>=0&&k>L.length-14;k--){const q=L[k],h=Math.min(q.h,l.h);if(Math.abs((q.y0+q.y1)/2-(l.y0+l.y1)/2)<h*.5&&l.x0>=q.x1-.012&&l.x0-q.x1<h*(q.ar||.75)*3.4&&Math.max(q.h,l.h)<h*1.35){c=q;break;}if(Math.abs((q.y0+q.y1)/2-(l.y0+l.y1)/2)<h*.5&&l.x1<=q.x0+.012&&q.x0-l.x1<h*2.6&&Math.max(q.h,l.h)<h*1.35){c=q;break;}}
-    if(c){c.a.push(l);c.a.sort((x,y)=>x.x0-y.x0);c.x0=Math.min(c.x0,l.x0);c.x1=Math.max(c.x1,l.x1);}else L.push({a:[l],x0:l.x0,x1:l.x1,y0:l.y0,y1:l.y1,h:l.h});});
+    let c=null;for(let k=L.length-1;k>=0&&k>L.length-14;k--){const q=L[k],h=Math.min(q.h,l.h);if(Math.abs((q.y0+q.y1)/2-(l.y0+l.y1)/2)<h*.5&&l.x0>=q.x1-.012&&l.x0-q.x1<h*(q.ar||.75)*3.4&&Math.max(q.h,l.h)<h*1.35&&!edge(q,l)){c=q;break;}if(Math.abs((q.y0+q.y1)/2-(l.y0+l.y1)/2)<h*.5&&l.x1<=q.x0+.012&&q.x0-l.x1<h*2.6&&Math.max(q.h,l.h)<h*1.35){c=q;break;}}
+    if(c){c.a.push(l);c.a.sort((x,y)=>x.x0-y.x0);c.x0=Math.min(c.x0,l.x0);c.x1=Math.max(c.x1,l.x1);c.t0+=' '+l.t;}else L.push({t0:l.t,a:[l],x0:l.x0,x1:l.x1,y0:l.y0,y1:l.y1,h:l.h});});
   L.forEach(l=>{l.t=l.a.map(a=>a.t).join(' ');l.hd=l.a.some(a=>a.s.title)||big(l)&&l.t.length<100;});
   L.sort((a,b)=>a.y0-b.y0||a.x0-b.x0);
   const BL=[];
@@ -153,6 +156,7 @@ function pageUnits(p,list){
   return out;
 }
 /* phrases d'un bloc : point suivi d'une majuscule, puce ; une phrase très courte reste avec sa voisine */
+const isO=l=>!!(l.a&&l.a[0].s.ocr);   /* v202 : ligne lue dans une image : la puce n'est pas lue → une majuscule = un nouveau point de la liste */
 function sentences(L){
   const out=[];let cur=null;const push=()=>{if(cur&&cur.t.trim())out.push(cur);cur=null;};
   L.forEach((l,li)=>{
@@ -160,13 +164,13 @@ function sentences(L){
     while((m=rx.exec(l.t))){const w=l.t.slice(last,m.index).split(/\s/).pop();if(/^(?:[A-Za-z]|\d{1,2}|Dr|Dra|Sr|p|pág|ej|vs|aprox|máx|mín|cf|fig|art|n)$/i.test(w))continue;parts.push(l.t.slice(last,m.index+1));last=m.index+m[0].length;}
     parts.push(l.t.slice(last));
     parts.forEach((t,i)=>{
-      const prev=cur&&cur.t,fresh=i>0||!cur||BUL.test(l.t)&&!i||/[.!?]\)?$/.test(prev)&&UP.test(t)||UP.test(t)&&li&&!i&&L[li-1].x1<Math.max(...L.map(x=>x.x1))*.72&&!/[,;:(–-]$|\b(?:y|e|o|u|de|del|la|el|los|las|en|con|por|para|que|a|al|sin|su|un|una|et|ou|du|des|le|les|and|or|of|the|to|with)$/i.test(prev);
+      const prev=cur&&cur.t,fresh=i>0||!cur||BUL.test(l.t)&&!i||/[.!?]\)?$/.test(prev)&&UP.test(t)||UP.test(t)&&li&&!i&&(isO(l)&&L[li-1].t.length<38||L[li-1].x1<Math.max(...L.map(x=>x.x1))*(isO(l)?.93:.72))&&!/[,;:(–-]$|\b(?:y|e|o|u|de|del|la|el|los|las|en|con|por|para|que|a|al|sin|su|un|una|et|ou|du|des|le|les|and|or|of|the|to|with)$/i.test(prev);
       if(fresh){push();cur={t,l:[l]};}else{cur.t=joinT([cur.t,t]);if(!cur.l.includes(l))cur.l.push(l);}
     });
   });
   push();
   /* bouts trop courts */
-  const R=[];out.forEach(g=>{const q=R[R.length-1],n=plain(g.t).length;if(q&&(n<16||plain(q.t).length<16)&&!BUL.test(g.t)){q.t+=' '+g.t;g.l.forEach(l=>{if(!q.l.includes(l))q.l.push(l);});}else R.push(g);});
+  const R=[];out.forEach(g=>{const q=R[R.length-1],n=plain(g.t).length;if(q&&(n<16||plain(q.t).length<16)&&!BUL.test(g.t)&&!(isO(g.l[0])&&UP.test(g.t))){q.t+=' '+g.t;g.l.forEach(l=>{if(!q.l.includes(l))q.l.push(l);});}else R.push(g);});
   return R;
 }
 function mk(p,a,t,sec,title,k,b){
@@ -205,9 +209,16 @@ const FILL=new Set('siguientes siguiente afirmacion correcta correcto incorrecta
 const cut6=w=>w.length>6?w.slice(0,6):w;
 function tk(t){return E().toks(t).map(cut6).concat((String(t||'').match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>'#'+x.replace(',','.')));}
 const FILL6=new Set([...FILL].map(w=>E&&w).map(cut6));
+/* v202 : mots composés : « vesicoesfinteriana » compte aussi pour « vesical » et « esfínter », « neuromuscular » pour « muscular » (seulement si ces mots existent dans le cours) */
+function compound(U,D){
+  const V=new Map(),P5=new Map();D.forEach(d=>d.W.forEach(w=>V.set(w,(V.get(w)||0)+1)));V.forEach((n,w)=>{if(w.length<5)return;const k=w.slice(0,5),b=P5.get(k);if(!b||V.get(b)<n)P5.set(k,w);});
+  const memo=new Map(),cut=x=>{if(memo.has(x))return memo.get(x);const r=[];for(let i=5;i<=x.length-6;i++){if(x[i-1]!=='o')continue;const t=x.slice(i,i+6),h=P5.get(x.slice(0,i-1).slice(0,5));if(V.has(t)&&V.get(t)>1&&i>=5){r.push(t);if(h&&i-1>=5&&h!==cut6(x))r.push(h);break;}}memo.set(x,r);return r;};
+  U.forEach((u,i)=>{(fd(u.t).match(/[a-zñ]{11,}/g)||[]).forEach(x=>cut(x).forEach(t=>D[i].W.add(t)));});
+}
 function lexOf(o){
   if(o.lex)return o.lex;
-  const df=new Map(),D=o.U.map(u=>{const W=new Set(tk(u.t)),C=new Set(tk(u.sec+' '+(u.hdr||''))),T=new Set(tk(u.title)),F=u.cells?new Set(tk(u.cells[0].t)):null;W.forEach(w=>df.set(w,(df.get(w)||0)+1));return {W,C,T,F};});
+  const df=new Map(),D=o.U.map(u=>{const W=new Set(tk(u.t)),C=new Set(tk(u.sec+' '+(u.hdr||''))),T=new Set(tk(u.title)),F=u.cells?new Set(tk(u.cells[0].t)):null;return {W,C,T,F};});
+  compound(o.U,D);D.forEach(d=>d.W.forEach(w=>df.set(w,(df.get(w)||0)+1)));
   const N=o.U.length;return o.lex={D,idf:w=>{const n=df.get(w)||0;return Math.log(1+(N-n+.5)/(n+.5));},has:w=>df.has(w)};
 }
 const META=/^(todas|todos|ninguna|ninguno|ambas|las dos|toutes|tous|aucune?|all|none|both)\b|todas (las|son)|anteriores|son correctas|\b[a-d] [yet]{1,2} [a-d]\b/i;
@@ -245,13 +256,43 @@ function scoreU(u,d,w,L){
   return {v,c};
 }
 function pool(o,opt){const pg=opt&&opt.pages&&new Set(opt.pages),ok=opt&&opt.ok;return o.U.filter(u=>(!pg||pg.has(u.p))&&(!ok||ok(u.p)));}
+
+/* v202 : ce qu'on regarde pour chaque unité (0 à 1). Changer une ligne ici = refaire WL (outils/banc-ref/apprendre.py) */
+const NOW=/\b(?:no|sin|ni|nunca|pas|sans|not|without)\s+(?:se\s+|es\s+|hay\s+|de\s+|la\s+|el\s+)?$/i;
+function seqOf(t){return E().toks(t).map(cut6);}
+/* poids appris sur 2 800 questions de 5 annales surlignées (URO, NEURO, SP, PPG, FEC), vérifiés à chaque fois sur la matière laissée de côté. Même ordre que feats. */
+const WL=[4.351,2.87,-1.772,1.36,0.576,-1.24,1.26,1.334,2.543,0.425,0.434,0.685,-0.143,0.475,1.203,1.065,0.486,0.724,0.617,0.309,1.216,0.027,1.176,0.725,0.971,0.595,0.572,0.979,1.357,0.291,-0.644,-0.371,-0.305];
+const NEGI=21;   /* « No hematuria » ne répond pas à « Hematuria » */
+function feats(R,P,o,w,L){
+  const A=[...w.A],Q=[...w.Q].filter(x=>!FILL6.has(x)),X=[...w.X].filter(x=>!w.A.has(x)&&!w.Q.has(x)),AQ=A.filter(x=>!w.Q.has(x)&&!FILL6.has(x)),NG=[...w.neg];
+  const idf=x=>L.has(x)?L.idf(x):0,sum=(B,f)=>{let c=0,t=0;B.forEach(x=>{const i=idf(x);t+=i;if(i&&f(x))c+=i;});return t?c/t:0;};
+  const aseq=P.truths.map(seqOf).filter(s=>s.length>1),abi=new Set(aseq.flatMap(s=>s.slice(1).map((x,i)=>s[i]+' '+x))),qs=seqOf(P.text),qbi=new Set(qs.slice(1).map((x,i)=>qs[i]+' '+x));
+  const mxi=Math.max(.01,...AQ.map(idf)),tail=[...new Set(P.truths.concat(P.text).flatMap(t=>fd(t).match(/[a-zñ]{6,}/g)||[]))].map(x=>x.slice(0,Math.max(5,Math.min(7,x.length-2))));
+  const ansF=P.truths.map(t=>fd(plain(t)).replace(/[.;:]+$/,'').replace(/^(?:el|la|los|las|un|una|le|les|l'|the)\s+/,'')).filter(t=>t.length>4);
+  const PW=o._pw;
+  return R.map(x=>{const u=x.u,d=L.D[u.n],pw=PW.get(u.p),near=new Set();for(let k=-3;k<=3;k++){const v=o.U[u.n+k];if(k&&v&&v.p===u.p)L.D[v.n].W.forEach(z=>near.add(z));}
+    const inA=z=>d.W.has(z),ctx=z=>d.W.has(z)||d.C.has(z)||d.T.has(z),c1=z=>d.C.has(z)||d.T.has(z),us=seqOf(u.t);
+    let b=0,qb=0;const ub=new Set(us.slice(1).map((y,i)=>us[i]+' '+y));abi.forEach(z=>{if(ub.has(z))b++;});qbi.forEach(z=>{if(ub.has(z))qb++;});
+    const f=fd(u.t),full=ansF.some(t=>f.includes(t))?1:0;
+    let rar=0;AQ.forEach(z=>{if(d.W.has(z))rar=Math.max(rar,idf(z)/mxi);});
+    const lw=f.match(/[a-zñ]{11,}/g)||[],cp=tail.length?tail.filter(t=>lw.some(z=>z.indexOf(t)>3)).length/tail.length:0;
+    let ng=0;if(P.mode==='un'&&AQ.length)AQ.forEach(z=>{if(!d.W.has(z))return;const i=f.indexOf(z);if(i>0&&NOW.test(f.slice(Math.max(0,i-14),i)))ng=1;});
+    let ulen=0,um=0;d.W.forEach(z=>{const i=L.idf(z);ulen+=i;if(w.W.has(z))um+=i;});
+    const ct=new Set([...d.C,...d.T]);let cl=0,cm=0;ct.forEach(z=>{const i=idf(z)||3;cl+=i;if(w.Q.has(z)||w.A.has(z))cm+=i;});
+    return [x.v0,x.pg,sum(A,inA),sum(A,ctx),sum(A,z=>pw.has(z)),sum(Q,inA),sum(Q,ctx),sum(Q,z=>pw.has(z)),sum(X,inA),sum(X,z=>pw.has(z)),sum(NG,inA),
+      u.k==='h'?1:0,u.k==='r'?1:0,u.k==='st'?1:0,u.k==='th'?1:0,Math.log(1+d.W.size)/4,abi.size?b/abi.size:0,qbi.size?qb/qbi.size:0,full,rar,cp,ng,ulen?um/ulen:0,cl?cm/cl:0,
+      sum(Q,z=>near.has(z)),sum(A,z=>near.has(z)),sum(A,inA)*sum(Q,ctx),sum(A,inA)*sum(Q,z=>pw.has(z)),sum(NG,z=>pw.has(z)),u.nc0?1:0,sum(A,c1),sum(Q,c1),sum(AQ,inA)];});
+}
 function rank(q,segs,opt){
   const o=units(segs),L=lexOf(o),P=parts(q),w=words(P,o);let tot=0;w.W.forEach((g,x)=>{if(L.has(x)&&(w.A.has(x)||w.Q.has(x)))tot+=L.idf(x)*Math.min(1,g);});
   const R=pool(o,opt).map(u=>{const s=scoreU(u,L.D[u.n],w,L);return {u,v:s.v,c:tot?s.c/tot:0};}).filter(x=>x.v>0);
   /* la page entière aide un peu (la bonne diapo parle du sujet) */
   const pg=new Map();o._pw=o._pw||new Map();
   R.forEach(x=>{if(pg.has(x.u.p))return;let S=o._pw.get(x.u.p);if(!S){S=new Set();o.U.forEach(u=>{if(u.p===x.u.p&&!u.rep)L.D[u.n].W.forEach(z=>S.add(z));});o._pw.set(x.u.p,S);}let a=0,t=0;w.W.forEach((g,z)=>{if(!L.has(z))return;const f=L.idf(z)*g;t+=f;if(S.has(z))a+=f;});pg.set(x.u.p,t?a/t:0);});
-  const mx=Math.max(1e-6,...R.map(x=>x.v));R.forEach(x=>{x.v=x.v/mx+.35*pg.get(x.u.p);});
+  const mx=Math.max(1e-6,...R.map(x=>x.v));R.forEach(x=>{x.v0=x.v/mx;x.pg=pg.get(x.u.p);x.v=x.v0+.35*x.pg;});
+  if(!(opt&&(opt.pages||opt.old))&&R.length>1){   /* v202 : les 60 meilleures relues avec les poids appris (WL) ; pr = chance d'être la bonne */
+    R.sort((a,b)=>b.v-a.v);R.c0=(R.find(okTop)||R[0]).c;const T=R.slice(0,60),F=feats(T,P,o,w,L);let m=-1e9,t=0;T.forEach((x,k)=>{x.s=0;F[k].forEach((f,i)=>{x.s+=f*WL[i];});if(F[k][NEGI]){x.s-=1;x.ng=1;}m=Math.max(m,x.s);});
+    T.forEach(x=>{x.pr=Math.exp(x.s-m);t+=x.pr;});T.forEach(x=>{x.v=2+Math.max(-1.9,(x.s-m)*.25);x.pr/=t;});}
   if(opt&&opt.pages&&opt.pages.length<=4&&E().pinIn){   /* page connue : l'avis de pinIn (cours-annales.js), très bon sur les diapos, compte aussi */
     const f=o._pi||(o._pi=E().pinIndex({pages:{length:o.np},segs})),eq={text:P.text,answers:(q.answers||[]).map(strip),correct:q.correct==null?-1:q.correct,free:q.free};
     const t0=R.reduce((a,x)=>!a||x.v>a.v?x:a,null);
@@ -275,11 +316,14 @@ function extra(R,first,P,o,max){
 }
 const okTop=x=>isC(x.u)||x.u.k==='h'&&x.u.t.length>14;   /* un titre peut être la réponse (« Infravesicales (obstrucción bilateral) ») s'il gagne malgré sa pénalité */
 function pick(q,segs,opt){
-  const R=rank(q,segs,opt),r=R.find(okTop)||R[0];if(!r)return null;
+  const R=rank(q,segs,opt);let r=R.find(okTop)||R[0];if(!r)return null;
+  /* v202 : bonne page, mais la ligne choisie ne contient pas la réponse alors qu'une autre ligne de la même page est la réponse (« Hematuria » dans une liste) → elle */
+  if(R.P.mode==='un'&&r.pr!=null){const L=lexOf(R.o),A=[...R.w.A].filter(x=>!R.w.Q.has(x)&&!FILL6.has(x));
+    if(A.length&&!A.some(x=>L.D[r.u.n].W.has(x))){const t=R.slice(0,60).find(x=>x.u.p===r.u.p&&isC(x.u)&&!x.ng&&L.D[x.u.n].W.size<=R.w.A.size+1&&A.every(z=>L.D[x.u.n].W.has(z)));if(t){t.pr=Math.max(t.pr,r.pr);t.v=r.v+.001;R.splice(R.indexOf(t),1);R.splice(R.indexOf(r),0,t);r=t;}}}
   const S=extra(R,r.u,R.P,R.o,3);
   const two=R.find(x=>x!==r&&okTop(x)),gap=two?r.v-two.v:1;
   if(two&&S.length<2&&opt&&opt.pages&&two.u.p===r.u.p&&two.u.k!=='r'&&r.u.k!=='r'&&two.v>=r.v*CFG.two)S.push(two.u);   /* page connue : deux phrases à égalité → les deux */
-  return {hits:toHit(S,r.v,r.c>=.3&&gap>.04),R,gap,c:r.c};
+  return {hits:toHit(S,r.v,r.pr!=null?r.pr>=.45:r.c>=.3&&gap>.04),R,gap,c:Math.max(r.c,R.c0||0)};
 }
 
 /* ───────── 4. Relecture par l'IA ───────── */
@@ -296,7 +340,7 @@ function queries(P){
 const CFG={K:6,W:{lex:3,x:.5},pin:.55,h:.5,two:.8};   /* réglés sur outils/banc-ref (71 questions) + 5 annales surlignées */
 /* prep → couples [question, passage] à faire noter ; decide(prep, notes) → meilleur passage */
 function prep(q,segs,opt){
-  const R=rank(q,segs,opt),C=R.filter(x=>isC(x.u)).slice(0,opt&&opt.K||CFG.K);if(!C.length)return null;const Q=queries(R.P);
+  const R=rank(q,segs,Object.assign({old:true},opt)),C=R.filter(x=>isC(x.u)).slice(0,opt&&opt.K||CFG.K);if(!C.length)return null;const Q=queries(R.P);
   return {R,Q,C,pairs:Q.flatMap((z,i)=>C.map((x,j)=>({a:z.t,b:utext(x.u),i,j})))};
 }
 function decide(z,s){
@@ -332,5 +376,12 @@ function llmRead(j,qs,segs){
   A.forEach(x=>{const i=+String(x&&x.q).replace(/\D/g,'')-1,q=qs[i];if(!q||!Array.isArray(x.l))return;const S=[...new Set(x.l.map(n=>o.U[+n]).filter(Boolean))].slice(0,4);out.set(q.id,S.length?{hits:toHit(S,1,true),raw:9}:{hits:[],none:true});});
   return out;
 }
-window.KREF={drop:segs=>MEM.delete(segs),llm,llmPrompt,llmRead,units,rank,pick,prep,decide,utext,queries,parts,toHit,pageUnits,CFG,isC,textOf:h=>h.us.map(u=>u.t).join(' / ')};
+/* v202 : pages à lire en image pour cette question : peu de texte, mais ce texte parle du sujet (« IU complicada » + une photo de liste) */
+function imgPages(q,segs,opt){
+  const o=units(segs),L=lexOf(o),P=parts(q),w=words(P,o),by=new Map();
+  pool(o,opt).forEach(u=>{if(u.rep)return;let b=by.get(u.p);if(!b)by.set(u.p,b=new Set());L.D[u.n].W.forEach(z=>b.add(z));L.D[u.n].T.forEach(z=>b.add(z));});
+  const out=[];by.forEach((W,p)=>{if(W.size>70)return;let hit=0,all=0;W.forEach(z=>{const i=L.idf(z);all+=i;if(w.W.has(z)&&!FILL6.has(z))hit+=i*Math.min(1,w.W.get(z));});if(hit>0)out.push({p,v:hit*hit/(all+12)});});
+  return out.sort((a,b)=>b.v-a.v).map(x=>x.p);
+}
+window.KREF={imgPages,feats,lexOf,drop:segs=>MEM.delete(segs),llm,llmPrompt,llmRead,units,rank,pick,prep,decide,utext,queries,parts,toHit,pageUnits,CFG,isC,textOf:h=>h.us.map(u=>u.t).join(' / ')};
 })();

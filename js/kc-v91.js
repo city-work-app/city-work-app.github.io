@@ -224,6 +224,20 @@ function ocrSoon(el,pt){
     if(z)ocrPage(el,[z]);   /* v142 : seulement l'image sous la souris (avant : toutes celles de la page, une par une) */
   },220));
 }
+/* v202 : lignes écrites dans les images d'une page du cours (panneau du QCM), pour la recherche du passage → [{t,r}] ; null = pas possible maintenant, [] = rien à lire */
+window.kcOcrStudy=async p=>{
+  const V=studyV();if(!V||!V.pdf||!V.pdf.study||VV()!==V&&$('ca-viewer'))return null;const pdf=V.pdf.study,el=pageEl('study',p);if(!el)return null;
+  const Z=(await ocrZones('study',p)).filter(r=>(r[2]-r[0])*(r[3]-r[1])>.05).slice(0,3);if(!Z.length)return [];
+  el._ocrQ=1;try{await ocrPage(el,Z);}finally{el._ocrQ=0;}
+  const V2=studyV();if(!V2||V2.pdf.study!==pdf)return null;
+  const vp=(await pdf.getPage(p)).getViewport({scale:1}),W=vp.width,H=vp.height,its=(OCRI.get(tkeyOf(V,'study',p))||[]).slice(),L=[];
+  if(!its.length&&!OCRB.size)return null;
+  its.sort((a,b)=>a.y-b.y||a.x-b.x).forEach(o=>{let l=null;for(let k=L.length-1;k>=0&&k>L.length-10;k--)if(Math.abs(L[k].y-o.y)<Math.min(L[k].h,o.h)*.5){l=L[k];break;}if(l)l.w.push(o);else L.push({y:o.y,h:o.h,w:[o]});});
+  const out=[];L.forEach(l=>{l.w.sort((a,b)=>a.x-b.x);let c=null;l.w.forEach(o=>{if(c&&o.x-(c[c.length-1].x+c[c.length-1].w)<l.h*1.7)c.push(o);else out.push(c=[o]);});});
+  const hs=out.map(c=>c[0].h).sort((a,b)=>a-b),hm=hs[hs.length>>1]||10;
+  return out.map(c=>{const t=c.map(o=>o.s).join(' ').replace(/^[^\p{L}\d(¿¡<>]+/u,'').trim(),e=c[c.length-1],h0=Math.max(...c.map(o=>o.h)),h=Math.abs(h0-hm)<hm*.3?hm:h0;
+    return {t,r:[c[0].x/W,(c[0].y-h*.86)/H,(e.x+e.w)/W,(c[0].y+h*.24)/H].map(v=>+v.toFixed(4))};}).filter(l=>(l.t.match(/\p{L}/gu)||[]).length>=3);
+};
 const OCRP=new Map();   /* lectures en cours : clé de la zone → promesse */
 function ocrPage(el,Z){
   const V=VV(),doc=el.dataset.doc||'study',p=+el.dataset.p;if(!V||!V.pdf[doc]||!Z.length)return Promise.resolve();
@@ -275,7 +289,7 @@ async function ocrPage1(el,Z,V,doc,p,key){
       for(let k=items.length-1;k>=0;k--){const o=items[k],b=[o.x/W,(o.y-o.h*.86)/H,(o.x+o.w)/W,(o.y+o.h*.24)/H],a=(b[2]-b[0])*(b[3]-b[1])||1e-9;
         if(P.some(w=>{const ix=Math.min(b[2],w.x1)-Math.max(b[0],w.x0),iy=Math.min(b[3],w.y1)-Math.max(b[1],w.y0);return ix>0&&iy>0&&ix*iy>a*.3;}))items.splice(k,1);}}
     if(items.length){try{localStorage.setItem('kp_ocr_used','1');}catch(e){}const was=(OCRI.get(key)||[]).filter(o=>!items.some(n=>Math.abs(n.x-o.x)<3&&Math.abs(n.y-o.y)<4));OCRI.set(key,was.concat(items));TXT.delete(key);TXTR.delete(key);
-      if(OCRN++<2)htoast('Mots de l’image reconnus : tu peux les sélectionner, surligner ou traduire',3200);
+      if(!el._ocrQ&&OCRN++<2)htoast('Mots de l’image reconnus : tu peux les sélectionner, surligner ou traduire',3200);
       el.classList.add('k136-ocrok');setTimeout(()=>el.classList.remove('k136-ocrok'),1600);
       if(TDon(doc))tdPage(el);}
   }
@@ -1840,7 +1854,7 @@ const SOLT=new WeakMap(),SOLS='.k93-hlg>i,.kst-ov .kst-hl:not(.srch),.ca-ov .ca-
 function solid(el,IM){
   if(!el||!el.isConnected)return;const cv=el.querySelector('canvas');let lay=el.querySelector('.k142-sol');
   if(!cv||!cv.width||cv._busy||!(el.dataset.r||el.dataset.done)){if(lay)lay.remove();el._solK='';return;}
-  let seen=[];const R=[];[...el.querySelectorAll(SOLS)].forEach(x=>{if(x._hm&&/^linear/.test(x._hm))return;const r=stR(x);if(!(r[2]-r[0]>.004&&r[3]-r[1]>.003))return;rSub([r],seen).forEach(q=>{if(q[2]-q[0]>.004&&q[3]-q[1]>.003)R.push(q);});seen.push(r);});
+  let seen=[];const R=[];const dim=el.closest('#kst.k202');[...el.querySelectorAll(SOLS)].forEach(x=>{if(x._hm&&/^linear/.test(x._hm)||dim&&x.parentElement.classList.contains('k140-an'))return;const r=stR(x);if(!(r[2]-r[0]>.004&&r[3]-r[1]>.003))return;rSub([r],seen).forEach(q=>{if(q[2]-q[0]>.004&&q[3]-q[1]>.003)R.push(q);});seen.push(r);});
   {const H=edList(el.dataset.doc||'study').filter(o=>o.p===+el.dataset.p&&(o.t==='wo'||o.t==='img'));if(H.length)for(let i=R.length-1;i>=0;i--){const x=(R[i][0]+R[i][2])/2,y=(R[i][1]+R[i][3])/2;if(H.some(o=>o.rects?o.rects.some(r=>inR(r,x,y)):inR([o.x,o.y,o.x+o.w,o.y+o.h],x,y)))R.splice(i,1);}}   /* v162 : la page dessous est cachée à cet endroit */
   const key=cv.width+'|'+R.map(r=>r.map(v=>v.toFixed(4)).join()).join(';');
   if(el._solK===key&&el._solC===cv&&(lay||!el._solN))return;el._solK=key;el._solC=cv;

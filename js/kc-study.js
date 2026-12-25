@@ -239,13 +239,14 @@ async function recGet(id){
   (G('questions',[])||[]).forEach(q=>{const l=q.ca&&(P.links||{})[q.ca],k=l&&l.segs&&(courseOf(q.courseId)||{}).caId===c.caId?sp.get(l.segs[0]):0;if(k)(by[q.courseId]=by[q.courseId]||[]).push(k);});
   (G('questions',[])||[]).forEach(q=>{if(q.courseId!==id||!q.ca)return;const l=(P.links||{})[q.ca];if(!l||!l.segs||!l.segs.length)return;if(l.src==='main'||l.ok)links[q.id]=l.segs.slice();else if(!/^(ia|local|tema)$/.test(l.src))ai[q.id]=l.segs.slice();if(l.src==='page'||l.src==='hl')sure[q.id]=l.src==='hl'?2:1;});   /* v200 : passages devinés par l'ancienne recherche → refaits par kc-ref.js */
   /* v154 : choix d'avant v153 → pages décalées gardées en copie. Une seule fois (o.fixV) : la vieille page part si une autre reste ; le projet donne toujours la page automatique à jour */
-  const segs=(P.segs||[]).concat((o.mine||[]).filter(s=>!sp.has(s.id)));segs.forEach(s=>sp.set(s.id,s.p));
+  const oOk=o.ocrD&&o.ocrD.n===(P.pages||[]).length,segs=(P.segs||[]).concat((o.mine||[]).filter(s=>!sp.has(s.id)&&(!s.ocr||oOk)));   /* v202 : pages ajoutées ou enlevées depuis → images relues */
+ segs.forEach(s=>sp.set(s.id,s.p));
   if(!o.fixV){const pq=new Map((P.qs||[]).map(q=>[q.id,q])),al=P.pgAl;(G('questions',[])||[]).forEach(q=>{const p=q.courseId===id&&q.ca&&pq.get(q.ca),w=p&&p.coursP||[];if(!w.length)return;if(o.ai)delete o.ai[q.id];
     const L=(o.links||{})[q.id];if(!L||!al)return;const ok=w.map(x=>al[x]!=null?al[x]:x),k=L.filter(x=>{const y=sp.get(x);return !(w.includes(y)&&!ok.includes(y));});if(k.length===L.length)return;if(k.some(x=>sp.has(x)))o.links[q.id]=k;else delete o.links[q.id];});}
   const lost={},pl=new Map((P.qs||[]).map(q=>[q.id,q]));(G('questions',[])||[]).forEach(q=>{const p=q.courseId===id&&q.ca&&pl.get(q.ca);if(p&&(p.coursP||[]).length&&!(P.links||{})[q.ca])lost[q.id]=1;});   /* v154 : page de l'annale introuvable dans ce cours → on n'en devine pas une autre */
-  return {id,virt:1,ca:P.id,ed:(P.ed||{}).course||[],name:P.courseName||(P.name+'.pdf'),size:P.course.byteLength,at:P.created||0,buf:P.course,segs,pages:P.pages,lineV:P.lineV,al:P.pgAl||null,links:Object.assign(links,o.links),ai,llm:o.llm||{},sure,by,lost};
+  return {id,virt:1,ca:P.id,ed:(P.ed||{}).course||[],name:P.courseName||(P.name+'.pdf'),size:P.course.byteLength,at:P.created||0,buf:P.course,segs,pages:P.pages,lineV:P.lineV,al:P.pgAl||null,links:Object.assign(links,o.links),ai,llm:o.llm||{},ocrD:o.ocrD||null,sure,by,lost};
 }
-const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links||{},llm:o.llm||{},mine:(o.segs||[]).filter(x=>x.mine),fixV:1})):(window._kcPS&&window._kcPS.touchS(o),tx('readwrite',s=>s.put(o)));
+const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links||{},llm:o.llm||{},mine:(o.segs||[]).filter(x=>x.mine||x.ocr),ocrD:o.ocrD||null,fixV:1})):(window._kcPS&&window._kcPS.touchS(o),tx('readwrite',s=>s.put(o)));
 const recDel=id=>{if(window._kcPS)window._kcPS.gone('st',id);return tx('readwrite',s=>s.delete(id));};
 const recKeys=()=>tx('readonly',s=>s.getAllKeys()).catch(()=>[]);
 let KEYS=null;
@@ -487,7 +488,7 @@ function afterLoad(){
   if(q.courseId!==ST.cid){loadCourse(q.courseId);return;}
   if(ST.mode==='fiche'){ficheHit(q,ST.goAfter);ST.goAfter=false;return;}
   if(ST.goAfter&&ST.pdf&&!ST.loading){ST.goAfter=false;goTo(q,true);return;}
-  computeHits(q);renderHits(false);
+  computeHits(q);renderHits(false);setTimeout(ocrRun,700);
   const ans=curA();
   if(ans&&LS('kp_study_auto','1')!=='0'&&hlOn())showHit(true);
 }
@@ -627,6 +628,7 @@ async function renderPage(el){
 }
 function segById(id){return ST.rec&&ST.rec.segs?ST.rec.segs.find(s=>s.id===id):null;}
 function drawOverlay(el){
+  dimSync();
   if(!ST.rec||!ST.rec.segs)return;
   const n=+el.dataset.p,ov=el.querySelector('.kst-ov');if(!ov)return;
   const hit=ST.hits[ST.hi],on=new Set(ST.hits.flatMap(h=>h.ids)),wk=new Set(ST.hits.filter(h=>h.weak||ST.weak&&!h.manual).flatMap(h=>h.ids));   /* v117 : passage peu sûr = surlignage en pointillés */
@@ -642,7 +644,10 @@ function drawOverlay(el){
   });
   ov.innerHTML=h;if(window.kcHlCut)window.kcHlCut(el);
 }
+/* v202 : la réponse ressort, les surlignages du PDF lui-même deviennent pâles */
+function dimSync(){const p=$('kst');if(p)p.classList.toggle('k202',!!((ST.shown||curA())&&ST.hits.some(h=>h.ids.length&&!h.none)));}
 function redrawAll(){
+  dimSync();
   /* v88 : si l'affichage des annotations du PDF doit changer, on redessine les pages */
   const want=(!hlOn()&&!ST.reveal)?'0':'1';let re=false;
   ST.pages.forEach(p=>{if(p.dataset.done&&p.dataset.ann&&p.dataset.ann!==want){p.dataset.done='';re=true;}});
@@ -721,7 +726,38 @@ function computeHits0(q){
     if(ids.length){ST.hits=groupHits(ids.map((id,k)=>({i:segs.findIndex(s=>s.id===id),sc:50-k})),false);ST.hits.forEach(h=>{if(sr)h.pg=true;else h.ai=true;});cutHits(q);return;}}
   const r=K&&K.pick(q,segs,{ok:p=>ownOk(q,p)});if(!r||r.c<.12)return;
   r.hits.slice(0,3).forEach((h,k)=>kHit(h,80-k,{weak:!h.sure}));
+  /* v202 : pas sûr → les 2 autres pages les plus probables sont proposées aussi (bonne page parmi les boutons : 60 % → 78 % sur 2 803 questions) */
+  if(!r.hits[0].sure){const seen=new Set(r.hits.map(h=>h.p));let n=0;r.R.slice(0,30).forEach(x=>{if(n>=2||seen.has(x.u.p)||!K.isC(x.u)||!(x.pr>=.05))return;seen.add(x.u.p);n++;K.toHit([x.u],0,false).forEach(h=>kHit(h,60-n,{weak:true,alt:true}));});}
   ST.weak=!r.hits[0].sure||!!(lm&&lm.none);
+}
+/* ── v202 : listes et schémas en IMAGE dans le PDF (« IU complicada : dolor, hematuria… ») → lus dans le navigateur (Tesseract, gratuit), dès que la question s'affiche, seulement quand la
+   recherche n'est pas sûre, 5 pages au plus par question, arrêt dès que la ligne trouvée est sûre. Les lignes lues deviennent des passages normaux (s.ocr), gardés avec le PDF : jamais relues. ── */
+const OC={busy:null,off:0,tried:new Set()};
+function ocrDone(rec){const n=(rec.pages||[]).length;if(!rec.ocrD||rec.ocrD.n!==n)rec.ocrD={n,p:{}};return rec.ocrD.p;}
+async function ocrRun(){
+  const q=curQ(),rec=ST.rec,K=window.KREF;
+  if(OC.busy||OC.off>2||!ST.open||!rec||!rec.segs||!ST.pdf||!q||q.courseId!==ST.cid||ST.mode!=='pdf'||!K||!K.imgPages||!window.kcOcrStudy)return;
+  if(window.kcPhone&&window.kcPhone()||(window.kcIsOut&&window.kcIsOut(q))||(rec.lost||{})[q.id])return;
+  const h=ST.hits[0];if(h&&(h.manual||h.llm||h.pg&&!h.none||!ST.weak))return;
+  const tk=ST.cid+'|'+q.id;if(OC.tried.has(tk))return;OC.tried.add(tk);
+  const done=ocrDone(rec),cp=refPages(q),pages=(cp.length?cp.slice(0,3):K.imgPages(q,rec.segs,{ok:p=>ownOk(q,p)}).slice(0,8)).filter(p=>!done[p]);if(!pages.length)return;
+  OC.busy=q.id;renderHits();let read=0,add=0;
+  try{
+    for(const p of pages){
+      if(read>=5||ST.rec!==rec||curQ()!==q)break;
+      const L=await window.kcOcrStudy(p);if(ST.rec!==rec)break;if(!L)continue;
+      done[p]=1;if(!L.length)continue;
+      const own=rec.segs.filter(s=>s.p===p&&!s.ocr),has=r=>own.some(s=>(s.r||[]).some(o=>Math.min(o[2],r[2])-Math.max(o[0],r[0])>(r[2]-r[0])*.5&&Math.min(o[3],r[3])-Math.max(o[1],r[1])>(r[3]-r[1])*.5));
+      const N=L.filter(l=>!has(l.r)&&!rec.segs.some(s=>s.ocr&&s.p!==p&&s.t===l.t)).slice(0,90).map((l,i)=>({id:'O'+p+'_'+i+'_'+Date.now().toString(36),p,r:[l.r],t:l.t,lt:[l.t],ocr:1}));
+      if(N.length){read++;K.drop(rec.segs);rec.segs=rec.segs.concat(N);ST.pidfRec=null;add+=N.length;
+        const r=K.pick(q,rec.segs,cp.length?{pages:cp}:{ok:p=>ownOk(q,p)});if(r&&r.hits[0].sure)break;}
+    }
+  }catch(e){OC.off++;console.warn('[study] images du cours',e);}
+  OC.busy=null;if(ST.rec!==rec)return;
+  recPut(rec).catch(()=>{});
+  const c=curQ();if(c!==q){OC.tried.delete(tk);renderHits();setTimeout(ocrRun,300);return;}
+  if(!add||ST.pick){renderHits();return;}
+  const b=h&&h.p;computeHits(q);if(ST.hits[0]&&ST.hits[0].p!==b&&ST.shown){ST.hi=0;showHit(true);}else{ST.hi=0;renderHits();redrawAll();}
 }
 /* un résultat de KREF ({p, ids, cut}) → un endroit du panneau */
 function kHit(h,sc,o){
@@ -774,7 +810,7 @@ function renderHits(){
   if(!ST.hits.length&&window.kcIsOut&&window.kcIsOut(curQ())){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">menu_book</span><span><b>Pas dans ton cours</b>, d’après l’annale.</span><button type="button" data-st="pick">Je l’ai trouvé : le montrer</button>${undoBtn()}</div>`;return;}
   if(!ST.hits.length&&ST.outP){const o=ownOf(curQ())||{},p=ST.outP[0],ok=answered||ST.shown;el.innerHTML=`<div class="kst-hitrow none"><span class="ms">info</span><span>${ok?`Pas dans le <b translate="no">${esc(o.label)}</b> : l’annale renvoie à la p. ${p}${temaAt(p)?` (<span translate="no">${esc(temaAt(p))}</span>)`:''}.`:'Réponds d’abord pour voir le passage.'}</span>${ok?'<button type="button" data-st="outp">Voir cette page</button>':''}<button type="button" class="kst-lnk" data-st="pick" title="Choisir le passage moi-même">Corriger</button>${undoBtn()}</div>`;return;}
   if(!ST.hits.length){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">search_off</span><span>Passage pas trouvé automatiquement.</span><button type="button" data-st="pick">Le choisir moi-même</button>${undoBtn()}</div>`;return;}
-  el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].llm?'Passage vérifié par Gemini':ST.hits[0].pg?'Page indiquée par l’annale':ST.hits[0].ai?'Passage choisi par l’IA dans Cours ↔ Annales':'Passage trouvé dans ton cours'}">${ST.hits[0].manual?'push_pin':ST.hits[0].llm?'verified':ST.hits[0].pg?'menu_book':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered||ST.shown?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}" data-st="hit" data-i="${i}"${h.none?' title="Page indiquée par l’annale : aucune phrase n’y reprend assez les mots de la question"':''}>p. ${h.p}${ST.own&&!ownOk(curQ(),h.p)&&temaAt(h.p)?' · '+esc(temaAt(h.p)):''}</button>`).join('')}${ST.hits[0].manual?'':LLM.busy&&llmOn()&&llmNeed(curQ())?'<em class="kst-llm">Gemini vérifie…</em>':ST.weak?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>'+(!llmOn()&&(answered||ST.shown)&&window.KAI&&window.KREF?'<button type="button" class="kst-lnk" data-st="llm" title="Gemini relit ton cours et choisit la bonne ligne">Vérifier avec Gemini</button>':''):''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button>${ST.hits[0].manual?'<button type="button" class="kst-lnk kst-unpick" data-st="unpick" title="Effacer ma correction (le passage trouvé automatiquement revient)"><span class="ms">delete</span>Effacer</button>':''}${undoBtn()}</div>`;
+  el.innerHTML=`<div class="kst-hitrow"><span class="ms" title="${ST.hits[0].manual?'Passage choisi par toi':ST.hits[0].llm?'Passage vérifié par Gemini':ST.hits[0].pg?'Page indiquée par l’annale':ST.hits[0].ai?'Passage choisi par l’IA dans Cours ↔ Annales':'Passage trouvé dans ton cours'}">${ST.hits[0].manual?'push_pin':ST.hits[0].llm?'verified':ST.hits[0].pg?'menu_book':ST.hits[0].ai?'neurology':'auto_awesome'}</span><span>${answered||ST.shown?'Dans le cours :':'Réponds d’abord, puis'} </span>${ST.hits.map((h,i)=>`<button type="button" class="${i===ST.hi&&ST.shown?'on':''}${h.alt?' alt':''}" data-st="hit" data-i="${i}"${h.alt?' title="Autre page possible"':''}${h.none?' title="Page indiquée par l’annale : aucune phrase n’y reprend assez les mots de la question"':''}>p. ${h.p}${ST.own&&!ownOk(curQ(),h.p)&&temaAt(h.p)?' · '+esc(temaAt(h.p)):''}</button>`).join('')}${ST.hits[0].manual?'':LLM.busy&&llmOn()&&llmNeed(curQ())?'<em class="kst-llm">Gemini vérifie…</em>':OC.busy===(curQ()||{}).id&&OC.busy?'<em class="kst-llm">Lecture des images du cours…</em>':ST.weak?'<em title="Le passage trouvé n’est peut-être pas le bon">à vérifier</em>'+(!llmOn()&&(answered||ST.shown)&&window.KAI&&window.KREF?'<button type="button" class="kst-lnk" data-st="llm" title="Gemini relit ton cours et choisit la bonne ligne">Vérifier avec Gemini</button>':''):''}<button type="button" class="kst-lnk" data-st="pick" title="Corriger le passage">Corriger</button>${ST.hits[0].manual?'<button type="button" class="kst-lnk kst-unpick" data-st="unpick" title="Effacer ma correction (le passage trouvé automatiquement revient)"><span class="ms">delete</span>Effacer</button>':''}${undoBtn()}</div>`;
 }
 /* v98 : amener un endroit de la page au tiers de l'écran. Avant, on utilisait offsetTop, qui se compte depuis le haut du PANNEAU :
    la hauteur des barres (« Retrouver la question », « Dans le cours : p. 2 »…) était comptée en trop → le passage finissait caché au-dessus. */
@@ -788,7 +824,7 @@ function spotGo(pg,y0,y1){
   [650,1300].forEach(ms=>setTimeout(()=>{if(my!==SPOT||!pg.isConnected)return;const q=pos(),top=q.a-sc.scrollTop;if(top<20||top+Math.min(q.h,q.H*.5)>q.H-10)sc.scrollTo({top:q.t,behavior:'auto'});},ms));
 }
 function showHit(scroll){
-  const h=ST.hits[ST.hi];ST.shown=true;renderHits();redrawAll();setTimeout(llmRun,400);
+  const h=ST.hits[ST.hi];ST.shown=true;renderHits();redrawAll();setTimeout(llmRun,400);setTimeout(ocrRun,500);
   if(!h||!scroll)return;
   const pg=ST.pages[h.p-1];if(!pg)return;
   if(onlyOn())onlyApply([h.p]);
@@ -802,7 +838,7 @@ function goTo(q,force){
   if(q.courseId!==ST.cid){loadCourse(q.courseId);return;}
   if(ST.mode==='fiche'){ficheHit(q,true);return;}
   if(!ST.pdf)return;
-  computeHits(q);ST.shown=false;
+  computeHits(q);ST.shown=false;setTimeout(ocrRun,500);
   if(!ST.hits.length&&ST.outP){ST.shown=true;renderHits();redrawAll();onlyApply();return;}
   if(!ST.hits.length){renderHits();if(force&&window.kcIsOut&&window.kcIsOut(q)){redrawAll();notify('Cette question n’est pas dans ton cours','ok');}else if(force)notify('Je n’ai pas trouvé ce passage : choisis-le toi-même (bouton « Le choisir moi-même »)','err');return;}
   showHit(true);
