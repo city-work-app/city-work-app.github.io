@@ -29,12 +29,24 @@ function fail(err){
   if(Date.now()-errAt>20000&&typeof window.showNotif==='function'){errAt=Date.now();
     window.showNotif(isQuota(err)?'Le disque de l’ordinateur est plein : tes dernières modifications ne sont pas enregistrées.':'Erreur d’enregistrement : '+((err&&err.message)||err),'err');}
 }
-function idb(fn){ // une écriture = une transaction, validée tout de suite
+/* v204 : deux onglets du site ouverts : chacun prévient l'autre, qui relit la valeur (avant, l'onglet resté ouvert réécrivait son ancienne liste) */
+var bc=null;try{if(window.BroadcastChannel)bc=new BroadcastChannel('citywork-store');}catch(e){}
+function heard(k){try{if(window.kcMemReload)window.kcMemReload(k);}catch(e){}try{document.dispatchEvent(new CustomEvent('kc-store',{detail:k}));}catch(e){}}
+if(bc)bc.onmessage=function(e){
+  var k=e.data&&e.data.k;if(!k||!db)return;
+  try{var r=db.transaction(ST,'readonly').objectStore(ST).get(k);
+    r.onsuccess=function(){var c=null;try{c=_get.call(LS,k);}catch(x){}
+      if(r.result===undefined||(c!=null&&c!==MARK)){if(!(k in big))return;delete big[k];dropLoose(k);}
+      else{if(big[k]===r.result)return;big[k]=String(r.result);if(c==null&&loose.indexOf(k)<0)loose.push(k);}
+      heard(k);};}catch(x){}
+};
+window.addEventListener('storage',function(e){if(!e.key||e.storageArea!==LS||e.newValue===MARK)return;if(e.key in big)delete big[e.key];dropLoose(e.key);heard(e.key);});
+function idb(fn,k){ // une écriture = une transaction, validée tout de suite
   if(!db)return;
   pending++;
   try{
     var t=db.transaction(ST,'readwrite');fn(t.objectStore(ST));
-    t.oncomplete=settle;
+    t.oncomplete=function(){settle();if(bc&&k)try{bc.postMessage({k:k});}catch(e){}};
     t.onerror=t.onabort=function(){fail(t.error);settle();};
     if(t.commit)try{t.commit();}catch(e){}
   }catch(e){fail(e);settle();}
@@ -46,7 +58,7 @@ function persist(){
 function putBig(k,v){
   if(big[k]===v){try{if(_get.call(LS,k)!==MARK)_set.call(LS,k,MARK);}catch(e){}return;}   /* inchangé : rien à réécrire sur le disque */
   big[k]=v;
-  idb(function(s){s.put(v,k);});
+  idb(function(s){s.put(v,k);},k);
   persist();
   try{if(_get.call(LS,k)!==MARK)_set.call(LS,k,MARK);dropLoose(k);}
   catch(e){try{_rem.call(LS,k);}catch(_){ }if(loose.indexOf(k)<0)loose.push(k);}
@@ -66,14 +78,14 @@ if(LS&&P){
     if(v.length>=LIMIT){putBig(k,v);return;}
     try{
       _set.call(LS,k,v);
-      if(k in big){delete big[k];idb(function(s){s.delete(k);});}
+      if(k in big){delete big[k];idb(function(s){s.delete(k);},k);}
       dropLoose(k);
     }catch(e){if(!isQuota(e))throw e;putBig(k,v);}
   };
   P.removeItem=function(k){
     if(this!==LS)return _rem.call(this,k);
     k=String(k);
-    if(k in big){delete big[k];idb(function(s){s.delete(k);});}
+    if(k in big){delete big[k];idb(function(s){s.delete(k);},k);}
     dropLoose(k);
     return _rem.call(LS,k);
   };

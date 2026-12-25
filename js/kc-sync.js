@@ -13,7 +13,7 @@
 const D=document,W=window;let LS;try{LS=W.localStorage;}catch(e){return;}
 const SP=Storage.prototype,OS=W.IDBObjectStore&&IDBObjectStore.prototype;
 const TABLE='kp_sync',BUCKET='kp-sync',INLINE=60000,CHUNK=20*1024*1024;
-const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_k177_hint|kp_mes)|_m$/;
+const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_safe|kp_broken_|kp_k177_hint|kp_mes)|_m$/;
 const QUIET=/^(kp_music)$/;   /* réécrites à chaque ouverture (heure dedans) : reçues sans recharger la page */
 const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'},'kine-sujets':{v:1,s:'sujets'},'kine-schemas':{v:1,s:'schemas'},'kine-notes':{v:1,s:'notes'}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -30,6 +30,7 @@ let DIRTY=rd('kp_sync_dirty',{});
 let BINS=new Set(rd('kp_sync_bins',[]));
 const fresh=uid=>({uid,cur:'1970-01-01T00:00:00Z',seen:{},sh:{},rec:{},fp:{},kp:{},last:0,at:Date.now()});
 let mT=null,dT=null;
+W.addEventListener('storage',e=>{if(e.key!=='kp_sync_dirty'||!e.newValue)return;try{const o=JSON.parse(e.newValue);let n=0;for(const k in o)if(!DIRTY[k]&&!(CLR[k]>=o[k])){DIRTY[k]=o[k];n=1;}if(n)schedule(9000);}catch(x){}});   /* v204 */
 function saveMeta(){clearTimeout(mT);mT=setTimeout(()=>wr('kp_sync_meta',M),300);}
 function saveDirty(){clearTimeout(dT);dT=setTimeout(()=>wr('kp_sync_dirty',DIRTY),200);}
 function saveBins(){wr('kp_sync_bins',[...BINS].slice(-3000));}
@@ -69,18 +70,51 @@ function mAn(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o))if
 const SUJ=/^kcu_suj:/;
 /* v203 : cartes mentales. Avant : la liste (kcu_maps) d'un appareil REMPLAÇAIT celle de l'autre, et se connecter avec un appareil
    qui n'avait que des cartes (aucun cours) les faisait disparaître. Maintenant les listes sont réunies, carte par carte.
-   kcu_maps_del = cartes supprimées exprès {id: date} ; kp_sync_alien = cartes d'un autre compte utilisé avant sur cet appareil {id: compte}. */
+   kcu_maps_del = cartes supprimées exprès {id: date} */
 const MAPX=/^kcu_map_/,J=(k,d)=>{try{const v=LS.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}};
 const mapGone=(m,del)=>(+del[m.id]||0)>=(+m.updated||0)&&!!del[m.id];
 function mMaps(a,b,mine){
-  const del=J('kcu_maps_del',{})||{},al=J('kp_sync_alien',{})||{},L=new Map(),o=[],seen=new Set();
-  (Array.isArray(a)?a:[]).forEach(m=>{if(m&&m.id&&!al[m.id])L.set(m.id,m);});
+  const del=J('kcu_maps_del',{})||{},L=new Map(),o=[],seen=new Set();
+  (Array.isArray(a)?a:[]).forEach(m=>{if(m&&m.id)L.set(m.id,m);});
   b.forEach(m=>{if(!m||!m.id||seen.has(m.id))return;seen.add(m.id);const x=L.get(m.id);let w=m;
     if(x){const t=(+x.updated||0)-(+m.updated||0);w=x.rec&&!m.rec?m:m.rec&&!x.rec?x:t>0||(t===0&&mine)?x:m;}
     if(!mapGone(w,del))o.push(w);});
   const plus=[];L.forEach((m,id)=>{if(!seen.has(id)&&!mapGone(m,del))plus.push(m);});
   return plus.concat(o);
 }
+/* v204 (26 déc. 2026) : PLUS AUCUNE LISTE REMPLACÉE EN ENTIER (cours, dossiers, questions, flashcards, fiches, annales, partiels, statistiques…).
+   Toute liste d'objets avec un `id` (ou `ts`) est réunie élément par élément, en comparant avec la dernière version commune (kp_sync_b_<clé> = {id: empreinte}) :
+   ajouté d'un côté → gardé ; supprimé d'un côté et pas touché de l'autre → supprimé ; supprimé ici mais modifié là-bas → gardé ;
+   modifié des deux côtés → le plus récent. Sans version commune (1re connexion) : on garde tout. Marche aussi pour toute nouvelle liste ajoutée au site. */
+const OBJ=/^(kcu_diff|kcu_qstats|kcu_fc_spaced|kcu_fav|kcu_boycott|kcu_archived|kcu_kc|kcu_img_prog|kp_plans|kp_resumes|kp_ah_done|kp_ann_lk)$/;
+const NOLIST=/^(kcu_city$|kcu_resume$|kcu_maps$|kcu_maps_trash$|kcu_map_|kimg_)/;
+const isO=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const idOf=x=>isO(x)?(x.id!=null?String(x.id):x.ts!=null?'t'+x.ts:null):null;
+function kindOf(k,v){if(NOLIST.test(k)||MERGE[k]||SUJ.test(k))return '';if(Array.isArray(v)){const S=new Set();for(const x of v){const i=idOf(x);if(i==null||S.has(i))return '';S.add(i);}return 'L';}return isO(v)&&OBJ.test(k)?'O':'';}
+const itemsOf=v=>Array.isArray(v)?new Map(v.map(x=>[idOf(x),x])):new Map(Object.entries(v||{}));
+function hs(x){const t=JSON.stringify(x)||'';let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}return ((a>>>0).toString(36)+(b>>>0).toString(36));}
+const bKey=k=>'kp_sync_b_'+k;
+function setBase(k,v){if(!kindOf(k,v))return;const o={};itemsOf(v).forEach((x,i)=>{o[i]=hs(x);});wr(bKey(k),o);}
+const whenOf=x=>{if(!isO(x))return 0;let m=0;for(const p of ['updated','updatedAt','lastAskedAt','lastAt','at','lastReview','ts','savedAt']){const v=x[p],n=typeof v==='number'?v:typeof v==='string'?dOf(v):0;if(n>m)m=n;}return m;};
+function merge3(k,L,R,B,gone){
+  const a=itemsOf(L),b=itemsOf(R),o=new Map();
+  a.forEach((x,i)=>{
+    if(b.has(i)){const y=b.get(i),hx=hs(x),hy=hs(y);if(hx===hy||(B&&B[i]===hy)){o.set(i,x);return;}if(B&&B[i]===hx){o.set(i,y);return;}
+      const d=whenOf(x)-whenOf(y);o.set(i,d>0?x:d<0?y:B?x:y);return;}
+    if(!B||!(i in B)||hs(x)!==B[i])o.set(i,x);else gone.set(i,x);});
+  b.forEach((y,i)=>{if(!a.has(i)&&(!B||!(i in B)||hs(y)!==B[i]))o.set(i,y);});
+  if(!Array.isArray(R))return Object.fromEntries(o);
+  const out=[...o.values()];if(k==='kcu_sh')out.sort((x,y)=>(x.ts||0)-(y.ts||0));return out;
+}
+/* un dossier supprimé ailleurs alors qu'un cours y a été ajouté ici : le dossier revient, sinon le cours serait introuvable */
+const PAR=[['kcu_q','kcu_c','courseId'],['kcu_c','kcu_sf','subFolderId'],['kcu_c','kcu_f','folderId'],['kcu_sf','kcu_f','folderId'],['kcu_concepts','kcu_cfol','folderId'],['kcu_flashcards','kcu_cfol','folderId']];
+function parents(G){for(const [kid,par,f] of PAR){const g=G[par];if(!g||!g.size)continue;const P=J(par,[]),K=J(kid,[]);if(!Array.isArray(P)||!Array.isArray(K))continue;
+  const need=new Set();K.forEach(x=>{if(x&&g.has(String(x[f])))need.add(String(x[f]));});P.forEach(x=>need.delete(String(x.id)));if(!need.size)continue;
+  need.forEach(i=>P.push(g.get(i)));putKeep(par,P);memo(par);DIRTY[par]=Date.now();saveDirty();}}
+const memo=k=>{try{return !!(W.kcMemReload&&W.kcMemReload(k));}catch(e){return false;}};
+const inMem=k=>!!(W.kcMemHas&&W.kcMemHas(k));
+async function textOf(r){let v=r.v,p=null;if(v.startsWith('\u0001F:')){const o=JSON.parse(v.slice(3));p=o.p;v=await ungz(await down(o.p),o.z);}return {v,p};}
+const safe=why=>W.kcSafe&&W.kcSafe.snap?W.kcSafe.snap(why,{force:1}):Promise.resolve(null);
 function putKeep(k,v){applying=true;try{LS.setItem(k,JSON.stringify(v));}finally{applying=false;}}
 function mapsLive(){try{if(W.KM&&W.KM.reindex)W.KM.reindex();}catch(e){}}
 const MERGE={kcu_sujets:mSujI,kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap,kcu_an:mAn,kcu_maps_del:mMap};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
@@ -186,10 +220,10 @@ async function buildRow(k,uid,trash){
     let v=null;try{v=LS.getItem(k);}catch(e){}
     if(v==null)return {k,v:null,sha:null,size:0,deleted:true,old:M.kp[k]?[M.kp[k]]:[],kp:null};
     const h=await shaT(v);if(M.sh[k]===h&&!trash)return null;
-    if(v.length<INLINE)return {k,v,sha:h,size:v.length,deleted:false,old:M.kp[k]?[M.kp[k]]:[],kp:null};
+    if(v.length<INLINE)return {k,raw:v,v,sha:h,size:v.length,deleted:false,old:M.kp[k]?[M.kp[k]]:[],kp:null};
     const z=await gz(v),p=`${uid}/k/${await keyId(k)}.${h.slice(0,12)}${z.z?'.gz':'.txt'}`;
     if(M.kp[k]!==p)await up(p,z.b);
-    return {k,v:'\u0001F:'+JSON.stringify({p,z:z.z}),sha:h,size:v.length,deleted:false,old:M.kp[k]&&M.kp[k]!==p?[M.kp[k]]:[],kp:p};
+    return {k,raw:v,v:'\u0001F:'+JSON.stringify({p,z:z.z}),sha:h,size:v.length,deleted:false,old:M.kp[k]&&M.kp[k]!==p?[M.kp[k]]:[],kp:p};
   }
   const I=idbParse(k);if(!SDB[I.db])return null;
   let rec;try{rec=await idbDo(I.db,'readonly',s=>s.get(I.key));}catch(e){rec=undefined;}
@@ -213,15 +247,26 @@ async function buildRow(k,uid,trash){
 /* ── 3. envoyer ── */
 let sT=null,busy=false,stopped=false;
 function schedule(ms){clearTimeout(sT);sT=setTimeout(()=>run(),ms||6000);}
+/* v204 : juste avant d'envoyer, on regarde si un autre appareil a changé la même donnée : si oui, on réunit d'abord */
+async function catchUp(part){
+  const wait=new Set(),c=sb();
+  const {data,error}=await c.from(TABLE).select('k,updated_at').in('k',part);if(error)throw error;
+  const late=(data||[]).filter(x=>M.seen[x.k]!==x.updated_at).map(x=>x.k);if(!late.length)return wait;
+  const x=await c.from(TABLE).select('k,v,sha,size,deleted,dev,updated_at').in('k',late);if(x.error)throw x.error;
+  const X=ctxNew(false,busyScreen());for(const r of x.data||[]){await rowIn(r,X);if(X.wait.has(r.k))wait.add(r.k);}
+  await ctxEnd(X);if(X.changed)late0+=X.changed;return wait;
+}
+let late0=0,softOnce=false;const CLR={};
 async function push(){
   const c=sb(),u=me();if(!c||!u||!linked()||M.uid!==u.id)return false;
-  const keys=Object.keys(DIRTY).filter(k=>pulledOnce||!(BOOT[k]||MERGE[k]));if(!keys.length)return true;
+  const keys=Object.keys(DIRTY).filter(k=>pulledOnce||!(BOOT[k]||(MERGE[k]&&!softOnce)));if(!keys.length)return true;
   const big=keys.filter(k=>k.startsWith('idb|')),small=keys.filter(k=>!k.startsWith('idb|'));
-  let n=0;
+  let n=0,bad=null,row=0;                /* v204 : un fichier impossible à envoyer (PDF trop gros…) ne bloque plus tout le reste ; il est retenté la fois suivante */
   for(const grp of [small,big]){
     for(let i=0;i<grp.length;i+=(grp===big?1:25)){
-      const part=grp.slice(i,i+(grp===big?1:25)),built=[];
-      for(const k of part){const ts=DIRTY[k];try{const r=await buildRow(k,u.id);built.push({k,ts,r});}catch(e){if(tooBig(e))status('err','L’espace en ligne est plein ou le fichier est trop gros');throw e;}}
+      let part=grp.slice(i,i+(grp===big?1:25));const built=[];
+      if(grp===small){const wait=await catchUp(part);part=part.filter(k=>!wait.has(k)&&DIRTY[k]);if(!part.length)continue;}
+      for(const k of part){const ts=DIRTY[k];try{const r=await buildRow(k,u.id);built.push({k,ts,r});row=0;}catch(e){console.warn('[sync] envoi',k,e);bad=bad||e;if(++row>=3&&!tooBig(e)){i=1e9;break;}}}
       const rows=built.filter(x=>x.r&&!x.r.skip).map(x=>({user_id:u.id,k:x.k,v:x.r.v,sha:x.r.sha,size:x.r.size||0,deleted:!!x.r.deleted,dev:DEV}));
       if(rows.length){const {data,error}=await c.from(TABLE).upsert(rows,{onConflict:'user_id,k'}).select('k,updated_at');if(error)throw error;
         (data||[]).forEach(d=>{M.seen[d.k]=d.updated_at;});}
@@ -229,12 +274,13 @@ async function push(){
       built.forEach(({k,ts,r})=>{
         if(r){if(!r.skip){M.sh[k]=r.sha;trash.push(...(r.old||[]));}
           if(k.startsWith('idb|')){if(r.deleted){delete M.rec[k];delete M.fp[k];}else{M.rec[k]=r.recN;M.fp[k]=r.fpN;}}
-          else{if(r.deleted)delete M.kp[k];else if(!r.skip)M.kp[k]=r.kp;}}
-        if(DIRTY[k]===ts)delete DIRTY[k];n++;});
+          else{if(r.deleted)delete M.kp[k];else if(!r.skip)M.kp[k]=r.kp;if(r.raw!=null&&/^[\[{]/.test(r.raw))try{setBase(k,JSON.parse(r.raw));}catch(e){}}}
+        if(DIRTY[k]===ts){delete DIRTY[k];CLR[k]=ts;}n++;});
       saveDirty();saveMeta();rmPaths(trash);
       if(stopped)return false;
     }
   }
+  if(bad)throw tooBig(bad)?new Error('l’espace en ligne est plein ou un fichier est trop gros, mais le reste est bien envoyé'):bad;
   return true;
 }
 
@@ -284,63 +330,90 @@ function mapLeave(id,lost){
   ix.splice(i,1);putKeep('kcu_maps',ix);DIRTY.kcu_maps=Date.now();saveDirty();mapsLive();
 }
 let pulling=0;
-async function pull(all){pulling++;const lost=[];
-  try{return await pull0(all,lost);}
-  finally{pulling--;
-    if(lost.length){let t=J('kcu_maps_trash',[]);if(!Array.isArray(t))t=[];const add=lost.filter(x=>!t.some(y=>y&&y.m&&y.m.id===x.m.id));
-      if(add.length)try{putKeep('kcu_maps_trash',add.concat(t).slice(0,40));DIRTY.kcu_maps_trash=Date.now();saveDirty();}catch(e){}}
-    mapsLive();}
+/* soft = l'appli est occupée (QCM, lecteur…) ou vient d'être rechargée : on ne reçoit que ce qui peut se mettre à jour sans recharger la page */
+const ctxNew=(all,soft)=>({all:!!all,soft:!!soft,changed:0,fail:false,max:M.cur||'1970-01-01T00:00:00Z',lost:[],gone:{},saved:false,wait:new Set()});
+async function ctxEnd(X){
+  if(X.lost.length){let t=J('kcu_maps_trash',[]);if(!Array.isArray(t))t=[];const add=X.lost.filter(x=>!t.some(y=>y&&y.m&&y.m.id===x.m.id));
+    if(add.length)try{putKeep('kcu_maps_trash',add.concat(t).slice(0,40));DIRTY.kcu_maps_trash=Date.now();saveDirty();}catch(e){}}
+  let n=0;['kcu_c','kcu_q','kcu_concepts','kcu_flashcards','kcu_fiches'].forEach(k=>{if(X.gone[k])n+=X.gone[k].size;});
+  if(n>=5&&W.kcSafe&&W.kcSafe.gone)W.kcSafe.gone(n);                /* beaucoup d'éléments enlevés d'un coup par un autre appareil : on le dit */
+  parents(X.gone);mapsLive();liveUI();
 }
-async function pull0(all,lost){
-  const c=sb(),u=me();if(!c||!u||!linked()||M.uid!==u.id)return 0;
-  let since=all?'1970-01-01T00:00:00Z':new Date(Math.max(0,tms(M.cur)-120000)).toISOString();
-  let changed=0,fail=false,max=M.cur||since;
-  for(let page=0;page<200;page++){
-    const {data,error}=await c.from(TABLE).select('k,v,sha,size,deleted,dev,updated_at').gt('updated_at',since).order('updated_at',{ascending:true}).limit(200);
-    if(error)throw error;const L=data||[];
-    for(const r of L){
-      since=r.updated_at;
-      if(M.seen[r.k]===r.updated_at){if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
-      if((r.dev===DEV&&!all)||(r.sha&&M.sh[r.k]===r.sha)){if(DIRTY[r.k])continue;M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
-      if(r.k==='kcu_maps'){                     /* v203 : listes de cartes réunies, jamais remplacées */
-        const done=()=>{M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;};
-        if(r.deleted||r.v==null){done();continue;}
-        let rv=r.v,kp=null,R=null;
-        try{if(rv.startsWith('\u0001F:')){const o=JSON.parse(rv.slice(3));rv=await ungz(await down(o.p),o.z);kp=o.p;}}catch(e){console.warn('[sync] cartes',e);fail=true;continue;}
-        try{R=JSON.parse(rv);}catch(e){}
-        if(Array.isArray(R)){
-          let lv=null;try{lv=LS.getItem(r.k);}catch(e){}
-          const out=mMaps(J(r.k,[]),R,!!DIRTY[r.k]&&!BOOT[r.k]),sv=JSON.stringify(out);
-          if(sv!==lv){putKeep(r.k,out);mapsLive();}
-          if(kp)M.kp[r.k]=kp;else delete M.kp[r.k];delete BOOT[r.k];
-          if(sv!==rv)DIRTY[r.k]=Date.now();else delete DIRTY[r.k];saveDirty();done();continue;
-        }
-      }
-      const mg=MERGE[r.k]||(SUJ.test(r.k)?mSujA:null);
-      if(mg&&!r.deleted&&typeof r.v==='string'&&!r.v.startsWith('\u0001F:')){
-        let lv=null,L=null,R=null;try{lv=LS.getItem(r.k);}catch(e){}
-        try{R=JSON.parse(r.v);}catch(e){}try{L=lv?JSON.parse(lv):null;}catch(e){}
-        if(R&&typeof R==='object'&&!Array.isArray(R)){
-          const out=L&&typeof L==='object'&&!Array.isArray(L)?mg(L,R):R,sv=JSON.stringify(out);
-          if(sv!==lv){applying=true;try{LS.setItem(r.k,sv);}finally{applying=false;}live(r.k,out);liveUI();}   /* sans recharger la page */
-          M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;
-          if(sv!==r.v)DIRTY[r.k]=Date.now();else delete DIRTY[r.k];saveDirty();
-          if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;
-        }
-      }
-      if(DIRTY[r.k]){
-        if(!BOOT[r.k])continue;                                   /* changé ici par toi, pas encore envoyé : celui d'ici gagne */
-        delete DIRTY[r.k];delete BOOT[r.k];saveDirty();           /* écrit tout seul à l'ouverture : celui du compte gagne */
-      }
-      if(r.deleted&&MAPX.test(r.k))mapLeave(r.k.slice(8),lost);
-      try{if(await applyRow(r)&&!QUIET.test(r.k))changed++;M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;}
-      catch(e){console.warn('[sync] réception',r.k,e);fail=true;}
+async function rowIn(r,X){
+  const k=r.k,top=()=>{if(tms(r.updated_at)>tms(X.max))X.max=r.updated_at;},done=()=>{M.seen[k]=r.updated_at;M.sh[k]=r.sha;top();};
+  if(M.seen[k]===r.updated_at){top();return;}
+  if((r.dev===DEV&&!X.all)||(r.sha&&M.sh[k]===r.sha)){if(DIRTY[k]){if(r.sha&&M.sh[k]===r.sha)M.seen[k]=r.updated_at;return;}done();return;}
+  if(k==='kcu_maps'){                     /* v203 : listes de cartes réunies, jamais remplacées */
+    if(r.deleted||r.v==null){done();return;}
+    let T=null,R=null;try{T=await textOf(r);}catch(e){console.warn('[sync] cartes',e);X.fail=true;return;}
+    try{R=JSON.parse(T.v);}catch(e){}
+    if(Array.isArray(R)){
+      let lv=null;try{lv=LS.getItem(k);}catch(e){}
+      const out=mMaps(J(k,[]),R,!!DIRTY[k]&&!BOOT[k]),sv=JSON.stringify(out);
+      if(sv!==lv){putKeep(k,out);mapsLive();}
+      if(T.p)M.kp[k]=T.p;else delete M.kp[k];delete BOOT[k];
+      if(sv!==T.v)DIRTY[k]=Date.now();else delete DIRTY[k];saveDirty();done();return;
     }
-    saveMeta();
-    if(L.length<200)break;
   }
-  if(!fail)M.cur=max;M.last=Date.now();saveMeta();
-  return changed;
+  const mg=MERGE[k]||(SUJ.test(k)?mSujA:null);
+  if(mg&&!r.deleted&&typeof r.v==='string'){
+    let R=null,T=null;try{T=await textOf(r);}catch(e){X.fail=true;return;}
+    try{R=JSON.parse(T.v);}catch(e){}
+    if(isO(R)){
+      let lv=null,L=null;try{lv=LS.getItem(k);L=lv?JSON.parse(lv):null;}catch(e){}
+      const out=isO(L)?mg(L,R):R,sv=JSON.stringify(out);
+      if(sv!==lv){applying=true;try{LS.setItem(k,sv);}finally{applying=false;}live(k,out);liveUI();}   /* sans recharger la page */
+      if(T.p)M.kp[k]=T.p;else delete M.kp[k];
+      if(sv!==T.v)DIRTY[k]=Date.now();else delete DIRTY[k];saveDirty();done();return;
+    }
+  }
+  if(X.soft&&!inMem(k)&&!QUIET.test(k)){X.fail=true;X.wait.add(k);return;}          /* plus tard, quand la page pourra se recharger */
+  /* v204 : listes réunies */
+  if(!r.deleted&&typeof r.v==='string'&&!k.startsWith('idb|')&&!NOLIST.test(k)){
+    let T=null,R=null;try{T=await textOf(r);}catch(e){console.warn('[sync] réception',k,e);X.fail=true;return;}
+    try{R=/^[\[{]/.test(T.v)?JSON.parse(T.v):null;}catch(e){}
+    if(R&&kindOf(k,R)){
+      const calc=async()=>{let lv=null,L=null;try{lv=LS.getItem(k);L=lv?JSON.parse(lv):null;}catch(e){}
+        const gone=new Map();if(!L||kindOf(k,L)!==kindOf(k,R))return lv&&lv.length>4?null:{lv,sv:T.v,gone};
+        if(M.sh[k]&&await shaT(lv)===M.sh[k]&&LS.getItem(k)===lv){const b=itemsOf(R);itemsOf(L).forEach((x,i)=>{if(!b.has(i))gone.set(i,x);});return {lv,sv:T.v,gone};}
+        lv=LS.getItem(k);L=JSON.parse(lv);return {lv,sv:JSON.stringify(merge3(k,L,R,J(bKey(k),null),gone)),gone};};
+      let c=await calc();
+      if(c&&c.gone.size&&!X.saved){X.saved=true;try{await safe('sync');}catch(e){}c=await calc();}
+      if(c){
+        if(c.sv!==c.lv){applying=true;try{LS.setItem(k,c.sv);}finally{applying=false;}memo(k);X.changed++;}
+        if(c.gone.size)X.gone[k]=c.gone;
+        if(T.p)M.kp[k]=T.p;else delete M.kp[k];delete BOOT[k];setBase(k,R);
+        if(c.sv!==T.v)DIRTY[k]=Date.now();else delete DIRTY[k];saveDirty();done();return;
+      }
+    }
+  }
+  if(X.all&&!X.other&&(k==='kcu_gam'||k==='kcu_city')&&!r.deleted&&typeof r.v==='string'){   /* 1re connexion : le niveau et la ville les plus avancés gagnent */
+    try{const R=JSON.parse((await textOf(r)).v),L=J(k,null);if(L&&R&&(k==='kcu_gam'?(+L.xp||0)>(+R.xp||0):JSON.stringify(L).length>JSON.stringify(R).length)){M.seen[k]=r.updated_at;DIRTY[k]=Date.now();saveDirty();top();return;}}catch(e){}
+  }
+  if(DIRTY[k]){
+    if(!BOOT[k])return;                                       /* changé ici par toi, pas encore envoyé : celui d'ici gagne */
+    delete DIRTY[k];delete BOOT[k];saveDirty();               /* écrit tout seul à l'ouverture : celui du compte gagne */
+  }
+  if(r.deleted&&MAPX.test(k))mapLeave(k.slice(8),X.lost);
+  if(r.deleted&&!k.startsWith('idb|')&&!X.saved&&kindOf(k,J(k,null))&&(LS.getItem(k)||'').length>4){X.saved=true;try{await safe('sync');}catch(e){}}
+  try{if(await applyRow(r)){if(!QUIET.test(k))X.changed++;memo(k);}done();}
+  catch(e){console.warn('[sync] réception',k,e);X.fail=true;}
+}
+async function pull(all,soft,other){
+  const c=sb(),u=me();if(!c||!u||!linked()||M.uid!==u.id)return 0;
+  const X=ctxNew(all,soft);X.other=!!other;pulling++;
+  try{
+    let since=all?'1970-01-01T00:00:00Z':new Date(Math.max(0,tms(M.cur)-120000)).toISOString();
+    for(let page=0;page<200;page++){
+      const {data,error}=await c.from(TABLE).select('k,v,sha,size,deleted,dev,updated_at').gt('updated_at',since).order('updated_at',{ascending:true}).limit(200);
+      if(error)throw error;const L=data||[];
+      for(const r of L){since=r.updated_at;await rowIn(r,X);}
+      saveMeta();
+      if(L.length<200)break;
+    }
+    if(!X.fail)M.cur=X.max;M.last=Date.now();saveMeta();
+  }finally{pulling--;await ctxEnd(X);}
+  pull.wait=X.wait.size;return X.changed;
 }
 
 /* ── 5. boucle ── */
@@ -351,21 +424,22 @@ async function run(opt){
   opt=opt||{};if(busy||stopped||setupMissing)return;const u=me();if(!u||!linked()||M.uid!==u.id)return;
   busy=true;
   try{
-    const wantPull=opt.pull||!pulledOnce||(Date.now()-lastPull>85000&&Date.now()-lastInput>25000);
-    let n=0;
-    if(wantPull&&(!busyScreen()||!pulledOnce)){       /* v137 : on reçoit AVANT d'envoyer */
-      lastPull=Date.now();n=await pull(false);
-      if(!pulledOnce){pulledOnce=true;for(const k in BOOT)delete BOOT[k];}
+    let rl=0;try{rl=+sessionStorage.getItem('kp_sync_rl')||0;}catch(e){}
+    const soft=busyScreen()||Date.now()-rl<60000;                     /* v204 : pas de rechargement possible → réception « douce » */
+    const idle=Date.now()-lastPull>85000;
+    const wantPull=!pulledOnce&&(!lastPull||idle)||(!busyScreen()&&(opt.pull||(idle&&Date.now()-lastInput>25000)));
+    let n=0;late0=0;
+    if(wantPull){                                                     /* v137 : on reçoit AVANT d'envoyer */
+      lastPull=Date.now();n=await pull(false,soft);softOnce=true;
+      if(!pulledOnce&&!pull.wait){pulledOnce=true;for(const k in BOOT)delete BOOT[k];}
     }
+    const go=n&&!soft&&!busyScreen();if(go)freeze=true;               /* la page va se recharger : rien d'ancien ne doit être réécrit */
     if(Object.keys(DIRTY).length){status('busy','Envoi de tes changements…');await push();}
-    if(n&&busyScreen()){banner();n=0;}
-    {
-      if(n){let t=0;try{t=+sessionStorage.getItem('kp_sync_rl')||0;}catch(e){}
-        if(Date.now()-t>60000){try{sessionStorage.setItem('kp_sync_rl',Date.now());}catch(e){}reloadWith('Tes données ont été mises à jour depuis ton autre appareil…');return;}
-        banner();}   /* déjà rechargé il y a moins d'une minute : on propose seulement (jamais de boucle) */
-    }
+    if(go){try{sessionStorage.setItem('kp_sync_rl',Date.now());}catch(e){}reloadWith('Tes données ont été mises à jour depuis ton autre appareil…');return;}
+    if(n||late0||pull.wait)banner();
     status('ok');
   }catch(e){console.warn('[sync]',e);
+    if(freeze){reloadWith('Mise à jour…');return;}
     if(/kp_sync|relation|schema cache|not exist|Bucket not found/i.test(String(e&&(e.message||e.error)||e))){setupMissing=true;status('setup');}
     else status('err',/fetch|network|Load failed/i.test(String(e&&e.message))?'Pas de connexion : ça repartira tout seul':'Erreur : '+((e&&e.message)||e));
     schedule(30000);}
@@ -394,6 +468,7 @@ function hasLocal(){
   const Q=J('kcu_q',[])||[];if(Array.isArray(Q)&&(Q.some(q=>q&&!demo.has(q.courseId))||Q.length>10*Math.max(1,demo.size)))return true;
   return ['kcu_flashcards','kcu_fiches','kcu_concepts'].some(k=>{const v=J(k,null);return Array.isArray(v)?v.some(x=>x&&!demo.has(x.courseId)):!!v&&Object.keys(v).some(x=>!demo.has(x));});
 }
+const allLocalKeys0=()=>{try{return W.KStore&&W.KStore.keys?W.KStore.keys():Object.keys(LS);}catch(e){return Object.keys(LS);}};
 function allLocalKeys(){let ks=[];try{ks=W.KStore&&W.KStore.keys?W.KStore.keys():Object.keys(LS);}catch(e){ks=Object.keys(LS);}return ks.filter(k=>!SKIP.test(k));}
 async function allIdbKeys(){const out=[];for(const db of Object.keys(SDB)){try{const ks=await idbDo(db,'readonly',s=>s.getAllKeys());(ks||[]).forEach(k=>out.push(idbName(db,SDB[db].s,k)));}catch(e){}}return out;}
 async function remoteKeys(){const c=sb(),out=new Set();let from=0;for(;;){const {data,error}=await c.from(TABLE).select('k').eq('deleted',false).range(from,from+999);if(error)throw error;(data||[]).forEach(r=>out.add(r.k));if(!data||data.length<1000)break;from+=1000;}return out;}
@@ -405,62 +480,62 @@ async function link(u,other){
     const {count,error}=await c.from(TABLE).select('k',{count:'exact',head:true}).eq('deleted',false);
     if(error){if(/kp_sync|relation|schema cache|not exist/i.test(error.message||'')){setupMissing=true;status('setup');}else status('err',error.message);return;}
     let lastAt=null;if(count){const r=await c.from(TABLE).select('updated_at').order('updated_at',{ascending:false}).limit(1);lastAt=r.data&&r.data[0]&&r.data[0].updated_at;}
-    if(!count){
+    if(!count&&!(other&&hasLocal())){
       M=fresh(u.id);saveMeta();
       (await allIdbKeys()).concat(allLocalKeys()).forEach(k=>{DIRTY[k]=Date.now();});saveDirty();
       notify('Tes données sont envoyées dans ton compte : tu les retrouveras sur tous tes appareils','ok');
       run();return;
     }
-    if(!hasLocal()){await takeAccount(u,!other);return;}
-    choose(u,count,lastAt);
+    if(!hasLocal()){await takeAccount(u,!other,other);return;}
+    choose(u,count,lastAt,other);
   }catch(e){console.warn('[sync] liaison',e);status('err',(e&&e.message)||String(e));}
   finally{linking=false;}
 }
-async function takeAccount(u,keepLocalOnly){
-  M=fresh(u.id);saveMeta();
-  status('busy','Réception de tes données…');
+/* le cours d'exemple jamais touché ne doit pas s'ajouter à un vrai compte */
+function dropDemo(){
+  const C=J('kcu_c',[]),Q=J('kcu_q',[]),F=J('kcu_f',[]);if(![C,Q,F].every(Array.isArray))return;
+  const D1=C.filter(c=>c&&c.demo&&Q.filter(q=>q&&q.courseId===c.id).length<=10);if(!D1.length)return;
+  const ids=new Set(D1.map(c=>c.id)),C2=C.filter(c=>c&&!ids.has(c.id)),fo=new Set(D1.map(c=>c.folderId).filter(f=>!C2.some(c=>c.folderId===f)));
+  putKeep('kcu_c',C2);putKeep('kcu_q',Q.filter(q=>q&&!ids.has(q.courseId)));putKeep('kcu_f',F.filter(f=>f&&!fo.has(f.id)));
+  const X=J('kcu_fiches',[]);if(Array.isArray(X))putKeep('kcu_fiches',X.filter(x=>x&&!ids.has(x.courseId)));
+  ['kcu_c','kcu_q','kcu_f','kcu_fiches'].forEach(memo);
+}
+/* keep = réunir avec ce qui est ici ; sinon (« seulement mon compte ») les cours d'ici restent dans les sauvegardes automatiques (kc-safe.js) */
+async function takeAccount(u,keep,other){
+  await safe('compte');
+  if(!keep&&hasLocal()&&!(W.kcSafe&&(await W.kcSafe.has())))throw new Error('la sauvegarde de cet appareil n’a pas pu être faite, rien n’a été changé');
   const ov=D.createElement('div');ov.className='ksy-over';ov.innerHTML='<div><span class="ms">cloud_download</span><b>Je récupère les données de ton compte…</b><small>Les PDF peuvent prendre un peu de temps.</small></div>';D.body.appendChild(ov);
+  let wiped=false;
   try{
-    const R=await remoteKeys();
-    await pull(true);
-    if(keepLocalOnly){const al=J('kp_sync_alien',{})||{};(await allIdbKeys()).concat(allLocalKeys()).forEach(k=>{if(!R.has(k)&&!(MAPX.test(k)&&al[k.slice(8)]))DIRTY[k]=Date.now();});saveDirty();await push();}
-  }catch(e){ov.remove();throw e;}
-  reloadWith('C’est prêt : ce sont maintenant les données de ton compte');
+    status('busy','Réception de tes données…');
+    const R=await remoteKeys(),old=M,m0=me();if(!m0||m0.id!==u.id)throw new Error('la connexion au compte a changé, rien n’a été modifié');
+    if(keep&&R.has('kcu_c'))dropDemo();
+    M=fresh(u.id);DIRTY={};allLocalKeys0().filter(k=>k.startsWith('kp_sync_b_')).forEach(k=>_rem.call(LS,k));
+    if(keep){(await allIdbKeys()).concat(allLocalKeys()).forEach(k=>{if(!R.has(k))DIRTY[k]=Date.now();});}   /* noté AVANT de recevoir : rien n'est oublié si la page est fermée au milieu */
+    else{wiped=true;W._kpImporting=true;applying=true;try{allLocalKeys().filter(k=>/^(kcu_|kimg_)/.test(k)&&!/_key$/.test(k)).forEach(k=>LS.removeItem(k));}finally{applying=false;}
+      if(other&&old&&old.rec)for(const k of Object.keys(old.rec)){if(!R.has(k))try{const I=idbParse(k);await idbDo(I.db,'readwrite',s=>_del.call(s,I.key));}catch(e){}}}   /* PDF déjà rangés dans l'autre compte */
+    saveDirty();saveMeta();
+    await pull(true,false,other);pulledOnce=true;
+    if(Object.keys(DIRTY).length)try{await push();}catch(e){console.warn('[sync] envoi',e);}
+  }catch(e){
+    /* déjà vidé puis coupure : on recharge tout de suite (la page a encore les anciens cours en mémoire) et la réception reprend toute seule */
+    if(wiped){saveMeta();reloadWith('Connexion coupée : la réception va reprendre…');return;}
+    ov.remove();W._kpImporting=false;throw e;}
+  reloadWith(keep?'C’est prêt : tout est réuni':'C’est prêt : ce sont maintenant les données de ton compte');
 }
-/* v203 : « Les données de cet appareil » remplace le compte : les cartes mentales du compte vont d'abord dans « Anciennes cartes » (60 jours) */
-async function keepMaps(){
-  const {data,error}=await sb().from(TABLE).select('k,v').eq('deleted',false).like('k','kcu_map%').limit(1000);if(error)throw error;
-  const V={},txt=async v=>{if(v&&v.startsWith('\u0001F:')){const o=JSON.parse(v.slice(3));return ungz(await down(o.p),o.z);}return v;};
-  for(const r of data||[])if((MAPX.test(r.k)&&LS.getItem(r.k)==null)||r.k==='kcu_maps'||r.k==='kcu_maps_trash')try{V[r.k]=JSON.parse(await txt(r.v));}catch(e){if(!(e instanceof SyntaxError))throw e;}
-  const t=J('kcu_maps_trash',[])||[],have=new Set(t.map(x=>x&&x.m&&x.m.id)),ix=Array.isArray(V.kcu_maps)?V.kcu_maps:[],add=[];
-  Object.keys(V).filter(k=>MAPX.test(k)).forEach(k=>{const id=k.slice(8),d=V[k];if(have.has(id)||!d||!Array.isArray(d.items)||!d.items.length)return;have.add(id);
-    const root=d.items.find(i=>i&&i.k==='node'&&!i.p);add.push({m:ix.find(m=>m&&m.id===id)||{id,name:String(root&&root.t||'Carte').slice(0,80),n:d.items.filter(i=>i&&i.k==='node').length},d,at:Date.now()});});
-  (Array.isArray(V.kcu_maps_trash)?V.kcu_maps_trash:[]).forEach(x=>{if(x&&x.m&&!have.has(x.m.id)){have.add(x.m.id);add.push(x);}});
-  if(add.length)putKeep('kcu_maps_trash',add.concat(t));
-}
-async function giveDevice(u){
-  await keepMaps();
-  wr('kp_sync_alien',{});
-  M=fresh(u.id);saveMeta();
-  const R=await remoteKeys();const mine=(await allIdbKeys()).concat(allLocalKeys());
-  mine.forEach(k=>{DIRTY[k]=Date.now();});R.forEach(k=>{if(!mine.includes(k))DIRTY[k]=Date.now();});   /* absent d'ici = effacé du compte */
-  M.cur=new Date().toISOString();saveDirty();saveMeta();
-  notify('Les données de cet appareil remplacent celles du compte (envoi en cours)','ok');run();
-}
-function choose(u,count,lastAt){
+function choose(u,count,lastAt,other){
   if(!W.kcDlg)return;
   const when=lastAt?new Date(lastAt).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'}):'';
-  const dlg=W.kcDlg({icon:'devices',title:'Mêmes données sur tous tes appareils',sub:'Ton compte a déjà des données'+(when?' (dernier changement le '+when+')':''),
-    body:`<p class="ksy-p">Cet appareil a aussi ses propres données. Lesquelles veux-tu garder ? Ensuite, tout restera pareil partout.</p>
-      <button type="button" class="ksy-ch" data-c="acc"><span class="ms">cloud_download</span><span><b>Les données de mon compte</b><small>Recommandé si tu as travaillé sur un autre appareil. Ce qui n’existe qu’ici (réglages…) est gardé.</small></span></button>
-      <button type="button" class="ksy-ch" data-c="dev"><span class="ms">cloud_upload</span><span><b>Les données de cet appareil</b><small>Elles remplacent celles du compte, sur tous tes appareils.</small></span></button>
+  const A=`<button type="button" class="ksy-ch" data-c="all"><span class="ms">merge</span><span><b>Tout réunir</b><small>${other?'Ajoute à ce compte ce qui est sur cet appareil. À éviter si ce sont les cours de quelqu’un d’autre.':'Recommandé. Les cours, flashcards et cartes d’ici s’ajoutent à ceux du compte. Rien n’est perdu.'}</small></span></button>`,
+    B=`<button type="button" class="ksy-ch" data-c="acc"><span class="ms">cloud_download</span><span><b>Seulement les données de mon compte</b><small>${other?'Recommandé si cet appareil sert à plusieurs personnes. ':'Si les cours d’ici ne sont pas à toi. '}Ce qui est ici reste dans les sauvegardes automatiques.</small></span></button>`;
+  const dlg=W.kcDlg({icon:'devices',title:'Mêmes données sur tous tes appareils',sub:count?'Ton compte a déjà des données'+(when?' (dernier changement le '+when+')':''):'Ton compte est encore vide',
+    body:`<p class="ksy-p">${other?'Un autre compte a servi sur cet appareil. Que veux-tu faire de ses données ?':'Cet appareil a aussi ses propres données. Que veux-tu en faire ?'}</p>${other?B+A:A+B}
       <button type="button" class="ksy-bk" data-c="bk"><span class="ms">download</span>D’abord télécharger une sauvegarde de cet appareil</button>`,
     foot:'<button class="btn btn-g" data-x>Plus tard</button>',
     onOpen:bg=>bg.addEventListener('click',async e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c;
       if(k==='bk'){if(typeof W.exportData==='function')W.exportData();return;}
       dlg.close();
-      try{if(k==='acc')await takeAccount(u,true);
-        else{const ok=W.kcConfirm?await W.kcConfirm('Remplacer les données du compte par celles de cet appareil ? Ce que tu as fait sur tes autres appareils sera remplacé.',{danger:true,ok:'Remplacer'}):true;if(ok)await giveDevice(u);else choose(u,count,lastAt);}}
+      try{await takeAccount(u,k==='all',other);}
       catch(err){notify('Synchronisation impossible : '+((err&&err.message)||err),'err');}})});
 }
 D.addEventListener('kc-auth',e=>{
@@ -469,10 +544,7 @@ D.addEventListener('kc-auth',e=>{
   stopped=false;setupMissing=false;
   if(M&&M.uid===u.id){run({pull:true});return;}
   const other=!!(M&&M.uid&&M.uid!==u.id);
-  if(other){                                                   /* autre compte que la dernière fois : on repart de zéro */
-    const al=J('kp_sync_alien',{})||{};allLocalKeys().forEach(k=>{if(MAPX.test(k)&&M.sh&&M.sh[k])al[k.slice(8)]=M.uid;});   /* v203 : ses cartes restent à lui */
-    Object.keys(al).forEach(i=>{if(al[i]===u.id)delete al[i];});wr('kp_sync_alien',al);
-    DIRTY={};saveDirty();}
+  if(other){DIRTY={};saveDirty();}                             /* autre compte que la dernière fois : on repart de zéro */
   link(u,other);
 });
 
@@ -495,10 +567,11 @@ W.kcSyncOpen=function(){
       ${setupMissing?'<p class="ksy-warn"><span class="ms">info</span>Il reste une étape à faire une seule fois dans Supabase (fichier <b>supabase/sync.sql</b>).</p>':''}
       <p class="ksy-p ksy-s">Tes données ne sont visibles que par toi. Les PDF très lourds peuvent mettre un moment à arriver sur un nouvel appareil.</p>`
       :`<p class="ksy-p">Connecte-toi (ou crée un compte) : tes données seront rangées dans ton compte et pareilles sur ton téléphone et tous tes ordinateurs.</p>`,
-    foot:u?'<button class="btn btn-g" data-x>Fermer</button><button class="btn btn-p" data-now><span class="ms">sync</span>Synchroniser maintenant</button>':'<button class="btn btn-g" data-x>Fermer</button><button class="btn btn-p" data-in>Se connecter</button>',
+    foot:(W.kcSafeOpen?'<button class="btn btn-g" data-safe><span class="ms">history</span>Sauvegardes</button>':'')+(u?'<button class="btn btn-g" data-x>Fermer</button><button class="btn btn-p" data-now><span class="ms">sync</span>Synchroniser maintenant</button>':'<button class="btn btn-g" data-x>Fermer</button><button class="btn btn-p" data-in>Se connecter</button>'),
     onOpen:bg=>bg.addEventListener('click',e=>{
+      if(e.target.closest('[data-safe]')){W.kcSafeOpen();return;}
       if(e.target.closest('[data-now]')){setupMissing=false;if(!linked()||M.uid!==u.id)link(u);else run({pull:true});}
       if(e.target.closest('[data-in]')&&typeof W.socialOpenAuth==='function'){bg.querySelector('[data-x]').click();W.socialOpenAuth('login');}})});
 };
-W._kcSync={get M(){return M;},get DIRTY(){return DIRTY;},run,push,pull,link,DEV,get pulling(){return pulling>0;},mark(k){if(!linked()||freeze||(M.sh&&M.sh[k]))return;DIRTY[k]=Date.now();saveDirty();schedule(6000);},_mMaps:mMaps,status:()=>ST};
+W._kcSync={get M(){return M;},get DIRTY(){return DIRTY;},run,push,pull,link,DEV,get pulling(){return pulling>0;},mark(k){if(!linked()||freeze||(M.sh&&M.sh[k]))return;DIRTY[k]=Date.now();saveDirty();schedule(6000);},_mMaps:mMaps,_merge3:merge3,hasLocal,get last(){return M&&M.last;},status:()=>ST};
 })();

@@ -20,12 +20,12 @@
   })();
 </script>
 <style>html.kboot body{visibility:hidden}html.kboot,html.kboot *,html.kboot *::before,html.kboot *::after{transition:none!important}</style>
-<script src="js/kstore.js?v=3"></script>
+<script src="js/kstore.js?v=4"></script>
 <!-- v183 : liste des scripts. KCORE = chargés au démarrage (dans l'ordre), les autres groupes seulement quand on en a besoin (KLazy, js/kstore.js).
      Nouveau script : dans KCORE, ou dans « pdf » (PDF, annales, sujets), « map » (cartes mentales, diagrammes). Bumper ?v= ici. -->
 <script>
 window.KCORE=[
-  "js/data.js?v=23",
+  "js/data.js?v=24",
   "js/kc-lang.js?v=4",
   "js/kc-v178.js?v=183",
   "js/content.js?v=90",
@@ -46,7 +46,8 @@ window.KCORE=[
   "js/gamification.js?v=14",
   "js/agenda.js?v=5",
   "js/social.js?v=17",
-  "js/kc-sync.js?v=12",
+  "js/kc-sync.js?v=13",
+  "js/kc-safe.js?v=1",
   "js/city.js?v=50",
   "js/home-cobalt.js?v=18",
   "js/quiz-cobalt.js?v=10",
@@ -70,7 +71,7 @@ window.KCORE=[
   "js/kc-import.js?v=6",
   "js/fc-import-ai.js?v=4",
   "js/kc-drive.js?v=5",
-  "js/kc-onboard.js?v=8",
+  "js/kc-onboard.js?v=204",
   "js/kc-plan.js?v=3",
   "js/kc-buddy.js?v=3",
   "js/kc-imgedit.js?v=1",
@@ -98,7 +99,7 @@ window.KCORE=[
   "js/kc-v134.js?v=182",
   "js/kc-v137.js?v=11",
   "js/kc-v138.js?v=3",
-  "js/kc-v141.js?v=183",
+  "js/kc-v141.js?v=204",
   "js/kc-v142.js?v=1",
   "js/kc-v143.js?v=182",
   "js/kc-career-data.js?v=1",
@@ -106,12 +107,12 @@ window.KCORE=[
   "js/kc-v146.js?v=11",
   "js/kc-select.js?v=2",
   "js/kc-mesure.js?v=2",
-  "js/kc-legal.js?v=7",
+  "js/kc-legal.js?v=8",
   "js/kc-v177.js?v=2",
   "js/kc-schema-db.js?v=1","js/kc-lien.js?v=1","js/kc-chantier.js?v=1","js/kc-an.js?v=1"
 ];
 KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
- notes:{files:["js/kc-site-plan.js?v=9","js/kc-notes.js?v=3"],only:1,stubs:["kcNotesOpen"]},
+ notes:{files:["js/kc-site-plan.js?v=10","js/kc-notes.js?v=3"],only:1,stubs:["kcNotesOpen"]},
  demo:{files:["js/kc-demo.js?v=1"],only:1},
  oral:{files:["js/kc-oral.js?v=1"],only:1,stubs:["kcOralOpen"]},
  annee:{files:["js/kc-annee.js?v=1"],only:1,stubs:["kcAnnee"]},
@@ -136,7 +137,7 @@ KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
   stubs:['coursAnnalesOpen','coursAnnalesView','annaleImportOpen','kcLotOpen'],
   each:{'js/pdf.min.js':function(){pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('js/pdf.worker.min.js',document.baseURI).href;}}},
  map:{files:[
-  "js/mindmap.js?v=203",
+  "js/mindmap.js?v=204",
   "js/mindmap-extra.js?v=3",
   "js/mindmap-review.js?v=4",
   "js/diagram.js?v=4"],
@@ -182,10 +183,10 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="City Work" />
 <!-- v183 : icônes = une seule police allégée (130 Ko au lieu de 7 Mo), refaite par outils/icones.py quand une nouvelle icône est utilisée -->
-<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/icones.woff2?v=7e5dc683">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/icones.woff2?v=a4143076">
 <style>
-@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=7e5dc683) format('woff2')}
-@font-face{font-family:'Material Symbols Outlined';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=7e5dc683) format('woff2')}
+@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=a4143076) format('woff2')}
+@font-face{font-family:'Material Symbols Outlined';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=a4143076) format('woff2')}
 .material-symbols-outlined,.material-symbols-rounded{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -220,7 +221,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v96.css?v=4">
 <link rel="stylesheet" href="kc-v98.css?v=7">
 <link rel="stylesheet" href="kc-v100.css?v=1">
-<link rel="stylesheet" href="kc-v101.css?v=9">
+<link rel="stylesheet" href="kc-v101.css?v=204">
 <link rel="stylesheet" href="kc-explain.css?v=3">
 <link rel="stylesheet" href="kc-v132.css?v=2">
 <link rel="stylesheet" href="kc-v133.css?v=2">

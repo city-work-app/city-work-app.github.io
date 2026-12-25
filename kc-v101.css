@@ -437,6 +437,11 @@ body.cobalt .fia-go{margin-top:10px;height:42px;padding:0 16px;border-radius:11p
 .ksy-bk .ms{font-size:17px}
 .ksy-ban{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:10px 12px 10px 14px;border-radius:14px;background:var(--kc-surface,#1b1b1f);color:var(--kc-ink,#fff);border:1px solid var(--kc-border);box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:13.5px}
 .ksy-ban>.ms{color:var(--kc-primary-text,var(--kc-primary))}
+/* v204 : rappel « tes cours sont seulement sur cet appareil » et sauvegardes automatiques (kc-safe.js) */
+.ksf-ban{width:min(620px,calc(100vw - 24px));box-sizing:border-box;line-height:1.4}.ksf-ban>span:nth-of-type(2){flex:1;min-width:0}.ksf-ban .btn{flex:none;white-space:nowrap}
+.ksf-x{flex:none;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:10px;background:none;color:var(--kc-ink-2);cursor:pointer}.ksf-x:hover{background:var(--kc-surface-2)}.ksf-x .ms{font-size:20px}
+label.ksy-ch{align-items:center;box-sizing:border-box}label.ksy-ch input{flex:none;width:19px;height:19px;margin:0;accent-color:var(--kc-primary)}
+@media (max-width:760px){.ksf-ban{bottom:calc(84px + env(safe-area-inset-bottom));flex-wrap:wrap}.ksf-ban>span:nth-of-type(2){flex-basis:calc(100% - 90px)}.ksf-ban .btn{order:3;flex:1 1 100%;justify-content:center;text-align:center}}
 
 /* ═════════ v125 (9 déc. 2026) : supprimer plusieurs choses d'un coup (kc-v125.js) ═════════ */
 .bico.kc-selbtn{display:inline-flex;align-items:center;gap:6px;width:auto;height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--kc-border,rgba(127,127,127,.25));color:var(--kc-ink-2,var(--on-sv));font-size:13px;font-weight:650;white-space:nowrap}

@@ -317,6 +317,24 @@ function kcUndoRestore(u){ // remet tout comme avant la suppression
   return saveAll({noUndo:true});
 }
 
+/* v204 : une liste a été changée hors de cette page (autre appareil, autre onglet) : la mémoire est mise à jour tout de suite,
+   sinon le prochain saveAll() réécrirait l'ancienne liste et effacerait ce qui vient d'arriver. Les objets déjà connus sont gardés (même référence). */
+const _MEM={[KF]:()=>folders,[KSF]:()=>subFolders,[KC]:()=>courses,[KQ]:()=>questions,[KConcepts]:()=>concepts,[KConceptFolders]:()=>conceptFolders,[KFlashcards]:()=>flashcards,
+  [KPrompts]:()=>prompts,[KFiches]:()=>fiches,[KBrainDumps]:()=>brainDumps,[KPartiels]:()=>partiels,[KPG]:()=>partielGroups,[KSessionHistory]:()=>sessionHistory,
+  [KS]:()=>stats,[KD]:()=>diffData,[KQStats]:()=>questionStats,[KFCSpaced]:()=>fcSpacedData,[KFav]:()=>favoritedQuestions,[KB]:()=>boycottedQuestions,[KArchived]:()=>archivedFolders,
+  [KKeyConcepts]:()=>keyConcepts,[KWeeklyH]:()=>weeklyHistory,[KDaily]:()=>dailyCounts,[KKinds]:()=>dailyKinds};
+window.kcMemHas=k=>k in _MEM;
+window.kcMemReload=function(k){
+  if(!(k in _MEM)||window._kpImporting)return false;
+  const cur=_MEM[k](),v=ls(k,null);if(!v||!cur||typeof v!=='object'||typeof cur!=='object'||Array.isArray(v)!==Array.isArray(cur))return false;
+  if(k===KConcepts||k===KFlashcards)_imgUnpack(v);
+  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  const same=(o,n)=>{if(!obj(o)||!obj(n))return n;for(const p of Object.keys(o))if(!(p in n))delete o[p];return Object.assign(o,n);};
+  if(Array.isArray(v)){const old=new Map(cur.map(x=>[x&&x.id,x]));const nx=v.map(x=>x&&x.id!=null&&old.has(x.id)?same(old.get(x.id),x):x);cur.length=0;for(const x of nx)cur.push(x);}
+  else{for(const p of Object.keys(cur))if(!(p in v))delete cur[p];for(const p of Object.keys(v))cur[p]=same(cur[p],v[p]);}
+  _undoLens=_undoCount();return true;
+};
+
 // ── Diagnostic de l'espace utilisé (affiché quand la mémoire est pleine) ──
 const _LS_GROUPS=[
   [/^kcu_q$/,'Questions'],

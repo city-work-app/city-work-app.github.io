@@ -100,16 +100,16 @@ function index() {
   return INDEX;
 }
 /* v203 : cartes dont le contenu est encore là mais qui ne sont plus dans la liste (liste remplacée par celle d'un autre appareil) :
-   elles y reviennent toutes seules. Pas celles supprimées exprès, ni celles d'un autre compte. */
+   elles y reviennent toutes seules. Pas celles supprimées exprès. */
 let BACK = 0;
 function rescue(a) {
   if (window._kcSync && window._kcSync.pulling) return [];
-  const out = [], have = new Set(a.map(m => m && m.id)), del = readJSON('kcu_maps_del', {}) || {}, al = readJSON('kp_sync_alien', {}) || {};
+  const out = [], have = new Set(a.map(m => m && m.id)), del = readJSON('kcu_maps_del', {}) || {};
   trashList().forEach(x => have.add(x.m.id));
   let ks = []; try { ks = window.KStore && window.KStore.keys ? window.KStore.keys() : Object.keys(localStorage); } catch (e) { return out; }
   for (const k of ks) {
     if (k.indexOf(MAP_PREFIX) !== 0) continue;
-    const id = k.slice(MAP_PREFIX.length); if (!id || have.has(id) || del[id] || al[id]) continue;
+    const id = k.slice(MAP_PREFIX.length); if (!id || have.has(id) || del[id]) continue;
     const d = readJSON(k, null), it = d && Array.isArray(d.items) ? d.items.filter(Boolean) : []; if (!it.length) continue;
     const nodes = it.filter(i => i.k === 'node'), root = nodes.find(i => !i.p), t = root && String(root.t || '').replace(/\s+/g, ' ').trim();
     if (it.length === 1 && root && (!t || t === 'Sujet central')) continue;   /* carte jamais commencée */
@@ -118,6 +118,7 @@ function rescue(a) {
   return out;
 }
 /* la liste a changé dans la mémoire (reçue d'un autre appareil) : la relire */
+document.addEventListener('kc-store', e => { if (e.detail === IDX_KEY) KM.reindex(); });   /* v204 : changée dans un autre onglet */
 KM.reindex = function () { INDEX = null; if (document.body.dataset.screen === 'mindmap' && !SELMODE && !document.querySelector('.km-dlg') && !(document.activeElement && document.activeElement.id === 'kmh-q')) window.renderMindMapHub(); };
 function saveIndex() { return writeJSON(IDX_KEY, index()); }
 function metaOf(id) { return index().find(m => m.id === id) || null; }

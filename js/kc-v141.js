@@ -26,7 +26,7 @@ const TAG=[['#k177-set','gen home',0],['#mg-firstname','gen',1],['#kp-prof-grid'
   ['#mg-theme-grid','look wall',2],['#brightness-slider','look',3],['#kc-look-card','wall',1],
   ['[onclick*="kcHomeEdit"]','home',1],['#k89-set-card','home',2],['#k141-qcm','qcm',1],['#k141-qcm2','qcm',2],
   ['#kp-sound-body','sound',1],['#k141-voice','sound',3],['#kp-spotify-toggle','sound',2],['#kp-keys-body,#kp-keys-card','keys',1],
-  ['[onclick*="exportData"]','data',1],['#k141-sync','data',2],['[onclick*="kcImportOpen"]','data',3,1],['[onclick*="modal-notion"]','data',4,1],['[onclick*="resetStats"]','data',5,1],['[onclick*="clearAll"]','data',6,1],['#klg-acc','data',7]];
+  ['[onclick*="exportData"]','data',1],['#k141-sync','data',2],['#ksf-card','data',2,1],['[onclick*="kcImportOpen"]','data',3,1],['[onclick*="modal-notion"]','data',4,1],['[onclick*="resetStats"]','data',5,1],['[onclick*="clearAll"]','data',6,1],['#klg-acc','data',7]];
 let TAB='gen',Q='';
 const card=(id,ic,t,d,body)=>{const c=D.createElement('div');c.className='settings-card';c.id=id;
   c.innerHTML=`<div class="settings-card-header"><span class="ms" style="font-size:18px;color:var(--primary)">${ic}</span><div><div class="settings-card-title">${t}</div><div class="settings-card-desc">${d}</div></div></div>${body}`;return c;};
@@ -41,7 +41,9 @@ function build(){
     card('k141-voice','record_voice_over','Voix et ambiance','La voix qui lit tes questions et tes cours, et les sons de fond (pluie, café, feu…)',
       `<div class="k141-bt"><button type="button" class="btn btn-g btn-sm" data-k141b="voice"><span class="ms">record_voice_over</span>Choisir la voix</button><button type="button" class="btn btn-g btn-sm" data-k141b="amb"><span class="ms">graphic_eq</span>Sons d’ambiance</button></div>`),
     card('k141-sync','devices','Mes appareils','Les mêmes données sur ton ordinateur, ton téléphone et ta tablette, avec ton compte',
-      `<div class="k141-bt"><button type="button" class="btn btn-g btn-sm" data-k141b="sync"><span class="ms">sync</span>Synchronisation</button></div>`));
+      `<div class="k141-bt"><button type="button" class="btn btn-g btn-sm" data-k141b="sync"><span class="ms">sync</span>Synchronisation</button></div>`),
+    card('ksf-card','history','Sauvegardes automatiques','Un cours, des flashcards ou une carte a disparu ? Retrouve-les ici',
+      `<div class="k141-bt"><button type="button" class="btn btn-g btn-sm" onclick="kcSafeOpen()"><span class="ms">history</span>Voir les sauvegardes</button></div>`));
   p.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k141;if(!k)return;const v=e.target.checked;
     if(k==='buddy'){if(window.kcBuddySet)window.kcBuddySet(v);else SS('kp_buddy',v?'1':'0');}
     else if(k==='auto')SS('kp_study_auto',v?'1':'0');});
@@ -82,7 +84,7 @@ function nav(){
   return n;
 }
 /* mots qui ne sont pas écrits dans la carte mais qu'on taperait */
-const SYN={'#mg-theme-grid':'theme sombre clair nuit couleur police taille zoom interface animation','#kc-look-card':'photo image background saison noel','#klg-card':'langue traduction anglais espagnol','#k89-set-card':'fullscreen plein ecran','#kp-sound-body':'bruit volume muet','#k141-sync':'compte telephone cloud','#kp-keys-body':'touche raccourci','[onclick*="exportData"]':'backup fichier telecharger','#k141-qcm2':'cours pdf personnage mascotte','#k141-voice':'lire voix haute audio pluie','#mg-firstname':'nom prenom promo','[onclick*="kcHomeEdit"]':'menu barre meteo raccourcis cadre widget'};
+const SYN={'#mg-theme-grid':'theme sombre clair nuit couleur police taille zoom interface animation','#kc-look-card':'photo image background saison noel','#klg-card':'langue traduction anglais espagnol','#k89-set-card':'fullscreen plein ecran','#kp-sound-body':'bruit volume muet','#k141-sync':'compte telephone cloud','#ksf-card':'backup perdu retrouver restaurer recuperer disparu','#kp-keys-body':'touche raccourci','[onclick*="exportData"]':'backup fichier telecharger','#k141-qcm2':'cours pdf personnage mascotte','#k141-voice':'lire voix haute audio pluie','#mg-firstname':'nom prenom promo','[onclick*="kcHomeEdit"]':'menu barre meteo raccourcis cadre widget'};
 function find(){
   const p=$('mg-panel-settings'),q=norm(Q).trim();if(!p)return;p.classList.toggle('k141-q',!!q);let n=0;
   if(!q){for(const c of p.children)c.classList.remove('k141-hit');show();return;}

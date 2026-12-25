@@ -294,7 +294,10 @@ function isNewUser(){
 function boot(){
   applyFil();demoFit();
   if(LS('kp_onb','')!=='1'&&isNewUser()&&!/[?&](notour|l=|c=)/.test(location.search)){
-    setTimeout(()=>{if(!document.querySelector('.mdbg.open,#kc-dlg,#kob'))window.kcOnboard();},700);
+    setTimeout(async()=>{
+      /* v204 : appli vide mais une sauvegarde existe (kc-safe.js) : on propose de la remettre AVANT la bienvenue */
+      try{if(window.kcSafe&&await Promise.race([window.kcSafe.check(),new Promise(r=>setTimeout(r,2000,false))]))return;}catch(e){}
+      if(!document.querySelector('.mdbg.open,#kc-dlg,#kob,.kc-dlg'))window.kcOnboard();},700);
   }
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
