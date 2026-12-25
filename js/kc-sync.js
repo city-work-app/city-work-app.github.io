@@ -67,7 +67,7 @@ function mSujA(a,b){const n=(a.at||0)>=(b.at||0),A=n?a:b,B=n?b:a,q=Object.assign
 /* v192 : journal de « Mon année » (kc-an.js) : jour → appareil → compteurs ; pour chaque appareil, le plus rempli gagne */
 function mAn(a,b){const o=Object.assign({},b,a);for(const k of Object.keys(o))if(a[k]&&b[k]){const d=Object.assign({},b[k],a[k]);for(const v of Object.keys(d))if(a[k][v]&&b[k][v])d[v]=(+a[k][v].n||0)>=(+b[k][v].n||0)?a[k][v]:b[k][v];o[k]=d;}return o;}
 const SUJ=/^kcu_suj:/;
-/* v202 : cartes mentales. Avant : la liste (kcu_maps) d'un appareil REMPLAÇAIT celle de l'autre, et se connecter avec un appareil
+/* v203 : cartes mentales. Avant : la liste (kcu_maps) d'un appareil REMPLAÇAIT celle de l'autre, et se connecter avec un appareil
    qui n'avait que des cartes (aucun cours) les faisait disparaître. Maintenant les listes sont réunies, carte par carte.
    kcu_maps_del = cartes supprimées exprès {id: date} ; kp_sync_alien = cartes d'un autre compte utilisé avant sur cet appareil {id: compte}. */
 const MAPX=/^kcu_map_/,J=(k,d)=>{try{const v=LS.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}};
@@ -276,7 +276,7 @@ async function applyRow(r){
   await idbDo(I.db,'readwrite',s=>_put.call(s,rec),true);
   M.rec[k]=NR;M.fp[k]=fpN;saveBins();return true;
 }
-/* v202 : contenu d'une carte effacé du compte sans que la carte ait été supprimée exprès (« Les données de cet appareil » choisi ailleurs) :
+/* v203 : contenu d'une carte effacé du compte sans que la carte ait été supprimée exprès (« Les données de cet appareil » choisi ailleurs) :
    elle part dans « Anciennes cartes » (60 jours) au lieu de disparaître */
 function mapLeave(id,lost){
   const ix=J('kcu_maps',[]);if(!Array.isArray(ix))return;const i=ix.findIndex(m=>m&&m.id===id);if(i<0)return;
@@ -302,7 +302,7 @@ async function pull0(all,lost){
       since=r.updated_at;
       if(M.seen[r.k]===r.updated_at){if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
       if((r.dev===DEV&&!all)||(r.sha&&M.sh[r.k]===r.sha)){if(DIRTY[r.k])continue;M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;continue;}
-      if(r.k==='kcu_maps'){                     /* v202 : listes de cartes réunies, jamais remplacées */
+      if(r.k==='kcu_maps'){                     /* v203 : listes de cartes réunies, jamais remplacées */
         const done=()=>{M.seen[r.k]=r.updated_at;M.sh[r.k]=r.sha;if(tms(r.updated_at)>tms(max))max=r.updated_at;};
         if(r.deleted||r.v==null){done();continue;}
         let rv=r.v,kp=null,R=null;
@@ -385,8 +385,15 @@ D.addEventListener('visibilitychange',()=>{if(D.visibilityState==='visible'){if(
 W.addEventListener('online',()=>{setupMissing=false;run({pull:true});});
 
 /* ── 6. première connexion sur cet appareil ── */
-/* v202 : flashcards, fiches et concepts comptent aussi (avant : seulement les cours, le reste était remplacé sans rien demander). Les cartes mentales sont réunies */
-const hasLocal=()=>{try{return ['kcu_q','kcu_c','kcu_flashcards','kcu_fiches','kcu_concepts'].some(k=>{const v=LS.getItem(k);return !!v&&v.length>4;});}catch(e){return false;}};
+/* v203 : « cet appareil a ses propres données ? » Le cours d'exemple (c.demo, ajouté tout seul à la 1re visite) ne compte pas : un appareil neuf
+   prend directement les données du compte (avant : on lui demandait, et « cet appareil » remplaçait tout le compte par du vide).
+   Flashcards, fiches et concepts comptent (avant : remplacés sans rien demander). Les cartes mentales sont réunies, donc rien à demander. */
+function hasLocal(){
+  for(const k of ['kcu_q','kcu_flashcards','kcu_fiches','kcu_concepts']){let v=null;try{v=LS.getItem(k);}catch(e){}if(v&&v.startsWith('\u0001'))return true;}   /* ancienne valeur compressée : forcément de vraies données */
+  const C=J('kcu_c',[])||[],demo=new Set((Array.isArray(C)?C:[]).filter(c=>c&&c.demo).map(c=>c.id));if(Array.isArray(C)&&C.some(c=>c&&!c.demo))return true;
+  const Q=J('kcu_q',[])||[];if(Array.isArray(Q)&&(Q.some(q=>q&&!demo.has(q.courseId))||Q.length>10*Math.max(1,demo.size)))return true;
+  return ['kcu_flashcards','kcu_fiches','kcu_concepts'].some(k=>{const v=J(k,null);return Array.isArray(v)?v.some(x=>x&&!demo.has(x.courseId)):!!v&&Object.keys(v).some(x=>!demo.has(x));});
+}
 function allLocalKeys(){let ks=[];try{ks=W.KStore&&W.KStore.keys?W.KStore.keys():Object.keys(LS);}catch(e){ks=Object.keys(LS);}return ks.filter(k=>!SKIP.test(k));}
 async function allIdbKeys(){const out=[];for(const db of Object.keys(SDB)){try{const ks=await idbDo(db,'readonly',s=>s.getAllKeys());(ks||[]).forEach(k=>out.push(idbName(db,SDB[db].s,k)));}catch(e){}}return out;}
 async function remoteKeys(){const c=sb(),out=new Set();let from=0;for(;;){const {data,error}=await c.from(TABLE).select('k').eq('deleted',false).range(from,from+999);if(error)throw error;(data||[]).forEach(r=>out.add(r.k));if(!data||data.length<1000)break;from+=1000;}return out;}
@@ -420,7 +427,19 @@ async function takeAccount(u,keepLocalOnly){
   }catch(e){ov.remove();throw e;}
   reloadWith('C’est prêt : ce sont maintenant les données de ton compte');
 }
+/* v203 : « Les données de cet appareil » remplace le compte : les cartes mentales du compte vont d'abord dans « Anciennes cartes » (60 jours) */
+async function keepMaps(){
+  const {data,error}=await sb().from(TABLE).select('k,v').eq('deleted',false).like('k','kcu_map%').limit(1000);if(error)throw error;
+  const V={},txt=async v=>{if(v&&v.startsWith('\u0001F:')){const o=JSON.parse(v.slice(3));return ungz(await down(o.p),o.z);}return v;};
+  for(const r of data||[])if((MAPX.test(r.k)&&LS.getItem(r.k)==null)||r.k==='kcu_maps'||r.k==='kcu_maps_trash')try{V[r.k]=JSON.parse(await txt(r.v));}catch(e){if(!(e instanceof SyntaxError))throw e;}
+  const t=J('kcu_maps_trash',[])||[],have=new Set(t.map(x=>x&&x.m&&x.m.id)),ix=Array.isArray(V.kcu_maps)?V.kcu_maps:[],add=[];
+  Object.keys(V).filter(k=>MAPX.test(k)).forEach(k=>{const id=k.slice(8),d=V[k];if(have.has(id)||!d||!Array.isArray(d.items)||!d.items.length)return;have.add(id);
+    const root=d.items.find(i=>i&&i.k==='node'&&!i.p);add.push({m:ix.find(m=>m&&m.id===id)||{id,name:String(root&&root.t||'Carte').slice(0,80),n:d.items.filter(i=>i&&i.k==='node').length},d,at:Date.now()});});
+  (Array.isArray(V.kcu_maps_trash)?V.kcu_maps_trash:[]).forEach(x=>{if(x&&x.m&&!have.has(x.m.id)){have.add(x.m.id);add.push(x);}});
+  if(add.length)putKeep('kcu_maps_trash',add.concat(t));
+}
 async function giveDevice(u){
+  await keepMaps();
   wr('kp_sync_alien',{});
   M=fresh(u.id);saveMeta();
   const R=await remoteKeys();const mine=(await allIdbKeys()).concat(allLocalKeys());
@@ -451,7 +470,7 @@ D.addEventListener('kc-auth',e=>{
   if(M&&M.uid===u.id){run({pull:true});return;}
   const other=!!(M&&M.uid&&M.uid!==u.id);
   if(other){                                                   /* autre compte que la dernière fois : on repart de zéro */
-    const al=J('kp_sync_alien',{})||{};allLocalKeys().forEach(k=>{if(MAPX.test(k)&&M.sh&&M.sh[k])al[k.slice(8)]=M.uid;});   /* v202 : ses cartes restent à lui */
+    const al=J('kp_sync_alien',{})||{};allLocalKeys().forEach(k=>{if(MAPX.test(k)&&M.sh&&M.sh[k])al[k.slice(8)]=M.uid;});   /* v203 : ses cartes restent à lui */
     Object.keys(al).forEach(i=>{if(al[i]===u.id)delete al[i];});wr('kp_sync_alien',al);
     DIRTY={};saveDirty();}
   link(u,other);

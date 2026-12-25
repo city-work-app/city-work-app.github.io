@@ -162,7 +162,7 @@ window.KStore={
   keys:allKeys,
   flush:flush,
   reload:function(){flush().then(function(){location.reload();});},
-  persist:persist,   /* v202 : demander au navigateur de ne pas effacer les données tout seul */
+  persist:persist,   /* v203 : demander au navigateur de ne pas effacer les données tout seul */
   isBig:function(k){return k in big;},
   /* {ls: caractères dans localStorage, big: caractères dans IndexedDB, quota/usage: octets (estimation du navigateur)} */
   usage:function(){

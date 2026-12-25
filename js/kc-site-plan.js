@@ -55,7 +55,7 @@ d:`Page : « Importer avec une IA », « Nouveau dossier », « Créer » (« É
 Éditeur : gras, italique, souligné, surligné, indice, exposant, image (à annoter ou recadrer), « Inverser terme et définition », « Enregistrer et réviser ». Révision : je savais / à revoir, les cartes reviennent au bon moment, XP gagnée.`},
 {n:'Cartes mentales',s:['mindmap','mindmap-editor','diagram','diagram-editor'],k:/mental|mindmap|tableau blanc|idee|branche|post-it|carte|diagramme/,
 r:'cartes mentales et tableaux blancs, avec révision',
-d:`Page : « Nouvelle carte » (vide, depuis un cours, avec l'IA, en collant un plan, tableau blanc), filtres Toutes / Favorites / Liées à un cours, tri, recherche, grille ou liste, dossiers, « Anciennes cartes » (récupérer une carte supprimée).
+d:`Page : « Nouvelle carte » (vide, depuis un cours, avec l'IA, en collant un plan, tableau blanc), filtres Toutes / Favorites / Liées à un cours, tri, recherche, grille ou liste, dossiers, « Anciennes cartes » (récupérer une carte supprimée ; une carte perdue mais encore en mémoire revient toute seule dans la liste).
 Éditeur plein écran : idées, post-it, texte, formes, connecteurs, stylo, surligneur, images, mots en couleur, « Fond et couleurs », « Mini-carte », « Mode zen », Présenter, Réviser (idées cachées, quiz, de mémoire), Télécharger (image ou PDF), annuler / rétablir, touches propres à l'éditeur modifiables.`},
 {n:'Agenda, partiels et planning',s:['agenda','partiels','plan'],k:/agenda|calendrier|partiel|examen|planning|date|evenement|rappel|emploi du temps/,
 r:'calendrier du mois, examens à venir, planning de révision',

@@ -91,6 +91,7 @@ function index() {
     if (!back.length && typeof KM.migrate === 'function') { try { a = KM.migrate() || []; } catch (e) { console.warn('[cartes] migration', e); a = []; } }
   }
   INDEX = back.concat(a).filter(m => m && m.id);
+  { const own = new Set(INDEX.filter(m => !m.rec).map(m => m.id)), seen = new Set(); INDEX = INDEX.filter(m => { if (seen.has(m.id) || (m.rec && own.has(m.id))) return false; seen.add(m.id); return true; }); }   /* jamais deux fois la même carte */
   if (none || back.length) writeJSON(IDX_KEY, INDEX);
   if (back.length) {
     BACK += back.length;
@@ -98,7 +99,7 @@ function index() {
   }
   return INDEX;
 }
-/* v202 : cartes dont le contenu est encore là mais qui ne sont plus dans la liste (liste remplacée par celle d'un autre appareil) :
+/* v203 : cartes dont le contenu est encore là mais qui ne sont plus dans la liste (liste remplacée par celle d'un autre appareil) :
    elles y reviennent toutes seules. Pas celles supprimées exprès, ni celles d'un autre compte. */
 let BACK = 0;
 function rescue(a) {
@@ -124,6 +125,7 @@ KM.index = index; KM.saveIndex = saveIndex; KM.metaOf = metaOf;
 
 KM.createBoard = function (name, items, o) {
   o = o || {};
+  index();   /* avant d'écrire le contenu, sinon rescue() le prendrait pour une carte perdue */
   const id = uid(), now = Date.now();
   items = items || [];
   const st = o.style === false ? null : styleDef(), data = { v: 4, items, view: null };
@@ -142,7 +144,7 @@ function deleteBoard(id) {
   /* v132 : la carte va dans « Anciennes cartes » (60 jours) au lieu d'être perdue */
   if (i >= 0) { const d = readJSON(MAP_PREFIX + id, null); if (d) { const t = trashList(); t.unshift({ m: a[i], d, at: Date.now() }); if (!writeJSON(TRASH_KEY, t.slice(0, 40))) writeJSON(TRASH_KEY, t.slice(0, 8)); } }
   if (i >= 0) a.splice(i, 1);
-  { const x = readJSON('kcu_maps_del', {}) || {}; x[id] = Date.now(); writeJSON('kcu_maps_del', x); }   /* v202 : supprimée exprès, ne doit pas revenir d'un autre appareil */
+  { const x = readJSON('kcu_maps_del', {}) || {}; x[id] = Date.now(); writeJSON('kcu_maps_del', x); }   /* v203 : supprimée exprès, ne doit pas revenir d'un autre appareil */
   saveIndex();
   try { localStorage.removeItem(MAP_PREFIX + id); } catch (e) { /* rien */ }
 }
@@ -2742,7 +2744,7 @@ function oldMapsDlg() {
     if (b.dataset.or === 't' || b.dataset.or === 'x') {
       const tr = trashList(), x = tr[i]; if (!x) return;
       if (b.dataset.or === 't') {
-        const id = metaOf(x.m.id) ? uid() : x.m.id;
+        index(); const id = uid();   /* nouvel identifiant : l'ancien est noté « supprimé exprès » */
         if (!writeJSON(MAP_PREFIX + id, x.d)) { toast('Mémoire pleine : impossible de ramener la carte.', 'error'); return; }
         index().unshift(Object.assign({}, x.m, { id, updated: Date.now() })); saveIndex();
         toast('« ' + (x.m.name || 'Carte') + ' » est revenue');

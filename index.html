@@ -20,7 +20,7 @@
   })();
 </script>
 <style>html.kboot body{visibility:hidden}html.kboot,html.kboot *,html.kboot *::before,html.kboot *::after{transition:none!important}</style>
-<script src="js/kstore.js?v=2"></script>
+<script src="js/kstore.js?v=3"></script>
 <!-- v183 : liste des scripts. KCORE = chargés au démarrage (dans l'ordre), les autres groupes seulement quand on en a besoin (KLazy, js/kstore.js).
      Nouveau script : dans KCORE, ou dans « pdf » (PDF, annales, sujets), « map » (cartes mentales, diagrammes). Bumper ?v= ici. -->
 <script>
@@ -46,7 +46,7 @@ window.KCORE=[
   "js/gamification.js?v=14",
   "js/agenda.js?v=5",
   "js/social.js?v=17",
-  "js/kc-sync.js?v=11",
+  "js/kc-sync.js?v=12",
   "js/city.js?v=50",
   "js/home-cobalt.js?v=18",
   "js/quiz-cobalt.js?v=10",
@@ -111,7 +111,7 @@ window.KCORE=[
   "js/kc-schema-db.js?v=1","js/kc-lien.js?v=1","js/kc-chantier.js?v=1","js/kc-an.js?v=1"
 ];
 KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
- notes:{files:["js/kc-site-plan.js?v=8","js/kc-notes.js?v=3"],only:1,stubs:["kcNotesOpen"]},
+ notes:{files:["js/kc-site-plan.js?v=9","js/kc-notes.js?v=3"],only:1,stubs:["kcNotesOpen"]},
  demo:{files:["js/kc-demo.js?v=1"],only:1},
  oral:{files:["js/kc-oral.js?v=1"],only:1,stubs:["kcOralOpen"]},
  annee:{files:["js/kc-annee.js?v=1"],only:1,stubs:["kcAnnee"]},
@@ -136,7 +136,7 @@ KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
   stubs:['coursAnnalesOpen','coursAnnalesView','annaleImportOpen','kcLotOpen'],
   each:{'js/pdf.min.js':function(){pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('js/pdf.worker.min.js',document.baseURI).href;}}},
  map:{files:[
-  "js/mindmap.js?v=183",
+  "js/mindmap.js?v=203",
   "js/mindmap-extra.js?v=3",
   "js/mindmap-review.js?v=4",
   "js/diagram.js?v=4"],
