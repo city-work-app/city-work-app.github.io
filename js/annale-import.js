@@ -701,9 +701,9 @@ function save(mode){
 }
 
 // Glisser un PDF directement sur l'écran Annales
-document.addEventListener('dragover',e=>{if(document.body.dataset.screen==='annales-hub'&&e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files'))e.preventDefault();});
+document.addEventListener('dragover',e=>{if(/^(annales|pdf)-hub$/.test(document.body.dataset.screen)&&e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files'))e.preventDefault();});
 document.addEventListener('drop',e=>{
-  if(document.body.dataset.screen!=='annales-hub'||(e.target&&e.target.closest&&e.target.closest('#modal-apdf')))return;
+  if(!/^(annales|pdf)-hub$/.test(document.body.dataset.screen)||(e.target&&e.target.closest&&e.target.closest('#modal-apdf')))return;
   const f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;e.preventDefault();
   if(document.querySelector('#ca-viewer,.kc-dlg-bg,.kpd'))return;
   if(window.kcAhTab&&window.kcAhTab()==='pdf'){window.kcPdfAdd([...e.dataTransfer.files]);return;}   /* v98 : onglet « Mes PDF » */

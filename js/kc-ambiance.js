@@ -469,7 +469,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#kc-amb input[type=range]'))ui();});
 window.addEventListener('resize',()=>{const p=$('kc-amb');if(p){const b=$('kc-amb-btn');place(p,b&&b.offsetParent?b:$('kc-amb-fab'));}});
 /* v84 : bouton flottant des sons d'ambiance quand la barre du haut est cachée (QCM, annales, flashcards, résultats…) */
-const FAB_SCREENS=/^(quiz|results|annales|annales-hub|all-flashcards|concept-fc|fc-editor|imaging-session|match|course|fiche|atelier|ultra)$/;
+const FAB_SCREENS=/^(quiz|results|annales|annales-hub|pdf-hub|all-flashcards|concept-fc|fc-editor|imaging-session|match|course|fiche|atelier|ultra)$/;
 function fabSync(){
   let f=$('kc-amb-fab');const b=$('kc-amb-btn'),scr=document.body.dataset.screen||'';
   const hidden=!b||!b.offsetParent||b.getBoundingClientRect().width===0;

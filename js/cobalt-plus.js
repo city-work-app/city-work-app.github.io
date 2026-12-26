@@ -45,11 +45,19 @@ function saveGroups(a){try{localStorage.setItem(GK,JSON.stringify(a));}catch(e){
 function annales(){return (G('folders',[])||[]).filter(f=>f.isAnnale);}
 /* v98 (2 déc. 2026) : page refaite — trois onglets (Annales / Cours reliés / Mes PDF), une liste nette, un menu ⋯ toujours visible sur chaque ligne et chaque dossier */
 /* v179 : 4e onglet « Sujets » (kc-sujet.js) ; il passe en premier pour les filières sans QCM (droit, prépa, info, lettres…) */
-const TABS=[['annales','Annales'],['sujets','Sujets'],['cours','Cours reliés'],['pdf','Mes PDF']];
+const TABS=[['annales','Annales'],['sujets','Sujets'],['cours','Cours reliés']];
+/* v211 : « Mes PDF » a sa propre page (écran pdf-hub, même HTML) ; ses filtres : tout / documents / annales */
+const PDFM=()=>document.body.dataset.screen==='pdf-hub',PTABS=[['tout','Tout'],['doc','Mes documents'],['ann','Annales']];let PT='tout';
 const wr=()=>{let p='';try{p=(localStorage.getItem('kp_prof')||'').replace(/"/g,'');}catch(e){}const P=window.KC_PROFS&&KC_PROFS[p];return !!P&&P.g!=='sante';};
 let TAB='annales',Q='',TSET=0;try{const t=localStorage.getItem('kp_ah_tab');if(TABS.some(x=>x[0]===t)){TAB=t;TSET=1;}}catch(e){}
-window.kcAhTab=()=>TAB;
-window.kcAhGo=t=>{TAB=t;TSET=1;Q='';const i=$('ah-q');if(i)i.value='';try{localStorage.setItem('kp_ah_tab',t);}catch(e){}renderAnnalesHub();};
+window.kcAhTab=()=>PDFM()?'pdf':TAB;
+/* annale ou document ? D'après le nom, sauf si l'étudiant a choisi (kp_pdf_kind) */
+const KK='kp_pdf_kind',kmap=()=>{try{return JSON.parse(localStorage.getItem(KK)||'{}')||{};}catch(e){return {};}};
+const ANR=/annale|anales|examen(es)?\s*(final|pasad|anterior|resuelt|blanc|\d{4})|\bexam\b|preguntas|\bqcm\b|\btest\b|partiel|concours|corrig|past\s*paper/i,NOR=/gu[ií]a|guide|r[ée]sum|fiche|apuntes|cours|tema\s*\d/i;
+window.kcPdfKind=x=>kmap()[x.id]||(ANR.test(String(x.name).replace(/_+/g,' '))&&!NOR.test(x.name)?'ann':'doc');
+window.kcPdfKindSet=(id,k)=>{const m=kmap();m[id]=k;try{localStorage.setItem(KK,JSON.stringify(m));}catch(e){}renderAnnalesHub();showNotif(k==='ann'?'Rangé avec les annales':'Rangé avec tes documents','ok');};
+window.kcPdfTab=t=>{PT=t;Q='';const i=$('ah-q');if(i)i.value='';renderAnnalesHub();};
+window.kcAhGo=t=>{if(t==='pdf'){showScreen('pdf-hub');return;}if(PDFM()){TAB=t;showScreen('annales-hub');}TAB=t;TSET=1;Q='';const i=$('ah-q');if(i)i.value='';try{localStorage.setItem('kp_ah_tab',t);}catch(e){}renderAnnalesHub();};
 const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const hit=n=>!Q||fold(n).includes(fold(Q));
 const pl=(n,w)=>n+' '+w+(n>1?'s':'');
@@ -96,7 +104,8 @@ function menu(btn,items){
 window.kcAhMenu=menu;
 function rowMenu(b){
   const k=b.dataset.ahm,id=b.dataset.id;
-  if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],finM([id]),['open_in_full','Ouvrir',()=>openRow(id)],...(window.kcLienItem?[window.kcLienItem('annale',id)]:[]),['timer','Examen blanc',()=>window.kcExamFor&&window.kcExamFor(id)],...(()=>{const K=window.kcAnnCourse&&window.kcAnnCourse(annales().find(x=>x.id===id));return K?[['picture_as_pdf','Voir le PDF de l’annale',()=>window.kcAnnRead(K.id)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(K.id)]]:[];})(),'-',['edit','Modifier le titre',()=>_annaleRename(id)],['edit_note','Modifier les questions…',()=>window.kcAnnEditQs(id)],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
+  if(k==='pann'){const pid=id.replace(/^ca:/,'');menu(b,[['open_in_full','Lire l’annale',()=>window.kcAnnRead(pid)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(pid)],['play_arrow','Me tester sur l’annale',()=>window.kcAnnTest(pid)]]);}
+  else if(k==='annale')menu(b,[['play_arrow','Réviser',()=>{try{curF=id;curSF=null;}catch(x){}startMatiere();}],finM([id]),['open_in_full','Ouvrir',()=>openRow(id)],...(window.kcLienItem?[window.kcLienItem('annale',id)]:[]),['timer','Examen blanc',()=>window.kcExamFor&&window.kcExamFor(id)],...(()=>{const K=window.kcAnnCourse&&window.kcAnnCourse(annales().find(x=>x.id===id));return K?[['picture_as_pdf','Voir le PDF de l’annale',()=>window.kcAnnRead(K.id)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(K.id)]]:[];})(),'-',['edit','Modifier le titre',()=>_annaleRename(id)],['edit_note','Modifier les questions…',()=>window.kcAnnEditQs(id)],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Supprimer',()=>_annaleDelete(id),'bad']]);
   /* v143 : annale reliée à un cours — le bouton … n'avait aucun menu */
   else if(k==='lann'){const x=lkOf(id),pid=x?x.id:id.replace(/^ca:/,'');menu(b,[['play_arrow','Réviser',()=>window.kcAnnTest(pid)],finM([id]),['picture_as_pdf','Voir le PDF de l’annale',()=>window.kcAnnRead(pid)],['menu_book','Ouvrir le cours relié',()=>coursAnnalesView(pid)],...(window.kcLienItem?[window.kcLienItem('linked',pid)]:[]),['timer','Examen blanc',async()=>{const f=await window.kcAnnConvert(pid);if(f)window.kcExamFor(f.id);}],'-',['edit','Modifier le titre',()=>window.kcAnnRenameLk(id)],['edit_note','Modifier les questions…',async()=>{const f=await window.kcAnnConvert(pid);if(f){renderAnnalesHub();window.kcAnnEditQs(f.id);}}],['palette','Changer la couleur…',()=>window.kcAnnColor(id,b)],['drive_file_move','Ranger dans un dossier…',()=>anMoveMenu(id,b)],'-',['delete','Retirer des annales',()=>window.kcAnnHideAsk(id),'bad']]);}
   else if(k==='group')menu(b,[...((INGRP.get(id)||[]).length?[finM(INGRP.get(id))]:[]),['edit','Renommer le dossier',()=>window.anRenameGroup(id)],...(window.kcDirColor?[['palette','Couleur du dossier…',()=>{const l=groups(),i=l.findIndex(x=>x.id===id);if(i<0)return;kcDirColor(kcDirCol(l[i],i),b,(c,fin)=>{const g=groups(),x=g.find(y=>y.id===id);if(!x)return;x.color=c;saveGroups(g);toDir(x);if(fin)renderAnnalesHub();else{const el=document.querySelector(`.ah-grp[data-gid="${id}"]`);if(el)el.style.setProperty('--dc',c);}});}]]:[]),['checklist','Sélectionner',()=>window.kcAhSelect&&window.kcAhSelect(id)],'-',['delete','Supprimer le dossier',()=>anDeleteGroup(id),'bad']]);
@@ -116,15 +125,38 @@ window.kcAnnFin={is:isFin,set(ids,v){
 const finM=ids=>{const f=ids.length&&ids.every(isFin);return [f?'undo':'task_alt',f?'Remettre à réviser':'Mettre dans « Déjà fait »',()=>window.kcAnnFin.set(ids,!f)];};
 function openRow(id){window._matiereSource='annales-hub';openFolder(id);}
 function empty(ic,t,s,btn){return ic==='search_off'?window.k178.none():window.k178.empty(ic,t,s,btn);}
+/* v211 : page « Mes PDF » : outils bien visibles en haut, documents d'un côté, annales de l'autre */
+function pdfHub(list,tb,act){
+  const X=window.kcAhData?window.kcAhData():{cours:[],pdf:[],ready:true},map=window.kcAhDirs?window.kcAhDirs.map():{},SA=!!(window.kcAhSel&&window.kcAhSel()),K=window.k178;
+  const A=X.pdf.filter(x=>window.kcPdfKind(x)==='ann'),DO=X.pdf.filter(x=>window.kcPdfKind(x)!=='ann'),seen=new Set(),L=SA?[]:X.cours.filter(x=>x.ann&&x.ak&&!seen.has(x.ak)&&seen.add(x.ak));
+  const nA=A.length+L.length,N={tout:X.pdf.length+L.length,doc:DO.length,ann:nA};
+  tb.innerHTML=X.pdf.length||L.length?PTABS.map(([k,n])=>`<button type="button" role="tab" aria-selected="${k===PT}" class="${k===PT?'on':''}" onclick="kcPdfTab('${k}')">${n}${N[k]?`<em>${N[k]}</em>`:''}</button>`).join(''):'';
+  act.innerHTML=`<button class="btn btn-g" onclick="kcAhDirNew('pdf')"><span class="ms">create_new_folder</span>Nouveau dossier</button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
+  document.querySelectorAll('#screen-annales-hub .k178-foot').forEach(x=>x.remove());$('ah-ql').hidden=!N.tout&&!Q;
+  const top=$('ah-top');if(top)top.innerHTML=`<div class="k211-pt">${[['merge','Combiner des PDF','Réunis plusieurs PDF en un seul, dans l’ordre que tu veux','kcPdfCombine()','main'],['view_module','Organiser les pages','Déplace, tourne, supprime ou extrais des pages','kcPdfOrg(this)',''],['add_a_photo','Photos en PDF','Tes photos de cours deviennent un PDF propre','kcPhotosOpen()','']].map(([i,t,s,f,c])=>`<button type="button" class="k211-pc ${c}" onclick="${f}"><span class="ms">${i}</span><span><b>${t}</b><small>${s}</small></span><span class="ms k211-ar">arrow_forward</span></button>`).join('')}</div>`;
+  const pann=x=>tile({id:'ca:'+x.id,name:x.an,ic:'history_edu',k:'pann',crs:x.name,meta:pl(x.nq,'question')});
+  const annCards=(P,all)=>window.kcAhCards('pdf',P).concat((all||[]).map(pann));
+  if(!X.pdf.length&&!L.length||!X.ready){list.innerHTML=window.kcAhList('pdf',X,hit,empty);bind(list);return;}
+  let h='';
+  if(PT!=='ann'){const P=PT==='doc'?DO:DO.concat(A.filter(x=>map[x.id]));if(P.length||(window.kcAhDirs&&window.kcAhDirs.list('pdf').length)){const r=window.kcAhList('pdf',Object.assign({},X,{pdf:P}),hit,()=>'');h+=r;}}
+  if(PT!=='doc'){const P=(PT==='ann'?A:A.filter(x=>!map[x.id])).filter(x=>hit(x.name)),R=L.filter(x=>hit(x.an)||hit(x.name)),C=annCards(P,R),op=!!Q||SA||PT==='ann'||!K.shut('pdfann');
+    if(C.length||PT==='ann'&&!Q)h+=K.fold({name:'Annales',icon:'history_edu',sys:1,open:op,cls:'k211-ann',head:`onclick="k178.flip('pdfann')"`,meta:pl(P.length+R.length,'PDF').replace('PDFs','PDF')+(R.length?` · ${R.length===1?'1 relié':R.length+' reliés'} à un cours`:''),body:C.length?K.grid('pdfann',C,!!Q||SA):K.hollow('Aucune annale en PDF. Sur un PDF : ⋯ → « Ranger avec les annales ».')});}
+  list.innerHTML=h||K.none();bind(list);
+}
+/* « Organiser les pages » : on choisit d'abord le PDF */
+window.kcPdfOrg=function(b){const X=window.kcAhData();if(!X.pdf.length){showNotif('Ouvre d’abord un PDF','err');return;}if(X.pdf.length===1){KNeed('pdf').then(()=>window.kcPdfPages(X.pdf[0].id,{}));return;}
+  menu(b,X.pdf.slice(0,14).map(x=>['picture_as_pdf',x.name,()=>KNeed('pdf').then(()=>window.kcPdfPages(x.id,{}))]));document.querySelectorAll('.ah-menu').forEach(m=>m.setAttribute('translate','no'));};
+function headOf(pdf){const h=document.querySelector('#screen-annales-hub .k176-ht');if(!h||h.dataset.p===String(pdf))return;h.dataset.p=String(pdf);h.querySelector('.hub-kicker').textContent=pdf?'Outils':'Réviser';h.querySelector('.hub-title').textContent=pdf?'Mes PDF':'Annales';$('screen-annales-hub').classList.toggle('k211-pdf',pdf);}
 window.renderAnnalesHub=function(){
   const list=$('annales-hub-list'),tb=$('ah-tabs'),act=$('ah-act');if(!list||!tb)return;
+  if(list.dataset.pg!==document.body.dataset.screen){list.dataset.pg=document.body.dataset.screen;Q='';const i=$('ah-q');if(i)i.value='';}
+  headOf(PDFM());if(PDFM()){pdfHub(list,tb,act);return;}
   const X=window.kcAhData?window.kcAhData():{cours:[],pdf:[],ready:true},all=annales();
   if(!TSET)TAB=wr()&&!all.length?'sujets':'annales';
-  const LK=window.kcAnnLinked?window.kcAnnLinked():[],N={annales:all.length+LK.length,cours:X.cours.length,pdf:X.pdf.length,sujets:(X.sujets||[]).length};
-  tb.innerHTML=(wr()?[TABS[1],TABS[0],TABS[2],TABS[3]]:TABS).map(([k,n])=>`<button type="button" role="tab" aria-selected="${k===TAB}" class="${k===TAB?'on':''}" onclick="kcAhGo('${k}')">${n}${N[k]?`<em>${N[k]}</em>`:''}</button>`).join('');
+  const LK=window.kcAnnLinked?window.kcAnnLinked():[],N={annales:all.length+LK.length,cours:X.cours.length,sujets:(X.sujets||[]).length};
+  tb.innerHTML=(wr()?[TABS[1],TABS[0],TABS[2]]:TABS).map(([k,n])=>`<button type="button" role="tab" aria-selected="${k===TAB}" class="${k===TAB?'on':''}" onclick="kcAhGo('${k}')">${n}${N[k]?`<em>${N[k]}</em>`:''}</button>`).join('');
   act.innerHTML=TAB==='annales'?`<button class="btn btn-g" onclick="anNewGroup()"><span class="ms">create_new_folder</span>Nouveau dossier</button><button class="btn btn-p" onclick="annaleImportOpen()"><span class="ms">add</span><span>Importer<span class="k178-xl"> une annale</span></span></button>`
-    :TAB==='sujets'?`<button class="btn btn-p" onclick="KNeed('pdf').then(()=>KSUJ.pick())"><span class="ms">add</span><span>Importer<span class="k178-xl"> un sujet</span></span></button>`:TAB==='cours'?`<button class="btn btn-p" onclick="coursAnnalesOpen()"><span class="ms">add</span>Relier un cours</button>`
-    :`<button class="btn btn-g k178-dots" onclick="kcAhMenu(this,[['create_new_folder','Nouveau dossier',()=>kcAhDirNew('pdf')],['merge','Combiner des PDF',()=>kcPdfCombine()],['add_a_photo','Photos en PDF',()=>kcPhotosOpen()]])" aria-label="Autres actions" title="Autres actions"><span class="ms">more_horiz</span></button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
+    :TAB==='sujets'?`<button class="btn btn-p" onclick="KNeed('pdf').then(()=>KSUJ.pick())"><span class="ms">add</span><span>Importer<span class="k178-xl"> un sujet</span></span></button>`:`<button class="btn btn-p" onclick="coursAnnalesOpen()"><span class="ms">add</span>Relier un cours</button>`;
   $('ah-ql').hidden=!N[TAB]&&!Q;QX=qix();
   /* v178 : le bloc du jour, comme sur les 3 autres pages ; l'examen blanc reste à côté */
   document.querySelectorAll('#screen-annales-hub .k178-foot').forEach(x=>x.remove());
@@ -172,7 +204,7 @@ window.renderAnnalesHub=function(){
 function bind(list){
   list.querySelectorAll('[data-ahplay]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();if(b.dataset.ahplay.startsWith('ca:')){window.kcAnnTest(b.dataset.ahplay.slice(3));return;}try{curF=b.dataset.ahplay;curSF=null;}catch(x){}startMatiere();}));
   list.querySelectorAll('.ah-mb').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();rowMenu(b);}));
-  list.querySelectorAll('[data-open]').forEach(el=>{const go=()=>{if(el.dataset.open.startsWith('ca:'))window.kcAnnRead(el.dataset.open.slice(3));else if(TAB==='annales')openRow(el.dataset.open);else if(TAB==='sujets')KNeed('pdf').then(()=>window.KSUJ.open(el.dataset.open));else if(typeof coursAnnalesView==='function')coursAnnalesView(el.dataset.open);};
+  list.querySelectorAll('[data-open]').forEach(el=>{const go=()=>{if(el.dataset.open.startsWith('ca:'))window.kcAnnRead(el.dataset.open.slice(3));else if(PDFM())coursAnnalesView(el.dataset.open);else if(TAB==='annales')openRow(el.dataset.open);else if(TAB==='sujets')KNeed('pdf').then(()=>window.KSUJ.open(el.dataset.open));else if(typeof coursAnnalesView==='function')coursAnnalesView(el.dataset.open);};
     el.addEventListener('click',go);});
 }
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='ah-q'){Q=e.target.value.trim();renderAnnalesHub();}});

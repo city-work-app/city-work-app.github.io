@@ -51,6 +51,16 @@ function zoneAsk(){
 function zKey(e){if(e.key==='Escape'&&Z){e.preventDefault();e.stopPropagation();zoneEnd();}}
 function zoneEnd(){if(!Z)return;Z.o.remove();Z=null;D.removeEventListener('keydown',zKey,true);}
 
+/* une partie de la page (fractions) en image, assez nette pour lire un tableau, sans être énorme */
+function shot(cv,r){
+  const x=r[0]*cv.width,y=r[1]*cv.height,w=(r[2]-r[0])*cv.width,h=(r[3]-r[1])*cv.height;if(!(w>4&&h>4))return '';
+  let k=Math.min(1,1200/Math.max(w,h));if(Math.max(w,h)<700)k=Math.min(2,800/Math.max(w,h));
+  const out=D.createElement('canvas');out.width=Math.max(1,Math.round(w*k));out.height=Math.max(1,Math.round(h*k));
+  const g=out.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,out.width,out.height);g.imageSmoothingQuality='high';
+  try{g.drawImage(cv,x,y,w,h,0,0,out.width,out.height);return out.toDataURL('image/jpeg',.84);}catch(e){return '';}
+}
+/* v211 : capture d'un passage choisi (kc-v91.js, exWords) */
+window.kcShot=(pg,r)=>{const cv=pg&&pg.querySelector('canvas:not(.k91-bdc)');return cv&&cv.width?shot(cv,r.map(v=>Math.max(0,Math.min(1,v)))):'';};
 async function capture(R,mode){
   /* la page sous le cadre (celle qui en contient la plus grande partie) */
   let best=null,ba=0;
@@ -60,14 +70,7 @@ async function capture(R,mode){
   const cb=cv.getBoundingClientRect();
   const L=Math.max(R.left,cb.left),T=Math.max(R.top,cb.top),Rr=Math.min(R.right,cb.right),B=Math.min(R.bottom,cb.bottom);
   if(Rr-L<8||B-T<8){notify('Trace le cadre sur une page du PDF','err');return;}
-  const sx=cv.width/cb.width,sy=cv.height/cb.height;
-  const x=(L-cb.left)*sx,y=(T-cb.top)*sy,w=(Rr-L)*sx,h=(B-T)*sy;
-  /* image assez nette pour lire un tableau, sans être énorme */
-  let k=Math.min(1,1200/Math.max(w,h));if(Math.max(w,h)<700)k=Math.min(2,800/Math.max(w,h));
-  const out=D.createElement('canvas');out.width=Math.max(1,Math.round(w*k));out.height=Math.max(1,Math.round(h*k));
-  const g=out.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,out.width,out.height);g.imageSmoothingQuality='high';
-  try{g.drawImage(cv,x,y,w,h,0,0,out.width,out.height);}catch(e){notify('Impossible de lire cette zone','err');return;}
-  let img='';try{img=out.toDataURL('image/jpeg',.84);}catch(e){notify('Impossible de lire cette zone','err');return;}
+  const img=shot(cv,[(L-cb.left)/cb.width,(T-cb.top)/cb.height,(Rr-cb.left)/cb.width,(B-cb.top)/cb.height]);if(!img){notify('Impossible de lire cette zone','err');return;}
   /* un petit flash bleu sur la zone envoyée */
   const fl=D.createElement('div');fl.className='k133-zflash';fl.style.cssText=`left:${L}px;top:${T}px;width:${Rr-L}px;height:${B-T}px`;D.body.appendChild(fl);setTimeout(()=>fl.remove(),900);
   /* texte de la page (aide l'IA à lire les mots du tableau) */
@@ -93,13 +96,14 @@ async function capture(R,mode){
   if(mode!=='tr'&&zText&&zText.split(/\s+/).length>=3){
     let pic=0;try{const pb=best.getBoundingClientRect(),z=[(L-pb.left)/pb.width,(T-pb.top)/pb.height,(Rr-pb.left)/pb.width,(B-pb.top)/pb.height],zs=(z[2]-z[0])*(z[3]-z[1])||1;
       (await window._k91.pageImgs(best.dataset.doc||'study',+best.dataset.p)).forEach(r=>{if(r.mask)return;const w=Math.min(z[2],r[2])-Math.max(z[0],r[0]),h=Math.min(z[3],r[3])-Math.max(z[1],r[1]);if(w>0&&h>0)pic+=w*h/zs;});}catch(e){}
+    if(zText.split(/\s+/).length>30){window.kcExplain({page:1,img,term:zTab?zTab.md:zText,course,question:qq?qq.textContent.trim().slice(0,400):'',rect:{left:L,right:Rr,top:T,bottom:B},box:kst?{left:kst.left,right:kst.right,top:kst.top,bottom:kst.bottom}:null});return;}
     if(pic<.18){window.kcExplain({zone:1,table:zTab?1:0,term:zTab?zTab.md:zText,show:zTab?zTab.show:'',ctx:ctx.replace(/^\[Texte lu dans la zone\][\s\S]*?\n\n\[Reste de la page\]\n/,'').replace(/^\[Reste de la page\]\n/,''),course,question:qq?qq.textContent.trim().slice(0,400):'',rect:{left:L,right:Rr,top:T,bottom:B},box:kst?{left:kst.left,right:kst.right,top:kst.top,bottom:kst.bottom}:null});return;}
   }
   const box2=kst?{left:kst.left,right:kst.right,top:kst.top,bottom:kst.bottom}:null,rect={left:L,right:Rr,top:T,bottom:B};
   if(mode==='tr'){
     if(zText&&zText.split(/\s+/).length>=2){window.kcExplain({mode:'tr',term:zTab?zTab.md:zText,show:zTab?zTab.show:'',course,rect,box:box2});return;}
     window.kcExplain({mode:'tr',img,term:'Zone choisie',ctx:zText,course,rect,box:box2});return;}
-  window.kcExplain({img,term:'Zone choisie',ctx,course,question:qq?qq.textContent.trim().slice(0,400):'',rect:{left:L,right:Rr,top:T,bottom:B},box:kst?{left:kst.left,right:kst.right,top:kst.top,bottom:kst.bottom}:null});
+  window.kcExplain({img,big:1,term:'Zone choisie',ctx,course,question:qq?qq.textContent.trim().slice(0,400):'',rect:{left:L,right:Rr,top:T,bottom:B},box:kst?{left:kst.left,right:kst.right,top:kst.top,bottom:kst.bottom}:null});
 }
 window.kcZoneAsk=zoneAsk;
 /* v135 : cadre entouré à la souris directement sur la page (kc-v91.js) → Expliquer / Traduire. r = [x0,y0,x1,y1] en fractions de la page */

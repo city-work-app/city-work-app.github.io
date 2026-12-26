@@ -263,6 +263,13 @@ function ocrClean(c){
       if(thin>=4)for(let k=a;k<X;k++){const j=(Y*W+k)*4;d[j]=d[j+1]=d[j+2]=255;}}a=-1;}
   x.putImageData(I,0,0);
 }
+/* v211 : ligne d'écriture de chaque mot d'une image, d'après son encre et ses lettres. Avant : la moyenne donnée par Tesseract pour toute la ligne,
+   fausse quand il réunit deux cases d'un tableau → le carré bleu descendait trop bas (« CLONUS »). */
+function ocrBase(ws){
+  const E=ws.map(o=>{const t=o.text.trim(),H=o.bbox.y1-o.bbox.y0,up=/[ÀÁÂÄÇÈÉÊËÌÍÎÏÑÒÓÔÖÙÚÛÜ]/.test(t)?.92:/[A-Z0-9bdfhklßáéíóúàèìòùâêîôûäëïöüñ()[\]{}\/|!?¡¿%&]/.test(t)?.73:/[tij]/.test(t)?.66:.53,dn=/[gjpqyçÇQ()[\]{}|]/.test(t)?.21:/[,;¿¡]/.test(t)?.13:0,em=H/(up+dn);return {em,b:o.bbox.y1-dn*em};});
+  const md=a=>a.slice().sort((p,q)=>p-q)[a.length>>1],m=md(E.map(e=>e.b)),em=md(E.map(e=>e.em));
+  return E.map(e=>Math.abs(e.b-m)<em*.3?m:e.b);
+}
 window.kcOcrClean=ocrClean;   /* v207 : aussi utilisé par kc-ocr.js */
 async function ocrPage1(el,Z,V,doc,p,key){
   el.classList.add('k136-ocr');
@@ -288,8 +295,8 @@ async function ocrPage1(el,Z,V,doc,p,key){
         L=L.map(l=>Object.assign({},l,{words:(l.words||[]).filter(o=>!off.has(o))})).concat(B.map(l=>Object.assign({},l,{words:(l.words||[]).filter(o=>add.has(o))})));}
       L.forEach(l=>{
         const ws=(l.words||[]).filter(okW);if(!ws.length)return;
-        const hs=ws.map(o=>o.bbox.y1-o.bbox.y0).sort((a,b)=>a-b),hm=hs[hs.length>>1]*1.15,es=ws.map(o=>{MC.font='100px Arial, sans-serif';return (o.bbox.x1-o.bbox.x0)/(MC.measureText(o.text.trim()).width||1)*100;}).sort((a,b)=>a-b),h=Math.max(6,Math.min(hm,es[es.length>>1]*1.04)),bl=l.baseline&&l.baseline.y1>l.baseline.y0-50?(l.baseline.y0+l.baseline.y1)/2:l.bbox.y1-h*.15;
-        ws.forEach(o=>items.push({s:o.text.trim(),x:(x+o.bbox.x0)/sc,y:(y+bl)/sc,w:(o.bbox.x1-o.bbox.x0)/sc,h:h/sc,f:'Arial, sans-serif',fn:null,sb:true,ocr:1}));
+        const hs=ws.map(o=>o.bbox.y1-o.bbox.y0).sort((a,b)=>a-b),hm=hs[hs.length>>1]*1.15,es=ws.map(o=>{MC.font='100px Arial, sans-serif';return (o.bbox.x1-o.bbox.x0)/(MC.measureText(o.text.trim()).width||1)*100;}).sort((a,b)=>a-b),h=Math.max(6,Math.min(hm,es[es.length>>1]*1.04)),BL=ocrBase(ws);
+        ws.forEach((o,k)=>items.push({s:o.text.trim(),i0:(y+o.bbox.y0)/sc,i1:(y+o.bbox.y1)/sc,x:(x+o.bbox.x0)/sc,y:(y+BL[k])/sc,w:(o.bbox.x1-o.bbox.x0)/sc,h:h/sc,f:'Arial, sans-serif',fn:null,sb:true,ocr:1}));
       });
     }
     /* un mot déjà écrit en vrai dans le PDF (titre au-dessus d'une image…) n'est pas ajouté une 2e fois */
@@ -328,7 +335,7 @@ async function pageText(doc,p){
       const emb=fontOk(it.fn);if(!emb&&it.fn)miss.add(it.fn);
       MC.font=`${Math.max(4,Math.round(it.h*2)/2)}px ${emb?`"${it.fn}", `:''}${it.f}`;const tot=MC.measureText(it.s).width||1,k=it.w/tot;let x=it.x;
       const parts=it.s.split(/(\s+)/);let sb=it.sb;
-      parts.forEach(pt=>{const w=MC.measureText(pt).width*k;if(pt&&!pt.trim())sb=true;if(pt.trim())words.push({sb:sb&&!(sb=false),t:pt,x0:x/W,y0:(it.y-it.h*.86)/H,x1:(x+w)/W,y1:(it.y+it.h*.24)/H,h:it.h/H,bl:it.y/H,fn:it.fn,ocr:it.ocr||0});x+=w;});
+      parts.forEach(pt=>{const w=MC.measureText(pt).width*k;if(pt&&!pt.trim())sb=true;if(pt.trim())words.push({sb:sb&&!(sb=false),t:pt,x0:x/W,y0:(it.y-it.h*.86)/H,x1:(x+w)/W,y1:(it.y+it.h*.24)/H,h:it.h/H,bl:it.y/H,fn:it.fn,ocr:it.ocr||0,i0:it.i0/H,i1:it.i1/H});x+=w;});
     });
     /* lignes : même hauteur de base (v92 : rangées d'abord, puis coupées aux grands écarts — une puce un peu plus basse reste avec son texte) */
     words.sort((a,b)=>a.bl-b.bl||a.x0-b.x0);
@@ -344,7 +351,7 @@ async function pageText(doc,p){
         cur={w:[w],x0:w.x0,x1:w.x1,y0:w.y0,y1:w.y1,bl:w.bl,h:w.h};lines.push(cur);});});
     /* morceaux collés (« transici » + « ó » + « n ») → un seul mot */
     lines.forEach(l=>{l.w.sort((a,b)=>a.x0-b.x0);const m=[];
-      l.w.forEach(w=>{const z=m[m.length-1];if(z&&!w.sb&&(w.x0-z.x1)*W<Math.max(.6,l.h*H*.12)&&!/[,;:.!?)\]]$/.test(z.t)&&!/^[•▪◦●(\[]/.test(w.t)){z.t+=w.t;z.x1=Math.max(z.x1,w.x1);z.y0=Math.min(z.y0,w.y0);z.y1=Math.max(z.y1,w.y1);}else m.push(Object.assign({},w));});
+      l.w.forEach(w=>{const z=m[m.length-1];if(z&&!w.sb&&(w.x0-z.x1)*W<Math.max(.6,l.h*H*.12)&&!/[,;:.!?)\]]$/.test(z.t)&&!/^[•▪◦●(\[]/.test(w.t)){z.t+=w.t;z.x1=Math.max(z.x1,w.x1);z.y0=Math.min(z.y0,w.y0);z.y1=Math.max(z.y1,w.y1);if(w.ocr&&z.ocr){z.i0=Math.min(z.i0,w.i0);z.i1=Math.max(z.i1,w.i1);}}else m.push(Object.assign({},w));});
       l.w=m;l.t=m.map(w=>w.t).join(' ');});
     lines.sort((a,b)=>a.y0-b.y0||a.x0-b.x0);
     /* ordre de lecture des mots (pour la sélection) */
@@ -1160,9 +1167,12 @@ function wordsBetween(T,a,b){
 /* rectangles d'un groupe de mots : un par ligne, même hauteur sur toute la ligne, jamais deux bandes l'une sur l'autre */
 function lineRects(T,ws){
   const by=new Map();
-  ws.forEach(w=>{const r=by.get(w.li);if(r){r.x0=Math.min(r.x0,w.x0);r.x1=Math.max(r.x1,w.x1);r.h=Math.max(r.h,w.h);}else by.set(w.li,{x0:w.x0,x1:w.x1,h:w.h,bl:w.bl});});
+  ws.forEach(w=>{const r=by.get(w.li);if(r){r.x0=Math.min(r.x0,w.x0);r.x1=Math.max(r.x1,w.x1);r.h=Math.max(r.h,w.h);if(w.ocr&&r.i1){r.i0=Math.min(r.i0,w.i0);r.i1=Math.max(r.i1,w.i1);}else r.i0=r.i1=0;}else by.set(w.li,{x0:w.x0,x1:w.x1,h:w.h,bl:w.bl,i0:w.ocr&&w.i0||0,i1:w.ocr&&w.i1||0});});
   const k=T.H/T.W;
-  const out=[...by.entries()].map(([li,r])=>{const l=T.lines[li],bl=l&&l.bl!=null?l.bl:r.bl,h=r.h;return [r.x0-h*.12*k,bl-h*.93,r.x1+h*.12*k,bl+h*.27];}).sort((a,b)=>a[1]-b[1]);
+  const out=[...by.entries()].map(([li,r])=>{const l=T.lines[li],bl=l&&l.bl!=null?l.bl:r.bl,h=r.h;
+    /* v211 : mots d'une image : l'encre vraiment mesurée, plus une petite marge égale en haut et en bas */
+    if(r.i0<r.i1){const L=(l&&l.w||[]).filter(w=>w.i0<w.i1&&w.x1>r.x0-h*k*12&&w.x0<r.x1+h*k*12);let a=Math.min(r.i0,...L.map(w=>w.i0)),b=Math.max(r.i1,...L.map(w=>w.i1));if(b-a>(r.i1-r.i0)*1.7){a=r.i0;b=r.i1;}const g=Math.max(.0015,(b-a)*.13);return [r.x0-h*.12*k,a-g,r.x1+h*.12*k,b+g];}
+    return [r.x0-h*.12*k,bl-h*.93,r.x1+h*.12*k,bl+h*.27];}).sort((a,b)=>a[1]-b[1]);
   for(let i=1;i<out.length;i++){const a=out[i-1],b=out[i];if(b[1]<a[3]&&b[0]<a[2]&&b[2]>a[0]){const m=(a[3]+b[1])/2;a[3]=m;b[1]=m;}}
   return out.map(r=>r.map(v=>clamp(v,0,1)));
 }
@@ -1394,6 +1404,7 @@ async function selAct(a,c){
 }
 /* v130 : « Expliquer » → l'IA explique les mots choisis avec le texte du cours autour (js/kc-explain.js) */
 function exCourse(el){const V=VV();return el&&el.dataset.doc==='study'?(($('kst-name')||{}).textContent||'').trim():((V&&V.P&&V.P.name)||'');}
+const fixLines=t=>t.split('\n').map(fixText).join('\n');
 function exWords(el,T,ws,pre){
   if(typeof window.kcExplain!=='function'||!el||!T||!ws||!ws.length)return;
   if(pre&&typeof window.kcExplain.prefetch!=='function')return;
@@ -1406,6 +1417,11 @@ function exWords(el,T,ws,pre){
   const rect={left:pr.left+Math.min(...R.map(r=>r[0]))*pr.width,right:pr.left+Math.max(...R.map(r=>r[2]))*pr.width,top:pr.top+Math.min(...R.map(r=>r[1]))*pr.height,bottom:pr.top+Math.max(...R.map(r=>r[3]))*pr.height};
   const kst=el.dataset.doc==='study'&&$('kst'),box=kst?kst.getBoundingClientRect():null;
   const tb=!SEL.tt&&W.length>5&&typeof window.kcTableText==='function'?window.kcTableText(W,pr.width/pr.height):null;   /* v176 : tableau remis en lignes et colonnes */
+  /* v211 : un long passage, une page ou un tableau = une capture d'écran (image) + son texte, expliquée point par point */
+  if(!SEL.tt&&W.length>26&&window.kcShot){
+    if(pre)return;const b=[Math.min(...R.map(r=>r[0])),Math.min(...R.map(r=>r[1])),Math.max(...R.map(r=>r[2])),Math.max(...R.map(r=>r[3]))],img=window.kcShot(el,[b[0]-.02,b[1]-.012,b[2]+.02,b[3]+.012]);
+    const ln=new Map();W.forEach(w=>ln.set(w.li,(ln.get(w.li)||'')+(ln.has(w.li)?' ':'')+w.t));
+    if(img){window.kcExplain({page:1,img,term:tb?tb.md:fixLines([...ln.values()].join('\n')),course:exCourse(el),question:qq,rect,box});return;}}
   if(tb){const set=new Set(W.map(w=>w.i)),near=fixText(T.words.filter(w=>!set.has(w.i)&&w.i>=lo-90&&w.i<=hi+60).map(w=>w.t).join(' '));(pre?window.kcExplain.prefetch:window.kcExplain)({table:1,term:tb.md,show:tb.show,ctx:near,course:exCourse(el),question:qq,rect,box});return;}
   (pre?window.kcExplain.prefetch:window.kcExplain)({term,ctx,course:exCourse(el),question:qq,rect,box});
 }

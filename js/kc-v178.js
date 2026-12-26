@@ -22,7 +22,7 @@ const small=()=>innerWidth<=640;
 const MORE='kp_k178_more',COL='kp_k178_col';
 const lvl=p=>p>=70?'hi':p>0?'mi':'no';
 const acq=p=>`<span class="k178-p ${lvl(p)}">${p} % acquis</span>`;
-const redraw=()=>{const s=D.body.dataset.screen,f={'qcm-hub':window.kcQcmRender,'annales-hub':window.renderAnnalesHub,'all-flashcards':window.renderAFCList,mindmap:window.KM&&window.KM.drawHub}[s];if(f){const y=scrollY;f();scrollTo(0,y);}};
+const redraw=()=>{const s=D.body.dataset.screen,f={'qcm-hub':window.kcQcmRender,'annales-hub':window.renderAnnalesHub,'pdf-hub':window.renderAnnalesHub,'all-flashcards':window.renderAFCList,mindmap:window.KM&&window.KM.drawHub}[s];if(f){const y=scrollY;f();scrollTo(0,y);}};
 let DN=0;
 function foot(id,o){
   const d=D.getElementById(id),w=d&&d.closest('.wrap,#km-hub,.screen');if(!w)return;

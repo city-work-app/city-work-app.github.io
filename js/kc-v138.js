@@ -5,8 +5,10 @@
       Chaque niveau ouvert (écran, lecteur PDF, fenêtre) = une entrée d'historique {kn:n}. « have » = entrée du navigateur,
       « want » = niveaux ouverts dans l'appli ; sync() ajoute ou enlève des entrées pour que les deux soient égaux.
       Dans un PDF zoomé, le geste sert toujours à se déplacer dans la page (kc-v91.js).
-   2. v210 : « en avant » (deux doigts, bouton du navigateur, touche) rouvre EXACTEMENT ce qu'on vient de quitter (FW, snap, reopen) :
+   2. v210 : « en avant » (deux doigts, bouton du navigateur, touche) rouvre EXACTEMENT ce qu'on vient de quitter (snap, reopen) :
       le QCM à la même question avec ses réponses, le PDF, la page à la même hauteur.
+      v211 : une place par niveau (P[n], au lieu d'une pile) : marche aussi après Accueil, le logo, le menu, une croix, plusieurs pas
+      d'un coup ou la page rechargée (kp_fw). Une fenêtre sans nom se rouvre par le bouton qui l'avait ouverte (OP).
    3. v210 : le geste à deux doigts est géré ici (celui du navigateur est coupé : overscroll-behavior-x, kc-v210.css) : il faut un vrai
       grand glissement, une flèche se remplit au bord, et on revient seulement si elle est pleine. Réglage kp_swipe : low (défaut) / mid / off.
    Classique (pas de module). Styles : kc-v138.css.
@@ -25,7 +27,12 @@ function want(){
   return Math.min(n,45);
 }
 /* ── 2. ce qu'on quitte, pour pouvoir y revenir ── */
-const FW=[];let FWT=0,dep=0;
+const P=[];let FWT=0,dep=0,wait=null;
+try{const o=JSON.parse(sessionStorage.getItem('kp_fw')||'null');if(Array.isArray(o))P.push(...o);}catch(e){}
+const light=o=>o&&(o.t==='screen'?{t:'screen',s:o.s,H:o.H,C:o.C,c:o.c,mm:o.mm,p:o.p?{y:o.p.y,L:[]}:null}:o.t==='op'?null:{t:o.t,id:o.id});
+let pT=0;const store=()=>{clearTimeout(pT);pT=setTimeout(()=>{try{sessionStorage.setItem('kp_fw',JSON.stringify(P.map(light)));}catch(e){}},200);};
+/* le bouton qui vient d'ouvrir une fenêtre */
+let OP=null;D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,a,[onclick],[role="button"]');if(b&&!b.closest('.kc-dlg-bg,.mdbg'))OP={b,t:Date.now()};},true);
 const gl=f=>{try{return f();}catch(e){return undefined;}};
 /* hauteur de lecture : la page et les cadres qui défilent dedans */
 function scrolls(root){const L=[];if(root)for(const e of root.querySelectorAll('*'))if(e.scrollTop>1||e.scrollLeft>1)L.push([e,e.id,e.scrollTop,e.scrollLeft]);return {y:scrollY,L};}
@@ -40,15 +47,33 @@ function snap(){
   if(s==='mindmap-editor')o.mm=window.KM&&window.KM.curId?window.KM.curId():null;
   return o;
 }
-const keep=o=>{if(!o)return;FW.push(o);if(FW.length>30)FW.shift();};
+/* o = ce qu'on quitte, n = son niveau */
+const keep=(o,n)=>{if(!o)return;P[n==null?Math.max(1,want()):n]=o;store();};
+/* où on est maintenant, en léger (sans lire de taille) */
+function place(){
+  const L=dlgs(),d=L[L.length-1];
+  if(d){if(d.classList.contains('mdbg'))return d.id&&!/^modal-(confirm|quit|gam-levelup)$/.test(d.id)?{t:'modal',id:d.id}:null;return OP&&d._kop===undefined?(d._kop=Date.now()-OP.t<1500?OP.b:null)&&{t:'op',b:d._kop}:d._kop?{t:'op',b:d._kop}:null;}
+  if(D.querySelector('.kpd'))return null;
+  if(D.getElementById('ca-viewer')){const v=gl(()=>window._caView());return v&&v.P&&v.P.id?{t:'viewer',id:v.P.id}:null;}
+  return lite((window._navHistory||[]).length);
+}
+/* une page plus basse dans la pile (H coupée à n) */
+function lite(n){const H=(window._navHistory||[]).slice(0,n),s=H[H.length-1];if(!s||s==='home')return null;const C=gl(()=>_navCtx.slice(0,n).map(x=>Object.assign({},x)))||[];return {t:'screen',s,H,C,c:C[C.length-1]||null,p:{y:0,L:[]},mm:s==='mindmap-editor'&&window.KM&&window.KM.curId?window.KM.curId():null};}
+/* chaque niveau connaît sa page */
+function fill(){const w=want();if(!w)return;const o=place(),q=P[w];if(o&&!(q&&q.t===o.t&&(o.t==='screen'?q.s===o.s&&String(q.H)===String(o.H):q.id===o.id)))P[w]=o;
+  const H=window._navHistory||[];for(let n=2;n<=H.length&&n-1<w;n++)if(!P[n-1]||P[n-1].t==='screen'&&P[n-1].s!==H[n-1])P[n-1]=lite(n);store();}
+const fwd=()=>P.some((o,i)=>i>have&&o);
 function reopen(o){
   FWT=Date.now();
+  if(o.t==='op'){if(o.b&&o.b.isConnected&&vis(o.b))o.b.click();return;}
   if(o.t==='modal'){if(typeof openModal==='function')openModal(o.id);return;}
   if(o.t==='viewer'){if(window.coursAnnalesView)window.coursAnnalesView(o.id);return;}
   const H=window._navHistory;H.length=0;H.push(...o.H);gl(()=>{_navCtx=o.C;});
   if(o.c)gl(()=>{if(o.c.f)curF=o.c.f;if(o.c.c)curC=o.c.c;if(o.c.s)curSF=o.c.s;if(o.c.m)window._currentMatiereId=o.c.m;});
   if(o.s==='mindmap-editor'&&o.mm&&window.openMM){window.openMM(o.mm);return;}
-  if(o.s==='quiz'){const now=gl(()=>session);
+  if(o.s==='quiz'&&!o.q){const now=gl(()=>session);   /* page rechargée : le QCM en pause */
+    if(!(now&&now.qs&&now.qs.length)){const k=Object.keys(gl(()=>window.kcResumes())||{});if(k.length&&window.kcResume)window.kcResume(k[0]);return;}}
+  else if(o.s==='quiz'){const now=gl(()=>session);
     if(!now||now===o.q.s){if((o.q.s.answers||[]).length>=o.q.s.qs.length&&!o.q.pick)return;
       gl(()=>{clearInterval(timerInterval);timerInterval=null;session=o.q.s;rBack=o.q.rb;window._quizPausedElapsed=o.q.el;setAnnalesMode(!!session.isAnnales);});
       if(o.q.pick)window.kcPickBack={k:o.q.k,picks:o.q.pick};
@@ -63,16 +88,19 @@ function reopen(o){
 }
 /* tous les chemins de retour (bouton « ← », Quitter, geste) gardent ce qu'ils quittent */
 function hold(n){const f=window[n];if(typeof f!=='function'){if(D.readyState!=='complete')setTimeout(()=>hold(n),500);return;}
-  window[n]=function(){const top=!dep++,o=top?gl(snap):null;let r;try{r=f.apply(this,arguments);}finally{dep--;}if(o&&scr()!==o.s)keep(o);return r;};}
-['navBack','doQuit','goBack'].forEach(hold);
-D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#ca-viewer [data-a="close"]');if(!b)return;const v=gl(()=>window._caView());if(v&&v.P&&v.P.id)keep({t:'viewer',id:v.P.id});},true);
-let have=(history.state&&history.state.kn)|0,own=0,t=0,go=0;
+  window[n]=function(a){const top=!dep++&&(n!=='showScreen'||a==='home'),o=top?gl(snap):null,n0=o?o.H.length-1||1:0;let r;try{r=f.apply(this,arguments);}finally{dep--;}if(o&&scr()!==o.s)keep(o,n0);return r;};}
+['navBack','doQuit','goBack','showScreen'].forEach(hold);
+D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#ca-viewer [data-a="close"]');if(!b)return;const v=gl(()=>window._caView());if(v&&v.P&&v.P.id)keep({t:'viewer',id:v.P.id},Math.max(1,want()-(dlgs().length?1:0)));},true);
+let have=(history.state&&history.state.kn)|0,own=0,t=0,go=0,bk=false;
 function sync(){
-  if(own)return;   /* un recul demandé par nous est en route */
+  if(own||bk)return;   /* un recul demandé par nous est en route */
   const w=want();
+  /* v211 : ce qu'on vient de rouvrir (PDF, QCM) s'affiche : on l'attend, sinon on couperait la suite */
+  if(wait){if(w<wait.k&&Date.now()<wait.t){soon(200);return;}wait=null;}
   try{
-    if(have<w&&Date.now()-FWT>900)FW.length=0;   /* on est parti ailleurs : plus rien « en avant » */
+    if(have<w&&P.length>have+1)P.length=have+1;   /* on est parti ailleurs : plus rien « en avant » */
     while(have<w){have++;history.pushState({kn:have},'');}
+    fill();
     if(have>w){
       /* v178 : jamais plus loin que la page de départ, et on attend vraiment le recul :
          sur un appareil lent, un 2e recul partait avant la fin du 1er et on sortait du site */
@@ -84,7 +112,7 @@ function sync(){
 }
 const soon=ms=>{clearTimeout(t);t=setTimeout(sync,ms||120);};
 function closeDlg(d){
-  if(d.classList.contains('mdbg')){if(d.id&&!/^modal-(confirm|quit)$/.test(d.id))keep({t:'modal',id:d.id});if(typeof closeModal==='function'&&d.id)closeModal(d.id);else d.classList.remove('open');return;}
+  if(d.classList.contains('mdbg')){if(typeof closeModal==='function'&&d.id)closeModal(d.id);else d.classList.remove('open');return;}
   const x=d.querySelector('[data-x]');if(x){x.click();return;}
   D.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
 }
@@ -105,8 +133,12 @@ window.kcBack=back;
 addEventListener('popstate',e=>{
   const k=(e.state&&e.state.kn)|0;
   if(own){own=0;have=k;soon(30);return;}
-  const fwd=k>have;have=k;
-  if(!fwd)back();else{const o=FW.pop();if(o)try{reopen(o);}catch(err){console.warn('[retour]',err);}}
+  const up=k>have,h0=have;have=k;
+  if(!up){bk=true;back();
+    /* le navigateur a sauté plusieurs pas (ou appui long sur la flèche) : on recule d'autant */
+    let w0=h0,n=0;const more=()=>{const w=want();if(w>k&&w<w0&&n++<8){w0=w;back();setTimeout(more,260);}else{bk=false;soon(30);}};setTimeout(more,260);return;}
+  let j=k;while(j>h0&&!P[j])j--;if(j<=h0){j=k;while(j<P.length&&!P[j])j++;}
+  const o=P[j];if(o){wait={k:Math.min(j,k),t:Date.now()+6000};if(j<k||j>k)have=k;try{reopen(o);}catch(err){wait=null;console.warn('[retour]',err);}}
   soon(260);
 });
 /* tout ce qui peut ouvrir ou fermer un niveau */
@@ -114,7 +146,7 @@ new MutationObserver(()=>soon(160)).observe(D.body,{attributes:true,attributeFil
 D.addEventListener('click',()=>soon(260));
 D.addEventListener('keyup',e=>{if(e.key==='Escape'||e.key==='Enter')soon(260);});
 soon(1200);
-window._kcNav={want,sync,get have(){return have;},FW};
+window._kcNav={want,sync,get have(){return have;},P,fwd};
 
 /* ── 3. deux doigts sur le pavé tactile ── */
 const LSw=()=>{try{return localStorage.getItem('kp_swipe')||'low';}catch(e){return 'low';}};
@@ -130,7 +162,7 @@ function mine(t,dx){for(let n=t;n&&n!==D.documentElement;n=n.parentElement){if(n
   if(dx<0?n.scrollLeft>1:n.scrollLeft<n.scrollWidth-n.clientWidth-1)return true;}return false;}
 function done(){if(!G)return;const g=G;G=null;unchip();
   if(!g.dir||g.lock||Math.abs(g.x)<g.need)return;cool=Date.now()+650;
-  if(g.dir<0){if(want()>0){if(have>0)history.back();else back();}}else if(FW.length)history.forward();}
+  if(g.dir<0){if(want()>0){if(have>0)history.back();else back();}}else if(fwd())history.forward();}
 addEventListener('wheel',e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.deltaMode)return;
   const now=performance.now(),dx=e.deltaX,dy=e.deltaY;
@@ -141,7 +173,7 @@ addEventListener('wheel',e=>{
   G.ax+=Math.abs(dx);G.ay+=Math.abs(dy);
   if(!G.dir){if(G.ax+G.ay<14)return;
     if(G.ax<G.ay*2.2||mine(e.target,dx)){G.lock=true;return;}
-    G.dir=dx<0?-1:1;if(G.dir<0?want()<1:!FW.length){G.lock=true;return;}}
+    G.dir=dx<0?-1:1;if(G.dir<0?want()<1:!fwd()){G.lock=true;return;}}
   if(G.ay>G.ax*.6){G.lock=true;unchip();return;}   /* le doigt part vers le haut ou le bas : c'est un défilement */
   /* l'élan (les doigts ont quitté le pavé, la vitesse ne fait que baisser) compte quatre fois moins */
   const a=Math.abs(dx);G.pk=Math.max(G.pk,a);G.dn=a<G.l?G.dn+1:a>G.l?0:G.dn;G.l=a;const el=G.dn>=4&&a<G.pk*.6;

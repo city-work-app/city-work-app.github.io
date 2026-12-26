@@ -412,7 +412,7 @@ function bind(bg){
 /* Studio : en-tête + chaque consigne */
 function studioBtns(){
   const h=D.querySelector('#screen-prompts .k176-h');
-  if(h&&!h.querySelector('.klt-open')){const b=D.createElement('button');b.type='button';b.className='btn btn-sm btn-g klt-open';b.innerHTML=ic('library_add')+' Plusieurs documents';b.onclick=()=>window.kcLotOpen();h.insertBefore(b,h.querySelector('.btn-p'));}
+  if(h&&!window.kcStudioOpen&&!h.querySelector('.klt-open')){const b=D.createElement('button');b.type='button';b.className='btn btn-sm btn-g klt-open';b.innerHTML=ic('library_add')+' Plusieurs documents';b.onclick=()=>window.kcLotOpen();h.insertBefore(b,h.querySelector('.btn-p'));}
   D.querySelectorAll('#prompts-list .k176-pr').forEach(t=>{const a=t.querySelector('.k176-pa'),c=a&&a.querySelector('[onclick^="copyPrompt"]');if(!c||a.querySelector('.klt-one'))return;
     const id=(c.getAttribute('onclick').match(/'([^']+)'/)||[])[1],b=D.createElement('button');b.type='button';b.className='btn btn-sm btn-g klt-one';b.innerHTML=ic('library_add')+' Avec plusieurs documents';b.onclick=()=>window.kcLotOpen({src:id});c.after(b);});
 }

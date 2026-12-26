@@ -17,12 +17,12 @@ const GROUPS=[
   {id:'all',n:'Tout le site',ic:'public',s:[]},
   {id:'quiz',n:'QCM et résultats',ic:'quiz',s:['quiz','results','qcm-hub']},
   {id:'flash',n:'Flashcards',ic:'style',s:['all-flashcards','concept-fc','fc-editor','concepts']},
-  {id:'annales',n:'Annales',ic:'history_edu',s:['annales-hub','annales']},
+  {id:'annales',n:'Annales',ic:'history_edu',s:['annales-hub','annales','pdf-hub']},
   {id:'home',n:'Accueil',ic:'home',s:['home','modes-hub']},
   {id:'mat',n:'Mes matières et cours',ic:'folder_open',s:['matieres-hub','matiere','matiere-options','subfolder','course','fiche','manage']},
   {id:'stats',n:'Profil et statistiques',ic:'monitoring',s:['profil','profil-hub','heatmap','stats']},
   {id:'mind',n:'Cartes mentales',ic:'account_tree',s:['mindmap','mindmap-editor','diagram','diagram-editor']},
-  {id:'agenda',n:'Agenda et partiels',ic:'calendar_month',s:['agenda','partiels','plan']},
+  {id:'agenda',n:'Agenda et partiels',ic:'calendar_month',s:['agenda','partiels','plan','planning']},
   {id:'social',n:'Amis et classement',ic:'group',s:['social','friends','friend-profile']},
   {id:'tools',n:'Outils et Atelier IA',ic:'handyman',s:['outils','atelier','ultra','imaging','imaging-session','prompts','audio','audio-folder','braindump','match']}
 ];

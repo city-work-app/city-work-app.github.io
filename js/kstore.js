@@ -228,7 +228,7 @@ function lazyIdle(ms){
 }
 /* appelé par showScreen (content.js) */
 window.KScreen=function(id){
-  var need={'annales-hub':['pdf'],mindmap:['map'],'mindmap-editor':['map'],diagram:['map'],atelier:['map']}[id];
+  var need={'annales-hub':['pdf'],'pdf-hub':['pdf'],mindmap:['map'],'mindmap-editor':['map'],diagram:['map'],atelier:['map']}[id];
   if(need)need.forEach(function(n){window.KNeed(n).catch(function(){});});
   else if(id!=='home'&&window._kBooted)lazyIdle(2500);
 };

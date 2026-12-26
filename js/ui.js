@@ -1822,10 +1822,16 @@ function _renderPartielsInner() {
       <div class="k176-tt"><b translate="no">${escapeHTML(g.name)}</b>${feelEmoji}<button type="button" class="k176-mini" onclick="event.stopPropagation();partielGroupMenu(this,'${g.id}')" aria-label="Options" title="Options"><span class="ms">more_horiz</span></button></div>
       <small>${themes.length} thème${themes.length>1?'s':''} · ${gdone} maîtrisé${gdone>1?'s':''} · ${gseen} en cours</small>
       <div class="k176-bar"><i style="width:${gpct}%;background:${barColor}"></i></div>
-      <div class="k176-ft"><span>${gpct} %</span><span${past || daysLeft === null ? '' : ` style="color:${dColor}"`}>${daysLeft === null ? 'Pas de date' : (past ? 'Passé · ' : daysLeft === 0 ? 'Aujourd’hui · ' : 'J−' + daysLeft + ' · ') + examStr}${perDay ? ` · ${perDay} par jour` : ''}</span></div>
+      <div class="k176-ft"><span>${gpct} %</span><span${past || daysLeft === null ? '' : ` style="color:${dColor}"`}>${daysLeft === null ? 'Pas de date' : (past ? 'Passé · ' : daysLeft === 0 ? 'Aujourd’hui · ' : 'J−' + daysLeft + ' · ') + examStr}</span></div>
     </div>`;
   }).join('') + '</div>';
 
+  /* v211 : le vrai planning (kc-plan.js) à la place de l'ancien emploi du temps, qui donnait d'autres dates */
+  if (window.kcPlanMini) {
+    const rc = document.getElementById('pg-right-col'), h = window.kcPlanMini();
+    if (rc) { rc.style.display = h ? '' : 'none'; document.getElementById('pg-intensif-preview').innerHTML = h; }
+    return;
+  }
   // ── Emploi du temps global (colonne droite) ──
   const rightCol = document.getElementById('pg-right-col');
   const intensifEl = document.getElementById('pg-intensif-preview');
@@ -2215,6 +2221,8 @@ function renderPGDetail() {
       </div>
     </div>`;
   }
+
+  if (window.kcPlanMini) agendaHTML = window.kcPlanMini(g.id);
 
   el.innerHTML = `<div class="wrap">
     <div class="hub-header kc-pagehead k176-h">

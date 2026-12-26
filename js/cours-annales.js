@@ -2276,7 +2276,7 @@ function delProject(id,name,fromViewer,solo){
 
 /* ───────────────────────── 10. Écran Annales : la liste ───────────────────────── */
 /* v98 : la liste est dessinée par la page Annales (cobalt-plus.js, onglet « Cours reliés ») */
-function renderHub(){if(window.kcAhTouch)window.kcAhTouch();if(document.body.dataset.screen==='annales-hub'&&typeof window.renderAnnalesHub==='function')window.renderAnnalesHub();}
+function renderHub(){if(window.kcAhTouch)window.kcAhTouch();if(/^(annales|pdf)-hub$/.test(document.body.dataset.screen)&&typeof window.renderAnnalesHub==='function')window.renderAnnalesHub();}
 window.coursAnnalesOpen=m=>{if(typeof m==='string'&&m){WZ.method=m;try{localStorage.setItem('kcu_ca_method',m);}catch(e){}}wzOpen(null);};
 window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;

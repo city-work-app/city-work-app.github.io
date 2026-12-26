@@ -1,15 +1,14 @@
 /* =========================================================
-   kc-plan.js — v85 (21 nov. 2026) : PLANNING AUTOMATIQUE AVANT UN EXAMEN
-   - Examens = ceux de « Mes échéances » (getExamsV2 / saveExamsV2, ui.js : {id,name,date,folderIds}).
-   - Réglages du planning par examen : kp_plans {examId:{on, perDay:'auto'|n}} ; suivi kp_plan_log {examId:{'AAAA-MM-JJ':n}}.
-   - Programme recalculé chaque jour (si un jour est raté, le reste se répartit tout seul) :
-       · jours d'apprentissage : les cours les plus faibles d'abord (taux d'erreur, puis jamais vus), répartis jour par jour ;
-       · les 3 derniers jours : révision générale (erreurs + questions de tous les cours) ;
-       · questions par jour : auto = (questions pas encore acquises) / (jours restants − 3), entre 10 et 150, ou fixe.
-   - Remplace « Ta révision du jour » (kcDailySRS / kcLaunchDailySRS de kc-v72.js) quand un planning est actif :
-     accueil (home-cobalt.js), cloche (kc-polish.js), content.js. kcPlanLabel() donne le titre.
-   - kcRevisionWeek() : {exam, days} si un examen tombe dans les 7 prochains jours (mode révision de « Ma ville »).
-   - Fenêtre : kcPlanOpen(examId?) ; boutons dans Mes partiels, l'agenda et « Mes échéances ».
+   kc-plan.js — v211 (26 déc. 2026) : PLANNING D'EXAMEN (page « Mon planning », écran planning). Calcul : kc-plan-algo.js (KPLAN.sim).
+   - Examens = « Mes échéances » (getExamsV2 : {id,name,date,folderIds}) + « Mes partiels » (partielGroups, id « _pg_<groupe> »), réunis par exams().
+   - Thèmes d'un examen (themesOf) : ceux de la matière dans « Mes partiels » (partiels), sinon les cours du site des matières de l'examen.
+     Un thème de « Mes partiels » est relié au cours du site du même nom ou du même numéro.
+   - kp_rp = réglages {n1,rev,qcm (par jour), mV,mR,mQ (minutes), off:[jours 0-6], offD:[dates], later:{thème:date}} ;
+     kp_rp_log = {thème:[{d,k,r}]} séances faites (k : v découvrir, r revoir, q QCM, f révision générale ; r : 1 facile, 2 moyen, 3 difficile) ;
+     kp_plans[examen] = {on, pace, goal, start (jours avant l'examen, 0 = tout de suite), t0 (date de création)}. Tout est synchronisé (kc-sync.js, OBJ).
+   - Un QCM fait sur le site coche tout seul le thème (hook recordAnswer : 10 questions du cours dans la journée).
+   - Autres fichiers : kcPlanToday, kcPlanLabel (accueil, cloche), kcDailySRS / kcLaunchDailySRS (questions du jour), kcRevisionWeek (Ma ville),
+     kcPlanOpen(examen?) = ouvre la page, kcPlanDay(date) = séances prévues (agenda), kcPlanMini(groupe?) = petit planning de « Mes partiels ».
    ========================================================= */
 (function(){
 'use strict';
@@ -24,34 +23,25 @@ const dk=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const day0=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x;};
 const parseD=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1);};
 const WD=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'],MO=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
-const FINAL=3;   /* jours de révision générale à la fin */
 
-function exams(){try{return typeof getExamsV2==='function'?getExamsV2():[];}catch(e){return [];}}
+/* les deux listes d'examens du site, sans doublon */
+function exams(){
+  let L=[];try{L=(typeof getExamsV2==='function'?getExamsV2():[]).map(e=>Object.assign({},e));}catch(e){}
+  (G('partielGroups',[])||[]).forEach(g=>{const e=L.find(x=>x.id==='_pg_'+g.id)||L.find(x=>x.gid===g.id);if(e){e.gid=g.id;if(g.examDate){e.date=g.examDate;e.name=g.name;}return;}
+    if(g.examDate){const y=L.find(x=>x.name===g.name&&x.date===g.examDate);if(y)y.gid=g.id;else L.push({id:'_pg_'+g.id,gid:g.id,name:g.name,date:g.examDate,folderIds:[]});}});
+  return L;
+}
 function daysTo(ex){return Math.round((parseD(ex.date)-day0(new Date()))/864e5);}
 function plans(){return J('kp_plans',{});}
-function cfg(id){const p=plans()[id]||{};return {on:p.on!==false,perDay:p.perDay||'auto'};}
+function cfg(id){const p=plans()[id]||{};return {on:p.on!==false,pace:p.pace||'norm',goal:p.goal||'exam',start:+p.start||0,t0:p.t0||''};}
 function setCfg(id,o){const p=plans();p[id]=Object.assign(cfg(id),o);JS('kp_plans',p);}
-function log(id){return (J('kp_plan_log',{})[id])||{};}
-function activeExam(){
-  const up=exams().filter(e=>e.date&&daysTo(e)>=0&&cfg(e.id).on).sort((a,b)=>a.date<b.date?-1:1);
-  return up[0]||null;
-}
 window.kcRevisionWeek=function(){
   const up=exams().filter(e=>e.date&&daysTo(e)>=0&&daysTo(e)<=7).sort((a,b)=>a.date<b.date?-1:1);
   return up.length?{exam:up[0],days:daysTo(up[0])}:null;
 };
 
-/* ───────── Questions d'un examen ───────── */
 const arch=id=>!!id&&typeof isFolderArchived==='function'&&isFolderArchived(id);
 const boy=id=>typeof isBoycotted==='function'&&isBoycotted(id);
-function poolOf(ex){
-  const F=G('folders',[])||[],C=G('courses',[])||[],Q=G('questions',[])||[];
-  /* v86 : une matière cochée « terminée » n'est plus proposée, même si elle fait partie de l'examen */
-  const ok=new Set((ex.folderIds&&ex.folderIds.length?ex.folderIds:F.filter(f=>f.type!=='annales').map(f=>f.id)).filter(id=>!arch(id)));
-  const cs=C.filter(c=>ok.has(c.folderId)&&!arch(c.subFolderId));
-  const cid=new Set(cs.map(c=>c.id));
-  return {courses:cs,qs:Q.filter(q=>cid.has(q.courseId)&&!boy(q.id)),cid};
-}
 function qInfo(q){
   const d=(G('diffData',{})||{})[q.id]||{};
   const at=d.attempts||0,er=at?(d.errors||0)/at:0;
@@ -63,199 +53,285 @@ function qInfo(q){
   const age=last?Math.min(30,(Date.now()-last)/864e5):30;
   return {q,at,er,acq,df,s:base+er*30+age+(d.lastCorrect===false?15:0)};
 }
-function courseScore(c,infos){
-  const L=infos.filter(i=>i.q.courseId===c.id);if(!L.length)return null;
-  const seen=L.filter(i=>i.at),er=seen.length?seen.reduce((a,i)=>a+i.er,0)/seen.length:1;
-  return {c,n:L.length,todo:L.filter(i=>!i.acq).length,score:er*100+(L.length-seen.length)/L.length*60,mast:Math.round(L.filter(i=>i.acq).length*100/L.length)};
+
+/* ───────── Thèmes, réglages, séances faites ───────── */
+const DEF={n1:4,rev:8,qcm:3,mV:45,mR:20,mQ:15,off:[],offD:[],later:{}};
+const caps=()=>Object.assign({},DEF,J('kp_rp',{}));
+const setCaps=o=>JS('kp_rp',Object.assign(caps(),o));
+const LOG=()=>J('kp_rp_log',{});
+const TODAY=()=>dk(new Date());
+const idx=d=>Math.round((parseD(d)-day0(new Date()))/864e5);
+const dateAt=k=>{const d=day0(new Date());d.setDate(d.getDate()+k);return d;};
+const nm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const num=s=>{const m=/^(?:t|th|tema|theme|cours|chap|chapitre|capitulo|unidad|lecon)?\s*(\d{1,3})(?!\d)/.exec(nm(s));return m?+m[1]:0;};
+const PAL=['#4F7BFF','#E7A03A','#2FB37A','#D65C8A','#8B6CF0','#2BA7B8','#E06B4A','#7A8BA8'];
+function groupOf(ex){return ex.gid?(G('partielGroups',[])||[]).find(g=>g.id===ex.gid)||null:null;}
+function themesOf(ex){
+  const g=groupOf(ex),C=(G('courses',[])||[]).filter(c=>!arch(c.folderId)&&!arch(c.subFolderId)),F=G('folders',[])||[],an=new Set(F.filter(f=>f.type==='annales'||f.isAnnale).map(f=>f.id));
+  if(g){const P=(G('partiels',[])||[]).filter(p=>p.groupId===g.id);
+    if(P.length){const cs=g.folderId?C.filter(c=>c.folderId===g.folderId):[],by=new Map(cs.map(c=>[nm(c.name),c])),bn=new Map();cs.forEach(c=>{const n=num(c.name);if(n&&!bn.has(n))bn.set(n,c);});
+      return P.map(p=>{const c=by.get(nm(p.name))||bn.get(num(p.name))||null;return {id:'p:'+p.id,name:p.name,c,p};});}}
+  const ids=ex.folderIds&&ex.folderIds.length?ex.folderIds:g?(g.folderId?[g.folderId]:[]):/^_pg_/.test(ex.id)?[]:F.filter(f=>!an.has(f.id)&&!arch(f.id)).map(f=>f.id),S=new Set(ids);
+  return C.filter(c=>S.has(c.folderId)&&!an.has(c.folderId)).map(c=>({id:'c:'+c.id,name:c.name,c}));
+}
+let QBY=null;const qBy=()=>{if(QBY)return QBY;const m={};(G('questions',[])||[]).forEach(q=>{if(!boy(q.id))(m[q.courseId]=m[q.courseId]||[]).push(q);});setTimeout(()=>{QBY=null;},3000);return QBY=m;};
+/* où en est un thème : séances notées ici, sinon son état dans « Mes partiels », sinon les QCM déjà faits sur le site */
+function state(t,L,t0){
+  const h=(L[t.id]||[]).slice().sort((a,b)=>a.d<b.d?-1:1);let pre=null;
+  if(t.p&&t.p.status==='done')pre={n:3,last:-5};else if(t.p&&t.p.status==='seen')pre={n:1,last:-2};
+  else if(t.c){const Q=qBy()[t.c.id]||[],D=G('diffData',{})||{},S=Q.filter(q=>D[q.id]&&D[q.id].attempts);if(Q.length&&S.length>=Q.length*.5){let l=0,e=0,a=0;S.forEach(q=>{const x=D[q.id];l=Math.max(l,x.lastDate?Date.parse(x.lastDate)||0:0);a+=x.attempts;e+=x.errors||0;});
+    if(l)pre={n:e/a<.25?3:2,last:Math.min(-1,Math.round((day0(new Date(l))-day0(new Date()))/864e5)),r:e/a>.45?3:e/a<.2?1:2};}}
+  if(!h.length)return pre?Object.assign({at:pre.last,pre:1,r:2,h},pre):{n:0,last:0,h};
+  const own=h[0].k==='v',n=h.length+(own?0:(pre?1:1)),z=h[h.length-1];
+  return {n,last:idx(z.d),at:idx(h[0].d),r:z.r||2,pre:own&&idx(h[0].d)>=t0?0:1,h};
 }
 
-/* ───────── Programme ───────── */
-function build(ex){
-  const P=poolOf(ex),infos=P.qs.map(qInfo);
-  const D=daysTo(ex),cf=cfg(ex.id);
-  const todo=infos.filter(i=>!i.acq).length;
-  const learnDays=Math.max(0,D-FINAL);
-  let per=cf.perDay==='auto'?Math.ceil(todo/Math.max(1,learnDays||D||1)):+cf.perDay;
-  per=Math.max(10,Math.min(150,per||20));
-  const cs=P.courses.map(c=>courseScore(c,infos)).filter(Boolean).sort((a,b)=>b.score-a.score);
-  /* répartit les cours (les plus faibles d'abord) sur les jours d'apprentissage, ≈ per questions à faire par jour */
-  const days=[];const today=day0(new Date());
-  let ci=0;
-  for(let k=0;k<D;k++){
-    const d=new Date(today);d.setDate(today.getDate()+k);
-    const fin=D-k<=FINAL;
-    const it={date:dk(d),d,k,fin,courses:[],target:per};
-    if(!fin&&cs.length){
-      let load=0;
-      while(ci<cs.length&&(load<per||!it.courses.length)){it.courses.push(cs[ci]);load+=Math.max(1,cs[ci].todo);ci++;if(load>=per*1.25)break;}
-      if(ci>=cs.length)ci=0;   /* tous les cours vus : on recommence par les plus faibles */
-    }
-    days.push(it);
-  }
-  return {ex,D,per,days,infos,courses:cs,todo,total:infos.length,learnDays};
+/* ───────── Le planning ───────── */
+let CACHE=null;
+const drop=()=>{CACHE=null;};
+function build(force){
+  const day=TODAY();if(!force&&CACHE&&CACHE.day===day&&CACHE.t>Date.now()-20000)return CACHE;
+  const S=caps(),L=LOG(),all0=exams(),all=all0.filter(e=>e.date&&daysTo(e)>=0).sort((a,b)=>a.date<b.date?-1:1),P=plans();let ch=false;
+  const X=all.map((ex,i)=>{let c=cfg(ex.id);if(!c.t0){c.t0=day;P[ex.id]=Object.assign({},P[ex.id],{t0:day});ch=true;}
+    const g=groupOf(ex),T=themesOf(ex),D=daysTo(ex),t0=Math.min(0,idx(c.t0));
+    const st=c.start?Math.max(0,D-c.start):0;
+    return {ex,c,g,T,D,t0,st,col:PAL[Math.max(0,all0.findIndex(z=>z.id===ex.id))%PAL.length],S:new Map(T.map(t=>[t.id,state(t,L,t0)]))};});
+  if(ch)JS('kp_plans',P);
+  const off=k=>{const d=dateAt(k);return S.off.includes(d.getDay())||S.offD.includes(dk(d));};
+  const done={v:0,r:0,q:0};Object.values(L).forEach(h=>h.forEach(x=>{if(x.d===day)done[x.k==='f'?'r':x.k]=(done[x.k==='f'?'r':x.k]||0)+1;}));
+  const feel={bad:3,medium:2,good:1};
+  const E=X.filter(x=>x.c.on&&x.T.length&&x.D>0).map(x=>({id:x.ex.id,D:x.D,start:x.st,t0:x.st?0:x.t0,pace:x.c.pace,goal:x.c.goal,T:x.T.map(t=>{const z=x.S.get(t.id),nb=S.later[t.id]?idx(S.later[t.id]):0;return {id:t.id,n:z.n,last:z.last,at:z.at,pre:z.pre,r:z.n?z.r:2,nb:nb>0?nb:0};})}));
+  const O={n1:S.n1,rev:S.rev,qcm:S.qcm,off},R=E.length?window.KPLAN.sim(E,Object.assign({done},O)):{days:[],ex:{}};
+  const by=new Map();X.forEach(x=>x.T.forEach(t=>{if(!by.has(t.id))by.set(t.id,{t,x});}));
+  X.forEach(x=>{const r=R.ex[x.ex.id];x.r=r||null;x.need=0;if(r&&r.miss){const n=window.KPLAN.need(E,O);x.need=n;}
+    const Z=[...x.S.values()];x.seen=Z.filter(z=>z.n).length;x.solid=Z.filter(z=>z.n>=3&&z.r!==3).length;x.pct=x.T.length?Math.round(Z.reduce((a,z)=>a+Math.min(1,z.n/4)*(z.r===3?.75:1),0)/x.T.length*100):0;});
+  const days=R.days.map(d=>({k:d.k,date:dk(dateAt(d.k)),off:d.off,L:d.L.map(i=>Object.assign({},i,by.get(i.t)))}));
+  return CACHE={t:Date.now(),day,S,X,E,days,by,L,off};
 }
-function doneToday(ex){return log(ex.id)[dk(new Date())]||0;}
-/* questions du jour : cours du jour d'abord (plus faibles d'abord), complétées par les points faibles des autres */
-function todayQs(B,n){
-  const day=B.days[0];if(!day)return [];
-  const inDay=new Set(day.courses.map(x=>x.c.id));
-  const sorted=B.infos.slice().sort((a,b)=>b.s-a.s);
-  let pick;
-  if(day.fin){/* révision générale : erreurs d'abord puis un peu de tout */
-    const weak=sorted.filter(i=>i.er>0||i.df==='hard'||i.df==='medium');
-    const rest=sorted.filter(i=>!weak.includes(i));shuf(rest);
-    pick=weak.slice(0,Math.ceil(n*.6)).concat(rest);
-  }else pick=sorted.filter(i=>inDay.has(i.q.courseId)).concat(sorted.filter(i=>!inDay.has(i.q.courseId)));
-  return pick.slice(0,n).map(i=>i.q);
-}
-function shuf(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const minOf=(L,S)=>L.reduce((a,i)=>a+(i.k==='v'?S.mV:i.k==='q'?S.mQ:S.mR),0);
+const hm=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+pad(m%60):'');
+const KD={v:['Découvrir','menu_book','thème nouveau','thèmes nouveaux'],r:['Revoir','replay','thème à revoir','thèmes à revoir'],q:['QCM','quiz','QCM','QCM'],f:['Révision générale','military_tech','thème à réviser','thèmes à réviser']};
+const doneOn=(B,date)=>{const o=[];B.by.forEach(({t,x})=>{(B.L[t.id]||[]).forEach(h=>{if(h.d===date)o.push({t,x,k:h.k,r:h.r,done:1,h});});});return o;};
+window.kcPlanDay=function(date){try{const B=build(),d=B.days.find(z=>z.date===date);return {done:doneOn(B,date),todo:d?d.L:[],min:d?minOf(d.L,B.S):0};}catch(e){return {done:[],todo:[],min:0};}};
 
-/* ───────── Remplace « Ta révision du jour » ───────── */
+/* ───────── Cocher ───────── */
+function tick(tid,k,r){
+  const L=LOG(),h=L[tid]||(L[tid]=[]),d=TODAY(),z=h.find(x=>x.d===d);if(z){z.r=r||z.r;if(k)z.k=k;}else{const p=tid[0]==='p'&&(G('partiels',[])||[]).find(x=>'p:'+x.id===tid);h.push(Object.assign({d,k,r:r||2},p?{s:p.status}:{}));}
+  JS('kp_rp_log',L);const S=caps();if(S.later[tid]){delete S.later[tid];JS('kp_rp',S);}part(tid,h);drop();
+}
+function untick(tid){const L=LOG();if(!L[tid])return;const old=L[tid].find(x=>x.d===TODAY());L[tid]=L[tid].filter(x=>x.d!==TODAY());if(!L[tid].length)delete L[tid];JS('kp_rp_log',L);part(tid,L[tid]||[],old&&old.s);drop();}
+/* l'état du thème dans « Mes partiels » suit */
+function part(tid,h,was){if(tid[0]!=='p')return;const p=(G('partiels',[])||[]).find(x=>'p:'+x.id===tid);if(!p)return;const s=was&&!h.length?was:!h.length?'todo':h.length>=3&&(h[h.length-1].r||2)<3?'done':'seen';if(p.status!==s){p.status=s;try{saveAll();}catch(e){}}}
+
+/* ───────── Questions du jour, accueil, cloche ───────── */
 const _daily=window.kcDailySRS,_launch=window.kcLaunchDailySRS;
-let _cache=null;
-function cur(){
-  const ex=activeExam();if(!ex)return null;
-  if(_cache&&_cache.id===ex.id&&_cache.t>Date.now()-15000&&_cache.day===dk(new Date()))return _cache.B;
-  const B=build(ex);if(!B.total)return null;
-  _cache={id:ex.id,t:Date.now(),B,day:dk(new Date())};return B;
-}
+function shuf(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function pickQs(C,n){const m=qBy(),I=[];C.forEach(c=>(m[c.id]||[]).forEach(q=>I.push(qInfo(q))));I.sort((a,b)=>b.s-a.s);return I.slice(0,n).map(i=>i.q);}
+const act=()=>{const B=build();return B.E.length?B:null;};
 window.kcPlanToday=function(){
-  const B=cur();if(!B)return null;
-  const done=doneToday(B.ex),left=Math.max(0,B.per-done),day=B.days[0];
-  return {exam:B.ex,days:B.D,per:B.per,done,left,fin:!!(day&&day.fin),focus:day?day.courses.map(x=>x.c.name):[]};
+  const B=act();if(!B)return null;const D=doneOn(B,B.day),T=B.days[0]?B.days[0].L:[],x=B.X.find(z=>z.c.on&&z.T.length)||B.X[0];
+  return {exam:x.ex,days:x.D,done:D.length,left:T.length,per:D.length+T.length,fin:T.some(i=>i.k==='f'),focus:T.map(i=>i.t.name),min:minOf(T,B.S)};
 };
 window.kcPlanLabel=function(){
-  const t=window.kcPlanToday();if(!t)return null;
-  const j=t.days===0?'aujourd’hui':t.days===1?'demain':'J-'+t.days;
-  return {title:'Planning · '+t.exam.name+' ('+j+')',
-    sub:t.left?`${t.left} question${t.left>1?'s':''} ${t.fin?'· révision générale':'· '+(t.focus.slice(0,2).join(', ')||'tes points faibles d’abord')}`:`Fait aujourd’hui (${t.done}/${t.per}) · tu peux continuer`,
-    n:t.left||Math.min(20,t.per),done:!t.left};
+  const B=act();if(!B)return null;const t=window.kcPlanToday(),T=B.days[0]?B.days[0].L:[],n=k=>T.filter(i=>i.k===k).length;
+  const j=t.days===0?'aujourd’hui':t.days===1?'demain':'J-'+t.days,say=['v','r','q','f'].map(k=>n(k)?`${n(k)} ${KD[k][n(k)>1?3:2]}`:'').filter(Boolean).join(', ');
+  if(!T.length&&!t.done)return {title:`Planning · ${t.exam.name} (${j})`,sub:B.days[0]&&B.days[0].off?'Jour de repos':'Rien de prévu aujourd’hui',n:0,done:true};
+  return {title:`Planning · ${t.exam.name} (${j})`,sub:t.left?`${say} · ≈ ${hm(t.min)}`:`Journée terminée : ${t.done} sur ${t.per}`,n:t.left,done:!t.left};
 };
 window.kcDailySRS=function(n){
-  const B=cur();
-  if(B){const t=window.kcPlanToday();return todayQs(B,t.left||Math.min(20,B.per));}
+  const B=act();if(B){const T=(B.days[0]?B.days[0].L:[]).filter(i=>i.k!=='v'&&i.t.c),Q=T.filter(i=>i.k==='q'),C=(Q.length?Q:T).map(i=>i.t.c);if(C.length){const q=pickQs(C,n||20);if(q.length)return q;}}
   return typeof _daily==='function'?_daily(n):[];
 };
-window.kcPlanLaunch=function(id){
-  const ex=id?exams().find(e=>e.id===id):activeExam();
-  if(!ex){if(typeof _launch==='function')return _launch();return;}
-  const B=id?build(ex):cur()||build(ex);
-  const left=Math.max(0,B.per-doneToday(ex)),n=left||Math.min(20,B.per);
-  const qs=todayQs(B,n);
-  if(!qs.length){notify('Ajoute des questions aux matières de cet examen','err');return;}
-  try{rBack='home';}catch(e){}
-  try{const d=$('kc-dlg');if(d)d.remove();}catch(e){}
-  if(typeof launchS==='function')launchS(shuf(qs.slice()),'Planning · '+ex.name,false,false,false,false,false);
-};
+window.kcPlanLaunch=function(){window.kcPlanOpen();};
 window.kcLaunchDailySRS=function(){
-  if(activeExam()&&cur())return window.kcPlanLaunch();
+  const B=act();if(B){const qs=window.kcDailySRS(30);if(qs.length&&typeof launchS==='function'){launchS(shuf(qs.slice()),'Planning · QCM du jour',false,false,false,false,false);return;}}
   return typeof _launch==='function'?_launch():undefined;
 };
-/* suivi : chaque réponse à une question de l'examen actif compte pour le jour */
+function runQcm(t){
+  const qs=pickQs([t.c],30);if(!qs.length){notify('Ce cours n’a pas encore de QCM','err');return;}
+  try{rBack='planning';}catch(e){}launchS(shuf(qs),'Planning · '+t.name,false,false,false,false,false);
+}
+/* 10 réponses (ou toutes) à un cours prévu en QCM aujourd'hui → coché tout seul, noté d'après les bonnes réponses */
+const CNT={};
 (function hook(){
-  const orig=window.recordAnswer;
-  if(typeof orig!=='function'){setTimeout(hook,400);return;}
-  if(orig._kcPlan)return;
-  const w=function(qid){
-    const r=orig.apply(this,arguments);
-    try{
-      const ex=activeExam();
-      if(ex){const P=_cache&&_cache.id===ex.id?_cache.B:null;const cid=P?new Set(P.courses.map(x=>x.c.id)):poolOf(ex).cid;
-        const q=(G('questions',[])||[]).find(x=>x.id===qid);
-        if(q&&cid.has(q.courseId)){const L=J('kp_plan_log',{});const o=L[ex.id]||(L[ex.id]={});const k=dk(new Date());o[k]=(o[k]||0)+1;JS('kp_plan_log',L);}}
-    }catch(e){}
-    return r;
-  };
+  const orig=window.recordAnswer;if(typeof orig!=='function'){setTimeout(hook,400);return;}if(orig._kcPlan)return;
+  const w=function(qid,ok){const r=orig.apply(this,arguments);
+    try{const q=(G('questions',[])||[]).find(x=>x.id===qid);if(q){const k=TODAY()+q.courseId,c=CNT[k]||(CNT[k]={s:new Set(),ok:0});if(!c.s.has(qid)){c.s.add(qid);if(ok)c.ok++;}
+      const tot=(qBy()[q.courseId]||[]).length;if(!c.f&&c.s.size>=Math.min(10,tot||10)){const B=act();if(B){const i=(B.days[0]?B.days[0].L:[]).find(z=>z.t.c&&z.t.c.id===q.courseId&&z.k!=='v');if(i){c.f=1;tick(i.t.id,i.k,c.ok/c.s.size>=.8?1:c.ok/c.s.size<.5?3:2);notify(`Planning : « ${i.t.name} » coché`);}}}}}catch(e){}
+    return r;};
   w._kcPlan=true;window.recordAnswer=w;
 })();
 
-/* ───────── Fenêtre ───────── */
-let VIEW={id:null,add:false};
-function examForm(){
-  const F=(G('folders',[])||[]).filter(f=>f.type!=='annales'&&!arch(f.id));
-  return `<div class="kpl-add">
-    <div class="kpl-add-r"><label><span>Examen</span><input class="fi" id="kpl-n" maxlength="60" placeholder="ex : Partiel d’anatomie"></label>
-      <label><span>Date</span><input class="fi" id="kpl-d" type="date" min="${dk(new Date())}"></label></div>
-    ${F.length?`<div class="kpl-lbl">Matières à réviser <small>(rien de coché = toutes)</small></div><div class="kpl-fs">${F.map(f=>`<label class="kpl-f"><input type="checkbox" value="${esc(f.id)}"><i style="background:${esc(f.color||'var(--kc-primary)')}"></i>${esc(f.name)}</label>`).join('')}</div>`
-      :'<small class="kpl-lbl">Tu n’as pas encore de matière : le planning utilisera toutes tes questions.</small>'}
-    <div class="kpl-add-f"><button class="btn btn-g btn-sm" data-pl="cancel">Annuler</button><button class="btn btn-p btn-sm" data-pl="save">Créer mon planning</button></div></div>`;
+/* ───────── La page ───────── */
+const V={mode:'',at:0,sel:'',x:''};
+const ic=(n,c)=>`<span class="ms${c?' '+c:''}" aria-hidden="true">${n}</span>`;
+const pl=(n,a,b)=>n+' '+(n>1?(b||a+'s'):a);
+const small=()=>innerWidth<=760;
+const dLong=d=>d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+const jx=n=>n===0?'aujourd’hui':n===1?'demain':'dans '+n+' jours';
+function row(i,B,today){
+  const t=i.t,done=i.done,n=done?0:i.n,sub=i.k==='v'?'Première fois':i.k==='f'?'Révision générale':i.k==='q'?(t.c&&(qBy()[t.c.id]||[]).length?pl((qBy()[t.c.id]||[]).length,'question'):'Teste-toi sans regarder le cours'):`${n+1}e fois que tu le vois`;
+  return `<li class="kp5-i${done?' ok':''}" style="--c:${esc(i.x.col)}"><button type="button" class="kp5-ck" ${today?`data-p5="${done?'un':'ck'}" data-t="${esc(t.id)}" data-k="${i.k}"`:'disabled'} role="checkbox" aria-checked="${!!done}" aria-label="${esc(t.name)}">${done?ic('check'):''}</button>
+    <span class="kp5-n"><b translate="no">${esc(t.name)}</b><small><span translate="no">${esc(i.x.ex.name)}</span> · ${done?KD[i.k][0]:sub}</small></span>
+    ${done&&today?`<span class="kp5-r" role="group" aria-label="C’était comment ?">${[[1,'Facile'],[2,'Moyen'],[3,'Difficile']].map(([v,l])=>`<button type="button" data-p5="rate" data-t="${esc(t.id)}" data-v="${v}" aria-pressed="${(i.r||2)===v}">${l}</button>`).join('')}</span>`
+      :!done&&today?`${t.c?`<button type="button" class="btn btn-g btn-sm" data-p5="${i.k==='q'?'qcm':'open'}" data-t="${esc(t.id)}">${i.k==='q'?'Faire le QCM':'Ouvrir'}</button>`:''}<button type="button" class="k178-m" data-p5="late" data-t="${esc(t.id)}" title="Reporter à demain" aria-label="Reporter à demain">${ic('event_repeat')}</button>`:''}</li>`;
 }
-function bodyHTML(){
-  const all=exams().filter(e=>e.date&&daysTo(e)>=0).sort((a,b)=>a.date<b.date?-1:1);
-  if(!VIEW.id||!all.some(e=>e.id===VIEW.id))VIEW.id=(activeExam()||all[0]||{}).id||null;
-  const tabs=all.length?`<div class="kpl-tabs">${all.map(e=>`<button class="${e.id===VIEW.id?'on':''}" data-pl="tab" data-id="${esc(e.id)}"><b>${esc(e.name)}</b><small>${daysTo(e)===0?'aujourd’hui':'J-'+daysTo(e)}</small></button>`).join('')}<button class="kpl-plus" data-pl="add" title="Ajouter un examen"><span class="ms">add</span></button></div>`:'';
-  if(VIEW.add||!all.length)return tabs+(all.length?'':`<div class="kpl-empty"><span class="ms">event_upcoming</span><b>Entre la date de ton examen</b><small>City Work te fait un programme jour par jour : un nombre de questions par jour, tes points faibles d’abord, puis une révision générale les 3 derniers jours.</small></div>`)+examForm();
-  const ex=all.find(e=>e.id===VIEW.id),B=build(ex),cf=cfg(ex.id),L=log(ex.id),tk=dk(new Date());
-  if(!B.total)return tabs+`<div class="kpl-empty"><span class="ms">help</span><b>Aucune question dans les matières de cet examen</b><small>Ajoute des QCM à tes cours (import, Atelier IA…) ou choisis d’autres matières.</small><button class="btn btn-g btn-sm" data-pl="del" data-id="${esc(ex.id)}">Supprimer cet examen</button></div>`;
-  const acq=B.total-B.todo,pct=Math.round(acq*100/B.total),done=L[tk]||0;
-  const PER=['auto',15,25,35,50,75];
-  const head=`<div class="kpl-sum">
-      <div class="kpl-ring" style="--p:${pct}"><b>${pct}%</b><small>acquis</small></div>
-      <div class="kpl-sum-t"><b>${esc(ex.name)}</b><span>${parseD(ex.date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · ${B.D===0?'aujourd’hui':B.D===1?'demain':'dans '+B.D+' jours'}</span>
-        <small>${B.total} questions · ${acq} acquises · ${B.todo} à travailler</small></div>
-      <div class="kpl-on"><label class="kpl-sw"><input type="checkbox" data-pl="on"${cf.on?' checked':''}><i></i></label><small>${cf.on?'Planning actif':'En pause'}</small></div>
-    </div>
-    <div class="kpl-per"><span>Questions par jour</span>${PER.map(v=>`<button class="${String(cf.perDay)===String(v)?'on':''}" data-pl="per" data-v="${v}">${v==='auto'?'Auto · '+B.per:v}</button>`).join('')}</div>`;
-  const FN={};(G('folders',[])||[]).forEach(f=>FN[f.id]=f.name);const fname=c=>FN[c.folderId]||'';
-  const multi=new Set(B.courses.map(x=>x.c.folderId)).size>1;
-  const rows=B.days.map((d,i)=>{
-    const today=d.date===tk,n=today?done:0,cl=today?(n>=B.per?' ok':' now'):'';
-    const what=d.fin?'<span class="kpl-tag fin"><span class="ms">replay</span>Révision générale</span><small>Tes erreurs d’abord, puis un peu de tout</small>'
-      :d.courses.length?`<span class="kpl-cs">${d.courses.slice(0,4).map(x=>`<span title="${esc(fname(x.c))} › ${esc(x.c.name)} · ${x.mast}% acquis">${multi?`<i>${esc(fname(x.c))}</i>`:''}${esc(x.c.name)}<em>${x.mast}%</em></span>`).join('')}${d.courses.length>4?`<span>+${d.courses.length-4}</span>`:''}</span>`:'<small>Points faibles</small>';
-    return `<div class="kpl-day${cl}">
-      <div class="kpl-dd"><b>${today?'Auj.':WD[d.d.getDay()]}</b><span>${d.d.getDate()} ${MO[d.d.getMonth()]}</span></div>
-      <div class="kpl-dw">${what}</div>
-      <div class="kpl-dn"><span>${today?`<b>${Math.min(n,B.per)}</b> / `:''}${B.per}</span><small>questions</small></div>
-      ${today?`<button class="btn btn-p btn-sm" data-pl="go">${n>=B.per?'Encore':'Réviser'}</button>`:''}
-    </div>`;
-  }).join('');
-  const examDay=`<div class="kpl-day exam"><div class="kpl-dd"><b>${WD[parseD(ex.date).getDay()]}</b><span>${parseD(ex.date).getDate()} ${MO[parseD(ex.date).getMonth()]}</span></div><div class="kpl-dw"><span class="kpl-tag ex"><span class="ms">school</span>Jour de l’examen</span><small>Bonne chance !</small></div></div>`;
-  const past=Object.keys(L).filter(k=>k<tk).sort().slice(-7);
-  return tabs+head+`<div class="kpl-days">${rows}${examDay}</div>`
-    +(past.length?`<div class="kpl-past"><span class="ms">history</span>Derniers jours : ${past.map(k=>`<span>${parseD(k).getDate()} ${MO[parseD(k).getMonth()]} · <b>${L[k]}</b></span>`).join('')}</div>`:'')
-    +`<div class="kpl-note"><span class="ms">autorenew</span>Le programme se recalcule chaque jour d’après tes réponses : si tu rates un jour, le reste se répartit tout seul.</div>
-     <div class="kpl-foot2"><button class="kpl-lnk" data-pl="del" data-id="${esc(ex.id)}"><span class="ms">delete</span>Supprimer l’examen</button></div>`;
+function todayHTML(B){
+  const T=B.days[0]?B.days[0].L:[],D=doneOn(B,B.day),n=T.length+D.length,all=D.concat(T),off=B.days[0]&&B.days[0].off;
+  const nx=B.days.find(d=>d.k>0&&d.L.length);
+  const head=`<div class="kp5-th"><div><h2>${dLong(new Date()).replace(/^./,c=>c.toUpperCase())}</h2><p>${T.length?`${pl(T.length,'séance')} · ≈ ${hm(minOf(T,B.S))}`:n?'Tout est fait pour aujourd’hui, bravo !':off?'Jour de repos. Profite !':'Rien de prévu aujourd’hui.'}${!T.length&&nx?` Prochaine séance ${jx(nx.k)}.`:''}</p></div>${n?`<span class="kp5-pc" style="--p:${Math.round(D.length/n*100)}"><b>${D.length}/${n}</b></span>`:''}</div>`;
+  return `<section class="kp5-today">${head}${['v','r','q','f'].map(k=>{const L=all.filter(i=>i.k===k);return L.length?`<div class="kp5-g"><h3>${ic(KD[k][1])}${KD[k][0]}<small>${L.filter(i=>i.done).length}/${L.length}</small></h3><ul>${L.map(i=>row(i,B,1)).join('')}</ul></div>`:'';}).join('')}</section>`;
 }
-let DLG=null;
-function render(){const b=DLG&&DLG.el.querySelector('.kc-dlg-b');if(b){const sc=b.scrollTop;b.innerHTML=bodyHTML();b.scrollTop=sc;}_cache=null;}
-window.kcPlanOpen=function(id){
-  if(typeof window.kcDlg!=='function')return false;
-  VIEW={id:id||null,add:false};
-  DLG=window.kcDlg({title:'Planning de révision',sub:'Un programme jour par jour jusqu’à ton examen',icon:'event_upcoming',body:bodyHTML(),foot:false,
-    onOpen:bg=>{bg.classList.add('kpl-dlg');
-      bg.addEventListener('click',e=>{
-        const b=e.target.closest('[data-pl]');if(!b)return;const a=b.dataset.pl;
-        if(a==='tab'){VIEW.id=b.dataset.id;VIEW.add=false;render();}
-        else if(a==='add'){VIEW.add=true;render();setTimeout(()=>$('kpl-n')&&$('kpl-n').focus(),30);}
-        else if(a==='cancel'){VIEW.add=false;render();}
-        else if(a==='per'){setCfg(VIEW.id,{perDay:b.dataset.v==='auto'?'auto':+b.dataset.v});render();refreshHome();}
-        else if(a==='go'){const i=VIEW.id;DLG.close();setTimeout(()=>window.kcPlanLaunch(i),200);}
-        else if(a==='del'){const i=b.dataset.id;(typeof kcConfirm==='function'?kcConfirm('Supprimer cet examen et son planning ?',{danger:true}):Promise.resolve(true)).then(ok=>{
-            if(!ok)return;if(typeof saveExamsV2==='function')saveExamsV2(exams().filter(x=>x.id!==i));VIEW.id=null;render();refreshHome();});}
-        else if(a==='save'){
-          const n=($('kpl-n').value||'').trim(),d=$('kpl-d').value;
-          if(!n){notify('Donne un nom à l’examen','err');return;}if(!d){notify('Choisis la date','err');return;}
-          const f=[...DLG.el.querySelectorAll('.kpl-f input:checked')].map(x=>x.value);
-          const id='ex'+Date.now().toString(36);
-          if(typeof saveExamsV2==='function')saveExamsV2(exams().concat([{id,name:n,date:d,folderIds:f}]));
-          setCfg(id,{on:true,perDay:'auto'});VIEW={id,add:false};render();refreshHome();notify('Planning créé','ok');
-        }
-      });
-      bg.addEventListener('change',e=>{if(e.target.matches('[data-pl="on"]')){setCfg(VIEW.id,{on:e.target.checked});render();refreshHome();}});
-    },onClose:()=>{DLG=null;refreshHome();}});
-  return true;
-};
-function refreshHome(){_cache=null;try{if(typeof renderHome==='function'&&document.body.dataset.screen==='home')renderHome();}catch(e){}}
+function examHTML(B){
+  return `<div class="k176-sec">Mes examens <small>${B.X.length}</small></div><div class="kp5-ex">${B.X.map(x=>{const N=x.T.length,r=x.r;
+    const st=!N?['warn','playlist_add','Choisis les thèmes à réviser']:!x.c.on?['','pause','En pause']:x.D===0?['','school','C’est aujourd’hui. Bonne chance !']:r&&r.miss?['bad','warning',`${pl(r.miss,'thème')} ne ${r.miss>1?'rentrent':'rentre'} pas avant l’examen`]:r&&r.min<2&&x.D>4?['warn','bolt','Serré : certains thèmes ne seront vus qu’une fois']:['good','check_circle',`Dans les temps · chaque thème vu ${r?Math.max(1,Math.round(r.avg)):0} fois`];
+    return `<article class="kp5-x" style="--c:${esc(x.col)}"><header><b translate="no">${esc(x.ex.name)}</b><button type="button" class="k178-m" data-p5="menu" data-x="${esc(x.ex.id)}" aria-label="Options" title="Options">${ic('more_horiz')}</button></header>
+      <p>${dLong(parseD(x.ex.date))} · <strong>${jx(x.D)}</strong></p>
+      ${N?`<div class="kp5-b" role="img" aria-label="${x.solid} solides, ${x.seen-x.solid} en cours, ${N-x.seen} pas vus">${[['m',x.solid],['l',x.seen-x.solid],['n',N-x.seen]].map(([c,n])=>n?`<i class="${c}" style="flex:${n}"></i>`:'').join('')}</div><small>${x.seen} thème${x.seen>1?'s':''} vu${x.seen>1?'s':''} sur ${N}, ${x.solid} solide${x.solid>1?'s':''}</small>`:''}
+      <div class="kp5-s ${st[0]}">${ic(st[1])}<span>${st[2]}</span></div>
+      ${!N?`<button type="button" class="btn btn-g btn-sm" data-p5="themes" data-x="${esc(x.ex.id)}">Ajouter des thèmes</button>`:x.need&&x.need>B.S.n1?`<button type="button" class="btn btn-p btn-sm" data-p5="cap" data-v="${x.need}">Passer à ${x.need} nouveaux thèmes par jour</button>`:r&&r.miss?'<small>Trop court pour tout voir : garde les thèmes les plus importants.</small>':''}</article>`;}).join('')}</div>`;
+}
+/* une case de jour */
+function cellL(B,date){const d=B.days.find(z=>z.date===date);return {done:doneOn(B,date),todo:d?d.L:[],off:d?d.off:B.off(idx(date)),ex:B.X.filter(x=>x.ex.date===date)};}
+function chip(i){return `<span class="kp5-c k-${i.k}${i.done?' ok':''}" style="--c:${esc(i.x.col)}" title="${esc(KD[i.k][0]+' · '+i.t.name+' · '+i.x.ex.name)}">${ic(i.done?'check':KD[i.k][1])}<b translate="no">${esc(i.t.name)}</b></span>`;}
+function calHTML(B){
+  const mode=V.mode||(small()?'list':'week'),t=B.day;let h='',ttl='';
+  const mon=d=>{const x=day0(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return x;};
+  if(mode==='month'){const now=new Date(),f=new Date(now.getFullYear(),now.getMonth()+V.at,1),s=mon(f);ttl=f.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+    h='<div class="kp5-m"><div class="kp5-wd">'+['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(x=>`<span>${x}</span>`).join('')+'</div><div class="kp5-mg">';
+    for(let i=0;i<42;i++){const d=new Date(s);d.setDate(s.getDate()+i);if(i===35&&d.getMonth()!==f.getMonth())break;const k=dk(d),c=cellL(B,k),L=c.done.concat(c.todo),n=z=>L.filter(x=>x.k===z).length;
+      h+=`<button type="button" class="kp5-d${d.getMonth()!==f.getMonth()?' out':''}${k===t?' now':''}${c.off&&!L.length?' off':''}${V.sel===k?' sel':''}" data-p5="day" data-d="${k}" aria-label="${esc(dLong(d))}, ${pl(L.length,'séance')}"><b>${d.getDate()}</b>${c.ex.map(x=>`<em style="--c:${esc(x.col)}" translate="no">${esc(x.ex.name)}</em>`).join('')}<span>${['v','r','q','f'].map(z=>n(z)?`<i class="k-${z}">${ic(KD[z][1])}${n(z)}</i>`:'').join('')}</span></button>`;}
+    h+='</div></div>';if(V.sel)h+=dayHTML(B,V.sel);}
+  else{const s=day0(new Date());s.setDate(s.getDate()+7*V.at);const e=new Date(s);e.setDate(s.getDate()+6);ttl=!V.at?'7 prochains jours':`${s.getDate()} ${s.getMonth()!==e.getMonth()?MO[s.getMonth()]+' ':''}au ${e.getDate()} ${MO[e.getMonth()]}`;
+    h=`<div class="kp5-w${mode==='list'?' li':''}">`;for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);const k=dk(d),c=cellL(B,k),L=c.done.concat(c.todo),past=k<t;
+      h+=`<div class="kp5-dd${k===t?' now':''}${past?' past':''}"><header><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b>${c.todo.length?`<small>${hm(minOf(c.todo,B.S))}</small>`:''}</header>${c.ex.map(x=>`<span class="kp5-e" style="--c:${esc(x.col)}">${ic('school')}<b translate="no">${esc(x.ex.name)}</b></span>`).join('')}${L.map(chip).join('')||(c.ex.length?'':`<span class="kp5-no">${c.off?'Repos':past?'':'Libre'}</span>`)}</div>`;}
+    h+='</div>';}
+  return `<section class="kp5-cal"><div class="kp5-ch"><h2>Calendrier</h2><div class="kp-seg" role="group" aria-label="Affichage">${[[small()?'list':'week','Semaine'],['month','Mois']].map(([k,l])=>`<button type="button" class="kp-seg-b${mode===k||mode!=='month'&&k!=='month'?' active':''}" data-p5="mode" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="kp5-nv"><button type="button" class="k178-ib" data-p5="nav" data-v="-1" aria-label="Avant">${ic('chevron_left')}</button><button type="button" class="kp5-now" data-p5="nav" data-v="0">${esc(ttl)}</button><button type="button" class="k178-ib" data-p5="nav" data-v="1" aria-label="Après">${ic('chevron_right')}</button></div></div>${h}
+    <div class="kp5-lg">${['v','r','q','f'].map(k=>`<span class="k-${k}">${ic(KD[k][1])}${KD[k][0]}</span>`).join('')}</div></section>`;
+}
+function dayHTML(B,k){const c=cellL(B,k),L=c.done.concat(c.todo),i=idx(k);
+  return `<div class="kp5-one"><header><b>${dLong(parseD(k)).replace(/^./,x=>x.toUpperCase())}</b>${i>0?`<button type="button" class="btn btn-g btn-sm" data-p5="rest" data-d="${k}">${ic(B.S.offD.includes(k)?'work_history':'event_busy')}${B.S.offD.includes(k)?'Je travaille ce jour-là':'Je ne peux pas ce jour-là'}</button>`:''}</header>${L.length?`<ul>${L.map(z=>row(z,B,0)).join('')}</ul>`:`<p>${c.off?'Jour de repos.':'Rien de prévu.'}</p>`}</div>`;}
+function whyHTML(B){
+  const x=B.X.find(z=>z.r&&z.T.length);if(!x)return '';const d=B.days,seq=[];const t=x.T.find(z=>x.S.get(z.id).n===0)||x.T[0];d.forEach(z=>z.L.forEach(i=>{if(i.t.id===t.id&&i.x===x)seq.push([z.date,i.k]);}));
+  return `<details class="kp5-why"><summary>${ic('science')}Pourquoi ce rythme ?${ic('expand_more','kp5-cv')}</summary><div>
+    <p>On oublie vite après une première lecture. Revoir juste avant d’oublier, avec des écarts de plus en plus grands, retient beaucoup plus longtemps que tout relire la veille.</p>
+    ${seq.length>1?`<p>Exemple avec <b translate="no">${esc(t.name)}</b> :</p><ol class="kp5-seq">${seq.map(([k,z],i)=>`<li class="k-${z}">${ic(KD[z][1])}<b>${KD[z][0]}</b><small>${WD[parseD(k).getDay()]} ${parseD(k).getDate()} ${MO[parseD(k).getMonth()]}${i?` (+${Math.round((parseD(k)-parseD(seq[i-1][0]))/864e5)} j)`:''}</small></li>`).join('')}</ol>`:''}
+    <ul><li>L’écart entre deux séances dépend du temps qui reste avant l’examen (Cepeda et ses collègues, 2008).</li><li>Se tester fait plus retenir que relire : une séance sur deux est un QCM.</li><li>Au moins trois rappels par thème quand le temps le permet (Rawson et Dunlosky).</li><li>Un thème noté « Difficile » revient deux fois plus vite, un thème « Facile » plus tard.</li><li>Les derniers jours : plus rien de nouveau, une révision générale, les thèmes fragiles d’abord.</li><li>Un jour raté ? Le reste se répartit tout seul le lendemain.</li></ul>
+    <p class="kp5-src"><a href="https://pubmed.ncbi.nlm.nih.gov/19076480/" target="_blank" rel="noopener">Étude sur les écarts entre les révisions</a> · <a href="https://journals.sagepub.com/doi/full/10.1177/09637214221100484" target="_blank" rel="noopener">Étude sur les rappels successifs</a></p></div></details>`;
+}
+function draw(){
+  const R=$('kp5-root');if(!R)return;let B;try{B=build(1);}catch(e){console.error('[planning]',e);R.innerHTML='<p>Planning indisponible : recharge la page.</p>';return;}
+  const S=B.S,y=scrollY;
+  R.innerHTML=`<header class="hub-header kc-pagehead k176-h k178-head"><button class="hub-back" onclick="typeof navBack==='function'?navBack():switchTab('home')" aria-label="Retour">${ic('arrow_back')}</button><div class="k176-ht"><p class="hub-kicker">Organiser</p><h1 class="hub-title">Mon planning</h1></div>
+    <div class="k178-acts">${B.X.length?`<button type="button" class="btn btn-g" data-p5="set">${ic('tune')}Mon rythme</button>`:''}<button type="button" class="btn btn-p" data-p5="add">${ic('add')}Ajouter un examen</button></div></header>
+  ${!B.X.length?`<div class="kp5-0"><span class="k178-sq">${ic('event_upcoming')}</span><h2>Ton planning jusqu’à l’examen</h2><p>Donne la date de ton examen et tes thèmes. Le site calcule, jour par jour, quoi découvrir, quoi revoir et quand faire un QCM, selon ce que tu peux faire dans une journée.</p><button type="button" class="btn btn-p" data-p5="add">${ic('add')}Ajouter mon premier examen</button></div>`
+   :`<button type="button" class="kp5-rh" data-p5="set"><span>${ic('menu_book')}<b>${S.n1}</b> nouveau${S.n1>1?'x':''}</span><span>${ic('replay')}<b>${S.rev}</b> à revoir</span><span>${ic('quiz')}<b>${S.qcm}</b> QCM</span><small>au maximum par jour${S.off.length?` · repos : ${S.off.map(d=>WD[d]).join(' ')}`:''}</small><em>Changer</em></button>
+    <div class="kp5-top">${todayHTML(B)}<div>${examHTML(B)}</div></div>${calHTML(B)}${whyHTML(B)}`}`;
+  scrollTo(0,y);
+}
+window.kcPlanRender=draw;
+window.kcPlanOpen=function(id){V.x=id||'';showScreen('planning');if(!exams().some(e=>e.date&&daysTo(e)>=0)&&(G('folders',[])||[]).length+(G('partielGroups',[])||[]).length>=0&&!window._kobOn)setTimeout(()=>{if(document.body.dataset.screen==='planning'&&!$('kc-dlg'))addDlg();},250);return true;};
 
-/* ───────── Boutons d'entrée ───────── */
-function buttons(){
-  const pg=document.querySelector('#pg-list-view .btn.btn-sm.btn-g');
-  if(pg&&!$('kpl-btn-pg')){const b=document.createElement('button');b.id='kpl-btn-pg';b.className='btn btn-sm btn-g';
-    b.innerHTML='<span class="ms">event_upcoming</span> Planning auto';b.onclick=()=>window.kcPlanOpen();pg.parentNode.insertBefore(b,pg);}
-  const em=document.querySelector('#modal-exam-manager .md');
-  if(em&&!em.querySelector('.kpl-em')){const b=document.createElement('button');b.className='btn btn-p kpl-em';b.style.cssText='margin:0 20px 16px;width:calc(100% - 40px);justify-content:center';
-    b.innerHTML='<span class="ms" style="font-size:16px">event_upcoming</span> Voir mon planning jour par jour';b.onclick=()=>{if(typeof closeModal==='function')closeModal('modal-exam-manager');window.kcPlanOpen();};em.appendChild(b);}
+/* ───────── Fenêtres ───────── */
+const step=(k,l,v,min,max,u)=>`<div class="kp5-st"><span>${l}</span><div><button type="button" data-s="${k}" data-v="-1" aria-label="Moins">${ic('remove')}</button><b data-o="${k}" data-min="${min}" data-max="${max}" data-u="${u||''}">${v}${u?' '+u:''}</b><button type="button" data-s="${k}" data-v="1" aria-label="Plus">${ic('add')}</button></div></div>`;
+function steps(bg,o,stp){bg.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const k=b.dataset.s,x=bg.querySelector(`[data-o="${k}"]`);o[k]=Math.max(+x.dataset.min,Math.min(+x.dataset.max,o[k]+(+b.dataset.v)*(stp&&stp[k]||1)));x.textContent=o[k]+(x.dataset.u?' '+x.dataset.u:'');bg.dispatchEvent(new Event('kp5'));});}
+const segs=(n,v,L)=>`<div class="kp5-sg" role="radiogroup">${L.map(([k,t,d])=>`<label><input type="radio" name="${n}" value="${k}"${String(v)===String(k)?' checked':''}><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span></label>`).join('')}</div>`;
+function setDlg(){
+  const S=caps(),o={n1:S.n1,rev:S.rev,qcm:S.qcm,mV:S.mV,mR:S.mR,mQ:S.mQ};
+  window.kcDlg({title:'Mon rythme',icon:'tune',body:`<div class="kp5-f"><h4>Ce que je peux faire au maximum dans une journée</h4>${step('n1','Thèmes que je vois pour la première fois',o.n1,1,20)}${step('rev','Thèmes que je revois (plus facile)',o.rev,1,40)}${step('qcm','QCM',o.qcm,1,30)}
+    <h4>Temps qu’il me faut</h4>${step('mV','Un nouveau thème',o.mV,5,240,'min')}${step('mR','Un thème à revoir',o.mR,5,120,'min')}${step('mQ','Un QCM',o.mQ,5,120,'min')}<p class="kp5-tot"></p>
+    <h4>Jours de repos</h4><div class="kp5-wk">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" value="${d}"${S.off.includes(d)?' checked':''}><span>${['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'][d]}</span></label>`).join('')}</div></div>`,
+    foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Recalculer</button>',
+    onOpen(bg){steps(bg,o,{mV:5,mR:5,mQ:5});const t=()=>{bg.querySelector('.kp5-tot').textContent=`Journée la plus chargée : ≈ ${hm(o.n1*o.mV+o.rev*o.mR+o.qcm*o.mQ)}`;};bg.addEventListener('kp5',t);t();},
+    onOk(bg){const off=[...bg.querySelectorAll('.kp5-wk input:checked')].map(x=>+x.value);if(off.length>6){notify('Garde au moins un jour de travail','err');return false;}setCaps(Object.assign(o,{off}));drop();draw();home();}});
 }
-document.addEventListener('click',()=>setTimeout(buttons,80),true);
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buttons);else setTimeout(buttons,300);
+const PACE=[['calm','Tranquille','Les thèmes nouveaux sont étalés jusqu’au bout'],['norm','Équilibré','Conseillé : tout est vu aux deux tiers du temps'],['fast','Rapide','Je vois tout dès le début, puis je révise']],
+  GOAL=[['exam','Réussir cet examen','Les révisions sont calées sur la date'],['long','Retenir longtemps','Des écarts plus grands, pour s’en souvenir des mois après']],
+  START=[[0,'Dès aujourd’hui','Conseillé : plus c’est long, mieux on retient'],[30,'30 jours avant',''],[14,'14 jours avant',''],[7,'7 jours avant','Très court']];
+const extra=(c,D)=>`<div class="kp5-l">Je commence</div>${segs('kp5s',c.start,START.filter(s=>!s[0]||D==null||D>s[0]||c.start===s[0]))}<div class="kp5-l">Répartition</div>${segs('kp5p',c.pace,PACE)}<div class="kp5-l">But</div>${segs('kp5g',c.goal,GOAL)}`;
+const val=(bg,n)=>{const x=bg.querySelector(`input[name="${n}"]:checked`);return x?x.value:'';};
+const readX=bg=>({start:+val(bg,'kp5s')||0,pace:val(bg,'kp5p')||'norm',goal:val(bg,'kp5g')||'exam',on:true});
+/* thèmes : une matière du site, une liste collée, ou juste un nombre */
+function srcHTML(){
+  const F=(G('folders',[])||[]).filter(f=>f.type!=='annales'&&!f.isAnnale&&!arch(f.id)),C=G('courses',[])||[],n=id=>C.filter(c=>c.folderId===id).length,L=F.filter(f=>n(f.id));
+  return `<div class="kp5-l">Mes thèmes</div><div class="kp-seg kp5-src3">${(L.length?[['f','Une matière du site']]:[]).concat([['n','Un nombre'],['l','Une liste']]).map(([k,t],i)=>`<button type="button" class="kp-seg-b${i?'':' active'}" data-src="${k}">${t}</button>`).join('')}</div>
+    <div data-pan="f"${L.length?'':' hidden'}><div class="kpl-fs">${L.map(f=>`<label class="kpl-f"><input type="checkbox" value="${esc(f.id)}"><i style="background:${esc(f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(f.name)}</span><small>${n(f.id)}</small></label>`).join('')}</div></div>
+    <div data-pan="n"${L.length?' hidden':''}><label class="kp5-nb">Combien de thèmes ?<input class="fi" type="number" min="1" max="200" value="20" id="kp5-nb"></label></div>
+    <div data-pan="l" hidden><textarea class="fi" id="kp5-li" rows="5" placeholder="Un thème par ligne" aria-label="Un thème par ligne"></textarea></div>`;
+}
+function wireSrc(bg){bg.addEventListener('click',e=>{const b=e.target.closest('[data-src]');if(!b)return;bg.querySelectorAll('[data-src]').forEach(x=>x.classList.toggle('active',x===b));bg.querySelectorAll('[data-pan]').forEach(p=>{p.hidden=p.dataset.pan!==b.dataset.src;});});}
+/* → {f:[matières]} ou {names:[…]} ou null */
+function readSrc(bg){const k=bg.querySelector('[data-src].active').dataset.src;
+  if(k==='f'){const f=[...bg.querySelectorAll('.kpl-f input:checked')].map(x=>x.value);if(!f.length){notify('Coche au moins une matière','err');return null;}return {f};}
+  if(k==='n'){const n=Math.round(+bg.querySelector('#kp5-nb').value);if(!(n>0&&n<=200)){notify('Donne le nombre de thèmes (1 à 200)','err');return null;}return {names:Array.from({length:n},(_,i)=>'Thème '+(i+1))};}
+  const L=bg.querySelector('#kp5-li').value.split('\n').map(x=>x.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean).slice(0,200);if(!L.length){notify('Écris un thème par ligne','err');return null;}return {names:L};}
+const nid=()=>typeof uid==='function'?uid():Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function addThemes(gid,names){const P=G('partiels',null);names.forEach(n=>P.push({id:nid(),name:n,status:'todo',confidence:1,groupId:gid}));}
+function addDlg(){
+  const S=caps(),o={n1:S.n1,rev:S.rev,qcm:S.qcm},first=!exams().some(e=>daysTo(e)>=0),c={start:0,pace:'norm',goal:'exam'},m=new Date();m.setDate(m.getDate()+1);
+  window.kcDlg({title:'Ajouter un examen',icon:'event_upcoming',body:`<div class="kp5-f"><div class="kp5-2"><label>Nom<input class="fi" id="kp5-nm" maxlength="60" placeholder="Partiel d’anatomie" autocomplete="off"></label><label>Date<input class="fi" id="kp5-dt" type="date" min="${dk(m)}"></label></div>
+    ${srcHTML()}${first?`<div class="kp5-l">Par jour, je peux faire au maximum</div>${step('n1','Thèmes que je vois pour la première fois',o.n1,1,20)}${step('rev','Thèmes que je revois (plus facile)',o.rev,1,40)}${step('qcm','QCM',o.qcm,1,30)}`:''}
+    <details class="kp5-more"><summary>Plus de réglages${ic('expand_more')}</summary>${extra(c,null)}</details></div>`,
+    foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Créer mon planning</button>',
+    onOpen(bg){bg.classList.add('kp5-dlg');wireSrc(bg);steps(bg,o);setTimeout(()=>{const i=bg.querySelector('#kp5-nm');if(i)i.focus();},60);},
+    onOk(bg){
+      const n=bg.querySelector('#kp5-nm').value.trim(),d=bg.querySelector('#kp5-dt').value;if(!n){notify('Donne un nom à l’examen','err');return false;}if(!d||idx(d)<1){notify('Choisis une date à venir','err');return false;}
+      const s=readSrc(bg);if(!s)return false;let id;
+      if(s.names){const g=nid();id='_pg_'+g;saveExamsV2(getExamsV2().concat([{id,gid:g,name:n,date:d,folderIds:[]}]));   /* avant le groupe : sinon la toute première lecture de getExamsV2 l'ajoute aussi */
+        G('partielGroups',null).push({id:g,name:n,examDate:d,feel:'medium',folderId:null});addThemes(g,s.names);try{saveAll();}catch(e){}}
+      else{id='ex'+Date.now().toString(36);saveExamsV2(getExamsV2().concat([{id,name:n,date:d,folderIds:s.f}]));}
+      if(first)setCaps(o);setCfg(id,Object.assign(readX(bg),{t0:TODAY()}));drop();V.at=0;draw();home();notify('Planning créé');}});
+}
+function themesDlg(id){
+  const ex=exams().find(e=>e.id===id);if(!ex)return;
+  window.kcDlg({title:'Thèmes de « '+ex.name+' »',icon:'playlist_add',body:`<div class="kp5-f">${srcHTML()}</div>`,foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Ajouter</button>',onOpen(bg){bg.classList.add('kp5-dlg');wireSrc(bg);},
+    onOk(bg){const s=readSrc(bg);if(!s)return false;let g=groupOf(ex);
+      if(s.names){if(!g){g={id:nid(),name:ex.name,examDate:ex.date,feel:'medium',folderId:(ex.folderIds||[])[0]||null};G('partielGroups',null).push(g);saveExamsV2(getExamsV2().map(e=>e.id===id?Object.assign(e,{gid:g.id}):e));}addThemes(g.id,s.names);try{saveAll();}catch(e){}}
+      else{const L=getExamsV2();if(!L.some(e=>e.id===id))L.push({id,gid:ex.gid,name:ex.name,date:ex.date});saveExamsV2(L.map(e=>e.id===id?Object.assign(e,{folderIds:s.f}):e));}
+      drop();draw();home();}});
+}
+function editDlg(id){
+  const ex=exams().find(e=>e.id===id),c=cfg(id);if(!ex)return;
+  window.kcDlg({title:'Modifier l’examen',icon:'edit_calendar',body:`<div class="kp5-f"><div class="kp5-2"><label>Nom<input class="fi" id="kp5-nm" maxlength="60" value="${esc(ex.name)}"></label><label>Date<input class="fi" id="kp5-dt" type="date" value="${esc(ex.date)}"></label></div>${extra(c,daysTo(ex))}</div>`,
+    foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Enregistrer</button>',onOpen(bg){bg.classList.add('kp5-dlg');},
+    onOk(bg){const n=bg.querySelector('#kp5-nm').value.trim(),d=bg.querySelector('#kp5-dt').value;if(!n||!d){notify('Il faut un nom et une date','err');return false;}
+      saveExamsV2(getExamsV2().map(e=>e.id===id?Object.assign(e,{name:n,date:d}):e));const g=groupOf(ex);if(g){g.name=n;g.examDate=d;try{saveAll();}catch(e){}}
+      setCfg(id,Object.assign(readX(bg),{on:c.on}));drop();draw();home();}});
+}
+/* fichier .ics pour Google Agenda, Apple, Outlook */
+function ics(){
+  const B=build(1),z=s=>String(s).replace(/([,;\\])/g,'\\$1').replace(/\n/g,'\\n'),o=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//City Work//Planning//FR'],f=k=>k.replace(/-/g,''),nx=k=>{const d=parseD(k);d.setDate(d.getDate()+1);return f(dk(d));};
+  const ev=(id,k,t,d)=>o.push('BEGIN:VEVENT','UID:'+id+'@city-work','DTSTAMP:'+f(B.day)+'T000000Z','DTSTART;VALUE=DATE:'+f(k),'DTEND;VALUE=DATE:'+nx(k),'SUMMARY:'+z(t),'DESCRIPTION:'+z(d||''),'END:VEVENT');
+  B.days.forEach(d=>{if(d.L.length)ev('p'+d.date,d.date,`Révisions : ${pl(d.L.length,'séance')} (${hm(minOf(d.L,B.S))})`,d.L.map(i=>`${KD[i.k][0]} : ${i.t.name} (${i.x.ex.name})`).join('\n'));});
+  B.X.forEach(x=>ev('e'+x.ex.id,x.ex.date,'Examen : '+x.ex.name));o.push('END:VCALENDAR');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.join('\r\n')],{type:'text/calendar'}));a.download='planning-city-work.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function menu(b,id){
+  const c=cfg(id);if(typeof window.kcAhMenu!=='function')return;
+  window.kcAhMenu(b,[['edit','Modifier',()=>editDlg(id)],['playlist_add','Ajouter des thèmes',()=>themesDlg(id)],[c.on?'pause':'play_arrow',c.on?'Mettre en pause':'Reprendre',()=>{setCfg(id,{on:!c.on});drop();draw();home();}],['event','Envoyer vers mon agenda (.ics)',ics],
+    ['delete','Supprimer du planning',async()=>{const ex=exams().find(e=>e.id===id);if(!ex||!(await kcConfirm(`Supprimer « ${ex.name} » du planning ?${ex.gid?'\nSa matière reste dans « Mes partiels », sans date.':''}`,{danger:true,ok:'Supprimer'})))return;
+      saveExamsV2(getExamsV2().filter(e=>e.id!==id));const g=groupOf(ex);if(g){g.examDate='';try{saveAll();}catch(e){}}drop();draw();home();},'bad']]);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('#kp5-root [data-p5],.kp5-mini [data-p5]');if(!b)return;const a=b.dataset.p5,t=b.dataset.t,v=b.dataset.v;
+  if(a==='add')addDlg();else if(a==='set')setDlg();else if(a==='menu')menu(b,b.dataset.x);else if(a==='themes')themesDlg(b.dataset.x);
+  else if(a==='ck'){tick(t,b.dataset.k);draw();home();}else if(a==='un'){untick(t);draw();home();}else if(a==='rate'){tick(t,'',+v);draw();}
+  else if(a==='late'){const S=caps();S.later[t]=dk(dateAt(1));JS('kp_rp',S);drop();draw();notify('Reporté à demain');}
+  else if(a==='qcm'||a==='open'){const x=build().by.get(t);if(x&&x.t.c){if(a==='qcm')runQcm(x.t);else openCourse(x.t.c.id);}}
+  else if(a==='cap'){const S=caps();setCaps({n1:+v,rev:Math.max(S.rev,+v*2)});drop();draw();notify('Rythme changé');}
+  else if(a==='mode'){V.mode=v;V.at=0;V.sel='';draw();}else if(a==='nav'){V.at=+v?V.at+(+v):0;V.sel='';draw();}
+  else if(a==='day'){V.sel=V.sel===b.dataset.d?'':b.dataset.d;draw();}
+  else if(a==='rest'){const S=caps(),d=b.dataset.d;S.offD=S.offD.includes(d)?S.offD.filter(x=>x!==d):S.offD.filter(x=>x>=TODAY()).concat([d]);JS('kp_rp',S);drop();draw();}
+  else if(a==='go')window.kcPlanOpen();
+});
+let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(document.body.dataset.screen==='planning'&&!$('kc-dlg'))draw();},200);});
+function home(){drop();try{if(typeof renderHome==='function'&&document.body.dataset.screen==='home')renderHome();}catch(e){}}
+
+/* ───────── « Mes partiels » : la semaine à venir (gid = une seule matière) ───────── */
+window.kcPlanMini=function(gid){
+  let B;try{B=build();}catch(e){return '';}const X=B.X.filter(x=>x.r&&(!gid||x.g&&x.g.id===gid));if(!X.length)return '';
+  const D=B.days.slice(0,gid?21:10).map(d=>({d,L:d.L.filter(i=>X.includes(i.x))})).filter(z=>z.L.length);
+  return `<section class="kp5-mini"><header><b>Les prochains jours</b><button type="button" class="ul-link" data-p5="go">Ouvrir mon planning</button></header>${D.length?D.map(({d,L})=>`<div><span><b>${d.k===0?'Auj.':WD[parseD(d.date).getDay()]}</b>${parseD(d.date).getDate()} ${MO[parseD(d.date).getMonth()]}</span><p>${L.map(chip).join('')}</p></div>`).join(''):'<p class="kp5-no">Rien de prévu.</p>'}</section>`;
+};
 })();

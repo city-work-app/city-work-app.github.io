@@ -367,7 +367,7 @@ const PARENT={'fc-editor':'all-flashcards',matiere:'matieres-hub',subfolder:'mat
   annales:'modes-hub',quiz:'qcm-hub',results:'qcm-hub',profil:'profil-hub',stats:'profil-hub',manage:'profil-hub',heatmap:'profil-hub',
   concepts:'all-flashcards','concept-fc':'all-flashcards',plan:'partiels',friends:'social','friend-profile':'social',
   'mindmap-editor':'mindmap','imaging-session':'outils','audio-folder':'outils',braindump:'matieres-hub',
-  ultra:'outils',atelier:'outils',prompts:'outils',imaging:'outils',audio:'outils'};
+  'pdf-hub':'outils',planning:'agenda',ultra:'outils',atelier:'outils',prompts:'outils',imaging:'outils',audio:'outils'};
 const BN_PARENT={matiere:'nav-modes',subfolder:'nav-modes',course:'nav-modes',annales:'nav-modes','annales-hub':'nav-modes','matieres-hub':'nav-modes'};
 function syncSide(id){
   const links=document.querySelectorAll('.dl-nav a[data-nav]');

@@ -114,6 +114,22 @@ const fetchTitle=async it=>{const j=await oe(it);if(j&&/^https:/.test(j.thumbnai
 function dark(){return document.body.classList.contains('dark');}
 const CT={kind:null,ctl:null,yt:null,paused:true,pos:0,dur:0,drag:false,it:null,ytTimer:0};
 const fmtT=s=>{s=Math.max(0,Math.round(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,z=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+z:m+':'+z;};   /* v136 : 1:03:42 au lieu de 63:42 */
+/* ═════════ v211 : SPOTIFY AU MILIEU, YOUTUBE À DROITE, JAMAIS D'ÉCHANGE ═════════
+   Spotify (compte relié ou lecteur du site) s'affiche seulement dans la barre du haut (#sp-player) ; YouTube et les autres seulement dans la pastille
+   à droite (#kmu-pill). Lancer l'un met l'autre en attente (en pause, à la même seconde) ; il reste visible jusqu'à ce qu'on le ferme.
+   PK = le lecteur du site qui attend {it,vt,pos,dur,vid,pidx,id,cover,artist}. kcMusicState('sp') / kcMusicCtl(a,'sp') = côté Spotify seulement. */
+let PK=null;
+const isSp=it=>!!it&&it.svc==='spotify';
+const pkSp=()=>!!PK&&isSp(PK.it),pkYt=()=>!!PK&&!isSp(PK.it);
+function park(){if(!CT.it)return;const id=curId();savePos();PK={it:CT.it,vt:CT.vt,pos:CT.pos||0,dur:CT.dur||0,id,cover:id&&(TM.get(id)||{}).c||coverOf(CT.it),artist:artistOf(id)};}
+function swap(){const w=PK;if(!w)return;
+  if(isSp(w.it)&&w.id){const s=st();s.sq={e:w.it.eid,id:w.id};save(s);}
+  play(w.it,true);setMin(true);
+  if(isSp(w.it)){if(w.pos>2){let n=0;const t=setInterval(()=>{if(CT.it!==w.it||++n>60||(CT.pos>.2&&(!w.id||curId()===w.id))){clearInterval(t);if(CT.it===w.it&&n<=60)seek(w.pos);}},250);}}
+  else{CT.go=Date.now();CT.vt=w.vt;syncUI();}}
+/* YouTube démarre → Spotify (compte relié) se met en pause ; l'inverse : kcMusicYield, appelé par spotify.js */
+function hushSp(){try{const g=window.spGetState&&window.spGetState();if(g&&g.on&&g.has&&!g.site&&g.playing)window.spotifyPlayPause();}catch(e){}}
+window.kcMusicYield=()=>{if(CT.yt&&!CT.paused){ytCmd('pauseVideo');CT.paused=true;clearTimeout(CT.wT);savePos();syncUI();}};
 function dock(){
   let d=$('kmu-dock');if(d)return d;
   d=document.createElement('div');d.id='kmu-dock';d.className='kmu-dock min';
@@ -170,15 +186,17 @@ function pill(){
   p.innerHTML=`<button type="button" class="kmu-pl-main" data-p="open" title="Afficher le lecteur"><span class="kmu-pl-ic"></span><span class="kmu-pl-tx"><b></b><small></small></span></button>
     <button type="button" class="kmu-pl-b kmu-pl-pp" data-p="pp" title="Lecture / pause"><span class="ms f">play_arrow</span></button>
     <button type="button" class="kmu-pl-b k207-pn" data-p="next" title="Suivant"><span class="ms f">skip_next</span></button>
-    <button type="button" class="kmu-pl-b" data-p="open" title="Afficher le lecteur"><span class="ms kmu-pl-chev">expand_more</span></button>`;
+    <button type="button" class="kmu-pl-b k211-ch" data-p="open" title="Afficher le lecteur"><span class="ms kmu-pl-chev">expand_more</span></button><button type="button" class="kmu-pl-b k211-px" data-p="x" title="Fermer" aria-label="Fermer ce lecteur"><span class="ms">close</span></button>`;
   p.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;e.stopPropagation();
+    if(b.dataset.p==='x'){if(pkYt()&&isSp(CT.it)){PK=null;const s=st();delete s.at;save(s);syncUI();}else stop();return;}
+    if(pkYt()&&isSp(CT.it)){swap();return;}
     if(b.dataset.p==='pp')ctl('play');else if(b.dataset.p==='next')ctl('next');else if(hid())window.kcMusicOpen();else{const d=$('kmu-dock');setMin(!(d&&d.classList.contains('min'))?true:false);}});
   sp.after(p);return p;
 }
 function anchorEl(){
   const q=$('kq-mus-btn');
   if(document.body.dataset.screen==='quiz'&&q&&q.getBoundingClientRect().width)return q;
-  const p=$('kmu-pill');if(p&&p.getBoundingClientRect().width)return p;
+  const p=$('kmu-pill');if(p&&!isSp(CT.it)&&p.getBoundingClientRect().width)return p;
   const t=$('sp-player');if(t&&t.classList.contains('sp-site')&&t.getBoundingClientRect().width)return t;
   const b=$('kc-mus-btn');if(b&&b.getBoundingClientRect().width)return b;
   return null;
@@ -217,8 +235,10 @@ function syncUI(){
   const on=!!($('kmu-dock')&&$('kmu-dock').classList.contains('on'));
   document.body.classList.toggle('kmu-on',on);
   const top=!!(window.spSiteUi&&window.spSiteUi())&&document.body.classList.contains('sp-sm');
-  let p=on&&!top?pill():$('kmu-pill');if(p&&(top||!on)){p.remove();p=null;}
-  if(p&&CT.it){const it=CT.it;p.querySelector('.kmu-pl-ic').innerHTML=logo(it.svc,16);
+  const wt=on&&isSp(CT.it)&&pkYt();let p=on&&(wt||!isSp(CT.it)||!top)?pill():$('kmu-pill');if(p&&(!on||isSp(CT.it)&&top&&!wt)){p.remove();p=null;}
+  if(p){p.classList.toggle('k211-w',wt);if(wt)p.classList.remove('open');}
+  if(p&&wt){const it=PK.it,t=PK.vt||it.title||SVC[it.svc].n;p.querySelector('.kmu-pl-ic').innerHTML=logo(it.svc,16);p.querySelector('.kmu-pl-tx b').textContent=t;p.querySelector('.kmu-pl-tx small').textContent='En attente';p.querySelector('.k207-pn').hidden=true;p.querySelector('.kmu-pl-main').title='Reprendre « '+t+' » (Spotify se met en pause)';}
+  else if(p&&CT.it){const it=CT.it;p.querySelector('.kmu-pl-main').title='Afficher le lecteur';p.querySelector('.kmu-pl-ic').innerHTML=logo(it.svc,16);
     p.querySelector('.kmu-pl-tx b').textContent=CT.vt?CT.vt:it.title||((KIND[it.kind]||'')+' '+SVC[it.svc].n);
     p.querySelector('.kmu-pl-tx small').textContent=CT.vt&&it.title?it.title:SVC[it.svc].n;{const n=p.querySelector('.k207-pn');if(n)n.hidden=!(CT.yt||SQ.on);}}
   {const d=$('kmu-dock'),dt=d&&d.querySelector('.kmu-dt');if(dt&&CT.vt&&dt.textContent!==CT.vt)dt.textContent=CT.vt;
@@ -231,8 +251,8 @@ function syncUI(){
     if(CT.dur>31)findArtist(curId(),CT.dur);}
   const can=!!(CT.ctl||CT.yt);
   {const d=$('kmu-dock'),id=curId();if(d){const l=d.querySelector('.k207-lk');l.hidden=!id;const on=!!id&&liked(id);l.classList.toggle('on',on);l.title=on?'Enlever de mes titres aimés':'J’aime';d.querySelector('.k207-sh').classList.toggle('on',SQ.sh);const r=d.querySelector('.k207-rp');r.classList.toggle('on',SQ.rp>0);r.querySelector('.ms').textContent=SQ.rp===2?'repeat_one':'repeat';r.querySelector('.k209-l').textContent=['Répéter','Playlist','Ce titre'][SQ.rp];r.title=['Répéter','Répéter la playlist','Répéter ce titre'][SQ.rp];}}
-  document.querySelectorAll('.kmu-pl-pp,.kmu-ppb').forEach(b=>{b.hidden=!can;b.querySelector('.ms').textContent=CT.paused?'play_arrow':'pause';});
-  if(p)p.classList.toggle('playing',can&&!CT.paused);
+  document.querySelectorAll('.kmu-pl-pp,.kmu-ppb').forEach(b=>{const w=wt&&b.classList.contains('kmu-pl-pp');b.hidden=!can&&!w;b.querySelector('.ms').textContent=CT.paused||w?'play_arrow':'pause';});
+  if(p)p.classList.toggle('playing',can&&!CT.paused&&!wt);
   {const dd=$('kmu-dock');if(dd)dd.classList.toggle('kmu-playing',!!CT.yt&&!CT.paused);}   /* v137 : pendant la lecture, YouTube ne réaffiche plus ses gros boutons au survol */
   const qb=$('kq-mus-btn');if(qb)qb.classList.toggle('kmu-live',on);
   const d=$('kmu-dock');if(d){const c=d.querySelector('.kmu-ctl');c.hidden=!can;d.classList.toggle('yt',!!CT.yt);
@@ -271,6 +291,7 @@ window.addEventListener('message',e=>{
   let m;try{m=typeof e.data==='string'?JSON.parse(e.data):e.data;}catch(_){return;}
   if(!m)return;
   const i=m.info||{};
+  if(m.event==='onReady'||m.event==='initialDelivery'){if(CT.go&&Date.now()-CT.go<20000)[60,900,2200].forEach(ms=>setTimeout(()=>{if(CT.go)ytCmd('playVideo');},ms));}
   if(m.event==='onReady'){ytCmd('addEventListener',['onStateChange']);ytCmd('addEventListener',['onError']);applyVol();}
   /* volume changé dans le lecteur YouTube lui-même → on suit */
   if(typeof i.volume==='number'&&!CT.volLock){const s=st();if(s.vol!==Math.round(i.volume)||!!s.muted!==!!i.muted){s.vol=Math.round(i.volume);s.muted=!!i.muted;save(s);volUI();}}
@@ -282,8 +303,8 @@ window.addEventListener('message',e=>{
   if(typeof i.playlistIndex==='number'){CT.pidx=i.playlistIndex;preTitles();}
   if(typeof i.duration==='number'&&i.duration>0)CT.dur=i.duration;
   const ps=typeof i.playerState==='number'?i.playerState:(m.event==='onStateChange'?m.info:null);
-  if(typeof ps==='number'){CT.ps=ps;CT.paused=ps!==1&&ps!==3;if(ps===1){clearTimeout(CT.wT);ytHelp(false);}}
-  if(m.event==='onError'){clearTimeout(CT.wT);CT.paused=true;ytHelp(true,+m.info===100);}
+  if(typeof ps==='number'){if(ps===1&&CT.ps!==1)hushSp();if(ps===1)CT.go=0;CT.ps=ps;CT.paused=ps!==1&&ps!==3;if(ps===1){clearTimeout(CT.wT);ytHelp(false);}}
+  if(m.event==='onError'){clearTimeout(CT.wT);CT.paused=true;ytHelp(true,+m.info===100);if(CT.go){CT.go=0;setMin(false);}}
   /* v116 : YouTube ignore parfois « start= » (vidéo d'une playlist…) : au 1er lancement on va nous-mêmes à la bonne seconde, d'après le VRAI temps de YouTube (CT.raw) */
   if(CT.resume&&ps===1){const r=CT.resume;CT.resume=0;if(!(CT.raw>=r-3))ytCmd('seekTo',[r,true]);
     [900,2200,4000].forEach(ms=>setTimeout(()=>{if(CT.yt&&typeof CT.raw==='number'&&CT.raw<r-3){ytCmd('seekTo',[r,true]);CT.pos=r;syncUI();}},ms));}
@@ -301,7 +322,8 @@ function preTitles(){const L=CT.pl,i=CT.pidx;if(!Array.isArray(L)||typeof i!=='n
 /* clic sur Suivant / Précédent : le titre change TOUT DE SUITE (préparé à l'avance), YouTube confirme ensuite */
 function guess(d){const L=CT.pl,i=CT.pidx;let t='';if(Array.isArray(L)&&typeof i==='number'){const id=L[i+d];if(id)t=TT.get(id)||'';}
   CT.vt=t||(d>0?'Morceau suivant…':'Morceau précédent…');CT.wait=Date.now();CT.pos=0;syncUI();}
-function ctl(a){
+function ctl(a,side){
+  if(side==='sp'&&!isSp(CT.it)){if(pkSp()&&(a==='play'||a==='next'||a==='prev')){swap();return true;}return false;}
   if(CT.ctl){
     if(a==='play'){CT.ctl.togglePlay();SQ.want=null;return CT.paused;}
     if(SQ.on){if(a==='next'||a==='prev'){sqNext(a==='next'?1:-1);return true;}if(a==='shuffle'){SQ.sh=!SQ.sh;mix(true);syncUI();return SQ.sh;}if(a==='repeat'){SQ.rp=(SQ.rp+1)%3;syncUI();return true;}}
@@ -323,10 +345,11 @@ function seek(sec){
   if(CT.yt)ytCmd('seekTo',[sec,true]);
   syncUI();
 }
-window.kcMusicCanCtl=()=>!!(CT.ctl||CT.yt);
+window.kcMusicCanCtl=side=>side==='sp'&&!isSp(CT.it)?pkSp():!!(CT.ctl||CT.yt);
 window.kcMusicCtl=ctl;
 window.kcMusicDock=function(btn){const d=$('kmu-dock');if(d&&d.classList.contains('on')&&hid()){const x=$('sp-expand-btn');if(btn&&window.spSiteOpen&&document.body.classList.contains('sp-sm')&&!(x&&x.getBoundingClientRect().height))window.spSiteOpen(btn);else window.kcMusicOpen();return;}if(d&&d.classList.contains('on'))setMin(!d.classList.contains('min'));else window.kcMusicOpen();};
-window.kcMusicState=()=>{const id=curId(),m=id&&TM.get(id);return {hid:hid(),pos:CT.pos||0,dur:CT.dur||0,sh:SQ.sh,rp:SQ.rp,qk:[CT.it&&CT.it.eid,SQ.on?id:'',SQ.sh,SQ.rp>0,SQ.ids.length].join('|'),on:!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),it:CT.it,paused:CT.paused,can:!!(CT.ctl||CT.yt),nx:!!(CT.yt||SQ.on),vt:CT.yt||CT.ctl?CT.vt||'':'',id,cover:m&&m.c||(CT.it?coverOf(CT.it):''),artist:artistOf(id),liked:!!id&&liked(id),svc:CT.it?SVC[CT.it.svc].n:'',n:SQ.on?SQ.k+1+' / '+SQ.ids.length:''};};
+window.kcMusicState=side=>{if(side==='sp'&&!isSp(CT.it)){if(!pkSp())return {on:false,it:null};const w=PK;return {hid:true,wait:true,pos:w.pos,dur:w.dur,sh:SQ.sh,rp:SQ.rp,qk:'attente',on:true,it:w.it,paused:true,can:true,nx:false,vt:w.vt||'',id:w.id,cover:w.cover||'',artist:w.artist||'',liked:!!w.id&&liked(w.id),svc:'Spotify',n:''};}
+  const id=curId(),m=id&&TM.get(id);return {hid:hid(),pos:CT.pos||0,dur:CT.dur||0,sh:SQ.sh,rp:SQ.rp,qk:[CT.it&&CT.it.eid,SQ.on?id:'',SQ.sh,SQ.rp>0,SQ.ids.length].join('|'),on:!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),it:CT.it,paused:CT.paused,can:!!(CT.ctl||CT.yt),nx:!!(CT.yt||SQ.on),vt:CT.yt||CT.ctl?CT.vt||'':'',id,cover:m&&m.c||(CT.it?coverOf(CT.it):''),artist:artistOf(id),liked:!!id&&liked(id),svc:CT.it?SVC[CT.it.svc].n:'',n:SQ.on?SQ.k+1+' / '+SQ.ids.length:''};};
 window.kcMusicLike=likeSet;
 window.kcMusicSeek=seek;window.kcMusicJump=k=>sqLoad(k,true);window.kcMusicMeta=id=>meta(id);window.kcMusicBox=()=>sqDraw();
 /* « À suivre » : les titres d'après, dans l'ordre où ils vont passer (toute la playlist) */
@@ -420,7 +443,8 @@ function ytHelp(on,gone){const d=$('kmu-dock');if(!d)return;let h=d.querySelecto
 function play(it,fromUser){
   const e=embed(it,dark());if(!e)return;
   const d=dock(),fr=d.querySelector('.kmu-fr');
-  destroyCtl();ytHelp(false);CT.it=it;CT.vt="";CT.pl=null;CT.uri='';CT.ps=null;CT.vis=false;SQ.on=false;SQ.edit=false;SQ.lp=null;SQ.sh1=null;SQ.want=null;
+  if(CT.it&&isSp(CT.it)!==isSp(it))park();if(PK&&isSp(PK.it)===isSp(it))PK=null;
+  destroyCtl();ytHelp(false);CT.go=0;CT.it=it;CT.vt="";CT.pl=null;CT.uri='';CT.ps=null;CT.vis=false;SQ.on=false;SQ.edit=false;SQ.lp=null;SQ.sh1=null;SQ.want=null;
   d.querySelector('.kmu-dl').innerHTML=logo(it.svc,16);d.querySelector('.kmu-dt').textContent=it.title||((KIND[it.kind]||'')+' '+SVC[it.svc].n);
   if(it.svc==='spotify'){const L=listOf(it),q=st().sq;if(L&&L.length){SQ.on=true;SQ.ids=L;SQ.k=0;const i=q&&q.e===it.eid?L.indexOf(q.id):-1;mix();if(i>=0)SQ.k=SQ.ord.indexOf(i);sqTitle();}
     else if(it.kind==='playlist'||it.kind==='album'){if(window.spListTracks)window.spListTracks(it.kind,it.eid.split('/')[1]).then(T=>{if(!T||!T.length||CT.it!==it)return;for(const t of T)TM.set(t.id,{t:t.t,a:t.a,c:t.c});tmSave();setList(it.eid,T.map(t=>t.id));if(CT.paused&&!(CT.pos>1))play(it,false);else{const id=(CT.uri||'').slice(14),i=T.findIndex(t=>t.id===id);if(/^spotify:track:/.test(CT.uri)&&i>=0){SQ.on=true;SQ.ids=T.map(t=>t.id);mix();SQ.k=SQ.ord.indexOf(i);SQ.t0=Date.now();sqTitle();sqDraw();syncUI();}else notify('Playlist entière prête : '+T.length+' titres (rouvre-la pour l’utiliser)','ok');}}).catch(()=>{});}
@@ -463,7 +487,8 @@ function play(it,fromUser){
   syncUI();volUI();setMin(false);if(fromUser&&hid()&&!SQ.on&&/^(playlist|album|artist)$/.test(it.kind)&&!(window.spGetState&&window.spGetState().on))setTimeout(()=>{if(CT.it===it&&!SQ.on)window.kcMusicShow();},900);
   if(fromUser&&e.yt&&location.protocol==='file:')notify('YouTube peut refuser de jouer quand le site est ouvert depuis un fichier : utilise l’adresse en ligne du site','ok');
 }
-function stop(){if(window.spCloseNow&&hid())window.spCloseNow();destroyCtl();CT.it=null;{const s0=st();delete s0.at;save(s0);}const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';d.classList.remove('on');d.classList.add('min');}const s=st();s.cur=null;save(s);const p=$('kmu-pill');if(p)p.remove();syncUI();syncBtn();}
+function stop(){if(window.spCloseNow&&hid())window.spCloseNow();const sp=isSp(CT.it),w=PK;destroyCtl();CT.it=null;PK=null;if(!sp){const s0=st();delete s0.at;save(s0);}const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';d.classList.remove('on');d.classList.add('min');}const s=st();s.cur=null;save(s);const p=$('kmu-pill');if(p)p.remove();syncUI();syncBtn();
+  if(w){play(w.it,false);setMin(true);if(CT.yt&&w.vt){CT.vt=w.vt;syncUI();}}}   /* v211 : l'autre lecteur, qui attendait, reste là (en pause) */
 function syncBtn(){const b=$('kc-mus-btn');if(b)b.classList.toggle('kmu-live',!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')));}
 new MutationObserver(()=>{const d=$('kmu-dock');if(d&&!d.classList.contains('min'))place();syncUI();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 
@@ -542,9 +567,9 @@ window.kcMusicParse=parse;
 /* v115 : en revenant sur le site, la dernière vidéo YouTube écoutée revient (repliée, en pause) à l'endroit exact où on l'avait laissée ;
    il suffit d'appuyer sur lecture. (Fermer le lecteur avec ✕ = on oublie.) */
 setTimeout(function back(){try{
-  const s=st();if(!s.cur||!s.at||s.at.key!==s.cur||CT.it)return;
+  const s=st();if(!s.at||CT.it)return;const key=s.at.key;
   if(!$('sp-topbar')){if((back.n=(back.n||0)+1)<20)setTimeout(back,500);return;}
-  const it=s.list.find(x=>keyOf(x)===s.cur)||DEF.find(x=>keyOf(x)===s.cur);if(!it||it.svc!=='youtube')return;
+  const it=s.list.find(x=>keyOf(x)===key)||DEF.find(x=>keyOf(x)===key);if(!it||it.svc!=='youtube')return;
   play(it,false);setMin(true);
 }catch(e){console.warn('[musique] reprise',e);}},1200);
 })();

@@ -24,9 +24,10 @@ function kcDlg(o){
       <button class="kc-dlg-x" data-x aria-label="Fermer"><span class="ms">close</span></button></div>
     <div class="kc-dlg-b">${o.body||''}</div>
     ${o.foot===false?'':`<div class="kc-dlg-f">${o.foot||'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>OK</button>'}</div>`}</div>`;
-  const close=()=>{bg.classList.remove('open');document.removeEventListener('keydown',key,true);setTimeout(()=>bg.remove(),180);if(o.onClose)o.onClose();};
+  let end=0;   /* v211 : un double-clic ne valide pas deux fois */
+  const close=()=>{if(end)return;end=1;bg.classList.remove('open');document.removeEventListener('keydown',key,true);setTimeout(()=>bg.remove(),180);if(o.onClose)o.onClose();};
   const key=e=>{if(e.key==='Escape'){e.stopPropagation();close();}else if(e.key==='Enter'&&o.onOk&&!e.target.closest('textarea')&&!e.target.closest('.kc-wx-res')){e.preventDefault();e.stopPropagation();ok();}};
-  const ok=()=>{if(!o.onOk||o.onOk(bg)!==false)close();};
+  const ok=()=>{if(end)return;if(!o.onOk||o.onOk(bg)!==false)close();};
   bg.addEventListener('mousedown',e=>{bg._d=e.target===bg;});
   bg.addEventListener('click',e=>{
     if(e.target===bg&&bg._d){close();return;}

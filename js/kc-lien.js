@@ -196,7 +196,7 @@ async function openIt(o){
     setTimeout(()=>{try{(0,eval)("rBack='course'");}catch(e){}launchS(W.kcOrder?W.kcOrder(qs):qs,c.name,false,false,false,false,isAnn(folders.find(f=>f.id===c.folderId)));},250);}
   else if(o.kind==='subject'){go(o.f);if(typeof openFolder==='function')openFolder(o.f);else showScreen('matiere');}
   else if(o.kind==='annale'){go(o.f);showScreen('annales-hub');W._matiereSource='annales-hub';setTimeout(()=>startMatiere(),250);}
-  else if(o.kind==='linked'||o.kind==='pdf'){await KNeed('pdf');showScreen('annales-hub');W.coursAnnalesView(o.pj);}
+  else if(o.kind==='linked'||o.kind==='pdf'){await KNeed('pdf');showScreen(o.kind==='pdf'?'pdf-hub':'annales-hub');W.coursAnnalesView(o.pj);}
   else if(o.kind==='fc'){if(typeof openAllFlashcards==='function')openAllFlashcards();else showScreen('all-flashcards');setTimeout(()=>afcOpenView(o.cf),80);}
   else if(o.kind==='map'){await KNeed('map');showScreen('mindmap');W.openMM(o.m);}
   else if(o.kind==='schema')W.kcSchema.play(o.sc);

@@ -110,6 +110,7 @@ function renderAgenda(){
                 ?`<b>${selRev.sessions||1} séance${selRev.sessions>1?'s':''} · ${selRev.q} questions</b><small>${selRev.total?Math.round(selRev.correct*100/selRev.total)+'% de réussite':''}${selRev.secs?' · '+Math.max(1,Math.round(selRev.secs/60))+' min':''}</small>`
                 :`<span>${isFuture?'Jour à venir — planifie une révision ci-dessous.':'Pas de révision ce jour-là.'}</span>`}</div>
             </div>
+            ${typeof kcPlanDay==='function'?(p=>p.todo.length?`<button type="button" class="kp5-ag" onclick="kcPlanOpen()"><span class="ms">event_upcoming</span><span><b>Mon planning : ${p.todo.length} séance${p.todo.length>1?'s':''}</b><small translate="no">${_agEsc(p.todo.slice(0,4).map(i=>i.t.name).join(', '))}${p.todo.length>4?'…':''}</small></span><span class="ms">chevron_right</span></button>`:'')(kcPlanDay(_agSel)):''}
             ${selItems.length?`<div class="ag-list">${selItems.map(it=>{const t=_agType(it.type);return `
               <div class="ag-item ag-edit" style="--c:${t.color}" role="button" tabindex="0" title="Cliquer pour modifier" onclick="if(!event.target.closest('.ag-del'))agEdit('${it.kind}','${it.id}')">
                 <span class="ag-item-ic"><span class="ms">${t.icon}</span></span>

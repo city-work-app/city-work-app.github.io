@@ -1,15 +1,12 @@
 /* =========================================================
    ultra-ai.js — Apprentissage Ultra avec une vraie IA (15 nov. 2026)
    Remplace la discussion simulée d'app.js. IA = Gemini (gratuit, clé partagée, voir ai-gemini.js).
-   1. Préparation : source (PDF déposé / un de mes cours = fiche + QCM / sans document), langue, méthode
-      (explication guidée, socratique, résumé + quiz, questions libres), niveau. Réglages kp_ultra_*.
-   2. Discussion : PDF affiché à gauche (PDF.js, pages rendues quand elles deviennent visibles), IA à droite
-      en direct ; renvois [p. 4] cliquables ; blocs interactifs dans les réponses :
-        ```quiz {"q","options","answer","why"}```  → question cliquable, corrigée, réponse renvoyée à l'IA (+3 XP, 60/jour max)
-        ```suggestions``` (une par ligne)          → boutons de réponse rapide
-        ```flashcards [{"recto","verso"}]```        → « Ajouter à mes flashcards »
-      Boutons rapides (plus simple, exemple clinique, quiz, résumé, flashcards, suite), arrêter, réessayer.
-   La discussion reste en mémoire tant que la page n'est pas rechargée (le PDF n'est pas stocké).
+   v211 : refait. 1. Préparation : PDF déposé ou déjà sur le site (_k98.library), pages ou thème (from / to, toc), fiche + QCM, « Sans document » ;
+      méthode, niveau, langue (kp_ultra_*) ; « Reprendre une séance » (base IndexedDB « kineplus-ultra », 6 dernières, PDF compris).
+   2. Séance : cours à gauche (.ul-doc : page, zoom, séparateur kp_ul_split, cadre à la souris → Expliquer / Quiz / Traduire / Question, « Expliquer cette page » :
+      l'image part à l'IA), discussion à droite ; U.log = messages {w,t,img,th,qa}, contents() = ce qui part à l'IA ; plan de la séance + partie en cours, score, bilan.
+      Blocs dans les réponses : ```plan```, ```step```, ```quiz```, ```suggestions```, ```flashcards``` ; renvois [p. 4] cliquables.
+      Google surchargé → KFAST.groq prend le relais (si clé).
    ========================================================= */
 (function(){
 'use strict';
@@ -24,9 +21,9 @@ const MODES={
   interactive:{ic:'quiz',t:'Interactif',d:'Il t’interroge sur tes points faibles, une question à la fois, et t’explique chaque erreur',
     p:'MÉTHODE « interactive » : c’est une séance de révision active. S’il y a une liste « QUESTIONS PRIORITAIRES » dans le document, commence par ces notions (ce sont celles que l’étudiant rate ou oublie le plus selon l’algorithme de répétition espacée). Pose UN quiz à la fois (reformule, ne recopie pas mot pour mot les QCM), attends la réponse, corrige en expliquant le mécanisme (pourquoi c’est juste, pourquoi les autres options sont fausses), puis enchaîne. Varie les formes (QCM, cas clinique court, question ouverte « explique-moi… »). Tous les 5 quiz, fais un mini-bilan (ce qui est acquis, ce qui reste à revoir).'},
   teach:{ic:'school',t:'Très éducatif',d:'Il t’explique tout le cours en profondeur, comme un prof, avant de vérifier',
-    p:'MÉTHODE « très éducative » : tu es un professeur qui fait un vrai cours. Commence par un plan numéroté du contenu (les cours / grandes parties). Explique ensuite chaque partie en profondeur, en partant des bases : définitions, mécanismes pas à pas, schémas décrits en texte ou tableaux, moyens mnémotechniques, liens avec la pratique clinique, pièges classiques d’examen. Insiste davantage sur les notions des « QUESTIONS PRIORITAIRES » s’il y en a. Une partie par message ; termine chaque partie par UN quiz de vérification et attends la réponse avant de continuer.'},
+    p:'MÉTHODE « très éducative » : tu es un professeur qui fait un vrai cours. Explique chaque partie en profondeur, en partant des bases : définitions, mécanismes pas à pas, schémas décrits en texte ou tableaux, moyens mnémotechniques, liens avec la pratique clinique, pièges classiques d’examen. Insiste davantage sur les notions des « QUESTIONS PRIORITAIRES » s’il y en a. Une partie par message ; termine chaque partie par UN quiz de vérification et attends la réponse avant de continuer.'},
   guided:{ic:'route',t:'Explication guidée',d:'Le cours partie par partie, avec un quiz à chaque étape',
-    p:'MÉTHODE « explication guidée » : commence par un plan numéroté du cours (5 à 10 parties, avec les pages), puis explique la partie 1 clairement (définitions, mécanismes, liens avec la clinique kiné). Avance partie par partie. À la fin de chaque partie, pose UN quiz et attends la réponse de l’étudiant avant de passer à la suite.'},
+    p:'MÉTHODE « explication guidée » : explique la partie 1 clairement (définitions, mécanismes, liens avec la clinique kiné). Avance partie par partie. À la fin de chaque partie, pose UN quiz et attends la réponse de l’étudiant avant de passer à la suite.'},
   socratic:{ic:'psychology_alt',t:'Socratique',d:'L’IA te pose des questions pour que tu trouves toi-même',
     p:'MÉTHODE « socratique » : ne donne pas directement les réponses. Pose des questions courtes qui amènent l’étudiant à trouver lui-même, donne des indices progressifs, et n’explique complètement que s’il bloque après deux essais. Commence par lui demander ce qu’il sait déjà du sujet principal du document.'},
   summary:{ic:'summarize',t:'Résumé + quiz',d:'L’essentiel à retenir pour l’examen, puis 5 questions',
@@ -44,7 +41,7 @@ const QUICK=[
   ['Suite','arrow_forward','On passe à la suite.']
 ];
 
-const U={view:'setup',src:null,contents:[],busy:false,ctrl:null,pdfOpen:true,obs:null,pdf:null,smart:false};
+const U={view:'setup',src:null,log:[],plan:[],step:0,end:false,sc:{ok:0,n:0},doc:null,id:'',busy:false,ctrl:null,pdfOpen:true,obs:null,pdf:null,smart:false};
 const set=()=>({lang:LS('kp_ultra_lang','Français'),mode:U.smart?LS('kp_smart_mode','interactive'):LS('kp_ultra_mode','guided'),level:LS('kp_ultra_level','inter')});
 const PROF_TXT={kine:['kinésithérapie, physiothérapie','en kiné'],med:['médecine','en médecine'],dent:['chirurgie dentaire, odontologie','en dentaire'],veto:['médecine vétérinaire','vétérinaire'],inf:['soins infirmiers (IFSI)','en soins infirmiers'],pharma:['pharmacie','en pharmacie'],sf:['maïeutique (sage-femme)','en maïeutique'],psy:['psychologie','en psychologie'],droit:['droit','en droit'],prepa:['classes préparatoires scientifiques et école d’ingénieurs (maths, physique, chimie, SI)','en prépa'],eco:['économie, gestion et commerce','en éco-gestion'],lettres:['lettres, langues et sciences humaines','en lettres'],sciences:['sciences (biologie, chimie, physique, maths)','en sciences'],info:['informatique','en informatique'],lycee:['programme du lycée et du baccalauréat','au lycée'],autre:['ses études','dans ses études']};
 const prof=()=>PROF_TXT[LS('kp_prof','kine')]||PROF_TXT.kine;
@@ -61,6 +58,16 @@ RÈGLES :
 - Appuie-toi d’abord sur le document fourni.${pdf?' Cite les pages ainsi : [p. 4] (ou [p. 4-5]).':''} Si tu ajoutes une information qui n’est pas dans le document, signale-le par « (hors cours) ».
 - Messages courts et aérés : titres ###, listes, **gras** pour les mots-clés, tableaux si utile. Une seule notion à la fois, pas de pavés.
 - Donne des exemples cliniques concrets (${P[1]}) quand ça aide à comprendre.
+${s.mode==='free'||s.mode==='interactive'||(U.src&&U.src.kind==='none')?'':`- Dans ton PREMIER message, donne le plan de la séance dans ce bloc (4 à 12 parties qui couvrent TOUT le document dans l’ordre, une par ligne, titre court${pdf?' puis les pages entre crochets':''}), sans le réécrire ailleurs, puis commence tout de suite la partie 1 :
+\`\`\`plan
+Titre de la partie 1${pdf?' [p. 1-4]':''}
+Titre de la partie 2${pdf?' [p. 5-9]':''}
+\`\`\`
+- Chaque fois que tu passes à une autre partie du plan, écris son numéro dans ce bloc (« fin » quand tout est vu) :
+\`\`\`step
+2
+\`\`\`
+`}- Si une image est jointe, c’est un passage du cours choisi par l’étudiant : explique tout ce qu’elle montre (texte, tableau, schéma, photo), point par point, avec des mots simples.
 - Pour vérifier la compréhension, utilise ce bloc (JSON valide, une seule question, 3 à 5 options, "answer" = index de la bonne option à partir de 0) :
 \`\`\`quiz
 {"q":"…","options":["…","…","…","…"],"answer":0,"why":"explication courte de la bonne réponse"}
@@ -78,67 +85,106 @@ RÈGLES :
 - L’étudiant peut à tout moment changer sa demande (plus d’explications, plus de questions, un autre cours du dossier, une autre langue, plus simple, plus court…) : adapte-toi immédiatement, sans recommencer depuis le début.`;
 }
 
-/* ───────── Préparation ───────── */
-function coursesOptions(){
-  const F=(G('folders',[])||[]).filter(f=>!f.isAnnale&&f.type!=='annales'),C=G('courses',[])||[],Q=G('questions',[])||[];
-  const cur=window._currentMatiereId||'';
-  const qn={};Q.forEach(q=>{qn[q.courseId]=(qn[q.courseId]||0)+1;});
-  const sorted=[...F].sort((a,b)=>(b.id===cur)-(a.id===cur));
-  return sorted.map(f=>{const cs=C.filter(c=>c.folderId===f.id);if(!cs.length)return '';
-    return `<optgroup label="${esc(f.name)}">${cs.map(c=>`<option value="${c.id}">${esc(c.name)}${qn[c.id]?' · '+qn[c.id]+' QCM':''}</option>`).join('')}</optgroup>`;}).join('');
+/* ───────── Préparation (v211 : refaite) ───────── */
+const pgs=n=>n+' page'+(n>1?'s':'');
+const rng=()=>U.src&&U.src.kind==='pdf'&&U.pdf&&U.src.from?[U.src.from,U.src.to]:null;
+const hero=(k,t,back)=>`<div class="hub-header kc-pagehead k176-h"><button class="hub-back" onclick="showScreen('${back}')" aria-label="Retour"><span class="ms">arrow_back</span></button><div class="k176-ht"><p class="hub-kicker">${k}</p><h1 class="hub-title">${t}</h1></div></div>`;
+/* tout ce qui est déjà sur le site : PDF (Mes PDF, cours reliés, PDF rangés dans un cours) puis fiches et QCM */
+const LB={list:null,q:'',busy:false};
+async function lib(){
+  if(LB.busy)return;LB.busy=true;
+  try{await KNeed('pdf');let L=[];for(let i=0;i<20&&!(window._k98&&window._k98.library);i++)await new Promise(r=>setTimeout(r,100));
+    if(window._k98)L=(await window._k98.library()).map(x=>({g:x.g,n:x.n,m:x.m,ic:x.m==='annale'?'history_edu':'picture_as_pdf',get:x.get}));
+    const C=G('courses',[])||[],Q=G('questions',[])||[],qn={};Q.forEach(q=>{qn[q.courseId]=(qn[q.courseId]||0)+1;});
+    (G('folders',[])||[]).filter(f=>!f.isAnnale&&f.type!=='annales').forEach(f=>C.filter(c=>c.folderId===f.id).forEach(c=>{let fi=false;try{const x=typeof getFiche==='function'&&getFiche(c.id);fi=!!(x&&x.content);}catch(e){}
+      if(fi||qn[c.id])L.push({g:'Fiches et QCM · '+f.name,n:c.name,m:[fi?'fiche':'',qn[c.id]?qn[c.id]+' QCM':''].filter(Boolean).join(' + '),ic:'menu_book',cid:c.id});}));
+    LB.list=L;}catch(e){console.warn('[ultra] bibliothèque',e);LB.list=LB.list||[];}
+  LB.busy=false;drawLib();
 }
+const nrm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function drawLib(){
+  const b=$('ul-lib');if(!b)return;
+  if(!LB.list){b.innerHTML='<p class="ul-lib-e">Recherche de tes cours…</p>';return;}
+  if(!LB.list.length){b.innerHTML='<p class="ul-lib-e">Rien pour l’instant. Dépose ton premier PDF juste au-dessus.</p>';return;}
+  const q=nrm(LB.q);let g='',h='';
+  LB.list.forEach((x,i)=>{if(q&&!nrm(x.n+' '+x.g).includes(q))return;if(x.g!==g){g=x.g;h+=`<h4>${esc(g)}</h4>`;}h+=`<button type="button" data-l="${i}"><span class="ms">${x.ic}</span><b translate="no">${esc(x.n)}</b><small>${esc(x.m||'')}</small></button>`;});
+  b.innerHTML=h||'<p class="ul-lib-e">Aucun cours avec ce mot.</p>';
+}
+function srcCard(){
+  const s=U.src;if(!s||s.kind==='folder'||s.kind==='none')return '';
+  const pdf=s.kind==='pdf',N=s.pages||0,T=s.toc||[];
+  return `<div class="ul-src">
+    <div class="ul-src-h">${pdf?'<canvas id="ul-thumb" aria-hidden="true"></canvas>':'<span class="ul-src-ic"><span class="ms">menu_book</span></span>'}
+      <div><b translate="no">${esc(s.name)}</b><small>${pdf?`${pgs(N)} · ${(s.size/1048576).toFixed(1).replace('.',',')} Mo`:esc(s.info||'')}</small>
+      <button type="button" class="ul-link" onclick="uaClearSrc()">Changer de cours</button></div></div>
+    ${pdf&&N>1?`<div class="ul-rg"><span class="ua-lbl">Quelles pages ?</span><div class="ul-rg-r">
+      ${T.length>1?`<select class="fi" aria-label="Thème" onchange="uaTheme(this.value)"><option value="">Tout le document</option>${T.map((t,i)=>`<option value="${i}"${t.p===s.from&&t.b===s.to?' selected':''}>${esc(t.t)} (p. ${t.p}${t.b>t.p?'–'+t.b:''})</option>`).join('')}</select>`:''}
+      <label>De<input class="fi" type="number" min="1" max="${N}" value="${s.from}" onchange="uaRange(this.value,null)"></label><label>à<input class="fi" type="number" min="1" max="${N}" value="${s.to}" onchange="uaRange(null,this.value)"></label></div>
+      ${s.to-s.from+1>80?'<p class="ul-tip"><span class="ms">lightbulb</span>Ce document est long. Un thème ou 10 à 40 pages à la fois : les explications seront bien plus précises.</p>':''}</div>`:''}
+  </div>`;
+}
+const ago=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<1?'aujourd’hui':d<2?'hier':`il y a ${d} jours`;};
+function saved(){
+  const b=$('ul-saved');if(!b)return;
+  dbAll().then(L=>{if(!$('ul-saved'))return;L.sort((a,b)=>b.at-a.at);b.hidden=!L.length;
+    b.innerHTML=L.length?`<h2>Reprendre une séance</h2><div class="ul-sv">${L.slice(0,6).map(x=>`<div class="ul-svc"><button type="button" onclick="uaResume('${esc(x.id)}')"><b translate="no">${esc(x.src.name)}</b><small>${[x.plan&&x.plan.length?`Partie ${Math.min((x.step||0)+1,x.plan.length)} sur ${x.plan.length}`:'',x.sc&&x.sc.n?`${x.sc.ok}/${x.sc.n} au quiz`:'',ago(x.at)].filter(Boolean).join(' · ')}</small><i style="--p:${x.plan&&x.plan.length?Math.round(((x.step||0)+(x.end?1:0))/x.plan.length*100):0}%"></i></button><button type="button" class="ul-svx" onclick="uaForget('${esc(x.id)}')" aria-label="Supprimer cette séance" title="Supprimer cette séance"><span class="ms">close</span></button></div>`).join('')}</div>`:'';
+  }).catch(()=>{b.hidden=true;});
+}
+const howCard=(s,langKnown,order,n)=>`<section class="ua-card">
+        <h3><span class="ua-n">2</span>${n}</h3>
+        <div class="ua-lbl">Méthode</div>
+        <div class="ua-modes">${order.map(k=>{const m=MODES[k];return `<button type="button" class="ua-mode${s.mode===k?' on':''}" aria-pressed="${s.mode===k}" onclick="uaSet('mode','${k}')"><span class="ms">${m.ic}</span><b>${m.t}</b><small>${m.d}</small></button>`;}).join('')}</div>
+        <div class="ua-lbl">Niveau</div>
+        <div class="kp-seg">${[['debutant','Débutant'],['inter','Intermédiaire'],['avance','Avancé']].map(([k,t])=>`<button class="kp-seg-b${s.level===k?' active':''}" onclick="uaSet('level','${k}')">${t}</button>`).join('')}</div>
+        <div class="ua-lbl">Langue des explications</div>
+        <div class="ua-chips">${LANGS.map(([n])=>`<button class="ua-chip${s.lang===n?' on':''}" translate="no" onclick="uaSet('lang','${n}')">${n}</button>`).join('')}<button class="ua-chip${langKnown?'':' on'}" onclick="uaOtherLang()">${langKnown?'Autre…':esc(s.lang)}</button></div>
+      </section>`;
+const aiPill=()=>`<button class="ua-aist" onclick="KAI.openKeyDialog().then(()=>uaRender())">${window.KAI&&KAI.hasKey()?'<span class="ua-dot on"></span>IA gratuite Gemini activée':'<span class="ua-dot"></span>IA gratuite à activer (2 min)'}<span class="ms">chevron_right</span></button>`;
 function renderSetup(){
   const root=$('ua-root');if(!root)return;
-  U.view='setup';
-  const s=set(),src=U.src;
-  const langKnown=LANGS.some(l=>l[0]===s.lang);
+  U.view='setup';document.body.classList.remove('ul-on');
+  const s=set(),src=U.src,langKnown=LANGS.some(l=>l[0]===s.lang),y=scrollY,ly=$('ul-lib')?$('ul-lib').scrollTop:0;
   root.className='ua ua-v-setup';
-  root.innerHTML=U.smart?smartSetupHTML(s,langKnown):`
+  if(U.smart){root.innerHTML=smartSetupHTML(s,langKnown);return;}
+  const card=srcCard(),r=rng(),sum=src&&card?[src.name,r&&(r[0]>1||r[1]<src.pages)?`p. ${r[0]} à ${r[1]}`:'',(MODES[s.mode]||MODES.guided).t,s.lang].filter(Boolean).join(' · '):'';
+  root.innerHTML=`
   <div class="ua-setup">
-    <div class="ua-hero">
-      <div class="hub-header kc-pagehead k176-h"><button class="hub-back" onclick="showScreen('outils')" aria-label="Retour"><span class="ms">arrow_back</span></button><div class="k176-ht"><p class="hub-kicker">Ton prof particulier</p><h1 class="hub-title">Apprentissage Ultra</h1></div></div>
-      <p>Envoie ton cours en PDF : l’IA te l’explique pas à pas, te pose des questions pour vérifier que tu as compris, et répond à tout, dans la langue de ton choix.</p>
-    </div>
+    ${hero('Ton prof particulier','Apprentissage Ultra','outils')}
+    <section id="ul-saved" hidden></section>
     <div class="ua-grid">
       <section class="ua-card">
         <h3><span class="ua-n">1</span>Ton cours</h3>
-        ${src&&src.kind==='pdf'?`<div class="ua-file"><span class="ua-file-ic"><span class="ms">picture_as_pdf</span></span><div><b>${esc(src.name)}</b><small>${src.pages?src.pages+' page'+(src.pages>1?'s':'')+' · ':''}${(src.size/1048576).toFixed(1)} Mo${src.mode==='text'?' · texte seulement (gros fichier)':''}</small></div><button class="ib" title="Retirer" onclick="uaClearSrc()"><span class="ms">close</span></button></div>`
-        :`<div class="ua-drop" id="ua-drop" role="button" tabindex="0" onclick="document.getElementById('ua-file').click()">
-            <span class="ua-drop-ic"><span class="ms">upload_file</span></span>
-            <b>Dépose ton cours PDF ici</b><small>ou clique pour le choisir · diapos, polycopié, article…</small>
-          </div>`}
+        ${card||`<div class="ua-drop" id="ua-drop" role="button" tabindex="0" onclick="document.getElementById('ua-file').click()">
+            <span class="ua-drop-ic"><span class="ms">upload_file</span></span><b>Dépose ton cours en PDF</b><small>ou clique pour le choisir : diapos, polycopié, scan…</small></div>
+          <div class="ul-lh"><span class="ua-lbl">Ou un cours déjà sur le site</span><label class="ul-lq"><span class="ms">search</span><input type="search" placeholder="Rechercher" aria-label="Rechercher un cours" value="${esc(LB.q)}" oninput="uaLibQ(this.value)"></label></div>
+          <div class="ul-lib" id="ul-lib"></div>`}
         <input type="file" id="ua-file" accept="application/pdf" hidden onchange="uaPickFile(this.files[0]);this.value=''">
-        <div class="ua-or"><span>ou</span></div>
-        <label class="ua-lbl" for="ua-course">Un de mes cours (fiche + QCM)</label>
-        <select class="fi" id="ua-course" onchange="uaPickCourse(this.value)"><option value="">Choisir un cours…</option>${coursesOptions()}</select>
-        ${src&&src.kind==='course'?`<div class="ua-file ua-file-c"><span class="ua-file-ic"><span class="ms">menu_book</span></span><div><b>${esc(src.name)}</b><small>${esc(src.info||'')}</small></div><button class="ib" title="Retirer" onclick="uaClearSrc()"><span class="ms">close</span></button></div>`:''}
       </section>
-      <section class="ua-card">
-        <h3><span class="ua-n">2</span>Comment tu veux apprendre</h3>
-        <div class="ua-lbl">Langue de l’explication</div>
-        <div class="ua-chips">${LANGS.map(([n])=>`<button class="ua-chip${s.lang===n?' on':''}" onclick="uaSet('lang','${n}')">${n}</button>`).join('')}<button class="ua-chip${langKnown?'':' on'}" onclick="uaOtherLang()">${langKnown?'Autre…':esc(s.lang)}</button></div>
-        <div class="ua-lbl">Méthode</div>
-        <div class="ua-modes">${Object.entries(MODES).map(([k,m])=>`<button class="ua-mode${s.mode===k?' on':''}" onclick="uaSet('mode','${k}')"><span class="ms">${m.ic}</span><b>${m.t}</b><small>${m.d}</small></button>`).join('')}</div>
-        <div class="ua-lbl">Niveau</div>
-        <div class="kp-seg">${[['debutant','Débutant'],['inter','Intermédiaire'],['avance','Avancé']].map(([k,t])=>`<button class="kp-seg-b${s.level===k?' active':''}" onclick="uaSet('level','${k}')">${t}</button>`).join('')}</div>
-      </section>
+      ${howCard(s,langKnown,['guided','teach','interactive','socratic','summary','free'],'Comment tu veux apprendre')}
     </div>
     <div class="ua-go-row">
-      <button class="ua-aist" onclick="KAI.openKeyDialog().then(()=>uaRender())">${window.KAI&&KAI.hasKey()?'<span class="ua-dot on"></span>IA gratuite Gemini activée':'<span class="ua-dot"></span>IA gratuite à activer (2 min)'}<span class="ms">chevron_right</span></button>
-      <span class="ua-flex"></span>
+      ${aiPill()}<span class="ua-flex ul-sum" translate="no">${esc(sum)}</span>
       <button class="btn btn-g" onclick="uaStart(true)"><span class="ms">forum</span>Sans document</button>
-      <button class="btn btn-p ua-go" onclick="uaStart()"${src?'':' disabled'}>Commencer<span class="ms">arrow_forward</span></button>
+      <button class="btn btn-p ua-go" onclick="uaStart()"${card?'':' disabled'}>Commencer<span class="ms">arrow_forward</span></button>
     </div>
   </div>`;
+  scrollTo(0,y);
   const dz=$('ua-drop');
   if(dz){
     ['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('over');}));
     ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,()=>dz.classList.remove('over')));
     dz.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)uaPickFile(f);});
     dz.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();dz.click();}});
+    const lb=$('ul-lib');drawLib();lb.scrollTop=ly;if(!LB.list||Date.now()-(LB.at||0)>4000){LB.at=Date.now();lib();}
+    lb.addEventListener('click',async e=>{const b=e.target.closest('[data-l]');if(!b||b.classList.contains('busy'))return;const x=LB.list[+b.dataset.l];if(x.cid){uaPickCourse(x.cid);return;}
+      b.classList.add('busy');try{const sr=await x.get();if(!sr)throw new Error('PDF introuvable');await usePdf(sr.buf,x.n,sr);}catch(err){console.warn('[ultra]',err);showNotif('Impossible d’ouvrir ce PDF','err');b.classList.remove('busy');}});
   }
-  if(src&&src.kind==='course'){const sel=$('ua-course');if(sel)sel.value=src.courseId;}
+  const th=$('ul-thumb');if(th&&U.pdf)U.pdf.getPage(src.from||1).then(p=>{const v=p.getViewport({scale:1}),vp=p.getViewport({scale:220/v.width});th.width=vp.width;th.height=vp.height;return p.render({canvasContext:th.getContext('2d'),viewport:vp}).promise;}).catch(()=>{});
+  saved();
 }
+window.uaLibQ=v=>{LB.q=v;drawLib();};
+window.uaRange=function(a,b){const s=U.src;if(!s||!s.pages)return;const cl=v=>Math.max(1,Math.min(s.pages,Math.round(+v)||1));if(a!=null){s.from=cl(a);if(s.to<s.from)s.to=s.from;}if(b!=null){s.to=cl(b);if(s.from>s.to)s.from=s.to;}renderSetup();};
+window.uaTheme=function(i){const s=U.src;if(!s)return;const t=i===''?null:s.toc[+i];s.from=t?t.p:1;s.to=t?t.b:s.pages;renderSetup();};
 window.uaSet=function(k,v){SS((U.smart&&k==='mode'?'kp_smart_':'kp_ultra_')+k,v);if(U.view==='setup')renderSetup();else syncBar();};
 
 /* ───────── Révision intelligente (v63) : un dossier entier + l'algorithme d'oubli ───────── */
@@ -240,7 +286,7 @@ window.uaPickFolder=function(val){
 };
 window.uaSmart=function(scope){
   U.smart=true;U._entering=true;
-  if(U.view==='conv'){if(U.ctrl)U.ctrl.abort();U.view='setup';}
+  if(U.view==='conv'){if(U.ctrl)U.ctrl.abort();doKeep();U.view='setup';}
   U.src=null;
   if(typeof showScreen==='function')showScreen('ultra');
   U._entering=false;
@@ -266,19 +312,22 @@ window.uaOtherLang=async function(){
   if(v&&v.trim())uaSet('lang',v.trim().slice(0,30));
 };
 window.uaClearSrc=function(){U.src=null;U.pdf=null;renderSetup();};
+/* un PDF choisi (fichier ou déjà sur le site) : pages, thèmes trouvés, tout le document par défaut */
+async function usePdf(buf,name,sr){
+  await KNeed('pdf');
+  const d=await pdfjsLib.getDocument({data:buf.slice(0)}).promise,n=d.numPages;let T=[];
+  try{const K=window._k90;let t=sr&&sr.segs&&sr.segs.length&&window.kcStudyToc?await window.kcStudyToc(d,sr.segs,sr.pages):K&&K.outline?await K.outline(d):null;
+    t=(t||[]).filter(x=>x&&x.p>=1&&x.p<=n&&!x.flat);if(t.length>1&&t.length<=80&&t.length<n*.6&&t.filter(x=>/^(diaposit|slide|page|p[áa]gina|folie)/i.test(x.title||x.label||'')).length<t.length/2)T=t.map((x,i)=>({t:String(x.title&&x.label&&x.title!==x.label?x.label+' · '+x.title:x.title||x.label||'Partie '+(i+1)).slice(0,80),p:x.p,b:Math.max(x.p,t[i+1]?t[i+1].p-1:n)}));}catch(e){}
+  U.pdf=d;U.src={kind:'pdf',name:String(name).replace(/\.pdf$/i,''),size:buf.byteLength,pages:n,buf,toc:T,from:1,to:n};
+  renderSetup();
+}
 window.uaPickFile=async function(f){
   if(!f)return;
   if(f.type!=='application/pdf'&&!/\.pdf$/i.test(f.name)){showNotif('Choisis un fichier PDF','err');return;}
-  if(f.size>80*1024*1024){showNotif('PDF trop gros (80 Mo max)','err');return;}
-  try{
-    const buf=await f.arrayBuffer();
-    let pages=0;try{await KNeed('pdf');if(typeof pdfjsLib!=='undefined'){const d=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;pages=d.numPages;U.pdf=d;}}catch(e){U.pdf=null;}
-    U.src={kind:'pdf',file:f,name:f.name,size:f.size,pages,buf,mode:f.size<=14*1024*1024?'pdf':'text'};
-    renderSetup();
-  }catch(e){showNotif('Impossible de lire ce PDF','err');}
+  if(f.size>120*1024*1024){showNotif('PDF trop gros (120 Mo max)','err');return;}
+  try{await usePdf(await f.arrayBuffer(),f.name);}catch(e){console.warn('[ultra]',e);showNotif('Impossible de lire ce PDF','err');}
 };
 window.uaPickCourse=function(cid){
-  if(!cid){if(U.src&&U.src.kind==='course'){U.src=null;renderSetup();}return;}
   const c=(G('courses',[])||[]).find(x=>x.id===cid);if(!c)return;
   const qs=(G('questions',[])||[]).filter(q=>q.courseId===cid);
   let fiche='';try{const fx=typeof getFiche==='function'?getFiche(cid):null;fiche=fx&&fx.content?String(fx.content):'';}catch(e){}
@@ -295,136 +344,221 @@ window.uaPickCourse=function(cid){
   renderSetup();
 };
 
+/* ───────── Séances gardées (v211) : base « kineplus-ultra », les 6 dernières, PDF compris ───────── */
+let DBP=null;
+const db=()=>DBP||(DBP=new Promise((ok,no)=>{const r=indexedDB.open('kineplus-ultra',1);r.onupgradeneeded=()=>{r.result.createObjectStore('s',{keyPath:'id'});r.result.createObjectStore('f');};r.onsuccess=()=>ok(r.result);r.onerror=()=>{DBP=null;no(r.error);};}));
+const tx=async(st,m,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(st,m),r=f(t.objectStore(st));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error);});};
+const dbAll=()=>tx('s','readonly',s=>s.getAll());
+let svT=0;
+function keep(now){clearTimeout(svT);svT=setTimeout(doKeep,now?0:500);}
+async function doKeep(){
+  if(!U.src||U.src.kind==='none'||!U.id||U.log.length<2)return;
+  try{const s=U.src,o={id:U.id,at:Date.now(),src:Object.assign({},s,{buf:null,prio:null}),log:U.log.map(x=>Object.assign({},x,{img:x.th||''})),plan:U.plan,step:U.step,end:U.end,sc:U.sc,smart:U.smart,mode:set().mode,pg:CP};
+    await tx('s','readwrite',x=>x.put(o));if(s.kind==='pdf'&&s.buf&&U.fid!==U.id){U.fid=U.id;await tx('f','readwrite',x=>x.put(s.buf,U.id));}
+    const L=(await dbAll()).sort((a,b)=>b.at-a.at);for(const x of L.slice(6)){await tx('s','readwrite',z=>z.delete(x.id));await tx('f','readwrite',z=>z.delete(x.id));}
+  }catch(e){console.warn('[ultra] séance non gardée',e);}
+}
+window.uaForget=async id=>{try{await tx('s','readwrite',s=>s.delete(id));await tx('f','readwrite',s=>s.delete(id));}catch(e){}saved();};
+window.uaResume=async function(id){
+  const o=await tx('s','readonly',s=>s.get(id)).catch(()=>null);if(!o){showNotif('Séance introuvable','err');return;}
+  U.src=o.src;U.pdf=null;U.smart=!!o.smart;
+  if(o.src.kind==='pdf'){const buf=await tx('f','readonly',s=>s.get(id)).catch(()=>null);if(!buf){showNotif('Le PDF de cette séance n’est plus là : choisis-le à nouveau','err');return;}
+    try{await KNeed('pdf');U.src.buf=buf;U.pdf=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;}catch(e){showNotif('Impossible de lire ce PDF','err');return;}}
+  U.id=U.fid=id;U.log=o.log||[];U.plan=o.plan||[];U.step=o.step||0;U.end=!!o.end;U.sc=o.sc||{ok:0,n:0};U.doc=null;if(o.mode)SS(U.smart?'kp_smart_mode':'kp_ultra_mode',o.mode);
+  renderConv();
+  U.log.forEach((x,i)=>{if(x.w==='me')addMsg('me',x.t,x.img,i);else{const m=addMsg('ai','',null,i);renderAI(m,x.t,true,i<U.log.length-1);}});
+  if(o.pg>1&&U.pdf&&U.pdfOpen)setTimeout(()=>uaGoPage(o.pg,1),500);
+  const l=U.log[U.log.length-1];if(l&&l.w==='me')reply();
+};
+
 /* ───────── Discussion ───────── */
+async function docParts(){
+  if(U.doc)return U.doc;const s=U.src;
+  if(s.kind==='course'||s.kind==='folder')return U.doc=[{text:s.text}];
+  if(s.kind!=='pdf')return U.doc=[];
+  let buf=s.buf;const part=s.from>1||s.to<s.pages;
+  if(part){try{const {PDFDocument}=await window._k96.pdfLib(),a=await PDFDocument.load(buf.slice(0),{ignoreEncryption:true}),b=await PDFDocument.create();(await b.copyPages(a,Array.from({length:s.to-s.from+1},(_,i)=>s.from-1+i))).forEach(p=>b.addPage(p));buf=(await b.save()).buffer;}
+    catch(e){console.warn('[ultra] extrait impossible',e);buf=null;}}
+  const note=part?`\nCe document est un extrait : sa 1re page est la page ${s.from} du cours, sa dernière la page ${s.to}. Pour citer une page, utilise TOUJOURS le numéro du cours (page de l’extrait + ${s.from-1}).`:'';
+  if(buf&&buf.byteLength<=14*1024*1024){const p=await KAI.pdfPart(new File([buf],s.name+'.pdf',{type:'application/pdf'}));return U.doc=[p.part,{text:'Document : « '+s.name+' ».'+note}];}
+  /* trop gros ou protégé : le texte, page par page */
+  let t='';for(let i=s.from;i<=s.to&&t.length<260000;i++){const c=await (await U.pdf.getPage(i)).getTextContent();t+=`\n[p. ${i}]\n`+c.items.map(x=>x.str).join(' ');}
+  return U.doc=[{text:'Document « '+s.name+' » (texte de chaque page, sans les images) :\n'+t}];
+}
 window.uaStart=async function(blank){
   if(!window.KAI){showNotif('Module IA non chargé : recharge la page','err');return;}
   if(blank===true)U.src={kind:'none',name:'Discussion libre'};
   if(!U.src){showNotif('Choisis d’abord ton cours','err');return;}
   if(!(await KAI.ensureKey())){renderSetup();return;}
-  U.contents=[];
+  U.id='u'+Date.now().toString(36);U.log=[];U.plan=[];U.step=0;U.end=false;U.sc={ok:0,n:0};U.doc=null;
   renderConv();
-  let docPart=null;
-  try{
-    if(U.src.kind==='pdf'){
-      if(U.src.mode==='pdf'){const p=await KAI.pdfPart(U.src.file);docPart=p.part;}
-      else{const t=await KAI.pdfText(U.src.buf);docPart={text:'Document « '+U.src.name+' » ('+t.pages+' pages, texte extrait) :\n'+t.text};}
-    }else if(U.src.kind==='course'||U.src.kind==='folder')docPart={text:U.src.text};
-  }catch(e){showNotif(e.message||'Lecture du document impossible','err');}
-  const intro=U.src.kind==='none'?'Bonjour ! Présente-toi en deux phrases et demande-moi sur quoi je veux travailler.':U.src.kind==='folder'?'Voici mon dossier de révision. Commence selon la méthode choisie.':'Voici mon cours. Commence.';
-  const parts=docPart?[docPart,{text:intro}]:[{text:intro}];
-  U.contents.push({role:'user',parts});
-  addMsg('me',U.src.kind==='none'?'On commence ?':U.src.kind==='folder'?'Révision de « '+U.src.name+' » · '+(MODES[set().mode]||MODES.guided).t:'C’est parti avec « '+U.src.name+' »');
-  reply();
+  say(U.src.kind==='none'?'On commence ?':U.src.kind==='folder'?'Révision de « '+U.src.name+' » · '+(MODES[set().mode]||MODES.guided).t:'C’est parti avec « '+U.src.name+' »');
 };
-window.uaBack=function(){if(U.ctrl)U.ctrl.abort();if(U.obs)U.obs.disconnect();renderSetup();};
-window.uaRestart=function(){if(U.busy&&U.ctrl)U.ctrl.abort();uaStart(U.src&&U.src.kind==='none');};
-window.uaTogglePdf=function(){U.pdfOpen=!U.pdfOpen;const r=$('ua-root');if(r)r.classList.toggle('ua-nopdf',!U.pdfOpen);const b=$('ua-pdfbtn');if(b)b.innerHTML=`<span class="ms">${U.pdfOpen?'right_panel_close':'menu_book'}</span>${U.pdfOpen?'Masquer le PDF':'Voir le PDF'}`;};
+window.uaBack=function(){if(U.ctrl)U.ctrl.abort();if(U.obs)U.obs.disconnect();doKeep().finally(()=>{U.src=U.src&&U.src.kind==='none'?null:U.src;renderSetup();});};
+window.uaRestart=async function(){if(U.log.length>2&&!(await kcConfirm('Recommencer cette séance depuis le début ?\nLa discussion actuelle sera effacée.',{ok:'Recommencer'})))return;if(U.busy&&U.ctrl)U.ctrl.abort();const old=U.id;setTimeout(()=>{if(old)uaForget(old);uaStart(U.src&&U.src.kind==='none');},60);};
+const small=()=>innerWidth<=1000;
+window.uaTogglePdf=function(){U.pdfOpen=!U.pdfOpen;const r=$('ua-root');if(r)r.classList.toggle('ua-nopdf',!U.pdfOpen);pdfBtn();if(U.pdfOpen)refit();};
+function pdfBtn(){const b=$('ua-pdfbtn');if(b){b.setAttribute('aria-pressed',U.pdfOpen);b.innerHTML=`<span class="ms">${small()?(U.pdfOpen?'forum':'menu_book'):U.pdfOpen?'left_panel_close':'left_panel_open'}</span><span>${small()?(U.pdfOpen?'Discussion':'Cours'):U.pdfOpen?'Masquer le cours':'Voir le cours'}</span>`;}}
 function syncBar(){
   const s=set(),i=$('ua-doc-info');
-  if(i)i.textContent=[U.src&&U.src.pages?U.src.pages+' page'+(U.src.pages>1?'s':''):'',(MODES[s.mode]||MODES.guided).t,s.lang].filter(Boolean).join(' · ');
+  if(i){const r=rng();i.textContent=[r?(r[0]>1||r[1]<U.src.pages?`pages ${r[0]} à ${r[1]}`:pgs(U.src.pages)):'',U.sc.n?`quiz : ${U.sc.ok}/${U.sc.n}`:''].filter(Boolean).join(' · ')||(MODES[s.mode]||MODES.guided).t;}
+  const p=$('ul-plan');if(!p)return;const n=U.plan.length;p.hidden=!n;if(!n)return;
+  p.innerHTML=`<button type="button" class="ul-pb" aria-expanded="${!!U.po}" onclick="uaPlan()"><span class="ms">${U.end?'task_alt':'checklist'}</span><span class="ul-pt"><b>${U.end?'Cours terminé':`Partie ${U.step+1} sur ${n}`}</b><span translate="no">${U.end?'':esc(U.plan[U.step])}</span></span><span class="ul-pp">${U.plan.map((x,k)=>`<i class="${U.end||k<U.step?'ok':k===U.step?'on':''}"></i>`).join('')}</span><span class="ms">${U.po?'expand_less':'expand_more'}</span></button>
+    ${U.po?`<div class="ul-pl" translate="no">${U.plan.map((x,k)=>`<button type="button" class="${U.end||k<U.step?'ok':k===U.step?'on':''}" onclick="uaPart(${k})"><span class="n">${U.end||k<U.step?'<span class="ms">check</span>':k+1}</span>${esc(x)}</button>`).join('')}<button type="button" class="bil" onclick="uaBilan()"><span class="ms">flag</span><span translate="yes">Faire le bilan maintenant</span></button></div>`:''}`;
 }
+window.uaPlan=()=>{U.po=!U.po;syncBar();};
+window.uaPart=k=>{U.po=false;syncBar();if(!U.busy)say(`Va à la partie ${k+1} : « ${U.plan[k]} ».`);};
+window.uaBilan=()=>{U.po=false;syncBar();if(U.busy)return;const L=U.log.filter(x=>x.w==='me'&&/✗$/.test(x.t)).length;say(`Fais mon bilan de séance : ce que je maîtrise, ce que je dois revoir (avec les pages), et 3 conseils précis pour l’examen.${U.sc.n?` J’ai eu ${U.sc.ok} bonnes réponses sur ${U.sc.n}${L?`, ${L} erreur${L>1?'s':''} à analyser`:''}.`:''} Termine par des flashcards sur mes points faibles.`);};
 function renderConv(){
   const root=$('ua-root');if(!root)return;
-  U.view='conv';
-  const hasPdf=U.src&&U.src.kind==='pdf'&&U.pdf;
-  const s=set();
-  root.className='ua ua-v-conv'+(hasPdf?' ua-haspdf':'')+(hasPdf&&!U.pdfOpen?' ua-nopdf':'');
+  U.view='conv';U.po=false;if(document.body.dataset.screen==='ultra')document.body.classList.add('ul-on');
+  const hasPdf=!!(U.src&&U.src.kind==='pdf'&&U.pdf),s=set();if(small())U.pdfOpen=false;
+  root.className='ua ua-v-conv ul'+(hasPdf?' ua-haspdf':'')+(hasPdf&&!U.pdfOpen?' ua-nopdf':'');root.style.setProperty('--ul-l',Math.max(28,Math.min(66,+LS('kp_ul_split','50')||50))+'%');
   root.innerHTML=`
   <header class="ua-bar">
-    <button class="ib" title="Changer de cours ou de réglages" onclick="uaBack()"><span class="ms">arrow_back</span></button>
-    <span class="ua-doc-ic"><span class="ms">${U.src.kind==='pdf'?'picture_as_pdf':U.src.kind==='course'?'menu_book':U.src.kind==='folder'?'psychology':'forum'}</span></span>
-    <div class="ua-doc"><b>${esc(U.src.name)}</b><small id="ua-doc-info"></small></div>
+    <button class="ib" title="Quitter la séance (elle est gardée)" aria-label="Quitter la séance" onclick="uaBack()"><span class="ms">arrow_back</span></button>
+    <div class="ua-doc"><b translate="no">${esc(U.src.name)}</b><small id="ua-doc-info"></small></div>
     <span class="ua-flex"></span>
-    <select class="ua-mini" aria-label="Méthode" title="Changer de méthode (s’applique au prochain message)" onchange="uaSet('mode',this.value);uaModeSwitched(this.value)">${Object.entries(MODES).map(([k,m])=>`<option value="${k}"${k===s.mode?' selected':''}>${esc(m.t)}</option>`).join('')}</select>
-    <select class="ua-mini" aria-label="Langue" onchange="uaSet('lang',this.value)">${[...new Set([s.lang,...LANGS.map(l=>l[0])])].map(n=>`<option${n===s.lang?' selected':''}>${esc(n)}</option>`).join('')}</select>
-    ${hasPdf?`<button class="btn btn-g btn-sm" id="ua-pdfbtn" onclick="uaTogglePdf()"><span class="ms">${U.pdfOpen?'right_panel_close':'menu_book'}</span>${U.pdfOpen?'Masquer le PDF':'Voir le PDF'}</button>`:''}
-    <button class="ib" title="Recommencer la discussion" onclick="uaRestart()"><span class="ms">restart_alt</span></button>
+    <select class="ua-mini" aria-label="Méthode" title="Méthode" onchange="uaSet('mode',this.value);uaModeSwitched(this.value)">${Object.entries(MODES).map(([k,m])=>`<option value="${k}"${k===s.mode?' selected':''}>${esc(m.t)}</option>`).join('')}</select>
+    <select class="ua-mini" translate="no" aria-label="Langue" title="Langue" onchange="uaSet('lang',this.value)">${[...new Set([s.lang,...LANGS.map(l=>l[0])])].map(n=>`<option${n===s.lang?' selected':''}>${esc(n)}</option>`).join('')}</select>
+    ${hasPdf?'<button class="btn btn-g btn-sm" id="ua-pdfbtn" onclick="uaTogglePdf()"></button>':''}
+    <button class="ib" title="Recommencer la séance" aria-label="Recommencer la séance" onclick="uaRestart()"><span class="ms">restart_alt</span></button>
   </header>
   <div class="ua-body">
-    ${hasPdf?`<aside class="ua-pdf" id="ua-pdf" aria-label="Ton cours"></aside>`:''}
-    <section class="ua-chat">
+    ${hasPdf?`<aside class="ul-doc" aria-label="Ton cours"><div class="ul-tb"><button type="button" class="ib" onclick="uaStep(-1)" aria-label="Page précédente"><span class="ms">keyboard_arrow_up</span></button><button type="button" class="ib" onclick="uaStep(1)" aria-label="Page suivante"><span class="ms">keyboard_arrow_down</span></button>
+      <label class="ul-pn"><input id="ul-p" inputmode="numeric" value="${U.src.from}" aria-label="Aller à la page" onchange="uaGoPage(+this.value||1)">/ ${U.src.pages}</label><span class="ua-flex"></span>
+      <button type="button" class="ib" onclick="uaZoom(-1)" aria-label="Dézoomer"><span class="ms">remove</span></button><button type="button" class="ul-z" id="ul-z" onclick="uaZoom(0)" title="Ajuster à la largeur">100 %</button><button type="button" class="ib" onclick="uaZoom(1)" aria-label="Zoomer"><span class="ms">add</span></button>
+      <button type="button" class="ul-xp" title="Expliquer cette page" onclick="uaExplainPage()"><span class="ms">auto_awesome</span><span>Expliquer cette page</span></button></div>
+      <div class="ul-pages" id="ua-pdf" tabindex="0"></div><p class="ul-dh">Trace un cadre sur la page pour poser une question sur ce passage</p></aside><div class="ul-split" role="separator" aria-orientation="vertical" aria-label="Largeur du cours" tabindex="0"></div>`:''}
+    <section class="ua-chat"><div class="ul-plan" id="ul-plan" hidden></div>
       <div class="ua-thread" id="ua-thread" aria-live="polite"></div>
-      <div class="ua-quick" id="ua-quick">${QUICK.map(([t,ic,m],i)=>`<button class="ua-qb" onclick="uaQuick(${i})"><span class="ms">${ic}</span>${t}</button>`).join('')}</div>
+      <div class="ua-quick" id="ua-quick">${QUICK.map(([t,ic],i)=>`<button class="ua-qb" onclick="uaQuick(${i})"><span class="ms">${ic}</span>${t}</button>`).join('')}</div>
       <div class="ua-composer">
-        <textarea id="ua-input" rows="1" placeholder="Pose une question, réponds à l’IA…" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();uaSend();}"></textarea>
+        <textarea id="ua-input" rows="1" placeholder="Pose une question ou réponds…" aria-label="Ton message" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();uaSend();}"></textarea>
         <button class="ua-send" id="ua-send" onclick="uaSend()" aria-label="Envoyer"><span class="ms">arrow_upward</span></button>
       </div>
-      <p class="ua-hint">Entrée pour envoyer · Maj + Entrée pour aller à la ligne · l’IA peut se tromper : vérifie avec ton cours</p>
+      <p class="ua-hint">L’IA peut se tromper : vérifie avec ton cours</p>
     </section>
   </div>`;
-  syncBar();
-  if(hasPdf)buildPdf();
+  pdfBtn();syncBar();
+  if(hasPdf){Z=1;buildPdf();split(root.querySelector('.ul-split'));}
+}
+function split(h){
+  let on=false;const body=h.parentNode,root=$('ua-root'),put=x=>{const v=Math.max(28,Math.min(66,x));root.style.setProperty('--ul-l',v+'%');SS('kp_ul_split',v.toFixed(1));};
+  h.addEventListener('pointerdown',e=>{on=true;h.setPointerCapture(e.pointerId);h.classList.add('on');e.preventDefault();});
+  h.addEventListener('pointermove',e=>{if(!on)return;const r=body.getBoundingClientRect();put((e.clientX-r.left)/r.width*100);});
+  const end=()=>{if(on){on=false;h.classList.remove('on');refit();}};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  h.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?-3:e.key==='ArrowRight'?3:0;if(d){e.preventDefault();put(parseFloat(root.style.getPropertyValue('--ul-l'))+d);refit();}});
+  h.addEventListener('dblclick',()=>{put(50);refit();});
 }
 
-/* PDF à gauche */
-function buildPdf(){
-  const box=$('ua-pdf'),pdf=U.pdf;if(!box||!pdf)return;
-  box.innerHTML='';
+/* ───────── Le cours à gauche : pages nettes, zoom, cadre à la souris ───────── */
+let Z=1,CP=1,fitT=0;
+const pageEls=()=>[...document.querySelectorAll('#ua-pdf .ul-page')];
+async function buildPdf(){
+  const box=$('ua-pdf'),pdf=U.pdf,s=U.src;if(!box||!pdf)return;
   if(U.obs)U.obs.disconnect();
-  U.obs=new IntersectionObserver(ents=>ents.forEach(en=>{if(en.isIntersecting)renderPage(en.target);}),{root:box,rootMargin:'600px 0px'});
-  pdf.getPage(1).then(p1=>{
-    const vp=p1.getViewport({scale:1}),ratio=vp.height/vp.width;
-    for(let i=1;i<=pdf.numPages;i++){
-      const d=document.createElement('div');d.className='ua-page';d.dataset.p=i;
-      d.innerHTML=`<div class="ua-page-h"><span>Page ${i}</span><button class="ua-page-x" onclick="uaExplainPage(${i})"><span class="ms">auto_awesome</span>Explique cette page</button></div><div class="ua-page-c" style="aspect-ratio:${(1/ratio).toFixed(4)}"></div>`;
-      box.appendChild(d);U.obs.observe(d);
-    }
-  });
+  const v=(await pdf.getPage(s.from)).getViewport({scale:1});if($('ua-pdf')!==box)return;
+  U.obs=new IntersectionObserver(E=>E.forEach(en=>{if(en.isIntersecting)renderPage(en.target);else drop(en.target);}),{root:box,rootMargin:'900px 0px'});
+  box.innerHTML='';
+  for(let i=s.from;i<=s.to;i++){const d=document.createElement('div');d.className='ul-page';d.dataset.p=i;d.style.setProperty('--r',(v.height/v.width).toFixed(4));d.setAttribute('aria-label','Page '+i);box.appendChild(d);U.obs.observe(d);}
+  let t=0;box.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(cur,60);},{passive:true});zone(box);CP=s.from;
 }
+function cur(){const b=$('ua-pdf');if(!b)return;const m=b.getBoundingClientRect(),y=m.top+m.height*.4;let c=null;for(const e of pageEls()){const r=e.getBoundingClientRect();if(r.top<=y)c=e;else break;}if(c){CP=+c.dataset.p;const i=$('ul-p');if(i&&document.activeElement!==i)i.value=CP;}}
+function drop(el){if(el.dataset.done&&!el._run){el.innerHTML='';delete el.dataset.done;}}
 async function renderPage(el){
-  if(el.dataset.done)return;el.dataset.done='1';
-  try{
-    const p=await U.pdf.getPage(+el.dataset.p),c=el.querySelector('.ua-page-c');
-    const w=c.clientWidth||400,vp0=p.getViewport({scale:1}),sc=w/vp0.width,dpr=Math.min(2,window.devicePixelRatio||1);
-    const vp=p.getViewport({scale:sc*dpr}),cv=document.createElement('canvas');
-    cv.width=vp.width;cv.height=vp.height;cv.style.width='100%';
-    await p.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
-    c.appendChild(cv);
-  }catch(e){el.dataset.done='';}
+  const w=el.clientWidth;if(!w||el.dataset.done===String(w)||el._run)return;el._run=true;
+  try{const p=await U.pdf.getPage(+el.dataset.p),v0=p.getViewport({scale:1});el.style.setProperty('--r',(v0.height/v0.width).toFixed(4));
+    const k=Math.min(2,Math.max(1.5,devicePixelRatio||1)),vp=p.getViewport({scale:w/v0.width*k}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+    await p.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;el.querySelectorAll('canvas').forEach(x=>x.remove());el.prepend(cv);el.dataset.done=String(w);
+  }catch(e){console.warn('[ultra] page',e);}finally{el._run=false;}
 }
-window.uaGoPage=function(n){
+function refit(){clearTimeout(fitT);fitT=setTimeout(()=>{const b=$('ua-pdf');if(!b)return;const r=b.getBoundingClientRect();pageEls().forEach(e=>{const q=e.getBoundingClientRect();if(q.bottom>r.top-900&&q.top<r.bottom+900)renderPage(e);});},140);}
+addEventListener('resize',()=>{if(U.view==='conv'){pdfBtn();refit();}});
+window.uaZoom=function(d){const b=$('ua-pdf');if(!b)return;const c=CP;Z=d?Math.max(.6,Math.min(3,+(Z+d*.2).toFixed(2))):1;b.style.setProperty('--z',Z);$('ul-z').textContent=Math.round(Z*100)+' %';const e=b.querySelector(`[data-p="${c}"]`);if(e)b.scrollTop=e.offsetTop-12;refit();};
+window.uaStep=d=>uaGoPage(CP+d,1);
+window.uaGoPage=function(n,quiet){
+  const s=U.src;if(!s||!s.pages)return;n=Math.max(s.from,Math.min(s.to,n));
   if(!U.pdfOpen)uaTogglePdf();
-  const el=document.querySelector(`#ua-pdf .ua-page[data-p="${n}"]`);
-  if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.remove('ua-flash');void el.offsetWidth;el.classList.add('ua-flash');}
+  const b=$('ua-pdf'),el=b&&b.querySelector(`.ul-page[data-p="${n}"]`);if(!el)return;
+  b.scrollTo({top:el.offsetTop-12,behavior:Math.abs(n-CP)>4?'auto':'smooth'});CP=n;const i=$('ul-p');if(i)i.value=n;
+  if(!quiet){el.classList.remove('fl');void el.offsetWidth;el.classList.add('fl');}
 };
-window.uaExplainPage=function(n){sendText('Explique-moi en détail la page '+n+' du cours.');};
+/* image d'une page ou d'un cadre [x0,y0,x1,y1] (0 à 1), prête pour l'IA + vignette pour la discussion */
+async function shot(n,z){
+  const p=await U.pdf.getPage(n),v=p.getViewport({scale:1}),k=Math.min(3,(z?1500/((z[2]-z[0])*v.width):1400/v.width)),vp=p.getViewport({scale:Math.max(1,k)}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  const r=z||[0,0,1,1],o=document.createElement('canvas');o.width=Math.max(8,(r[2]-r[0])*c.width);o.height=Math.max(8,(r[3]-r[1])*c.height);o.getContext('2d').drawImage(c,-r[0]*c.width,-r[1]*c.height);
+  const f=Math.min(1,360/Math.max(o.width,o.height)),t=document.createElement('canvas');t.width=o.width*f;t.height=o.height*f;t.getContext('2d').drawImage(o,0,0,t.width,t.height);
+  return {img:o.toDataURL('image/jpeg',.86),th:t.toDataURL('image/jpeg',.8)};
+}
+const closeCh=()=>{if(small()&&U.pdfOpen)uaTogglePdf();};
+async function sayShot(t,n,z){if(U.busy)return;try{const s=await shot(n,z);closeCh();say(t,s);}catch(e){closeCh();say(t);}}
+window.uaExplainPage=function(n){n=n||CP;sayShot(`Explique-moi la page ${n}, point par point : tous les éléments, les images et les tableaux aussi.`,n);};
+function zone(box){
+  let st=null,fr=null;const off=()=>{box.querySelectorAll('.ul-fr').forEach(x=>x.remove());document.querySelectorAll('.ul-za').forEach(x=>x.remove());};
+  box.addEventListener('pointerdown',e=>{if(e.target.closest('.ul-za'))return;off();if(e.button||e.pointerType==='touch')return;const pg=e.target.closest('.ul-page');if(!pg)return;const r=pg.getBoundingClientRect();st={pg,r,x:e.clientX,y:e.clientY};box.setPointerCapture(e.pointerId);e.preventDefault();box.focus({preventScroll:true});});
+  box.addEventListener('pointermove',e=>{if(!st)return;const {r}=st,X=Math.max(r.left,Math.min(r.right,e.clientX)),Y=Math.max(r.top,Math.min(r.bottom,e.clientY));if(!fr){if(Math.abs(X-st.x)+Math.abs(Y-st.y)<8)return;fr=document.createElement('div');fr.className='ul-fr';st.pg.appendChild(fr);}
+    st.z=[Math.min(X,st.x)-r.left,Math.min(Y,st.y)-r.top,Math.max(X,st.x)-r.left,Math.max(Y,st.y)-r.top].map((v,i)=>v/(i%2?r.height:r.width));fr.style.cssText=`left:${st.z[0]*100}%;top:${st.z[1]*100}%;width:${(st.z[2]-st.z[0])*100}%;height:${(st.z[3]-st.z[1])*100}%`;});
+  const end=()=>{if(!st)return;const s=st,f=fr;st=fr=null;if(!f)return;if((s.z[2]-s.z[0])*s.r.width<14||(s.z[3]-s.z[1])*s.r.height<10){f.remove();return;}
+    const n=+s.pg.dataset.p,b=document.createElement('div');b.className='ul-za';b.innerHTML=[['Expliquer','auto_awesome'],['Quiz','quiz'],['Traduire','translate'],['Poser une question','chat']].map(([t,i],k)=>`<button type="button" data-k="${k}"><span class="ms">${i}</span>${t}</button>`).join('');document.body.appendChild(b);
+    const r=f.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight;b.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';b.style.top=(r.bottom+h+12<innerHeight?r.bottom+8:Math.max(8,r.top-h-8))+'px';
+    b.addEventListener('click',async e=>{const k=e.target.closest('[data-k]');if(!k)return;off();const i=+k.dataset.k,P=['Explique-moi ce passage','Pose-moi un quiz sur ce passage','Traduis ce passage, puis explique-le en une phrase'][i];if(i<3){sayShot(`${P} (page ${n}).`,n,s.z);return;}
+      try{U.att=Object.assign(await shot(n,s.z),{n});att();closeCh();const t=$('ua-input');if(t)t.focus();}catch(x){}});};
+  box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);box.addEventListener('scroll',()=>document.querySelectorAll('.ul-za').forEach(x=>x.remove()),{passive:true});
+  box.addEventListener('keydown',e=>{if(e.key==='Escape')off();});
+}
+function att(){const c=document.querySelector('.ul .ua-composer');if(!c)return;c.querySelectorAll('.ul-att').forEach(x=>x.remove());if(!U.att)return;const d=document.createElement('div');d.className='ul-att';d.innerHTML=`<img src="${U.att.th}" alt="Passage de la page ${U.att.n}"><button type="button" aria-label="Retirer l’image"><span class="ms">close</span></button>`;d.querySelector('button').onclick=()=>{U.att=null;att();};c.prepend(d);}
 
-/* Messages */
+/* ───────── Messages ───────── */
 function thread(){return $('ua-thread');}
 function scrollEnd(force){const t=thread();if(!t)return;if(force||t.scrollHeight-t.scrollTop-t.clientHeight<160)t.scrollTop=t.scrollHeight;}
-function addMsg(who,text){
+function addMsg(who,text,img,i){
   const t=thread();if(!t)return null;
-  const m=document.createElement('div');m.className='ua-msg ua-'+who;
-  m.innerHTML=who==='ai'?`<span class="ua-av"><span class="ms">auto_awesome</span></span><div class="ua-bub"></div>`:`<div class="ua-bub">${esc(text).replace(/\n/g,'<br>')}</div>`;
+  const m=document.createElement('div');m.className='ua-msg ua-'+who;if(i!=null)m.dataset.i=i;
+  m.innerHTML=who==='ai'?`<span class="ua-av"><span class="ms">auto_awesome</span></span><div class="ua-bub" translate="no"></div>`:`<div class="ua-bub" translate="no">${img?`<img src="${img}" alt="Passage du cours">`:''}${esc(text).replace(/\n/g,'<br>')}</div>`;
   t.appendChild(m);scrollEnd(true);
   return m;
 }
-const SPECIAL=/```(quiz|suggestions|flashcards)\s*\n([\s\S]*?)```/g;
+const SPECIAL=/```(quiz|suggestions|flashcards|plan|step)\s*\n([\s\S]*?)```/g;
 function pageRefs(html){
   if(!(U.src&&U.src.kind==='pdf'&&U.pdf))return html;
-  return html.replace(/\[(?:p\.|pp?\.|page|pág\.|pag\.)\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\]/gi,(all,a,b)=>`<button class="ua-pref" onclick="uaGoPage(${a})"><span class="ms">description</span>p. ${a}${b?'–'+b:''}</button>`);
+  return html.replace(/\[(?:p\.|pp?\.|page|pág\.|pag\.)\s*(\d{1,4})(?:\s*[-–]\s*(\d{1,4}))?\]/gi,(all,a,b)=>+a<U.src.from||+a>U.src.to?`p. ${a}`:`<button class="ua-pref" onclick="uaGoPage(${a})"><span class="ms">description</span>p. ${a}${b?'–'+b:''}</button>`);
 }
-function renderAI(m,text,final){
+function readPlan(blocks){
+  let ch=false;blocks.forEach(b=>{
+    if(b.kind==='plan'){const L=b.inner.split('\n').map(x=>x.replace(/^[-*•\s]*(\d+[.)]\s*)?/,'').replace(/\*\*/g,'').trim()).filter(Boolean).slice(0,30);if(L.length>1){U.plan=L;U.step=0;U.end=false;ch=true;}}
+    if(b.kind==='step'&&U.plan.length){if(/fin|end|termin/i.test(b.inner)){U.end=true;U.step=U.plan.length-1;}else{const n=parseInt(b.inner,10);if(n>=1&&n<=U.plan.length){U.step=n-1;U.end=false;}}ch=true;}});
+  if(ch)syncBar();
+}
+function renderAI(m,text,final,old){
   const bub=m.querySelector('.ua-bub');if(!bub)return;
   const blocks=[];
   let body=text.replace(SPECIAL,(all,kind,inner)=>{blocks.push({kind,inner:inner.trim()});return '\n\n%%UA'+(blocks.length-1)+'%%\n\n';});
   let pending='';
-  const open=body.match(/```(quiz|suggestions|flashcards)[\s\S]*$/);
+  const open=body.match(/```(quiz|suggestions|flashcards|plan|step)[\s\S]*$/);
   if(open){body=body.slice(0,open.index);pending=open[1];}
   let html=pageRefs(KAI.md(body));
-  html=html.replace(/<p>%%UA(\d+)%%<\/p>|%%UA(\d+)%%/g,(all,a,b)=>{const bl=blocks[+(a||b)];return bl&&bl.kind!=='suggestions'?blockHTML(bl,final):'';});
-  if(pending&&pending!=='suggestions')html+=`<div class="ua-prep"><span class="ms">hourglass_top</span>${pending==='quiz'?'Préparation d’une question…':'Préparation des flashcards…'}</div>`;
+  html=html.replace(/<p>%%UA(\d+)%%<\/p>|%%UA(\d+)%%/g,(all,a,b)=>{const bl=blocks[+(a||b)];return bl?blockHTML(bl,final):'';});
+  if(pending==='quiz'||pending==='flashcards')html+=`<div class="ua-prep"><span class="ms">hourglass_top</span>${pending==='quiz'?'Préparation d’une question…':'Préparation des flashcards…'}</div>`;
   bub.innerHTML=html||'<div class="ua-typing"><i></i><i></i><i></i></div>';
-  if(final){
-    const sg=blocks.filter(b=>b.kind==='suggestions').map(b=>b.inner.split('\n').map(x=>x.replace(/^[-*•\d.)\s]+/,'').trim()).filter(Boolean)).flat().slice(0,4);
-    document.querySelectorAll('#ua-thread .ua-sugg').forEach(x=>x.remove());
-    if(sg.length){const d=document.createElement('div');d.className='ua-sugg';d.innerHTML=sg.map(x=>`<button>${esc(x)}</button>`).join('');d.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>sendText(sg[i]));m.appendChild(d);}
-    m.querySelectorAll('.ua-quiz').forEach(bindQuiz);
-    m.querySelectorAll('.ua-fcs').forEach(bindFcs);
-  }
+  if(!final)return;
+  if(window.kcMath)try{window.kcMath(bub);}catch(e){}
+  if(!old)readPlan(blocks);
+  document.querySelectorAll('#ua-thread .ua-sugg').forEach(x=>x.remove());
+  if(!old){const sg=blocks.filter(b=>b.kind==='suggestions').map(b=>b.inner.split('\n').map(x=>x.replace(/^[-*•\d.)\s]+/,'').trim()).filter(Boolean)).flat().slice(0,4);
+    if(sg.length){const d=document.createElement('div');d.className='ua-sugg';d.setAttribute('translate','no');d.innerHTML=sg.map(x=>`<button>${esc(x)}</button>`).join('');d.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>say(sg[i]));m.appendChild(d);}}
+  const plain=text.replace(SPECIAL,'').trim();
+  if(plain.length>60&&!m.querySelector('.ul-ma')){const a=document.createElement('div');a.className='ul-ma';a.innerHTML=`<button type="button" title="Copier" aria-label="Copier"><span class="ms">content_copy</span></button><button type="button" title="Refaire cette réponse" aria-label="Refaire cette réponse"><span class="ms">refresh</span></button>`;
+    const [c,r]=a.children;c.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(plain).then(()=>showNotif('Réponse copiée','ok')).catch(()=>{});
+    r.onclick=()=>{const i=+m.dataset.i;if(U.busy||!(i>0)||i!==U.log.length-1){showNotif('Seule la dernière réponse peut être refaite','info');return;}U.log.pop();m.remove();reply();};bub.after(a);}
+  const x=U.log[+m.dataset.i]||{};
+  m.querySelectorAll('.ua-quiz').forEach((q,k)=>bindQuiz(q,k,x));
+  m.querySelectorAll('.ua-fcs').forEach(bindFcs);
 }
 function parseJSON(s){try{return JSON.parse(s);}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(m){try{return JSON.parse(m[0]);}catch(e2){}}return null;}}
 function blockHTML(bl,final){
+  if(bl.kind==='suggestions'||bl.kind==='step')return '';
+  if(bl.kind==='plan'){const L=bl.inner.split('\n').map(x=>x.replace(/^[-*•\s]*(\d+[.)]\s*)?/,'').trim()).filter(Boolean);return L.length?`<div class="ul-pc"><div class="ua-quiz-h"><span class="ms">checklist</span>Plan de la séance</div><ol>${L.map(x=>`<li>${pageRefs(esc(x.replace(/\*\*/g,'')))}</li>`).join('')}</ol></div>`:'';}
   const j=parseJSON(bl.inner);
   if(bl.kind==='quiz'){
     if(!j||!j.q||!Array.isArray(j.options))return '';
@@ -446,20 +580,18 @@ function blockHTML(bl,final){
   }
   return '';
 }
-function bindQuiz(q){
+/* x.qa[k] = réponse donnée (gardée avec la séance) */
+function bindQuiz(q,k,x){
   if(q.dataset.bound)return;q.dataset.bound='1';
-  const ans=+q.dataset.a;
-  q.querySelectorAll('.ua-quiz-o button').forEach(b=>{
-    b.disabled=false;
+  const ans=+q.dataset.a,btns=[...q.querySelectorAll('.ua-quiz-o button')];
+  const show=i=>{q.dataset.done='1';btns.forEach(b=>{b.disabled=true;const n=+b.dataset.i;if(n===ans)b.classList.add('ok');else if(n===i)b.classList.add('ko');});
+    const w=q.querySelector('.ua-quiz-why');w.hidden=false;w.className='ua-quiz-why '+(i===ans?'ok':'ko');w.innerHTML=`<b>${i===ans?'Bonne réponse !':'Pas tout à fait.'}</b> ${esc(q.dataset.why||'')}`;};
+  if(x.qa&&x.qa[k]!=null){show(x.qa[k]);return;}
+  btns.forEach(b=>{b.disabled=false;
     b.onclick=()=>{
-      if(q.dataset.done)return;q.dataset.done='1';
-      const i=+b.dataset.i,ok=i===ans,btns=q.querySelectorAll('.ua-quiz-o button');
-      btns.forEach(x=>{x.disabled=true;const k=+x.dataset.i;if(k===ans)x.classList.add('ok');else if(k===i)x.classList.add('ko');});
-      const w=q.querySelector('.ua-quiz-why');
-      if(w){w.hidden=false;w.className='ua-quiz-why '+(ok?'ok':'ko');w.innerHTML=`<b>${ok?'Bonne réponse !':'Pas tout à fait.'}</b> ${esc(q.dataset.why||'')}`;}
-      if(ok)xp();
+      if(q.dataset.done||U.busy)return;const i=+b.dataset.i,ok=i===ans;show(i);(x.qa=x.qa||{})[k]=i;U.sc.n++;if(ok){U.sc.ok++;xp();}syncBar();keep();
       const tx=t=>t.querySelector('.t').textContent;
-      setTimeout(()=>sendText(ok?`J’ai répondu « ${tx(b)} » : c’est juste ✓`:`J’ai répondu « ${tx(b)} », mais la bonne réponse était « ${tx(btns[ans])} » ✗`),700);
+      setTimeout(()=>say(ok?`J’ai répondu « ${tx(b)} » : c’est juste ✓`:`J’ai répondu « ${tx(b)} », mais la bonne réponse était « ${btns[ans]?tx(btns[ans]):'?'} » ✗`),700);
     };
   });
 }
@@ -487,21 +619,28 @@ function bindFcs(box){
     showNotif(cards.length+' flashcards ajoutées','ok');
   };
 }
-window.uaModeSwitched=function(k){const m=MODES[k];if(m&&!U.busy)sendText('Change de méthode : passe en mode « '+m.t+' » à partir de maintenant.');};
-window.uaQuick=function(i){const q=QUICK[i];if(q)sendText(q[2]);};
+window.uaModeSwitched=function(k){const m=MODES[k];if(m&&!U.busy)say('Change de méthode : passe en mode « '+m.t+' » à partir de maintenant.');};
+window.uaQuick=function(i){const q=QUICK[i];if(q)say(q[2]);};
 window.uaSend=function(){
   const ta=$('ua-input');if(!ta)return;
   if(U.busy){if(U.ctrl)U.ctrl.abort();return;}
-  const t=ta.value.trim();if(!t)return;
-  ta.value='';ta.style.height='auto';
-  sendText(t);
+  const t=ta.value.trim()||(U.att?'Explique-moi ce passage.':'');if(!t)return;
+  ta.value='';ta.style.height='auto';const a=U.att;U.att=null;att();
+  say(a?`${t} (page ${a.n})`:t,a);
 };
-function sendText(t){
+/* s = {img, th} : passage du cours joint */
+function say(t,s){
   if(U.busy)return;
   document.querySelectorAll('#ua-thread .ua-sugg').forEach(x=>x.remove());
-  addMsg('me',t);
-  U.contents.push({role:'user',parts:[{text:t}]});
+  U.log.push({w:'me',t,img:s?s.img:'',th:s?s.th:''});addMsg('me',t,s?s.th:'',U.log.length-1);keep();
   reply();
+}
+/* ce qui part à l'IA : le cours, le début, puis les 40 derniers messages ; seule la dernière image est renvoyée */
+async function contents(){
+  const D=await docParts(),intro=U.src.kind==='none'?'Bonjour ! Présente-toi en deux phrases et demande-moi sur quoi je veux travailler.':U.src.kind==='folder'?'Voici mon dossier de révision. Commence selon la méthode choisie.':'Voici mon cours. Commence.';
+  const out=[{role:'user',parts:[...D,{text:intro}]}];let L=U.log.slice(1);if(L.length>41){L=L.slice(-40);if(L[0].w==='me')L.shift();if(U.plan.length)out[0].parts.push({text:'Plan déjà donné : '+U.plan.map((x,i)=>`${i+1}. ${x}`).join(' ; ')+`. On en est à la partie ${U.step+1}.`});}
+  L.forEach((x,i)=>{const P=[{text:x.t}];if(x.img&&i===L.length-1)P.push({inlineData:{mimeType:'image/jpeg',data:x.img.split(',')[1]}});out.push({role:x.w==='me'?'user':'model',parts:P});});
+  return out;
 }
 function setBusy(b){
   U.busy=b;
@@ -509,35 +648,38 @@ function setBusy(b){
   document.querySelectorAll('#ua-quick button').forEach(x=>x.disabled=b);
 }
 async function reply(){
-  const m=addMsg('ai');if(!m)return;
-  m.querySelector('.ua-bub').innerHTML='<div class="ua-typing"><i></i><i></i><i></i></div>';
+  const m=addMsg('ai');if(!m)return;const sid=U.id;
+  const bub=m.querySelector('.ua-bub');bub.innerHTML='<div class="ua-typing"><i></i><i></i><i></i></div>';
   setBusy(true);
-  U.ctrl=new AbortController();
-  let raf=0,last='';
+  const ctl=U.ctrl=new AbortController();
+  let raf=0,last='';const st=t=>{const ty=m.querySelector('.ua-typing');if(!ty)return;let e=m.querySelector('.ua-status');if(!t){if(e)e.remove();return;}if(!e){e=document.createElement('div');e.className='ua-status';ty.after(e);}e.textContent=t;};
+  const done=t=>{if(U.id!==sid)return;U.log.push({w:'ai',t});m.dataset.i=U.log.length-1;renderAI(m,t,true);scrollEnd();keep();};
+  const onText=t=>{last=t;if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderAI(m,last,false);scrollEnd();});};
   try{
-    const full=await KAI.stream({system:sysPrompt(),contents:U.contents,signal:U.ctrl.signal,temperature:.55,
-      onText:t=>{last=t;if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderAI(m,last,false);scrollEnd();});},
-      onStatus:t=>{const ty=m.querySelector('.ua-typing');if(!ty)return;let st=m.querySelector('.ua-status');if(!t){if(st)st.remove();return;}if(!st){st=document.createElement('div');st.className='ua-status';ty.after(st);}st.textContent=t;}});
+    if(!U.doc&&U.src.kind==='pdf')st('Lecture de ton cours…');
+    const C=await contents();if(ctl.signal.aborted)throw Object.assign(new Error('stop'),{name:'AbortError'});st('');
+    let full='';
+    try{full=await KAI.stream({system:sysPrompt(),contents:C,signal:ctl.signal,temperature:.55,onText,onStatus:st});}
+    catch(e){ /* Google surchargé : l'IA ultra-rapide (Groq) prend le relais si sa clé est là, avec le texte des pages en cours */
+      if(last||!window.KFAST||!KFAST.hasKey()||!/^(busy|rate|daily)$/.test(e&&e.kind||''))throw e;
+      st('Une autre IA prend le relais…');let ctx='';if(U.pdf)for(let i=Math.max(U.src.from,CP-2);i<=Math.min(U.src.to,CP+4);i++){const c=await (await U.pdf.getPage(i)).getTextContent();ctx+=`\n[p. ${i}]\n`+c.items.map(x=>x.str).join(' ');}else ctx=String(U.src.text||'').slice(0,16000);
+      full=await KFAST.groq({system:sysPrompt()+(ctx?'\n\nEXTRAIT DU COURS (pages en cours) :\n'+ctx.slice(0,16000):''),msgs:U.log.slice(-8).map(x=>({role:x.w==='me'?'user':'model',text:x.t,img:x.w==='me'&&x.img&&x===U.log[U.log.length-1]?x.img:undefined})),signal:ctl.signal,onText,maxTokens:1800});}
     if(raf)cancelAnimationFrame(raf);
-    U.contents.push({role:'model',parts:[{text:full}]});
-    renderAI(m,full,true);scrollEnd();
+    done(full);
   }catch(e){
     if(raf)cancelAnimationFrame(raf);
-    if(e&&e.name==='AbortError'){
-      if(last){U.contents.push({role:'model',parts:[{text:last}]});renderAI(m,last+'\n\n*(réponse arrêtée)*',true);}
-      else{m.remove();U.contents.pop();}
-    }else{
-      if(last)renderAI(m,last,true);
-      const bub=m.querySelector('.ua-bub');
+    if(e&&e.name==='AbortError'){if(last)done(last+'\n\n*(réponse arrêtée)*');else m.remove();}
+    else{
+      console.warn('[ultra]',e);bub.innerHTML='';if(last){renderAI(m,last,false);}
       const err=document.createElement('div');err.className='ua-err';
       /* v71 : si Google est surchargé, on propose aussi l'Atelier IA (copier-coller vers ChatGPT / Gemini / Claude, sans clé) */
       const alt=(e.kind==='busy'||e.kind==='rate'||e.kind==='daily')?'<button class="btn btn-g btn-sm ua-alt" type="button"><span class="ms">content_paste</span>Avec ChatGPT (copier-coller)</button>':'';
       err.innerHTML=`<span class="ms">error</span><span>${esc(e.message||'Erreur')}</span>${e.kind==='key'?'<button class="btn btn-g btn-sm">Changer la clé</button>':'<button class="btn btn-g btn-sm">Réessayer</button>'}${alt}`;
-      (last?m:bub).appendChild(err);if(!last){bub.querySelector('.ua-typing')&&bub.querySelector('.ua-typing').remove();bub.querySelector('.ua-status')&&bub.querySelector('.ua-status').remove();}
+      bub.appendChild(err);
       const ab=err.querySelector('.ua-alt');if(ab)ab.onclick=()=>{if(typeof showScreen==='function')showScreen('atelier');};
       err.querySelector('button').onclick=()=>{m.remove();if(e.kind==='key')KAI.openKeyDialog().then(ok=>{if(ok)reply();});else reply();};
     }
-  }finally{U.ctrl=null;setBusy(false);}
+  }finally{if(U.ctrl===ctl){U.ctrl=null;setBusy(false);}}
 }
 
 /* ───────── Entrée ───────── */
@@ -545,7 +687,7 @@ window.initUltraScreen=function(){
   const root=$('ua-root');if(!root)return;
   if(U._entering)U._entering=false;
   else if(U.view!=='conv'&&U.smart){U.smart=false;if(U.src&&U.src.kind==='folder')U.src=null;} // arrivée par Outils → Apprentissage Ultra normal
-  if(U.view==='conv'&&U.src&&thread())return; // on reprend la discussion en cours
+  if(U.view==='conv'&&U.src&&thread()){document.body.classList.add('ul-on');refit();return;} // on reprend la discussion en cours
   renderSetup();
 };
 window.uaRender=function(){if(U.view==='setup')renderSetup();};

@@ -125,9 +125,9 @@ D.addEventListener('click',e=>{
 },true);
 D.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||dlgOpen())return;
-  if(HS.on&&D.body.dataset.screen==='annales-hub'){e.preventDefault();HS.on=false;HS.sel.clear();window.renderAnnalesHub();}
+  if(HS.on&&/^(annales|pdf)-hub$/.test(D.body.dataset.screen)){e.preventDefault();HS.on=false;HS.sel.clear();window.renderAnnalesHub();}
 },true);
 /* en quittant l'écran : le mode Sélectionner s'arrête */
-new MutationObserver(()=>{const s=D.body.dataset.screen;if(s!=='annales-hub'){HS.on=false;HS.sel.clear();}})
+new MutationObserver(()=>{const s=D.body.dataset.screen;if(!/^(annales|pdf)-hub$/.test(s)){HS.on=false;HS.sel.clear();}})
   .observe(D.body,{attributes:true,attributeFilter:['data-screen']});
 })();

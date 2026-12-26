@@ -96,7 +96,7 @@ function _tbToggle(targetScreen, altScreen){
 }
 
 // ── Profondeur de navigation (transitions directionnelles)
-const _screenDepths={home:0,aide:0,'qcm-hub':0,house:0,city:0,agenda:0,social:0,annales:0,sujet:1,concepts:0,profil:0,stats:0,manage:0,prompts:0,heatmap:0,plan:0,braindump:0,partiels:0,imaging:0,mindmap:0,diagram:0,friends:0,audio:0,'audio-folder':1,'matieres-hub':0,'matiere-options':1,matiere:1,subfolder:2,course:3,'mindmap-editor':1,'diagram-editor':1,'friend-profile':1,quiz:4,results:4,fiche:4,'concept-fc':4,'imaging-session':4,match:4};
+const _screenDepths={home:0,aide:0,'qcm-hub':0,house:0,city:0,agenda:0,social:0,annales:0,'pdf-hub':0,sujet:1,concepts:0,profil:0,stats:0,manage:0,prompts:0,heatmap:0,plan:0,planning:0,braindump:0,partiels:0,imaging:0,mindmap:0,diagram:0,friends:0,audio:0,'audio-folder':1,'matieres-hub':0,'matiere-options':1,matiere:1,subfolder:2,course:3,'mindmap-editor':1,'diagram-editor':1,'friend-profile':1,quiz:4,results:4,fiche:4,'concept-fc':4,'imaging-session':4,match:4};
 let _navDepth=0;
 window._navHistory=[];
 window._navGoingBack=false;
@@ -192,7 +192,7 @@ function showScreen(id){
   _navDepth=newDepth;
   if(!window._navGoingBack)_navPush(id);
   document.querySelectorAll('.screen').forEach(s=>{s.classList.remove('active','slide-forward','slide-back');s.style.display='none';});
-  const screenEl=document.getElementById('screen-'+id);
+  const screenEl=document.getElementById('screen-'+(id==='pdf-hub'?'annales-hub':id));   /* v211 : « Mes PDF » = même mise en page que les annales, mais une page à part */
   if(screenEl){
     screenEl.classList.add('active');
     if(dir==='forward')screenEl.classList.add('slide-forward');
@@ -215,11 +215,12 @@ function showScreen(id){
   if(id==='concepts')renderConcepts();
   if(id==='heatmap')renderHeatmap();
   if(id==='plan')renderPlan();
+  if(id==='planning'&&window.kcPlanRender)kcPlanRender();
   if(id==='braindump')renderBrainDump();
   if(id==='prompts')renderPrompts();
   if(id==='fiche')renderFiche();
   if(id==='partiels')renderPartiels();
-  if(id==='annales-hub')renderAnnalesHub();
+  if(id==='annales-hub'||id==='pdf-hub')renderAnnalesHub();
   if(id==='all-flashcards'){_afcSearchOpen=false;const b=document.getElementById('afc-search-bar');if(b)b.style.display='none';renderAFCList();}
   if(id==='mindmap'&&typeof renderMindMapHub==='function')renderMindMapHub();
   if(id!=='mindmap-editor'&&typeof kmapSleep==='function')kmapSleep();
@@ -1422,8 +1423,8 @@ function parseQCM(rawText){
 
   // Détecte une lettre de réponse correcte : "Réponse correcte : C" ou "Respuesta correcta: C" etc.
   const extractCorrectLetter=l=>{
-    const m=l.match(/(?:respuesta\s*correcta?|resposta\s*correta?|r[eé]ponse\s*(?:correcte?|juste)|bonne\s*r[eé]ponse|correct(?:a|e)?\s*(?=\s*[:=])|answer)\s*[:=]\s*([A-Da-d])\.?/i)
-      ||l.match(/^(?:correcta?|correct[ao]?)\s*[:=]\s*([A-Da-d])\.?/i);
+    const m=l.match(/(?:respuesta\s*correcta?|resposta\s*correta?|r[eé]ponse\s*(?:correcte?|juste)|bonne\s*r[eé]ponse|correct(?:a|e)?\s*(?=\s*[:=])|answer)\s*[:=]\s*([A-D]|[EF](?![a-zà-ÿ]))\.?/i)
+      ||l.match(/^(?:correcta?|correct[ao]?)\s*[:=]\s*([A-D]|[EF](?![a-zà-ÿ]))\.?/i);
     return m?m[1].toUpperCase():null;
   };
 
@@ -1484,6 +1485,7 @@ function parseQCM(rawText){
   const isOptionLine=l=>{
     const t=l.trim();
     return /^\*?\s*[A-Da-d][\.\)]\s+\S/.test(t)
+      ||/^\*?\s*[EFef][\.\)]\s+(?!coli)\S/.test(t)   /* v211 : 5e et 6e propositions (« E. coli » reste du texte) */
       ||/^\*\s+[A-Da-d][\.\)]\s+\S/.test(t)
       ||/^[A-Da-d]\s+[A-Z]/.test(t); // A Majuscule
   };
@@ -1538,7 +1540,7 @@ function parseQCM(rawText){
     if(!questionText||questionText.length<4)return;
 
     // ── Analyser les lignes du bloc ──
-    const optionsMap={A:null,B:null,C:null,D:null}; // lettre → texte
+    const optionsMap={A:null,B:null,C:null,D:null,E:null,F:null}; // lettre → texte
     const bonnesExplicites=[];   // lignes "Bonne réponse : ..."
     const mauvaisesExplicites=[];// lignes "Mauvaise réponse : ..."
     const feedbacks=[];
@@ -1555,7 +1557,7 @@ function parseQCM(rawText){
       const cl=extractCorrectLetter(lt);
       if(cl){correctLetter=cl;
         // La ligne peut aussi contenir du texte après la lettre
-        const afterLetter=lt.replace(/.*(?:r[eé]ponse\s*correcte|bonne\s*r[eé]ponse|réponse\s*juste|correct|answer)\s*[:=]\s*[A-Da-d]\.?\s*/i,'').trim();
+        const afterLetter=lt.replace(/.*(?:r[eé]ponse\s*correcte|bonne\s*r[eé]ponse|réponse\s*juste|correct|answer)\s*[:=]\s*(?:[A-D]|[EF](?![a-zà-ÿ]))\.?\s*/i,'').trim();
         if(afterLetter.length>2&&!afterLetter.match(/^[A-Da-d][\.\)]/))bonnesExplicites.push(afterLetter);
         return;
       }
@@ -1572,8 +1574,8 @@ function parseQCM(rawText){
       if(isOptionLine(ltForOption)||highlighted){
         const asterisk=ltForOption.startsWith('*');
         const clean=ltForOption.replace(/^\*\s*/,'');
-        const letterMatch=clean.match(/^([A-Da-d])[\.\)]\s*(.*)/);
-        if(letterMatch){
+        const letterMatch=clean.match(/^([A-Fa-f])[\.\)]\s*(.*)/);
+        if(letterMatch&&(!/[EF]/i.test(letterMatch[1])||optionsMap[/e/i.test(letterMatch[1])?'D':'E']!=null)){
           const letter=letterMatch[1].toUpperCase();
           const content=letterMatch[2].trim();
           optionsMap[letter]=content;
@@ -1606,7 +1608,7 @@ function parseQCM(rawText){
     // CAS 1 : Options lettrées trouvées (A,B,C,D)
     const hasLettered=Object.values(optionsMap).some(v=>v!==null);
     if(hasLettered){
-      const letters=['A','B','C','D'];
+      const letters=['A','B','C','D','E','F'];
       const available=letters.filter(l=>optionsMap[l]!==null);
 
       // Déterminer la lettre correcte
@@ -1616,7 +1618,7 @@ function parseQCM(rawText){
         // Chercher quelle lettre a l'astérisque
         asteriskLines.forEach(al=>{
           // al peut être une lettre seule ('A') ou 'A. texte'
-          const m=al.match(/^([A-Da-d])[\.\)]?\s*(.*)/);
+          const m=al.match(/^([A-Da-d]|[EF]$)[\.\)]?\s*(.*)/);
           if(m&&optionsMap[m[1].toUpperCase()])correctL=m[1].toUpperCase();
         });
       }
@@ -1673,7 +1675,7 @@ function parseQCM(rawText){
     if(answers.length>=2){
       result.push({
         question:questionText,
-        answers:answers.slice(0,4),
+        answers:answers.slice(0,hasLettered?6:4),
         correct:correctIdx,
         expl:feedbacks.join(' ').trim(),
         ...(noKey?{noKey:true}:{})

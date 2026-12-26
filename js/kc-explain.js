@@ -9,6 +9,8 @@
      3. sinon / en cas d'erreur : définition Wikipédia + boutons « Activer l'IA gratuite » et « Demander à ChatGPT / Gemini / Claude »
         (la question est copiée, on la colle sur le site).
    On peut poser d'autres questions sur le même passage (l'IA garde la conversation).
+   v211 : un long passage ou une page = une image (capture) + son texte ; réponse point par point (o.page). La fenêtre s'agrandit par ses
+   bords et ses coins (sizer, kp_kex_pos {l,t,w,h}) ; double-clic sur le titre = taille et place d'origine.
    Fenêtre #kex (classes .kex-*), translate="no" (le site traduit ne touche pas à la réponse de l'IA). */
 (function(){
 'use strict';
@@ -66,6 +68,15 @@ Le tableau est donné en Markdown, avec ses vraies lignes et colonnes. Réponds 
 Écris les abréviations en entier la première fois. Une case vide veut dire « rien dans le tableau » : ne la remplis pas. N'attribue jamais à une colonne une valeur d'une autre. N'invente rien.
 Longueur : ${c.len==='tres'?'100 mots au maximum':c.len==='long'?'380 mots au maximum':'220 mots au maximum'}. Pas d'introduction. Markdown simple.
 Pour les questions suivantes, reste sur ce tableau (la longueur peut changer si on te le demande).`+perso;
+  /* v211 : une page ou un long passage, envoyé en image comme une capture d'écran */
+  if(o.page)return `Tu es un professeur bienveillant. Un étudiant en ${prof()} t'envoie la CAPTURE D'ÉCRAN d'une partie de son cours (image jointe, avec le texte lu dessus pour t'aider). Explique-lui ce qu'il voit, en ${L}, très simplement, comme à un ami.
+Donne UNIQUEMENT ces parties, dans cet ordre :
+1. **En bref** : une phrase qui dit de quoi parle la capture.
+2. **Point par point** : reprends TOUS les points de l'image dans l'ordre (chaque puce, titre, ligne de tableau ou partie d'un schéma, photo comprise si elle sert). Pour chacun, une puce : l'idée en quelques mots en **gras**, puis l'explication avec des mots simples (pourquoi, ce que ça change pour le patient). N'en oublie aucun, ne recopie pas le texte.
+3. **À retenir** : 2 ou 3 choses qui tombent à l'examen, ou une astuce.
+Écris les abréviations en entier la première fois. Va à la ligne entre chaque point. N'invente rien.
+Longueur : ${c.len==='tres'?'130 mots au maximum':c.len==='long'?'550 mots au maximum':'320 mots au maximum'}. Pas d'introduction. Markdown simple.
+Pour les questions suivantes, reste sur cette capture (la longueur peut changer si on te le demande).`+perso;
   let parts=PARTS.filter(p=>c.parts.includes(p[0]));if(!parts.length)parts=PARTS.slice(0,2);
   const len=(LENS.find(l=>l[0]===c.len)||LENS[1])[2];
   let s=`Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre son cours.
@@ -83,6 +94,7 @@ Pour les questions suivantes, reste sur ce passage du cours (la longueur peut ch
 function firstMsg(o){
   let s='';
   if(o.mode==='q')return (o.course?`Cours : ${o.course}\n`:'')+(o.ctx?`Passage du cours relié à cette question :\n"""\n${o.ctx}\n"""\n\n`:'')+`Question de l'annale :\n${o.term}\n\nExplique-moi cette question.`;
+  if(o.page)return (o.course?`Cours : ${o.course}\n`:'')+(o.question?`Question du QCM que je suis en train de faire : ${o.question}\n`:'')+`\n[Texte lu dans la zone]\n${o.term}\n\nVoici une capture de mon cours (image jointe). Explique-la-moi point par point.`;
   if(o.table)return (o.course?`Cours : ${o.course}\n`:'')+(o.question?`Question du QCM que je suis en train de faire : ${o.question}\n`:'')+(o.ctx?`\nTexte de la page autour :\n"""\n${o.ctx}\n"""\n`:'')+`\nVoici le tableau de mon cours :\n\n${o.term}\n\nExplique-moi tout ce tableau.`;
   /* v142 : zone entourée qui contient du vrai texte (tableau, question…) : envoyée en texte, la réponse arrive tout de suite */
   if(o.zone)return (o.course?`Cours : ${o.course}\n`:'')+(o.question?`Question du QCM que je suis en train de faire : ${o.question}\n`:'')+(o.ctx?`\nTexte de la page autour :\n"""\n${o.ctx}\n"""\n`:'')+`\nVoici une zone de la page que j'ai entourée (si c'est un tableau, les colonnes peuvent être à la suite) :\n"""\n${o.term}\n"""\nExplique-moi ce qu'elle dit et ce que je dois en comprendre. Si c'est une question de QCM, dis la bonne réponse et pourquoi les autres sont fausses.`;
@@ -114,7 +126,7 @@ const CHIPS_TR=[['xp','Explique-le','Maintenant, explique-moi simplement ce que 
 function norm(o){
   o=Object.assign({term:'',ctx:'',course:'',question:'',rect:null,box:null},o||{});
   if(o.img&&!o.term)o.term='Zone choisie';
-  o.term=(o.mode==='tr'||o.mode==='q'||o.zone||o.table)&&!o.img?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,o.table?6000:3000):String(o.term||'').replace(/\s+/g,' ').trim().slice(0,3000);if(!o.term)return null;
+  o.term=o.page?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,7000):(o.mode==='tr'||o.mode==='q'||o.zone||o.table)&&!o.img?String(o.term||'').replace(/[ \t]+/g,' ').trim().slice(0,o.table?6000:3000):String(o.term||'').replace(/\s+/g,' ').trim().slice(0,3000);if(!o.term)return null;
   o.ctx=String(o.ctx||'').replace(/[ \t]+/g,' ').trim().slice(0,2600);
   return o;
 }
@@ -187,11 +199,11 @@ let keepT=0;function keep(){clearTimeout(keepT);keepT=setTimeout(()=>{try{localS
 /* v209 : le passage est écrit en entier (il défile s'il est long) ; très long = coupé entre deux mots, jamais dedans */
 const cutW=t=>t.length>900?t.slice(0,900).replace(/\s+\S*$/,'')+'…':t;
 /* v209 : la fenêtre s'ouvre là où on l'a laissée la dernière fois (kp_kex_pos) ; double-clic sur son titre = à nouveau à côté du texte */
-function posGet(){try{const p=JSON.parse(localStorage.getItem('kp_kex_pos')||'null');return p&&p.l>=0&&p.t>=0?p:null;}catch(e){return null;}}
-function posKeep(p){const r=p.getBoundingClientRect();try{localStorage.setItem('kp_kex_pos',JSON.stringify({l:Math.round(r.left),t:Math.round(r.top)}));}catch(e){}}
+function posGet(){try{const p=JSON.parse(localStorage.getItem('kp_kex_pos')||'null');return p&&(p.l>=0&&p.t>=0||p.w)?p:null;}catch(e){return null;}}
+function posKeep(p){const r=p.getBoundingClientRect();try{localStorage.setItem('kp_kex_pos',JSON.stringify(Object.assign({l:Math.round(r.left),t:Math.round(r.top)},p._sz||{})));}catch(e){}}
 function posPut(p){
-  const q=posGet();if(!q||innerWidth<640)return false;const w=p.offsetWidth,l=Math.max(0,Math.min(q.l,innerWidth-w-8)),t=Math.max(0,Math.min(q.t,innerHeight-230));
-  if(wins().some(x=>x!==p&&x._mv&&Math.abs(x.getBoundingClientRect().left-l)<60&&Math.abs(x.getBoundingClientRect().top-t)<60))return false;   /* une fenêtre est déjà à cette place */
+  const q=posGet();if(!q||innerWidth<640)return false;const size=()=>{if(q.w)sized(p,q.w,q.h);};if(!(q.l>=0))return false;const old=p.style.cssText;size();const w=p.offsetWidth,l=Math.max(0,Math.min(q.l,innerWidth-w-8)),t=Math.max(0,Math.min(q.t,innerHeight-(p._sz?p._sz.h+8:230)));
+  if(wins().some(x=>x!==p&&x._mv&&Math.abs(x.getBoundingClientRect().left-l)<60&&Math.abs(x.getBoundingClientRect().top-t)<60)){p._sz=null;p.classList.remove('kex-sz');p.style.cssText=old;return false;}   /* une fenêtre est déjà à cette place */
   p._mv=true;Object.assign(p.style,{left:l+'px',top:t+'px',right:'auto',bottom:'auto'});fit(p);return true;
 }
 function open(o){
@@ -199,16 +211,16 @@ function open(o){
   /* v138 : plusieurs explications côte à côte (réglage « nw ») ; au-delà, la plus ancienne laisse sa place */
   {const mx=innerWidth<640?1:Math.max(1,Math.min(4,cfg().nw||2));const W=wins();while(W.length>=mx)closeW(W.shift());}
   const p=D.createElement('div');p.id='kex';p.className='kex k91-pop';p.setAttribute('translate','no');p.setAttribute('role','dialog');p.setAttribute('aria-label','Explication');
-  p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer : elle restera là. Double-clic : à côté du texte"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':o.mode==='q'&&o.label?'Expliquer '+esc(o.label):'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
+  p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer, tirer un bord ou un coin pour agrandir. Double-clic : taille et place d’origine"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':o.mode==='q'&&o.label?'Expliquer '+esc(o.label):'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
       <button class="k91-x kex-fb${window.KFAST&&KFAST.hasKey()?' kex-fon':''}" data-kx="fast" title="IA ultra-rapide (Groq, gratuite) : réponses presque instantanées"><span class="ms">bolt</span></button>
       <button class="k91-x" data-kx="set" title="Régler les réponses (résumé, exemples, longueur, langue…)"><span class="ms">tune</span></button>
       <button class="k91-x" data-kx="copy" title="Copier l’explication"><span class="ms">content_copy</span></button>
       <button class="k91-x" data-kx="x" title="Fermer (Échap)"><span class="ms">close</span></button></div>
-    ${o.img?`<div class="kex-term kex-img"><img src="${o.img}" alt="Zone envoyée à l’IA"></div>`:`<div class="kex-term">« ${esc(cutW(o.show||o.term))} »</div>`}
+    ${o.img?`<div class="kex-term kex-img" data-kx="zoom" title="Clique pour agrandir ou réduire l’image"><img src="${o.img}" alt="Image envoyée à l’IA"><span class="ms">zoom_in</span></div>`:`<div class="kex-term">« ${esc(cutW(o.show||o.term))} »</div>`}
     <div class="kex-body"></div>
     <div class="kex-chips">${(o.mode==='tr'?CHIPS_TR:CHIPS).map(c=>`<button data-kc="${c[0]}">${c[1]}</button>`).join('')}</div>
     <form class="kex-f"><input class="kex-in" type="text" placeholder="Une autre question sur ce passage…" autocomplete="off" spellcheck="true"><button class="kex-go" type="submit" title="Demander"><span class="ms">arrow_upward</span></button></form>`;
-  D.body.appendChild(p);
+  D.body.appendChild(p);if(o.img)p.classList.add('kex-pg');sizer(p);
   S={o,msgs:[],eng:'',ctl:null,ses:null,busy:false,el:p};p._kx=S;
   /* chaque fenêtre garde sa propre conversation : S = celle qu'on est en train de toucher */
   ['pointerdown','click','submit','input','change','keydown','focusin'].forEach(t=>p.addEventListener(t,()=>{if(p._kx)S=p._kx;},true));
@@ -219,6 +231,7 @@ function open(o){
   p.addEventListener('click',onClick);
   p.querySelector('.kex-f').addEventListener('submit',e=>{e.preventDefault();const i=p.querySelector('.kex-in'),v=i.value.trim();if(!v||S.busy)return;i.value='';ask(v);});
   p.querySelector('.kex-in').addEventListener('keydown',e=>e.stopPropagation());
+  p.querySelector('.kex-body').addEventListener('wheel',()=>{if(p._kx)p._kx.up=true;},{passive:true});
   drag(p);
   ask(firstMsg(o),true,'',o.img||'');
 }
@@ -233,8 +246,8 @@ function close(){wins().forEach(closeW);}
    Une fenêtre déplacée à la main (p._mv) reste où on l'a mise ; seule sa hauteur est limitée. */
 function tile(){
   const W=wins().filter(p=>!p.classList.contains('kex-sheet'));if(!W.length)return;
-  if(W.length===1){const p=W[0];if(p.classList.contains('kex-tl')){p.classList.remove('kex-tl','kex-sm');p.style.width=p.style.maxHeight='';if(!p._mv){p.style.top=p.style.bottom='';place(p,p._kx&&p._kx.o.rect);}fit(p);}return;}
-  const A=W.filter(p=>!p._mv);W.forEach(p=>{p.classList.add('kex-tl');if(p._mv){p.style.maxHeight='46vh';fit(p);}});if(!A.length)return;
+  if(W.length===1){const p=W[0];if(p.classList.contains('kex-tl')){p.classList.remove('kex-tl','kex-sm');if(!p._sz)p.style.width=p.style.maxHeight='';if(!p._mv){p.style.top=p.style.bottom='';place(p,p._kx&&p._kx.o.rect);}fit(p);}return;}
+  const A=W.filter(p=>!p._mv);W.forEach(p=>{p.classList.add('kex-tl');if(p._mv&&!p._sz){p.style.maxHeight='46vh';fit(p);}});if(!A.length)return;
   const bx=A.map(p=>p._kx&&p._kx.o.box).filter(Boolean).pop(),g=10;
   let L=8,Rr=innerWidth-8;if(bx&&bx.right-bx.left>=560){L=bx.left+8;Rr=bx.right-8;}
   const n=A.length,per=Math.max(1,Math.min(n,Math.floor((Rr-L+g)/(270+g)))),rows=Math.ceil(n/per);
@@ -252,26 +265,41 @@ function paneOf(r){
 function place(p,r){
   if(innerWidth<640){p.classList.add('kex-sheet');return;}
   r=r||{left:innerWidth/2,right:innerWidth/2,top:innerHeight/3,bottom:innerHeight/3};
-  const o=S&&S.o||{},w=p.offsetWidth,hMax=Math.min(560,innerHeight*.74),pn=paneOf(r),bx=o.box||pn,g=8;
+  const o=S&&S.o||{},w=p.offsetWidth,hMax=Math.min(o.page||o.img?700:580,innerHeight*(o.page||o.img?.84:.76)),NEED=Math.min(o.page||o.img?460:330,innerHeight*.55),pn=paneOf(r),bx=o.box||pn,g=8;
   const T0=Math.max(56,pn?pn.top+4:0),B0=innerHeight-10,top=Math.max(T0,Math.min(r.top,B0)),bot=Math.min(B0,Math.max(r.bottom,T0)),L0=bx&&bx.right-bx.left>=w+16?Math.max(8,bx.left+8):8,R0=bx&&bx.right-bx.left>=w+16?Math.min(innerWidth-8,bx.right-8):innerWidth-8;
   /* cadre large (une question) : alignée à droite, sous les boutons ; un mot : centrée dessus */
   const x=Math.max(L0,Math.min(r.right-r.left>w?r.right-w:(r.left+r.right)/2-w/2,R0-w)),below=B0-bot-g,above=top-g-T0,st=p.style,put=(l,t,b,h)=>{st.left=Math.round(l)+'px';st.right='auto';st.top=t==null?'auto':Math.round(t)+'px';st.bottom=b==null?'':Math.round(b)+'px';st.maxHeight=Math.round(Math.min(hMax,h))+'px';};
-  if(below>=270||below>=230&&below>=above){put(x,bot+g,null,below);return;}
-  if(above>=230){put(x,null,innerHeight-top+g,above);return;}
-  const y=Math.max(T0,Math.min(r.top,B0-Math.min(hMax,420)));
+  if(below>=NEED){put(x,bot+g,null,below);return;}
+  if(above>=NEED){put(x,null,innerHeight-top+g,above);return;}
+  const y=Math.max(T0,Math.min(r.top,B0-hMax));
   if(r.right+g+w<=innerWidth-8){put(r.right+g,y,null,B0-y);return;}
   if(r.left-g-w>=8){put(r.left-g-w,y,null,B0-y);return;}
-  if(below>=above)put(x,B0-Math.max(below,230),null,Math.max(below,230));else put(x,T0,null,Math.max(above,230));
+  /* pas la place à côté : par-dessus, mais jamais une fenêtre écrasée (v211) */
+  if(below>=above)put(x,Math.max(T0,B0-Math.max(below,NEED+60)),null,Math.max(below,NEED+60));else put(x,T0,null,Math.max(above,NEED+60));
 }
 function fit(p){
-  if(p&&p._mv&&!p.classList.contains('kex-sheet')){const t=p.getBoundingClientRect().top,h=innerHeight-8-t;if(h<200)p.style.top=Math.max(8,innerHeight-208)+'px';p.style.maxHeight=Math.round(Math.min(560,Math.max(200,h),p.classList.contains('kex-tl')?innerHeight*.46:1e4))+'px';return;}   /* v209 : posée à la main = elle ne bouge plus, c'est sa hauteur qui s'adapte */
+  if(p&&p._sz&&!p.classList.contains('kex-sheet')){const r=p.getBoundingClientRect();if(r.bottom>innerHeight-4)p.style.top=Math.round(Math.max(4,innerHeight-8-r.height))+'px';if(r.right>innerWidth-4)p.style.left=Math.round(Math.max(4,innerWidth-8-r.width))+'px';return;}
+  if(p&&p._mv&&!p.classList.contains('kex-sheet')){const t=p.getBoundingClientRect().top,h=innerHeight-8-t;if(h<200)p.style.top=Math.max(8,innerHeight-208)+'px';p.style.maxHeight=Math.round(Math.min(700,Math.max(200,h),p.classList.contains('kex-tl')?innerHeight*.46:1e4))+'px';return;}   /* v209 : posée à la main = elle ne bouge plus, c'est sa hauteur qui s'adapte */
   if(!p||p.classList.contains('kex-sheet')||(p.classList.contains('kex-tl')&&!p._mv))return;const b=p.getBoundingClientRect();if(b.bottom>innerHeight-8)p.style.top=Math.round(Math.max(8,innerHeight-8-b.height))+'px';}
+/* v211 : agrandir ou réduire par un bord ou un coin */
+function sized(p,w,h){w=Math.max(300,Math.min(w,innerWidth-16));h=Math.max(260,Math.min(h,innerHeight-16));p._sz={w:Math.round(w),h:Math.round(h)};p.classList.add('kex-sz');p.style.width=p._sz.w+'px';p.style.height=p._sz.h+'px';p.style.maxHeight='none';}
+function sizer(p){
+  ['n','s','w','e','nw','ne','sw','se'].forEach(d=>{const h=D.createElement('i');h.className='kex-rz kex-rz-'+d;h.dataset.d=d;p.appendChild(h);let st=null;
+    h.addEventListener('pointerdown',e=>{if(p.classList.contains('kex-sheet')||e.button)return;const r=p.getBoundingClientRect();st={id:e.pointerId,x:e.clientX,y:e.clientY,l:r.left,t:r.top,r:r.right,b:r.bottom};h.setPointerCapture(e.pointerId);e.preventDefault();p.classList.add('kex-rzing');});
+    h.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;let {l,t,r,b}=st;
+      if(!p._mv){p._mv=true;p.style.bottom='';p.classList.remove('kex-tl','kex-sm');}
+      if(d.includes('w'))l=Math.max(4,Math.min(l+dx,r-300));if(d.includes('e'))r=Math.min(innerWidth-4,Math.max(r+dx,l+300));
+      if(d.includes('n'))t=Math.max(4,Math.min(t+dy,b-260));if(d.includes('s'))b=Math.min(innerHeight-4,Math.max(b+dy,t+260));
+      sized(p,r-l,b-t);p.style.left=Math.round(l)+'px';p.style.top=Math.round(t)+'px';p.style.right='auto';});
+    const end=e=>{if(st&&e.pointerId===st.id){st=null;p.classList.remove('kex-rzing');if(p._sz){posKeep(p);tile();}}};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  });
+}
 function drag(p){
   const h=p.querySelector('.kex-h');let st=null;
   h.addEventListener('pointerdown',e=>{if(e.target.closest('button')||p.classList.contains('kex-sheet'))return;const r=p.getBoundingClientRect();st={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId,x0:e.clientX,y0:e.clientY};h.setPointerCapture(e.pointerId);e.preventDefault();});
-  h.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;if(!st.on){if(Math.abs(e.clientX-st.x0)+Math.abs(e.clientY-st.y0)<5)return;st.on=true;if(!p._mv){p._mv=true;p.style.bottom='';p.style.maxHeight='';tile();}}p.style.left=Math.round(Math.max(0,Math.min(e.clientX-st.x,innerWidth-80)))+'px';p.style.top=Math.round(Math.max(0,Math.min(e.clientY-st.y,innerHeight-40)))+'px';});
+  h.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;if(!st.on){if(Math.abs(e.clientX-st.x0)+Math.abs(e.clientY-st.y0)<5)return;st.on=true;if(!p._mv){p._mv=true;p.style.bottom='';if(!p._sz)p.style.maxHeight='';tile();}}p.style.left=Math.round(Math.max(0,Math.min(e.clientX-st.x,innerWidth-80)))+'px';p.style.top=Math.round(Math.max(0,Math.min(e.clientY-st.y,innerHeight-40)))+'px';});
   const end=e=>{if(st&&e.pointerId===st.id){if(st.on){fit(p);posKeep(p);}st=null;}};h.addEventListener('pointerup',end);
-  h.addEventListener('dblclick',e=>{if(e.target.closest('button')||p.classList.contains('kex-sheet'))return;try{localStorage.removeItem('kp_kex_pos');}catch(_){}p._mv=false;p.style.top=p.style.bottom=p.style.maxHeight='';S=p._kx||S;place(p,p._kx&&p._kx.o.rect);tile();note('La fenêtre s’ouvrira de nouveau à côté du texte');});h.addEventListener('pointercancel',end);
+  h.addEventListener('dblclick',e=>{if(e.target.closest('button')||p.classList.contains('kex-sheet'))return;try{localStorage.removeItem('kp_kex_pos');}catch(_){}p._mv=false;p._sz=null;p.classList.remove('kex-sz');p.style.width=p.style.height=p.style.top=p.style.bottom=p.style.maxHeight='';S=p._kx||S;place(p,p._kx&&p._kx.o.rect);tile();note('Taille et place d’origine : la fenêtre s’ouvrira à côté du texte');});h.addEventListener('pointercancel',end);
 }
 function onClick(e){
   const k2=e.target.closest('[data-k2]');
@@ -280,6 +308,7 @@ function onClick(e){
   if(x){const a=x.dataset.kx;
     if(a==='x'){closeW(S.el);return;}
     if(a==='set'){setToggle();return;}
+    if(a==='zoom'){const z=x.classList.toggle('big');x.querySelector('.ms').textContent=z?'zoom_out':'zoom_in';fit(S.el);return;}
     if(a==='apply'){setToggle(false);redo();return;}
     if(a==='reset'){cfgSave(Object.assign({},DEF));setDraw();return;}
     if(a==='copy'){const tw=S.tw,t=tw&&tw.sel&&tw.txt?tw.txt:lastAnswer();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>note('Explication copiée')).catch(()=>{});return;}
@@ -351,17 +380,17 @@ function turn(me,label){
   const b=me.el.querySelector('.kex-body');
   if(label){const q=D.createElement('div');q.className='kex-q';q.textContent=label;b.appendChild(q);}
   const a=D.createElement('div');a.className='kex-a';a.innerHTML='<span class="kex-dots"><i></i><i></i><i></i></span>';b.appendChild(a);
-  a.scrollIntoView({block:'nearest'});return a;
+  b.scrollTop=b.scrollHeight;return a;
 }
 function setEng(me,t){if(!me)return;me.eng=t;const e=me.el.querySelector('.kex-eng');if(e)e.textContent=t?'· '+t:'';}
 function busy(me,on){me.busy=on;me.el.classList.toggle('kex-busy',on);}
 
 async function ask(text,first,label,img){
   if(!S)return;const me=S;
-  me.msgs.push({role:'user',text,img:img||''});
+  me.up=false;me.msgs.push({role:'user',text,img:img||''});
   const a=turn(me,first?'':(label||text));busy(me,true);
   const ck=ckOf(me.msgs,me.o),tw=me.tw={a,ck,main:'',who:'',oth:'',txt:'',st:'',sel:0,run:null};a._tw=tw;
-  const show=t=>{if(!live(me))return;tw.main=t;twDraw(tw);fit(me.el);const b=me.el.querySelector('.kex-body');if(b.scrollHeight-b.scrollTop-b.clientHeight<120||first)a.scrollIntoView({block:'nearest'});};
+  const show=t=>{if(!live(me))return;tw.main=t;twDraw(tw);fit(me.el);const b=me.el.querySelector('.kex-body');if(first){if(!me.up)b.scrollTop=0;}else if(!me.up&&b.scrollHeight-b.scrollTop-b.clientHeight<120)b.scrollTop=Math.min(b.scrollHeight,a.offsetTop-b.offsetTop-30);};
   let out=null,err=null;
   if(CACHE.has(ck)){out=CACHE.get(ck);tw.who=CACHE.get(ck+WHO)||'';tw.lazy=true;setEng(me,'déjà expliqué');}
   else if(PRE.has(ck)){   /* v137 : réponse déjà en route depuis le survol du bouton */
@@ -413,13 +442,13 @@ function second(me,tw,M){
 function engines(me){
   const hasImg=me.msgs.some(m=>m.img),gem=!!(window.KAI&&KAI.hasKey()),gq=!!(window.KFAST&&KFAST.hasKey());
   const textMsgs=me.msgs.map(m=>({role:m.role,text:m.text}));
-  const zoneText=/\[Texte lu dans la zone\]/.test((me.msgs[0]&&me.msgs[0].text)||'');
+  const zoneText=/\[Texte lu dans la zone\]/.test((me.msgs[0]&&me.msgs[0].text)||'')&&!(me.o.page&&String(me.o.term).split(/\s+/).length<12);
   const L=[],sys=system(me.o);
   if(gem)L.push({name:'Gemini',delay:0,run:(signal,onText,onStatus)=>KAI.stream({system:sys,contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}].concat(m.img?[{inlineData:{mimeType:(m.img.match(/^data:([^;]+)/)||[])[1]||'image/jpeg',data:m.img.split(',')[1]}}]:[])})),temperature:.4,fast:cfg().speed!=='smart',signal,onText,onStatus})});
   /* v142 : une image → Groq (modèle qui voit les images, très rapide) et Gemini partent ensemble ; sans aucune clé, l'IA sans clé reçoit le texte lu dans la zone */
-  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:sys,msgs:hasImg?me.msgs:textMsgs,signal,onText,maxTokens:cfg().len==='long'||me.o.mode==='tr'||me.o.table?1600:900})});
+  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:sys,msgs:hasImg?me.msgs:textMsgs,signal,onText,maxTokens:me.o.page?2200:cfg().len==='long'||me.o.mode==='tr'||me.o.table?1600:900})});
   if(hasImg&&(gem||gq||!zoneText))return L;
-  if(window.KFAST)L.push({name:'IA sans clé',delay:(gem||gq)?2600:0,run:(signal,onText)=>KFAST.free({system:sys,msgs:textMsgs,signal,onText})});
+  if(window.KFAST)L.push({name:'IA sans clé',delay:(gem||gq)?2600:0,run:(signal,onText)=>KFAST.free({system:sys+(hasImg?'\nIMPORTANT : l’image ne t’a pas été transmise. Appuie-toi UNIQUEMENT sur le texte lu donné par l’étudiant, n’invente rien de ce que l’image pourrait montrer ; si le texte est insuffisant, dis-le.':''),msgs:textMsgs,signal,onText})});
   return L;
 }
 function race(me,show,a){
