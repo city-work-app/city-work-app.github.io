@@ -24,7 +24,7 @@ const GROUPS=[
   {id:'mind',n:'Cartes mentales',ic:'account_tree',s:['mindmap','mindmap-editor','diagram','diagram-editor']},
   {id:'agenda',n:'Agenda et partiels',ic:'calendar_month',s:['agenda','partiels','plan','planning']},
   {id:'social',n:'Amis et classement',ic:'group',s:['social','friends','friend-profile']},
-  {id:'tools',n:'Outils et Atelier IA',ic:'handyman',s:['outils','atelier','ultra','imaging','imaging-session','prompts','audio','audio-folder','braindump','match']}
+  {id:'tools',n:'Outils et Atelier IA',ic:'handyman',s:['outils','atelier','exo','ultra','imaging','imaging-session','prompts','audio','audio-folder','braindump','match']}
 ];
 const PAL=[
   ['Océan','#0ea5e9'],['Lagon','#14b8a6'],['Forêt','#22c55e'],['Menthe','#10b981'],['Citron','#a3e635'],

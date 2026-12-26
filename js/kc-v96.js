@@ -265,6 +265,7 @@ function dlOpen(btn){
         <div class="k96-ias"><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a></div>
         <small>Extrais les thèmes, copie la consigne, puis dépose les PDF dans l’IA et colle la consigne.</small>
         <button data-a="back" hidden><span class="ms">content_paste</span>J’ai la réponse : ranger par thème</button></div>`;
+    if(window.kcPromptTiles)window.kcPromptTiles(m.querySelector('.k96-pr'),{title:false});   /* v212 */
     const c=m.querySelector('.k96-tl .cur');if(c)c.parentNode.scrollTop=c.offsetTop-c.parentNode.offsetTop-70;
   };
   /* v198 : nombre de questions de chaque thème coché, calculé avec ses pages (réglages partagés avec « QCM de plusieurs documents », kc-lot.js) */

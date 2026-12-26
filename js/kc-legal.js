@@ -9,7 +9,7 @@
 'use strict';
 const D=document,$=id=>D.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MAJ='24 décembre 2026';
+const MAJ='26 décembre 2026';
 const L=window.KC_LEGAL={maj:MAJ,docs:{
 priv:{t:'Confidentialité',ic:'shield_person',h:`
 <p class="klg-lead">En bref : pas de publicité, pas de pisteur, tes données ne sont jamais vendues. Sans compte, tes cours restent sur ton appareil. Avec un compte, ils sont aussi copiés dans ton espace privé pour que tu les retrouves partout. Tu peux tout effacer toi-même, quand tu veux.</p>
@@ -26,6 +26,7 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <tr><td><b>Liens partagés</b> : le contenu du lien, ton pseudo, le nombre d’ouvertures</td><td>Envoyer un QCM, un cours ou une carte à quelqu’un</td><td>Toute personne qui a le lien, jusqu’à sa date de fin ou jusqu’à ce que tu le coupes</td></tr>
 <tr><td><b>Notes d’un lien</b> : pseudo choisi et résultat</td><td>Le classement du lien, si tu choisis d’y mettre ta note</td><td>Toute personne qui a le lien</td></tr>
 <tr><td><b>Grand chantier</b> : pseudo et nombre de bonnes réponses</td><td>Construire le monument à plusieurs</td><td>Les membres du chantier</td></tr>
+<tr><td><b>Annale de la promo</b> : les questions d’examen que tu notes et la réponse que tu penses juste</td><td>Reconstituer l’examen à plusieurs</td><td>Les comptes qui ont la même école et la même filière que toi, promos suivantes comprises. Ton nom n’est jamais montré</td></tr>
 <tr><td><b>Messages privés</b></td><td>Discuter avec tes amis</td><td>Toi et ton ami. Le responsable du site ne lit un message que si la personne qui l’a reçu le signale</td></tr>
 <tr><td><b>Compteur anonyme</b> : nombre de visites, pages ouvertes, pannes</td><td>Savoir si le site sert et le réparer</td><td>Le responsable du site, qui peut partager les totaux</td></tr>
 <tr><td><b>Signalements</b></td><td>Retirer un contenu qui pose problème</td><td>Le responsable du site</td></tr></tbody></table>
@@ -42,6 +43,7 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <li><b>Vérifier les passages avec Gemini</b>, si tu l’actives à côté d’un QCM : le texte du cours et les questions sont envoyés à Google Gemini avec ta clé. Sans cette option, la recherche se fait dans ton navigateur.</li>
 <li><b>Oral avec l’IA</b>, si tu le lances : ta voix est envoyée à Google Gemini (ou à Groq) pendant la séance, avec le cours choisi, pour te répondre. City Work ne garde aucun enregistrement : seulement la note et le bilan, dans tes données.</li>
 <li><b>Schémas</b>, si tu demandes à l’IA : l’image du schéma est envoyée à Google Gemini. Sans clé, les mots sont lus dans ton navigateur.</li>
+<li><b>Photos d’examen ou de copie, exercices de « S’exercer »</b>, si tu demandes à l’IA : la photo ou le texte est envoyé à Google Gemini ou à Groq. Cache ton nom sur la photo si tu ne veux pas l’envoyer. Un QCM imprimé par le site est corrigé dans ton navigateur, sans envoi.</li>
 <li><b>Traduire</b> : Google Traduction, MyMemory. Ils reçoivent le texte à traduire.</li>
 <li><b>Musique et vidéos</b>, si tu les ouvres : Spotify, YouTube, Deezer, Apple Music, SoundCloud. Ils peuvent poser leurs propres cookies.</li>
 <li><b>Météo, définitions, Notion</b>, si tu t’en sers : Open-Meteo, Wikipédia, Notion.</li></ul>
@@ -53,7 +55,7 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <p>Quand le site plante, il envoie le message d’erreur, l’endroit du programme, la page ouverte et le nom du navigateur. Les messages d’erreur sont effacés au bout de 90 jours. Ton navigateur garde une petite note (dates et étapes déjà comptées) pour ne pas te compter deux fois : elle ne quitte pas ton appareil.</p>
 <p>Tu ne veux pas être compté ? Coupe-le dans Paramètres → Mes données → Confidentialité et compte. Si ton navigateur demande « Ne pas me pister », c’est déjà coupé.</p>
 <h3>Combien de temps ?</h3>
-<p>Tant que ton compte existe. Quand tu le supprimes, tout est effacé tout de suite de la base : profil, amis, messages, cours et liens partagés, participation au chantier, copie de tes données. Une copie technique de l’hébergeur peut rester quelques jours de plus. Un signalement traité est gardé un an au plus.</p>
+<p>Tant que ton compte existe. Quand tu le supprimes, tout est effacé tout de suite de la base : profil, amis, messages, cours et liens partagés, participation au chantier, questions notées dans les annales de la promo, copie de tes données. Une copie technique de l’hébergeur peut rester quelques jours de plus. Un signalement traité est gardé un an au plus.</p>
 <h3>Tes droits</h3>
 <p>Tu peux voir, corriger, récupérer ou effacer tes données, et t’opposer à leur utilisation :</p>
 <ul><li><b>Récupérer</b> : Paramètres → Mes données → Exporter.</li><li><b>Corriger</b> : Amis → modifier mon profil.</li>
@@ -68,12 +70,13 @@ cgu:{t:'Conditions d’utilisation',ic:'gavel',h:`
 <p>Le cours d’un prof, un livre, un article ou une annale appartiennent à la personne qui les a écrits. Les avoir reçus ne donne pas le droit de les publier.</p>
 <ul><li><b>Tu peux partager</b> : tes propres notes, tes questions, tes fiches et tes flashcards écrites avec tes mots, ou un document dont l’auteur est d’accord.</li>
 <li><b>Tu ne peux pas partager</b> : le PDF ou le texte recopié d’un prof, d’un livre ou d’une école sans son accord.</li></ul>
+<p><b>Annale de la promo</b> : note de mémoire, avec tes mots, les questions d’un examen déjà passé. N’y mets jamais la photo ou le texte recopié du sujet, ni une question d’un examen que d’autres n’ont pas encore passé.</p>
 <p>Ce que tu partages reste à toi. Tu nous permets seulement de l’afficher aux personnes que tu as choisies, tant que tu le laisses en ligne. Tu es responsable de ce que tu publies.</p>
 <h3>4. Patients</h3><p>N’écris jamais le nom, la photo ou un détail qui permet de reconnaître un vrai patient : ni dans un cours, ni dans un message, ni dans une question à l’IA. Le secret professionnel vaut aussi pour les étudiants.</p>
 <h3>5. Interdit</h3><p>Insultes, harcèlement, haine, contenu sexuel, publicité, arnaque, données privées de quelqu’un, tentative de piratage, triche pour le classement.</p>
 <h3>6. Signaler un contenu</h3>
 <p>Chaque cours public, lien partagé, profil et message reçu a un bouton <span class="ms" style="font-size:16px;vertical-align:-3px">flag</span> « Signaler ». Tu es l’auteur d’un document publié ici sans ton accord ? Tu n’as pas besoin de compte : utilise ce bouton dans le Drive commun, ou <a href="#" data-kl="copy">écris-nous ici</a>.</p>
-<p>Un cours signalé par trois comptes différents est caché tout de suite, le temps d’une vérification. Si le signalement est juste, il est retiré. Sinon il revient. Si ton cours a été retiré et que tu n’es pas d’accord, <a href="#" data-kl="contact">dis-le-nous</a>.</p>
+<p>Un cours signalé par trois comptes différents est caché tout de suite, le temps d’une vérification. Si le signalement est juste, il est retiré. Sinon il revient. Une annale de la promo est cachée dès que deux comptes demandent son retrait. Si ton cours a été retiré et que tu n’es pas d’accord, <a href="#" data-kl="contact">dis-le-nous</a>.</p>
 <h3>7. Si les règles ne sont pas respectées</h3><p>Le contenu peut être retiré, et le compte fermé si c’est grave ou répété.</p>
 <h3>8. Santé et IA</h3><p>Le site sert à réviser. Ce n’est pas un avis médical : ne t’en sers pas pour soigner quelqu’un. Les réponses des IA et les traductions peuvent être fausses. En cas de doute, ton cours et tes profs font foi.</p>
 <h3>9. Changements</h3><p>Ces règles peuvent évoluer. La date en haut de la page change, et un changement important est annoncé sur le site. Le droit français s’applique, avec les protections du pays où tu habites.</p>`},

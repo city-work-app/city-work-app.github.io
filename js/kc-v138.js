@@ -104,7 +104,10 @@ function sync(){
     if(have>w){
       /* v178 : jamais plus loin que la page de départ, et on attend vraiment le recul :
          sur un appareil lent, un 2e recul partait avant la fin du 1er et on sortait du site */
-      const at=(history.state&&history.state.kn)|0,d=Math.max(w-have,-at);have=w;
+      let at=(history.state&&history.state.kn)|0;
+      /* v212 : historique plein (50 pages), le navigateur en efface : on compte ce qui reste vraiment de cette page-ci */
+      try{const N=window.navigation,c=N&&N.currentEntry;if(c){const L=N.entries();let k=0;while(L[c.index-1-k]&&L[c.index-1-k].sameDocument)k++;at=Math.min(at,k);}}catch(e){}
+      const d=Math.max(w-have,-at);have=w;
       if(d<0){const me=own=++go;history.go(d);
         setTimeout(()=>setTimeout(()=>{if(own===me){own=0;have=(history.state&&history.state.kn)|0;}},800),1800);}
     }

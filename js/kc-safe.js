@@ -23,7 +23,7 @@ const GR=[['cours','menu_book','Cours et questions',/^(kcu_f|kcu_sf|kcu_c|kcu_q|
   ['etc','folder','Le reste (agenda, partiels, ateliers, statistiques…)',/./]];
 const grOf=k=>GR.find(g=>g[3].test(k))[0];
 const idOf=x=>isO(x)?(x.id!=null?String(x.id):x.ts!=null?'t'+x.ts:null):null;
-const DICT=/^(kcu_diff|kcu_qstats|kcu_fc_spaced|kcu_fav|kcu_boycott|kcu_archived|kcu_kc|kcu_daily|kcu_dkind|kcu_weekly_h|kp_plans|kp_rp_log|kp_pdf_kind|kp_ah_done|kp_ann_lk|kcu_sujets)$/;
+const DICT=/^(kcu_diff|kcu_qstats|kcu_fc_spaced|kcu_fav|kcu_boycott|kcu_archived|kcu_kc|kcu_daily|kcu_dkind|kcu_weekly_h|kp_plans|kp_rp_log|kp_rp_st|kp_pdf_kind|kp_ah_done|kp_ann_lk|kcu_sujets|kp_exo_lv|kp_exo_h|kp_exo_cit|kp_exo_cits|kp_copies|kp_papiers|kp_palais)$/;
 
 /* ── la base ── */
 let dbP=null;

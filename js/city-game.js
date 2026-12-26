@@ -3334,7 +3334,7 @@ function onUp(e){
   if(GEST.mode==='wk'||GEST.mode==='wkz'){if(GEST.mode==='wk'&&GEST.moved<6)wkClick(e);GEST=null;return;}
   if(GEST.mode==='tool'){if(GEST.id===e.pointerId){toolUp(e);GEST=null;}return;}
   if(GEST.mode==='pan'||GEST.mode==='rot'){camFlush(0);if(GEST.moved<8||performance.now()-CV.t>70)CV.x=CV.z=CV.yaw=CV.pit=0;}
-  if(GEST.mode==='pan'&&GEST.moved<8&&performance.now()-GEST.t0<650&&e.button!==1)inspectAt(e);
+  if(GEST.mode==='pan'&&GEST.moved<8&&performance.now()-GEST.t0<650&&e.button!==1){if(PL.pick)plPick(e);else inspectAt(e);}
   if(!PTR.size)GEST=null;
   else if(GEST.mode==='pinch'){const [a]=[...PTR.values()];GEST={mode:'pan',x0:null,moved:99,g:groundAt(a.x,a.y)};}
 }
@@ -3345,6 +3345,8 @@ function onKey(e){
   if(!E||!E.running||document.body.dataset.screen!=='city'||/input|textarea|select/i.test((e.target&&e.target.tagName)||''))return;
   const km=kbMap(e);if(!km){e.preventDefault();return;}const k=km.k,code=km.code;
   let used=true;
+  if(plDlg()){if(window.CityPalais.key(k)){e.preventDefault();e.stopPropagation();}return;}
+  if(PL.pick&&k==='Escape'){const f=PL.pick;PL.pick=null;f(null);e.preventDefault();return;}
   if(WK.on&&!e.ctrlKey&&!e.metaKey){   /* v85 : promenade */
     if(window.CityIn&&(WK.in||window.CityIn.isDlg())){if(PANEL){if(k==='Escape'){closePanel();e.preventDefault();}return;}if(window.CityIn.isDlg()?window.CityIn.key(k):WK.in.key(k)){e.preventDefault();e.stopPropagation();return;}}
     if(k==='Escape'){if(PANEL)closePanel();else if(WK.ride)WK.ride=null;else walkStop();e.preventDefault();return;}
@@ -3719,6 +3721,7 @@ function buildHUD(root){
     <button data-act="panel" data-p="exam" title="Examen blanc du maire : 20 QCM chronométrés, une note sur 10 et une prime"><span class="ms">assignment</span><span class="lbl">Examen</span></button>
     <button class="cty-patb" data-act="panel" data-p="patient" title="Cabinet : des habitants viennent consulter avec un cas clinique"><span class="ms">personal_injury</span><span class="lbl">Patients</span><i class="cty-badge" id="cty-pbadge"></i></button>
     <button class="cty-walkb" data-act="walk" title="Promène ton personnage dans ta ville (touche J)"><span class="ms">directions_walk</span><span class="lbl">Balade</span></button>
+    <button data-act="palais" title="Palais de mémoire : pose ton cours dans les bâtiments, puis récite-le en te promenant"><span class="ms">psychology</span><span class="lbl">Palais</span></button>
     <button data-act="panel" data-p="views" title="Vues d’information"><span class="ms">layers</span><span class="lbl">Vues</span></button>
     <button data-act="panel" data-p="budget" title="Budget, impôts et commerce"><span class="ms">account_balance</span><span class="lbl">Budget</span></button>
     <button data-act="panel" data-p="policies" title="Arrêtés municipaux"><span class="ms">gavel</span><span class="lbl">Arrêtés</span></button>
@@ -5540,13 +5543,14 @@ function walkStart(){
   const box=$('cty');if(box)box.classList.add('walkm');
   wkStars();wkUI(true);wkSync();applyCam();
   sndInit&&sndInit();v6Quest&&v6Quest('walk');
+  try{if(!window.CityPalais&&JSON.parse(localStorage.getItem('kp_city_lg')||'{}').on&&window.KNeed)window.KNeed('palais');}catch(e){}
   const me=WK.g;   /* le vrai personnage remplace la boule dès qu'il est prêt */
   if(typeof _houseLoad==='function')_houseLoad().then(mod=>{if(!WK.on||WK.g!==me||!mod||!mod.buildChar)return;WK.mod=mod;wkSetChar(mod.buildChar(gam.char||{}));}).catch(()=>{});
 }
 /* v207 : tenue ou expression changée pendant la balade → le personnage change tout de suite */
 window.kcCityChar=()=>{try{if(WK.on&&WK.mod)wkSetChar(WK.mod.buildChar(gam.char||{}));}catch(e){}};
 function walkStop(){
-  if(!WK.on)return;wkFireEnd(false);WK.on=false;{const u=$('cty-wfire');if(u)u.remove();}if(WK.in){WK.in.kill();WK.in=null;}if(window.CityIn){window.CityIn.hush();window.CityIn.undlg();}WK.ride=null;WK.go=null;WK.mus=null;wkGiveClear();{const b=$('cty');if(b)b.classList.remove('win','wride');}
+  if(!WK.on)return;wkFireEnd(false);WK.on=false;plClear();if(window.CityPalais)window.CityPalais.off();{const u=$('cty-wfire');if(u)u.remove();}if(WK.in){WK.in.kill();WK.in=null;}if(window.CityIn){window.CityIn.hush();window.CityIn.undlg();}WK.ride=null;WK.go=null;WK.mus=null;wkGiveClear();{const b=$('cty');if(b)b.classList.remove('win','wride');}
   if(WK.g&&WK.g.parent)WK.g.parent.remove(WK.g);WK.g=WK.ch=WK.bk=null;wkStarsClear();
   const P_=WK.prev;if(P_&&E){E.camera.fov=P_.fov;E.camera.near=P_.near;E.camera.updateProjectionMatrix();E.gI.visible=P_.icons;Object.assign(CAM,P_.k);E.tw=null;if(E.scene&&E.scene.fog&&P_.fog){E.scene.fog.near=P_.fog[0];E.scene.fog.far=P_.fog[1];}}   /* v141 : exactement la vue d'avant la balade */
   const box=$('cty');if(box)box.classList.remove('walkm');
@@ -5620,6 +5624,7 @@ function wkMap(){
   c.translate(W/2,W/2);c.rotate(WK.yaw);c.scale(k,k);c.translate(-WK.x*K,-WK.z*K);c.drawImage(WK.map,0,0);c.restore();
   const dot=(x,z,col,r,edge)=>{const dx=(x-WK.x)*K*k,dz=(z-WK.z)*K*k,a=WK.yaw;let u=dx*Math.cos(a)-dz*Math.sin(a),v=dx*Math.sin(a)+dz*Math.cos(a);const l=Math.hypot(u,v),R=W/2-16;if(l>R){if(!edge)return;u*=R/l;v*=R/l;}c.beginPath();c.arc(W/2+u,W/2+v,r,0,7);c.fillStyle=col;c.fill();c.lineWidth=2.5;c.strokeStyle='#fff';c.stroke();};
   for(const s of WK.stars)dot(s.x,s.z,'#ffb300',8,true);for(const f of wkFires().slice(0,3))dot(f[1]%N+.5,((f[1]/N)|0)+.5,((E.t*3)|0)%2?'#ff3b1f':'#ff8a1f',11,true);
+  if(PL.cur>=0&&PL.st[PL.cur])dot(PL.st[PL.cur].x,PL.st[PL.cur].z,'#2B5CFF',12,true);
   c.save();c.translate(W/2,W/2);c.rotate(-(WK.a-WK.yaw-Math.PI));c.beginPath();c.moveTo(0,-15);c.lineTo(11,12);c.lineTo(0,6);c.lineTo(-11,12);c.closePath();c.fillStyle='#e63946';c.fill();c.lineWidth=3;c.strokeStyle='#fff';c.stroke();c.restore();
 }
 /* ── ce qui est à portée de main ── */
@@ -5628,6 +5633,7 @@ function wkNear(){
   const P=P_(),ix=Math.floor(WK.x),iz=Math.floor(WK.z);let best=null,bs=1e9;
   const c=(d,max,w,o)=>{if(d<max&&d*w<bs){bs=d*w;best=o;}};
   if(WK.hose)return null;{const f=wkFires()[0];if(f&&f[0]<1.1)return{k:'fire',i:f[1],l:'Éteindre l’incendie',ic:'local_fire_department'};}
+  if(PL.cur>=0&&PL.st[PL.cur]&&window.CityPalais){const q=PL.st[PL.cur];if(Math.hypot(q.x-WK.x,q.z-WK.z)<.36||wkTD(q.o)<.24)return{k:'pal',l:'Réciter ici',ic:'psychology'};}
   if(WK.sit)return{k:'sit2',l:'Réviser une question, assis ici',ic:'quiz'};
   for(const b of E.benchL||[])c(Math.hypot(b[0]-WK.x,b[1]-WK.z),.24,1.1,{k:'bench',b,l:'S’asseoir sur le banc',ic:'chair'});
   const F=E.fauna;if(F)for(const w of F.walk){if(w.rx==null||w.st==='inside'||w.st==='leave')continue;const d=Math.hypot(w.rx-WK.x,w.rz-WK.z);if(d>.34)continue;
@@ -5727,8 +5733,8 @@ function wkBouquet(){if(!WK.g)return;if(WK.bq&&WK.bq.parent)WK.bq.parent.remove(
 function wkFlower(c){WK.fl=(WK.fl||0)+1;WK.fcol.push(c||rpick(FL_C));S.stat.flw=(S.stat.flw|0)+1;wkBouquet();wkStarUI();}
 /* v142 : ce que disent les passants (city-talk.js) : selon l'heure, la météo, la personne ; une discussion a une suite */
 const tkCtx=()=>({h:hourNow(),we:weekend(),rain:!!(S.wx&&(S.wx.k==='rain'||S.wx.k==='storm')),snow:SNOW.value>.4,hot:month()>=5&&month()<=7&&E.night<.2,hap:ST.hap,pop:fmt(ST.pop),city:S.name,rev:!!S.rev});
-function tkHi(w){return window.CityTalk?CityTalk.hello(w,tkCtx()):rpick(WK_LINES);}
-function wkTalk(w){const T=window.CityTalk;wkDo('wave');if(!T){wkSay(w,rpick(WK_LINES));return;}const r=T.talk(w,tkCtx());w.hold=E.t+(r.more?9:1.5);
+function tkHi(w){const l=window.CityPalais&&window.CityPalais.hi(w);if(l)return l;return window.CityTalk?CityTalk.hello(w,tkCtx()):rpick(WK_LINES);}
+function wkTalk(w){if(window.CityPalais&&window.CityPalais.talk(w,{hold:t=>{w.hold=E.t+t;w.ra=Math.atan2(WK.x-w.rx,WK.z-w.rz);},where:plWhere,wave:()=>wkDo('wave')}))return;const T=window.CityTalk;wkDo('wave');if(!T){wkSay(w,rpick(WK_LINES));return;}const r=T.talk(w,tkCtx());w.hold=E.t+(r.more?9:1.5);
   if(r.me){wkSay(null,r.me);w.hold=E.t+12;const t=++WK.tkN||(WK.tkN=1);setTimeout(()=>{if(WK.on&&!WK.in&&WK.tkN===t&&!w.done)wkSay(w,r.w);},1500);}else{WK.tkN=(WK.tkN|0)+1;wkSay(w,r.w);}}
 function wkGive(w){const g=new THREE.Group();wkStem(WK.fcol.pop()||FL_C[0],g,0,0,.032);E.gD.add(g);WK.gv.push({w,g,t:E.t+150});wkBouquet();}
 function wkGiveClear(){for(const q of WK.gv||[])E&&E.gD.remove(q.g);WK.gv=[];if(WK.mm&&E)E.gD.remove(WK.mm);}
@@ -5743,7 +5749,7 @@ function wkGiveStep(){for(let k=WK.gv.length-1;k>=0;k--){const q=WK.gv[k],w=q.w;
 function wkRide(n){const L=E.wheels.list,cx=n.s.x+n.s.w/2,cz=n.s.z+n.s.d/2;let b=null,bd=3;for(const q of L){const d=Math.hypot(q[0]-cx,q[2]-cz);if(d<bd){bd=d;b=q;}}if(!b){toast('La grande roue est arrêtée pour l’instant','attractions');return;}S.money-=2;WK.bike=false;WK.ride={x:b[0],y:b[1],z:b[2],k:b[3]*Math.PI/2,r:b[4]*.94,t:E.t,d:24};WK.yaw=WK.ride.k+Math.PI;WK.pit=.12;$('cty').classList.add('wride');wkSay(null,'Accroche-toi, on monte !');sndPlay('ding');}
 function wkRideCam(){const q=WK.ride,u=clamp((E.t-q.t)/q.d,0,1),a=-Math.PI/2+u*Math.PI*2,C=E.camera,ca=Math.cos(a)*q.r,cp=Math.cos(WK.pit),s=Math.sin(q.k),c=Math.cos(q.k);C.position.set(q.x+c*ca+s*.06,q.y+Math.sin(a)*q.r,q.z-s*ca+c*.06);C.lookAt(C.position.x-cp*Math.sin(WK.yaw),C.position.y-Math.sin(WK.pit),C.position.z-cp*Math.cos(WK.yaw));C.updateMatrixWorld();E.scene.fog.near=20;E.scene.fog.far=90;if(WK.ch)WK.ch.visible=false;}
 /* clic pendant la balade : un bâtiment, une personne ou le sol → le personnage y va, puis agit */
-function wkClick(e){if(window.CityIn&&window.CityIn.isDlg())return;if(WK.in){WK.in.click(e.clientX,e.clientY);return;}if(WK.ride||WK.act)return;if(WK.sit){if(WK.near)walkEnter();return;}
+function wkClick(e){if(plDlg())return;if(window.CityIn&&window.CityIn.isDlg())return;if(WK.in){WK.in.click(e.clientX,e.clientY);return;}if(WK.ride||WK.act)return;if(WK.sit){if(WK.near)walkEnter();return;}
   const r=E.renderer.domElement.getBoundingClientRect(),v=new THREE.Vector3();let w0=null,bd=34;for(const w of E.fauna.walk){if(w.rx==null||w.st==='inside'||Math.hypot(w.rx-WK.x,w.rz-WK.z)>4)continue;v.set(w.rx,(w.y||0)+.09,w.rz).project(E.camera);if(v.z>1)continue;const d=Math.hypot((v.x*.5+.5)*r.width+r.left-e.clientX,(-v.y*.5+.5)*r.height+r.top-e.clientY);if(d<bd){bd=d;w0=w;}}
   if(w0){w0.hold=E.t+5;WK.go={w:w0,t:E.t+8};return;}
   const g=groundAt(e.clientX,e.clientY),t=pickTile(e),i=t?t.z*N+t.x:-1,o=i>=0?wkTile(i):null;
@@ -5761,8 +5767,8 @@ function wkStand(){const b=WK.sit;if(!b)return;WK.sit=null;WK.x=b.ox;WK.z=b.oz;W
 function wkDo(k,t){WK.act={k,t0:E.t,d:t||.9};}
 function walkEnter(){
   if(WK.in){WK.in.act();return;}
-  const n=WK.near;if(!n||WK.act||WK.ride||(window.CityIn&&window.CityIn.isDlg()))return;
-  if(n.k==='fire'){if(WK.sit)wkStand();wkFireGo(n.i);return;}
+  const n=WK.near;if(!n||WK.act||WK.ride||plDlg()||(window.CityIn&&window.CityIn.isDlg()))return;
+  if(n.k==='fire'){if(WK.sit)wkStand();wkFireGo(n.i);return;}if(n.k==='pal'){window.CityPalais.at();return;}
   if(n.k==='in'){if(n.r==='wheel'){wkRide(n);return;}inOpen(n);return;}
   if(n.k==='mus'){const w=n.w;w.hold=E.t+90;w.ra=Math.atan2(WK.x-w.rx,WK.z-w.rz);WK.dir=Math.atan2(w.rx-WK.x,w.rz-WK.z);wkDo('wave');wkSay(w,'Oh, pardon, je ne t’avais pas entendu !');if(WK.mus)WK.mus.t=E.t+200;inLoad().then(M=>{const X_=inCtx(null);X_.cancel=()=>{w.hold=E.t+1;WK.mus=null;if(WK.mm)WK.mm.visible=false;};X_.thanks=()=>{X_.cancel();w.hold=E.t+3;wkSay(w,'Avec plaisir, bonne écoute !');};M.music(X_,w);}).catch(()=>{});return;}
   if(n.k==='stretch'){WK.bike=false;wkBouquet();wkDo('stretch',4);const t=E.t;setTimeout(()=>{if(WK.on&&!WK.in)wkSay(null,n.s&&n.s.t==='piste'?'On s’échauffe avant d’accélérer.':rpick(['On tient 30 secondes, sans à-coups.','Je souffle, et j’étire un peu plus loin.','Ça fait du bien entre deux cours !']));},900);WK.boost=E.t+45;return;}
@@ -5845,6 +5851,50 @@ function wkFirePill(){
   if(tx.textContent!==l)tx.textContent=l;u.classList.toggle('on',!!H);if(H)u.querySelector('u').style.width=Math.round((1-H.hp)*100)+'%';
   const ar=u.lastChild;ar.style.display=H||d<1.1?'none':'';const a=Math.atan2(i%N+.5-WK.x,((i/N)|0)+.5-WK.z);ar.style.transform=`rotate(${(-(a-WK.yaw-Math.PI)*180/Math.PI).toFixed(0)}deg)`;
 }
+/* ── v212 (26 déc. 2026) : palais de mémoire (js/kc-palais.js = window.CityPalais). Ici : la liste des lieux de la ville, les repères
+   numérotés, le petit chemin de points et le trajet à pied. Un lieu = « s:type:x:z » (bâtiment) ou « l:case » (maison, commerce, bureau). ── */
+const PL={st:[],cur:-1,auto:0,lt:0,g:null,pick:null,path:null,pt:0,seen:-1};
+const plDlg=()=>!!(window.CityPalais&&window.CityPalais.isDlg());
+const PL_LOT={boul:['Boulangerie','bakery_dining'],epic:['Épicerie','grocery'],coiff:['Coiffeur','content_cut'],resto:['Restaurant','restaurant'],jeux:['Salle de jeux','sports_esports'],cafe:['Café','local_cafe'],libr:['Librairie','menu_book'],fleur:['Fleuriste','local_florist'],pharma:['Pharmacie','local_pharmacy'],bureau:['Immeuble de bureaux','domain'],usine:['Usine','factory'],maison:['Maison','cottage']};
+function plAcc(id){const q=String(id).split(':');if(q[0]==='s'){let s=null;for(const o of SV.values())if(o.t===q[1]&&o.x===+q[2]&&o.z===+q[3])s=o;if(!s||!BT[s.t])return null;let a=null;try{a=s.t==='metro'?metroPts(s,false):svcAccess(s);}catch(e){}if(!a)return null;const p=a.pts[a.pts.length-1];return{a,s,o:{s,i:s.z*N+s.x},x:p[0],z:p[1],bx:s.x+s.w/2,bz:s.z+s.d/2,top:(TOP[s.z*N+s.x]||.6)};}
+  const i=+q[1];if(!(zone[i]&&lvl[i]&&st[i]===OK))return null;const a=lotAccess(i);if(!a)return null;const p=a.pts[a.pts.length-1],dr=V15.doors.get(i)||null;return{a,lot:i,o:{i,dr},x:p[0],z:p[1],bx:i%N+.5,bz:((i/N)|0)+.5,top:TOP[i]||.5};}
+function plPlaces(){const o=[],n={},add=(id,k,cat,nm,ic,x,z)=>{n[nm]=(n[nm]|0)+1;o.push({id,k,cat,n:nm+(n[nm]>1?' '+n[nm]:''),b:nm,ic,x,z});};
+  for(const s of SV.values()){const b=BT[s.t];if(!b||svcDamaged(s.id))continue;const id=`s:${s.t}:${s.x}:${s.z}`;if(!plAcc(id))continue;add(id,s.t==='reeduc'&&S.prof==='droit'?'justice':s.t,b.cat,s.t==='mahouse'&&window.kcCareer?String(kcCareer.place(S.prof)).replace(/^./,c=>c.toUpperCase()):b.name,b.icon,s.x+s.w/2,s.z+s.d/2);}
+  let h=0;const L=[];for(let i=0;i<NN;i++)if(zone[i]&&lvl[i]&&st[i]===OK)L.push(i);L.sort((a,b)=>Math.hypot(a%N-CAM.x,(a/N|0)-CAM.z)-Math.hypot(b%N-CAM.x,(b/N|0)-CAM.z));
+  for(const i of L){const z=zone[i],k=z===ZC?SHOP_K[(i*7+((i/N)|0)*3)%SHOP_K.length]:z===ZO?'bureau':z===ZR?'maison':'usine';if((k==='maison'||k==='bureau'||k==='usine')&&++h>36)continue;if(o.length>150)break;if(!lotAccess(i))continue;const q=PL_LOT[k]||PL_LOT.bureau;add('l:'+i,k,'lot',q[0],q[1],i%N+.5,((i/N)|0)+.5);}
+  return o;}
+function plClear(){if(PL.g){if(PL.g.parent)PL.g.parent.remove(PL.g);PL.g.traverse(o=>{if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}if(o.geometry)o.geometry.dispose();});}PL.g=PL.path=PL.beam=null;if(PL.ic){PL.ic=0;if(E&&!WK.on)E.gI.visible=true;}PL.st=[];PL.cur=-1;PL.seen=-1;}
+function plSprite(t,col,big){const c=cvs(128,152),x=c.getContext('2d');x.shadowColor='rgba(0,0,0,.4)';x.shadowBlur=8;x.shadowOffsetY=3;x.fillStyle='#fff';x.beginPath();x.arc(64,60,50,0,7);x.fill();x.beginPath();x.moveTo(42,100);x.lineTo(64,138);x.lineTo(86,100);x.fill();x.shadowColor='transparent';x.fillStyle=col;x.beginPath();x.arc(64,60,42,0,7);x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font=t==='ok'?'56px "Material Symbols Outlined"':'700 48px "Google Sans",system-ui,sans-serif';x.fillText(t==='ok'?'check':t,64,63);
+  const m=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false,depthWrite:false,sizeAttenuation:false,fog:false}));m.material.map.colorSpace=THREE.SRGBColorSpace;m.center.set(.5,.06);const k=big?.082:.058;m.scale.set(k*.84,k,1);m.renderOrder=big?999:998;return m;}
+/* L = [{id, n (numéro), ok}], cur = l'étape visée (−1 : on montre tout le parcours, vu d'en haut) */
+function plMark(L,cur){plClear();if(!E||!L||!L.length)return;const g=PL.g=new THREE.Group();E.gD.add(g);PL.cur=cur==null?-1:cur;if(!WK.on&&E.gI.visible){PL.ic=1;E.gI.visible=false;}
+  PL.st=L.map((q,j)=>{const A=plAcc(q.id);if(!A)return null;const big=j===PL.cur||PL.cur<0,m=plSprite(q.ok?'ok':String(q.n),q.ok?'#2F9E6B':big?'#2B5CFF':'#6b7686',big);if(!big)m.material.opacity=.82;g.add(m);return Object.assign(A,{id:q.id,m,j});});
+  if(PL.cur>=0&&PL.st[PL.cur]){const c=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,3.4,18,1,true),new THREE.MeshBasicMaterial({color:'#5b86ff',transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide,fog:false,blending:THREE.AdditiveBlending}));PL.beam=c;g.add(c);}
+  plStep(0);if(PL.cur<0)plTrail(PL.st.filter(Boolean));}
+function plTrail(S_){if(PL.path){PL.g.remove(PL.path);PL.path.geometry.dispose();PL.path.material.dispose();PL.path=null;}const D_=[];let acc=0;
+  for(let j=1;j<S_.length;j++){let p=null;try{p=S_[j-1].a.r===S_[j].a.r?[{x:S_[j-1].x,z:S_[j-1].z},{x:S_[j].x,z:S_[j].z}]:pedTrip(S_[j-1].a,S_[j].a);if(p)p=plTrim(p,S_[j-1].x,S_[j-1].z);}catch(e){}if(!p)p=[{x:S_[j-1].x,z:S_[j-1].z},{x:S_[j].x,z:S_[j].z}];for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b.x-a.x,b.z-a.z);let q=.16-acc;while(q<l&&D_.length<1400){D_.push([a.x+(b.x-a.x)*q/l,a.z+(b.z-a.z)*q/l]);q+=.16;}acc=(acc+l)%.16;}}
+  if(!D_.length)return;const M=new THREE.InstancedMesh(new THREE.CircleGeometry(PL.cur<0?.05:.021,14),new THREE.MeshBasicMaterial({color:'#2B5CFF',transparent:true,opacity:.9,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,fog:false}),D_.length),m=new THREE.Matrix4().makeRotationX(-Math.PI/2);M.frustumCulled=false;D_.forEach((d,k)=>{m.setPosition(d[0],wkBaseG(d[0],d[1])+.02,d[1]);M.setMatrixAt(k,m);});PL.path=M;PL.g.add(M);}
+function plStep(dt){if(!PL.g)return;const w=WK.on&&!WK.in;for(const q of PL.st)if(q){const x=w?q.x:q.bx,z=w?q.z:q.bz;q.m.position.set(x,w?wkBaseG(q.x,q.z)+.34+Math.sin(E.t*2.4)*.012:q.top+.12+(hill[Math.floor(z)*N+Math.floor(x)]?hillH(x,z):0),z);q.m.visible=!w||PL.cur<0||q.j===PL.cur||Math.hypot(q.x-WK.x,q.z-WK.z)<9;}
+  if(PL.beam){const q=PL.st[PL.cur];PL.beam.visible=w&&!!q&&Math.hypot(q.x-WK.x,q.z-WK.z)>.9;if(q)PL.beam.position.set(q.x,wkBaseG(q.x,q.z)+1.7,q.z);}
+  if(!w||PL.cur<0||E.t-PL.pt<.2)return;PL.pt=E.t;const q=PL.st[PL.cur],P_=window.CityPalais;if(!q||!P_)return;const d=Math.hypot(q.x-WK.x,q.z-WK.z),here=d<.36||wkTD(q.o)<.24,r=Math.atan2(q.x-WK.x,q.z-WK.z);
+  /* il y va tout seul : s'il se coince contre un poteau, on repart ; s'il se recoince, on le pose un pas plus loin */
+  if(here)PL.auto=0;else if(PL.auto>0&&!WK.act&&!WK.sit){const g=WK.go,mv=Math.hypot(WK.x-(PL.lx||0),WK.z-(PL.lz||0));if(g&&!g.pal)PL.auto=0;else if(!g){PL.auto--;plGo();}else if(mv>.06){PL.lx=WK.x;PL.lz=WK.z;PL.lt=E.t;}else if(E.t-PL.lt>1.7){PL.lt=E.t;PL.auto--;const e=g.p[Math.min(g.k,g.p.length-1)],s_=Math.hypot(e[0]-WK.x,e[1]-WK.z),f=Math.min(1,.3/Math.max(.01,s_)),c=wpSpot(WK.x+(e[0]-WK.x)*f,WK.z+(e[1]-WK.z)*f,.05);WK.x=c[0];WK.z=c[1];WK.v=0;plGo();}}
+  if(!here&&(!PL.path||(E.t-(PL.tt||0)>1.5&&plOff()))&&!camBusy()){PL.tt=E.t;const a=plHere(q.a);if(a)plTrail([a,q]);}
+  P_.tick({d:Math.round(d*12)*1,here,go:!!(WK.go&&WK.go.pal),rot:Math.round(-(r-WK.yaw-Math.PI)*180/Math.PI)});}
+/* s'est-il éloigné du chemin de points ? */
+function plOff(){const M=PL.path;if(!M)return true;const a=M.instanceMatrix.array;for(let k=0;k<M.count;k++)if(Math.hypot(a[k*16+12]-WK.x,a[k*16+14]-WK.z)<.55)return false;return true;}
+/* le trajet ne repart pas en arrière : on coupe tout ce qui précède le dernier passage devant soi */
+function plTrim(p,x,z){for(let k=p.length-1;k>0;k--){const a=p[k-1],b=p[k],dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz||1e-9,u=clamp(((x-a.x)*dx+(z-a.z)*dz)/l,0,1);if(Math.hypot(a.x+dx*u-x,a.z+dz*u-z)<.17)return[{x,z}].concat(p.slice(k));}return p;}
+function plHere(to){let ri=-1,rd=9;const X0=Math.floor(WK.x),Z0=Math.floor(WK.z);for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){const X=X0+dx,Z=Z0+dz;if(X<0||Z<0||X>=N||Z>=N||!pedRoad(Z*N+X))continue;const q=Math.hypot(clamp(WK.x,X,X+1)-WK.x,clamp(WK.z,Z,Z+1)-WK.z);if(q<rd){rd=q;ri=Z*N+X;}}return ri<0?null:{a:{r:ri,dh:to.dh,door:-1,pts:[[WK.x,WK.z],[WK.x,WK.z]]},x:WK.x,z:WK.z};}
+function plGo(){const q=PL.st[PL.cur];if(!WK.on||WK.in||!q)return false;if(WK.sit)wkStand();const h=plHere(q.a);let p=null;if(h){if(h.a.r===q.a.r)p=[[q.x,q.z]];else try{const t=pedTrip(h.a,q.a);if(t)p=plTrim(t,WK.x,WK.z).slice(1).map(e=>[e.x,e.z]);}catch(e){}}if(!p||!p.length)return false;
+  {const k=p.findIndex(e=>Math.hypot(e[0]-q.x,e[1]-q.z)<.05);if(k>=0)p=p.slice(0,k+1);}let l=0;for(let k=1;k<p.length;k++)l+=Math.hypot(p[k][0]-p[k-1][0],p[k][1]-p[k-1][1]);WK.go={p,k:0,t:E.t+20+l*4,pal:1};return true;}
+function plTp(id){const q=plAcc(id);if(!q||!WK.on)return;const go=()=>{if(!WK.on)return;if(WK.in){WK.in.kill();WK.in=null;const c=$('cty');c.classList.remove('win');const t=$('cty-intl');if(t)t.remove();wkUI(true);}WK.ride=null;$('cty').classList.remove('wride');const p=wpSpot(q.x,q.z,.05);Object.assign(WK,{x:p[0],z:p[1],y:0,vy:0,v:0,act:null,near:null,nearT:-9,sit:null,go:null,deck:false,cy:null});WK.h=WK.base=wkBaseG(p[0],p[1]);WK.dir=WK.a=Math.atan2(q.bx-p[0],q.bz-p[1]);WK.yaw=WK.a+Math.PI;WK.pit=.2;wkSync();applyCam();};
+  const f=document.createElement('div');f.className='cty-infade';$('cty').appendChild(f);void f.offsetWidth;f.classList.add('on');setTimeout(()=>{try{go();}finally{f.classList.remove('on');setTimeout(()=>f.remove(),420);}},280);}
+/* vue d'ensemble du parcours : la caméra cadre toutes les étapes (dx : place prise par le panneau) */
+function plFrame(L){const Q=(L||[]).map(plAcc).filter(Boolean);if(!Q.length||WK.on)return;const X=Q.map(q=>q.bx),Z=Q.map(q=>q.bz),x0=Math.min(...X),x1=Math.max(...X),z0=Math.min(...Z),z1=Math.max(...Z),r=E.renderer.domElement.getBoundingClientRect(),wide=r.width>760,d=clamp(Math.max(x1-x0,z1-z0,1)*(wide?1.9:2.3)+(Q.length>1?11:13),14,78),s=wide?d*.24:0,v=wide?0:d*.3;tweenCam({x:(x0+x1)/2+Math.cos(CAM.yaw)*s+Math.sin(CAM.yaw)*v,z:(z0+z1)/2-Math.sin(CAM.yaw)*s+Math.cos(CAM.yaw)*v,dist:d,pitch:clamp(CAM.pitch,.85,1.1)});}
+function plPick(e){const t=pickTile(e);if(!t)return;const i=t.z*N+t.x,s=svcAt[i]?SV.get(svcAt[i]):null,id=s?`s:${s.t}:${s.x}:${s.z}`:zone[i]&&lvl[i]?'l:'+i:'';if(!id||!plAcc(id)){toast('Choisis un bâtiment qui donne sur une rue','touch_app');return;}const f=PL.pick;PL.pick=null;f(id);}
+/* où est-on : le lieu le plus proche (pour la conversation avec un habitant) */
+function plWhere(){let b=null,bd=2.2;for(const p of plPlaces()){const d=Math.hypot(p.x-WK.x,p.z-WK.z)-(p.cat==='lot'?0:.5);if(d<bd){bd=d;b=p;}}return b;}
 /* il y va tout seul, par les trottoirs */
 function wkFireWalk(i){const a=lotAccess(i);let ri=-1,rd=9;const X0=Math.floor(WK.x),Z0=Math.floor(WK.z);for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const X=X0+dx,Z=Z0+dz;if(X<0||Z<0||X>=N||Z>=N||!pedRoad(Z*N+X))continue;const q=Math.hypot(clamp(WK.x,X,X+1)-WK.x,clamp(WK.z,Z,Z+1)-WK.z);if(q<rd){rd=q;ri=Z*N+X;}}
   let P2=null;if(a&&ri>=0){if(ri===a.r)P2=a.pts.slice(1).reverse().map(q=>[q[0],q[1]]);else{try{const p=pedTrip({r:ri,dh:a.dh,door:-1,pts:[[WK.x,WK.z],[WK.x,WK.z]]},a);if(p)P2=p.slice(1,-1).map(q=>[q.x,q.z]);}catch(e){}}}
@@ -5863,24 +5913,24 @@ function wkBubblePos(){
 }
 /* une voiture arrive sur le personnage : elle freine (stepFleet) */
 function wkAhead(c){if(!WK.on||c.px==null||(c.ov!=null)!==!!WK.deck||WK.h-WK.base>.07)return false;const ox=WK.x-c.px,oz=WK.z-c.pz,d=ox*Math.sin(c.pa)+oz*Math.cos(c.pa);return d>0&&d<.42&&Math.abs(ox*Math.cos(c.pa)-oz*Math.sin(c.pa))<.11;}
-function wkGoBtn(){const g=$('cty-walk-go'),gl=$('cty-walk-gol'),gi=$('cty-walk-goi');if(!g)return;g.hidden=!WK.near||!!PANEL||!!(window.CityIn&&window.CityIn.isDlg());if(WK.near){if(gl.textContent!==WK.near.l)gl.textContent=WK.near.l;if(gi.textContent!==WK.near.ic)gi.textContent=WK.near.ic||'touch_app';}}
+function wkGoBtn(){const g=$('cty-walk-go'),gl=$('cty-walk-gol'),gi=$('cty-walk-goi');if(!g)return;g.hidden=!WK.near||!!PANEL||plDlg()||!!(window.CityIn&&window.CityIn.isDlg());if(WK.near){if(gl.textContent!==WK.near.l)gl.textContent=WK.near.l;if(gi.textContent!==WK.near.ic)gi.textContent=WK.near.ic||'touch_app';}}
 function walkFrame(dt){
   if(!WK.on||!WK.g)return;
   if(document.body.dataset.screen!=='city'){walkStop();return;}
-  const typing=/input|textarea|select/i.test((document.activeElement&&document.activeElement.tagName)||'')||!!PANEL||!!(window.CityIn&&window.CityIn.isDlg());
+  const typing=/input|textarea|select/i.test((document.activeElement&&document.activeElement.tagName)||'')||!!PANEL||plDlg()||!!(window.CityIn&&window.CityIn.isDlg());
   const h=k=>!typing&&KEYS.has(k)?1:0;
   let f=Math.max(h('z'),h('w'),h('arrowup'))-Math.max(h('s'),h('arrowdown'))-WK.jy,r=Math.max(h('d'),h('arrowright'))-Math.max(h('q'),h('arrowleft'))+WK.jx;
   const l=Math.hypot(f,r);if(l>1){f/=l;r/=l;}
   const ty=h('e')-h('a');if(ty){WK.yaw+=ty*dt*1.9;WK.lookT=E.t;}
   if(WK.in){if(f>.2&&E.t-WK.lookT>1.2&&!PTR.size){const R_=WK.in.room();if(R_&&!R_.sit)WK.yaw=angLerp(WK.yaw,R_.a+Math.PI,Math.min(1,dt*1.1));}WK.in.step(dt,{f,r,run:h('shift'),yaw:WK.yaw,pit:WK.pit,cd:WK.cd});if(!WK.in)return;WK.near=WK.in.near();wkGoBtn();return;}
   if(WK.ride){if(E.t-WK.ride.t>WK.ride.d)WK.ride=null;if(!WK.ride){$('cty').classList.remove('wride');WK.yaw=WK.a+Math.PI;WK.pit=.2;sndPlay('ding');wkSay(null,'Quelle vue ! On refait un tour ?');}WK.near=null;wkGoBtn();wkSync();wkCam(dt);wkBubblePos();return;}
-  if(l>.2)WK.go=null;else if(WK.go){const q=wkGoStep();if(!WK.on||WK.in)return;if(q){WK.gd=q;f=r=0;}else WK.gd=null;}else WK.gd=null;
+  if(l>.2){WK.go=null;PL.auto=0;}else if(WK.go){const q=wkGoStep();if(!WK.on||WK.in)return;if(q){WK.gd=q;f=r=0;}else WK.gd=null;}else WK.gd=null;
   if(WK.sit&&l>.2&&E.t-WK.sit.t>.6)wkStand();
   if(WK.hose&&l>.2&&E.t-WK.hose.t0>1)wkFireEnd(false);if(WK.go&&WK.go.fire!=null){const i=WK.go.fire,sd=wkFireSide(i,true);if(wkFireD(i)<.5&&sd>=0&&Math.abs(sd<2?WK.z-((i/N)|0)-.5:WK.x-i%N-.5)<.24){WK.go=null;WK.fTry=1;if(st[i]===FIRE)wkFireGo(i);}}
   if(WK.act){if(E.t-WK.act.t0>WK.act.d)WK.act=null;else f=r=0;}
   const fx=-Math.sin(WK.yaw),fz=-Math.cos(WK.yaw),rx_=Math.cos(WK.yaw),rz=-Math.sin(WK.yaw);
   const gd=WK.go&&!WK.act?WK.gd:null,mx=gd?gd[0]:fx*f+rx_*r,mz=gd?gd[1]:fz*f+rz*r,amt=Math.min(1,Math.hypot(mx,mz)),mov=amt>.05&&!WK.sit;
-  const sp=(WK.bike?1:.3)*(h('shift')?(WK.bike?1.6:2.1):1)*(WK.jx||WK.jy?(amt>.9&&!WK.bike?1.5:1):1)*(gd?WK.go.fire!=null?2.6:1.45:1)*((WK.boost||0)>E.t?1.3:1)*amt;   /* il court vers un incendie */
+  const sp=(WK.bike?1:.3)*(h('shift')?(WK.bike?1.6:2.1):1)*(WK.jx||WK.jy?(amt>.9&&!WK.bike?1.5:1):1)*(gd?WK.go.fire!=null?2.6:WK.go.pal?2.1:1.45:1)*((WK.boost||0)>E.t?1.3:1)*amt;   /* il court vers un incendie */
   WK.v+=((mov?sp:0)-WK.v)*Math.min(1,dt*(WK.bike?2.6:9));
   if(mov)WK.dir=Math.atan2(mx,mz);
   const st_=WK.v*dt;
@@ -5918,6 +5968,7 @@ function walkFrame(dt){
 function extFrame(dt,sp){
   pgBegin();humBegin();   /* v12 : habitants animés (tous les systèmes y déposent leurs personnes pendant l'image) */
   myHouseFrame();   /* 13 nov. 2026 : Ma maison */
+  if(PL.g)plStep(dt);
   const run=dt*animK();
   holeSync();escFrame(run);
   if(D.deco){D.deco=false;rebuildLights();}
@@ -7051,6 +7102,7 @@ function extClick(a,el,e){
   if(a==='pata')patientAnswer(+el.dataset.j);
   else if(a==='patok'){PATRES=null;renderPanel();}
   else if(a==='walk'){WK.on?walkStop():walkStart();}
+  else if(a==='palais'){if(typeof window.kcPalais==='function')window.kcPalais();}
   else if(a==='rpa')repAnswer(+el.dataset.j);else if(a==='rpn')repNext();
   else if(a==='festgo'){if(S.fest&&S.fest.folders.length){const F=quizFilter();F.f=S.fest.folders[0];F.t='';S.qmode=typeof folders!=='undefined'&&qzIsAnn(folders.find(f=>String(f.id)===String(F.f)))?'ann':'qcm';qzPushHist();QZV=null;QZ=null;quizNext();save();renderPanel();}}
   else if(a==='follow')followStart(+k);
@@ -13560,6 +13612,8 @@ function unmount(){
   walkStop();toolCancel();PTR.clear();GEST=null;extUnmount();save();
 }
 function refresh(){if(E&&E.running){if(!VISIT)syncGrants();refreshHUD(true);extRefresh();}}
-return {mount,unmount,refresh,chantier:()=>{const go=()=>{if(VISIT)visitEnd();const s=[...SV.values()].find(q=>q.t==='chantier');if(s){SEL={x:s.x,z:s.z};showSelection();openPanel('inspect');flyTo(s.x+s.w/2,s.z+s.d/2,17);}else{setTool('place','chantier');toast('Choisis un terrain libre de 4 × 4 cases : le Grand chantier est offert.','flag');}};E?go():setTimeout(go,1600);},hush:()=>{if(!sndHere())sndSuspend();if(window.CityIn&&document.body.dataset.screen!=='city')window.CityIn.hush();},visit:uid=>{const go=()=>{if(VISIT&&VISIT.user===uid)return;if(VISIT)visitEnd();visitStart(uid);};E?go():setTimeout(go,1500);},_debug:()=>({chtShot,save,S,ST,E,CAM,road,zone,lvl,st,ter,tree,svcAt,SV,pw,wt,lval,hap,cap,setTool,simDay,simRefresh,placeAt,commitRoad,commitRect,applyCam,setView,openPanel,SEL:()=>SEL,setSel:t=>{SEL=t;showSelection();openPanel('inspect');},
+return {mount,unmount,refresh,
+  pal:{places:plPlaces,ok:id=>!!plAcc(id),mark:plMark,clear:plClear,go:()=>{PL.auto=0;const k=plGo();if(k){PL.auto=9;PL.lt=E.t;}return k;},tp:plTp,frame:plFrame,pick:f=>{PL.pick=f;setTool('inspect');hideSelection();closePanel();},unpick:()=>{PL.pick=null;},walk:()=>{if(!WK.on){plClear();walkStart();}return WK.on;},stop:walkStop,on:()=>!!WK.on,visit:()=>!!VISIT,home:()=>{if(VISIT)visitEnd();},close:()=>{closePanel();hideSelection();},say:t=>wkSay(null,t),cheer:()=>{if(WK.on&&!WK.in&&!WK.act)wkDo('wave',1.2);sndPlay('coin');},root:()=>$('cty'),pos:()=>[WK.x,WK.z],_:PL},
+  chantier:()=>{const go=()=>{if(VISIT)visitEnd();const s=[...SV.values()].find(q=>q.t==='chantier');if(s){SEL={x:s.x,z:s.z};showSelection();openPanel('inspect');flyTo(s.x+s.w/2,s.z+s.d/2,17);}else{setTool('place','chantier');toast('Choisis un terrain libre de 4 × 4 cases : le Grand chantier est offert.','flag');}};E?go():setTimeout(go,1600);},hush:()=>{if(!sndHere())sndSuspend();if(window.CityIn&&document.body.dataset.screen!=='city')window.CityIn.hush();},visit:uid=>{const go=()=>{if(VISIT&&VISIT.user===uid)return;if(VISIT)visitEnd();visitStart(uid);};E?go():setTimeout(go,1500);},_debug:()=>({chtShot,save,S,ST,E,CAM,road,zone,lvl,st,ter,tree,svcAt,SV,pw,wt,lval,hap,cap,setTool,simDay,simRefresh,placeAt,commitRoad,commitRect,applyCam,setView,openPanel,SEL:()=>SEL,setSel:t=>{SEL=t;showSelection();openPanel('inspect');},
   X:{stepBoats,stepBoats2,rebuildBoats,T3:()=>THREE,processDirty,rebuildChunk,hgStep,adaptRes,shadowGate,wk:{stepFireFX,stepSmoke,ignite,wkFires,wkFireGo,wkFireWalk,wkFireEnd,FIREi:i=>st[i],wkBouquet,wkBike,wkJump,wkDo,wkFlower,wkDeck,wkSup,wpGrid,walkFrame,walkStart,walkStop,wkNear,wkAtDoor,walkEnter,wpHit,navPath,walkNew,walkStep,wkTile,inOpen:(...a)=>inOpen(...a)},ovs:()=>S.ovs,EVK,SVB,HG:()=>HG,hum:fn=>{const G_=new THREE.Group(),H=inHum(G_),h=E.hum;E.hum=H;humBegin();H.rain=false;fn(humPut,humLook);humEnd();E.hum=h;return G_;},mkM:fn=>{const s=[GB,TX.x,TX.z,TX.k,CUR];GB=new Map();TX.x=TX.z=TX.k=0;CUR=null;const G_=new THREE.Group();try{fn();for(const [k,g] of GB)if(g.p.length)G_.add(new THREE.Mesh(toGeo(g),E.mat[k]||E.mat.plain));}finally{[GB,TX.x,TX.z,TX.k,CUR]=s;}return G_;},loop,renderFrame,wpCell,wpPush,wpDyn,wpSpot,wpOut,TR,trCross,trJ,sim:dt=>{E.t+=dt;calStep(dt);stepCars(dt*animK());extFrame(dt,1);},seen:(x,z)=>seenXZ(x,z),WK:()=>WK,placeLow,patientSpawn,patientAnswer,crisisMonth,crisisQuiz,fireworks,followStart,followStop,refreshRepairs,festCheck,tlMaybeSnap,checkAch,catMonth,recomputeTraffic,distNew,visitStart,visitEnd,extToolUp,extPreview,extPick,TOOL:()=>TOOL,trf,rail,rx,deco,hill,dist,renderPanel,TORN:()=>TORN,setTorn:t=>{TORN=t;},tradeIncome,FOLLOW:()=>FOLLOW,SND,sndInit,citySnapshot,SOC,quizAnswer,QZ:()=>QZ,quizNext,PANEL:()=>PANEL,news,SIG,sigState,carTarget,timeK,animK,newLandscape,setProf,BIO,mtnH,mtn,nextMove,ovpY,OVT,REW,patientDay,extToolUp,lane,E6:()=>E.v6,sosStart,sosWin,sosActive,v6Quest,gzStats,gzSection,anaAsk,skyPick,moonPhase,evSend,v6FireTruck,ignite,laneCount,hourNow,svcFront,carsSaved,ANAT,accStart,accClear,RL,setBuilding,siteStage,addSvc,placeCheck,thumbFor,THUMBS,rebuildLights,D,humLook,svcOK,lmBuild,showStart,xmasBuild,V15:()=>V15}})};
 })();

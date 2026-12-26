@@ -851,12 +851,14 @@ function getExamsV2(){
   if(exams.length) saveExamsV2(exams);
   return exams;
 }
-function saveExamsV2(exams){
+function saveExamsV2(exams,noSync){
   localStorage.setItem('kp_exams_v2',JSON.stringify(exams));
+  if(!noSync&&typeof window.kcExamSync==='function')try{window.kcExamSync('exam');}catch(e){console.warn('[examens]',e);}   /* v212 : agenda → « Mes partiels » */
 }
 function deleteExamV2(id){
+  if(window.kcExamGone)window.kcExamGone(getExamsV2().find(e=>e.id===id));   /* v212 */
   const exams=getExamsV2().filter(e=>e.id!==id);
-  saveExamsV2(exams);
+  saveExamsV2(exams,true);
   renderDesktopSidebar();
   if(typeof renderHome==='function')renderHome();
 }
@@ -1770,6 +1772,7 @@ function renderPartiels() {
   try { _renderPartielsInner(); } catch(e) { console.error('renderPartiels CRASH:', e); document.getElementById('pg-matieres-grid').innerHTML = `<div style="padding:20px;color:red;font-size:12px">Erreur: ${e.message}</div>`; }
 }
 function _renderPartielsInner() {
+  if (window.kcExamSync) window.kcExamSync();   /* v212 : les examens de l'agenda */
   // Toujours montrer la vue liste
   const listView = document.getElementById('pg-list-view');
   const detailView = document.getElementById('pg-detail-view');
@@ -1804,14 +1807,14 @@ function _renderPartielsInner() {
   }
 
   // ── Grille des matières (toujours affichée en premier) ──
-  grid.innerHTML = `<div class="k176-sec">Matières <small>${partielGroups.length}</small></div><div class="k176-grid">` +
-  partielGroups.map(g => {
-    const themes = partiels.filter(p => p.groupId === g.id);
-    const gpct = _groupScore(g.id);
-    const gdone = themes.filter(p => p.status === 'done').length;
-    const gseen = themes.filter(p => p.status === 'seen').length;
-    const gtodo = themes.filter(p => p.status === 'todo').length;
-    const daysLeft = _pgDaysLeft(g);
+  const _past = g => { const d = _pgDaysLeft(g); return d !== null && d < 0; };
+  const _tiles = L => L.map(g => {
+    const themes = partiels.filter(p => p.groupId === g.id), px = !themes.length && window.kcPlanExam ? window.kcPlanExam(g.id) : null;   /* v212 */
+    const gpct = px ? px.pct : _groupScore(g.id), gn = px ? px.N : themes.length;
+    const gdone = px ? px.solid : themes.filter(p => p.status === 'done').length;
+    const gseen = px ? px.seen - px.solid : themes.filter(p => p.status === 'seen').length;
+    const gtodo = px ? px.N - px.seen : themes.filter(p => p.status === 'todo').length;
+    const daysLeft = _pgDaysLeft(g), gcol = window.kcPlanColor ? window.kcPlanColor(g.id) : '';
     const barColor = gpct >= 75 ? '#22c55e' : gpct >= 40 ? '#f59e0b' : gpct > 0 ? '#ef4444' : 'var(--surf-highest)';
     const dColor = daysLeft === null ? 'var(--on-sv)' : daysLeft <= 3 ? '#ef4444' : daysLeft <= 7 ? '#f59e0b' : '#22c55e';
     const feelEmoji = g.feel === 'good' ? '<span class="ms" style="font-size:18px;color:#12A35E;vertical-align:-3px">sentiment_satisfied</span>' : g.feel === 'bad' ? '<span class="ms" style="font-size:18px;color:var(--error);vertical-align:-3px">sentiment_stressed</span>' : g.feel === 'medium' ? '<span class="ms" style="font-size:18px;color:var(--gold);vertical-align:-3px">sentiment_neutral</span>' : '';
@@ -1819,12 +1822,14 @@ function _renderPartielsInner() {
     const past = daysLeft !== null && daysLeft < 0;
     const rem = gtodo + Math.round(gseen * .5), perDay = daysLeft > 0 && rem > 0 ? Math.ceil(rem / daysLeft) : 0;
     return `<div class="k176-tile k176-pt${past ? ' past' : ''}" onclick="openPGDetail('${g.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'&&event.target===this)openPGDetail('${g.id}')">
-      <div class="k176-tt"><b translate="no">${escapeHTML(g.name)}</b>${feelEmoji}<button type="button" class="k176-mini" onclick="event.stopPropagation();partielGroupMenu(this,'${g.id}')" aria-label="Options" title="Options"><span class="ms">more_horiz</span></button></div>
-      <small>${themes.length} thème${themes.length>1?'s':''} · ${gdone} maîtrisé${gdone>1?'s':''} · ${gseen} en cours</small>
+      <div class="k176-tt">${gcol ? `<i class="k212-dot" style="--c:${escapeHTML(gcol)}"></i>` : ''}<b translate="no">${escapeHTML(g.name)}</b>${feelEmoji}<button type="button" class="k176-mini" onclick="event.stopPropagation();partielGroupMenu(this,'${g.id}')" aria-label="Options" title="Options"><span class="ms">more_horiz</span></button></div>
+      <small>${gn ? `${gn} thème${gn>1?'s':''} · ${gdone} maîtrisé${gdone>1?'s':''} · ${gseen} en cours` : 'Choisis la matière ou les thèmes à réviser'}</small>
       <div class="k176-bar"><i style="width:${gpct}%;background:${barColor}"></i></div>
       <div class="k176-ft"><span>${gpct} %</span><span${past || daysLeft === null ? '' : ` style="color:${dColor}"`}>${daysLeft === null ? 'Pas de date' : (past ? 'Passé · ' : daysLeft === 0 ? 'Aujourd’hui · ' : 'J−' + daysLeft + ' · ') + examStr}</span></div>
     </div>`;
-  }).join('') + '</div>';
+  }).join('');
+  const _nx = partielGroups.filter(g => !_past(g)).sort((a, b) => (a.examDate || '9') < (b.examDate || '9') ? -1 : 1), _old = partielGroups.filter(_past).sort((a, b) => a.examDate < b.examDate ? 1 : -1);
+  grid.innerHTML = `<div class="k176-sec">Matières <small>${_nx.length}</small></div>${_nx.length ? `<div class="k176-grid">${_tiles(_nx)}</div>` : '<p class="k212-no">Aucun examen à venir. Ajoute-en un ici ou dans l’agenda (type « Examen ») : il apparaît aux deux endroits.</p>'}${_old.length ? `<details class="k212-old"><summary><span class="ms">history</span>Examens passés <small>${_old.length}</small><span class="ms">expand_more</span></summary><div class="k176-grid">${_tiles(_old)}</div></details>` : ''}`;
 
   /* v211 : le vrai planning (kc-plan.js) à la place de l'ancien emploi du temps, qui donnait d'autres dates */
   if (window.kcPlanMini) {
@@ -1921,7 +1926,8 @@ function partielGroupMenu(b, id) {
 function _deletePartielGroup(gid) {
   const g = partielGroups.find(x => x.id === gid);
   if (!g) return;
-  showConfirm(`Supprimer "${g.name}" ?`, 'Les thèmes seront supprimés définitivement.', 'Supprimer', () => {
+  showConfirm(`Supprimer "${g.name}" ?`, g.examDate ? 'Ses thèmes et son examen (agenda, planning) seront supprimés définitivement.' : 'Les thèmes seront supprimés définitivement.', 'Supprimer', () => {
+    if (window.kcExamDrop) window.kcExamDrop(gid);
     partiels = partiels.filter(p => p.groupId !== gid);
     partielGroups = partielGroups.filter(x => x.id !== gid);
     saveAll(); renderPartiels(); renderPartielsHomeCard();
@@ -2072,7 +2078,8 @@ function renderPGDetail() {
   const done  = themes.filter(p => p.status === 'done');
   const seen  = themes.filter(p => p.status === 'seen');
   const todo  = themes.filter(p => p.status === 'todo');
-  const gpct  = _groupScore(_pgDetailId);
+  const px = !themes.length && window.kcPlanExam ? window.kcPlanExam(_pgDetailId) : null;   /* v212 : thèmes de la matière du site */
+  const gpct  = px ? px.pct : _groupScore(_pgDetailId), gn = px ? px.N : themes.length, gd = px ? px.solid : done.length, gs = px ? px.seen - px.solid : seen.length, gt = px ? px.N - px.seen : todo.length;
   const daysLeft   = _pgDaysLeft(g);
   const barColor   = gpct >= 75 ? '#22c55e' : gpct >= 40 ? '#f59e0b' : gpct > 0 ? '#ef4444' : 'var(--surf-highest)';
   const dColor     = daysLeft === null ? 'var(--on-sv)' : daysLeft <= 3 ? '#ef4444' : daysLeft <= 7 ? '#f59e0b' : '#22c55e';
@@ -2232,17 +2239,17 @@ function renderPGDetail() {
       <button class="btn btn-sm btn-p" onclick="openPartielModal(null,'${g.id}')"><span class="ms">add</span> Ajouter un thème</button>
     </div>
 
-    <section class="fcx-today"><div class="fcx-today-t"><b>${gpct} % prêt${daysLeft === null ? '' : daysLeft < 0 ? ' · examen passé' : daysLeft === 0 ? ' · examen aujourd’hui' : ` · examen dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`}</b><small>${themes.length} thème${themes.length>1?'s':''}${totalTaches ? ` · ${totalTaches} tâches planifiées` : ''}</small></div>
-      <div class="fcx-prog"><i class="m" style="flex:${done.length}"></i><i class="l" style="flex:${seen.length}"></i><i class="n" style="flex:${todo.length}"></i></div>
-      <div class="fcx-leg"><span><i class="m"></i>${done.length} maîtrisé${done.length>1?'s':''}</span><span><i class="l"></i>${seen.length} en cours</span><span><i class="n"></i>${todo.length} à faire</span></div></section>
+    <section class="fcx-today"><div class="fcx-today-t"><b>${gpct} % prêt${daysLeft === null ? '' : daysLeft < 0 ? ' · examen passé' : daysLeft === 0 ? ' · examen aujourd’hui' : ` · examen dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`}</b><small>${gn} thème${gn>1?'s':''}</small></div>
+      <div class="fcx-prog"><i class="m" style="flex:${gd}"></i><i class="l" style="flex:${gs}"></i><i class="n" style="flex:${gt}"></i></div>
+      <div class="fcx-leg"><span><i class="m"></i>${gd} maîtrisé${gd>1?'s':''}</span><span><i class="l"></i>${gs} en cours</span><span><i class="n"></i>${gt} à faire</span></div></section>
 
     <div class="pg-detail-grid">
       <div class="pg-detail-left">
-        <div class="k176-sec">Thèmes <small>${themes.length}</small></div>
-        ${themes.length ? themes.map((p, i) => themeCard(p, i)).join('') : `<div style="text-align:center;padding:32px;color:var(--on-sv)">
+        <div class="k176-sec">Thèmes <small>${gn}</small>${gn && window.kcPlanRead ? `<button type="button" class="btn btn-g btn-sm k212-rd" onclick="kcPlanRead('${g.id}')"><span class="ms">checklist</span> Ce que j’ai déjà lu</button>` : ''}</div>
+        ${themes.length ? themes.map((p, i) => themeCard(p, i)).join('') : window.kcPlanList && window.kcPlanList(g.id) || `<div style="text-align:center;padding:32px;color:var(--on-sv)">
           <div style="margin-bottom:10px"><span class="ms" style="font-size:32px;color:var(--on-sv)">edit_note</span></div>
           <div style="font-size:14px;font-weight:600;margin-bottom:6px">Aucun thème</div>
-          <button class="btn btn-p btn-sm" onclick="openPartielModal(null,'${g.id}')">+ Ajouter un thème</button>
+          <button class="btn btn-p btn-sm" onclick="openPartielModal(null,'${g.id}')">+ Ajouter un thème</button>${window.kcPlanPick ? ` <button class="btn btn-g btn-sm" onclick="kcPlanPick('${g.id}')">Choisir une matière du site</button>` : ''}
         </div>`}
       </div>
       <div class="pg-detail-right">
@@ -2301,6 +2308,7 @@ function savePartielGroup() {
     partielGroups.push({ id: uid(), name, examDate, feel, folderId });
   }
   saveAll();
+  if (window.kcExamSync) window.kcExamSync('group');   /* v212 : la date part aussi dans l'agenda */
   closeModal('modal-partiel-group');
   if (_pgDetailId) { renderPGDetail(); } else { renderPartiels(); }
   renderPartielsHomeCard();
@@ -2311,9 +2319,10 @@ function deletePartielGroup() {
   if (!_partielGroupEditId) return;
   showConfirm(
     'Supprimer cette matière ?',
-    'Les thèmes de cette matière seront déplacés dans "Sans matière".',
+    'Les thèmes de cette matière seront déplacés dans "Sans matière". Son examen disparaît aussi de l’agenda et du planning.',
     'Supprimer',
     () => {
+      if (window.kcExamDrop) window.kcExamDrop(_partielGroupEditId);
       partiels = partiels.map(p => p.groupId === _partielGroupEditId ? { ...p, groupId: null } : p);
       partielGroups = partielGroups.filter(x => x.id !== _partielGroupEditId);
       saveAll();

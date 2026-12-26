@@ -52,7 +52,7 @@ window.kcPhotosOpen=async function(files,o){
   const m=K().shell('kpd-ph',o.use?'Photos de l’annale':'Photos d’annale ou de cours',
     `<div class="kph-bar"><button type="button" class="btn btn-g" data-k="add"><span class="ms">add_a_photo</span>Ajouter des photos</button><label class="kph-sc"><input type="checkbox" data-scan checked><i></i>Effet scanner</label></div><div class="kph-grid"></div>`,
     `<label>Nom<input type="text" class="fi" data-name maxlength="120" value="${esc(o.name||'Annale en photos')}"></label>`+(o.use?`<button type="button" class="btn btn-p" data-k="use" disabled>Utiliser cette annale</button>`
-      :`<button type="button" class="btn btn-g" data-k="pdf" disabled><span class="ms">picture_as_pdf</span>Garder en PDF</button><button type="button" class="btn btn-p" data-k="qcm" disabled><span class="ms">quiz</span>En faire des questions</button>`));
+      :`<button type="button" class="btn btn-g" data-k="prop" disabled title="Le sujet est retapé au propre, exercice par exercice"><span class="ms">auto_fix_high</span>Annale propre</button><button type="button" class="btn btn-g" data-k="pdf" disabled><span class="ms">picture_as_pdf</span>Garder en PDF</button><button type="button" class="btn btn-p" data-k="qcm" disabled><span class="ms">quiz</span>En faire des questions</button>`));
   const g=m.querySelector('.kph-grid'),nm=m.querySelector('[data-name]'),sub=m.querySelector('header small');
   const paint=(x,cv)=>requestAnimationFrame(()=>{const c=paper(x,520,scan);cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0);cv.classList.add('ok');});
   const ui=()=>{sub.textContent=L.length?pl(L.length,'page'):'';m.querySelectorAll('footer [data-k]').forEach(b=>b.disabled=!L.length);[...g.querySelectorAll('.kph-p')].forEach((e,i)=>{e.querySelector('em').textContent=i+1;});};
@@ -79,6 +79,7 @@ window.kcPhotosOpen=async function(files,o){
     if(k==='x')quit();else if(k==='add')choose(add);
     else if(k==='rot'&&x){x.rot+=90;paint(x,c.querySelector('canvas'));}
     else if(k==='rm'&&x){L.splice(L.indexOf(x),1);draw();}
+    else if(k==='prop'){const nom=nm.value.trim()||'Annale en photos',I=L.map(x=>paper(x,1700,scan).toDataURL('image/jpeg',.86));m._close();window.kcPropre(I,nom);}   /* v212 */
     else if(k==='pdf'||k==='qcm'||k==='use'){
       const nom=nm.value.trim()||'Annale en photos',w=K().wait('Je prépare le PDF…');
       try{const buf=await toPdf(L,scan,w),file=()=>new File([buf],nom+'.pdf',{type:'application/pdf'});

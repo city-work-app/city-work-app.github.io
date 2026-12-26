@@ -94,7 +94,7 @@ function renderQcm(){
     <div class="hub-header kc-pagehead k176-h k178-head">
       <button class="hub-back" onclick="switchTab('home')" aria-label="Retour"><span class="ms">arrow_back</span></button>
       <div class="k176-ht"><p class="hub-kicker">Réviser</p><h1 class="hub-title">QCM</h1></div>
-      <div class="k178-acts"><button class="btn btn-p" data-kq="new"><span class="ms">add</span>Ajouter</button></div>
+      <div class="k178-acts"><button class="btn btn-g" data-kq="paper" aria-label="Corriger une feuille" title="Photographier un QCM fait sur papier"><span class="ms">document_scanner</span><span class="k178-xl">Corriger une feuille</span></button><button class="btn btn-p" data-kq="new"><span class="ms">add</span>Ajouter</button></div>
     </div>
     <nav class="kx-go" aria-label="Autres façons de réviser">${[['annales-hub','history_edu','Annales'],['all-flashcards','style','Flashcards'],['mindmap','account_tree','Cartes mentales'],['modes-hub','sports_esports','Quiz et jeux']].map(x=>`<button type="button" data-kq="nav" data-id="${x[0]}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</nav>
     ${k178.day(!any?{t:'Aucune question pour l’instant',s:'Crée une matière, ajoute un cours, puis colle ou importe tes QCM.',btn:'<button class="btn btn-p" data-kq="new"><span class="ms">add</span>Commencer</button>'}
@@ -189,6 +189,7 @@ const ACT={
   f(id){SS('kp_qcm_f',id);renderQcm();},
   fold(id){const o=J('kp_qcm_col',{});if(LS('kp_qcm_f','')===id){SS('kp_qcm_f','');}else if(o[id])delete o[id];else o[id]=1;JS('kp_qcm_col',o);renderQcm();},
   done(){DONE=!DONE;renderQcm();},
+  paper(){kcPaperScan();},
   favfold(){LSs('kp_qcm_favshut',LS('kp_qcm_favshut','')==='1'?'0':'1');const y=window.scrollY;renderQcm();window.scrollTo(0,y);},
   gfold(id){const o=J('kp_qcm_gcol',{});if(o[id])delete o[id];else o[id]=1;JS('kp_qcm_gcol',o);renderQcm();},
   gall(id){const sf=(G('subFolders',[])||[]).find(x=>x.id===id);if(!sf)return;setCur(sf.folderId);try{curSF=id;}catch(e){}if(typeof startSubFolder==='function')startSubFolder();},

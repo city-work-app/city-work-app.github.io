@@ -418,5 +418,7 @@ W._kcLienT={pack,unpackBytes,gather,plant,openIt,land,metaOf,recv,send,after};
 /* ───────── démarrage ───────── */
 const Q=new URLSearchParams(location.search).get('l');
 if(Q&&/^[A-Za-z0-9_-]{20,40}$/.test(Q))land(Q);
+/* v212 : ?promo=<annale de la promo> (kc-promo.js) */
+{const P=new URLSearchParams(location.search).get('promo');if(P&&/^[0-9a-f-]{36}$/i.test(P)){try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}let n=0;const t=setInterval(()=>{if(!(W.kcPromo&&typeof showScreen==='function')&&n++<40)return;if(W.kcSbUser&&!W.kcSbUser()&&n++<12)return;clearInterval(t);if(W.kcPromo)W.kcPromo(P);},250);}}
 hookEnd();setTimeout(hookEnd,1500);
 })();

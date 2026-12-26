@@ -79,14 +79,14 @@ window.kcAhRunGroup=gid=>{const g=groups().find(x=>x.id===gid);if(!g)return;QX=q
 function row(f){
   const P=prog(qOf(f.id)),seen=P.ok+P.mid;
   const K=window.kcAnnCourse?window.kcAnnCourse(f):null;   /* v144 : le cours relié est écrit sur toutes les cartes */
-  return tile({id:f.id,name:f.name,fin:isFin(f.id),crs:K&&K.name,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:P.n>0,p:P.p,
+  return tile({id:f.id,name:f.name,fin:isFin(f.id),crs:K&&K.name,ined:f.inedit,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:P.n>0,p:P.p,
     meta:`${pl(P.n,'question')}${seen?` · ${seen===P.n?'toutes vues':seen+' vue'+(seen>1?'s':'')}`:''}`.replace(/ (?!·)/g,(m,i,t)=>t[i-1]==='·'?m:'\u00a0')});
 }
 /* v178 : une annale, un cours relié, un PDF = la tuile commune (kc-v178.js) */
 function tile(x){const K=window.k178;return K.tile({cls:'ah-tile'+(x.col?' k143-col':'')+(x.fin?' k178-fin':''),name:x.name,meta:x.meta,
     attr:`${x.col?`style="--dc:${esc(x.col)}" `:''}${x.drag?`draggable="true" data-annale-fid="${esc(x.drag)}" `:''}data-open="${esc(x.id)}"`,
     pv:x.p!=null?K.ring(x.p):K.sq(x.ic,x.col),
-    extra:`${x.uns?`<small class="k178-uns"><span class="ms">flag</span>${pl(x.uns,'à vérifier').replace(/s$/,'')}</small>`:''}${x.crs?`<small class="k178-crs" translate="no" title="Cours relié : ${esc(x.crs)}"><span class="ms">menu_book</span><span>${esc(x.crs)}</span></small>`:''}${x.tw&&window.kcAnnTwinTag?window.kcAnnTwinTag(x.id):''}`,
+    extra:`${x.ined?'<small class="k178-crs k212-ined"><span class="ms">auto_awesome</span><span>Entraînement, pas une prédiction</span></small>':''}${x.uns?`<small class="k178-uns"><span class="ms">flag</span>${pl(x.uns,'à vérifier').replace(/s$/,'')}</small>`:''}${x.crs?`<small class="k178-crs" translate="no" title="Cours relié : ${esc(x.crs)}"><span class="ms">menu_book</span><span>${esc(x.crs)}</span></small>`:''}${x.tw&&window.kcAnnTwinTag?window.kcAnnTwinTag(x.id):''}`,
     acts:`${x.play?`<button type="button" class="k178-m k178-go" data-ahplay="${esc(x.id)}" title="Réviser" aria-label="Réviser"><span class="ms">play_arrow</span></button>`:''}${K.mb(`data-ahm="${x.k}" data-id="${esc(x.id)}"`,'Options','ah-mb')}`});}
 window.kcAhTile=tile;
 /* petit menu commun */
@@ -163,6 +163,8 @@ window.renderAnnalesHub=function(){
   const top=$('ah-top'),AQ=[].concat(...all.filter(f=>!isFin(f.id)).map(f=>qOf(f.id))),ex=c=>`<button class="btn ${c}" onclick="showScreen('annales')"><span class="ms">timer</span>Examen blanc</button>`;
   if(top)top.innerHTML=AQ.length?(()=>{const P=prog(AQ),d=dueQs().length;return window.k178.day({ok:P.ok,mid:P.mid,nw:P.nw,t:d?`${pl(d,'question')} à revoir aujourd’hui`:'Rien d’urgent aujourd’hui',s:d?'5 XP par bonne réponse':'Fais un examen blanc : chronomètre, puis une note sur 10.',btn:d?ex('btn-g')+'<button class="btn btn-p" onclick="kcAhDue()"><span class="ms">play_arrow</span>Commencer</button>':ex('btn-p')});})():'';
   if(TAB==='sujets'){if(top)top.innerHTML=window.KSUJ?KSUJ.day():'';}
+  /* v212 : ce qu'on peut faire autour des annales */
+  if(top&&TAB!=='cours')top.insertAdjacentHTML('beforeend',`<nav class="k212-an" aria-label="Autour des annales">${[['groups','Annale de la promo','Chacun note 3 questions, le site rassemble','kcPromo()'],['auto_awesome','Examen inédit','Un sujet neuf, dans le style de tes annales','kcInedit()'],['assignment_turned_in','Ma copie rendue','Vois où partent tes points','kcCopie()'],['document_scanner','Corriger une feuille','Le QCM que tu as fait au stylo','kcPaperScan()']].map(([i,t,s,f])=>`<button type="button" onclick="${f}"><span class="ms">${i}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}</nav>`);
   if(TAB!=='annales'){list.innerHTML=window.kcAhList?window.kcAhList(TAB,X,hit,empty):'';bind(list);return;}
   /* v143 : les annales reliées à un cours se rangent comme les autres ; d'office dans le dossier de leur cours */
   const MR=mirror(X,all,LK),gs=groups(),valid=new Set(gs.map(g=>g.id));

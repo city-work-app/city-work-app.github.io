@@ -688,6 +688,7 @@ function renderHub(){
       </ol>
     </section>
     <div class="kia-kinds kia-kinds-hub">${ORDER.map(k=>{const K=KINDS[k];return `<button class="kia-kind" onclick="kiaNew('${k}')" style="--c:${K.c}"><span class="kia-kind-ic"><span class="ms">${K.ic}</span></span><b>${K.t}</b><small>${K.d}</small><span class="ms kia-kind-go">arrow_forward</span></button>`;}).join('')}</div>
+    <div id="kia-exo"></div>
     <section class="kia-mine">
       <h2>Mes cours interactifs et ${KINDS.cases.t.toLowerCase()}${items.length?` <span>${items.length}</span>`:''}</h2>
       ${items.length?`<div class="kia-list">${items.map(m=>{const K=KINDS[m.kind]||KINDS.course;return `
@@ -703,6 +704,8 @@ function renderHub(){
       :`<div class="kia-empty"><span class="ms">school</span><div><b>Rien pour l’instant</b><small>Crée ton premier cours interactif : choisis « Cours interactif » ci-dessus.</small></div></div>`}
     </section>
   </div>`;
+  /* v212 : les exercices (kc-exo.js, chargé seulement ici) */
+  if(typeof KNeed==='function')KNeed('exo').then(()=>{const h=document.getElementById('kia-exo');if(!h||!window.KX)return;h.innerHTML=window.KX.secHTML();h.onclick=e=>{const b=e.target.closest('[data-exo]');if(b)window.kcExo(b.dataset.exo);};}).catch(()=>{});
 }
 window.kiaDelete=async function(id){
   const m=idx().find(x=>x.id===id);if(!m)return;

@@ -170,12 +170,12 @@ function agAdd(){
     agEvents.push({id:uid(),date:_agSel,time,title,type});_agSave();
   }
   renderAgenda();
-  showNotif(type==='examen'?'Examen ajouté — il apparaît aussi dans ton compte à rebours':'Évènement ajouté','ok');
+  showNotif(type==='examen'?'Examen ajouté : il est aussi dans « Mes partiels » et « Mon planning »':'Évènement ajouté','ok');
 }
 function agDelete(id){agEvents=agEvents.filter(e=>e.id!==id);_agSave();renderAgenda();}
 async function agDeleteExam(id){
   const ex=_agExams().find(e=>e.id===id);
-  if(!ex||!(await kcConfirm(`Supprimer l’examen « ${ex.name} » ? Il disparaîtra aussi du compte à rebours.`)))return;
+  if(!ex||!(await kcConfirm(`Supprimer l’examen « ${ex.name} » ? Il disparaîtra aussi de « Mes partiels » et du planning.`)))return;
   if(typeof deleteExamV2==='function')deleteExamV2(id);else saveExamsV2(_agExams().filter(e=>e.id!==id));
   renderAgenda();
 }
@@ -210,6 +210,6 @@ function agEdit(kind,id){
         else{const e=agEvents.find(x=>x.id===id);if(e){e.title=title;e.date=date;e.time=time;e.type=type;}}
         _agSave();
       }
-      _agSel=date;renderAgenda();showNotif(type==='examen'&&!ex?'C’est maintenant un examen (il apparaît dans ton compte à rebours)':'Évènement modifié','ok');
+      _agSel=date;renderAgenda();showNotif(type==='examen'&&!ex?'C’est maintenant un examen : il est aussi dans « Mes partiels »':'Évènement modifié','ok');
     }});
 }

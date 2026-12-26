@@ -251,7 +251,7 @@ function draw(){
   if(!W)return;const b=el('.klt'),n=L.docs.length;if(L.step>1&&!n)L.step=1;
   el('.klt-tabs').innerHTML=STEP.map((t,i)=>`<button type="button" data-l="step" data-v="${i+1}" class="${L.step===i+1?'on':''}"${i&&!n?' disabled':''}>${i+1}. ${t}</button>`).join('');
   const y=el('.kc-dlg-b').scrollTop,same=b.dataset.s==L.step;b.dataset.s=L.step;
-  b.innerHTML=[v1,v2,v3][L.step-1]();foot();el('.kc-dlg-b').scrollTop=same?y:0;
+  b.innerHTML=[v1,v2,v3][L.step-1]();{const x=b.querySelector('#klt-src');if(x&&window.kcPromptTiles)window.kcPromptTiles(x,{row:x.closest('.klt-row')});}foot();el('.kc-dlg-b').scrollTop=same?y:0;
 }
 const num=(f,v,lab,ph)=>`<input class="klt-n" type="text" inputmode="numeric" data-no-step data-f="${f}" value="${v||''}" placeholder="${ph||''}" aria-label="${lab}" autocomplete="off">`;
 const coefT=()=>String(+cfg().coef.toFixed(2)).replace('.',',');

@@ -6,7 +6,7 @@
      · on alterne « revoir » et « QCM » (se tester retient mieux que relire) ;
      · les derniers jours : révision générale de tous les thèmes, les plus fragiles d'abord ; plus aucun thème nouveau.
    KPLAN.sim(E, S) :
-     E = [{id, D (jours avant l'examen, 0 = aujourd'hui), start (1er jour), t0 (jour ≤ 0 où le planning a commencé), pace ('calm'|'norm'|'fast'), goal ('exam'|'long'), T:[{id, n (séances faites), last (jour, négatif), at (1re séance), pre (vu avant le planning), r (1 facile, 2 moyen, 3 difficile), nb (pas avant ce jour)}]}]
+     E = [{id, D (jours avant l'examen, 0 = aujourd'hui), start (1er jour), t0 (jour ≤ 0 où le planning a commencé), pace ('calm'|'norm'|'fast'), goal ('exam'|'long'), mix ('r' et 'q' : l'ordre des séances après la découverte, 'rq' par défaut ; v212, selon la filière), T:[{id, n (séances faites), last (jour, négatif), at (1re séance), pre (vu avant le planning), r (1 facile, 2 moyen, 3 difficile), nb (pas avant ce jour)}]}]
      S = {n1, rev, qcm (par jour), off:k=>bool, done:{v,r,q} (déjà faits aujourd'hui)}
      → {days:[{k, off, L:[{e, t, k:'v'|'r'|'q'|'f', n}]}], ex:{id:{miss, fin, F, late, min, lastNew}}}
      v = découvrir, r = revoir, q = QCM, f = révision générale
@@ -25,7 +25,7 @@ function gap(n,T,goal,r){
   if(r===3)g=Math.max(1,Math.round(g*.5));else if(r===1)g=Math.round(g*1.4);
   return Math.max(1,g);
 }
-const kindOf=(n,t)=>n===0?'v':n%2===1?'r':'q';
+const kindOf=(n,m)=>{if(n===0)return 'v';const x=/^[rq]+$/.test(m||'')?m:'rq';return x[(n-1)%x.length];};
 function sim(E,S){
   const H=E.reduce((a,e)=>Math.max(a,e.D),0),days=[],R={},off=k=>!!S.off(k);
   const X=E.map(e=>{
@@ -50,7 +50,7 @@ function sim(E,S){
       for(const z of L){if(q<=0)break;const c=s.r>0?'r':s.q>0?'q':s.v>1?'v':'';if(!c)break;s[c]-=c==='v'?2:1;z.fd=k;put(x,z,'f');q--;}
     });
     /* 2. séances de rappel arrivées à échéance : les plus en retard par rapport à leur écart, puis l'examen le plus proche */
-    const C=[];act.forEach(x=>{if(k>=x.fin)return;x.T.forEach(z=>{if(!z.n||z.due>k||z.day===k)return;const g=Math.max(1,z.due-z.last);C.push({x,z,kd:kindOf(z.n,z.t),s:(k-z.due+1)/g+6/(x.e.D-k)+(z.r===3?.8:0)+(z.n<3?.5:0)});});});
+    const C=[];act.forEach(x=>{if(k>=x.fin)return;x.T.forEach(z=>{if(!z.n||z.due>k||z.day===k)return;const g=Math.max(1,z.due-z.last);C.push({x,z,kd:kindOf(z.n,x.e.mix),s:(k-z.due+1)/g+6/(x.e.D-k)+(z.r===3?.8:0)+(z.n<3?.5:0)});});});
     C.sort((a,b)=>b.s-a.s);
     const rest=[];C.forEach(c=>{if(s[c.kd]>0){s[c.kd]--;put(c.x,c.z,c.kd);}else rest.push(c);});
     /* trop de QCM ou de révisions en attente : on prend la place libre de l'autre sorte */
