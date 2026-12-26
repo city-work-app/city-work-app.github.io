@@ -250,7 +250,7 @@ body.ca-open #kc-amb-fab{display:none!important}
 
 /* §11 — v92 (1er déc. 2026) : traduction « même format », barre d'outils animée, couleurs libres, bandeau des thèmes, barre du haut */
 /* texte traduit : mêmes couleurs, gras, surlignages, police d'origine (Calibri → Carlito…) */
-.k91-tb-b,.k91-ts-b{position:absolute;box-sizing:border-box;overflow:hidden;width:max-content;white-space:normal;font-weight:400;font-style:normal;letter-spacing:0;word-break:normal;overflow-wrap:break-word;hyphens:manual;border-radius:2px;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;text-align:left}
+.k91-tb-b,.k91-ts-b{position:absolute;box-sizing:border-box;overflow:hidden;width:max-content;white-space:normal;font-weight:400;font-style:normal;letter-spacing:0;word-break:normal;overflow-wrap:normal;hyphens:manual;border-radius:2px;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;text-align:left}
 .k91-r{border-radius:2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .k91-rh,.k91-sg:not(.k91-sgoff){padding:0 .07em;margin:0 -.07em}
 .k91-sg.ca-c1{background-color:var(--ca-hy)}.k91-sg.ca-c2{background-color:var(--ca-ho)}.k91-sg.ca-c3{background-color:var(--ca-hr)}

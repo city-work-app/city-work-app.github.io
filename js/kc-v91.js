@@ -776,6 +776,14 @@ function roomRight(X,T,g){
   while(x<lim){const px=boxPx(X,x,r[1],Math.min(lim,x+.012),r[3],60);if(px.some(c=>dst(c,g.cover)>60)){lim=x-.006;break;}x+=.012;}
   return Math.max(r[2],lim);
 }
+/* v208 : petit blanc entre ce texte et le mot suivant de la même ligne (« Varones > 40 años ») : un mot traduit plus long peut s'en servir */
+function wordRoom(X,T,g){
+  const r=g.r,m=(r[1]+r[3])/2;let lim=.97;T.words.forEach(w=>{if(w.x0>r[2]+.0005&&w.y0<m&&w.y1>m)lim=Math.min(lim,w.x0-.005);});
+  if(!X||!X.d)return Math.max(r[2],lim);
+  /* un trait de tableau, même très fin, arrête la case */
+  const st=1/X.w;for(let x=r[2]+st*2;x<lim;x+=st){const c=boxPx(X,x,r[1],x+st,r[3],60);if(c.filter(k=>dst(k,g.cover)>22).length>c.length*.6||c.some(k=>dst(k,g.cover)>90)){lim=x-st*2;break;}}
+  return Math.max(r[2],lim);
+}
 /* v174 : place libre SOUS un paragraphe (jusqu'au prochain texte ou dessin) : une traduction plus longue prend une ligne de plus au lieu de rapetisser */
 function roomDown(X,T,g,x1){
   const r=g.r;let lim=Math.min(.985,r[3]+g.pitch*2.2);
@@ -784,6 +792,8 @@ function roomDown(X,T,g,x1){
   for(let y=r[3]+st;y<lim;y+=st){const px=boxPx(X,r[0],y,x1,Math.min(1,y+st),160);if(px.some(c=>dst(c,g.cover)>40)){lim=y-g.h*.2;break;}}
   return Math.max(r[3],lim);
 }
+/* v208 : l'apparition en fondu ne joue qu'une fois (avant : chaque surlignage la rejouait → toute la traduction clignotait) */
+function inEnd(l){clearTimeout(l._inT);l._inT=setTimeout(()=>l.classList.remove('k91-in'),600);}
 /* dessine les groupes traduits dans un calque de la page */
 function drawGroups(el,lay,G,T,X,cls,force){
   const PW=el.clientWidth,PH=el.clientHeight;let h='';const dk=el.dataset.doc+':'+el.dataset.p+':',FMS=groupFams(el,G);
@@ -808,12 +818,17 @@ const bl=(g.lead||[]).map(w=>`<span class="k167-bl" style="left:${((w.x-g.r[0]+p
   lay.querySelectorAll('.'+cls).forEach(d=>{
     let fs=parseFloat(d.style.fontSize),lh=parseFloat(d.style.lineHeight);const f0=fs;let k=0;
     const oc=d.classList.contains('k142-oc'),lim=oc?.4:.66,kx=oc?22:14,dn=+d.dataset.dn||0;   /* v142 : mots d'une image → jamais coupés ni les uns sur les autres */
+    /* v208 : un mot n'est jamais coupé en deux (« Homme / s »). Mot plus large que sa case : lettres un peu plus petites, puis case un peu plus large. */
+    let wk=1;if(!oc&&d.scrollWidth>d.clientWidth){const g=G[+d.dataset.g],pr=parseFloat(d.style.paddingRight)||0,nd=d.scrollWidth+pr+1,wr=(wordRoom(X,T,g)-parseFloat(d.style.left)/100)*PW;
+      if(wr>d.offsetWidth)d.style.maxWidth=Math.min(nd,wr).toFixed(1)+'px';if(wr<nd&&wr>d.offsetWidth-pr*2)d.style.paddingRight='1px';
+      while(d.scrollWidth>d.clientWidth&&wk>.62){wk*=.96;fs=f0*wk;d.style.fontSize=fs.toFixed(1)+'px';}
+      if(d.scrollWidth>d.clientWidth){if(d.scrollWidth<d.clientWidth*1.5)d.style.maxWidth=(d.scrollWidth+parseFloat(d.style.paddingRight||0)+2)+'px';else d.style.overflowWrap='anywhere';}}
     if(dn>lh*.6&&d.scrollHeight>d.clientHeight+1){const h0=d.offsetHeight;d.style.height=Math.min(h0+dn,d.scrollHeight+1)+'px';}   /* v174 : une ligne de plus s'il y a la place dessous, plutôt que des lettres plus petites */
     while((d.scrollHeight>d.clientHeight+1||(oc&&d.scrollWidth>d.clientWidth+1))&&fs>f0*lim&&k<kx){fs*=.95;lh*=.96;d.style.fontSize=fs.toFixed(1)+'px';d.style.lineHeight=lh.toFixed(1)+'px';k++;}
-    d._f=[f0,fs,lh,oc];
+    d._f=[f0,fs,lh,oc,wk<1];
   });
   /* v167 : textes de même taille au départ → même taille à l'arrivée (un paragraphe un peu plus long ne change plus la taille pour lui tout seul) */
-  const BX=[...lay.querySelectorAll('.'+cls)].filter(d=>d._f&&!d._f[3]);
+  const BX=[...lay.querySelectorAll('.'+cls)].filter(d=>d._f&&!d._f[3]&&!d._f[4]);   /* celui rapetissé pour un mot trop large ne rapetisse pas toute la page */
   BX.forEach(d=>{const k=BX.filter(x=>Math.abs(x._f[0]-d._f[0])<=d._f[0]*.06).reduce((m,x)=>Math.min(m,Math.max(.84,x._f[1]/x._f[0])),1),[f0,fs,lh]=d._f;if(fs>f0*k*1.005){const q=f0*k/fs;d.style.fontSize=(f0*k).toFixed(1)+'px';d.style.lineHeight=(lh*Math.max(q,.9)).toFixed(1)+'px';}});
   lay.querySelectorAll('.'+cls).forEach(d=>{const f=d._f;if(!f)return;if(f[1]<f[0]*.8)d.style.letterSpacing='-.01em';if(d.scrollHeight>d.clientHeight+1){d.style.height='auto';d.style.minHeight='0';}});
   /* v174 : la 1re ligne traduite est posée exactement sur la ligne du PDF (avant : un peu plus bas dans les textes aérés) */
@@ -858,7 +873,7 @@ async function tdPage(el){
   const draw=()=>{lay._G=G;drawGroups(el,lay,G,T,X,'k91-tb-b');sgSync(el);};
   const first=!lay.childElementCount;
   const rd=await groupsReady(G,S.lang,eng);if(!live())return;
-  if(rd.some){draw();if(first){lay.classList.remove('k91-in');void lay.offsetWidth;lay.classList.add('k91-in');}}
+  if(rd.some){draw();if(first){lay.classList.remove('k91-in');void lay.offsetWidth;lay.classList.add('k91-in');inEnd(lay);}}
   if(rd.full===G.length)return;
   const ctx=doc==='annale'?'d’une annale (questions d’examen)':'d’un cours';
   if(!rd.some)el.classList.add('k91-trwait');
@@ -872,7 +887,7 @@ async function tdPage(el){
   if(!live())return;
   if(G.every(g=>!g.parts)){lay.dataset.k='';return;}
   draw();
-  if(first&&!rd.some){lay.classList.remove('k91-in');void lay.offsetWidth;lay.classList.add('k91-in');}
+  if(first&&!rd.some){lay.classList.remove('k91-in');void lay.offsetWidth;lay.classList.add('k91-in');inEnd(lay);}
 }
 /* les passages changent (clic, ajout, retrait) → couleurs recopiées, ou page retraduite si besoin */
 let SGT=null;
@@ -1427,7 +1442,7 @@ async function tsDraw(it,anim){
   drawGroups(el,box,G,T,X,'k91-ts-b',force||changed);
   it.text=G.filter(g=>g.parts).map(g=>g.parts.map(x=>x.t).join('').trim()).join('\n');
   if(!changed&&!force&&anim){notify(`C’est déjà en ${LN(it.lang).replace(/\s*\(.*\)/,'').toLowerCase()}`,'ok');tsRemove(it,true);return;}
-  if(anim){box.classList.remove('k91-in');void box.offsetWidth;box.classList.add('k91-in');}
+  if(anim){box.classList.remove('k91-in');void box.offsetWidth;box.classList.add('k91-in');inEnd(box);}
   sgSync(el);
 }
 function tsRemove(it,quiet){const i=TS.indexOf(it);if(i>=0)TS.splice(i,1);const el=tsPage(it);const b=el&&el.querySelector(`.k91-tsg[data-ts="${it.id}"]`);
@@ -2651,15 +2666,25 @@ function onUp(e){
   selBar();
 }
 let CLK=null;   /* v162 : premier clic d'un double-clic (où, et ce qu'il a changé) */
+/* v208 : surligneur en main → un clic surligne le mot sous la souris (celui qui est montré au survol), sans avoir à glisser. Marche aussi sur un texte traduit. */
+async function hlClick(el,x,y,cx,cy,c){
+  const T=liveT(el,await pageText(el.dataset.doc,+el.dataset.p));if(!T||!T.words.length||!ED.on||ED.tool!=='hl'||(PD&&PD.moved))return;
+  let ws=[],tt=null;const d=trBox(el,cx,cy);
+  if(d){const b=el.getBoundingClientRect(),i=trTok(trToks(el,d).K,x,y,b.width/b.height);if(i<0)return;const q=trPick(el,d,T,i,i);ws=q.ws;tt=q.tt;}
+  else{const i=nearWord(T,x,y,true);if(i<0)return;ws=[T.words[i]];}
+  if(!ws.length)return;
+  selClear();SEL.el=el;SEL.T=T;SEL.words=ws;SEL.tt=tt;if(c)c.u=ED.undo.length+1;applyMark(el,'hl',ws,ED.c,ED.o);selClear();
+}
 /* un clic : sur un de mes surlignages → il est sélectionné (couleur, intensité, enlever) ; avec le surligneur en main → il s'enlève */
 D.addEventListener('click',e=>{
   const el=pageOf(e.target);if(!el||REFGO||TSC===e)return;
   if(Date.now()-justSel<350||Date.now()-justObj<350){e.stopPropagation();e.preventDefault();return;}
   const V=VV();if(!V||V.placing)return;
-  if(e.target.closest('.ca-mkx,.k166-b,.ca-qdl button,.k91-tx,.k91-img,.k91-note,.k91-pen,.k91-tsg'))return;
+  if(e.target.closest('.ca-mkx,.k166-b,.ca-qdl button,.k91-tx,.k91-img,.k91-note,.k91-pen'))return;
+  const hl1=ED.on&&ED.tool==='hl';if(!hl1&&e.target.closest('.k91-tsg'))return;
   const doc=el.dataset.doc,p=+el.dataset.p,pt=pagePt(el,e),hit=marksAt(doc,p,pt.x,pt.y,ED.on&&['hl','bd','ul','st'].includes(ED.tool)?ED.tool:null);
   if(e.detail<2)CLK={el,x:pt.x,y:pt.y,t:Date.now(),u:0};
-  if(!hit){if(ED.selId)edSelect(null);return;}
+  if(!hit){if(ED.selId)edSelect(null);if(hl1&&e.detail<2)hlClick(el,pt.x,pt.y,e.clientX,e.clientY,CLK);return;}   /* un passage relié ouvre aussi sa question, comme toujours */
   /* v162 : un passage relié à l'annale mène TOUJOURS à sa question, même recoloré par-dessus et même avec « Modifier » ouvert
      (avec un outil en main, mon surlignage est aussi sélectionné : « Enlever » est dans sa barre) */
   const rf=e.detail<2?refAt(el,pt.x,pt.y,hit):null;
@@ -2942,7 +2967,7 @@ function header(){
     else if(b.id==='k91-amb'){if(typeof window.kcAmbOpen==='function')window.kcAmbOpen({currentTarget:b,stopPropagation(){}});}
     else if(b.id==='k91-night'){const on=!v.classList.contains('k91-night');v.classList.toggle('k91-night',on);SS('kp_k91_night',on?'1':'0');b.classList.toggle('on',on);if(on)nightAll(v);}
     else if(b.id==='k91-trb')trMenu(b);
-    else if(b.id==='k91-edb'){ED.on=!ED.on;if(!ED.on){edFinish();if(ED.selId)edSelect(null);}if(ED.on)ED.tool=ED.last||'hl';edToolbar();edBtn();if(ED.on)API()&&API().toast('Modifier le PDF : choisis un outil en bas, puis glisse sur le texte. Clic droit = images, texte, notes.',null,4200);}
+    else if(b.id==='k91-edb'){ED.on=!ED.on;if(!ED.on){edFinish();if(ED.selId)edSelect(null);}if(ED.on)ED.tool=ED.last||'hl';edToolbar();edBtn();if(ED.on)API()&&API().toast('Modifier le PDF : choisis un outil en bas, puis glisse sur le texte (surligneur : un clic suffit pour un mot). Clic droit = images, texte, notes.',null,4200);}
   });
   if(LS('kp_k91_night','0')==='1'){v.classList.add('k91-night');$('k91-night').classList.add('on');}
   /* Spotify : le vrai lecteur dans l'en-tête, comme dans le QCM */
@@ -3249,7 +3274,7 @@ function stBtn(){
     if(b.dataset.n){if(window.kc96)window.kc96('nav',b);return;}
     if(!studyV()){notify('Ouvre d’abord le PDF du cours','err');return;}
     if(b.id==='k96-trb'){trMenu(b);return;}
-    if(b.id==='k94-stedb'){ED.on=!ED.on;if(!ED.on){edFinish();if(ED.selId)edSelect(null);}if(ED.on)ED.tool=ED.last||'hl';edToolbar();edBtn();if(ED.on)htoast('Modifier le PDF : choisis un outil en bas, puis glisse sur le texte. Clic droit = images, texte, notes.');return;}
+    if(b.id==='k94-stedb'){ED.on=!ED.on;if(!ED.on){edFinish();if(ED.selId)edSelect(null);}if(ED.on)ED.tool=ED.last||'hl';edToolbar();edBtn();if(ED.on)htoast('Modifier le PDF : choisis un outil en bas, puis glisse sur le texte (surligneur : un clic suffit pour un mot). Clic droit = images, texte, notes.');return;}
     if(window.kc96)window.kc96(b.id.slice(4),b);
   });
   g.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();topCustomize({getBoundingClientRect:()=>({right:e.clientX+150,bottom:e.clientY})},'st');});
