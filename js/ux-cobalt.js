@@ -95,7 +95,7 @@ if(fine){
 
 /* ───────── 3. Animations ───────── */
 // Onde au clic
-const RIP='.k205-ways button,.kl5-m,.k176-tile,.btn,.hub-card,.kc-tile,.kh-tool,.dl-nav a,.fcx-fold,.matiere-hub-item,.ni,.kp-seg-b,.kp-mode,.fcc-tile,.fce-tb,.ua-chip,.an-group-h,.kh-chip,.kf-crumb';
+const RIP='.k205-ways button,.k176-tile,.btn,.hub-card,.kc-tile,.kh-tool,.dl-nav a,.fcx-fold,.matiere-hub-item,.ni,.kp-seg-b,.kp-mode,.fcc-tile,.fce-tb,.ua-chip,.an-group-h,.kh-chip,.kf-crumb';
 document.addEventListener('pointerdown',e=>{
   if(e.button!==0||calm())return;
   const el=e.target.closest&&e.target.closest(RIP);
@@ -112,24 +112,29 @@ document.addEventListener('pointerdown',e=>{
   setTimeout(()=>c.remove(),650);
 },{passive:true});
 
-// Cartes qui apparaissent en cascade quand on change de page
-const RISE='.k176-tile,.k178-m,.k178-g>*,.kad-what,.kad-gi,.kh-card,.hub-card,.matiere-hub-item,.kc-tile,.fcx-fold,.fcx-hero,.fcx-side,.fcx-add,.ci,.an-group,.settings-card,.fce-card,.fcc-tile,.kf-head,.kh-tool,.bc,.partiel-item';
+/* Cartes qui apparaissent en cascade quand on change de page.
+   v206 : tout ce qui est à l'écran arrive ensemble, de haut en bas (avant : seulement les 18 premiers éléments, boutons « ⋯ » compris
+   → une partie des tuiles de la page QCM bougeait, l'autre était déjà là). Un bloc et ce qu'il contient ne bougent pas deux fois. */
+const RISE='.k176-tile,.k178-day,.k178-bar,.k178-h,.k178-g>*,.k178-foot,.k138-gh,.kx-res>*,.fcx-sec,.kad-what,.kad-gi,.kh-card,.hub-card,.matiere-hub-item,.kc-tile,.fcx-fold,.fcx-hero,.fcx-side,.fcx-add,.ci,.an-group,.settings-card,.fce-card,.fcc-tile,.kf-head,.kh-tool,.bc,.partiel-item';
 function rise(scr){
   if(!scr||calm())return;
   const now=performance.now();if(scr._kcRiseT&&now-scr._kcRiseT<250)return;scr._kcRiseT=now;
-  const els=[...scr.querySelectorAll(RISE)].filter(el=>el.offsetParent!==null).slice(0,18);
-  els.forEach((el,i)=>{
-    el.style.setProperty('--kc-i',i);
-    el.classList.remove('kc-rise');void el.offsetWidth;el.classList.add('kc-rise');
-    el.addEventListener('animationend',function h(ev){if(ev.target!==el)return;el.classList.remove('kc-rise');el.removeEventListener('animationend',h);});
-  });
+  /* d'abord toutes les lectures, puis toutes les écritures */
+  const H=innerHeight,W=innerWidth,L=[...scr.querySelectorAll(RISE)].map(el=>[el,el.getBoundingClientRect()]).filter(([el,r])=>r.width&&r.bottom>0&&r.top<H);
+  const S=new Set(L.map(x=>x[0])),A=L.filter(([el])=>{for(let p=el.parentElement;p&&p!==scr;p=p.parentElement)if(S.has(p))return false;return true;});
+  if(!A.length)return;
+  const y0=Math.min(...A.map(x=>x[1].top));
+  A.forEach(([el,r])=>{el.style.setProperty('--kc-i',(Math.max(0,r.top-y0)/H*9+Math.max(0,r.left)/W*2).toFixed(2));el.classList.remove('kc-rise');});
+  void scr.offsetWidth;
+  A.forEach(([el])=>{el.classList.add('kc-rise');
+    el.addEventListener('animationend',function h(ev){if(ev.target!==el||ev.animationName!=='kcRise')return;el.classList.remove('kc-rise');el.removeEventListener('animationend',h);});});
 }
 function wrapShow(){
   const orig=window.showScreen;
   if(typeof orig!=='function'||orig._kcux)return;
   const w=function(id){
     const r=orig.apply(this,arguments);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>rise(document.getElementById('screen-'+id)||document.querySelector('.screen.active'))));
+    requestAnimationFrame(()=>rise(document.getElementById('screen-'+id)||document.querySelector('.screen.active')));   /* une seule image : rien ne s'affiche avant de bouger */
     return r;
   };
   w._kcux=true;

@@ -82,7 +82,7 @@ ment:{t:'Mentions légales',ic:'info',h:`
 <p>Pour écrire au responsable : <a href="#" data-kl="contact">Nous contacter</a>.</p>
 <h3>Hébergement du site</h3><p>GitHub, Inc. (GitHub Pages)<br>88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis<br><a href="https://support.github.com" target="_blank" rel="noopener">support.github.com</a></p>
 <h3>Hébergement des comptes et des données</h3><p>Supabase (<a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a>), serveurs en Irlande, Union européenne.</p>
-<h3>Listes d’écoles</h3><p>Écoles françaises : Onisep, licence ODbL. Lycées : ministère de l’Éducation nationale, Licence Ouverte. Universités du monde : Hipo « University Domains List », licence MIT. Ces listes sont dans le site : ce que tu tapes dans le champ « École » n’est envoyé nulle part, sauf si tu demandes l’ajout d’une école.</p>
+<h3>Listes d’écoles</h3><p>Écoles françaises : Onisep, licence ODbL. Lycées : ministère de l’Éducation nationale, Licence Ouverte. Universités du monde : Hipo « University Domains List », licence MIT, et Wikidata, licence CC0. Ces listes sont dans le site : ce que tu tapes dans le champ « École » n’est envoyé nulle part, sauf si tu demandes l’ajout d’une école.</p>
 <h3>Droits d’auteur</h3><p>Les cours partagés appartiennent à leurs auteurs. Un document publié sans accord ? <a href="#" data-kl="copy">Demander son retrait</a>.</p>
 <p>Spotify, YouTube, Deezer, Apple Music, Google, Groq, Notion, Knowt, Quizlet et Anki sont des marques de leurs propriétaires. City Work n’est pas lié à eux.</p>`}}};
 

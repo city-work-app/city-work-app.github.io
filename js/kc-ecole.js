@@ -1,6 +1,7 @@
 /* =========================================================
    kc-ecole.js — v205 (26 déc. 2026) : École et année à CHOISIR dans une liste (avant : n'importe quel texte passait).
    - Vaut pour tous les champs de SCH (école) et ANN (année), où qu'ils soient créés : rien à brancher (délégation).
+   - v206 : la liste des années suit l'école (pays, type) : info(), refit(), kc-annees.js.
      Le champ reste un <input> : son .value est toujours une école de la liste, l'ancienne valeur, ou vide.
    - Listes : data/ecoles-fr.js, ecoles-monde.js, lycees.js (outils/ecoles.py), chargées au premier clic seulement.
    - Pas trouvée → « Demander l'ajout » : message au responsable (report_content, comme « Nous contacter »).
@@ -13,31 +14,43 @@ const ANN=new Set(['kob-promo','kob-set-promo','kcs-promo','au-promo','id-promo'
 const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').replace(/[^a-z0-9]+/g,' ').trim();
+/* années : garde les lettres grecques, cyrilliques… (norm n'en laisserait que le chiffre) */
+const yn=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const kind=el=>el&&el.id?(SCH.has(el.id)?'s':ANN.has(el.id)?'a':''):'';
 const prof=()=>{const s=document.getElementById('kcs-prof')||document.getElementById('au-prof');return (s&&s.offsetParent?s.value:LS('kp_prof','')).replace(/"/g,'');};
 
-/* ───────── Années ───────── */
-const LIC=[['L1','Licence 1'],['L2','Licence 2'],['L3','Licence 3'],['M1','Master 1'],['M2','Master 2']];
-const PAS=[['PASS','Parcours santé'],['L.AS','Licence accès santé']];
-const YEARS={
-  kine:[...PAS,['K1','1re année de kiné'],['K2','2e année de kiné'],['K3','3e année de kiné'],['K4','4e année de kiné']],
-  med:[...PAS,['P2','2e année'],['P3','3e année'],['D1','4e année'],['D2','5e année'],['D3','6e année'],['Interne','']],
-  dent:[...PAS,['P2','2e année'],['P3','3e année'],['D1','4e année'],['D2','5e année'],['T1','6e année'],['Interne','']],
-  pharma:[...PAS,['P2','2e année'],['P3','3e année'],['P4','4e année'],['P5','5e année'],['P6','6e année'],['Interne','']],
-  sf:[...PAS,['Ma2','2e année'],['Ma3','3e année'],['Ma4','4e année'],['Ma5','5e année'],['Ma6','6e année']],
-  inf:[['IFSI 1','1re année'],['IFSI 2','2e année'],['IFSI 3','3e année'],['Spécialisation','IBODE, IADE, puériculture']],
-  veto:[['Prépa BCPST',''],['A1','1re année'],['A2','2e année'],['A3','3e année'],['A4','4e année'],['A5','5e année'],['A6','6e année']],
-  prepa:[['Maths sup','1re année'],['Maths spé','2e année'],['5/2','3e année'],['BCPST 1',''],['BCPST 2',''],['ECG 1',''],['ECG 2',''],['Hypokhâgne',''],['Khâgne','']],
-  info:[['BUT 1',''],['BUT 2',''],['BUT 3',''],...LIC,['ING1','École d’ingénieurs'],['ING2',''],['ING3','']],
-  sciences:[...LIC,['ING1','École d’ingénieurs'],['ING2',''],['ING3','']],
-  lycee:[['Seconde',''],['Première',''],['Terminale',''],['CAP 1',''],['CAP 2','']]
-};
-const GEN=[['1re année',''],['2e année',''],['3e année',''],['4e année',''],['5e année',''],['6e année',''],...LIC,['BTS 1',''],['BTS 2',''],['BUT 1',''],['BUT 2',''],['BUT 3',''],['Doctorat',''],['Année de césure',''],['Reprise d’études',''],['Diplômé·e','']];
-const yearList=()=>{const a=YEARS[prof()]||LIC,k=new Set(a.map(x=>norm(x[0])));return {a,b:GEN.filter(x=>!k.has(norm(x[0])))};};
-const yearFind=v=>{const n=norm(v);if(!n)return '';const L=yearList(),all=[...L.a,...L.b,...Object.values(YEARS).flat()];const r=all.find(x=>norm(x[0])===n)||all.find(x=>x[1]&&norm(x[1])===n);return r?r[0]:'';};
+/* ───────── Années : selon le pays et le type de l'école (kc-annees.js, v206) ───────── */
+const CCK='kp_school_cc';   /* {n:école, c:pays, t:type} de la dernière école reconnue : évite de recharger les listes */
+const schoolVal=()=>{for(const id of ['kcs-school','au-school','kob-school','kob-set-school']){const e=document.getElementById(id);if(e&&e.offsetParent)return (e._ecoTyped?e._ecoOk:e.value)||'';}return LS('kp_school','');};
+/* {c,t} · null = il faut charger les listes pour savoir */
+function info(name){
+  const n=norm(name);if(!n)return {c:HOME(),t:''};
+  if(IDX.fr&&IDX.monde){const f=all().find(x=>x.q===n)||{};const o={c:f.k==='monde'?f.t:f.k?'FR':HOME(),t:f.k==='fr'?f.t:f.k==='lycee'?'l':''};if(n===norm(LS('kp_school','')))try{localStorage.setItem(CCK,JSON.stringify({n,...o}));}catch(e){}return o;}
+  try{const o=JSON.parse(LS(CCK,'null'));if(o&&o.n===n)return o;}catch(e){}
+  return null;
+}
+const yearList=()=>window.kcYears(prof()||'autre',info(schoolVal()));
+const yearFind=v=>{const n=yn(v),L=yearList(),A=[...L.a,...L.b];if(!n)return '';const r=A.find(x=>yn(x[0])===n)||A.find(x=>x[1]&&yn(x[1])===n);return r?r[0]:'';};
+/* l'école change → une année qui n'existe pas là-bas est traduite (« P3 » → « 3º ») ou vidée */
+function refit(school,say){
+  const o=info(school);if(!o)return;
+  const F=['kcs-promo','au-promo','kob-promo','kob-set-promo'].map(i=>document.getElementById(i)).filter(e=>e&&e.offsetParent);
+  F.forEach(e=>{const v=e.value.trim(),w=window.kcYearFit(v,window.kcYears(prof()||'autre',o));if(!v||w===v)return;
+    e.value=w;e._ecoOk=w;e._ecoTyped=false;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));
+    if(say&&typeof showNotif==='function')showNotif(w?`Ton année devient « ${w} », comme dans ton école`:'Choisis ton année : la liste a changé avec ton école','info');});
+}
+/* compte d'avant la v206 : une seule fois, au calme, on regarde si l'année va avec l'école enregistrée */
+function once(){
+  const sc=LS('kp_school','').trim(),y=LS('kp_promo','').trim();if(!sc||LS('kp_yr206',''))return;
+  const done=()=>{try{localStorage.setItem('kp_yr206','1');}catch(e){}};
+  Promise.all([need('fr'),need('monde')]).then(()=>{done();const o=info(sc);if(!y||!o||o.c==='FR'&&!/^[kntcivl]$/.test(o.t))return;
+    const w=window.kcYearFit(y,window.kcYears(prof()||'autre',o));if(o.c==='FR'?!w||w===y:w===y)return;   /* France : on ne vide jamais */
+    try{localStorage.setItem('kp_promo',w);}catch(e){}if(typeof socialPushProfile==='function')try{socialPushProfile(true);}catch(e){}
+  }).catch(()=>{});
+}
 
 /* ───────── Écoles ───────── */
-const FILES={fr:'data/ecoles-fr.js?v=1',monde:'data/ecoles-monde.js?v=1',lycee:'data/lycees.js?v=1'};
+const FILES={fr:'data/ecoles-fr.js?v=1',monde:'data/ecoles-monde.js?v=2',lycee:'data/lycees.js?v=2'};
 const wait={};let IDX={};
 function need(k){return wait[k]||(wait[k]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=FILES[k];s.async=true;s.onload=()=>{build(k);ok();};s.onerror=()=>{delete wait[k];s.remove();no(new Error('liste'));};document.head.appendChild(s);}));}
 function build(k){
@@ -49,18 +62,26 @@ const TYP={kine:'k',inf:'n',med:'u',dent:'u',pharma:'u',sf:'s',veto:'v',eco:'c',
 const all=()=>[...(IDX.fr||[]),...(IDX.monde||[]),...(IDX.lycee||[])];
 let CN=null;const country=c=>{if(!/^[A-Z]{2}$/.test(c))return '';try{CN=CN||new Intl.DisplayNames(['fr'],{type:'region'});return CN.of(c);}catch(e){return c;}};
 const NEAR={BE:3,CH:3,LU:3,ES:2,CA:2,MA:2,DZ:2,TN:2,PT:1,RO:1,LB:1,SN:1};
+/* v206 : les écoles des pays où l'on parle la langue du site passent devant */
+const LGC={es:['ES','MX','AR','CO','CL'],pt:['PT','BR'],it:['IT','CH','SM'],de:['DE','AT','CH','LI'],en:['GB','IE','US','CA','AU'],nl:['NL','BE'],ar:['MA','DZ','TN','EG','SA','LB'],pl:['PL'],ro:['RO','MD'],tr:['TR'],sv:['SE','FI'],ru:['RU','BY'],uk:['UA'],el:['GR','CY'],da:['DK'],cs:['CZ'],hu:['HU'],ca:['ES','AD'],'zh-CN':['CN','TW'],ja:['JP'],vi:['VN']};
+const lang=()=>{try{return window.kcLang?kcLang.get():'fr';}catch(e){return 'fr';}};
+const HOME=()=>{const L=LGC[lang()];return L?L[0]:'FR';};
 function search(q){
-  const w=norm(q).split(' ').filter(Boolean),ty=TYP[prof()]||'u',ly=ISLY();
+  let w=norm(q).split(' ').filter(Boolean).map(x=>/^universi/.test(x)?'universi':x);   /* universitat, university, università… = le même mot */
+  if(w.length>1){const c=w.filter(x=>!/^(de|di|do|da|du|des|del|della|la|le|les|of|the|der|and|et|y|i|e)$/.test(x));if(c.length)w=c;}
+  const ty=TYP[prof()]||'u',ly=ISLY();
+  const LC=LGC[lang()];
   if(!w.length){const L=IDX.fr||[];
+    if(LC&&IDX.monde){const M=IDX.monde.filter(x=>x.t===LC[0]);if(M.length)return M.filter(x=>/universi|politec|hochschule/.test(x.h)).slice(0,60);}
     if(ly&&IDX.lycee&&prof()==='lycee')return IDX.lycee.slice(0,40);
     return (ty==='k'?L.filter(x=>x.t==='k'&&/^(ifmk|ecole)/.test(x.q)):L.filter(x=>x.t===ty&&(ty!=='u'||/^(universite|lyon|sorbonne|aix)/.test(x.q)))).slice(0,60);}
-  const out=[],s=w.join(' ');
+  const out=[],s=w.join(' '),s0=norm(q);
   for(const x of all()){
     let ok=true;for(const p of w)if(!x.h.includes(' '+p)){ok=false;break;}
     if(!ok)continue;
-    let r=x.k==='fr'?20:x.k==='monde'?(NEAR[x.t]||0)*3:(ly?24:2);
-    if(x.q===s)r+=100;else if(x.q.startsWith(s))r+=26;else if(x.q.includes(s))r+=12;
-    if(x.t===ty)r+=16;if(/^universi/.test(x.q))r+=10;
+    let r=x.k==='fr'?(LC?6:20):x.k==='monde'?(LC&&LC.includes(x.t)?22-LC.indexOf(x.t)*2:(NEAR[x.t]||0)*3):(ly?24:2);
+    if(x.q===s0)r+=100;else if(x.q.startsWith(s0)||x.q.startsWith(s))r+=26;else if(x.q.includes(s))r+=12;
+    if(x.t===ty)r+=16;if(/^(\S+ ){0,3}universi/.test(x.q))r+=10;
     r-=x.q.length/14;out.push([r,x]);
   }
   return out.sort((a,b)=>b[0]-a[0]).slice(0,40).map(x=>x[1]);
@@ -80,11 +101,13 @@ function place(){
 const row=(v,a,b,on)=>`<button type="button" class="eco-r${on?' on':''}" data-v="${esc(v)}" role="option" tabindex="-1"><span translate="no">${esc(a)}</span>${b?`<small>${esc(b)}</small>`:''}<span class="ms">check</span></button>`;
 function draw(q){
   if(!P)return;const cur=norm(P.el._ecoOk),b=P.box;let h='';
-  if(P.k==='a'){
-    const L=yearList(),n=norm(q),f=x=>!n||norm(x[0]).startsWith(n)||(' '+norm(x[1])).includes(' '+n);
-    const A=L.a.filter(f),B=L.b.filter(f),one=x=>row(x[0],x[0],x[1],norm(x[0])===cur);
+  if(P.k==='a'&&!info(schoolVal())){   /* école jamais reconnue : il faut d'abord sa liste pour connaître son pays */
+    h='<div class="eco-0"><i class="eco-sp"></i>Chargement…</div>';const me=P;Promise.all([need('fr'),need('monde')]).then(()=>{if(P===me)draw(q);},()=>{if(P===me){close();}});
+  }else if(P.k==='a'){
+    const L=yearList(),n=yn(q),f=x=>!n||yn(x[0]).startsWith(n)||(' '+yn(x[1])).includes(' '+n);
+    const A=L.a.filter(f),B=L.b.filter(f),one=x=>row(x[0],x[0],x[1],yn(x[0])===yn(P.el._ecoOk));
     h=(A.length?`<div class="eco-g">Ma filière</div>${A.map(one).join('')}`:'')+(B.length?`<div class="eco-g">Autres études</div>${B.map(one).join('')}`:'');
-    if(!h)h='<div class="eco-0">Aucune année de ce nom : efface le texte pour voir toute la liste.</div>';
+    if(!h)h='<div class="eco-0">Aucune année de ce nom dans ton école : efface le texte pour voir toute la liste.</div>';
   }else if(!IDX.fr&&!P.err)h='<div class="eco-0"><i class="eco-sp"></i>Chargement de la liste des écoles…</div>';
   else if(P.err)h='<div class="eco-0">La liste n’a pas pu être chargée : vérifie ta connexion, puis réessaie.</div>';
   else{
@@ -118,6 +141,7 @@ function open(el,q){
 function choose(el,v){
   el.value=v;el._ecoOk=v;el._ecoTyped=false;close();
   el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
+  if(kind(el)==='s')refit(v,1);
 }
 /* texte tapé sans choisir : le nom exact est accepté, le reste redevient la dernière valeur juste */
 function fix(el){
@@ -165,7 +189,8 @@ window.addEventListener('keydown',e=>{
 },true);
 addEventListener('scroll',e=>{if(P&&!P.box.contains(e.target))place();},true);
 addEventListener('resize',place);
-document.addEventListener('change',e=>{if(e.target.id==='kcs-prof'||e.target.id==='au-prof')close();});
+document.addEventListener('change',e=>{if(e.target.id==='kcs-prof'||e.target.id==='au-prof'){close();const v=schoolVal();if(norm(v)&&info(v))refit(v,1);}});
+setTimeout(()=>{(window.requestIdleCallback||setTimeout)(once,{timeout:8000});},9000);
 
 window.kcSchoolPick=function(){return new Promise(res=>{
   let v=null;
@@ -175,5 +200,6 @@ window.kcSchoolPick=function(){return new Promise(res=>{
     onOpen:bg=>setTimeout(()=>{const i=bg.querySelector('#ecp-school');if(i)i.focus();},80),
     onOk:bg=>{v=bg.querySelector('#ecp-school').value.trim();},onClose:()=>res(v||null)});
 });};
+window.kcEcoInfo=async n=>{await need('fr');await need('monde');return info(n);};
 window.kcEcoSearch=async function(q){await need('fr');await need('monde');return search(q).map(x=>x.n);};   /* bancs d'essai */
 })();

@@ -204,8 +204,9 @@ function renderActivity(){
   }
   const ref=weekly?goal*7:goal;
   const max=Math.max(ref*1.15,...items.map(x=>x.v),1);
-  box.innerHTML=`<div class="kh-act-goal${ref/max>.86?' top':''}" style="bottom:${(ref/max*100).toFixed(1)}%"><span>${weekly?'objectif × 7':'objectif'} ${nf(ref)}</span></div>`+
+  const bh=`<div class="kh-act-goal${ref/max>.86?' top':''}" style="bottom:${(ref/max*100).toFixed(1)}%"><span>${weekly?'objectif × 7':'objectif'} ${nf(ref)}</span></div>`+
     items.map(x=>`<div class="kh-act-col${x.today?' today':''}" title="${x.tip}"><div class="kh-act-bar${x.v?'':' zero'}${x.ok?' ok':''}" style="height:${x.v?Math.max(4,x.v/max*100).toFixed(1):0}%"></div><span>${x.lbl}</span></div>`).join('');
+  if(box._h!==bh||!box.firstElementChild){box._h=bh;box.innerHTML=bh;}
   box.classList.toggle('dense',items.length>14);
   // Chiffres sur la période
   const days=weekly?91:(_actRange==='7'?7:30);
@@ -239,11 +240,11 @@ function renderWeak(){
   _weakIds=rows.map(r=>r.f.id);
   const cta=$('kh-weak-cta');
   if(!rows.length){
-    el.innerHTML='<div class="kh-empty">Réponds à quelques questions : tes matières les plus fragiles apparaîtront ici.</div>';
+    el._h='';el.innerHTML='<div class="kh-empty">Réponds à quelques questions : tes matières les plus fragiles apparaîtront ici.</div>';
     if(cta)cta.style.display='none';return;
   }
   if(cta)cta.style.display='';
-  el.innerHTML=rows.map(r=>{
+  const h=rows.map(r=>{
     const col=r.pct<50?'var(--c-rose)':r.pct<60?'var(--c-orange)':r.pct<70?'var(--c-amber)':'var(--c-green)';
     return `<div class="kh-subject" onclick="openFolder('${esc(r.f.id)}')" title="Ouvrir ${esc(r.f.name)}">
       <div class="kh-subject-top"><span class="kh-subject-name">${esc(r.f.name)}</span><span class="kh-subject-pct">${r.pct} %</span></div>
@@ -251,6 +252,7 @@ function renderWeak(){
       <span class="kh-subject-meta">${nf(r.a.n)} question${r.a.n>1?'s':''} · ${r.a.hard} difficile${r.a.hard>1?'s':''}</span>
     </div>`;
   }).join('');
+  if(el._h!==h||!el.firstElementChild){el._h=h;el.innerHTML=h;}   /* v206 : rien n'a changé = on ne touche pas (la montée des % n'est pas coupée) */
 }
 
 /* ---------- Prochaines révisions ---------- */
@@ -318,6 +320,7 @@ function render(){
   const st=streaks();
   const parts=[()=>renderHead(st),renderGoal,()=>renderProgress(st),renderModes,renderActivity,renderWeak,renderAgenda,renderCity];
   parts.forEach(fn=>{try{fn();}catch(e){console.warn('[home-cobalt]',e);}});
+  if(window.kcHomeBars)window.kcHomeBars();   /* v206 : montée des barres et des % à l'ouverture (kc-anim.js) */
 }
 let _t=null;
 function soon(){clearTimeout(_t);_t=setTimeout(render,40);}

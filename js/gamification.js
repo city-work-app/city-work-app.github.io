@@ -640,19 +640,21 @@ function gamAvatarSVG(ch,size){
   }
   /* tenue portée dans le dos (cape, sac) */
   let backO='';
-  /* v205 : avec une tenue, le personnage a un vrai petit corps sous la tête (avant, cravate et compagnie tombaient sur la bouche) */
+  /* avec une tenue, la boule remonte un peu et un petit corps rond dépasse dessous (sinon cravate et compagnie tombent sur la bouche) */
   const dressed=!!ch.outfit,coat=ch.outfit==='blouse';
-  if(ch.outfit==='cape')backO=`<path d="M37 60 Q18 78 19 96 Q35 90 50 93 Q65 90 81 96 Q82 78 63 60 Z" fill="#d62839"/><path d="M33 68 Q26 80 27 92 M67 68 Q74 80 73 92" stroke="#a51d2c" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
-  if(ch.outfit==='sacados')backO=`<rect x="24" y="62" width="52" height="28" rx="9" fill="#2a6fdb"/><rect x="24" y="74" width="52" height="16" rx="8" fill="#1f56ad"/><path d="M43 63 Q50 55 57 63" stroke="#1f56ad" stroke-width="3" fill="none"/>`;
+  if(ch.outfit==='cape')backO=`<path d="M32 62 Q12 76 13 94 Q22 89 31 93 Q40 96 50 93 Q60 96 69 93 Q78 89 87 94 Q88 76 68 62 Z" fill="#d62839"/><path d="M24 72 Q18 82 19 90 M76 72 Q82 82 81 90" stroke="#a51d2c" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  if(ch.outfit==='sacados')backO=`<rect x="18" y="62" width="64" height="26" rx="12" fill="#2a6fdb"/><rect x="18" y="74" width="64" height="14" rx="7" fill="#1f56ad"/>`;
   const body=robot?`<rect x="20" y="33" width="60" height="56" rx="18" fill="${c}"/>`
     :ghost&&!dressed?`<path d="M19 60 C19 37 32 30 50 30 C68 30 81 37 81 60 L81 88 Q75.7 82 70.3 88 Q65 82 59.7 88 Q54.3 82 49 88 Q43.7 82 38.3 88 Q33 82 27.7 88 Q23 82 19 88 Z" fill="${c}" opacity=".96"/>`
     :`<ellipse cx="50" cy="61" rx="31" ry="29" fill="${c}"/>`;
   const belly=noBelly||ghost?'':robot?`<rect x="36" y="64" width="28" height="16" rx="6" fill="${lt}" opacity=".6"/><circle cx="44" cy="72" r="2.5" fill="#ff7a8a"/><circle cx="52" cy="72" r="2.5" fill="#ffd166"/>`:`<ellipse cx="50" cy="72" rx="17" ry="12.5" fill="${lt}" opacity=".55"/>`;
-  const bc={pingouin:'#ffffff',requin:'#f4f7fa',renard:white}[sp]||lt,arm=coat?'#ffffff':sp==='abeille'?ink:sp==='panda'?ink:dk,armS=coat?' stroke="#cfd6df" stroke-width="1"':'';
-  const torso=!dressed?'':(ghost?'':`<ellipse cx="41.5" cy="94" rx="7.5" ry="4" fill="${feetC}"/><ellipse cx="58.5" cy="94" rx="7.5" ry="4" fill="${feetC}"/>`)
-    +`<ellipse cx="31.5" cy="76" rx="5" ry="10" fill="${arm}"${armS} transform="rotate(24 31.5 76)"/><ellipse cx="68.5" cy="76" rx="5" ry="10" fill="${arm}"${armS} transform="rotate(-24 68.5 76)"/>`+(coat?`<circle cx="27.8" cy="84.6" r="3.4" fill="${sp==='panda'?ink:c}"/><circle cx="72.2" cy="84.6" r="3.4" fill="${sp==='panda'?ink:c}"/>`:'')
-    +(robot?`<rect x="33" y="58" width="34" height="35" rx="9" fill="${c}"/>`:ghost?`<path d="M36 58 Q31 76 30 95 Q35 90 40 95 Q45 90 50 95 Q55 90 60 95 Q65 90 70 95 Q69 76 64 58 Z" fill="${c}" opacity=".96"/>`:`<path d="M37 58 Q30 74 33 88 Q36 94 50 94 Q64 94 67 88 Q70 74 63 58 Z" fill="${c}"/>`)
-    +(ghost?'':robot?`<rect x="40" y="76" width="20" height="10" rx="4" fill="${lt}" opacity=".6"/>`:`<ellipse cx="50" cy="81" rx="10.5" ry="11" fill="${bc}" opacity="${bc===lt?.55:1}"/>`);
+  /* v206 : silhouette de peluche. Grosse tête, corps rond collé dessous (pas de cou, pas de bras : deux petites pattes), petits pieds */
+  const bc={pingouin:'#ffffff',requin:'#f4f7fa',renard:white}[sp]||lt,arm=sp==='abeille'||sp==='panda'?ink:dk;
+  const paws=ghost?'':`<ellipse cx="28.5" cy="76.5" rx="4.6" ry="6.6" fill="${arm}" transform="rotate(38 28.5 76.5)"/><ellipse cx="71.5" cy="76.5" rx="4.6" ry="6.6" fill="${arm}" transform="rotate(-38 71.5 76.5)"/>`;
+  const torso=!dressed?'':(ghost?'':`<ellipse cx="39.5" cy="93" rx="8" ry="4.6" fill="${feetC}"/><ellipse cx="60.5" cy="93" rx="8" ry="4.6" fill="${feetC}"/>`)
+    +(coat?'':paws)
+    +(robot?`<rect x="28" y="58" width="44" height="35" rx="13" fill="${c}"/>`:ghost?`<path d="M28 58 Q25 76 25 94 Q31 88.5 37.5 94 Q44 88.5 50 94 Q56 88.5 62.5 94 Q69 88.5 75 94 Q75 76 72 58 Z" fill="${c}"/>`:`<ellipse cx="50" cy="76.5" rx="23.5" ry="17" fill="${c}"/>`)
+    +(ghost?'':robot?`<rect x="38" y="77" width="24" height="10" rx="4" fill="${lt}" opacity=".6"/>`:`<ellipse cx="50" cy="80.5" rx="14" ry="11" fill="${bc}" opacity="${bc===lt?.55:1}"/>`);
   const feet=ghost||dressed?'':`<ellipse cx="38" cy="89" rx="8" ry="4.5" fill="${feetC}"/><ellipse cx="62" cy="89" rx="8" ry="4.5" fill="${feetC}"/>`;
   /* yeux : selon l'expression choisie */
   const mood=ch.mood,arc=(x,up)=>`<path d="M${x-5} ${ey+(up?2:-1)} Q${x} ${ey+(up?-5:4)} ${x+5} ${ey+(up?2:-1)}" stroke="${eyeC}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
@@ -687,16 +689,16 @@ function gamAvatarSVG(ch,size){
   else mouth=`<path d="M45 ${my} Q50 ${my+(mood==='joie'||mood==='amour'?7:5)} 55 ${my}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
   /* tenue (devant) */
   let outfit='';
-  switch(ch.outfit){   /* v205 : dessinées sur le petit corps (cou ≈ 68, x 33–67, bas 94) */
-    case 'papillon':outfit=`<path d="M50 71.5 L40.5 66.5 Q39 71.5 40.5 77 Z M50 71.5 L59.5 66.5 Q61 71.5 59.5 77 Z" fill="#d62839" stroke="#a51d2c" stroke-width="1" stroke-linejoin="round"/><rect x="47.2" y="68.7" width="5.6" height="5.6" rx="2" fill="#a51d2c"/><circle cx="50" cy="81" r="1.2" fill="#a51d2c"/><circle cx="50" cy="86.5" r="1.2" fill="#a51d2c"/>`;break;
-    case 'echarpe':outfit=`<path d="M56 71 L58.5 91 L67 89.5 L64.5 69 Z" fill="#c92c39"/><path d="M58.8 86 L66.6 84.6" stroke="#fff" stroke-width="2" opacity=".7"/><path d="M33.5 63 Q50 72 66.5 63 Q69 67 67 71.5 Q50 80 33 71.5 Q31 67 33.5 63 Z" fill="#e63946"/><path d="M40 67 L39 74 M47 69 L46.5 76 M54 69 L54.5 76 M61 66.5 L62 73.5" stroke="#fff" stroke-width="1.8" opacity=".55" stroke-linecap="round"/>`;break;
-    case 'stetho':outfit=`<path d="M38.5 64 Q38 80 50 80.5 Q62 80 61.5 64" stroke="#3f4a5a" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M50 80.5 Q50.5 88 56 87.5" stroke="#3f4a5a" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="59" cy="87" r="4" fill="#dbe3ec" stroke="#3f4a5a" stroke-width="1.8"/><circle cx="59" cy="87" r="1.4" fill="#3f4a5a"/>`;break;
-    case 'blouse':outfit=`<path d="M44 64 L50 74 L56 64 Z" fill="#7cc4e8"/><path d="M37 60 Q30 74 32 91 Q40 95.5 49.4 94.5 L49.4 78 L43 64 Z" fill="#fff" stroke="#cfd6df" stroke-width="1" stroke-linejoin="round"/><path d="M63 60 Q70 74 68 91 Q60 95.5 50.6 94.5 L50.6 78 L57 64 Z" fill="#fff" stroke="#cfd6df" stroke-width="1" stroke-linejoin="round"/><path d="M42.5 64 L39.5 71 L49.4 78 M57.5 64 L60.5 71 L50.6 78" fill="none" stroke="#b9c3cf" stroke-width="1.1" stroke-linejoin="round"/><rect x="55.5" y="81" width="8" height="6.5" rx="1.2" fill="#f1f5f9" stroke="#cfd6df" stroke-width=".9"/><path d="M58 78.5 L58 83" stroke="#2a6fdb" stroke-width="1.6" stroke-linecap="round"/><circle cx="47" cy="83" r=".9" fill="#b9c3cf"/><circle cx="47" cy="88.5" r=".9" fill="#b9c3cf"/>`;break;
-    case 'cravate':outfit=`<path d="M40.5 64 L50 69 L44.5 75.5 Z M59.5 64 L50 69 L55.5 75.5 Z" fill="#fff" stroke="#d5dae2" stroke-width=".9" stroke-linejoin="round"/><path d="M47 68 L53 68 L51.8 72 L54.2 86 L50 91 L45.8 86 L48.2 72 Z" fill="#2a6fdb" stroke="#1f56ad" stroke-width="1" stroke-linejoin="round"/><path d="M47.6 78 L52.2 75.6 M46.9 83.5 L53.3 80" stroke="#9cc3ff" stroke-width="1.3" stroke-linecap="round"/>`;break;
-    case 'collier':{let f='';const C_=['#ff6b9a','#ffd166','#6ee7b7','#7cc4ff','#c39bff'];for(let k=0;k<9;k++){const t=k/8,x=36+t*28,y=66+Math.sin(t*Math.PI)*11;f+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${C_[k%5]}" stroke="rgba(0,0,0,.1)" stroke-width=".6"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1" fill="#fff8d6"/>`;}outfit=f;break;}
-    case 'medaille':outfit=`<path d="M39 63 L47.5 81 L51.5 79 L43.5 62.5 Z" fill="#2a6fdb"/><path d="M61 63 L52.5 81 L48.5 79 L56.5 62.5 Z" fill="#e63946"/><circle cx="50" cy="83.5" r="6.4" fill="#ffd166" stroke="#e0a800" stroke-width="1.5"/><path d="M50 80.2 L51.2 82.6 L53.9 82.9 L51.9 84.7 L52.5 87.3 L50 85.9 L47.5 87.3 L48.1 84.7 L46.1 82.9 L48.8 82.6 Z" fill="#e0a800"/>`;break;
-    case 'sacados':outfit=`<path d="M40.5 63 Q37 76 38.5 90 M59.5 63 Q63 76 61.5 90" stroke="#1f56ad" stroke-width="3.8" fill="none" stroke-linecap="round"/><path d="M38.5 78 H61.5" stroke="#1f56ad" stroke-width="2.2"/><rect x="47.5" y="76" width="5" height="4" rx="1" fill="#ffd166"/>`;break;
-    case 'cape':outfit=`<path d="M36 62 Q50 75 64 62 L66 67 Q50 80 34 67 Z" fill="#d62839"/><circle cx="50" cy="72" r="3.4" fill="#ffd166" stroke="#e0a800" stroke-width="1"/>`;break;
+  switch(ch.outfit){   /* dessinées sur le corps de peluche (menton ≈ 71, x 27–73, bas 93) */
+    case 'papillon':outfit=`<path d="M50 74 L39 68 Q36.8 74 39 80.5 Z M50 74 L61 68 Q63.2 74 61 80.5 Z" fill="#d62839" stroke="#a51d2c" stroke-width="1" stroke-linejoin="round"/><path d="M41.5 72.5 L45 73.6 M58.5 72.5 L55 73.6" stroke="#ff8b96" stroke-width="1.3" stroke-linecap="round"/><rect x="46.6" y="70.6" width="6.8" height="6.8" rx="2.6" fill="#a51d2c"/>`;break;
+    case 'echarpe':outfit=`<path d="M57 74 L59.5 90 Q64 91.5 68.5 89 L66 72 Z" fill="#c92c39"/><path d="M59.3 85.5 L67.8 84.2" stroke="#fff" stroke-width="2" opacity=".7"/><path d="M27.5 65 Q50 77.5 72.5 65 Q76 69.5 73.5 74 Q50 86 26.5 74 Q24 69.5 27.5 65 Z" fill="#e63946"/><path d="M35 69.5 L34 77 M44.5 72.4 L44 80.4 M55.5 72.4 L56 80.4 M65 69.5 L66 77" stroke="#fff" stroke-width="2" opacity=".55" stroke-linecap="round"/>`;break;
+    case 'stetho':outfit=`<path d="M34 67 Q34.5 82 48 82.5 Q62 82.5 66 67" stroke="#3f4a5a" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M48 82.5 Q48.5 88.5 54 88" stroke="#3f4a5a" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="58" cy="87" r="4.8" fill="#dbe3ec" stroke="#3f4a5a" stroke-width="1.9"/><circle cx="58" cy="87" r="1.7" fill="#3f4a5a"/>`;break;
+    case 'blouse':outfit=`<path d="M30 68 Q24.5 77 27.5 86 Q30 92.5 40 93.4 L49.3 93.6 L49.3 81 L38 68.8 Z" fill="#fff" stroke="#cfd6df" stroke-width="1" stroke-linejoin="round"/><path d="M70 68 Q75.5 77 72.5 86 Q70 92.5 60 93.4 L50.7 93.6 L50.7 81 L62 68.8 Z" fill="#fff" stroke="#cfd6df" stroke-width="1" stroke-linejoin="round"/><path d="M37 68.4 L35.5 75.5 L49.3 82 M63 68.4 L64.5 75.5 L50.7 82" fill="#fff" stroke="#cfd6df" stroke-width="1" stroke-linejoin="round"/><path d="M62 82.3 h5 M64.5 79.8 v5" stroke="#e63946" stroke-width="1.9" stroke-linecap="round"/><circle cx="46.6" cy="86" r="1" fill="#b4bfcc"/><circle cx="46.6" cy="90" r="1" fill="#b4bfcc"/>`+paws;break;
+    case 'cravate':outfit=`<path d="M38 68.5 L50 73 L43 80 Z M62 68.5 L50 73 L57 80 Z" fill="#fff" stroke="#d5dae2" stroke-width=".9" stroke-linejoin="round"/><path d="M46.6 72 L53.4 72 L52.2 76 L55.3 86 L50 91.2 L44.7 86 L47.8 76 Z" fill="#2a6fdb" stroke="#1f56ad" stroke-width="1" stroke-linejoin="round"/><path d="M47.2 82 L52.4 79.4 M47 87 L54 83.4" stroke="#9cc3ff" stroke-width="1.4" stroke-linecap="round"/>`;break;
+    case 'collier':{let f='';const C_=['#ff6b9a','#ffd166','#6ee7b7','#7cc4ff','#c39bff'];for(let k=0;k<9;k++){const t=k/8,x=29+t*42,y=68.5+Math.sin(t*Math.PI)*11.5;f+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.8" fill="${C_[k%5]}" stroke="rgba(0,0,0,.1)" stroke-width=".6"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.3" fill="#fff8d6"/>`;}outfit=f;break;}
+    case 'medaille':outfit=`<path d="M35.5 68 L46.5 82 L51 80 L41 68.6 Z" fill="#2a6fdb"/><path d="M64.5 68 L53.5 82 L49 80 L59 68.6 Z" fill="#e63946"/><circle cx="50" cy="84.5" r="6.8" fill="#ffd166" stroke="#e0a800" stroke-width="1.6"/><path d="M50 80.8 L51.3 83.4 L54.2 83.7 L52.1 85.7 L52.7 88.5 L50 87.1 L47.3 88.5 L47.9 85.7 L45.8 83.7 L48.7 83.4 Z" fill="#e0a800"/>`;break;
+    case 'sacados':outfit=`<path d="M36 67.5 Q32 79 34 90 M64 67.5 Q68 79 66 90" stroke="#1f56ad" stroke-width="4.4" fill="none" stroke-linecap="round"/><path d="M34 82 Q50 86 66 82" stroke="#1f56ad" stroke-width="2.4" fill="none"/><rect x="46.8" y="81.4" width="6.4" height="5" rx="1.5" fill="#ffd166"/>`;break;
+    case 'cape':outfit=`<path d="M29 65.5 Q50 79 71 65.5 L73.5 71.5 Q50 86 26.5 71.5 Z" fill="#d62839"/><circle cx="50" cy="76.5" r="4" fill="#ffd166" stroke="#e0a800" stroke-width="1.1"/>`;break;
   }
   let face='',my2=my;const beaky=/^(pingouin|poussin|hibou)$/.test(sp),mm=Math.min(my,beaky?68:70),dkE=sp==='panda'||sp==='raton';   /* dkE : contour des yeux déjà noir → accessoires bordés de clair */
   switch(ch.face){
@@ -737,9 +739,10 @@ function gamAvatarSVG(ch,size){
   }
   /* grenouille : ses yeux sont tout en haut, le chapeau se pose au-dessus, entre eux */
   if(frog&&hat&&!/^(casque|bandeau|aureole)$/.test(ch.hat))hat=`<g transform="translate(17 1) scale(.66)">${hat}</g>`;
-  let hd=back+body+belly+feet+top+eyes+cheeks+mouth+face+hat;
-  if(dressed)hd=`<g transform="translate(12.5 -1) scale(.75)">${hd}</g>`;
-  return `<svg class="gam-av-svg" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">${dressed?backO+torso:''}${hd}${dressed?outfit:''}</svg>`;
+  let hd=back+body+(dressed?'':belly)+feet+top+eyes+cheeks+mouth+face+hat;
+  const low=x=>`<g transform="translate(4.5 9.4) scale(.91 .9)">${x}</g>`;   /* le corps reste plus petit que la tête */
+  if(dressed)hd=`<g transform="translate(5 -4.6) scale(.9)">${hd}</g>`;
+  return `<svg class="gam-av-svg" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">${dressed?low(backO+torso):''}${hd}${dressed?low(outfit):''}</svg>`;
 }
 
 // =========================================================

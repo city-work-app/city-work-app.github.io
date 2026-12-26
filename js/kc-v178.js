@@ -2,7 +2,7 @@
    kc-v178.js — les 4 pages « Réviser » pareilles (22 déc. 2026, design de l'utilisateur)
    QCM (kc-v101.js), Annales et PDF (cobalt-plus.js + kc-v98.js + kc-v134.js), Flashcards (flashcards-cobalt.js),
    Cartes mentales (mindmap.js) écrivent leur page avec les MÊMES briques, ici :
-     k178.day({…})   bloc du jour : phrase, bouton, barre acquises / en cours / jamais vues
+     k178.day({…})   bloc du jour : phrase et bouton ; la barre acquises / en cours / jamais vues est posée en bas de la page (foot, v206)
      k178.fold({…})  carte d'un dossier (en-tête cliquable, « Tout réviser », ⋯, chevron)
      k178.grid(clé, [html…], tout)  4 tuiles par ligne ; au-delà de 12 (4 sur téléphone) → « Afficher les N autres » (kp_k178_more)
      k178.tile({…})  une tuile : aperçu, nom, détail, ⋯ ; k178.ring(p) = l'anneau du pourcentage
@@ -23,14 +23,25 @@ const MORE='kp_k178_more',COL='kp_k178_col';
 const lvl=p=>p>=70?'hi':p>0?'mi':'no';
 const acq=p=>`<span class="k178-p ${lvl(p)}">${p} % acquis</span>`;
 const redraw=()=>{const s=D.body.dataset.screen,f={'qcm-hub':window.kcQcmRender,'annales-hub':window.renderAnnalesHub,'all-flashcards':window.renderAFCList,mindmap:window.KM&&window.KM.drawHub}[s];if(f){const y=scrollY;f();scrollTo(0,y);}};
+let DN=0;
+function foot(id,o){
+  const d=D.getElementById(id),w=d&&d.closest('.wrap,#km-hub,.screen');if(!w)return;
+  w.querySelectorAll('.k178-foot').forEach(x=>x.remove());
+  const n=(o.ok||0)+(o.mid||0)+(o.nw||0);if(!n)return;
+  const lg=(c,v,t)=>`<span><i class="${c}"></i><b>${nf(v)}</b> <em>${t}${t!=='en cours'&&v>1?'s':''}</em></span>`;
+  const f=D.createElement('section');f.className='k178-foot';f.setAttribute('aria-label','Où j’en suis');
+  f.innerHTML=`<div class="k178-fh"><h2>Où j’en suis</h2><b>${Math.round((o.ok||0)/n*100)} % acquis</b></div><div class="k178-pg" role="img" aria-label="${o.ok} acquises, ${o.mid} en cours, ${o.nw} jamais vues">${[['m',o.ok],['l',o.mid],['n',o.nw]].filter(x=>x[1]).map(x=>`<i class="${x[0]}" style="flex:${x[1]} 1 0"></i>`).join('')}</div><div class="k178-lg">${lg('m',o.ok,'acquise')}${lg('l',o.mid,'en cours')}${lg('n',o.nw,'jamais vue')}</div>`;
+  w.appendChild(f);
+}
 const K=window.k178={esc,pl,nf,small,acq,redraw,
   shut:k=>!!J(COL)[k],
   flip(k){const o=J(COL);if(o[k])delete o[k];else o[k]=1;JS(COL,o);redraw();},
   ring:p=>`<span class="k178-ring ${lvl(p)}" style="--p:${p}"><i>${p}%</i></span>`,
   sq:(i,c)=>`<span class="k178-sq"${c?` style="--dc:${esc(c)}"`:''}>${ic(i)}</span>`,
+  /* v206 : une seule ligne (phrase + bouton). Les chiffres acquises / en cours / jamais vues sont tout en bas de la page (foot) */
   day(o){
-    const n=(o.ok||0)+(o.mid||0)+(o.nw||0),lg=(c,v,w)=>`<span><i class="${c}"></i><b>${nf(v)}</b> <em>${w}${w!=='en cours'&&v>1?(w==='jamais vue'?'s':'s'):''}</em></span>`;
-    return `<section class="k178-day" aria-label="À faire aujourd’hui"><div class="k178-dt"><h2>${o.t}</h2>${o.s?`<p>${o.s}</p>`:''}</div>${o.btn?`<div class="k178-db">${o.btn}</div>`:''}${n?`<div class="k178-pg" role="img" aria-label="${o.ok} acquises, ${o.mid} en cours, ${o.nw} jamais vues">${[['m',o.ok],['l',o.mid],['n',o.nw]].filter(x=>x[1]).map(x=>`<i class="${x[0]}" style="flex:${x[1]} 1 0"></i>`).join('')}</div><div class="k178-lg">${lg('m',o.ok,'acquise')}${lg('l',o.mid,'en cours')}${lg('n',o.nw,'jamais vue')}</div>`:''}</section>`;
+    const id='kd'+(++DN);queueMicrotask(()=>foot(id,o));
+    return `<section class="k178-day" id="${id}" aria-label="À faire aujourd’hui"><div class="k178-dt"><h2>${o.t}</h2>${o.s?`<p>${o.s}</p>`:''}</div>${o.btn?`<div class="k178-db">${o.btn}</div>`:''}</section>`;
   },
   /* name déjà sans HTML ; meta = HTML ; play, menu, head, sec = attributs HTML */
   fold(o){

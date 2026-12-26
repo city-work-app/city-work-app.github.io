@@ -1,0 +1,208 @@
+/* =========================================================
+   kc-cit.js — v206 (26 déc. 2026) : citations d'auteurs connus dans la langue du site (accueil, carte « Citation »).
+   KC_CIT[langue] = [[texte dans la langue d'origine, auteur, œuvre facultative]…]. Utilisé par kc-extras.js (pickQuote) :
+   une citation sur deux vient d'ici, l'autre de la filière. Jamais traduites (translate="no").
+   Ajouter seulement des phrases dont l'auteur est sûr ; sinon écrire « attribué » dans la langue. Jamais de paroles de chanson.
+   ========================================================= */
+window.KC_CIT={
+fr:[
+['À vaincre sans péril, on triomphe sans gloire.','Pierre Corneille','Le Cid'],
+['Aux âmes bien nées, la valeur n’attend point le nombre des années.','Pierre Corneille','Le Cid'],
+['Travaillez, prenez de la peine : c’est le fonds qui manque le moins.','Jean de La Fontaine','Le Laboureur et ses enfants'],
+['Aide-toi, le Ciel t’aidera.','Jean de La Fontaine','Le Chartier embourbé'],
+['Je plie, et ne romps pas.','Jean de La Fontaine','Le Chêne et le Roseau'],
+['Ce n’est pas assez d’avoir l’esprit bon, mais le principal est de l’appliquer bien.','René Descartes','Discours de la méthode'],
+['L’homme n’est qu’un roseau, le plus faible de la nature ; mais c’est un roseau pensant.','Blaise Pascal','Pensées'],
+['Il faut cultiver notre jardin.','Voltaire','Candide'],
+['Je n’enseigne point, je raconte.','Michel de Montaigne','Essais'],
+['Vingt fois sur le métier remettez votre ouvrage.','Nicolas Boileau','L’Art poétique'],
+['Ce que l’on conçoit bien s’énonce clairement.','Nicolas Boileau','L’Art poétique'],
+['Lire, c’est boire et manger. L’esprit qui ne lit pas maigrit comme le corps qui ne mange pas.','Victor Hugo','Faits et croyances'],
+['Ceux qui vivent, ce sont ceux qui luttent.','Victor Hugo','Les Châtiments'],
+['On ne voit bien qu’avec le cœur. L’essentiel est invisible pour les yeux.','Antoine de Saint-Exupéry','Le Petit Prince'],
+['Au milieu de l’hiver, j’apprenais enfin qu’il y avait en moi un été invincible.','Albert Camus','Retour à Tipasa'],
+['J’accepte la grande aventure d’être moi.','Simone de Beauvoir','Cahiers de jeunesse'],
+['Le génie n’est qu’une plus grande aptitude à la patience.','Buffon','attribué'],
+['Impossible n’est pas français.','Napoléon Bonaparte','attribué'],
+['Dans la vie, rien n’est à craindre, tout est à comprendre.','Marie Curie'],
+['Petit à petit, l’oiseau fait son nid.','Proverbe']
+],
+es:[
+['Caminante, no hay camino, se hace camino al andar.','Antonio Machado','Proverbios y cantares'],
+['El que lee mucho y anda mucho, ve mucho y sabe mucho.','Miguel de Cervantes','Don Quijote'],
+['Cada uno es hijo de sus obras.','Miguel de Cervantes','Don Quijote'],
+['La pluma es la lengua del alma.','Miguel de Cervantes','Don Quijote'],
+['Todo hombre puede ser, si se lo propone, escultor de su propio cerebro.','Santiago Ramón y Cajal','Reglas y consejos sobre investigación científica'],
+['Yo soy yo y mi circunstancia, y si no la salvo a ella no me salvo yo.','José Ortega y Gasset','Meditaciones del Quijote'],
+['Lo bueno, si breve, dos veces bueno.','Baltasar Gracián','Oráculo manual'],
+['Toda la vida es sueño, y los sueños, sueños son.','Pedro Calderón de la Barca','La vida es sueño'],
+['Si tuviera hambre y estuviera desvalido en la calle, no pediría un pan; pediría medio pan y un libro.','Federico García Lorca','Fuente Vaqueros, 1931'],
+['Solo estudio por ver si con estudiar ignoro menos.','Sor Juana Inés de la Cruz','Respuesta a sor Filotea'],
+['Yo, que me figuraba el Paraíso bajo la especie de una biblioteca.','Jorge Luis Borges','Poema de los dones'],
+['El médico que solo sabe medicina, ni medicina sabe.','José de Letamendi'],
+['El sueño de la razón produce monstruos.','Francisco de Goya','Los caprichos'],
+['Poco a poco se va lejos.','Refrán']
+],
+en:[
+['We know what we are, but know not what we may be.','William Shakespeare','Hamlet'],
+['Ever tried. Ever failed. No matter. Try again. Fail again. Fail better.','Samuel Beckett','Worstward Ho'],
+['I am not afraid of storms, for I am learning how to sail my ship.','Louisa May Alcott','Little Women'],
+['Some books are to be tasted, others to be swallowed, and some few to be chewed and digested.','Francis Bacon','Of Studies'],
+['If I have seen further, it is by standing on the shoulders of giants.','Isaac Newton','letter to Robert Hooke, 1675'],
+['Experience is the name every one gives to their mistakes.','Oscar Wilde','Lady Windermere’s Fan'],
+['That brain of mine is something more than merely mortal, as time will show.','Ada Lovelace','letter, 1843'],
+['I attribute my success to this: I never gave or took any excuse.','Florence Nightingale'],
+['A little learning is a dangerous thing.','Alexander Pope','An Essay on Criticism'],
+['The good physician treats the disease; the great physician treats the patient who has the disease.','William Osler'],
+['It always seems impossible until it’s done.','Nelson Mandela','attributed'],
+['An investment in knowledge pays the best interest.','Benjamin Franklin','attributed'],
+['What we call the beginning is often the end. And to make an end is to make a beginning.','T. S. Eliot','Little Gidding'],
+['Slow and steady wins the race.','Aesop','The Hare and the Tortoise']
+],
+it:[
+['Fatti non foste a viver come bruti, ma per seguir virtute e canoscenza.','Dante Alighieri','Inferno, XXVI'],
+['E quindi uscimmo a riveder le stelle.','Dante Alighieri','Inferno, XXXIV'],
+['Tristo è quel discepolo che non avanza il suo maestro.','Leonardo da Vinci'],
+['La sapienza è figliola della sperienza.','Leonardo da Vinci'],
+['Così come il ferro s’arrugginisce senza uso, l’ingegno senza esercizio si guasta.','Leonardo da Vinci','Codice Atlantico'],
+['Eppur si muove.','Galileo Galilei','attribuito'],
+['Istruitevi, perché avremo bisogno di tutta la nostra intelligenza.','Antonio Gramsci','L’Ordine Nuovo, 1919'],
+['Un classico è un libro che non ha mai finito di dire quel che ha da dire.','Italo Calvino','Perché leggere i classici'],
+['Aiutami a fare da solo.','Maria Montessori'],
+['Meglio aggiungere vita ai giorni che non giorni alla vita.','Rita Levi-Montalcini'],
+['Se vogliamo che tutto rimanga come è, bisogna che tutto cambi.','Giuseppe Tomasi di Lampedusa','Il Gattopardo'],
+['Chi va piano va sano e va lontano.','Proverbio']
+],
+de:[
+['Habe Mut, dich deines eigenen Verstandes zu bedienen!','Immanuel Kant','Was ist Aufklärung?'],
+['Es ist nicht genug zu wissen, man muss auch anwenden; es ist nicht genug zu wollen, man muss auch tun.','Johann Wolfgang von Goethe','Wilhelm Meisters Wanderjahre'],
+['Es irrt der Mensch, solang’ er strebt.','Johann Wolfgang von Goethe','Faust'],
+['Wer fremde Sprachen nicht kennt, weiß nichts von seiner eigenen.','Johann Wolfgang von Goethe','Maximen und Reflexionen'],
+['Früh übt sich, was ein Meister werden will.','Friedrich Schiller','Wilhelm Tell'],
+['Und jedem Anfang wohnt ein Zauber inne.','Hermann Hesse','Stufen'],
+['Was mich nicht umbringt, macht mich stärker.','Friedrich Nietzsche','Götzen-Dämmerung'],
+['Man muss noch Chaos in sich haben, um einen tanzenden Stern gebären zu können.','Friedrich Nietzsche','Also sprach Zarathustra'],
+['Phantasie ist wichtiger als Wissen, denn Wissen ist begrenzt.','Albert Einstein'],
+['Wir müssen wissen, wir werden wissen.','David Hilbert','Königsberg, 1930'],
+['Die Grenzen meiner Sprache bedeuten die Grenzen meiner Welt.','Ludwig Wittgenstein','Tractatus'],
+['Aller Anfang ist schwer.','Sprichwort']
+],
+pt:[
+['Tudo vale a pena se a alma não é pequena.','Fernando Pessoa','Mensagem'],
+['Para ser grande, sê inteiro: nada teu exagera ou exclui.','Fernando Pessoa','Ricardo Reis'],
+['Primeiro estranha-se, depois entranha-se.','Fernando Pessoa'],
+['Mudam-se os tempos, mudam-se as vontades.','Luís de Camões'],
+['Se podes olhar, vê. Se podes ver, repara.','José Saramago','Ensaio sobre a Cegueira'],
+['Palavra puxa palavra, uma ideia traz outra.','Machado de Assis'],
+['O correr da vida embrulha tudo… O que ela quer da gente é coragem.','João Guimarães Rosa','Grande Sertão: Veredas'],
+['Liberdade é pouco. O que desejo ainda não tem nome.','Clarice Lispector','Perto do Coração Selvagem'],
+['Ninguém educa ninguém, ninguém educa a si mesmo: os homens se educam entre si.','Paulo Freire','Pedagogia do Oprimido'],
+['Devagar se vai ao longe.','Provérbio']
+],
+ca:[
+['Tot està per fer i tot és possible.','Miquel Martí i Pol','L’àmbit de tots els àmbits'],
+['M’exalta el nou i m’enamora el vell.','J. V. Foix','Sol, i de dol'],
+['El metge que només sap medicina, ni medicina sap.','Josep de Letamendi'],
+['L’originalitat consisteix a tornar a l’origen.','Antoni Gaudí','atribuït'],
+['Les coses importants són les que no ho semblen.','Mercè Rodoreda'],
+['De mica en mica s’omple la pica.','Refrany'],
+['Qui no s’arrisca, no pisca.','Refrany'],
+['Qui canta, els seus mals espanta.','Refrany']
+],
+nl:[
+['Door meten tot weten.','Heike Kamerlingh Onnes','Leiden, 1882'],
+['Het grote is een aaneenschakeling van kleine dingen die bij elkaar gebracht zijn.','Vincent van Gogh','brief aan Theo, 1882'],
+['Hoe heerlijk is het dat niemand een minuut hoeft te wachten om te beginnen de wereld langzaam te veranderen.','Anne Frank','Geef!'],
+['Je gaat het pas zien als je het doorhebt.','Johan Cruijff'],
+['Elk nadeel heb z’n voordeel.','Johan Cruijff'],
+['Misschien is niets geheel waar, en zelfs dat niet.','Multatuli','Ideën'],
+['In het land der blinden is eenoog koning.','Erasmus','Adagia'],
+['Oefening baart kunst.','Spreekwoord'],
+['Wie niet waagt, die niet wint.','Spreekwoord']
+],
+ro:[
+['Ce e val, ca valul trece.','Mihai Eminescu','Glossă'],
+['Eu nu strivesc corola de minuni a lumii.','Lucian Blaga','Poemele luminii'],
+['Veșnicia s-a născut la sat.','Lucian Blaga','Sufletul satului'],
+['Lucrurile nu sunt greu de făcut; greu este să te pui în starea de a le face.','Constantin Brâncuși'],
+['Nu e alta mai frumoasă și mai de folos în toată viața omului zăbavă decât cetitul cărților.','Miron Costin','De neamul moldovenilor'],
+['Cine are carte are parte.','Proverb'],
+['Încetul cu încetul se face oțetul.','Proverb']
+],
+pl:[
+['Niczego w życiu nie należy się bać, należy to tylko zrozumieć.','Maria Skłodowska-Curie'],
+['Wysoko sobie cenię dwa małe słowa: „nie wiem”.','Wisława Szymborska','Odczyt noblowski, 1996'],
+['Nic dwa razy się nie zdarza.','Wisława Szymborska','Wołanie do Yeti'],
+['Miej serce i patrzaj w serce.','Adam Mickiewicz','Romantyczność'],
+['Takie będą Rzeczypospolite, jakie ich młodzieży chowanie.','Jan Zamoyski','1600'],
+['Nie ma dzieci, są ludzie.','Janusz Korczak'],
+['Polacy nie gęsi, iż swój język mają.','Mikołaj Rej'],
+['Cudze chwalicie, swego nie znacie, sami nie wiecie, co posiadacie.','Stanisław Jachowicz'],
+['Nie od razu Kraków zbudowano.','Przysłowie'],
+['Bez pracy nie ma kołaczy.','Przysłowie']
+],
+ar:[
+['على قدر أهل العزم تأتي العزائم','المتنبي'],
+['وخير جليس في الزمان كتاب','المتنبي'],
+['ما كل ما يتمنى المرء يدركه، تجري الرياح بما لا تشتهي السفن','المتنبي'],
+['وما نيل المطالب بالتمني، ولكن تؤخذ الدنيا غلابا','أحمد شوقي'],
+['قم للمعلم وفّه التبجيلا، كاد المعلم أن يكون رسولا','أحمد شوقي'],
+['ومن يتهيب صعود الجبال يعش أبد الدهر بين الحفر','أبو القاسم الشابي','إرادة الحياة'],
+['إذا الشعب يومًا أراد الحياة، فلا بد أن يستجيب القدر','أبو القاسم الشابي','إرادة الحياة'],
+['من جدّ وجد، ومن زرع حصد','مثل عربي'],
+['اطلبوا العلم من المهد إلى اللحد','قول مأثور']
+],
+tr:[
+['Hayatta en hakiki mürşit ilimdir.','Mustafa Kemal Atatürk','Samsun, 1924'],
+['İlim ilim bilmektir, ilim kendin bilmektir.','Yunus Emre'],
+['Gelin tanış olalım, işi kolay kılalım.','Yunus Emre'],
+['Yaşamak bir ağaç gibi tek ve hür ve bir orman gibi kardeşçesine.','Nâzım Hikmet','Davet'],
+['En güzel günlerimiz: henüz yaşamadıklarımız.','Nâzım Hikmet'],
+['Ya olduğun gibi görün, ya göründüğün gibi ol.','Mevlânâ','atfedilen'],
+['Damlaya damlaya göl olur.','Atasözü'],
+['Sabreden derviş muradına ermiş.','Atasözü']
+],
+uk:[
+['Учітесь, читайте, і чужому научайтесь, й свого не цурайтесь.','Тарас Шевченко','І мертвим, і живим…'],
+['Борітеся — поборете!','Тарас Шевченко','Кавказ'],
+['Без надії таки сподіватись, жити хочу!','Леся Українка','Contra spem spero!'],
+['Лупайте сю скалу!','Іван Франко','Каменярі'],
+['Книги — морська глибина: хто в них пірне аж до дна, той, хоч і труду мав досить, дивнії перли виносить.','Іван Франко'],
+['З усіх втрат втрата часу найтяжча.','Григорій Сковорода'],
+['Світ ловив мене, та не спіймав.','Григорій Сковорода'],
+['Вік живи — вік учись.','Прислів’я']
+],
+ru:[
+['О, сколько нам открытий чудных готовят просвещенья дух…','Александр Пушкин'],
+['Чтение — вот лучшее учение.','Александр Пушкин','письмо брату'],
+['Краткость — сестра таланта.','Антон Чехов'],
+['В человеке должно быть всё прекрасно: и лицо, и одежда, и душа, и мысли.','Антон Чехов','Дядя Ваня'],
+['Тяжело в учении — легко в бою.','Александр Суворов'],
+['Математику уже затем учить следует, что она ум в порядок приводит.','Михаил Ломоносов','приписывается'],
+['Рукописи не горят.','Михаил Булгаков','Мастер и Маргарита'],
+['Знание — орудие, а не цель.','Лев Толстой'],
+['Век живи — век учись.','Пословица']
+],
+sv:[
+['Nog finns det mål och mening i vår färd, men det är vägen som är mödan värd.','Karin Boye','I rörelse'],
+['Den mätta dagen, den är aldrig störst. Den bästa dagen är en dag av törst.','Karin Boye','I rörelse'],
+['Ja visst gör det ont när knoppar brister.','Karin Boye','För trädets skull'],
+['Tänka fritt är stort, men tänka rätt är större.','Thomas Thorild'],
+['Naturen gör inga språng.','Carl von Linné','Philosophia Botanica'],
+['Om jag har tusen idéer på ett år och bara en visar sig vara bra är jag nöjd.','Alfred Nobel','tillskrivet'],
+['Den som väntar på något gott väntar aldrig för länge.','Ordspråk'],
+['Övning ger färdighet.','Ordspråk']
+],
+'zh-CN':[
+['学而时习之，不亦说乎？','孔子','《论语》'],
+['学而不思则罔，思而不学则殆。','孔子','《论语》'],
+['三人行，必有我师焉。','孔子','《论语》'],
+['温故而知新，可以为师矣。','孔子','《论语》'],
+['千里之行，始于足下。','老子','《道德经》'],
+['不积跬步，无以至千里。','荀子','《劝学》'],
+['路漫漫其修远兮，吾将上下而求索。','屈原','《离骚》'],
+['读书破万卷，下笔如有神。','杜甫'],
+['长风破浪会有时，直挂云帆济沧海。','李白','《行路难》'],
+['其实地上本没有路，走的人多了，也便成了路。','鲁迅','《故乡》'],
+['书山有路勤为径，学海无涯苦作舟。','古训']
+]};

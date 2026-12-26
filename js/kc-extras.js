@@ -204,16 +204,19 @@ function pickQuote(){
   const own=prof==='sf'?Q.med:prof==='autre'?[]:(prof?Q[prof]:Q.kine)||[];
   const pool=own.map(x=>[x,prof||'kine']).concat(Q.learn.map(x=>[x,'learn']));
   const slot=Math.floor(Date.now()/SLOT)+qShift;
+  /* v206 : une citation sur deux vient d'un auteur de la langue du site, dans sa langue (kc-cit.js) */
+  const lg=window.kcLang?window.kcLang.get():'fr',loc=(window.KC_CIT||{})[lg];
+  if(loc&&(slot%2===0)){const n=slot/2,k=((n*(loc.length%7?7:5))%loc.length+loc.length)%loc.length;return {q:loc[k],cat:'learn',prof,lang:lg};}
   const i=((slot*7919)%pool.length+pool.length)%pool.length;
   return {q:pool[i][0],cat:pool[i][1],prof};
 }
 function renderQuote(){
   const el=$('kh-quote');if(!el)return;
-  const r=pickQuote(),[text,who,src]=r.q;
+  const r=pickQuote(),[text,who,src]=r.q,no=r.lang?` translate="no" lang="${r.lang}"`:'';el.dataset.lg=window.kcLang?window.kcLang.get():'fr';
   const tag=r.cat==='learn'?'Apprendre':(PROFS[r.cat]||PROFS.kine).n;
   el.innerHTML=`<span class="kh-quote-mark" aria-hidden="true">“</span>
-    <blockquote class="kh-quote-t">${esc(text)}</blockquote>
-    <div class="kh-quote-m"><span class="kh-quote-who">${esc(who)}</span>${src?`<span class="kh-quote-src">${esc(src)}</span>`:''}
+    <blockquote class="kh-quote-t"${no}>${esc(text)}</blockquote>
+    <div class="kh-quote-m"><span class="kh-quote-who"${no}>${esc(who)}</span>${src?`<span class="kh-quote-src"${no}>${esc(src)}</span>`:''}
       <span class="kh-quote-tag">${esc(tag)}</span>
       ${r.prof?'':`<a class="kh-link" onclick="event.stopPropagation();kcPickProf()">Choisir ma filière</a>`}
       <button class="kh-quote-next" type="button" title="Une autre citation" onclick="event.stopPropagation();kcNextQuote()"><span class="ms">refresh</span></button></div>`;

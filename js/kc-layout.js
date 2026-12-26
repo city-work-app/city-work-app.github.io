@@ -6,6 +6,7 @@
    - Menu de gauche : côté gauche / droite (body.kc-nav-right), catégories renommables, ajout / suppression,
        rubriques déplaçables d'une catégorie à l'autre, rubriques cachées.  → .dl-nav reconstruit
    - Barre du bas (téléphone) : ordre des 5 boutons.
+   v206 : panneau = kcLayoutOpen('short'|'nav'|'top'|'bar') ; l'accueil = kcHomeEdit().
    Stockage : kp_layout2 = {home:[{id,size,hide,w,h}], homeGap, homeMax, nav:{side, groups:[{label,items:[data-nav]}], hidden:[]}, bar:[id], top:{items:[id], off:[id]}}
    v69 (16 nov. 2026) :
    - cadres de l'accueil redimensionnables à la souris en mode édition (bord droit = largeur sur 12 colonnes → w,
@@ -168,17 +169,6 @@ function applyShow(){
   const sp=document.querySelector('.topbar .logo>span');if(sp){const t=(load().brand||'').trim();
     if(t){if(sp.dataset.brand!==t){sp.textContent=t;sp.dataset.brand=t;}}else if(sp.dataset.brand){sp.innerHTML='City <em>Work</em>';delete sp.dataset.brand;}}
 }
-function elsUI(){
-  const o=load();
-  return `<p class="kl-hint">Choisis ce qui s’affiche autour de l’accueil. Tout ce que tu caches peut revenir d’un clic.</p>
-    <div class="kl-list">${SHOWS.map(([k,n,ic,d])=>{const on=showOn(k);return `<div class="kl-item kl-sm${on?'':' off'}" data-id="${k}">
-      <span class="kl-ic"><span class="ms">${ic}</span></span><div class="kl-main"><b>${esc(n)}</b><small class="kl-d">${esc(d)}</small></div>
-      <button class="kl-eye" data-a="show" data-k="${k}" title="${on?'Cacher':'Afficher'}"><span class="ms">${on?'visibility':'visibility_off'}</span></button></div>`;}).join('')}</div>
-    <div class="kl-sep"></div>
-    <button class="kl-link" data-a="scol"><span class="ms">palette</span><span><b>Couleurs des écrans</b><small>Une ambiance de couleur pour le QCM, les flashcards, l’accueil…</small></span><span class="ms">chevron_right</span></button>
-    <div class="kl-sub">Nom affiché à côté du logo</div>
-    <div class="kl-brandrow"><input class="fi kl-brand" maxlength="24" placeholder="City Work" value="${esc(o.brand||'')}" aria-label="Nom affiché à côté du logo">${o.brand?'<button class="btn btn-g" data-a="brandreset">Remettre</button>':''}</div>`;
-}
 /* ───────── Barre du bas (téléphone) ───────── */
 function barItems(){return [...document.querySelectorAll('.bnav > .ni')].map(b=>({id:b.id,ic:(b.querySelector('.ms')||{}).textContent||'',n:[...b.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim()}));}
 function barCfg(){const all=barItems().map(b=>b.id),s=(load().bar||[]).filter(id=>all.includes(id));all.forEach(id=>{if(!s.includes(id))s.push(id);});return s;}
@@ -278,7 +268,7 @@ function tbRun(id){
     try{if(on)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(p&&p.catch)p.catch(()=>{});}}catch(e){if(typeof showNotif==='function')showNotif('Le navigateur a refusé le plein écran','err');}
     return;
   }
-  if(id==='a:edit'){open('easy');return;}
+  if(id==='a:edit'){window.kcHomeEdit(true);return;}
   if(id==='a:simple'){if(window.kcSimple)window.kcSimple.set(!window.kcSimple.on(),1);return;}
   if(id==='a:help'){showScreen('aide');return;}
   if(id==='w:streak'){if(typeof showScreen==='function')showScreen('stats');return;}
@@ -348,83 +338,67 @@ function sortable(root,onDrop){
 }
 
 /* ───────── Panneau ───────── */
-/* v205 (26 déc. 2026) : « on comprend rien » → une première page toute simple (onglet « easy ») : un modèle tout prêt, des interrupteurs
-   pour montrer ou cacher, puis des lignes en français simple. Les anciens onglets sont devenus les pages derrière ces lignes. */
-const MODELS=[
-  ['simple','Essentiel','L’objectif et les raccourcis',[['goal','L'],['progress','S'],['modes','F']]],
-  ['full','Complet','Tout est affiché',BLOCKS.map(b=>[b.id,b.size])],
-  ['study','Révision','Ce qu’il faut travailler',[['goal','L'],['weak','S'],['modes','F'],['agenda','L'],['progress','S']]],
-  ['track','Suivi','Tes progrès et ton activité',[['progress','S'],['activity','L'],['goal','L'],['weak','S'],['modes','F']]]
-];
-const DESC={goal:'Questions à faire aujourd’hui',progress:'Niveau, série et semaine',modes:'QCM, annales, flashcards…',activity:'Tes questions jour par jour',weak:'Tes matières les plus fragiles',agenda:'Examens et évènements proches',city:'Ta ville et la météo',quote:'Une phrase pour se motiver'};
-const TITLES={easy:['Mon accueil','Les changements se voient tout de suite'],home:['Taille des cadres','Petit, large ou toute la largeur'],nav:['Menu de gauche','Ordre, catégories, gauche ou droite'],top:['Boutons du haut','Ajoute, enlève, change l’ordre'],els:['Logo, recherche, profil…','Afficher ou cacher'],bar:['Barre du bas','L’ordre des boutons']};
-let PREV=null;   /* la mise en page d'avant l'essai d'un modèle */
+/* v206 (26 déc. 2026) : « 3 menus plus simples » → un seul panneau, trois pages identiques (Raccourcis, Menu, Boutons du haut) : une ligne = une icône,
+   un nom, un interrupteur ; ce qui est allumé en haut, le reste dessous, les réglages rares repliés. Il s'ouvre sous la barre du haut, qui reste visible.
+   L'accueil se modifie de nouveau directement sur la page (kcHomeEdit), comme avant la v205. */
 const isPhone=()=>!!(window.kcPhone&&window.kcPhone());
-const sigOf=c=>c.filter(x=>!x.hide).map(x=>x.id+(x.w?'~':x.size)).join();
-function easyUI(){
-  const c=homeCfg(),sg=sigOf(c),si=!!(window.kcSimple&&window.kcSimple.on()),ph=isPhone();
-  const mini=m=>`<span class="kl5-pv">${m[3].map(([id,s])=>`<i class="s${s}"><span class="ms">${BLOCKS.find(b=>b.id===id).ic}</span></i>`).join('')}</span>`;
-  const row=(a,ic,t,d,x)=>`<button class="kl-link" ${a}><span class="ms">${ic}</span><span><b>${t}</b><small>${d}</small></span>${x||'<span class="ms">chevron_right</span>'}</button>`;
-  return `<div class="kl5-t">Un modèle tout prêt</div>
-    <div class="kl5-ms">${MODELS.map(m=>`<button type="button" class="kl5-m${sg===m[3].map(x=>x.join('')).join()?' on':''}" data-a="model" data-v="${m[0]}">${mini(m)}<b>${m[1]}</b><small>${m[2]}</small></button>`).join('')}</div>
-    ${PREV?'<button type="button" class="btn btn-g btn-sm kl5-prev" data-a="prev"><span class="ms">undo</span>Revenir à ma mise en page d’avant</button>':''}
-    <div class="kl5-t">Ce que je vois<small>Glisse <span class="ms">drag_indicator</span> pour changer l’ordre</small></div>
-    <div class="kl-list" data-list="home">${c.map(x=>{const B=BLOCKS.find(b=>b.id===x.id);return `<div class="kl-item kl-sm kl5-i${x.hide?' off':''}" data-id="${x.id}"><button class="kl-grip" aria-label="Déplacer ${esc(B.n)}"><span class="ms">drag_indicator</span></button>
-      <span class="kl-ic"><span class="ms">${B.ic}</span></span><div class="kl-main"><b>${esc(B.n)}</b><small class="kl-d">${DESC[x.id]||''}</small></div><label class="kp-switch"><input type="checkbox" data-sw="blk"${x.hide?'':' checked'} aria-label="Afficher ${esc(B.n)}"><span></span></label></div>`;}).join('')}</div>
-    <div class="kl5-t">Le reste de l’écran</div>
-    <label class="kl-link kl5-sw"><span class="ms">filter_center_focus</span><span><b>Mode simple</b><small>Moins de boutons à l’écran ; les autres restent dans « Plus d’outils »</small></span><span class="kp-switch"><input type="checkbox" data-sw="simple"${si?' checked':''}><span></span></span></label>
-    ${row('data-a="modes"','bolt','Mes raccourcis','Les boutons sous l’objectif : choisis-en jusqu’à 8')}
-    ${ph?row('data-t="bar"','dock_to_bottom','Barre du bas','L’ordre des boutons sur ton téléphone'):row('data-t="nav"','menu','Menu de gauche','Range les pages, cache celles qui ne servent pas')+row('data-t="top"','toolbar','Boutons du haut','Recherche, musique, heure, météo…')}
-    ${row('data-t="els"','visibility','Logo, recherche, profil, niveau','Afficher ou cacher')}
-    ${row('data-a="wx"','partly_cloudy_day','Météo de ma ville','Le vrai temps de chez toi sur « Ma ville »')}
-    ${row('data-a="colors"','palette','Couleurs et fond d’écran','La couleur, la police, la photo de fond')}
-    ${ph?'':row('data-t="home"','width','Taille des cadres','Petit, large ou toute la largeur')+row('data-a="direct"','open_with','Déplacer à la souris','Attrape les cadres directement sur l’accueil')}`;
-}
-let tab='easy';
+const TITLES={short:['Mes raccourcis','Les boutons de ton accueil, 8 au maximum'],nav:['Menu de gauche','Éteins les pages qui ne te servent pas'],top:['Boutons du haut','En haut à droite de l’écran'],bar:['Barre du bas','Glisse pour changer l’ordre des boutons'],home:['Mon accueil','La taille et la place des cadres']};
+const KS=()=>window.kcSimple||{hides:()=>false,pin(){}};
+/* une ligne : poignée si elle peut bouger, icône, nom, interrupteur */
+const swRow=(kind,id,ic,n,on,o)=>`<div class="kl-item k6-i${on?'':' off'}" data-id="${esc(id)}">${o&&o.grip?`<button class="kl-grip" aria-label="Déplacer ${esc(n)}"><span class="ms">drag_indicator</span></button>`:''}<span class="ms k6-ic">${esc(ic)}</span><b>${esc(n)}</b>${o&&o.fix?'<small>toujours là</small>':`<label class="kp-switch"><input type="checkbox" data-sw="${kind}"${on?' checked':''}${o&&o.dis?' disabled':''} aria-label="Afficher ${esc(n)}"><span></span></label>`}</div>`;
+const card6=(h,list,g)=>`<div class="kl-list k6-l"${list?` data-list="${list}"`:''}${g!=null?` data-g="${g}"`:''}>${h}</div>`;
+const more6=(k,t,h)=>`<details class="k6-more" data-more="${k}"${OPEN6[k]?' open':''}><summary>${t}<span class="ms">expand_more</span></summary><div>${h}</div></details>`;
+const OPEN6={};
+let tab='nav';
 function panel(){
   let p=$('kl-panel');if(p)return p;
   p=document.createElement('aside');p.id='kl-panel';p.className='kl-panel';p.setAttribute('aria-label','Personnaliser la mise en page');
-  p.innerHTML=`<header class="kl-h"><button class="kl-x kl5-back" data-t="easy" aria-label="Retour" hidden><span class="ms">arrow_back</span></button><span class="kl-h-ic"><span class="ms">dashboard_customize</span></span><div><b class="kl5-h1"></b><small class="kl5-h2"></small></div><button class="kl-x" data-a="close" aria-label="Fermer"><span class="ms">close</span></button></header>
+  p.innerHTML=`<header class="kl-h"><div><b class="k6-h1"></b><small class="k6-h2"></small></div><button class="kl-x" data-a="close" aria-label="Fermer"><span class="ms">close</span></button></header>
+    <nav class="k6-tabs" aria-label="Ce que tu règles"><button type="button" data-t="short">Raccourcis</button><button type="button" data-t="nav">Menu</button><button type="button" data-t="bar">Barre du bas</button><button type="button" data-t="top">Boutons du haut</button></nav>
     <div class="kl-body" id="kl-body"></div>
-    <footer class="kl-f"><button class="btn btn-g" data-a="reset"><span class="ms">restart_alt</span>Réinitialiser</button><span style="flex:1"></span><button class="btn btn-p" data-a="close">Terminé</button></footer>`;
+    <footer class="kl-f"><button class="k6-reset" data-a="reset">Remettre comme au début</button><span style="flex:1"></span><button class="btn btn-p" data-a="close">Terminé</button></footer>`;
   document.body.appendChild(p);
   p.addEventListener('click',onClick);
   p.addEventListener('input',onInput);
   p.addEventListener('change',onInput);
+  p.addEventListener('toggle',e=>{if(e.target.dataset&&e.target.dataset.more)OPEN6[e.target.dataset.more]=e.target.open;},true);
   sortable(p,onSorted);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&p.classList.contains('open')&&!document.querySelector('.kc-dlg-bg'))close();});
   return p;
 }
 function open(t){
-  tab=t||'easy';const p=panel();
-  if((tab==='home'||tab==='easy')&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');
+  if(t==='els'){OPEN6.els=1;t='nav';}
+  if((t==='home'||!t||t==='easy')&&!isPhone()){kcHomeEdit(true);return;}
+  tab=TITLES[t]?t:'home';if(tab==='nav'&&isPhone())tab='bar';
+  const p=panel();
+  if((tab==='home'||tab==='short')&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');
+  const tb=document.querySelector('header.topbar'),r=tb&&!isPhone()?tb.getBoundingClientRect():null;p.style.top=r&&r.top>=0&&r.bottom<120?Math.round(r.bottom)+'px':'';
   draw();requestAnimationFrame(()=>p.classList.add('open'));document.body.classList.add('kl-open');
 }
 function close(){const p=$('kl-panel');if(p)p.classList.remove('open');document.body.classList.remove('kl-open');}
 window.kcLayoutOpen=open;window.kcLayoutClose=close;
 function draw(){
-  const p=panel(),b=$('kl-body');
-  const T=TITLES[tab]||TITLES.easy,sub=tab!=='easy',sc=b.scrollTop,same=b.dataset.tab===tab;b.dataset.tab=tab;
-  p.querySelector('.kl5-h1').textContent=T[0];p.querySelector('.kl5-h2').textContent=T[1];
-  p.querySelector('.kl5-back').hidden=!sub;p.querySelector('.kl-h-ic').hidden=sub;
-  setTimeout(()=>{b.scrollTop=same?sc:0;},0);
-  if(tab==='easy')b.innerHTML=easyUI();
-  else if(tab==='home')b.innerHTML=homeUI();
-  else if(tab==='nav')b.innerHTML=navUI();
-  else if(tab==='top')b.innerHTML=topUI();
-  else if(tab==='els')b.innerHTML=elsUI();
-  else b.innerHTML=barUI();
+  const p=panel(),b=$('kl-body'),T=TITLES[tab],sc=b.scrollTop,same=b.dataset.tab===tab;b.dataset.tab=tab;
+  p.querySelector('.k6-h1').textContent=T[0];p.querySelector('.k6-h2').textContent=T[1];
+  const ph=isPhone();p.querySelector('.k6-tabs').hidden=tab==='home';
+  p.querySelectorAll('.k6-tabs button').forEach(x=>{x.hidden=x.dataset.t===(ph?'nav':'bar');x.classList.toggle('on',x.dataset.t===tab);x.setAttribute('aria-current',x.dataset.t===tab);});
+  b.innerHTML=(tab==='home'?homeUI:tab==='nav'?navUI:tab==='top'?topUI:tab==='bar'?barUI:shortUI)();
+  b.scrollTop=same?sc:0;
 }
+function shortUI(){
+  const K=window.kcShortcuts;if(!K)return '';const L=K.cfg(),full=L.length>=K.MAX,by=id=>K.CAT.find(c=>c.id===id);
+  return `<div class="k6-t">Sur ton accueil</div>${card6(L.map(id=>{const c=by(id);return swRow('short',id,c.ic,c.n,true,{grip:1});}).join('')||'<p class="k6-0">Aucun raccourci. Allumes-en un dessous.</p>','short')}
+    ${full?'<p class="k6-note">Tu en as déjà 8 : éteins-en un pour en ajouter un autre.</p>':''}
+    ${[...new Set(K.CAT.map(c=>c.grp))].map(g=>{const A=K.CAT.filter(c=>c.grp===g&&!L.includes(c.id));return A.length?`<div class="k6-t">${g}</div>${card6(A.map(c=>swRow('short',c.id,c.ic,c.n,false,{dis:full})).join(''))}`:'';}).join('')}`;
+}
+/* bouton de la barre réellement visible : dans la barre, et pas rangé par le mode simple */
+const topOn=(c,id)=>c.items.includes(id)&&!KS().hides('top',id);
 function topUI(){
-  const c=topCfg(),cat=tbCat();
-  const free=Object.keys(cat).map(k=>cat[k]).filter(d=>!c.items.includes(d.id));
-  const grp=(t,arr)=>arr.length?`<div class="kl-sub">${t}</div><div class="kl-adds">${arr.map(d=>`<button type="button" class="kl-add" data-a="tbput" data-id="${esc(d.id)}"><span class="ms">${esc(d.ic)}</span><b>${esc(d.n)}</b><span class="ms kl-add-p">add_circle</span></button>`).join('')}</div>`:'';
-  return `<p class="kl-hint">Les boutons en haut à droite de l’écran. Glisse pour changer l’ordre, enlève ceux qui ne te servent pas, ajoute des raccourcis ou des infos en direct (météo, heure, série…).</p>
-    <div class="kl-list" data-list="top">${c.items.map(id=>{const d=cat[id];return `<div class="kl-item kl-sm" data-id="${esc(id)}">
-      <button class="kl-grip" aria-label="Déplacer"><span class="ms">drag_indicator</span></button><span class="kl-ic"><span class="ms">${esc(d.ic)}</span></span><div class="kl-main"><b>${esc(d.n)}</b></div>
-      <button class="kl-eye" data-a="tbrm" title="Enlever de la barre"><span class="ms">do_not_disturb_on</span></button></div>`;}).join('')||'<div class="kl-empty">La barre est vide</div>'}</div>
-    <div class="kl-sep"></div>
-    ${free.length?grp('Boutons d’origine enlevés',free.filter(d=>d.kind==='base'))+grp('Infos en direct',free.filter(d=>d.kind==='wid'))+grp('Raccourcis',free.filter(d=>d.kind==='nav'||d.kind==='act')):'<p class="kl-hint">Tout est déjà dans la barre.</p>'}`;
+  const c=topCfg(),cat=tbCat(),on=c.items.filter(id=>topOn(c,id)),free=Object.keys(cat).map(k=>cat[k]).filter(d=>!on.includes(d.id));
+  const grp=arr=>card6(arr.map(d=>swRow('top',d.id,d.ic,d.n,false)).join(''));
+  const A=free.filter(d=>d.kind==='base'||d.kind==='act'),W=free.filter(d=>d.kind==='wid'),N=free.filter(d=>d.kind==='nav');
+  return `<div class="k6-t">Dans la barre</div>${card6(on.map(id=>swRow('top',id,cat[id].ic,cat[id].n,true,{grip:1})).join('')||'<p class="k6-0">La barre est vide.</p>','top')}
+    ${A.length?`<div class="k6-t">Boutons à ajouter</div>${grp(A)}`:''}${W.length?`<div class="k6-t">Infos en direct</div>${grp(W)}`:''}${N.length?more6('pages','Raccourcis vers une page',grp(N)):''}`;
 }
 function homeUI(){
   const c=homeCfg();
@@ -438,72 +412,65 @@ function homeUI(){
       <div class="kl-main"><b>${esc(B.n)}</b>${x.id==='modes'?'<button class="kl-pick" data-a="modes"><span class="ms">tune</span>Choisir les raccourcis (0 à 8)</button>':''}<div class="kl-seg">${SIZES.map(([v,l])=>`<button class="${x.size===v&&!x.w?'on':''}" data-a="size" data-v="${v}">${l}</button>`).join('')}${x.w?`<i class="kl-wtag" title="Largeur réglée à la souris">${x.w}/12</i>`:''}</div></div>
       <button class="kl-eye" data-a="hide" title="${x.hide?'Afficher':'Cacher'}"><span class="ms">${x.hide?'visibility_off':'visibility'}</span></button></div>`;}).join('')}</div>
     <div class="kl-sep"></div>
-    <button class="kl-link" data-t="els"><span class="ms">visibility</span><span><b>Logo, recherche, profil, niveau…</b><small>Cache ou affiche les éléments autour de l’accueil, change le nom du logo</small></span><span class="ms">chevron_right</span></button>
     <button class="kl-link" data-a="wx"><span class="ms">partly_cloudy_day</span><span><b>Météo de ma ville</b><small>Le vrai ciel et le vrai temps de chez toi sur la carte « Ma ville »</small></span><span class="ms">chevron_right</span></button>
     <button class="kl-link" data-a="mat"><span class="ms">folder_open</span><span><b>Ordre de mes matières</b><small>Dans « Mes matières », attrape la poignée d’une matière pour la déplacer</small></span><span class="ms">chevron_right</span></button>`;
 }
+const navOn=(c,k)=>!c.hidden.includes(k)&&!KS().hides('nav',k);
 function navUI(){
-  const c=navCfg(),n0=readNav();if(!c)return '<p class="kl-hint">Menu introuvable.</p>';
-  return `<div class="kl-row"><span>Côté du menu</span><div class="kl-seg"><button class="${c.side==='left'?'on':''}" data-a="side" data-v="left"><span class="ms">left_panel_open</span>Gauche</button><button class="${c.side==='right'?'on':''}" data-a="side" data-v="right"><span class="ms">right_panel_open</span>Droite</button></div></div>
-    <p class="kl-hint">Glisse une rubrique dans une autre catégorie ou change son ordre (ex. « Cartes mentales » dans Organiser, « Accueil » en deuxième). Renomme les catégories en cliquant sur leur nom.</p>
-    ${c.groups.map((g,gi)=>`<section class="kl-group" data-g="${gi}">
-      <div class="kl-group-h"><span class="ms">label</span><input class="kl-gname" data-g="${gi}" value="${esc(g.label)}" placeholder="Sans titre" aria-label="Nom de la catégorie">${g.items.length?'':`<button class="kl-eye" data-a="delg" data-g="${gi}" title="Supprimer la catégorie vide"><span class="ms">delete</span></button>`}</div>
-      <div class="kl-list" data-list="nav" data-g="${gi}">${g.items.map(k=>{const it=n0.items[k],hid=c.hidden.includes(k);return `<div class="kl-item kl-sm${hid?' off':''}" data-id="${k}">
-        <button class="kl-grip" aria-label="Déplacer"><span class="ms">drag_indicator</span></button><span class="kl-ic"><span class="ms">${esc(it.ic)}</span></span><div class="kl-main"><b>${esc(it.n)}</b></div>
-        ${k==='home'?'':`<button class="kl-eye" data-a="navhide" title="${hid?'Afficher':'Cacher'}"><span class="ms">${hid?'visibility_off':'visibility'}</span></button>`}</div>`;}).join('')||'<div class="kl-empty">Dépose une rubrique ici</div>'}</div></section>`).join('')}
-    <button class="btn btn-g kl-addg" data-a="addg"><span class="ms">add</span>Ajouter une catégorie</button>`;
+  const c=navCfg(),n0=readNav();if(!c)return '<p class="k6-0">Menu introuvable.</p>';const o=load();
+  return c.groups.map((g,gi)=>`<div class="k6-t">${esc(g.label||'Sans titre')}</div>${card6(g.items.map(k=>swRow('nav',k,n0.items[k].ic,n0.items[k].n,navOn(c,k),{grip:1,fix:k==='home'})).join(''),'nav',gi)}`).join('')
+    +more6('els','Logo, profil, recherche',card6(SHOWS.map(([k,n,ic])=>swRow('els',k,ic,n,showOn(k))).join(''))
+      +`<label class="k6-f"><span>Nom à côté du logo</span><input class="fi kl-brand" maxlength="24" placeholder="City Work" value="${esc(o.brand||'')}"></label>`)
+    +more6('cat','Côté du menu et noms des catégories',`<div class="k6-side"><button type="button" class="${c.side==='left'?'on':''}" data-a="side" data-v="left"><span class="ms">left_panel_open</span>À gauche</button><button type="button" class="${c.side==='right'?'on':''}" data-a="side" data-v="right"><span class="ms">right_panel_open</span>À droite</button></div>
+      ${c.groups.map((g,gi)=>`<div class="k6-n"><input class="fi kl-gname" data-g="${gi}" value="${esc(g.label)}" maxlength="30" placeholder="Sans titre" aria-label="Nom de la catégorie">${g.items.length?'':`<button type="button" class="kl-eye" data-a="delg" data-g="${gi}" aria-label="Supprimer cette catégorie vide" title="Supprimer cette catégorie vide"><span class="ms">delete</span></button>`}</div>`).join('')}
+      <button type="button" class="btn btn-g btn-sm" data-a="addg"><span class="ms">add</span>Ajouter une catégorie</button>`);
 }
 function barUI(){
-  const ids=barCfg(),all=barItems();
-  return `<p class="kl-hint">Sur téléphone, la barre en bas de l’écran. Glisse pour changer l’ordre des boutons.</p>
-    <div class="kl-list" data-list="bar">${ids.map(id=>{const b=all.find(x=>x.id===id);return b?`<div class="kl-item kl-sm" data-id="${id}"><button class="kl-grip" aria-label="Déplacer"><span class="ms">drag_indicator</span></button><span class="kl-ic"><span class="ms">${esc(b.ic)}</span></span><div class="kl-main"><b>${esc(b.n)}</b></div></div>`:'';}).join('')}</div>`;
+  const all=barItems();
+  return card6(barCfg().map(id=>all.find(x=>x.id===id)).filter(Boolean).map(b=>swRow('bar',b.id,b.ic,b.n,true,{grip:1}).replace(/<label.*<\/label>/,'')).join(''),'bar');
 }
 function setCfg(part,val){const o=load();o[part]=val;save(o);applyAll();}
 function onSorted(){
-  const p=$('kl-panel');
-  if(tab==='home'||tab==='easy'){const c=homeCfg(),order=[...p.querySelectorAll('[data-list="home"] .kl-item')].map(x=>x.dataset.id);setCfg('home',order.map(id=>c.find(x=>x.id===id)));draw();}
-  else if(tab==='nav'){const c=navCfg();c.groups.forEach((g,gi)=>{g.items=[...p.querySelectorAll(`[data-list="nav"][data-g="${gi}"] .kl-item`)].map(x=>x.dataset.id);});setCfg('nav',c);draw();}
-  else if(tab==='top'){const c=topCfg();c.items=[...p.querySelectorAll('[data-list="top"] .kl-item')].map(x=>x.dataset.id);setCfg('top',c);}
-  else{setCfg('bar',[...p.querySelectorAll('[data-list="bar"] .kl-item')].map(x=>x.dataset.id));}
+  const p=$('kl-panel'),ids=q=>[...p.querySelectorAll(q+' .kl-item')].map(x=>x.dataset.id);
+  if(tab==='home'){const c=homeCfg();setCfg('home',ids('[data-list="home"]').map(id=>c.find(x=>x.id===id)));draw();}
+  else if(tab==='short'){window.kcShortcuts.set(ids('[data-list="short"]'));draw();}
+  else if(tab==='nav'){const c=navCfg();c.groups.forEach((g,gi)=>{g.items=ids(`[data-list="nav"][data-g="${gi}"]`);});setCfg('nav',c);draw();}
+  else if(tab==='top'){const c=topCfg(),L=ids('[data-list="top"]');let i=0;c.items=c.items.map(id=>topOn(c,id)?L[i++]:id);setCfg('top',c);}   /* les boutons rangés par le mode simple gardent leur place */
+  else setCfg('bar',ids('[data-list="bar"]'));
+}
+function onSwitch(kind,id,on){
+  if(kind==='short'){const K=window.kcShortcuts,L=K.cfg().filter(x=>x!==id);if(on)L.push(id);K.set(L);}
+  else if(kind==='nav'){const c=navCfg();c.hidden=c.hidden.filter(k=>k!==id);if(!on)c.hidden.push(id);setCfg('nav',c);KS().pin('nav',id,on);}
+  else if(kind==='top'){const c=topCfg();if(!on)tbRemove(id);else if(!c.items.includes(id))tbAdd(id);KS().pin('top',id,on);applyTop();}
+  else if(kind==='els'){const o=load();o.show=Object.assign({},o.show||{},{[id]:on?1:0});save(o);applyAll();}
 }
 function onInput(e){
   const sw=e.target.closest('[data-sw]');
-  if(sw){if(e.type!=='change')return;
-    if(sw.dataset.sw==='simple'){if(window.kcSimple)window.kcSimple.set(sw.checked);return;}
-    const id=sw.closest('.kl-item').dataset.id,c=homeCfg(),x=c.find(y=>y.id===id);if(x){x.hide=!sw.checked;setCfg('home',c);draw();}return;}
+  if(sw){if(e.type!=='change')return;const it=sw.closest('.kl-item');
+    onSwitch(sw.dataset.sw,it.dataset.id,sw.checked);it.classList.toggle('off',!sw.checked);
+    if(sw.dataset.sw==='short'||sw.dataset.sw==='top')setTimeout(draw,170);   /* le temps de voir l'interrupteur glisser, puis la ligne change de place */
+    return;}
   const br=e.target.closest('.kl-brand');if(br){const o=load();o.brand=br.value.slice(0,24);save(o);applyShow();return;}
   const n=e.target.closest('.kl-gname');if(!n)return;
   const c=navCfg();const g=c.groups[+n.dataset.g];if(!g)return;g.label=n.value.slice(0,30);setCfg('nav',c);
 }
 function onClick(e){
   const b=e.target.closest('[data-a],[data-t]');if(!b)return;
-  if(b.dataset.t){tab=b.dataset.t;draw();if((tab==='home'||tab==='easy')&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');return;}
+  if(b.dataset.t){tab=b.dataset.t;draw();if(tab==='short'&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');return;}
   const a=b.dataset.a,item=b.closest('.kl-item'),id=item&&item.dataset.id;
   if(a==='close'){close();return;}
   if(a==='direct'){kcHomeEdit(true);return;}
-  if(a==='colors'){close();if(window.kcSettings)window.kcSettings('look');return;}
-  if(a==='model'){const m=MODELS.find(x=>x[0]===b.dataset.v),c=homeCfg();if(!m)return;
-    if(!PREV&&!MODELS.some(y=>sigOf(c)===y[3].map(z=>z.join('')).join()))PREV=JSON.stringify(load().home||null);
-    const on=m[3].map(([id,size])=>({id,size,hide:false}));setCfg('home',on.concat(c.filter(x=>!on.some(y=>y.id===x.id)).map(x=>({id:x.id,size:x.size,hide:true}))));draw();return;}
-  if(a==='prev'){const o=load(),h=JSON.parse(PREV);PREV=null;if(h)o.home=h;else delete o.home;save(o);applyAll();draw();return;}
   if(a==='modes'){if(window.kcShortcutsPick)kcShortcutsPick();return;}
   if(a==='size'||a==='hide'){const c=homeCfg(),x=c.find(y=>y.id===id);if(!x)return;if(a==='size'){x.size=b.dataset.v;delete x.w;}else x.hide=!x.hide;setCfg('home',c);draw();return;}
-  if(a==='tbput'){if(tbAdd(b.dataset.id))draw();return;}
-  if(a==='show'){const o=load(),sh=Object.assign({},o.show||{});sh[b.dataset.k]=showOn(b.dataset.k)?0:1;o.show=sh;save(o);applyAll();draw();return;}
-  if(a==='scol'){if(window.kcColorsOpen)kcColorsOpen();return;}
-  if(a==='brandreset'){const o=load();delete o.brand;save(o);applyAll();draw();return;}
-  if(a==='tbrm'){tbRemove(id);draw();return;}
   if(a==='side'){const c=navCfg();c.side=b.dataset.v;setCfg('nav',c);draw();return;}
-  if(a==='navhide'){const c=navCfg();c.hidden=c.hidden.includes(id)?c.hidden.filter(k=>k!==id):c.hidden.concat(id);setCfg('nav',c);draw();return;}
-  if(a==='addg'){const c=navCfg();c.groups.push({label:'Nouvelle catégorie',items:[]});setCfg('nav',c);draw();const ins=$('kl-panel').querySelectorAll('.kl-gname');const last=ins[ins.length-1];if(last){last.focus();last.select();}return;}
+  if(a==='addg'){const c=navCfg();c.groups.push({label:'Nouvelle catégorie',items:[]});setCfg('nav',c);OPEN6.cat=1;draw();const ins=$('kl-panel').querySelectorAll('.kl-gname');const last=ins[ins.length-1];if(last){last.focus();last.select();}return;}
   if(a==='delg'){const c=navCfg();c.groups.splice(+b.dataset.g,1);setCfg('nav',c);draw();return;}
   if(a==='wx'){if(window.kcWeatherSetup)kcWeatherSetup();return;}
   if(a==='mat'){close();if(typeof showScreen==='function')showScreen('matieres-hub');return;}
   if(a==='reset'){
     const o=load();
-    if(tab==='easy'&&o.home)PREV=JSON.stringify(o.home);
-    if(tab==='home'||tab==='easy'){delete o.home;delete o.homeGap;delete o.homeMax;}else if(tab==='nav')delete o.nav;else if(tab==='top')delete o.top;else if(tab==='els'){delete o.show;delete o.brand;}else delete o.bar;
-    save(o);
+    if(tab==='short')delete o.modes;else if(tab==='home'){delete o.home;delete o.homeGap;delete o.homeMax;}else if(tab==='nav'){delete o.nav;delete o.show;delete o.brand;}else if(tab==='top')delete o.top;else delete o.bar;
+    save(o);if(tab==='short'&&window.kcShortcutsRender)window.kcShortcutsRender();
     if(tab==='nav'){document.body.classList.remove('kc-nav-right');}
     if(tab==='bar')document.querySelectorAll('.bnav > .ni').forEach(x=>x.style.order='');
     applyAll();draw();
@@ -607,7 +574,7 @@ window.kcHomeEdit=function(on){
   if(on===EDIT){if(on)decorate();return;}
   EDIT=on;document.body.classList.toggle('kh-editing',on);
   if(on){if(document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');close();decorate();toolbar(true);}
-  else{undecorate();toolbar(false);const dl=$('kc-dlg');if(dl&&dl.classList.contains('ksc-dlg')){const x=dl.querySelector('[data-x]');if(x)x.click();}}
+  else{undecorate();toolbar(false);close();}
   fitSoon(260);
 };
 function ghostOf(el,e){
@@ -774,7 +741,7 @@ document.addEventListener('click',e=>{
     if(a==='size'||a==='hide'){const c=homeCfg(),x=c.find(y=>y.id===blk.dataset.blk);if(!x)return;if(a==='size'){x.size=b.dataset.v;delete x.w;}else x.hide=!x.hide;const o=load();o.home=c;save(o);applyHome();decorate();}
     else if(a==='modes'){if(window.kcShortcutsPick)kcShortcutsPick();}
     else if(a==='done')kcHomeEdit(false);
-    else if(a==='more'){kcHomeEdit(false);open('easy');}
+    else if(a==='more'){kcHomeEdit(false);open(isPhone()?'bar':'nav');}
     else if(a==='reset'){const o=load();delete o.home;delete o.homeGap;delete o.homeMax;delete o.nav;delete o.top;save(o);document.body.classList.remove('kc-nav-right');applyAll();decorate();if(typeof showNotif==='function')showNotif('Mise en page d’origine remise','ok');}
     else if(a==='tbrm'){const it=b.closest('[data-tb]');if(it){tbRemove(it.dataset.tb);decorateTop();}}
     else if(a==='tbadd'){if($('kc-tb-pop'))closePop();else tbPop();}

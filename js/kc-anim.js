@@ -2,6 +2,7 @@
    kc-anim.js — v205 (26 déc. 2026) : animations discrètes qui manquaient (le reste est en CSS : kc-v205.css §10).
    1. Pastille qui glisse vers le choix actif : menu de gauche, onglets des Paramètres, pastilles de l'Aide (SL : conteneur, choix actif).
    2. Chiffres de l'accueil qui montent de l'ancienne valeur à la nouvelle (après un QCM, on voit ses XP monter).
+   2 bis. v206 : à l'ouverture de l'accueil, « À renforcer » (barre et %), le niveau et les barres d'activité montent depuis zéro (bars).
    3. Question suivante / précédente : le texte arrive du bon côté.
    Rien si « animations réduites » (body.kc-calm ou réglage de l'appareil). Jamais de lecture de taille après une écriture dans la même image.
    ========================================================= */
@@ -44,6 +45,27 @@ function nums(){
   NUM.forEach(id=>{const el=$(id);if(!el||!el.offsetParent)return;const t=el.textContent.trim(),v=val(t);if(v==null)return;
     const was=LAST[id];LAST[id]=v;if(v>(was||0)&&!calm())count(el,was||0,v,el.textContent);});
 }
+/* ── 2 bis. barres et pourcentages de l'accueil ── */
+/* BT = l'accueil vient de s'ouvrir. L'accueil se redessine un peu après (home-cobalt.js, render) : il rappelle kcHomeBars à la fin, la montée part de là, une seule fois. */
+let BT=0;
+function arm(){BT=performance.now();setTimeout(bars,420);}
+function bars(){
+  const h=$('screen-home');if(!BT||!h||B.dataset.screen!=='home')return;
+  const now=performance.now(),late=now-BT>2500;BT=0;if(late||D.hidden||calm())return;
+  const E='cubic-bezier(.2,.75,.2,1)';
+  h.querySelectorAll('.kh-subject').forEach((r,i)=>{
+    const b=r.querySelector('.kh-bar>span'),t=r.querySelector('.kh-subject-pct'),d=140+i*110;
+    if(!b||!b.animate)return;
+    const an=b.animate([{width:'0%'},{width:getComputedStyle(b).getPropertyValue('--v')||'100%'}],{duration:950,delay:d,easing:E,fill:'backwards'});
+    /* le chiffre suit la barre (même avancement) */
+    const v=t?parseInt(t.textContent,10):NaN;if(!(v>0))return;
+    const end=t.textContent;let last=t.textContent='0 %';
+    const f=()=>{if(t.textContent!==last)return;const c=an.effect.getComputedTiming(),p=an.playState==='finished'?1:c.progress||0;last=p<1?Math.round(v*p)+' %':end;t.textContent=last;if(p<1)requestAnimationFrame(f);};requestAnimationFrame(f);
+    setTimeout(()=>{if(t.textContent===last)t.textContent=end;},d+1800);   /* onglet caché : le vrai chiffre reste */
+  });
+  h.querySelectorAll('.kh-act-bar:not(.zero)').forEach((b,i,A)=>{if(b.animate)b.animate([{transform:'scaleY(0)',transformOrigin:'bottom'},{transform:'none',transformOrigin:'bottom'}],{duration:620,delay:120+i/A.length*380,easing:E,fill:'backwards'});});
+}
+window.kcHomeBars=bars;
 /* ── 3. question suivante ── */
 let CUR=-1,SES=null;
 function question(){
@@ -57,9 +79,9 @@ function question(){
 }
 function hook(){
   const o=window.showScreen,r=window.renderQ;if(typeof o!=='function'||typeof r!=='function'){setTimeout(hook,250);return;}
-  const w=function(id){const x=o.apply(this,arguments);if(id==='home')setTimeout(nums,90);else setTimeout(wire,60);return x;};Object.keys(o).forEach(k=>{try{w[k]=o[k];}catch(e){}});window.showScreen=w;
+  const w=function(id){const x=o.apply(this,arguments);if(id==='home'){arm();setTimeout(nums,90);}else setTimeout(wire,60);return x;};Object.keys(o).forEach(k=>{try{w[k]=o[k];}catch(e){}});window.showScreen=w;
   const q=function(){const x=r.apply(this,arguments);try{question();}catch(e){}return x;};Object.keys(r).forEach(k=>{try{q[k]=r[k];}catch(e){}});window.renderQ=q;
-  wire();setTimeout(nums,500);
+  wire();setTimeout(nums,500);arm();
 }
 hook();
 })();

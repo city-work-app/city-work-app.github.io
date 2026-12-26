@@ -2,7 +2,7 @@
    kc-shortcuts.js — v71 (17 nov. 2026)
    1. Raccourcis de l'accueil (cadre « modes ») : on choisit 0 à 8 tuiles parmi les modes de jeu, outils et pages.
       Stockage : kp_layout2.modes = [id] (même clé que kc-layout.js → suit la mise en page dans le compte).
-      kcShortcutsPick() : fenêtre de choix (ajouter, enlever, glisser ou flèches pour l'ordre).
+      kcShortcutsPick() : panneau de choix (kcLayoutOpen('short'), kc-layout.js).
       Ouverte par : bouton ⚙ au survol du cadre, mode édition de l'accueil (bouton « tune »), panneau Mise en page, Paramètres.
    2. Raccourcis clavier personnalisés (Paramètres > Raccourcis clavier, #kp-keys-body).
       Stockage : kp_keys = {action: touche} (seulement les changements ; '' = aucune touche).
@@ -80,109 +80,9 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('.kh-modes [data-ksc]')){e.preventDefault();e.target.click();}});
 
-/* Fenêtre de choix */
-function pickBody(){
-  const list=cfg(),full=list.length>=MAX;
-  const grps=[...new Set(CAT.map(c=>c.grp))];
-  return `<div class="ksc-h"><b>Sur l’accueil</b><small>${list.length} / ${MAX}</small></div>
-    <div class="ksc-sel" data-ksc-sel>${list.length?list.map((id,i)=>{const c=byId(id);return `<div class="ksc-chip t-${c.t}" data-id="${id}">
-        <span class="ms ksc-grip">drag_indicator</span><span class="ksc-ic"><span class="ms${c.f?' f':''}">${c.ic}</span></span><b>${esc(c.n)}</b>
-        <span class="ksc-mv"><button type="button" data-k="left" ${i?'':'disabled'} title="Plus tôt" aria-label="Déplacer avant"><span class="ms">chevron_left</span></button><button type="button" data-k="right" ${i<list.length-1?'':'disabled'} title="Plus tard" aria-label="Déplacer après"><span class="ms">chevron_right</span></button></span>
-        <button type="button" class="ksc-x" data-k="rm" title="Enlever" aria-label="Enlever ${esc(c.n)}"><span class="ms">close</span></button></div>`;}).join('')
-      :'<p class="ksc-empty">Aucun raccourci : le cadre affichera seulement un bouton « Ajouter ». Pour enlever tout le cadre, utilise l’œil en mode édition de l’accueil.</p>'}</div>
-    ${grps.map(gr=>`<div class="ksc-h ksc-h2"><b>${gr}</b></div><div class="ksc-grid">${CAT.filter(c=>c.grp===gr).map(c=>{const on=list.includes(c.id);return `<button type="button" class="ksc-opt t-${c.t}${on?' on':''}" data-k="tog" data-id="${c.id}" title="${esc(typeof c.d==='function'?c.d():c.d)}" ${!on&&full?'disabled':''}>
-        <span class="ksc-ic"><span class="ms${c.f?' f':''}">${c.ic}</span></span><span class="ksc-t"><b>${esc(c.n)}</b><small>${esc(typeof c.d==='function'?c.d():c.d)}</small></span><span class="ms ksc-ck">${on?'check_circle':'add_circle'}</span></button>`;}).join('')}</div>`).join('')}
-    ${full?'<p class="ksc-full">8 raccourcis au maximum : enlèves-en un pour en ajouter un autre.</p>':''}`;
-}
-function pick(){
-  if(typeof window.kcDlg!=='function')return;
-  let dragId=null;
-  window.kcDlg({title:'Mes raccourcis',sub:'Jusqu’à 8 sur la même ligne de l’accueil',icon:'bolt',
-    body:`<div class="ksc" id="ksc-body">${pickBody()}</div>`,
-    foot:'<button class="btn btn-g" data-ksc-reset type="button">Par défaut</button><button class="btn btn-p" data-x type="button">Terminé</button>',
-    onOpen(bg){
-      bg.classList.add('ksc-dlg');
-      const redraw=()=>{const b=bg.querySelector('#ksc-body');if(b)b.innerHTML=pickBody();};
-      bg.addEventListener('click',e=>{
-        if(e.target.closest('[data-ksc-reset]')){setCfg(DEF.slice());redraw();return;}
-        const b=e.target.closest('[data-k]');if(!b||b.disabled)return;
-        const list=cfg(),k=b.dataset.k,id=b.dataset.id||(b.closest('[data-id]')||{}).dataset&&b.closest('[data-id]').dataset.id,i=list.indexOf(id);
-        if(k==='tog'){if(i>-1)list.splice(i,1);else if(list.length<MAX)list.push(id);else return;}
-        else if(k==='rm'&&i>-1)list.splice(i,1);
-        else if(k==='left'&&i>0)[list[i-1],list[i]]=[list[i],list[i-1]];
-        else if(k==='right'&&i>-1&&i<list.length-1)[list[i+1],list[i]]=[list[i],list[i+1]];
-        else return;
-        setCfg(list);redraw();
-      });
-      /* v90 (1er déc. 2026) : glisser-déposer refait (« ça fait un bug, je veux que ça soit fluide »).
-         Avant : les positions étaient mesurées pendant l'animation (transform en cours) → la pastille sautait d'avant en
-         arrière ; la liste était redessinée au lâcher (clignement) ; la copie qui suit la souris n'avait pas la bonne taille.
-         Maintenant : positions mesurées SANS les animations (offsetLeft/Top), on n'échange qu'en entrant sur une autre
-         pastille (pas de va-et-vient), départ après 4 px (un clic reste un clic), la copie revient se poser en douceur. */
-      let D=null;
-      const chips=()=>[...bg.querySelectorAll('[data-ksc-sel] .ksc-chip')];
-      const slotRect=(x,box,br)=>({l:br.left+x.offsetLeft-box.clientLeft,t:br.top+x.offsetTop-box.clientTop,w:x.offsetWidth,h:x.offsetHeight});
-      const syncBtns=()=>{const cs=chips();cs.forEach((x,i)=>{const L=x.querySelector('[data-k="left"]'),R=x.querySelector('[data-k="right"]');if(L)L.disabled=!i;if(R)R.disabled=i>=cs.length-1;});};
-      const flip=(box,fn)=>{
-        const cs=chips(),before=new Map(cs.map(x=>[x,x.getBoundingClientRect()]));
-        fn();
-        cs.forEach(x=>{x.style.transition='none';x.style.transform='';});
-        cs.forEach(x=>{const a=before.get(x),b=x.getBoundingClientRect();const dx=a.left-b.left,dy=a.top-b.top;if(!dx&&!dy)return;
-          x.style.transform=`translate(${dx}px,${dy}px)`;});
-        box.offsetWidth;
-        cs.forEach(x=>{if(!x.style.transform)return;x.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';x.style.transform='';});
-      };
-      bg.addEventListener('pointerdown',e=>{
-        const c=e.target.closest('.ksc-chip');if(!c||e.button>0||e.target.closest('button'))return;
-        e.preventDefault();
-        const r=c.getBoundingClientRect();
-        D={c,box:c.parentElement,sx:e.clientX,sy:e.clientY,ox:e.clientX-r.left,oy:e.clientY-r.top,id:e.pointerId,moved:false,last:null,gh:null};
-      });
-      const start=()=>{
-        const c=D.c,r=c.getBoundingClientRect(),cs=getComputedStyle(c);
-        if(getComputedStyle(D.box).position==='static')D.box.style.position='relative';
-        const gh=c.cloneNode(true);gh.classList.add('ksc-ghost');
-        Object.assign(gh.style,{width:r.width+'px',height:r.height+'px',left:r.left+'px',top:r.top+'px',fontSize:cs.fontSize,padding:cs.padding,boxSizing:'border-box'});
-        document.body.appendChild(gh);D.gh=gh;c.classList.add('ksc-ph');document.body.classList.add('ksc-dragging');D.moved=true;
-      };
-      bg.addEventListener('pointermove',e=>{
-        if(!D||e.pointerId!==D.id)return;
-        if(!D.moved){if(Math.hypot(e.clientX-D.sx,e.clientY-D.sy)<4)return;start();}
-        e.preventDefault();
-        D.gh.style.left=(e.clientX-D.ox)+'px';D.gh.style.top=(e.clientY-D.oy)+'px';
-        const box=D.box,br=box.getBoundingClientRect(),cs=chips();
-        let tgt=null;
-        for(const x of cs){const q=slotRect(x,box,br);if(e.clientX>=q.l-3&&e.clientX<=q.l+q.w+3&&e.clientY>=q.t-3&&e.clientY<=q.t+q.h+3){tgt=x;break;}}
-        if(!tgt){
-          /* sous / après la dernière pastille → à la fin */
-          const lastC=cs[cs.length-1];
-          if(lastC&&lastC!==D.c){const q=slotRect(lastC,box,br);if(e.clientY>q.t+q.h||(e.clientY>=q.t&&e.clientX>q.l+q.w))tgt='end';}
-        }
-        if(tgt===D.last)return;
-        D.last=tgt;
-        if(!tgt||tgt===D.c)return;
-        flip(box,()=>{
-          if(tgt==='end'){box.appendChild(D.c);return;}
-          const ia=cs.indexOf(D.c),ib=cs.indexOf(tgt);
-          box.insertBefore(D.c,ia<ib?tgt.nextElementSibling:tgt);
-        });
-      });
-      const drop=e=>{
-        if(!D||e.pointerId!==D.id)return;
-        const d=D;D=null;document.body.classList.remove('ksc-dragging');
-        if(!d.moved)return;
-        const r=d.c.getBoundingClientRect();
-        d.gh.style.transition='left .18s ease,top .18s ease,transform .18s ease,box-shadow .18s ease';
-        d.gh.style.left=(r.left)+'px';d.gh.style.top=(r.top)+'px';d.gh.style.transform='none';d.gh.style.boxShadow='none';
-        setTimeout(()=>{d.gh.remove();d.c.classList.remove('ksc-ph');},190);
-        const order=chips().map(x=>x.dataset.id);
-        syncBtns();
-        if(order.join()!==cfg().join())setCfg(order);
-      };
-      bg.addEventListener('pointerup',drop);bg.addEventListener('pointercancel',drop);
-      bg.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('.ksc-chip'))e.preventDefault();});
-    }});
-}
+/* v206 : le choix se fait dans le même panneau que le menu et la barre du haut (kc-layout.js, page « Raccourcis ») */
+function pick(){if(window.kcLayoutOpen)window.kcLayoutOpen('short');}
+window.kcShortcuts={CAT,MAX,cfg,set:setCfg};
 window.kcShortcutsPick=pick;
 window.kcShortcutsRender=render;
 

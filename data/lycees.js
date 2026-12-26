@@ -1436,7 +1436,7 @@ Lycée d’enseignement agricole privé (Savy-Berlette)|||l
 Lycée d’enseignement agricole privé Terre Nouvelle…||Marvejols|l
 Lycée d’enseignement agricole privé Vallon Bonnevaux…||Saint-Jean-de-Bournay|l
 Lycée d’enseignement général et technologique…||Châtillon-sur-Seine|l
-Lycée d’enseignement général et technologique agricole…||Valdoie|l
+Lycée d’enseignement général et technologique agricole…||Lons-le-Saunier|l
 Lycée d’enseignement général et technologique agricole La…||Sours|l
 Lycée d’enseignement général et technologique agricole Le…||Bourg-lès-Valence|l
 Lycée d’enseignement général et technologique François…||Avignon|l

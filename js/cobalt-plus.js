@@ -127,6 +127,7 @@ window.renderAnnalesHub=function(){
     :`<button class="btn btn-g k178-dots" onclick="kcAhMenu(this,[['create_new_folder','Nouveau dossier',()=>kcAhDirNew('pdf')],['merge','Combiner des PDF',()=>kcPdfCombine()]])" aria-label="Autres actions" title="Autres actions"><span class="ms">more_horiz</span></button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
   $('ah-ql').hidden=!N[TAB]&&!Q;QX=qix();
   /* v178 : le bloc du jour, comme sur les 3 autres pages ; l'examen blanc reste à côté */
+  document.querySelectorAll('#screen-annales-hub .k178-foot').forEach(x=>x.remove());
   const top=$('ah-top'),AQ=[].concat(...all.filter(f=>!isFin(f.id)).map(f=>qOf(f.id))),ex=c=>`<button class="btn ${c}" onclick="showScreen('annales')"><span class="ms">timer</span>Examen blanc</button>`;
   if(top)top.innerHTML=AQ.length?(()=>{const P=prog(AQ),d=dueQs().length;return window.k178.day({ok:P.ok,mid:P.mid,nw:P.nw,t:d?`${pl(d,'question')} à revoir aujourd’hui`:'Rien d’urgent aujourd’hui',s:d?'5 XP par bonne réponse':'Fais un examen blanc : chronomètre, puis une note sur 10.',btn:d?ex('btn-g')+'<button class="btn btn-p" onclick="kcAhDue()"><span class="ms">play_arrow</span>Commencer</button>':ex('btn-p')});})():'';
   if(TAB==='sujets'){if(top)top.innerHTML=window.KSUJ?KSUJ.day():'';}

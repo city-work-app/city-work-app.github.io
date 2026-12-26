@@ -1333,3 +1333,10 @@ button.cty-kpi:hover{background:var(--hov)}
 .cty-live button:focus-visible{outline:2px solid #ff5fa2;outline-offset:2px}
 .cty.walkm .cty-live{bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 .cty.photo .cty-live,.cty.win .cty-live{display:none}
+
+/* v206 : classement et listes d'amis lisibles en sombre (la ligne « toi » restait claire avec un texte clair) */
+.cty.dk .cty-panel .cty-lb.me{background:rgba(79,209,197,.13);border-color:rgba(79,209,197,.32);color:var(--ink)}
+.cty.dk .cty-panel :is(.cty-lb,.cty-fr){border-bottom-color:rgba(255,255,255,.07)}
+.cty.dk .cty-panel .cty-lb .rk{color:#5fd6cb}
+.cty.dk .cty-panel .cty-fr b.ok{color:#6fd39a}
+.cty.dk .cty-panel .cty-fr b.ko{color:#f3a9a0}

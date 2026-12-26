@@ -2075,15 +2075,20 @@ function waterCorners(c,x,z,px,pz){
 }
 // Route en diagonale : une bande par branche (diagonales vers les coins, droites vers les bords), raccord rond au centre
 const DG_W=26,DG_A=18;
-function drawDiagRoad(c,i,m,px,pz){
+function drawDiagRoad(c,i,m,px,pz){   /* v206 : les branches droites s'affinent en douceur vers la diagonale, plus de bosses rondes sur les bords */
   const cx=px+H2,cz=pz+H2,arms=[];
-  for(let d=0;d<4;d++)if(m&[1,2,4,8][d])arms.push([DIRS8[d][0]*H2,DIRS8[d][1]*H2,PX,PX-10]);
-  for(let d=4;d<8;d++)if(dg[i]&dgBit(d))arms.push([DIRS8[d][0]*H2,DIRS8[d][1]*H2,DG_W,DG_A]);
-  const band=(k,col)=>{c.fillStyle=c.strokeStyle=col;c.lineCap='butt';for(const a of arms){c.lineWidth=a[k];c.beginPath();c.moveTo(cx,cz);c.lineTo(cx+a[0],cz+a[1]);c.stroke();}
-    c.beginPath();c.arc(cx,cz,Math.max(...arms.map(a=>a[k]))/2,0,7);c.fill();};
+  for(let d=0;d<4;d++)if(m&[1,2,4,8][d])arms.push([DIRS8[d][0],DIRS8[d][1],PX,PX-10]);
+  const nd=[4,5,6,7].filter(d=>dg[i]&dgBit(d));for(const d of nd)arms.push([DIRS8[d][0],DIRS8[d][1],DG_W,DG_A]);
+  const band=(k,col)=>{const w0=(k===2?DG_W:DG_A)/2;c.fillStyle=col;
+    for(const a of arms){const L=Math.hypot(a[0],a[1]),ux=a[0]/L,uz=a[1]/L,nx=-uz,nz=ux,e=H2*L+.5,w1=a[k]/2,p=(u,w)=>[cx+ux*u+nx*w,cz+uz*u+nz*w];
+      c.beginPath();c.moveTo(...p(-.2,-w0));if(w1===w0)c.lineTo(...p(e,-w1));else c.bezierCurveTo(...p(e*.45,-w0),...p(e*.55,-w1),...p(e,-w1));
+      c.lineTo(...p(e,w1));if(w1===w0)c.lineTo(...p(-.2,w0));else c.bezierCurveTo(...p(e*.55,w1),...p(e*.45,w0),...p(-.2,w0));c.closePath();c.fill();}
+    c.beginPath();c.arc(cx,cz,w0,0,TAU);c.fill();};
   band(2,'#d3d6d8');band(3,'#5d646c');band(3,asphPat(c));   /* v13 : asphalte grainé */
-  if(arms.length<=2){c.strokeStyle='#f3f1e7';c.lineWidth=1.5;c.setLineDash([5,5]);c.beginPath();for(const a of arms){c.moveTo(cx,cz);c.lineTo(cx+a[0],cz+a[1]);}c.stroke();c.setLineDash([]);}
+  if(arms.length<=2){c.strokeStyle='#f3f1e7';c.lineWidth=1.5;c.setLineDash([5,5]);c.beginPath();for(const a of arms){c.moveTo(cx,cz);c.lineTo(cx+a[0]*H2,cz+a[1]*H2);}c.stroke();c.setLineDash([]);}
 }
+/* v206 : une route en diagonale passe-t-elle sur le coin (sx, sz = 0 ou 1) de cette case ? (ni panneau, ni bonhomme de neige à cet endroit) */
+function dgCorner(x,z,sx,sz){const kx=x+sx,kz=z+sz,s=sx===sz;const ax=s?kx:kx-1,az=kz-1;if(ax<0||az<0||ax>=N||az>=N)return false;return !!(dg[az*N+ax]&dgBit(s?6:5));}
 // Coin d'une case traversé par une route en diagonale entre deux voisines : on y dessine le morceau de chaussée qui déborde
 function diagCaps(c,x,z,px,pz,i){
   for(const [sx,sz] of [[0,0],[1,0],[0,1],[1,1]]){
@@ -2093,7 +2098,7 @@ function diagCaps(c,x,z,px,pz,i){
     const ux=DIRS8[d][0]*.7071,uz=DIRS8[d][1]*.7071,X=px+sx*PX,Z=pz+sz*PX,R=14;
     c.lineCap='butt';
     if(!road[i]){c.strokeStyle='#d3d6d8';c.lineWidth=DG_W;c.beginPath();c.moveTo(X-ux*R,Z-uz*R);c.lineTo(X+ux*R,Z+uz*R);c.stroke();}
-    c.strokeStyle='#5d646c';c.lineWidth=DG_A;c.beginPath();c.moveTo(X-ux*R,Z-uz*R);c.lineTo(X+ux*R,Z+uz*R);c.stroke();
+    for(const col of['#5d646c',asphPat(c)]){c.strokeStyle=col;c.lineWidth=DG_A;c.beginPath();c.moveTo(X-ux*R,Z-uz*R);c.lineTo(X+ux*R,Z+uz*R);c.stroke();}
   }
 }
 function drawLot(c,i,px,pz){
@@ -2589,11 +2594,14 @@ function trMove(v,dt,cruise){
 function trNextTile(v){const m=v.pl.shift();if(!m)return false;const L0=trLen(v.i,v.from,v.to,v.ov),over=(v.t-1)*L0;v.from=OPP(v.to);v.i=m.j;v.to=m.to;v.ov=m.ov==null?null:m.ov;v.ok=m.ok;v.exit=m.exit||0;v.t=Math.max(0,over)/trLen(v.i,v.from,v.to,v.ov);return true;}
 /* itinéraire en tenant compte du sens de marche (pas de demi-tour sauf au bout d'une impasse) ; arrivée du bon côté de la rue (dt) */
 const _rtP=new Int32Array(NN*4),_rtQ=new Int32Array(NN*4);
-function carRoute(a,h,b,dt,any){   /* état = case × sens d'arrivée h (null : départ libre) */
-  if(a<0||b<0||!road[a]||!road[b])return null;_rtP.fill(-2);let qh=0,qt=0,alt=-1,hit=-1;
-  for(const d of h!=null&&h<4?[h]:[0,1,2,3]){const s=a*4+d;_rtP[s]=-1;_rtQ[qt++]=s;}
-  while(qh<qt){const s=_rtQ[qh++],i=s>>2,d=s&3;if(i===b){if(dt==null||d===dt){hit=s;break;}if(alt<0)alt=s;}
-    let n=0;for(let e=0;e<5;e++){if(e===4){if(n)break;}else if(e===OPP(d))continue;const g=e===4?OPP(d):e,j=roadNb(i,g);if(j<0||(!any&&j!==b&&(noCar(j)||showBlocked(j))))continue;n++;const q=j*4+g;if(any&&j!==b&&showBlocked(j))continue;if(_rtP[q]===-2){_rtP[q]=s;_rtQ[qt++]=q;}}}
+const _rtD=new Int32Array(NN*4),_rtB=Array.from({length:32},()=>[]);
+function rtCost(j){const t=trf[j];return (road[j]===2?2:road[j]===3?3:4)+(t>130?9:t>100?6:t>75?3:t>50?1:0);}   /* v206 : une rue bouchée est longue, une avenue est rapide */
+function carRoute(a,h,b,dt,any){   /* état = case × sens d'arrivée h (null : départ libre) ; v206 : le chemin le plus RAPIDE (avant : le plus court, donc tous dans la même rue) */
+  if(a<0||b<0||!road[a]||!road[b])return null;_rtP.fill(-2);_rtD.fill(1e9);for(const B of _rtB)B.length=0;let left=0,alt=-1,hit=-1;
+  for(const d of h!=null&&h<4?[h]:[0,1,2,3]){const s=a*4+d;_rtP[s]=-1;_rtD[s]=0;_rtB[0].push(s);left++;}
+  for(let c=0;left>0&&hit<0;c++){const B=_rtB[c&31];for(let q=0;q<B.length;q++){const s=B[q];left--;if(_rtD[s]!==c)continue;const i=s>>2,d=s&3;if(i===b){if(dt==null||d===dt){hit=s;break;}if(alt<0)alt=s;}
+    let n=0;for(let e=0;e<5;e++){if(e===4){if(n)break;}else if(e===OPP(d))continue;const g=e===4?OPP(d):e,j=roadNb(i,g);if(j<0||(!any&&j!==b&&(noCar(j)||showBlocked(j))))continue;n++;const q2=j*4+g;if(any&&j!==b&&showBlocked(j))continue;
+      const w=c+(any?4:rtCost(j)+(g!==d?1:0));if(w<_rtD[q2]){_rtD[q2]=w;_rtP[q2]=s;_rtB[w&31].push(q2);left++;}}}B.length=0;}
   if(hit<0)hit=alt;if(hit<0)return null;const p=[];let s=hit;while(s>=0){p.push(s>>2);s=_rtP[s];}return p.reverse();}
 /* envoyer une voiture déjà en route vers une place précise B */
 function carSend(c,B){const l=c.pl&&c.pl.length?c.pl[c.pl.length-1]:{j:c.i,to:c.to,ov:c.ov},a=l.ov==null&&l.to<4?roadNb(l.j,l.to):-1;if(a<0||l.exit)return false;const P_=carRoute(a,l.to,B.r,B.dt);if(!P_||P_.length>60)return false;
@@ -3478,6 +3486,8 @@ function goStudy(){save();if(typeof startFlash==='function')startFlash();else if
 function afterAction(){checkTuto();refreshHUD(true);refreshTray();}
 let _clrBack=0;   // décor, rails, feux… effacés en construisant par-dessus : remboursés (voir extRefund)
 function clearTile(i){if(S&&S.brot&&S.brot[i])delete S.brot[i];rec(i);_clrBack+=extRefund(i);if(road[i]&&mtn[i]&&E)E.mtnDirty=true;dgClear(i);road[i]=0;lane[i]=0;zone[i]=0;lvl[i]=0;st[i]=0;tmr[i]=0;cap[i]=0;rail[i]=0;rx[i]=0;if(deco[i]){deco[i]=0;D.deco=true;}hill[i]=0;if(tree[i]){tree[i]=0;D.trees=true;}}
+/* v206 : le jeu dit tout de suite si la nouvelle route a soulagé la ville */
+function trfTell(j0){const d=(j0|0)-(ST.jam|0);if(d<2)return;toast(`Les voitures se répartissent mieux : rues embouteillées ${j0} % → ${ST.jam} %.`,'traffic');}
 function commitRoad(d){
   const pts=roadPath(d);let cost=0,bad=0;
   for(const [x,z] of pts){if(!roadValid(x,z))bad++;else cost+=roadCost(x,z);}
@@ -3492,7 +3502,7 @@ function commitRoad(d){
     const d=DIRS8.findIndex((v,q)=>q>=4&&v[0]===dx&&v[1]===dz),a=az*N+ax,b=bz*N+bx_;rec(a);rec(b);dg[a]|=dgBit(d);dg[b]|=dgBit(OPP(d));touch(a,true);touch(b,true);}
   if(relief&&E)E.mtnDirty=true;
   cost-=_clrBack;_clrBack=0;S.money-=cost;actEnd(cost,rt===3?'avenue':'route');
-  D.roads=D.lights=D.util=D.pol=D.trees=true;simRefresh();afterAction();floatMoney(-cost);
+  const j0=ST.jam;D.roads=D.lights=D.util=D.pol=D.trees=true;simRefresh();afterAction();floatMoney(-cost);trfTell(j0);
 }
 function commitRect(d){
   const id=TOOL.id,tiles=rectTiles(d);let n=0;
@@ -4748,6 +4758,41 @@ function roadCap(i){
   if(rail[i])c*=1.1;
   return c;
 }
+/* ═══ v206 : LES HABITANTS CHOISISSENT LEUR CHEMIN. Avant, les voitures s'étalaient au hasard autour de chaque terrain : une nouvelle route
+   ne soulageait presque rien. Maintenant chaque quartier va vers les endroits où l'on travaille et où l'on sort par le chemin le plus RAPIDE
+   (une rue bouchée est lente), en plusieurs fois : dès qu'une nouvelle route existe, une partie du trafic l'emprunte et l'ancienne se vide. ═══ */
+const TF={f:new Float32Array(NN),sig:-1,day:-99,tot:0,c:new Float32Array(NN),d:new Float32Array(NN),p:new Int32Array(NN),o:new Int32Array(NN)};
+function trfSig(){let h=0;for(let i=0;i<NN;i++)if(road[i])h=(Math.imul(h,31)+i*7+road[i]*3+rx[i]*11+lane[i]*17+dg[i]*29)|0;return (h+((S.ovs||[]).length*977))|0;}
+function trfTree(b){   /* temps de trajet de partout jusqu'à b, et le chemin (p) ; o = cases dans l'ordre d'éloignement */
+  const D_=TF.d,P_=TF.p,O=TF.o,C=TF.c,hk=[],hv=[];D_.fill(1e9);P_.fill(-1);let n=0;
+  const push=(k,v)=>{let q=hk.length;hk.push(k);hv.push(v);while(q){const u=(q-1)>>1;if(hk[u]<=k)break;hk[q]=hk[u];hv[q]=hv[u];q=u;}hk[q]=k;hv[q]=v;};
+  const pop=()=>{const v=hv[0],k=hk.pop(),w=hv.pop(),L=hk.length;if(L){let q=0;for(;;){let u=q*2+1;if(u>=L)break;if(u+1<L&&hk[u+1]<hk[u])u++;if(hk[u]>=k)break;hk[q]=hk[u];hv[q]=hv[u];q=u;}hk[q]=k;hv[q]=w;}return v;};
+  const see=(i,j,c)=>{const e=D_[i]+c;if(e<D_[j]-1e-6){D_[j]=e;P_[j]=i;push(e,j);}},dn=TF.dn||(TF.dn=new Uint8Array(NN));dn.fill(0);D_[b]=0;push(0,b);
+  while(hk.length){const i=pop();if(dn[i])continue;dn[i]=1;O[n++]=i;const x=i%N;
+    if(x>0&&road[i-1])see(i,i-1,C[i-1]);if(x<N-1&&road[i+1])see(i,i+1,C[i+1]);if(i>=N&&road[i-N])see(i,i-N,C[i-N]);if(i<NN-N&&road[i+N])see(i,i+N,C[i+N]);
+    if(dg[i])for(let d=4;d<8;d++){const j=roadNb(i,d);if(j>=0)see(i,j,C[j]*1.41);}
+    const L=OVE.get(i);if(L)for(const e of L)see(i,e.to,(S.ovs[e.s]?S.ovs[e.s].n:4)*.8);}
+  return n;
+}
+function trfFlow(src){
+  let tot=0,lots=0;for(let i=0;i<NN;i++){tot+=src[i];if(lvl[i]&&zone[i])lots++;}
+  const sig=trfSig();if(sig===TF.sig&&Math.abs(S.day-TF.day)<7&&Math.abs(tot-TF.tot)<=TF.tot*.04)return TF.f;   /* rien de neuf : on garde le calcul */
+  TF.sig=sig;TF.day=S.day;TF.tot=tot;const F=TF.f;F.fill(0);if(tot<1)return F;
+  /* destinations : dans chaque carré de 8 cases, la rue la plus fréquentée par les commerces, bureaux, usines et services ; plus la sortie de la ville */
+  const at=new Float32Array(64),bs=new Float32Array(64),bi=new Int32Array(64).fill(-1);
+  for(let i=0;i<NN;i++){if(!src[i])continue;const x=i%N,z=(i/N)|0;let home=0,k=0;for(const j of[x>0?i-1:-1,x<N-1?i+1:-1,i-N,i+N])if(j>=0&&j<NN&&(lvl[j]&&zone[j])){k++;if(zone[j]===ZR)home++;}
+    const v=src[i]*(k?1-.8*home/k:1),b=(z>>3)*8+(x>>3);at[b]+=v;if(v>bs[b]){bs[b]=v;bi[b]=i;}}
+  let H=[...at.keys()].filter(b=>bi[b]>=0).sort((a,b)=>at[b]-at[a]).slice(0,9).map(b=>[bi[b],at[b]]),hw=-1;
+  for(let i=0;i<NN&&hw<0;i++)if(road[i]===2&&((i%N>0&&road[i-1]===1)||(i%N<N-1&&road[i+1]===1)||road[i-N]===1||road[i+N]===1))hw=i;
+  let W=0;for(const h of H)W+=h[1];if(hw>=0){H.push([hw,W*.12]);W*=1.12;}if(!W)return F;
+  const G_=new Float32Array(NN),A=new Float32Array(NN),K=1.15/(4+.42*Math.sqrt(lots));   /* K : longueur moyenne d'un trajet selon la taille de la ville, jamais selon les routes */
+  for(let r=1;r<=5;r++){
+    for(let i=0;i<NN;i++){if(!road[i])continue;const u=Math.min(2.2,F[i]/roadCap(i));TF.c[i]=(road[i]===2?.55:road[i]===3?.8:1)*(noCar(i)?14:1)*(1+1.6*u*u)+(rx[i]===2||SIG[i]?.25:0);}
+    G_.fill(0);
+    for(const [b,w] of H){const n=trfTree(b);A.fill(0);for(let q=n-1;q>=0;q--){const i=TF.o[q];const v=A[i]+src[i]*w/W;G_[i]+=v;const p=TF.p[i];if(p>=0)A[p]+=v;}}
+    for(let i=0;i<NN;i++)F[i]+=(G_[i]*K-F[i])/r;}
+  return F;
+}
 function recomputeTraffic(){
   recomputeSignals();
   const a=new Float32Array(NN),b=new Float32Array(NN);
@@ -4761,15 +4806,16 @@ function recomputeTraffic(){
   }
   for(const s of SV.values()){const B=BT[s.t];if(!svcOK.get(s.id))continue;const k=(B.jobs||0)*.12+(B.tour||0)*.5+(B.cat==='loisirs'||B.cat==='monuments'?2:0);if(!k)continue;
     let done=false;for(let z=s.z-1;z<=s.z+s.d&&!done;z++)for(let x=s.x-1;x<=s.x+s.w&&!done;x++){if(x<0||z<0||x>=N||z>=N)continue;const j=z*N+x;if(road[j]){a[j]+=k;done=true;}}}
-  // les trajets se répartissent le long du réseau
+  const src=a.slice();
+  // la circulation de quartier : on tourne autour de chez soi
   for(let pass=0;pass<6;pass++){
     for(let i=0;i<NN;i++){if(!road[i]){b[i]=0;continue;}const x=i%N;let s=0,n=0;
       for(const j of[x>0?i-1:-1,x<N-1?i+1:-1,i-N,i+N])if(j>=0&&j<NN&&road[j]){s+=a[j];n++;}
       b[i]=n?a[i]*.45+s/n*.55+a[i]*.08:a[i];}
     a.set(b);
   }
-  let jam=0,nr=0;
-  for(let i=0;i<NN;i++){if(!road[i]){trf[i]=0;continue;}nr++;const v=clamp(Math.round(a[i]/roadCap(i)*100),0,255);trf[i]=noCar(i)?Math.min(v,20):v;if(trf[i]>100)jam++;}
+  const F=trfFlow(src);let jam=0,nr=0;
+  for(let i=0;i<NN;i++){if(!road[i]){trf[i]=0;continue;}nr++;const v=clamp(Math.round((a[i]*.5+F[i])/roadCap(i)*100),0,255);trf[i]=noCar(i)?Math.min(v,20):v;if(trf[i]>100)jam++;}
   for(let i=0;i<NN;i++){const x=i%N;let m=0;for(const j of[x>0?i-1:-1,x<N-1?i+1:-1,i-N,i+N])if(j>=0&&j<NN&&road[j]&&trf[j]>m)m=trf[j];trfN[i]=m;}
   ST.jam=nr?Math.round(jam/nr*100):0;
 }
@@ -7838,11 +7884,13 @@ Object.assign(SVB,{
 });
 
 // ── Virages arrondis : une route qui tourne (deux côtés voisins) est dessinée en quart de cercle ──
+/* v206 : deux cercles bien séparés (moveTo) ; avant, le trait qui les reliait laissait un long triangle clair au milieu du virage */
+const TAU=Math.PI*2;
 function drawCurve(c,m,px,pz){
   const cx=px+(m===3||m===6?PX:0),cy=pz+(m===6||m===12?PX:0),sw=5;
   c.fillStyle='#d3d6d8';c.beginPath();c.arc(cx,cy,PX,0,7);c.fill();
-  c.fillStyle='#5d646c';c.beginPath();c.arc(cx,cy,PX-sw,0,7);c.arc(cx,cy,sw,0,7,true);c.fill();
-  c.fillStyle=asphPat(c);c.beginPath();c.arc(cx,cy,PX-sw,0,7);c.arc(cx,cy,sw,0,7,true);c.fill();   /* v12 : asphalte grainé */
+  c.fillStyle='#5d646c';c.beginPath();c.arc(cx,cy,PX-sw,0,TAU);c.closePath();c.moveTo(cx+sw,cy);c.arc(cx,cy,sw,0,TAU,true);c.closePath();c.fill();
+  c.fillStyle=asphPat(c);c.beginPath();c.arc(cx,cy,PX-sw,0,TAU);c.closePath();c.moveTo(cx+sw,cy);c.arc(cx,cy,sw,0,TAU,true);c.closePath();c.fill();   /* v12 : asphalte grainé */
   c.strokeStyle='rgba(0,0,0,.13)';c.lineWidth=1;c.beginPath();c.arc(cx,cy,PX-sw+.5,0,7);c.stroke();
   c.strokeStyle='#f3f1e7';c.lineWidth=1.2;c.setLineDash([9,7]);c.beginPath();c.arc(cx,cy,H2,0,7);c.stroke();c.setLineDash([]);
 }
@@ -8620,10 +8668,12 @@ function makeSnowmen(){
   const m=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({vertexColors:true}),16);m.count=0;m.frustumCulled=false;m.castShadow=true;E.gC.add(m);
   E.v6.snow={mesh:m,spots:[],key:''};
 }
+/* v206 : une place reste bonne tant qu'il n'y a ni route, ni terrain, ni bâtiment, ni eau, ni route en diagonale au coin */
+function snowFree(i){return !ter[i]&&!road[i]&&!zone[i]&&!svcAt[i]&&!tree[i]&&!mtn[i]&&!hill[i]&&!(OVT[i]>=0)&&!rail[i];}
 function snowSpots(){
   const L=[],R=rng((S.seed|0)+calInfo().y*977);
-  for(let i=0;i<NN;i++){if(ter[i]||road[i]||zone[i]||svcAt[i]||tree[i]||mtn[i]||hill[i]||OVT[i]>=0||!inAreaI(i))continue;   /* v15 : pas sous un pont routier */
-    const x=i%N;let nearHome=false;for(const j of[i-N,i+N,x>0?i-1:-1,x<N-1?i+1:-1])if(j>=0&&j<NN&&zone[j]===ZR&&lvl[j])nearHome=true;
+  for(let i=0;i<NN;i++){if(!snowFree(i)||!inAreaI(i))continue;   /* v15 : pas sous un pont routier */
+    const x=i%N,zz=(i/N)|0;if(dgCorner(x,zz,0,0)||dgCorner(x,zz,1,0)||dgCorner(x,zz,0,1)||dgCorner(x,zz,1,1))continue;let nearHome=false;for(const j of[i-N,i+N,x>0?i-1:-1,x<N-1?i+1:-1])if(j>=0&&j<NN&&zone[j]===ZR&&lvl[j])nearHome=true;
     if(nearHome||deco[i]===2||deco[i]===7)L.push(i);}
   const out=[];for(let k=0;k<16&&L.length;k++){const j=(R()*L.length)|0,i=L.splice(j,1)[0];let p=[i%N+.3+R()*.4,((i/N)|0)+.3+R()*.4];if(deco[i]){const x0=i%N,z0=(i/N)|0;p=[[.14,.14],[.86,.14],[.14,.86],[.86,.86]].map(q=>[x0+q[0],z0+q[1]]).find(q=>{for(let a=0;a<8;a++)if(wpCell(q[0]+Math.sin(a*.785)*.07,q[1]+Math.cos(a*.785)*.07)&1)return false;return !(wpCell(q[0],q[1])&1);});if(!p)continue;}out.push([p[0],p[1],R()*6.28]);}   /* v187 : à côté du décor, pas dedans */
   return out;
@@ -8634,7 +8684,8 @@ function stepSnowmen(){
   const cy_=calInfo().y,key=cy_+'|'+ST.pop;if(!W.spots.length||W.key.split('|')[0]!==key.split('|')[0]||E.t-(W.t||0)>40){W.key=key;W.t=E.t;W.spots=snowSpots();
     if(W.spots.length&&S.seen&&S.seen.snowman!==cy_){S.seen.snowman=cy_;news('ac_unit','Les bonshommes de neige sont de sortie',`${W.spots.length} bonshommes de neige ont poussé dans les jardins de ${S.name}.`);}}
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),p=new THREE.Vector3(),sc=new THREE.Vector3();let n=0;
-  for(const [x,z,a] of W.spots){e.set(0,a,0);q.setFromEuler(e);p.set(x,0,z);sc.setScalar(.95*k);m.compose(p,q,sc);W.mesh.setMatrixAt(n++,m);}
+  for(const [x,z,a] of W.spots){if(!snowFree(Math.floor(z)*N+Math.floor(x)))continue;   /* v206 : route ou maison construite dessus : il disparaît aussitôt */
+    e.set(0,a,0);q.setFromEuler(e);p.set(x,0,z);sc.setScalar(.95*k);m.compose(p,q,sc);W.mesh.setMatrixAt(n++,m);}
   W.mesh.count=n;W.mesh.instanceMatrix.needsUpdate=true;
 }
 
@@ -11479,7 +11530,7 @@ function roadDecor3D(i,x,z){
   if(road[i]===3&&(m===5||m===10)&&!lane[i]&&!rail[i]){TX.k=m===5?0:1;bx(-.09,-.5,.09,.5,0,.024,'#c9cfc3',null,'#78bf5c');for(const zz of[-.32,.32])ico(0,.03,zz,.05,'#4f9a45',.7);for(let k=0;k<4;k++)ico(.04*(k%2?1:-1),.03,-.2+k*.13,.015,['#f15bb5','#fee440','#ffffff','#ff9f1c'][k],.8);}
   if(lane[i]===1&&(m===5||m===10)&&((x+z)&1)===0){TX.k=m===5?0:1;for(const s of[-1,1])for(const zz of[-.35,.15]){cyl(s*.217,zz,0,.046,.0042,.0038,6,'#f4f6f8');cyl(s*.217,zz,.032,.039,.0045,.0045,6,'#2f9e57');}}
   if(road[i]===1&&!SIG[i]&&!rx[i]&&!lane[i]){const cnt=(m&1?1:0)+(m&2?1:0)+(m&4?1:0)+(m&8?1:0);
-    if(cnt>=3&&((x*5+z*3)&1)===0){TX.k=0;const sp=(px,pz,fx)=>{bc(px,pz,.005,.005,0,.25,'#8d949b');if(fx){bx(px-.004,pz-.032,px+.004,pz+.032,.19,.25,'#ffffff');bx(px-.006,pz-.027,px+.006,pz+.027,.195,.245,'#d62828');}else{bx(px-.032,pz-.004,px+.032,pz+.004,.19,.25,'#ffffff');bx(px-.027,pz-.006,px+.027,pz+.006,.195,.245,'#d62828');}};   // panneau stop pour la route secondaire, à droite de l'arrivée
+    if(cnt>=3&&((x*5+z*3)&1)===0){TX.k=0;const sp=(px,pz,fx)=>{if(dgCorner(x,z,px>0?1:0,pz>0?1:0))return;bc(px,pz,.005,.005,0,.25,'#8d949b');if(fx){bx(px-.004,pz-.032,px+.004,pz+.032,.19,.25,'#ffffff');bx(px-.006,pz-.027,px+.006,pz+.027,.195,.245,'#d62828');}else{bx(px-.032,pz-.004,px+.032,pz+.004,.19,.25,'#ffffff');bx(px-.027,pz-.006,px+.027,pz+.006,.195,.245,'#d62828');}};   // panneau stop pour la route secondaire, à droite de l'arrivée
       if(m&1&&m&4){if(m&8)sp(-.42,.42,true);if(m&2)sp(.42,-.42,true);}else{if(m&1)sp(-.42,-.42,false);if(m&4)sp(.42,.42,false);}}}
   TX.k=0;
 }
