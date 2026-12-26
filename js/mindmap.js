@@ -3131,6 +3131,7 @@ KM.boardFromCourse = function (course) {
   const id = KM.boardFromTree ? KM.boardFromTree(course.name, tree, { courseId: course.id }) : null;
   if (id) { openBoard(id); if (tree && tree._src) toast(tree._src); }
 };
+KM.curId = () => (B ? B.id : null);   /* v210 : pour rouvrir la même carte avec « en avant » (kc-v138.js) */
 window.kmapSleep = function () {
   if (!B || !E) return;
   if (REV) stopRevision();

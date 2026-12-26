@@ -2424,6 +2424,13 @@ const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
 const DIRS8=DIRS.concat([[1,-1],[1,1],[-1,1],[-1,-1]]);
 function OPP(d){return d<4?(d+2)&3:4+((d-2)&3);}
 function dgBit(d){return 1<<(d-4);}
+/* v210 : boussole (N=0, NE=1, E=2…). Deux branches à 45° l'une de l'autre = virage en épingle : personne ne le prend s'il existe une autre rue */
+const CMP8=[0,2,4,6,1,3,5,7];
+function hairpin(f,t){const a=Math.abs(CMP8[f]-CMP8[t]);return a===1||a===7;}
+function linked(a,b){for(let d=0;d<8;d++)if(roadNb(a,d)===b)return true;return false;}
+/* la branche d du carrefour i donne sur une diagonale qui coupe le coin : triangle de rues, un seul grand croisement (ni feu, ni passage piéton de ce côté) */
+function triArm(i,d){if(d>3)return false;const j=roadNb(i,d);if(j<0||!dg[j])return false;for(const e of[(d+1)&3,(d+3)&3]){const k=roadNb(i,e);if(k>=0&&dg[k]&&linked(j,k))return true;}return false;}
+function triTile(i){if(dg[i]){for(let d=4;d<8;d++){const k=roadNb(i,d);if(k<0)continue;for(let e=0;e<4;e++){const j=roadNb(i,e);if(j>=0&&linked(j,k))return true;}}return false;}return triArm(i,0)||triArm(i,1)||triArm(i,2)||triArm(i,3);}
 function roadNb(i,d){const x=i%N,z=(i/N)|0,X=x+DIRS8[d][0],Z=z+DIRS8[d][1];if(X<0||Z<0||X>=N||Z>=N)return -1;if(d>=4&&!(dg[i]&dgBit(d)))return -1;const j=Z*N+X;return road[j]?j:-1;}
 // retire les liaisons en diagonale d'une case (et celles des voisines qui pointent vers elle)
 function dgClear(i){if(!dg[i])return;const x=i%N,z=(i/N)|0;
@@ -2446,9 +2453,9 @@ function spawnCar(c,fleet,boot){   /* v139 : jamais sous les yeux du joueur (sau
 }
 /* v75 : demi-tour dans une case (impasse, rue fermée, voiture bloquée) : on avance jusqu'au milieu sur sa voie, demi-cercle,
    puis on repart sur l'autre voie — avant, la voiture disparaissait et réapparaissait ailleurs. Longueur du trajet ≈ 1,53 case. */
-const UT_R=.145,UT_LEN=1+Math.PI*UT_R;
-function uturnPos(cx,cz,hx,hz,t,r,o){
-  const Lx=-hz,Lz=hx,A=.5,C=Math.PI*r,d=t*(A+C+A);
+const UT_R=.145,UT_LEN=1+Math.PI*UT_R,UT_DG=Math.SQRT2+Math.PI*UT_R;   /* v210 : demi-tour dans une diagonale (la case est plus longue) */
+function uturnPos(cx,cz,hx,hz,t,r,o,A_){
+  const Lx=-hz,Lz=hx,A=A_||.5,C=Math.PI*r,d=t*(A+C+A);
   if(d<A){const s=d-A,q=r+(.17-r)*(1-d/A);o[0]=cx+hx*s+Lx*q;o[1]=cz+hz*s+Lz*q;o[2]=Math.atan2(hx,hz);}
   else if(d<A+C){const ph=(d-A)/r,cs=Math.cos(ph),sn=Math.sin(ph);o[0]=cx+r*(Lx*cs+hx*sn);o[1]=cz+r*(Lz*cs+hz*sn);o[2]=Math.atan2(-Lx*sn+hx*cs,-Lz*sn+hz*cs);}
   else{const s=d-A-C,q=r+(.17-r)*Math.min(1,s/A);o[0]=cx-hx*s-Lx*q;o[1]=cz-hz*s-Lz*q;o[2]=Math.atan2(-hx,-hz);}
@@ -2470,14 +2477,18 @@ function carPos(c,o){trAt(c.i,c.from,c.to,c.t,o,c.ov);}
    droit de la rue ; 4) un camion à l'arrêt se range contre le trottoir et on le double. Plus rien ne traverse, plus rien ne disparaît. */
 const _tp={},TR={rsv:new Map(),xk:new Map(),lanes:new Map(),jx:new Uint8Array(NN),de:new Uint8Array(NN),oy:.6,jT:-9,cl:new Map(),jc:new Map(),zn:new Map(),mv:new Set(),ut:new Set(),um:new Map()};
 function tPath(f,t){const K=f*8+t;let R=_tp[K];if(R)return R;const a=DIRS8[f],b=DIRS8[t],P_=[];
+  if(hairpin(f,t)){   /* v210 : épingle : on avance au milieu du croisement, on braque large, on repart ; avant, le trajet revenait en arrière sur lui-même */
+    const la=Math.hypot(a[0],a[1]),lb=Math.hypot(b[0],b[1]),ia=[-a[0]/la,-a[1]/la],ob=[b[0]/lb,b[1]/lb],p0=[a[0]*.5-ia[1]*.17,a[1]*.5+ia[0]*.17],p3=[b[0]*.5-ob[1]*.17,b[1]*.5+ob[0]*.17],h=.98;
+    for(let k=0;k<=24;k++){const q=k/24,u=1-q,A=u*u*u,B=3*u*u*q,C=3*u*q*q,D_=q*q*q;P_.push([A*p0[0]+B*(p0[0]+ia[0]*h)+C*(p3[0]-ob[0]*h)+D_*p3[0],A*p0[1]+B*(p0[1]+ia[1]*h)+C*(p3[1]-ob[1]*h)+D_*p3[1]]);}
+  }else
   for(let k=0;k<=24;k++){const q=k/24,u=1-q;let tx=-u*a[0]+q*b[0],tz=-u*a[1]+q*b[1];const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;
     P_.push([u*u*a[0]*.5+q*q*b[0]*.5-tz*.17,u*u*a[1]*.5+q*q*b[1]*.5+tx*.17]);}
   const C=[0];for(let k=1;k<P_.length;k++)C.push(C[k-1]+Math.hypot(P_[k][0]-P_[k-1][0],P_[k][1]-P_[k-1][1]));return _tp[K]={pts:P_,cum:C,len:C[24]};}
 function trRb(i,f,t){return rx[i]===2&&!SIG[i]&&f<4&&t<4;}
-function trLen(i,f,t,ov){return ov==null&&trRb(i,f,t)?RBP[f][t].len:f===t?(f<4?UT_LEN:1.2):tPath(f,t).len;}
+function trLen(i,f,t,ov){return ov==null&&trRb(i,f,t)?RBP[f][t].len:f===t?(f<4?UT_LEN:UT_DG):tPath(f,t).len;}
 function trAt(i,f,t,u,o,ov){
   if(ov==null&&trRb(i,f,t)){rbAt(RBP[f][t],i,u,o);return;}
-  if(f===t){const a=DIRS8[f],l=Math.hypot(a[0],a[1]);uturnPos(i%N+.5,((i/N)|0)+.5,-a[0]/l,-a[1]/l,u,UT_R,o);return;}
+  if(f===t){const a=DIRS8[f],l=Math.hypot(a[0],a[1]);uturnPos(i%N+.5,((i/N)|0)+.5,-a[0]/l,-a[1]/l,u,UT_R,o,l/2);return;}
   const R=tPath(f,t),d=clamp(u,0,1)*R.len,C=R.cum,P_=R.pts;let k=1;while(k<24&&C[k]<d)k++;const w=clamp((d-C[k-1])/(C[k]-C[k-1]||1),0,1),a=P_[k-1],b=P_[k],z=P_[Math.min(24,k+1)],y=P_[Math.max(0,k-2)];
   o[0]=i%N+.5+lerp(a[0],b[0],w);o[1]=((i/N)|0)+.5+lerp(a[1],b[1],w);const a0=Math.atan2(b[0]-y[0],b[1]-y[1]),a1=Math.atan2(z[0]-a[0],z[1]-a[1]);o[2]=angLerp(a0,a1,w);}
 /* point situé à la distance s devant le véhicule, en suivant sa route prévue */
@@ -2490,7 +2501,8 @@ function trJ(i){return TR.jx[i]===1&&road[i]>0;}
 function trPlan(c,C){
   if(!c.pl)c.pl=[];const P_=c.pl;c.ng=0;
   for(let k=0;k<P_.length;k++){const m=P_[k];if(m.ov==null?(!road[m.j]||((noCar(m.j)||(showBlocked(m.j)&&!showBlocked(k?P_[k-1].j:c.i)))&&!m.force)):!S.ovs[m.ov]){P_.length=k;break;}}
-  while(P_.length<3){const l=P_.length?P_[P_.length-1]:null;if(l&&l.exit)break;const T=c.trip;if(T&&T.k>=T.path.length-1&&(l?l.j===T.b:c.i===T.b&&c.from===OPP(T.dt)))break;
+  while(P_.length<3||(P_.length<8&&P_[P_.length-1].ov==null&&trJ(P_[P_.length-1].j))){const l=P_.length?P_[P_.length-1]:null;   /* v210 : on prévoit jusqu'à la sortie du dernier carrefour collé */
+   if(l&&l.exit)break;const T=c.trip;if(T&&T.k>=T.path.length-1&&(l?l.j===T.b:c.i===T.b&&c.from===OPP(T.dt)))break;
     const q=Object.create(c);q.i=l?l.j:c.i;q.to=l?l.to:c.to;q.ov=l?l.ov:(c.ov==null?null:c.ov);q.ok=l?l.ok:c.ok;
     let m=nextMove(q,C);if(Object.prototype.hasOwnProperty.call(q,'trip'))c.trip=q.trip;if(Object.prototype.hasOwnProperty.call(q,'dest'))c.dest=q.dest;
     if(Object.prototype.hasOwnProperty.call(q,'trT'))c.trT=q.trT;if(!m){c.ng=1;break;}P_.push(m);}}
@@ -2542,21 +2554,24 @@ function trZones(){const M=TR.zn,mv=TR.mv,ut=TR.ut;M.clear();mv.clear();ut.clear
   const add=v=>{if(v.za==null){const t=DIRS[v.dt],cx=v.r%N+.5,cz=((v.r/N)|0)+.5;let a=1;for(const p of v.P.pts){const x=p[0]-cx,z=p[1]-cz,o=-x*t[1]+z*t[0];if(Math.abs(o-.17)<.15)a=Math.min(a,x*t[0]+z*t[1]+.5);}v.za=Math.max(.02,a-.1);}const K=v.r*8+OPP(v.dt);M.set(K,Math.min(v.za,M.has(K)?M.get(K):9));};
   for(const v of V15.pk)if(v.go&&!v.done)add(v);if(E.v6&&E.v6.ev)for(const v of E.v6.ev)if(v.st==='out'&&v.ok2)add(v);}
 /* place libre au début d'une voie (sortie de carrefour) : on ne s'engage que si l'on peut en ressortir */
+/* v210 : o est coincé derrière v (même file, ou il doit d'abord passer par la place de v) : sa réservation ne peut pas bloquer v. Avant, la première attendait
+   la place promise à celles de derrière, qui attendaient la première : toute la rue restait arrêtée devant un croisement vide. */
+function trBeh(o,v,j){if(o.i===v.i&&o.from===v.from)return o.t<v.t||(o.t===v.t&&o.id>v.id);let f=OPP(o.to);if(o.pl)for(const m of o.pl){if(m.ov!=null||m.j===j)return false;if(m.j===v.i)return f===v.from;f=OPP(m.to);}return false;}
 function trExitFree(j,from,v,ut){const K=j*8+from,A=TR.lanes.get(K);let room=1.02,mv=0;if(A)for(const o of A){if(o===v)continue;if(o.from===o.to&&o.t<.6)return false;const L=trLen(o.i,o.from,o.to,null),b=o.t*L-(o.hl||.102);if(b<room){room=b;mv=o.v||0;}}
-  room+=Math.min(.6,mv*1.1);const X=TR.xk.get(K);if(ut&&X&&[...X].some(o=>o!==v))return false;if(X)for(const o of X)if(o!==v&&!(o.i===j&&o.from===from))room-=2*(o.hl||.102)+.07;return room>=2*(v.hl||.102)+.05;}
+  room+=Math.min(.6,mv*1.1);const X=TR.xk.get(K);if(ut&&X&&[...X].some(o=>o!==v&&!trBeh(o,v)))return false;if(X)for(const o of X)if(o!==v&&!(o.i===j&&o.from===from)&&!trBeh(o,v))room-=2*(o.hl||.102)+.07;return room>=2*(v.hl||.102)+.05;}
 function trDrop(v){if(!v.rs)return;for(const j of v.rs){const A=TR.rsv.get(j);if(A){const k=A.findIndex(r=>r.v===v);if(k>=0)A.splice(k,1);if(!A.length)TR.rsv.delete(j);}}v.rs=null;if(v.xk!=null){const X=TR.xk.get(v.xk);if(X){X.delete(v);if(!X.size)TR.xk.delete(v.xk);}v.xk=null;}}
 /* v140 : pour tourner à gauche au vert, on laisse passer ceux qui arrivent en face (comme en vrai) */
 function trOnc(j,f,v){const g=OPP(f),k=roadNb(j,g);if(k<0||g>3)return false;for(let d=0;d<4;d++){if(d===f)continue;const A=TR.lanes.get(k*8+d);if(A)for(const o of A){if(o===v||o.to!==f||o.from===o.to)continue;const m=o.pl&&o.pl[0];if(!m||m.j!==j||m.ov!=null||m.to===((g+1)&3)||o.why===4||(o.bt||0)>2.5)continue;if((1-o.t)*trLen(o.i,o.from,o.to,null)<TR.oy+(o.v||0)*.3)return true;}}return false;}
 /* réserver la suite de carrefours devant v ; renvoie 0 si accordé, sinon la raison (1 feu, 2 piéton, 3 croisement, 4 sortie pleine) */
 function trAsk(v,bc){
-  const L=[];let to=v.to,ex=null;for(const m of v.pl){if(m.ov==null&&trJ(m.j)&&L.length<3){L.push([m.j,OPP(to),m.to]);to=m.to;}else{ex=m;break;}}
+  const L=[];let to=v.to,ex=null;for(const m of v.pl){if(m.ov==null&&trJ(m.j)&&L.length<7){L.push([m.j,OPP(to),m.to]);to=m.to;}else{ex=m;break;}}
   if(!L.length)return 0;const PX_=V15.pedX;
   let lit=0;const s0=v.stop==null?0:v.stop,wait=v.jq==null?0:E.t-v.jq;
   for(const [j,f,t] of L){if(!bc&&SIG[j]&&f<4&&!lit){lit=1;const a=f&1,u=sigPh(j,a),left=t===((f+1)&3);   /* v140 : un seul feu par groupe ; à l'orange on passe si l'on ne peut plus s'arrêter, ou si l'on attendait au milieu pour tourner */
       if(u>=SIG_G&&!(u<SIG_G+SIG_A&&s0<(v.v||0)*(v.v||0)/6)&&!(left&&u<SIG_G+SIG_A+.2&&wait>1.5&&s0<.12))return 1;}
     if(SIG[j]&&f<4&&t===((f+1)&3)&&sigPh(j,f&1)<SIG_G&&trOnc(j,f,v))return 3;
     if(PX_.size&&((f<4&&PX_.has(j*5+f))||(t<4&&PX_.has(j*5+t))))return 2;
-    const A=TR.rsv.get(j);if(A&&A.length){for(const r of A)if(r.v!==v&&trHit(j,f,t,r))return 3;}
+    const A=TR.rsv.get(j);if(A&&A.length){for(const r of A)if(r.v!==v&&trHit(j,f,t,r)&&!trBeh(r.v,v,j))return 3;}
     const W=TR.cl.get(j);if(W)for(const w of W)if(w.v!==v&&trCross(f,t,w.f,w.t))return 3;}
   if(ex&&ex.ov==null&&!trJ(ex.j)&&!trExitFree(ex.j,OPP(to),v,ex.to===OPP(to))){v.full=1;return 4;}
   const keep=v.rs&&v.rs.includes(v.i)&&trJ(v.i);trDrop(v);v.rs=[];if(keep)L.unshift([v.i,v.from,v.to]);for(const [j,f,t] of L){let A=TR.rsv.get(j);if(!A)TR.rsv.set(j,A=[]);A.push({v,f,t});v.rs.push(j);}
@@ -2568,12 +2583,14 @@ function trRequests(L){
   TR.cl.clear();for(const [j,A] of TR.rsv){for(let k=A.length-1;k>=0;k--){const r=A[k];if(r.v.dead||r.v.off||!r.v.rs)A.splice(k,1);}if(!A.length)TR.rsv.delete(j);}
   const Q=[];for(const v of L){if(v.off||v.ov!=null)continue;
     if(v.rs){if(!v.rs.includes(v.i)&&!(v.pl.length&&v.rs.includes(v.pl[0].j))&&v.t*trLen(v.i,v.from,v.to,null)>(v.hl||.1)*.8)trDrop(v);}
-    if(v.rs){let f=OPP(v.to),bad=false;for(const m of v.pl){if(m.ov!=null||!v.rs.includes(m.j))break;const r=(TR.rsv.get(m.j)||[]).find(r=>r.v===v);if(!r||r.f!==f||r.t!==m.to){bad=true;break;}f=OPP(m.to);}if(bad)trDrop(v);}   /* sa route a changé : nouvelle demande */
+    if(v.rs&&v.rs.length>1&&v.t*trLen(v.i,v.from,v.to,null)>(v.hl||.1)+.03){const K=[[v.i,v.from]];let f=OPP(v.to);for(const m of v.pl){if(m.ov!=null)break;K.push([m.j,f]);f=OPP(m.to);}
+      for(const j of new Set(v.rs)){const A=TR.rsv.get(j);if(!A)continue;for(let q=A.length-1;q>=0;q--)if(A[q].v===v&&!K.some(k=>k[0]===j&&k[1]===A[q].f)){A.splice(q,1);const w=v.rs.indexOf(j);if(w>=0)v.rs.splice(w,1);}if(!A.length)TR.rsv.delete(j);}}   /* v210 : carrefour déjà traversé : libre tout de suite pour les autres */
+    if(v.rs){let f=OPP(v.to),bad=false;for(const m of v.pl){if(m.ov!=null||!v.rs.includes(m.j))break;if(!(TR.rsv.get(m.j)||[]).some(r=>r.v===v&&r.f===f&&r.t===m.to)){bad=true;break;}f=OPP(m.to);}if(bad)trDrop(v);}   /* sa route a changé : nouvelle demande */
     if(trJ(v.i)&&!(v.rs&&v.rs.includes(v.i))){let A=TR.rsv.get(v.i);if(!A)TR.rsv.set(v.i,A=[]);A.push({v,f:v.from,t:v.to});v.rs=(v.rs||[]).concat([v.i]);}
     v.stop=null;const m=v.pl[0];if(!m||m.ov!=null||!trJ(m.j))continue;if(v.rs&&v.rs.includes(m.j)){const late=!v.pri&&!trJ(v.i)&&SIG[m.j]&&v.to<4&&sigState(m.j,v.to&1)!==0&&(1-v.t)*trLen(v.i,v.from,v.to,null)-(v.hl||.1)-.028>(v.v||0)*(v.v||0)/6+.05;if(!late&&(trJ(v.i)||trFirst(v,m.j)))continue;trDrop(v);}const Ln=trLen(v.i,v.from,v.to,null),d=(1-v.t)*Ln-(v.hl||.1)-.028;v.stop=d;if(d<.75){if(v.jq==null)v.jq=E.t;Q.push(v);}}
   Q.sort((a,b)=>(a.pri?a.jq-30:a.jq)-(b.pri?b.jq-30:b.jq));
   for(const v of Q){if(!trFirst(v,v.pl[0].j)){v.why=5;v.jq=E.t;continue;}v.why=trAsk(v,v.pri);if(!v.why)v.stop=null;
-    else if(v.why===3&&!SIG[v.pl[0].j]&&E.t-v.jq>2.5&&v.stop<.12){const m=v.pl[0];let A=TR.cl.get(m.j);if(!A)TR.cl.set(m.j,A=[]);A.push({v,f:OPP(v.to),t:m.to});}}}   /* attend depuis longtemps : les nouveaux venus ne lui passent plus devant */
+    else if(v.why===3&&!SIG[v.pl[0].j]&&E.t-v.jq>2.5&&v.stop<.12){let f=OPP(v.to),n=0;for(const m of v.pl){if(m.ov!=null||!trJ(m.j)||(n++&&(n>7||E.t-v.jq<8)))break;let A=TR.cl.get(m.j);if(!A)TR.cl.set(m.j,A=[]);A.push({v,f,t:m.to});f=OPP(m.to);}}}}   /* v210 : toute la suite de carrefours, pas seulement le premier */   /* attend depuis longtemps : les nouveaux venus ne lui passent plus devant */
 /* avance d'un véhicule : renvoie la distance parcourue */
 function trMove(v,dt,cruise){
   let D=9;if(v.stop!=null)D=Math.min(D,Math.max(0,v.stop));const L=trLen(v.i,v.from,v.to,v.ov),PX_=V15.pedX;
@@ -2581,7 +2598,7 @@ function trMove(v,dt,cruise){
     const m=v.pl[0];if(m&&m.ov==null&&!trJ(m.j)&&(PX_.has(m.j*5+OPP(v.to))||PX_.has(m.j*5+4))){const e=PX_.has(m.j*5+OPP(v.to))?.02:.42;if(v.t<.97||e>.1)D=Math.min(D,Math.max(0,(1-v.t)*L+e-h));}}
   if(TR.zn.size&&v.ov==null){const h=v.hl||.102,p=v.t*L+h,a=TR.zn.get(v.i*8+v.from),m=v.pl[0],b=m&&m.ov==null?TR.zn.get(m.j*8+OPP(v.to)):null;if(a!=null&&p<a+.03)D=Math.min(D,Math.max(0,a-p));if(b!=null)D=Math.min(D,Math.max(0,L+b-p));}
   if(v.ov==null){const h=v.hl||.102,m=v.pl[0],um=TR.um;   /* demi-tour : un seul à la fois, et seulement quand l'autre voie est libre */
-    if(v.from===v.to&&v.from<4&&v.t*L+h<.22){const o=um.get(v.i),A=TR.lanes.get(v.i*8+OPP(v.from));if((o&&o!==v)||TR.mv.has(v.i)||evHalt(v.i,null,v)||(A&&A.some(q=>q!==v&&(q.from===q.to?q.t*UT_LEN+(q.hl||.1)>=.22&&q.t<.86:q.t<.8))))D=Math.min(D,Math.max(0,.2-h-v.t*L));else um.set(v.i,v);}
+    if(v.from===v.to&&v.t*L+h<.22){const o=um.get(v.i),A=TR.lanes.get(v.i*8+OPP(v.from));if((o&&o!==v)||TR.mv.has(v.i)||evHalt(v.i,null,v)||(A&&A.some(q=>q!==v&&(q.from===q.to?q.t*UT_LEN+(q.hl||.1)>=.22&&q.t<.86:q.t<.8))))D=Math.min(D,Math.max(0,.2-h-v.t*L));else um.set(v.i,v);}
     else if(m&&m.ov==null&&v.from!==v.to){const o=um.get(m.j);if((o&&o!==v&&o.from!==OPP(v.to)&&v.t<.999)||(m.to===OPP(v.to)&&TR.mv.has(m.j)))D=Math.min(D,Math.max(0,(1-v.t)*L-h-.02));}}
   if(wkAhead(v)||bkAhead(v))D=0;
   if(v.ov==null){D=Math.min(D,pgRoom(v,.2+(v.v||0)*(v.v||0)/5,(s,o)=>trAhead(v,s,o)));if(noCar(v.i)||showBlocked(v.i))cruise=Math.min(cruise,.42);}   /* v189 : jamais dans quelqu'un ; au pas dans une rue piétonne */
@@ -2594,18 +2611,20 @@ function trMove(v,dt,cruise){
   v.t+=adv/L;return adv;}
 function trNextTile(v){const m=v.pl.shift();if(!m)return false;const L0=trLen(v.i,v.from,v.to,v.ov),over=(v.t-1)*L0;v.from=OPP(v.to);v.i=m.j;v.to=m.to;v.ov=m.ov==null?null:m.ov;v.ok=m.ok;v.exit=m.exit||0;v.t=Math.max(0,over)/trLen(v.i,v.from,v.to,v.ov);return true;}
 /* itinéraire en tenant compte du sens de marche (pas de demi-tour sauf au bout d'une impasse) ; arrivée du bon côté de la rue (dt) */
-const _rtP=new Int32Array(NN*4),_rtQ=new Int32Array(NN*4);
-const _rtD=new Int32Array(NN*4),_rtB=Array.from({length:32},()=>[]);
+const _rtP=new Int32Array(NN*8);
+const _rtD=new Int32Array(NN*8),_rtB=Array.from({length:32},()=>[]);
 function rtCost(j){const t=trf[j];return (road[j]===2?2:road[j]===3?3:4)+(t>130?9:t>100?6:t>75?3:t>50?1:0);}   /* v206 : une rue bouchée est longue, une avenue est rapide */
 function carRoute(a,h,b,dt,any){   /* état = case × sens d'arrivée h (null : départ libre) ; v206 : le chemin le plus RAPIDE (avant : le plus court, donc tous dans la même rue) */
   if(a<0||b<0||!road[a]||!road[b])return null;_rtP.fill(-2);_rtD.fill(1e9);for(const B of _rtB)B.length=0;let left=0,alt=-1,hit=-1;
-  for(const d of h!=null&&h<4?[h]:[0,1,2,3]){const s=a*4+d;_rtP[s]=-1;_rtD[s]=0;_rtB[0].push(s);left++;}
-  for(let c=0;left>0&&hit<0;c++){const B=_rtB[c&31];for(let q=0;q<B.length;q++){const s=B[q];left--;if(_rtD[s]!==c)continue;const i=s>>2,d=s&3;if(i===b){if(dt==null||d===dt){hit=s;break;}if(alt<0)alt=s;}
-    let n=0;for(let e=0;e<5;e++){if(e===4){if(n)break;}else if(e===OPP(d))continue;const g=e===4?OPP(d):e,j=roadNb(i,g);if(j<0||(!any&&j!==b&&(noCar(j)||showBlocked(j))))continue;n++;const q2=j*4+g;if(any&&j!==b&&showBlocked(j))continue;
-      const w=c+(any?4:rtCost(j)+(g!==d?1:0));if(w<_rtD[q2]){_rtD[q2]=w;_rtP[q2]=s;_rtB[w&31].push(q2);left++;}}}B.length=0;}
-  if(hit<0)hit=alt;if(hit<0)return null;const p=[];let s=hit;while(s>=0){p.push(s>>2);s=_rtP[s];}return p.reverse();}
+  for(const d of h!=null?[h]:[0,1,2,3,4,5,6,7]){const s=a*8+d;_rtP[s]=-1;_rtD[s]=0;_rtB[0].push(s);left++;}
+  for(let c=0;left>0&&hit<0;c++){const B=_rtB[c&31];for(let q=0;q<B.length;q++){const s=B[q];left--;if(_rtD[s]!==c)continue;const i=s>>3,d=s&7;if(i===b){if(dt==null||d===dt){hit=s;break;}if(alt<0)alt=s;}
+    let n=0;const od=OPP(d),hz=dg[i]>0;for(let ps=0;ps<3&&!n;ps++)for(let g=0;g<8;g++){if(g>3&&!hz)break;if(ps===2?g!==od:g===od||(hz&&hairpin(od,g))!==(ps===1))continue;const j=roadNb(i,g);if(j<0||(!any&&j!==b&&(noCar(j)||showBlocked(j))))continue;n++;const q2=j*8+g;if(any&&j!==b&&showBlocked(j))continue;   /* v210 : les diagonales sont de vraies rues ; tout droit et virages normaux d'abord, épingle s'il n'y a rien d'autre, demi-tour en dernier */
+      const w=c+(any?4:rtCost(j)+(g!==d?1:0))+(g>3?1:0);if(w<_rtD[q2]){_rtD[q2]=w;_rtP[q2]=s;_rtB[w&31].push(q2);left++;}}}B.length=0;}
+  if(hit<0)hit=alt;if(hit<0)return null;const p=[];let s=hit;while(s>=0){p.push(s>>3);s=_rtP[s];}return p.reverse();}
+/* v210 : trajet qui repasse au même endroit en moins de 9 cases (demi-tour en tournant autour d'un mini-carré de rues) : refusé */
+function loopy(P_,i){const A=[i].concat(P_);for(let q=2;q<A.length;q++)for(let e=Math.max(0,q-8);e<q-1;e++)if(A[e]===A[q]&&A[e+1]!==A[q-1])return true;return false;}   /* A[e+1] = A[q-1] : vrai demi-tour au bout d'une impasse, permis */
 /* envoyer une voiture déjà en route vers une place précise B */
-function carSend(c,B){const l=c.pl&&c.pl.length?c.pl[c.pl.length-1]:{j:c.i,to:c.to,ov:c.ov},a=l.ov==null&&l.to<4?roadNb(l.j,l.to):-1;if(a<0||l.exit)return false;const P_=carRoute(a,l.to,B.r,B.dt);if(!P_||P_.length>60)return false;
+function carSend(c,B){const l=c.pl&&c.pl.length?c.pl[c.pl.length-1]:{j:c.i,to:c.to,ov:c.ov},a=l.ov==null?roadNb(l.j,l.to):-1;if(a<0||l.exit)return false;const P_=carRoute(a,l.to,B.r,B.dt);if(!P_||P_.length>60||loopy(P_,l.j))return false;
   c.car=1;c.trip={path:P_,k:0,b:B.r,dt:B.dt,sp:B.sp||null,G:B.G||null,t0:E.t};if(B.sp)V15.pkRes.set(B.sp,E.t+120);return true;}
 /* zone libre autour d'un point (pour s'insérer dans la circulation) : personne dessus, personne qui arrive */
 function trClear(x,z,hx,hz,me,soft){const G_=E._cg;if(!G_)return true;const ti=Math.floor(x),tj=Math.floor(z);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const A=G_.get((tj+dz)*N+ti+dx);if(A)for(const o of A){if(o===me||o.px==null)continue;const ox=o.px-x,oz=o.pz-z,al=ox*hx+oz*hz,la=Math.abs(ox*hz-oz*hx);if(la>.16)continue;if(Math.abs(al)<.3)return false;
@@ -2627,15 +2646,15 @@ function parkAt(i){const R=lotRoad(i);const fs=pkFree(i,R);if(fs)return fs;
 function tripMake(c,fromTile,h0){
   tripLists();if(!_tpH.length)return false;if(c.trT>E.t)return false;c.trT=E.t+1.5+Math.random();
   const h=hourNow(),night=h<6||h>=22,home=night||(h>=16.5&&h<20)||Math.random()<.45,L=home?_tpH:h<10&&_tpW.length?_tpW:_tpS.length?_tpS:_tpW;
-  for(let k=0;k<5;k++){const i=rpick(Math.random()<.8&&L.length?L:_tpH),B=parkAt(i);if(!B||B.r===fromTile)continue;const P_=carRoute(fromTile,h0,B.r,B.dt);if(!P_||P_.length<3||P_.length>90||(k<4&&P_.some((p,q)=>q>1&&P_[q-2]===p)))continue;
+  for(let k=0;k<5;k++){const i=rpick(Math.random()<.8&&L.length?L:_tpH),B=parkAt(i);if(!B||B.r===fromTile)continue;const P_=carRoute(fromTile,h0,B.r,B.dt);if(!P_||P_.length<3||P_.length>90||loopy(P_,c.i)||(k<4&&P_.some((p,q)=>q>1&&P_[q-2]===p)))continue;
     if(B.sp)V15.pkRes.set(B.sp,E.t+120);c.trip={path:P_,k:0,b:B.r,dt:B.dt,sp:B.sp||null,G:B.G||null,t0:E.t};return true;}
   return false;}
 /* direction à prendre en entrant sur la case j (c.to = sens de marche) */
 function tripDir(c,j,o){
   let T=c.trip;if(!T&&c.car&&!c.leave){if(tripMake(c,j,c.to))T=c.trip;}if(!T)return null;
   let k=T.path[T.k+1]===j?T.k+1:T.path.indexOf(j,Math.max(0,T.k-1));
-  if(k<0){const P_=(T.re||0)>8?null:carRoute(j,c.to,T.b,T.dt);if(!P_||P_.length<2){c.trip=null;return null;}T.re=(T.re||0)+1;T.path=P_;T.k=0;k=0;}
-  T.k=k;if(k>=T.path.length-1)return o.includes(c.to)?c.to:null;const nx=T.path[k+1],d=o.find(d=>d<4&&roadNb(j,d)===nx);return d==null?null:d;}
+  if(k<0){const P_=(T.re||0)>8?null:carRoute(j,c.to,T.b,T.dt);if(!P_||P_.length<2||loopy(P_,c.i)){c.trip=null;return null;}T.re=(T.re||0)+1;T.path=P_;T.k=0;k=0;}
+  T.k=k;if(k>=T.path.length-1)return o.includes(c.to)?c.to:null;const nx=T.path[k+1],d=o.find(d=>roadNb(j,d)===nx);return d==null?null:d;}
 /* arrivée : elle entre dans sa place / son garage si la voie est libre, sinon elle attend un peu puis refait un tour */
 /* un camion arrêté contre le trottoir bouche l'entrée de ce côté de la rue */
 function evHalt(i,from,me){return !!(E.v6&&E.v6.ev&&E.v6.ev.some(q=>q!==me&&q.st==='stay'&&q.i===i&&(from==null||q.from===from)));}
@@ -2673,7 +2692,7 @@ function trStep(dt){
         if(c.dest!=null&&Math.abs(c.i%N-c.dest%N)+Math.abs(((c.i/N)|0)-((c.dest/N)|0))<2)c.dest=null;}
       if(c.exit&&c.t*trLen(c.i,c.from,c.to,c.ov)>.99-(c.hl||.1))c.dead=dead=true;
       if(c.dead){trGone(c);continue;}
-      if((c.bt||0)>14){c.bt=8;if(!seenXZ(c.px,c.pz)){trDrop(c);if(spawnCar(c,C)){c.bt=0;trPlan(c,C);}}else if(c.why===4||c.why===3){c.trip=null;c.trT=E.t+6;c.pl.length=0;trPlan(c,C);c.jq=null;}}   /* trop longtemps arrêtée : elle choisit une autre rue */
+      if((c.bt||0)>14){c.bt=8;if(!seenXZ(c.px,c.pz)){trDrop(c);if(spawnCar(c,C)){c.bt=0;trPlan(c,C);}}else if((c.why===4||c.why===3)&&!trJ(c.i)){c.trip=null;c.trT=E.t+6;c.pl.length=0;trPlan(c,C);}}   /* v210 : elle garde son tour (avant : elle repassait derrière tout le monde) */   /* trop longtemps arrêtée : elle choisit une autre rue */
       trAt(c.i,c.from,c.to,c.t,_tro,c.ov);c.px=_tro[0]-Math.cos(_tro[2])*(c.lat||0);c.pz=_tro[1]+Math.sin(_tro[2])*(c.lat||0);c.pa=c.mg>E.t&&c.pa!=null?angLerp(c.pa,_tro[2],Math.min(1,dt*6)):_tro[2];
       c.sc=c.exit&&c.t>.8&&edgePort(c.i)<0?clamp((1-c.t)/.2,.02,1):c.sc!=null&&c.sc<1?Math.min(1,c.sc+dt*1.8):1;}
     if(dead)C.list=C.list.filter(c=>!c.dead);}
@@ -7698,7 +7717,8 @@ function spWire(box){
 function spSync(){
   const box=$('cty-sp');if(!box)return;
   const st=typeof window.spGetState==='function'?window.spGetState():null;
-  const mode=!st?'none':st.on?'on':'off';
+  if(st&&st.site)st.has=true;
+  const mode=!st?'none':st.on||st.site?'on':'off';   /* v210 : la musique du site aussi, même sans compte relié */
   if(box.dataset.m!==mode){box.dataset.m=mode;_spKey='';
     box.className='cty-sp'+(mode==='off'?' off':'');
     box.style.display=mode==='none'?'none':'';
@@ -8077,6 +8097,7 @@ function ovpY(c){const s=S.ovs[c.ov];if(!s)return 0;return c.ok===1?OVP_H*c.t:c.
 function dirsAt(j,from){const o=[];for(let d=0;d<8;d++)if(d!==from&&roadNb(j,d)>=0)o.push(d);const L=OVE.get(j);if(L)for(const e of L)if(e.d!==from&&!o.includes(e.d))o.push(e.d);return o;}
 function pickDir(c,j,o){
   if(c.trip||(c.car&&c.ov==null)){const d=tripDir(c,j,o);if(d!=null)return d;}   /* v84 : trajet logique */
+  if(o.length>1&&c.ov==null&&(dg[j]||dg[c.i])){const q=o.filter(d=>{const k=roadNb(j,d);return k<0||!linked(c.i,k);});if(q.length)o=q;}   /* v210 : jamais deux côtés d'un triangle quand la rue directe existe */
   if(o.length>1){const q=o.filter(d=>{const k=roadNb(j,d);return k<0||!TR.de[k];});if(q.length)o=q;}   /* v140 : on n'entre plus dans une impasse sans raison (les demi-tours bloquaient le carrefour au vert) */
   if(c.dest!=null&&Math.random()<.72){const dx=c.dest%N,dz=(c.dest/N)|0,x=j%N,z=(j/N)|0;let best=null,bd=1e9;
     for(const d of o){const v=Math.abs(x+DIRS8[d][0]-dx)+Math.abs(z+DIRS8[d][1]-dz);if(v<bd){bd=v;best=d;}}if(best!=null)return best;}
@@ -8090,10 +8111,10 @@ function nextMove(c,C){
   if(noCar(j)||(showBlocked(j)&&!showBlocked(c.i)))return null;   /* 14 nov. 2026 : aucun véhicule dans les rues piétonnes · v15 : ni sur le parcours du marathon (v75 : sauf pour en sortir) */
   let o=dirsAt(j,OPP(c.to)).filter(d=>{const k=roadNb(j,d);return k<0||(!noCar(k)&&(!showBlocked(k)||showBlocked(j)));});
   if(showBlocked(j)){const o2=o.filter(d=>{const k=roadNb(j,d);return k>=0&&!showBlocked(k);});if(o2.length)o=o2;}   /* sur le parcours fermé : on prend la première sortie */
+  if(o.length>1&&dg[j]){const f=OPP(c.to),q=o.filter(d=>!hairpin(f,d));if(q.length)o=q;}   /* v210 : pas de virage en épingle */
   if(!o.length){   /* v75 : impasse → demi-tour au bout de la rue · bord de la carte → la voiture quitte la ville (avant : elle disparaissait) */
     if(c.to<4&&edgeOut(j,c.to))return{j,to:c.to,ov:null,ok:0,exit:1};
-    if(c.to<4)return{j,to:OPP(c.to),ov:null,ok:0};
-    return null;}
+    return{j,to:OPP(c.to),ov:null,ok:0};}
   return{j,to:pickDir(c,j,o),ov:null,ok:0};
 }
 
@@ -9190,8 +9211,8 @@ function nearestSvc(types,x,z){let best=null,bd=1e9;for(const s of SV.values()){
 /* ── v139 : camions, bus scolaires, secours. Même moteur que les voitures (trStep). Ils sortent d'un garage et y rentrent ;
    à chaque arrêt ils se rangent contre le trottoir et mettent leurs feux. Camions-poubelles : voir yard* (décharge). ── */
 function evRoad(v){   /* v.path / v.pi → case, sens, cases suivantes */
-  const P_=v.path,n=P_.length,p=v.pi,D=(a,b)=>dirTo(a,b);v.i=P_[p];v.to=p<n-1?D(P_[p],P_[p+1]):null;v.from=p>0?D(P_[p],P_[p-1]):v.h0!=null?OPP(v.h0):v.to!=null?OPP(v.to):0;if(v.to==null)v.to=OPP(v.from);
-  v.ov=null;v.pl=[];for(let k=p+1;k<n&&k<=p+3;k++){const f=D(P_[k],P_[k-1]);v.pl.push({j:P_[k],to:k<n-1?D(P_[k],P_[k+1]):OPP(f),ov:null,ok:0});}v.pri=evBeacon(v);}
+  const P_=v.path,n=P_.length,p=v.pi,D=dirTo8;v.i=P_[p];v.to=p<n-1?D(P_[p],P_[p+1]):null;v.from=p>0?D(P_[p],P_[p-1]):v.h0!=null?OPP(v.h0):v.to!=null?OPP(v.to):0;if(v.to==null)v.to=OPP(v.from);
+  v.ov=null;v.pl=[];for(let k=p+1;k<n&&(k<=p+3||(k<=p+8&&trJ(P_[k-1])));k++){const f=D(P_[k],P_[k-1]);v.pl.push({j:P_[k],to:k<n-1?D(P_[k],P_[k+1]):OPP(f),ov:null,ok:0});}v.pri=evBeacon(v);}
 function evBeacon(v){return !!(v.st!=='ret'&&!v.calm&&(v.beacon!=null?v.beacon:EVK[v.k].beacon));}
 /* v189 : la case de vraie rue la plus proche de b (b est dans une rue piétonne ou fermée pour un spectacle : on s'arrête au bord) */
 function openTile(b){if(!noCar(b)&&!showBlocked(b))return b;const seen=new Set([b]),q=[b];for(let h=0;h<q.length&&h<120;h++)for(let d=0;d<4;d++){const j=roadNb(q[h],d);if(j<0||seen.has(j))continue;if(!noCar(j)&&!showBlocked(j))return j;seen.add(j);q.push(j);}return b;}
@@ -9204,7 +9225,7 @@ function evGoTo(v,b,G){
   else{const a=roadNb(v.r0,v.dt0);if(a<0)return false;P_=carRoute(a,v.dt0,b,G?G.dt:null,any);if(P_)P_=[v.r0].concat(P_);}
     if(P_)break;}
   if(!P_)return false;if(!G)if(!G)while(P_.length>2&&(trJ(P_[P_.length-1])||dirsAt(P_[P_.length-1],-1).length<2))P_.pop();if(P_.length<2)return false;
-  if(G&&(P_.length<2||dirTo(P_[P_.length-2],P_[P_.length-1])!==G.dt))return false;v.path=P_;v.pi=0;v.h0=v.st==='out0'?v.dt0:OPP(v.from!=null?v.from:OPP(v.dt0));v.G=G||null;return true;}
+  if(G&&(P_.length<2||dirTo8(P_[P_.length-2],P_[P_.length-1])!==G.dt))return false;v.path=P_;v.pi=0;v.h0=v.st==='out0'?v.dt0:OPP(v.from!=null?v.from:OPP(v.dt0));v.G=G||null;return true;}
 /* garage le plus proche d'une case (bâtiment public, usine, commerce d'abord) */
 function garNear(i0,lot){
   if(lot!=null&&svcAt[lot]){const s=SV.get(svcAt[lot]);for(let z=s.z;z<s.z+s.d;z++)for(let x=s.x;x<s.x+s.w;x++)for(let d=0;d<4;d++){const X=x+DIRS[d][0],Z=z+DIRS[d][1];if(X<0||Z<0||X>=N||Z>=N)continue;const r=Z*N+X;if(!road[r]||svcAt[r]||trJ(r))continue;const G=garOf(z*N+x,r);if(G)return G;}}
@@ -9219,7 +9240,7 @@ function evSend(k,from,to,opt){
   const v=Object.assign({k,path:null,pi:0,t:.5,st:'out0',w:0,stay:6,back:true,sp:EVK[k].sp,id:++_carId,big:true,lat:0,v:0},opt||{});
   const G=k==='move'?null:garNear(from,lot);
   if(G&&garBusy(G))return false;if(G){v.r0=G.r;v.dt0=G.dt;if(G.r===to||!evStop(v,to))return false;v.G0={lot:G.lot,r:G.r};garOut(v,G);}
-  else{if(seenXZ(from%N+.5,((from/N)|0)+.5)&&!edgeTile(from))return false;const d=[0,1,2,3].find(d=>{const j=roadNb(from,d);return j>=0&&!noCar(j);});if(d==null)return false;v.r0=from;v.dt0=d;if(!evGoTo(v,to))return false;v.st='go';v.h0=v.path[1]!=null?dirTo(v.path[0],v.path[1]):d;evRoad(v);if(edgePort(v.i)>=0)v.t=.17;trAt(v.i,v.from,v.to,v.t,_tro,null);v.px=_tro[0];v.pz=_tro[1];v.pa=_tro[2];}
+  else{if(seenXZ(from%N+.5,((from/N)|0)+.5)&&!edgeTile(from))return false;const d=[0,1,2,3].find(d=>{const j=roadNb(from,d);return j>=0&&!noCar(j);});if(d==null)return false;v.r0=from;v.dt0=d;if(!evGoTo(v,to))return false;v.st='go';v.h0=v.path[1]!=null?dirTo8(v.path[0],v.path[1]):d;evRoad(v);if(edgePort(v.i)>=0)v.t=.17;trAt(v.i,v.from,v.to,v.t,_tro,null);v.px=_tro[0];v.pz=_tro[1];v.pa=_tro[2];}
   V.ev.push(v);return true;}
 function edgeTile(i){const x=i%N,z=(i/N)|0;return x===0||z===0||x===N-1||z===N-1;}
 /* sortie d'un garage, en marche avant */
@@ -10842,10 +10863,11 @@ function drawRoad(c,i,x,z,px,pz){
       if(m===5){c.fillRect(px+sw+1.3,pz,.7,PX);c.fillRect(px+PX-sw-2,pz,.7,PX);}else{c.fillRect(px,pz+sw+1.3,PX,.7);c.fillRect(px,pz+PX-sw-2,PX,.7);}}
   }else{
     c.fillStyle='rgba(245,245,240,.9)';
-    {const mz=m&~ovpBits(i);if(rx[i]!==2)for(let k=sw+1.5;k<PX-sw-1;k+=3.4){if(mz&1)c.fillRect(px+k,pz+.6,1.7,sw-1.2);if(mz&4)c.fillRect(px+k,pz+PX-sw+.6,1.7,sw-1.2);
+    let tm=0;for(let d=0;d<4;d++)if(triArm(i,d))tm|=1<<d;   /* v210 : rien de peint du côté d'une diagonale qui coupe le coin */
+    {const mz=m&~ovpBits(i)&~tm;if(rx[i]!==2)for(let k=sw+1.5;k<PX-sw-1;k+=3.4){if(mz&1)c.fillRect(px+k,pz+.6,1.7,sw-1.2);if(mz&4)c.fillRect(px+k,pz+PX-sw+.6,1.7,sw-1.2);
       if(mz&8)c.fillRect(px+.6,pz+k,sw-1.2,1.7);if(mz&2)c.fillRect(px+PX-sw+.6,pz+k,sw-1.2,1.7);}}
     if(!rx[i]){c.fillStyle='rgba(245,245,240,.85)';   // lignes d'arrêt, côté droit de chaque arrivée
-      if(m&1)c.fillRect(px+sw,pz+sw+.6,H2-sw,1);if(m&4)c.fillRect(px+H2,pz+PX-sw-1.6,H2-sw,1);if(m&8)c.fillRect(px+sw+.6,pz+H2,1,H2-sw);if(m&2)c.fillRect(px+PX-sw-1.6,pz+sw,1,H2-sw);}
+      const m_=m&~tm;if(m_&1)c.fillRect(px+sw,pz+sw+.6,H2-sw,1);if(m_&4)c.fillRect(px+H2,pz+PX-sw-1.6,H2-sw,1);if(m_&8)c.fillRect(px+sw+.6,pz+H2,1,H2-sw);if(m_&2)c.fillRect(px+PX-sw-1.6,pz+sw,1,H2-sw);}
   }
   drawZebras(c,i,x,z,px,pz,m);   /* v15 : passages avant les ronds-points et au milieu de certaines rues */
   c.fillStyle='rgba(0,0,0,.16)';
@@ -12085,7 +12107,8 @@ function pedBFS(a,b){if(a<0||b<0)return null;if(a===b)return[a];const prev=new I
 function armAt(i,d){const x=i%N,z=(i/N)|0,X=x+DIRS[d][0],Z=z+DIRS[d][1];if(X<0||Z<0||X>=N||Z>=N)return false;return road[Z*N+X]>0;}
 function armCnt(i){let c=0;for(let d=0;d<4;d++)if(armAt(i,d))c++;return c;}
 // 0 : trottoir continu · 1 : passage piéton · 2 : pas de passage (on évite)
-function xKind(i,d){if(!armAt(i,d))return 0;if(rx[i]===2||SIG[i]||armCnt(i)>=3)return 1;const X=i%N+DIRS[d][0],Z=((i/N)|0)+DIRS[d][1],j=Z*N+X;if(rx[j]===2&&road[j])return 1;return 2;}
+function xKind(i,d){if(!armAt(i,d))return 0;if(triArm(i,d))return 2;if(rx[i]===2||SIG[i]||armCnt(i)>=3)return 1;const X=i%N+DIRS[d][0],Z=((i/N)|0)+DIRS[d][1],j=Z*N+X;if(rx[j]===2&&road[j])return 1;return 2;}
+function dirTo8(a,b){const x=Math.sign((b%N)-(a%N)),z=Math.sign(((b/N)|0)-((a/N)|0));return x&&z?(z<0?(x>0?4:7):x>0?5:6):dirTo(a,b);}
 function dirTo(a,b){const dx=(b%N)-(a%N),dz=((b/N)|0)-((a/N)|0);return dz<0?0:dx>0?1:dz>0?2:3;}
 // meilleur chemin d'un coin à l'autre dans la case i : [coût, coins, bras traversés]
 function inTile(i,ca,cb){if(ca===cb)return[0,[ca],[]];let best=null;
@@ -12953,7 +12976,7 @@ function recomputeSignals(){
   for(let i=0;i<NN;i++){
     if(!(road[i]===1||road[i]===3)||ter[i]||rx[i]===2)continue;
     if(rx[i]===1){SIG[i]=1;continue;}
-    if(!auto)continue;
+    if(!auto||triTile(i))continue;   /* v210 : pas de feu automatique dans un triangle de rues : on y passe chacun son tour */
     let deg=0,ave=road[i]===3,nb=false;
     for(let d=0;d<4;d++){const j=roadNb(i,d);if(j<0)continue;deg++;if(road[j]===3)ave=true;if(j<i&&SIG[j])nb=true;}
     if(deg<3||(nb&&!ave))continue;   // pas deux carrefours à feux collés dans les petites rues

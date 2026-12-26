@@ -168,10 +168,13 @@ function spVol(d){
   const st=window.spGetState?window.spGetState():{};const v=Math.max(0,Math.min(100,Math.round((+st.vol||50)+d)));try{window.spVolumeInput&&window.spVolumeInput(v);window.spVolumeCommit&&window.spVolumeCommit(v);}catch(e){}spToast(v?'volume_up':'volume_off','Volume '+v+' %');}
 /* touches natives de content.js qui doivent être « coupées » si on les a réattribuées */
 const NATIVE_ALIAS={'+':['+','='],'Space':['Space']};
+/* v210 : liste et feuille d'examen → les touches agissent sur la liste, jamais sur la question « une par une » cachée derrière
+   (avant : elles y répondaient en cachette, et la question ne se laissait plus cliquer à la souris) */
+const LV=()=>{const v=window.kcQView;return v&&v.S.on&&v.keyDo?v:null;};
 const RUN={
   ans0:()=>ans(0),ans1:()=>ans(1),ans2:()=>ans(2),ans3:()=>ans(3),ans4:()=>ans(4),
-  next:()=>{const b=$('kq-next');if(b&&!b.disabled){fn('nextQ');return;}const nr=$('qnrow'),nb=$('qnbtn');if(nr&&nr.style.display!=='none'&&nb)nb.click();},
-  prev:()=>fn('prevQ'),fav:()=>fn('khQuizFav'),boy:()=>fn('doBoycott'),
+  next:()=>{const v=LV();if(v)return v.keyDo('next');const b=$('kq-next');if(b&&!b.disabled){fn('nextQ');return;}const nr=$('qnrow'),nb=$('qnbtn');if(nr&&nr.style.display!=='none'&&nb)nb.click();},
+  prev:()=>{const v=LV();v?v.keyDo('prev'):fn('prevQ');},fav:()=>{const v=LV();v?v.keyDo('fav'):fn('khQuizFav');},boy:()=>{const v=LV();v?v.keyDo('boy'):fn('doBoycott');},
   crs:()=>{const b=$('kq-study-btn');if(!b)return;const was=document.body.classList.contains('kst-on');b.click();spToast(was?'right_panel_close':'menu_book',was?'Cours caché':'Cours affiché');},
   zin:()=>fn('changeQuizZoom',0.1),zout:()=>fn('changeQuizZoom',-0.1),
   search:()=>{const ov=$('search-overlay');if(ov&&ov.classList.contains('open'))return;fn('openSearch');},
@@ -199,7 +202,7 @@ const RUN={
   notes:()=>fn('kcNotesOpen'),
   amb:()=>{if(typeof window.kcAmbToggle!=='function')return;const on=window.kcAmbToggle();spToast(on?'graphic_eq':'pause',on?'Sons d’ambiance':'Sons d’ambiance en pause');}
 };
-function ans(n){const o=[...document.querySelectorAll('#qopts .ob:not(.ob-off)')][n];if(o){o.focus();o.click();}}
+function ans(n){const v=LV();if(v)return v.keyDo('ans',n);const o=[...document.querySelectorAll('#qopts .ob:not(.ob-off)')][n];if(o){o.focus();o.click();}}
 const custom=()=>{try{const o=JSON.parse(localStorage.getItem(KEYS)||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}};
 const keyOf=a=>{const c=custom();return Object.prototype.hasOwnProperty.call(c,a.id)?c[a.id]:a.def;};
 function combo(e){

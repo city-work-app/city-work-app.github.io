@@ -210,6 +210,13 @@ function ocrWorker(){
 }
 const inZ=(w,r)=>{const cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;return cx>r[0]&&cx<r[2]&&cy>r[1]&&cy<r[3];};
 /* images de la page sans (presque) aucun vrai mot dedans */
+/* v210 : mots d'un cadre à traduire. Avant : le milieu de la ligne devait être dedans, donc une ligne coupée par le bord du cadre restait en espagnol
+   (« Ac anticanales… » oublié, « presinápticos » traduit). Maintenant : ligne touchée = prise, et une case ou un petit paragraphe entamé est pris en entier. */
+function zoneWords(T,r,doc,X){
+  const S=new Set(T.words.filter(w=>{const h=w.y1-w.y0,l=w.x1-w.x0;return Math.min(w.y1,r[3])-Math.max(w.y0,r[1])>=h*.25&&Math.min(w.x1,r[2])-Math.max(w.x0,r[0])>=l*.3;}).map(w=>w.i));
+  if(S.size)splitBlocks(T,X,doc).forEach(b=>{const W=b.lines.flatMap(l=>l.w||[]),n=W.filter(w=>S.has(w.i)).length;if(n&&n<W.length&&(n/W.length>=.4||(b.lines.length<=4&&W.length<=16)))W.forEach(w=>S.add(w.i));});
+  return T.words.filter(w=>S.has(w.i));
+}
 async function ocrZones(doc,p){
   const T=await pageText(doc,p);if(!T)return [];
   if(!T.words.length)return [[0,0,1,1]];   /* page scannée */
@@ -379,21 +386,36 @@ async function pageText(doc,p){
 const LANGS=[['fr','Français'],['es','Español'],['en','English'],['pt','Português'],['it','Italiano'],['de','Deutsch'],['ar','العربية (arabe)'],['nl','Nederlands'],['ca','Català'],['eu','Euskara (basque)'],['gl','Galego'],['ro','Română'],['pl','Polski'],['tr','Türkçe'],['ru','Русский (russe)'],['uk','Українська (ukrainien)'],['zh-CN','中文 (chinois)'],['ja','日本語 (japonais)'],['ko','한국어 (coréen)'],['hi','हिन्दी (hindi)'],['bn','বাংলা (bengali)'],['ur','اردو (ourdou)'],['fa','فارسی (persan)'],['he','עברית (hébreu)'],['el','Ελληνικά (grec)'],['sv','Svenska'],['no','Norsk'],['da','Dansk'],['fi','Suomi'],['cs','Čeština'],['sk','Slovenčina'],['hu','Magyar'],['bg','Български (bulgare)'],['sr','Српски (serbe)'],['hr','Hrvatski'],['sl','Slovenščina'],['sq','Shqip (albanais)'],['lt','Lietuvių'],['lv','Latviešu'],['et','Eesti'],['vi','Tiếng Việt'],['th','ไทย (thaï)'],['id','Bahasa Indonesia'],['ms','Bahasa Melayu'],['tl','Filipino'],['sw','Kiswahili'],['am','አማርኛ (amharique)'],['yo','Yorùbá'],['wo','Wolof'],['ber','Tamazight (berbère)'],['hy','Հայերեն (arménien)'],['ka','ქართული (géorgien)'],['az','Azərbaycan'],['kk','Қазақ'],['uz','Oʻzbek'],['ta','தமிழ் (tamoul)'],['te','తెలుగు (télougou)'],['pa','ਪੰਜਾਬੀ (pendjabi)'],['ht','Kreyòl ayisyen'],['la','Latina']];
 const LN=c=>(LANGS.find(l=>l[0]===c)||[c,c])[1];
 const TRS={lang:LS('kp_k91_lang','fr'),eng:LS('kp_k91_eng','google'),hover:(()=>{try{if(!localStorage.getItem('kp_v132_hv')){localStorage.setItem('kp_v132_hv','1');localStorage.setItem('kp_k91_hover','0');}}catch(e){}return LS('kp_k91_hover','0')==='1';})()};   /* v132 : la traduction au survol est remise sur « non » une fois (elle se déclenchait en sélectionnant) */
-function hkey(to,s,eng){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (eng==='gemini'?'g:':'')+to+':'+h.toString(36)+':'+s.length;}
+function hkey(to,s,eng){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (eng==='gemini'?'g:':'2:')+to+':'+h.toString(36)+':'+s.length;}
 const MEM=new Map();
-async function gtx(text,to){
-  const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+encodeURIComponent(to)+'&dt=t&q='+encodeURIComponent(text));
+/* v210 : langue d'une page, d'après ses petits mots. Google la devine case par case et se trompe sur les textes courts
+   (« Ac anticanales de Ca++ » pris pour du français → pas traduit) : on lui donne alors la langue de la page. */
+const STOP={es:'el los las del y con por para una más es son que en se su al lo como años sueño también según',fr:'le les des du et avec par pour une plus est sont que dans se sa au ce comme ans aussi selon qui sur',en:'the of and with by for a more is are that in to its at as years also from on which',pt:'o os as do da e com por para uma mais é são que em se sua ao não anos também',it:'il lo gli della del e con per una più è sono che in si sua al non anni anche',de:'der die das und mit von für eine ist sind dass im zu nicht auch auf den',ca:'el els les del i amb per una més és són que en es seva al anys també'};
+const STP=Object.fromEntries(Object.entries(STOP).map(([k,v])=>[k,new Set(v.split(' '))])),DLG=new Map();
+function langOfWords(W){const c={};let n=0;for(const w of W){const t=w.toLowerCase().replace(/[^\p{L}]+/gu,'');if(!t)continue;n++;for(const k in STP)if(STP[k].has(t))c[k]=(c[k]||0)+1;if(/ñ|ción$|ciones$/.test(t))c.es=(c.es||0)+1.2;if(/tion$/.test(t)&&!/ción/.test(t)){c.fr=(c.fr||0)+.4;c.en=(c.en||0)+.4;}if(/ção$|ções$/.test(t))c.pt=(c.pt||0)+1.2;}
+  const o=Object.entries(c).sort((a,b)=>b[1]-a[1]);return o.length&&o[0][1]>=3&&(!o[1]||o[0][1]>=o[1][1]*1.25)?o[0][0]:'';}
+function pageLang(T,doc){const V=VV(),k=(V&&V.P&&V.P.id||'')+doc;if(T._lg==null)T._lg=langOfWords(T.words.map(w=>w.t));if(T._lg){const m=DLG.get(k)||{};m[T._lg]=(m[T._lg]||0)+T.words.length;DLG.set(k,m);return T._lg;}
+  const m=DLG.get(k);if(m)return Object.entries(m).sort((a,b)=>b[1]-a[1])[0][0];
+  /* page presque sans phrases (tableau) : on regarde les autres pages déjà lues du même document */
+  const W=[];for(const [q,t] of TXTR){if(t&&t.words&&String(q).includes(V&&V.P&&V.P.id||'\u0000'))W.push(...t.words.map(w=>w.t));if(W.length>4000)break;}return W.length?langOfWords(W):'';}
+/* v210 : mots seuls d'un tableau que Google traduit mal sans la phrase autour (« Pupilas » → « Élèves », « ROT » → « POURRIR ») */
+const GLO={es:{fr:(()=>{const o={};('rot=ROT;pupila=pupille;pupilas=pupilles;decremento=décrément;incremento=incrément;reposo=repos;sueño=sommeil;autonómico=autonome;autonómica=autonome;debilidad=faiblesse;mejora=amélioration;empeora=aggravation;frec=fréq.;alta frecuencia=haute fréquence;baja frecuencia=basse fréquence;musc proximal=muscles proximaux;musc distal=muscles distaux;del tumor=de la tumeur;soporte vital=assistance vitale;marcha=marche;fuerza=force;sensibilidad=sensibilité;reflejos=réflexes;clínica=signes cliniques;tratamiento=traitement;pronóstico=pronostic;pruebas=examens;varón=homme;varones=hommes;mujer=femme;mujeres=femmes;lactante=nourrisson;lactantes=nourrissons;acv=AVC;tac=TDM;rm=IRM;rmn=IRM;tce=TCE;lcr=LCR;pic=PIC;emg=EMG;eng=ENG;snc=SNC;snp=SNP;hta=HTA;epoc=BPCO;mmii=MI;mmss=MS;miembros inferiores=membres inférieurs;miembros superiores=membres supérieurs;dolor=douleur;tono=tonus;tos=toux;esputo=crachats;rodilla=genou;cadera=hanche;hombro=épaule;tobillo=cheville;codo=coude;muñeca=poignet;rótula=rotule;sí=oui;no=non;leve=léger;grave=grave;aguda=aiguë;agudo=aigu;crónica=chronique;crónico=chronique;derecha=droite;izquierda=gauche;vejiga=vessie;llenado=remplissage;vaciado=vidange;micción=miction;urgencia=urgence').split(';').forEach(p=>{const [a,b]=p.split('=');o[a]=b;});return o;})()}};
+function gloss(t,from,to){const G=(GLO[from]||{})[to];if(!G||t.length>46)return null;const one=s=>{const m=s.match(/^(\s*)(.*?)([\s.:;]*)$/),k=m[2].toLowerCase();if(!Object.prototype.hasOwnProperty.call(G,k))return null;let v=G[k];if(m[2].length>1&&m[2]===m[2].toUpperCase())v=v.toUpperCase();else if(/^\p{Lu}/u.test(m[2]))v=v[0].toUpperCase()+v.slice(1);return m[1]+v+m[3];};
+  const w=one(t);if(w!=null)return w;const P=t.split(/(,\s*)/);if(P.length<3)return null;const o=P.map((x,i)=>i%2?x:one(x));return o.some(x=>x==null)?null:o.join('');}
+async function gtx(text,to,from){
+  const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+(from||'auto')+'&tl='+encodeURIComponent(to)+'&dt=t&q='+encodeURIComponent(text));
   if(!r.ok)throw new Error('google '+r.status);const j=await r.json();
   return {t:(j[0]||[]).map(x=>x&&x[0]||'').join(''),from:j[2]||''};
 }
 /* v96 : beaucoup plus rapide — jusqu'à 120 paragraphes par appel (POST), plusieurs appels en même temps, balises de style gardées par Google */
 const gEsc=t=>String(t).split(/(<\/?a(?:\s+i=\d+)?>)/).map((x,i)=>i%2?x:x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')).join('');
 let GBACK=0;
-async function gtxPost(texts,to){
-  const r=await fetch('https://translate.googleapis.com/translate_a/t?client=gtx&sl=auto&tl='+encodeURIComponent(to)+'&format=html',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:texts.map(t=>'q='+encodeURIComponent(gEsc(t))).join('&')});
+async function gtxPost(texts,to,from,LG){
+  const r=await fetch('https://translate.googleapis.com/translate_a/t?client=gtx&sl='+(from||'auto')+'&tl='+encodeURIComponent(to)+'&format=html',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:texts.map(t=>'q='+encodeURIComponent(gEsc(t))).join('&')});
   if(!r.ok){if(r.status===429)GBACK=Date.now()+20000;throw new Error('google '+r.status);}
   let j=await r.json();if(texts.length===1&&Array.isArray(j)&&typeof j[0]==='string')j=[j];
   if(!Array.isArray(j)||j.length!==texts.length)throw new Error('google réponse');
+  if(LG)j.forEach((x,k)=>{LG[k]=Array.isArray(x)?x[1]:'';});
   return j.map((x,k)=>{const t=Array.isArray(x)?x[0]:x;return /<a i=\d+>/.test(texts[k])?t:unEnt(String(t).replace(/<\/?[a-z][^>]*>/gi,''));});
 }
 async function gtxOld(texts,to){
@@ -409,15 +431,26 @@ async function gtxOld(texts,to){
   return out;
 }
 async function pool(list,n,fn){let k=0;await Promise.all(Array.from({length:Math.min(n,list.length)},async()=>{while(k<list.length){const i=k++;await fn(list[i],i);}}));}
-async function gtxMany(texts,to){
+/* v210 : abréviations de cours écrites en entier avant d'être traduites (« Ac anticanales » = anticuerpos, pas un sigle) */
+const ABR=t=>t.replace(/\bAc(?=\.? anti)\.?/g,'Anticuerpos').replace(/\bMusc\b\.?/g,'Músculos').replace(/\bfrec\b\.?/g,'frecuente');
+async function gtxMany(texts,to,from){
+  if(from==='es'&&to!=='es')texts=texts.map(ABR);
   const out=new Array(texts.length),ch=[];let cur=null;
   texts.forEach((t,i)=>{const l=t.length+4;if(!cur||cur.ix.length>=120||cur.len+l>9000){cur={ix:[],len:0};ch.push(cur);}cur.ix.push(i);cur.len+=l;});
-  await pool(ch,4,async c=>{const T=c.ix.map(i=>texts[i]);let r=null;
-    if(Date.now()>GBACK){try{r=await gtxPost(T,to);}catch(e){}}
+  await pool(ch,4,async c=>{const T=c.ix.map(i=>texts[i]),LG=[];let r=null;
+    if(Date.now()>GBACK){try{r=await gtxPost(T,to,null,LG);}catch(e){}}
     if(!r)r=await gtxOld(T,to).catch(()=>T.map(()=>null));
-    c.ix.forEach((i,k)=>{out[i]=r[k];});});
+    c.ix.forEach((i,k)=>{out[i]=r[k];});
+    /* v210 : langue mal devinée → on redemande ces cases-là avec la langue de la page */
+    if(from&&from!==to){const same=(a,b)=>a.replace(/<[^>]*>|\s/g,'').toLowerCase()===String(b||'').replace(/<[^>]*>|\s/g,'').toLowerCase(),R=T.map((t,k)=>k).filter(k=>r[k]!=null&&/\p{L}{3}/u.test(T[k])&&T[k].length<90&&(same(T[k],r[k])||(LG[k]&&LG[k]!==from&&LG[k]!=='gl'&&LG[k]!=='ca'&&LG[k]!==to&&T[k].length<40)));
+      if(R.length)try{const z=await gtxPost(R.map(k=>T[k]),to,from);R.forEach((k,n)=>{if(z[n])out[c.ix[k]]=z[n];});}catch(e){}}});
+  /* v210 : rien ne reste en route. Google refuse parfois quand on demande beaucoup d'un coup : on patiente et on redemande seulement ce qui manque */
+  for(let n=0;n<3;n++){const M=out.map((t,i)=>t==null&&texts[i]?i:-1).filter(i=>i>=0);if(!M.length||!navigator.onLine)break;await new Promise(r=>setTimeout(r,[500,1500,3500][n]));
+    let g=null;try{g=n?await gtxAlt(M.map(i=>texts[i]),to,from):await gtxPost(M.map(i=>texts[i]),to);}catch(e){}if(!g)g=await gtxOld(M.map(i=>texts[i]),to).catch(()=>[]);M.forEach((i,k)=>{if(g[k]!=null)out[i]=g[k];});}
   return out;
 }
+/* 2e adresse de Google, quand la première refuse */
+async function gtxAlt(texts,to,from){const r=await fetch('https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl='+(from||'auto')+'&tl='+encodeURIComponent(to)+'&'+texts.map(t=>'q='+encodeURIComponent(t.replace(/<[^>]*>/g,''))).join('&'));if(!r.ok)throw new Error('google '+r.status);const j=await r.json();if(!Array.isArray(j)||j.length!==texts.length)throw new Error('google réponse');return j.map(x=>Array.isArray(x)?x[0]:x);}
 let GEM_MODEL=null,GEM_T=1,GEM_OFF=0;
 async function gemModel(key){
   if(GEM_MODEL)return GEM_MODEL;
@@ -459,7 +492,7 @@ const PEND=new Map();
 async function cached(src,keys){
   const out=new Array(src.length);keys.forEach((k,i)=>{if(!src[i]){out[i]='';return;}if(MEM.has(k))out[i]=MEM.get(k);});
   const miss=keys.map((k,i)=>out[i]==null?i:-1).filter(i=>i>=0);
-  if(miss.length){const got=await idbGetMany(miss.map(i=>keys[i]));miss.forEach((i,k)=>{if(got[k]!=null){out[i]=got[k];MEM.set(keys[i],got[k]);}});}
+  if(miss.length){const got=await idbGetMany(miss.map(i=>keys[i]));miss.forEach((i,k)=>{if(got[k]!=null&&!(got[k]===src[i]&&/\p{L}{3}/u.test(src[i]))){out[i]=got[k];MEM.set(keys[i],got[k]);}});}
   return out;
 }
 async function trCached(texts,to,eng){const src=texts.map(t=>fixText(t));return cached(src,src.map(s=>hkey(to,s,eng||'google')));}
@@ -475,7 +508,7 @@ async function translate(texts,to,opt){
       const real=new Array(need.length).fill(true);
       if(!res)res=new Array(need.length).fill(null);
       const bad=res.map((t,k)=>t==null?k:-1).filter(k=>k>=0);
-      if(bad.length){const g=eng==='gemini'?await translate(bad.map(k=>src[need[k]]),to,{eng:'google',quiet:true}):await gtxMany(bad.map(k=>src[need[k]]),to);bad.forEach((k,z)=>{res[k]=g[z];if(eng==='gemini')real[k]=false;});}
+      if(bad.length){const g=eng==='gemini'?await translate(bad.map(k=>src[need[k]]),to,{eng:'google',quiet:true,from:opt.from}):await gtxMany(bad.map(k=>src[need[k]]),to,opt.from);bad.forEach((k,z)=>{res[k]=g[z];if(eng==='gemini')real[k]=false;});}
       const put=[];need.forEach((i,k)=>{const t=res[k];if(t!=null){out[i]=t;if(real[k]){MEM.set(keys[i],t);put.push([keys[i],t]);}}});
       if(put.length)idbPutMany(put);
       return new Map(need.map((i,k)=>[keys[i],res[k]]));
@@ -682,21 +715,22 @@ const GPL=g=>g.runs.map(x=>x.t).join(' ').replace(/\s+/g,' ').trim();
 /* v96 : ce qui est déjà prêt (préparé d'avance) → affiché tout de suite, sans attendre Internet. Renvoie le nombre de paragraphes prêts */
 async function groupsReady(G,to,eng){
   const a=await trCached(G.map(g=>g.src),to,eng),b=await trCached(G.map(GPL),to,'google');let full=0,some=0;
-  G.forEach((g,k)=>{g.parts=null;
+  G.forEach((g,k)=>{g.parts=null;{const z=g.from&&g.runs.length===1?gloss(g.src,g.from,to):null;if(z!=null){g.parts=[{i:0,t:z}];full++;some++;return;}}
     if(a[k]!=null){const P=g.runs.length===1?[{i:0,t:unEnt(a[k])}]:parseTags(a[k],g.runs.length);if(P){g.parts=P;full++;some++;return;}}
     if(b[k]!=null){g.parts=[{i:0,t:unEnt(b[k])}];some++;}});
   return {full,some};
 }
 async function translateGroups(G,to,ctx,eng){
-  const out=await translate(G.map(g=>g.src),to,{ctx,quiet:true,eng});
+  const from=(G[0]||{}).from||'',GL=G.map(g=>g.runs.length===1&&from?gloss(g.src,from,to):null),ask=G.map((g,k)=>k).filter(k=>GL[k]==null),got=ask.length?await translate(ask.map(k=>G[k].src),to,{ctx,quiet:true,eng,from}):[],out=GL.slice();ask.forEach((k,n)=>{out[k]=got[n];});
   const redo=[];
   G.forEach((g,k)=>{const t=out[k];
+    if(GL[k]!=null){g.parts=[{i:0,t}];return;}
     if(t==null){g.parts=null;return;}
     if(g.runs.length===1){g.parts=[{i:0,t:unEnt(t)}];return;}
     const P=parseTags(t,g.runs.length);if(P)g.parts=P;else redo.push(g);});
   if(redo.length){   /* balises perdues : chaque morceau traduit à part (moins fluide, mais les couleurs restent) */
     const flat=[];redo.forEach(g=>g.runs.forEach(r=>flat.push(r.t)));
-    const tr=await translate(flat,to,{ctx,quiet:true,eng});let n=0;
+    const tr=await translate(flat,to,{ctx,quiet:true,eng,from});let n=0;
     redo.forEach(g=>{g.parts=g.runs.map((r,i)=>({i,t:(i?' ':'')+(tr[n++]||r.t)}));});
   }
   return G;
@@ -868,7 +902,7 @@ async function tdPage(el){
   webFonts();tdPrefetch();
   const St=await wordStyles(el,doc,p,T);if(!St){lay.dataset.k='';return;}
   const X=pxData(cv);
-  const G=splitBlocks(T,X,doc).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w),St,X)).filter(Boolean);
+  const G=splitBlocks(T,X,doc).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w),St,X)).filter(Boolean),lg0=pageLang(T,doc);G.forEach(g=>{g.from=lg0;});
   const live=()=>VV()&&S[doc]&&lay.dataset.k===key&&el.isConnected;
   const draw=()=>{lay._G=G;drawGroups(el,lay,G,T,X,'k91-tb-b');sgSync(el);};
   const first=!lay.childElementCount;
@@ -1387,7 +1421,7 @@ function tsAt(el,ws){const doc=el.dataset.doc,p=+el.dataset.p,set=new Set(ws.map
    Dès que des mots sont choisis (ou qu'on passe sur une question de l'annale), leur traduction est demandée en silence : le clic sur « Traduire » n'attend plus Internet. */
 async function tsGroups(el,doc,p,idx,skip){
   const T=await pageText(doc,p);if(!T)return null;const St=await wordStyles(el,doc,p,T,skip);if(!St)return null;const X=pxData(el.querySelector('canvas:not(.k91-bdc)')),set=new Set(idx);
-  return {T,X,G:splitBlocks(T,X,doc).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w).filter(w=>set.has(w.i)),St,X)).filter(Boolean)};
+  return {T,X,G:splitBlocks(T,X,doc).map(b=>prepGroup(T,b.lines.flatMap(l=>l.w).filter(w=>set.has(w.i)),St,X)).filter(Boolean).map((g,i,A)=>{g.from=pageLang(T,doc);return g;})};
 }
 const WARM=new Map();
 async function trWarm(el,idx,lang){
@@ -1395,7 +1429,7 @@ async function trWarm(el,idx,lang){
   const doc=el.dataset.doc,p=+el.dataset.p,to=lang||TRS.lang,V=VV();if(!V)return;
   const k=tkeyOf(V,doc,p)+':'+to+':'+idx[0]+':'+idx[idx.length-1]+':'+idx.length;if(WARM.has(k))return;if(WARM.size>400)WARM.clear();WARM.set(k,1);
   try{const R=await tsGroups(el,doc,p,idx);if(!R||!R.G.length)return;groupFams(el,R.G).forEach(fontReady);
-    const r=await translate(R.G.map(g=>g.src),to,{quiet:true,eng:'google'});if(r.some(x=>x==null))WARM.delete(k);}catch(e){WARM.delete(k);}
+    const r=await translate(R.G.map(g=>g.src),to,{quiet:true,eng:'google',from:R.G[0].from});if(r.some(x=>x==null))WARM.delete(k);}catch(e){WARM.delete(k);}
 }
 /* page d'annale sous la souris : toutes ses questions d'un coup (un seul appel) */
 let WQT=0;
@@ -1427,7 +1461,7 @@ async function zoneTr(el,r,o){   /* v166 : o.q = question de l'annale (kc-annq.j
       /* une petite zone dans une grande image : on ne lit que la zone */
       const big=Z.length===1&&(Z[0][2]-Z[0][0])*(Z[0][3]-Z[0][1])>(r[2]-r[0])*(r[3]-r[1])*1.8;
       await ocrPage(el,big?[r.slice()]:Z);say('Traduction…');}
-    const T=await pageText(doc,p),ws=T?T.words.filter(x=>inZ(x,r)):[];
+    const T=await pageText(doc,p),ws=T?zoneWords(T,r,doc,pxData(el.querySelector('canvas:not(.k91-bdc)'))):[];
     if(!ws.length){w.remove();if(window.kcZoneDo)window.kcZoneDo(el,r,'tr');return;}   /* rien de lisible : l'IA regarde l'image */
     const it={id:uid(),doc:el.dataset.doc,p,idx:ws.map(x=>x.i),z:r.slice(),lang:(o&&o.lang)||TRS.lang,rects:lineRects(T,ws)};if(o&&o.q)it.q=o.q;
     tsAt(el,ws).forEach(o=>{it.idx=[...new Set(it.idx.concat(o.idx))];tsRemove(o,true);});
@@ -1449,7 +1483,7 @@ async function tsDraw(it,anim){
   box.classList.toggle('k91-off',!!it.off);
   if(anim)box.innerHTML=it.rects.map(r=>`<i class="k91-tsw" style="${pos([r[0]-.003,r[1]-.002,r[2]+.003,r[3]+.002])}"></i>`).join('');
   const T=await pageText(it.doc,it.p);if(!T)return;webFonts();
-  if(it.z)it.idx=T.words.filter(x=>inZ(x,it.z)).map(x=>x.i);   /* les numéros des mots changent quand une autre image est lue */
+  if(it.z)it.idx=zoneWords(T,it.z,it.doc,pxData(cv)).map(x=>x.i);   /* les numéros des mots changent quand une autre image est lue */
   const GR=await tsGroups(el,it.doc,it.p,it.idx,it.mk&&new Set(it.mk.map(m=>m.id)));if(!GR)return;const {G,X}=GR;box._aft=()=>tsMarks(it,box);
   /* v174 : avec Gemini, la version Google (déjà prête) s'affiche tout de suite, puis Gemini la remplace */
   if(TRS.eng==='gemini'&&anim&&!it.off){try{const r=await groupsReady(G,it.lang,'gemini');if(r.full<G.length){await translateGroups(G,it.lang,null,'google');if(TS.includes(it)&&box.isConnected){drawGroups(el,box,G,T,X,'k91-ts-b',true);sgSync(el);}}}catch(e){}}
@@ -1459,6 +1493,7 @@ async function tsDraw(it,anim){
   const S=tdState(),force=!!(S&&S[it.doc]);
   const changed=G.some(g=>g.parts&&g.parts.map(x=>x.t).join('').trim()!==g.runs.map(x=>x.t).join(' ').trim());
   drawGroups(el,box,G,T,X,'k91-ts-b',force||changed);
+  {const ko=G.filter(g=>!g.parts&&/\p{L}{3}/u.test(GPL(g))).length;if(ko&&(it.re||0)<2){it.re=(it.re||0)+1;setTimeout(()=>{if(TS.includes(it))tsDraw(it);},6000);}else if(ko&&anim)notify(ko+(ko>1?' morceaux n’ont pas pu être traduits':' morceau n’a pas pu être traduit')+' : clique encore sur Traduire','err');}
   it.text=G.filter(g=>g.parts).map(g=>g.parts.map(x=>x.t).join('').trim()).join('\n');
   if(!changed&&!force&&anim){notify(`C’est déjà en ${LN(it.lang).replace(/\s*\(.*\)/,'').toLowerCase()}`,'ok');tsRemove(it,true);return;}
   if(anim){box.classList.remove('k91-in');void box.offsetWidth;box.classList.add('k91-in');inEnd(box);}
@@ -3108,7 +3143,7 @@ function header(){
     if(b.id==='k91-back'||b.id==='k91-fwd'){navGo(b.id==='k91-back'?-1:1);return;}
     if(b.id==='k93-tune'){topCustomize(b);return;}
     if(/^k96-ca/.test(b.id)){if(window.kc96)window.kc96(b.id.slice(6),b);return;}
-    if(b.id==='k91-mus'){if(typeof window.kcMusicDock==='function')window.kcMusicDock();else notify('Musique indisponible','err');}
+    if(b.id==='k91-mus'){if(typeof window.kcMusicDock==='function')window.kcMusicDock(b);else notify('Musique indisponible','err');}
     else if(b.id==='k91-amb'){if(typeof window.kcAmbOpen==='function')window.kcAmbOpen({currentTarget:b,stopPropagation(){}});}
     else if(b.id==='k91-night'){const on=!v.classList.contains('k91-night');v.classList.toggle('k91-night',on);SS('kp_k91_night',on?'1':'0');b.classList.toggle('on',on);if(on)nightAll(v);}
     else if(b.id==='k91-trb')trMenu(b);
@@ -3136,6 +3171,7 @@ function spBack(){
   /* v94 : le rang donné dans la barre du lecteur (style.order) restait → dans la barre de l'accueil, Spotify passait après les icônes et tout semblait déplacé */
   tb.style.removeProperty('order');delete tb.dataset.tk;if(!tb.getAttribute('style'))tb.removeAttribute('style');
   let home=H&&H.p&&H.p.isConnected?H.p:D.querySelector('header.topbar');
+  if(home&&home.matches('header.topbar')&&window.kcSpHome&&window.kcSpHome(tb))home=null;
   if(home){try{home.insertBefore(tb,H&&H.n&&H.n.parentNode===home?H.n:(home.matches('header.topbar')?home.children[1]||null:null));}catch(e){home.appendChild(tb);}}
   SP_EL=null;
 }
@@ -3413,7 +3449,7 @@ function stBtn(){
   const z=$('k96-zoom');['zoomout','zoomin'].forEach(k=>{const b=h.querySelector(`[data-st="${k}"]`);if(b)z.appendChild(b);});
   g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.st)return;e.stopPropagation();
     if(b.id==='k96-tune'){topCustomize(b,'st');return;}
-    if(b.id==='k96-mus'){if(typeof window.kcMusicDock==='function')window.kcMusicDock();return;}
+    if(b.id==='k96-mus'){if(typeof window.kcMusicDock==='function')window.kcMusicDock(b);return;}
     if(b.id==='k96-amb'){if(typeof window.kcAmbOpen==='function')window.kcAmbOpen({currentTarget:b,stopPropagation(){}});return;}
     if(b.id==='k96-night'){const on=!p.classList.contains('k91-night');p.classList.toggle('k91-night',on);SS('kp_k91_night',on?'1':'0');b.classList.toggle('on',on);if(on)nightAll(p);return;}
     if(b.dataset.n){if(window.kc96)window.kc96('nav',b);return;}

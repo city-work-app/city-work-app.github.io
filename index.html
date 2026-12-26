@@ -39,7 +39,7 @@ window.KCORE=[
   "js/audio.js?v=2",
   "js/datepicker.js?v=1",
   "js/app.js?v=205",
-  "js/spotify.js?v=22",
+  "js/spotify.js?v=23",
   "js/pdf-import.js?v=8",
   "js/home-v2.js?v=3",
   "js/config.js?v=3",
@@ -48,7 +48,7 @@ window.KCORE=[
   "js/social.js?v=207",
   "js/kc-sync.js?v=14",
   "js/kc-safe.js?v=1",
-  "js/city.js?v=53",
+  "js/city.js?v=60",
   "js/home-cobalt.js?v=206",
   "js/quiz-cobalt.js?v=10",
   "js/flashcards-cobalt.js?v=183",
@@ -63,7 +63,7 @@ window.KCORE=[
   "js/kc-layout.js?v=207",
   "js/kc-stats.js?v=11",
   "js/kc-polish.js?v=205",
-  "js/kc-shortcuts.js?v=21",
+  "js/kc-shortcuts.js?v=22",
   "js/kc-v72.js?v=5",
   "js/kc-ambiance.js?v=6",
   "js/kc-colors.js?v=205",
@@ -75,7 +75,7 @@ window.KCORE=[
   "js/kc-plan.js?v=3",
   "js/kc-buddy.js?v=4",
   "js/kc-imgedit.js?v=1",
-  "js/kc-music.js?v=10",
+  "js/kc-music.js?v=11",
   "js/kc-tts.js?v=1",
   "js/kc-say.js?v=1",
   "js/kc-voice.js?v=205",
@@ -83,10 +83,10 @@ window.KCORE=[
   "js/kc-v207.js?v=1",
   "js/kc-v209.js?v=1",
   "js/kc-rooms.js?v=1",
-  "js/kc-study.js?v=39",
+  "js/kc-study.js?v=40",
   "js/kc-v86.js?v=205",
   "js/kc-v87.js?v=2",
-  "js/kc-v88.js?v=12",
+  "js/kc-v88.js?v=13",
   "js/kc-v89.js?v=13",
   "js/kc-v98.js?v=15",
   "js/kc-v100.js?v=1",
@@ -99,9 +99,9 @@ window.KCORE=[
   "js/kc-v133.js?v=6",
   "js/kc-math.js?v=1",
   "js/kc-v134.js?v=182",
-  "js/kc-v137.js?v=12",
-  "js/kc-v138.js?v=3",
-  "js/kc-v141.js?v=205",
+  "js/kc-v137.js?v=13",
+  "js/kc-v138.js?v=4",
+  "js/kc-v141.js?v=210",
   "js/kc-v142.js?v=1",
   "js/kc-v143.js?v=182",
   "js/kc-career-data.js?v=1",
@@ -117,7 +117,7 @@ window.KCORE=[
   "js/kc-schema-db.js?v=1","js/kc-lien.js?v=1","js/kc-chantier.js?v=1","js/kc-an.js?v=1"
 ];
 KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
- notes:{files:["js/kc-site-plan.js?v=208","js/kc-notes.js?v=5"],only:1,stubs:["kcNotesOpen"]},
+ notes:{files:["js/kc-site-plan.js?v=210","js/kc-notes.js?v=6"],only:1,stubs:["kcNotesOpen"]},
  demo:{files:["js/kc-demo.js?v=1"],only:1},
  oral:{files:["js/kc-oral.js?v=2"],only:1,stubs:["kcOralOpen"]},
  annee:{files:["js/kc-annee.js?v=1"],only:1,stubs:["kcAnnee"]},
@@ -135,7 +135,7 @@ KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
   "js/kc-tema.js?v=1",
   "js/kc-v90.js?v=171",
   "js/kc-fonts.js?v=1",
-  "js/kc-v91.js?v=43",
+  "js/kc-v91.js?v=44",
   "js/kc-v96.js?v=11",
   "js/kc-photos.js?v=1",
   "js/kc-sujet.js?v=3",
@@ -144,7 +144,7 @@ KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
   stubs:['coursAnnalesOpen','coursAnnalesView','annaleImportOpen','kcLotOpen','kcPhotosOpen','kcAnnPick','kcCrsPick'],
   each:{'js/pdf.min.js':function(){pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('js/pdf.worker.min.js',document.baseURI).href;}}},
  map:{files:[
-  "js/mindmap.js?v=204",
+  "js/mindmap.js?v=205",
   "js/mindmap-extra.js?v=3",
   "js/mindmap-review.js?v=4",
   "js/diagram.js?v=4"],
@@ -190,10 +190,10 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="City Work" />
 <!-- v183 : icônes = une seule police allégée (130 Ko au lieu de 7 Mo), refaite par outils/icones.py quand une nouvelle icône est utilisée -->
-<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/icones.woff2?v=a5538f95">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/icones.woff2?v=76871d5a">
 <style>
-@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=a5538f95) format('woff2')}
-@font-face{font-family:'Material Symbols Outlined';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=a5538f95) format('woff2')}
+@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=76871d5a) format('woff2')}
+@font-face{font-family:'Material Symbols Outlined';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=76871d5a) format('woff2')}
 .material-symbols-outlined,.material-symbols-rounded{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -264,6 +264,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v206.css?v=1">
 <link rel="stylesheet" href="kc-v207.css?v=1">
 <link rel="stylesheet" href="kc-v209.css?v=1">
+<link rel="stylesheet" href="kc-v210.css?v=1">
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://api.groq.com" crossorigin>
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
@@ -352,7 +353,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       <div class="sp-now" id="sp-now" translate="no">
         <div class="sp-now-cv"><img id="sp-now-img" alt=""><span class="ms">music_note</span></div>
         <div class="sp-now-tx"><b id="sp-now-t">—</b><small id="sp-now-a">—</small></div>
-        <div class="sp-now-ct"><button type="button" onclick="spotifyPrev()" aria-label="Morceau précédent"><span class="ms">skip_previous</span></button><button type="button" onclick="spotifyNext()" aria-label="Morceau suivant"><span class="ms">skip_next</span></button></div>
+        <div class="sp-now-ct"><button type="button" onclick="spotifyPrev()" aria-label="Morceau précédent"><span class="ms">skip_previous</span></button><button type="button" class="sp-now-pp" onclick="spotifyPlayPause()" aria-label="Lecture / pause"><span class="ms" id="sp-now-pp">play_circle</span></button><button type="button" onclick="spotifyNext()" aria-label="Morceau suivant"><span class="ms">skip_next</span></button></div>
       </div>
       <!-- Barre de progression -->
       <div class="sp-seek-row">
@@ -2099,7 +2100,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       <span class="ms" style="font-size:28px;color:var(--error)">stop_circle</span>
     </div>
     <div class="mdttl" style="font-size:22px;margin-bottom:8px">Quitter la session ?</div>
-    <div class="mddesc" style="margin-bottom:24px">Ta progression actuelle ne sera pas sauvegardée.</div>
+    <div class="mddesc" style="margin-bottom:24px">Tes réponses sont gardées : tu pourras reprendre où tu en es.</div>
     <div style="display:flex;flex-direction:column;gap:10px">
       <button class="btn btn-p" onclick="closeModal('modal-quit')" style="justify-content:center;width:100%;padding:14px 20px;font-size:15px">
         <span class="ms" style="font-size:18px">play_arrow</span> Continuer la révision

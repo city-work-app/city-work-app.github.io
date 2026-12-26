@@ -26,7 +26,7 @@ const isSub=t=>SUB.some(x=>x[0]===t),known=t=>isSub(t)||TABS.some(x=>x[0]===t);
 /* [ce qu'on cherche dans la carte, onglets, ordre, demi-largeur] */
 const TAG=[['#k177-set','gen home',0],['#mg-firstname','gen',1],['#kp-prof-grid','gen',2],['#klg-list,#klg-card','gen',3],['#goal-input-mg','gen',4,1],['[onclick*="openExamManager"]','gen',5,1],
   ['#mg-theme-grid','look wall',2],['#brightness-slider','look',3],['#kc-look-card','wall',1],
-  ['#k205-mep','home',1],['#k89-set-card','home',2],['#k141-qcm','qcm',1],['#k141-qcm2','qcm',2],
+  ['#k205-mep','home',1],['#k89-set-card','home',2],['#k210-swc','home',3],['#k141-qcm','qcm',1],['#k141-qcm2','qcm',2],
   ['#kp-sound-body','sound',1],['#k141-voice','sound',3],['#kp-spotify-toggle','sound',2],['#kp-keys-body,#kp-keys-card','keys',1],
   ['[onclick*="exportData"]','data',1],['#k141-sync','data',2],['#ksf-card','data',2,1],['[onclick*="kcImportOpen"]','data',3,1],['[onclick*="modal-notion"]','data',4,1],['[onclick*="resetStats"]','data',5,1],['[onclick*="clearAll"]','data',6,1],['#klg-acc','data',7]];
 let TAB='gen',Q='';
@@ -42,6 +42,8 @@ function build(){
       <div class="k141-bt"><button type="button" class="btn btn-g btn-sm" data-k141b="qbar"><span class="ms">toolbar</span>Barre du haut du QCM</button><button type="button" class="btn btn-g btn-sm" data-k141b="keys"><span class="ms">keyboard</span>Touches pour répondre</button></div>`),
     card('k141-voice','record_voice_over','Voix et ambiance','La voix qui lit tes questions et tes cours, et les sons de fond (pluie, café, feu…)',
       `<div class="k141-bt"><button type="button" class="btn btn-g btn-sm" data-k141b="voice"><span class="ms">record_voice_over</span>Choisir la voix</button><button type="button" class="btn btn-g btn-sm" data-k141b="amb"><span class="ms">graphic_eq</span>Sons d’ambiance</button></div>`),
+    card('k210-swc','swipe_left','Revenir avec deux doigts','Sur un pavé tactile, glisse de côté pour revenir à la page d’avant, puis dans l’autre sens pour y retourner',
+      `<div class="k141-bt k210-sws">${[['low','Grand geste'],['mid','Petit geste'],['off','Désactivé']].map(x=>`<button type="button" class="btn btn-g btn-sm" data-k210w="${x[0]}">${x[1]}</button>`).join('')}</div>`),
     card('k141-sync','devices','Mes appareils','Les mêmes données sur ton ordinateur, ton téléphone et ta tablette, avec ton compte',
       `<div class="k141-bt"><button type="button" class="btn btn-g btn-sm" data-k141b="sync"><span class="ms">sync</span>Synchronisation</button></div>`),
     card('ksf-card','history','Sauvegardes automatiques','Un cours, des flashcards ou une carte a disparu ? Retrouve-les ici',
@@ -50,6 +52,7 @@ function build(){
     if(k==='buddy'){if(window.kcBuddySet)window.kcBuddySet(v);else SS('kp_buddy',v?'1':'0');}
     else if(k==='auto')SS('kp_study_auto',v?'1':'0');});
   p.addEventListener('click',e=>{
+    const w=e.target.closest('[data-k210w]');if(w){SS('kp_swipe',w.dataset.k210w);paint();return;}
     const v=e.target.closest('[data-k141v]');if(v){if(window.kcQView)window.kcQView.set(v.dataset.k141v);else SS('kp_qview',v.dataset.k141v);paint();return;}
     const b=e.target.closest('[data-k141b]');if(!b)return;const a=b.dataset.k141b;e.stopPropagation();
     if(a==='qbar'&&window.kcQbarMenu)window.kcQbarMenu(b);
@@ -61,6 +64,7 @@ function build(){
 function paint(){
   const w=D.querySelector('#k141-qcm .k141-vw');if(!w)return;const v=LS(window.kcPhone&&kcPhone()?'kp_qview_m':'kp_qview','one');
   w.innerHTML=VW.map(x=>`<button type="button" class="k141-v${x[0]===v?' on':''}" data-k141v="${x[0]}" aria-pressed="${x[0]===v}"><span class="k141-pv ${x[0]}"><i></i><i></i><i></i><i></i><i></i></span><b>${x[2]}</b></button>`).join('');
+  D.querySelectorAll('[data-k210w]').forEach(b=>{const on=b.dataset.k210w===LS('kp_swipe','low');b.classList.toggle('btn-p',on);b.classList.toggle('btn-g',!on);b.setAttribute('aria-pressed',on);});
   const wh=D.querySelector('#k141-qcm .k145-host');if(wh&&window.kcQView&&window.kcQView.whenHTML)wh.innerHTML=window.kcQView.whenHTML();
   D.querySelector('#k141-qcm2 .k141-sws').innerHTML=sw('auto',LS('kp_study_auto','1')!=='0','Le cours suit mes réponses','Après chaque réponse, le PDF à côté va au passage qui répond')
     +sw('buddy',LS('kp_buddy','1')!=='0','Mon personnage réagit','Il fête tes bonnes réponses et t’encourage');
@@ -86,7 +90,7 @@ function nav(){
   return n;
 }
 /* mots qui ne sont pas écrits dans la carte mais qu'on taperait */
-const SYN={'#mg-theme-grid':'theme sombre clair nuit couleur police taille zoom interface animation','#kc-look-card':'photo image background saison noel','#klg-card':'langue traduction anglais espagnol','#k89-set-card':'fullscreen plein ecran','#kp-sound-body':'bruit volume muet','#k141-sync':'compte telephone cloud','#ksf-card':'backup perdu retrouver restaurer recuperer disparu','#kp-keys-body':'touche raccourci','[onclick*="exportData"]':'backup fichier telecharger','#k141-qcm2':'cours pdf personnage mascotte','#k141-voice':'lire voix haute audio pluie','#mg-firstname':'nom prenom promo','[onclick*="kcHomeEdit"]':'menu barre meteo raccourcis cadre widget'};
+const SYN={'#k210-swc':'pave tactile trackpad geste retour doigts sensibilite','#mg-theme-grid':'theme sombre clair nuit couleur police taille zoom interface animation','#kc-look-card':'photo image background saison noel','#klg-card':'langue traduction anglais espagnol','#k89-set-card':'fullscreen plein ecran','#kp-sound-body':'bruit volume muet','#k141-sync':'compte telephone cloud','#ksf-card':'backup perdu retrouver restaurer recuperer disparu','#kp-keys-body':'touche raccourci','[onclick*="exportData"]':'backup fichier telecharger','#k141-qcm2':'cours pdf personnage mascotte','#k141-voice':'lire voix haute audio pluie','#mg-firstname':'nom prenom promo','[onclick*="kcHomeEdit"]':'menu barre meteo raccourcis cadre widget'};
 function find(){
   const p=$('mg-panel-settings'),q=norm(Q).trim();if(!p)return;p.classList.toggle('k141-q',!!q);let n=0;
   if(!q){for(const c of p.children)c.classList.remove('k141-hit');show();return;}

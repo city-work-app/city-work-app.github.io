@@ -68,6 +68,8 @@ new MutationObserver(()=>{if(scr()==='home')setTimeout(homeResumes,80);}).observ
 
 /* ═════════ 2. Spotify : le vrai lecteur dans l'en-tête du QCM ═════════ */
 let SP_HOME=null;
+/* v210 : la place de Spotify dans la barre du site = juste après le logo. Avant, on se fiait à son ancien voisin : s'il avait bougé, Spotify repartait tout au bout et les icônes venaient se coller sur « City Work » */
+window.kcSpHome=tb=>{const h=document.querySelector('header.topbar'),l=h&&h.querySelector(':scope>.logo');if(!h||!tb)return false;if(l)l.after(tb);else h.prepend(tb);tb.style.removeProperty('order');return true;};
 function spMove(){
   const tb=$('sp-topbar');if(!tb)return;
   const tools=document.querySelector('#screen-quiz .kq-tools');
@@ -78,7 +80,7 @@ function spMove(){
     if(tb.parentNode!==tools||(ref&&tb.nextElementSibling!==ref)){tools.insertBefore(tb,ref||tools.firstChild);}
     tb.classList.add('kq-in');tb.classList.remove('k91-hid');qoApply();
   }else if(SP_HOME&&tools&&tools.contains(tb)){
-    try{SP_HOME.p.insertBefore(tb,SP_HOME.n&&SP_HOME.n.parentNode===SP_HOME.p?SP_HOME.n:null);}catch(e){SP_HOME.p.appendChild(tb);}
+    if(!window.kcSpHome(tb))SP_HOME.p.appendChild(tb);
     tb.classList.remove('kq-in');tb.style.removeProperty('order');   /* v94 : le rang du QCM ne suit pas Spotify à l'accueil */
   }
 }

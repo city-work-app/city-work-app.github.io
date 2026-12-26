@@ -48,6 +48,7 @@ const st=D.createElement('style');st.textContent=`
 .knt-f{display:flex;align-items:center;gap:2px;margin:-4px 0 -4px;font-size:13px;color:var(--kc-ink-2)}.knt-f time{margin-right:auto}
 .knt-f button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--kc-ink-2);font:500 13px inherit;font-family:inherit;cursor:pointer}.knt-f button:hover{background:var(--kc-surface-2);color:var(--kc-ink)}.knt-f .ms{font-size:19px}.knt-f button.sure{background:#d6383d;color:#fff}
 .knt-pv{display:flex;align-items:center;gap:7px;margin:0;font-size:13px;color:var(--kc-ink-2)}.knt-pv .ms{font-size:17px}
+.knt-dn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--kc-surface-2);font-size:14px}.knt-dn>.ms{font-size:20px;color:#2fa36b}.knt-dn>span:nth-child(2){flex:1;min-width:0}
 .knt-ia{align-self:flex-start}.knt-mic{position:relative}.knt-mic.on{border-color:#d6383d;color:var(--kc-ink);box-shadow:0 0 0 calc(var(--lv,0)*5px) rgba(214,56,61,.3);transition:box-shadow .08s}.knt-mic.on .ms{color:#e5484d}
 .knt-all{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--kc-border);border-radius:14px;background:none;color:var(--kc-ink);text-align:left;font-family:inherit;cursor:pointer}.knt-all:hover{border-color:var(--kc-primary);background:var(--kc-surface-2)}.knt-all>span:nth-child(2){flex:1;min-width:0}.knt-all b{display:block;font-size:15px;font-weight:600}.knt-all small{font-size:13px;color:var(--kc-ink-2)}.knt-all>.ms{font-size:21px;color:var(--kc-ink-2)}.knt-all>.ms:first-child{color:var(--kc-primary)}
 .knt-pb{height:6px;border-radius:9px;background:var(--kc-surface-2);overflow:hidden}.knt-pb i{display:block;height:100%;width:0;border-radius:9px;background:var(--kc-primary);transition:width .4s}
@@ -105,7 +106,7 @@ async function act(a,n,btn){
   if(a==='ok'){drop(n.id);n.t=n.t.trim();ED=null;if(!n.t&&!n.p.length)del(n);else{put(n);draw();}return;}
   if(a==='edit'){ED=n.id;draw();const t=D.querySelector(`#knt-w [data-nid="${n.id}"] textarea`);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length);}return;}
   if(a==='done'){n.done=n.done?0:Date.now();n.up=Date.now();put(n);draw();return;}
-  if(a==='copy'){try{await navigator.clipboard.writeText(n.t.trim());btn.innerHTML='<span class="ms">check</span>Copié';}catch(e){said('Le navigateur a refusé la copie','err');}return;}
+  if(a==='copy'){try{await navigator.clipboard.writeText(n.t.trim());if(n.done)btn.innerHTML='<span class="ms">check</span>Copié';else sent([n]);}catch(e){said('Le navigateur a refusé la copie','err');}return;}
   if(a==='del'){if(!btn.classList.contains('sure')){btn.classList.add('sure');btn.textContent='Supprimer ?';setTimeout(()=>{if(btn.isConnected){btn.classList.remove('sure');btn.innerHTML='<span class="ms">delete</span>';}},3500);return;}del(n);}
 }
 function del(n){L=L.filter(x=>x!==n);drop(n.id);run(BASE,'readwrite',s=>s.delete(n.id)).catch(bad);draw();}
@@ -262,7 +263,7 @@ function aiOpen(n){
     const a=e.target.closest('[data-ka]');if(!a)return;const k=a.dataset.ka;
     if(k==='re')aiRun(n);
     else if(k==='key'){[b,$('knt-w')].forEach(x=>x&&(x.style.visibility='hidden'));let ok=false;try{ok=await W.KAI.openKeyDialog();}catch(x){}[b,$('knt-w')].forEach(x=>x&&(x.style.visibility=''));if(ok&&gem()&&b.isConnected)aiRun(n);}
-    else if(k==='copy')copyAll(b,a,aiText(n),n.p.map((p,i)=>[p,'Photo '+(i+1)]));});
+    else if(k==='copy')copyAll(b,a,aiText(n),n.p.map((p,i)=>[p,'Photo '+(i+1)]),[n]);});
   if(JOBS.has(n.id)||(n.pr&&n.pr.t))aiDraw(n);else aiRun(n);
 }
 W._knt={mkPdf,cutN,aiMany,noteMsg,sheets,allText,proof,near,cutQ,aiText,SYS,plan};
@@ -301,13 +302,21 @@ async function mkPdf(A){
 const PF=new Map();
 function pdfOf(A){const k=A.map(x=>x[0].id+x[1]).join();if(!PF.has(k)){if(PF.size>2)PF.delete(PF.keys().next().value);PF.set(k,mkPdf(A).catch(e=>{PF.delete(k);throw e;}));}return PF.get(k);}
 const give=(b,nm)=>{const u=URL.createObjectURL(b),a=D.createElement('a');a.href=u;a.download=nm;D.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);};
-async function copyAll(b,a,txt,A){
+/* v210 : copier = envoyé à Claude → la note passe toute seule dans « Fait » (on peut la remettre en un clic) */
+function sent(N,b){
+  const X=N.filter(n=>!n.done);if(!X.length)return;const now=Date.now();X.forEach((n,i)=>{n.done=now-i;n.up=now;put(n);});draw();
+  const h=b&&b.querySelector('[data-sh]');if(!h){said(X.length>1?'Copiées et rangées dans « Fait »':'Copiée et rangée dans « Fait »');return;}
+  let r=b.querySelector('.knt-dn');if(!r){r=D.createElement('div');r.className='knt-dn';h.before(r);}
+  r.innerHTML=`<span class="ms">check_circle</span><span>${X.length>1?'Tes '+X.length+' notes sont rangées':'Ta note est rangée'} dans « Fait »</span><button type="button" class="btn btn-g btn-sm">Remettre à faire</button>`;
+  r.querySelector('button').onclick=()=>{X.forEach(n=>{n.done=0;n.up=Date.now();put(n);});r.remove();draw();};
+}
+async function copyAll(b,a,txt,A,N){
   const lb=a.querySelector('[data-ml]'),was=lb.textContent,ic=a.querySelector('.ms'),ok=()=>{lb.textContent='Copié';ic.textContent='check';setTimeout(()=>{if(a.isConnected){lb.textContent=was;ic.textContent='content_copy';}},2200);};
   const d=new Date(),z=x=>String(x).padStart(2,'0'),tel=dev()==='tel',m=A.length>1,nm=`photos-notes-${z(d.getDate())}-${z(d.getMonth()+1)}-${z(d.getHours())}h${z(d.getMinutes())}m${z(d.getSeconds())}.pdf`;
   let pdf=null;if(A.length&&!tel)try{pdf=pdfOf(A);pdf.catch(()=>{});}catch(e){}
   if(A.length)txt+=pdf?`\n\nMes photos : ${m?'les '+A.length+' photos sont':'la photo est'} dans le fichier « ${nm} » de mon dossier Téléchargements (~/Downloads), une par page, avec ${m?'leur':'son'} numéro. Ouvre ce fichier et regarde ${m?'toutes les pages':'la page'} avant de commencer. Si tu ne le trouves pas, demande-le-moi.`:`\n\n(${m?A.length+' photos jointes, chacune avec son numéro':'1 photo jointe'})`;
   try{await navigator.clipboard.writeText(txt);}catch(x){said('Le navigateur a refusé la copie : sélectionne le texte puis Cmd + C','err');return;}
-  ok();if(!A.length)return;
+  ok();sent(N,b);if(!A.length)return;
   let file=false;if(pdf)try{give(await pdf,nm);file=true;}catch(e){console.warn('[notes] photos',e);}
   const h=b.querySelector('[data-sh]');if(!h)return;let next=0;const got=new Set();
   h.innerHTML=`<div class="knt-go"><ol><li><b>Va dans Claude et colle avec ${V()}</b><span>Le texte est copié.</span></li>${file?`<li><b>${m?'Tes '+A.length+' photos sont déjà':'Ta photo est déjà'} dans tes Téléchargements</b><span>Rien d’autre à coller : le texte donne à Claude le nom du fichier. S’il ne le trouve pas, glisse « <span translate="no">${esc(nm)}</span> » dans la discussion.</span><button type="button" class="btn btn-g btn-sm" data-pf><span class="ms">download</span>Télécharger encore</button></li>`:''}</ol>
@@ -345,7 +354,7 @@ function allOpen(){
     const X=Q.filter(n=>!JOBS.has(n.id));if(X.length>1)await aiMany(X,paint);Q=Q.filter(n=>!fresh(n));cur=Q.length;if(my!==AR||!b.isConnected)return;
     await Promise.all(Array.from({length:k},async()=>{while(Q.length&&b.isConnected&&my===AR){const n=Q.shift();if(off[N.indexOf(n)]){cur--;continue;}const p=JOBS.has(n.id)?JOBS.get(n.id).p:aiRun(n);paint();try{await p;}catch(e){}if(!fresh(n))ko.set(n.id,1);cur--;paint();}}));cur=0;paint();}
   y.addEventListener('change',e=>{if(e.target.dataset.i!=null){off[+e.target.dataset.i]=!e.target.checked;const h=y.querySelector('[data-sh]');h.innerHTML='';paint();}});
-  f.addEventListener('click',e=>{const a=e.target.closest('[data-ta]');if(!a)return;if(a.dataset.ta==='re')go();else{const X=on();copyAll(b,a,allText(X),allPh(X));}});
+  f.addEventListener('click',e=>{const a=e.target.closest('[data-ta]');if(!a)return;if(a.dataset.ta==='re')go();else{const X=on();copyAll(b,a,allText(X),allPh(X),X);}});
   go();if(dev()!=='tel'&&N.some(n=>n.p.length))pdfOf(allPh(N)).catch(()=>{});
 }
 
@@ -401,7 +410,10 @@ W.kcNotesOpen=async function(){
   const over=e=>{const h=e.target.closest&&e.target.closest('.knt-e');b.querySelectorAll('.knt-e.over').forEach(x=>{if(x!==h)x.classList.remove('over');});return h;};
   b.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();const h=over(e);if(h)h.classList.add('over');});
   b.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const h=over(e);if(h)h.classList.remove('over');const F=[...(e.dataTransfer.files||[])].filter(f=>/^image\//.test(f.type)),n=h?byId(h.dataset.nid):cur();if(F.length&&n)addPhotos(n,F);});
-  try{const [a,d]=await Promise.all([run(BASE,'readonly',s=>s.getAll()),run(BR,'readonly',s=>s.get('br'))]);L=(a||[]).filter(n=>n&&n.id);if(d)DR=d;draw();focus();}
+  try{const [a,d]=await Promise.all([run(BASE,'readonly',s=>s.getAll()),run(BR,'readonly',s=>s.get('br'))]);L=(a||[]).filter(n=>n&&n.id);if(d)DR=d;
+    /* v210 : les notes déjà envoyées à Claude avant cette version (dernier envoi le 26 déc. 2026 à 20 h 30 min 31 s) sont rangées dans « Fait », une seule fois par appareil */
+    if(!localStorage.getItem('kp_nt_210')&&L.length){const c=+new Date(2026,11,26,20,30,31),u=+new Date(2026,11,27);L.filter(n=>!n.done&&n.at<=c&&(n.up||n.at)<=u).forEach((n,i)=>{n.done=c-i;n.up=Date.now();put(n);});localStorage.setItem('kp_nt_210','1');}
+    draw();focus();}
   catch(e){b.querySelector('.klg-body').innerHTML=`<p class="klg-err">Impossible de lire tes notes : ${esc((e&&e.message)||e)}</p>`;}
 };
 /* Cmd / Ctrl + V : une capture d'écran copiée va dans la note en cours */

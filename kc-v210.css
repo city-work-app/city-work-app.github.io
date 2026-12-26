@@ -1,0 +1,42 @@
+/* =========================================================
+   kc-v210.css — v210 (26 déc. 2026)
+   1. Spotify : un seul panneau (#sp-panel) pour le compte relié et pour la musique du site
+   2. barre du haut : l'ordre logo → Spotify → icônes ne dépend plus de l'endroit où le lecteur a été remis
+   3. bouton « Traduire » des questions en liste
+   ========================================================= */
+/* ── 1. Spotify ── */
+.sp-now-pp{display:none!important}
+#sp-panel.sp-full .sp-now-ct{display:flex}
+#sp-panel.sp-full .sp-now-pp{display:grid!important}#sp-panel.sp-full .sp-now-pp .ms{font-size:28px;color:#1DB954}
+#sp-panel.sp-sitep .sp-vol-row{display:none}   /* le lecteur Spotify d'un site n'a pas de réglage du son */
+#sp-panel .sp-queue-section[hidden]{display:none}
+#sp-panel .k207-sq{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid rgba(128,128,128,.18)}
+#sp-panel .k207-sq[hidden]{display:none}
+/* la pochette officielle de Spotify : jamais montrée, sauf si Spotify attend un clic pour démarrer */
+.kmu-dock.k209.k210-ask>:not(.kmu-dh,.kmu-fr,.k210-tip){display:none!important}
+.kmu-dock.k209.k210-ask .kmu-fr{order:3;height:152px;margin:8px 12px 14px}
+.k210-tip{order:2;margin:8px 14px 0;font:500 13px/1.45 var(--kc-font);color:var(--kc-ink)}
+.kmu-dock:not(.k210-ask) .k210-tip{display:none}
+/* ── 2. barre du haut ── */
+body.cobalt header.topbar>.logo{order:-4;margin-right:12px}
+body.cobalt header.topbar>#sp-topbar{order:-3!important}
+body.cobalt header.topbar>.kmu-pill{order:-2}
+body.cobalt header.topbar>.fr{margin-left:auto}
+@media (max-width:1180px){body.cobalt header.topbar>#sp-topbar{margin:0 6px}}
+/* ── 3. traduire une question de la liste ── */
+.k210-tr.on{color:var(--kc-primary-text,var(--kc-primary))!important}
+.k210-tr.busy .ms{animation:kstSpin 1s linear infinite}
+@media (prefers-reduced-motion:reduce){.k210-tr.busy .ms{animation:none}}
+/* bas du panneau : extrait de 30 s, « Playlist entière » */
+#sp-panel .k207-xt{flex-wrap:wrap;padding:10px;border-radius:10px}#sp-panel .k207-xt>.ms{display:none}#sp-panel .k207-xt span:nth-child(2){flex:1 1 100%}#sp-panel .k207-xt[hidden]{display:none}
+#sp-panel .k207-full{padding:8px;border:0;border-radius:10px}
+#sp-panel .k207-how{padding:2px 8px 6px}
+#sp-panel .k207-sq:not(:has(>:not([hidden]))){display:none}
+#sp-panel.sp-sitep .sp-queue-list{height:auto;min-height:0}
+/* ── 4. retour à deux doigts : le geste du navigateur est coupé, le nôtre demande un vrai glissement (kc-v138.js) ── */
+html,body{overscroll-behavior-x:none}
+.k210-sw{position:fixed;z-index:2147483000;top:50%;width:52px;height:52px;margin-top:-26px;display:grid;place-items:center;border-radius:50%;background:var(--kc-surface);color:var(--kc-ink-2);box-shadow:0 6px 24px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s}
+.k210-sw.l{left:0;transform:translateX(-60px)}.k210-sw.r{right:0;transform:translateX(60px)}
+.k210-sw.on{opacity:1}.k210-sw.on.l{transform:translateX(calc(var(--p)*76px - 56px))}.k210-sw.on.r{transform:translateX(calc(56px - var(--p)*76px))}
+.k210-sw svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}.k210-sw circle{fill:none;stroke:transparent;stroke-width:3}.k210-sw circle.v{stroke:var(--kc-primary);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--p)*100)}
+.k210-sw.ok{background:var(--kc-primary);color:#fff}.k210-sw .ms{font-size:24px}

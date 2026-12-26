@@ -107,11 +107,28 @@
     if (!spToken) { pl.style.display = on ? 'flex' : 'none'; if (cb) cb.style.display = on ? 'none' : 'flex'; }
     const mine = on && !(spToken && _currentTrackId && _isPlaying && !_siteMus);
     document.body.classList.toggle('sp-sm', mine);
-    pl.classList.toggle('sp-nonx', mine && !M.nx);   /* pas de « suivant » possible (liste gérée par le lecteur officiel) */
-    if (mine) { if (_spPanelOpen) spClosePanel(); pl.classList.add('sp-idle'); spShowIdle(); }
+    pl.classList.toggle('sp-nonx', mine && !M.nx && !/^(playlist|album|artist)$/.test(M.it && M.svc === 'Spotify' && M.it.kind || ''));   /* v210 : playlist sans sa liste → les boutons restent, et montrent comment l'ajouter */   /* pas de « suivant » possible (liste gérée par le lecteur officiel) */
+    if (mine) { if (_spPanelOpen && !M.hid) spClosePanel(); pl.classList.add('sp-idle'); spShowIdle(); spSiteSync(M); }
     else if (_siteMus) spShowIdle();
     return mine;
   };
+  /* v210 : la musique Spotify du site passe par CE panneau (#sp-panel), le même que pour un compte relié : position, aléatoire, répéter, « À suivre ».
+     Le petit lecteur officiel (kc-music.js) joue le son, caché. Volume : Spotify ne le permet pas pour ce lecteur-là, la ligne est cachée. */
+  const spSiteM = () => { try { const M = _siteMus && window.kcMusicState && window.kcMusicState(); return M && M.hid ? M : null; } catch (e) { return null; } };
+  function spSiteSync(M) {
+    const p = document.getElementById('sp-panel'); if (!p) return;
+    if (!M || !M.hid) { p.classList.remove('sp-sitep'); return; }
+    p.classList.add('sp-sitep');
+    if (!_seekDragging && Date.now() > _seekFreezeUntil) _progressMs = M.pos * 1000;
+    _durationMs = M.dur * 1000; _shuffleState = M.sh; _repeatState = ['off', 'context', 'track'][M.rp] || 'off';
+    if (_durationMs) spUpdateSeekUI(); else { spResetProgressUI(); document.getElementById('sp-time-total').textContent = '0:00'; }
+    spUpdateToggleUI();
+    const di = document.getElementById('sp-device-icon'), dn = document.getElementById('sp-device-name');
+    if (di.textContent !== 'laptop') di.textContent = 'laptop'; if (dn.textContent !== 'Ce navigateur') dn.textContent = 'Ce navigateur';
+    if (_spPanelOpen && _qLastKey !== M.qk) spLoadQueue();
+  }
+  window.spSiteOpen = btn => { const x = document.getElementById('sp-expand-btn'), a = btn || (x && x.getBoundingClientRect().height ? null : document.getElementById('sp-player'));
+    if (btn && _spPanelOpen && _spAnchor === btn) spClosePanel(); else spOpenPanel(a); };
   function spShowIdle(kind) {
     _currentTrackId = null;
     spLikeUi();
@@ -197,6 +214,7 @@
   };
   window.spLikeId = async (id, want) => { if (!spToken) return false; const m = want ? 'PUT' : 'DELETE'; return !!(await spFetch('/me/library?uris=' + encodeURIComponent('spotify:track:' + id), m) || await spFetch('/me/tracks?ids=' + id, m)); };
   window.spOpenItem = function (k) {
+    { const M = spSiteM(); if (M && M.id) { location.href = 'spotify:track:' + M.id; return true; } }
     const u = k === 'artist' ? _artistUrl : k === 'album' ? _albumUrl : _trackUrl;
     if (!u || !_currentTrackId) return false; location.href = u; return true;
   };
@@ -653,12 +671,15 @@
     /* en plein écran (la ville), seul ce qui est dans l'élément agrandi est visible */
     const host = document.fullscreenElement && document.fullscreenElement !== document.documentElement ? document.fullscreenElement : document.body;
     if (panel.parentNode !== host) host.appendChild(panel);
-    panel.classList.toggle('sp-any', !!a); panel.classList.toggle('sp-tiny', !!(a && a.closest('.tiny')));
+    const sm = spSiteM(); spSiteSync(sm);
+    panel.classList.toggle('sp-full', !!sm && !!a && a.id !== 'sp-player' && !a.closest('.cty-sp'));
+    panel.classList.toggle('sp-any', !!a || !!sm); panel.classList.toggle('sp-tiny', !!(a && a.closest('.tiny')));
     spNowUI(); spPlacePanel();
     panel.style.display = 'block';
     /* v84 : petite animation d'ouverture (le panneau se déroule, puis « À suivre » défile titre par titre) */
     panel.classList.remove('sp-closing'); void panel.offsetWidth; panel.classList.add('sp-opening');
     spBtn().classList.add('open');
+    if (sm && window.kcMusicBox) window.kcMusicBox();
     spLoadQueue();
   }
 
@@ -671,14 +692,14 @@
     setTimeout(() => { if (!_spPanelOpen) { panel.style.display = 'none'; panel.classList.remove('sp-closing'); } }, 190);
   }
   const spLeaveSoon = () => { clearTimeout(_spLeaveT); _spLeaveT = setTimeout(() => { if (_seekDragging || _volDragging) { spLeaveSoon(); return; } spClosePanel(); }, 180); };
-  window.spOpenAt = el => spOpenPanel(el);
+  window.spOpenAt = el => { if (_siteMus && !_currentTrackId && !spSiteM() && window.kcMusicShow) { window.kcMusicShow('click'); return; } spOpenPanel(el); };   /* YouTube : sa vidéo doit rester visible → son propre lecteur */
   window.spCloseSoon = spLeaveSoon;
   window.spCloseNow = () => { if (!_spPanelOpen) return false; spClosePanel(); return true; };
   window.spIsOpen = () => _spPanelOpen;
   document.addEventListener('kc-sp-change', () => { if (_spPanelOpen) setTimeout(spNowUI, 0); });
   document.addEventListener('pointerdown', e => {   /* au doigt : toucher à côté ferme */
     if (!_spPanelOpen) return; const p = document.getElementById('sp-panel'), b = spBtn();
-    if (!(p && p.contains(e.target)) && !(b && b.contains(e.target))) spClosePanel();
+    if (!(p && p.contains(e.target)) && !(b && b.contains(e.target)) && !(_siteMus && e.target.closest && e.target.closest('#sp-player,#kc-dlg'))) spClosePanel();
   }, true);
 
   window.spTogglePanel = spOpenPanel;
@@ -700,6 +721,7 @@
 
   function spSendSeek() {
     if (_seekAbort) _seekAbort.abort();
+    if (spSiteM()) { window.kcMusicSeek(_progressMs / 1000); return; }
     _seekAbort = new AbortController();
     if (!spToken) return;
     fetch(`https://api.spotify.com/v1/me/player/seek?position_ms=${_progressMs}`, {
@@ -746,12 +768,14 @@
   ═══════════════════════════════════════════════════════════════ */
 
   window.spShuffle = async function () {
+    if (spSiteM()) { window.kcMusicCtl('shuffle'); return; }
     _shuffleState = !_shuffleState;
     spUpdateToggleUI();
     await spFetch(`/me/player/shuffle?state=${_shuffleState}`, 'PUT');
   };
 
   window.spRepeat = async function () {
+    if (spSiteM()) { window.kcMusicCtl('repeat'); return; }
     const states = ['off', 'context', 'track'];
     _repeatState = states[(states.indexOf(_repeatState) + 1) % 3];
     spUpdateToggleUI();
@@ -776,6 +800,7 @@
   function spSetPlayIcon(playing) {
     const icon = document.getElementById('sp-play-icon');
     if (icon) icon.textContent = playing ? 'pause_circle' : 'play_circle';
+    const i2 = document.getElementById('sp-now-pp'); if (i2 && icon) i2.textContent = icon.textContent;
   }
 
   function spResetProgressUI() {
@@ -933,9 +958,18 @@
         <span class="ms sp-queue-go">play_arrow</span>
       </button>`).join('');
   }
+  let _qIO = null;
+  function spSiteFill(list) {
+    if (_qIO) _qIO.disconnect();
+    const Q = _qLast; _qIO = new IntersectionObserver(E => { for (const e of E) { if (!e.isIntersecting) continue; const b = e.target, t = Q[+b.dataset.qi]; _qIO.unobserve(b); if (!t || (t.name !== '…' && t.cover)) continue;
+      window.kcMusicMeta(t.id).then(m => { if (!m || !b.isConnected) return; t.name = m.t || t.name; t.cover = m.c || t.cover; t.artist = m.a || t.artist;
+        b.querySelector('.sp-queue-name').textContent = t.name; b.querySelector('.sp-queue-artist').textContent = t.artist; if (t.cover) { const i = new Image(); i.alt = ''; i.src = t.cover; b.querySelector('.sp-queue-cv').replaceChildren(i); } }); } }, { root: list, rootMargin: '160px' });
+    Q.forEach((t, i) => { if (t.name === '…' || !t.cover) _qIO.observe(list.children[i]); });
+  }
   /* v141 : cliquer un titre de la file → on y va directement */
   async function spJump(i) {
     const t = _qLast && _qLast[i]; if (!t) return;
+    if (t.site != null) { window.kcMusicJump(t.site); return; }
     _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 5000; _nextUpFor = null; _isPlaying = true; spSetPlayIcon(true);
     spShowTrackNow({ name: t.name, artist: t.artist, cover: t.cover }); spResetProgressUI(); spSuspendPoll(1500);
     for (let k = 0; k <= i; k++) { if (await spFetch('/me/player/next', 'POST') === null) break; }
@@ -944,6 +978,13 @@
   async function spLoadQueue() {
     const list = document.getElementById('sp-queue-list');
     if (!list) return;
+    const sm = spSiteM();
+    if (sm) {   /* v210 : la liste vient du site ; titres et pochettes lus au fur et à mesure qu'on descend */
+      _qLast = window.kcMusicQueue(); _qLastKey = sm.qk;
+      list.parentNode.hidden = !_qLast.length;
+      list.innerHTML = spQueueHTML(_qLast); list.scrollTop = 0; spSiteFill(list); return;
+    }
+    list.parentNode.hidden = false; if (_qLast && _qLast[0] && _qLast[0].site != null) { _qLast = null; _qLastKey = ''; }
     if (_qLast && _qLast.length) list.innerHTML = spQueueHTML(_qLast);
     else list.innerHTML = '<div class="sp-queue-skel"><i></i><i></i><i></i><i></i></div>';
     const data = await spFetch('/me/player/queue');
@@ -970,7 +1011,7 @@
 
     if (expandBtn && panel) {
       const zero = () => document.getElementById('sp-player').classList.contains('sp-zero');
-      const openTop = e => { if (_siteMus) { if (window.kcMusicShow) window.kcMusicShow(e && e.type === 'click' ? 'click' : 'hover'); return; } if (!zero()) spOpenPanel(null); };
+      const openTop = e => { if (_siteMus && !spSiteM()) { if (window.kcMusicShow) window.kcMusicShow(e && e.type === 'click' ? 'click' : 'hover'); return; } if (!zero()) spOpenPanel(null); };
       expandBtn.addEventListener('mouseenter', openTop); expandBtn.addEventListener('click', openTop);
       /* v84 : survoler la pochette ou le titre ouvre aussi le panneau (après un court instant) */
       let _spHoverT = null;
@@ -1022,7 +1063,7 @@
   ═══════════════════════════════════════════════════════════════ */
   window.spGetState = function () {
     const t = document.getElementById('sp-track'), a = document.getElementById('sp-artist'), img = document.getElementById('sp-cover');
-    return { on: !!spToken, has: !!_currentTrackId, track: t ? t.textContent : '', artist: a ? a.textContent : '',
+    return { on: !!spToken, site: _siteMus, has: !!_currentTrackId, track: t ? t.textContent : '', artist: a ? a.textContent : '',
              cover: img && img.style.display !== 'none' && img.src && !/\/$/.test(img.src) ? img.src : '',
              playing: _isPlaying, pos: _progressMs, dur: _durationMs, vol: _spVolume,
              shuffle: _shuffleState, repeat: _repeatState,
@@ -1036,7 +1077,7 @@
     return qMap(data && data.queue);
   };
   window.spSeekTo = function (frac) {
-    if (!spToken || !_durationMs) return;
+    if ((!spToken && !spSiteM()) || !_durationMs) return;
     _progressMs = Math.round(Math.max(0, Math.min(1, frac)) * _durationMs);
     _seekFreezeUntil = Date.now() + 2500;
     spUpdateSeekUI(); spStartProgressTimer(); spSendSeek();
