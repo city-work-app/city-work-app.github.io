@@ -87,9 +87,9 @@ window.kcEditSchool=function(){
   window.kcDlg({title:'Mon école et ma filière',sub:'Tu peux les changer quand tu veux : tes amis et le classement « Mon école » suivent',icon:'apartment',
     body:`<div class="kc-sch">
       ${opts?`<label><span>Filière</span><select class="fi" id="kcs-prof">${opts}</select></label>`:''}
-      <label><span>École / fac</span><input class="fi" id="kcs-school" maxlength="60" placeholder="ex : Université Lyon 3" value="${esc(LS('kp_school',''))}"></label>
-      <label><span>Année / promo <em>facultatif</em></span><input class="fi" id="kcs-promo" maxlength="24" placeholder="ex : K2, 2e année" value="${esc(LS('kp_promo',''))}"></label>
-      <small>Astuce : écris le nom de l’école comme tes camarades (ex : « IFMK Lyon ») pour vous retrouver dans le même classement.</small></div>`,
+      <label><span>École / fac</span><input class="fi" id="kcs-school" maxlength="60" placeholder="Chercher ton école ou ta ville" value="${esc(LS('kp_school',''))}"></label>
+      <label><span>Année / promo <em>facultatif</em></span><input class="fi" id="kcs-promo" maxlength="24" placeholder="Choisir ton année" value="${esc(LS('kp_promo',''))}"></label>
+      <small>Toute ta promo choisit la même école dans la liste : vous vous retrouvez dans le même classement.</small></div>`,
     foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Enregistrer</button>',
     onOpen:bg=>setTimeout(()=>{const i=bg.querySelector('#kcs-school');if(i)i.focus();},60),
     onOk:bg=>{

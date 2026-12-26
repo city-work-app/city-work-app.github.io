@@ -69,7 +69,9 @@ function mk(tag,id,cls,html,bars){const b=D.createElement(tag);b.id=id;b.classNa
 const some=bar=>{const ph=phone(),si=simple(),kp=keep();return BARS[bar].items.some(i=>hiddenIn(bar,i,ph,si,kp));};
 function plus(){
   const nav=D.querySelector(BARS.nav.host),fr=D.querySelector(BARS.top.host);
-  if(nav&&!$('k177-nav')){const a=mk('a','k177-nav','k177-nav','<span class="ms">apps</span>Plus d’outils','nav');a.style.order='999';nav.appendChild(a);}
+  if(nav&&!$('k177-nav')){const a=mk('a','k177-nav','k177-nav','<span class="ms">apps</span>Plus d’outils','nav');a.style.order='999';nav.appendChild(a);
+    const l=mk('label','k205-sw','k205-sw','<span class="ms">filter_center_focus</span><span>Mode simple</span><span class="kp-switch"><input type="checkbox"><span></span></span>','');l.title='Moins de boutons à l’écran';l.removeAttribute('aria-haspopup');delete l.dataset.k177;l.style.order='1000';
+    l.querySelector('input').checked=simple();l.addEventListener('change',e=>setSimple(e.target.checked,1));nav.appendChild(l);}
   if(fr&&!$('k177-top')){const b=mk('button','k177-top','ib k177-b','<span class="ms">apps</span>','top');b.dataset.tooltip='Plus d’outils';b.setAttribute('aria-label','Plus d’outils');b.style.order='90';fr.appendChild(b);}
   const q=D.querySelector(BARS.quiz.host);if(q&&!$('k177-quiz')){const b=mk('button','k177-quiz','kq-ib k177-b','<span class="ms">apps</span>','quiz');b.title='Plus d’outils';b.setAttribute('aria-label','Plus d’outils');b.style.order='59';q.insertBefore(b,q.querySelector('.kq-quit'));}
   if(q){const x=q.querySelector('.kq-quit'),y=$('k177-quiz');if(x&&y&&x.style.order&&y.style.order!==x.style.order)y.style.order=x.style.order;}   /* juste avant « Quitter » */
@@ -109,7 +111,7 @@ function open(btn){
         if(sp)return `<div class="k177-r k177-st" data-b="${b}" data-i="${it[0]}"><span class="ms">${it[3]}</span><b>${it[2]}</b><span class="k177-sg">${sp.btns.map((x,i)=>`<button type="button" data-step="${i}" aria-label="${it[2]} ${x[0]}">${x[0]}</button>`).join('<em>'+esc(sp.val())+'</em>')}</span></div>`;
         return `<div class="k177-r" data-b="${b}" data-i="${it[0]}"><button type="button" class="k177-go"><span class="ms">${it[3]}</span><b>${it[2]}</b></button>${ph||b==='nav'&&!simple()?'':`<button type="button" class="k177-pin${pinned?' on':''}" aria-pressed="${pinned}" title="${pinned?'Remettre dans « Plus d’outils »':'Toujours montrer dans la barre'}" aria-label="${pinned?'Remettre dans Plus d’outils':'Toujours montrer '+it[2]}"><span class="ms">keep</span></button>`}</div>`;}).join('')+'</div>';}
     el.innerHTML=`<div class="k177-h"><b>Plus d’outils</b><button type="button" class="k177-x" aria-label="Fermer"><span class="ms">close</span></button></div><div class="k177-bd">${h||'<p class="k177-e">Tout est déjà dans la barre.</p>'}</div>
-      ${ph?'':`<label class="k177-f"><span><b>Mode simple</b><small>Moins de boutons à l’écran</small></span><span class="kp-switch"><input type="checkbox" ${simple()?'checked':''}><span></span></span></label>`}`;};
+      ${`<label class="k177-f"><span><b>Mode simple</b><small>Moins de boutons à l’écran</small></span><span class="kp-switch"><input type="checkbox" ${simple()?'checked':''}><span></span></span></label>`}`;};
   draw();
   let bg=null;if(ph){bg=D.createElement('div');bg.className='k177-bg';bg.addEventListener('click',close);B.appendChild(bg);}
   B.appendChild(el);PAN={el,btn,bg};btn.setAttribute('aria-expanded','true');
@@ -123,13 +125,15 @@ function open(btn){
     const p=e.target.closest('.k177-pin');if(p){let a=keep();const id=b+':'+k;a=a.includes(id)?a.filter(x=>x!==id):a.concat(id);SS('kp_simple_keep',JSON.stringify(a));css();draw();return;}
     const it=b==='nav'&&base==='top'?NAVP.find(x=>x[0]===k):BARS[b].items.find(x=>x[0]===k),t=D.querySelector(it[1]);close();if(!t)return;
     if(b==='nav')t.click();else press(t,btn);});
-  el.addEventListener('change',e=>{if(e.target.matches('.k177-f input')){setSimple(e.target.checked);close();}});
+  el.addEventListener('change',e=>{if(e.target.matches('.k177-f input')){setSimple(e.target.checked,1);close();}});
 }
 /* sur téléphone la feuille sert aussi de menu : les pages qui ne sont pas en bas de l'écran */
-const NAVP=[['qcm',N+'"qcm-hub"]','QCM','quiz'],['ann',N+'"annales-hub"]','Annales','history_edu'],['fc',N+'"all-flashcards"]','Flashcards','style'],['mat',N+'"matieres-hub"]','Mes matières','folder_open']].concat(BARS.nav.items.filter(x=>x[0]!=='profil'));
+const NAVP=[['aide',N+'"aide"]','Aide','help'],['qcm',N+'"qcm-hub"]','QCM','quiz'],['ann',N+'"annales-hub"]','Annales','history_edu'],['fc',N+'"all-flashcards"]','Flashcards','style'],['mat',N+'"matieres-hub"]','Mes matières','folder_open']].concat(BARS.nav.items.filter(x=>x[0]!=='profil'));
 const sideOn=()=>{const s=$('desktop-left');return !!s&&s.getBoundingClientRect().width>60&&getComputedStyle(s).visibility!=='hidden';};
 const navAll=()=>NAVP.filter(x=>D.querySelector(x[1])).map(x=>[x,null]);
-function setSimple(on){SS('kp_simple',on?'1':'0');css();const i=D.querySelector('#k177-set input');if(i)i.checked=on;}
+/* v205 : tous les interrupteurs « Mode simple » du site restent d'accord (réglages, menu de gauche, mise en page) ; say = le dire à l'écran */
+function setSimple(on,say){SS('kp_simple',on?'1':'0');css();D.querySelectorAll('#k177-set input,#k205-sw input,[data-sw="simple"]').forEach(i=>{i.checked=on;});
+  if(say&&typeof showNotif==='function')showNotif(on?'Mode simple allumé : l’essentiel à l’écran':'Mode simple éteint : tous les boutons sont là','ok');}
 window.kcSimple={on:simple,set:setSimple,open};
 D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-k177]');if(b){e.preventDefault();e.stopPropagation();open(b);}},true);
 D.addEventListener('keydown',e=>{if(e.key==='Escape'&&PAN){e.stopImmediatePropagation();e.preventDefault();close();}

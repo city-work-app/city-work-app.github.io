@@ -204,7 +204,7 @@ function renderActivity(){
   }
   const ref=weekly?goal*7:goal;
   const max=Math.max(ref*1.15,...items.map(x=>x.v),1);
-  box.innerHTML=`<div class="kh-act-goal" style="bottom:${(ref/max*100).toFixed(1)}%"><span>${weekly?'objectif × 7':'objectif'} ${nf(ref)}</span></div>`+
+  box.innerHTML=`<div class="kh-act-goal${ref/max>.86?' top':''}" style="bottom:${(ref/max*100).toFixed(1)}%"><span>${weekly?'objectif × 7':'objectif'} ${nf(ref)}</span></div>`+
     items.map(x=>`<div class="kh-act-col${x.today?' today':''}" title="${x.tip}"><div class="kh-act-bar${x.v?'':' zero'}${x.ok?' ok':''}" style="height:${x.v?Math.max(4,x.v/max*100).toFixed(1):0}%"></div><span>${x.lbl}</span></div>`).join('');
   box.classList.toggle('dense',items.length>14);
   // Chiffres sur la période

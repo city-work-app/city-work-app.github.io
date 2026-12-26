@@ -95,7 +95,7 @@ if(fine){
 
 /* ───────── 3. Animations ───────── */
 // Onde au clic
-const RIP='.btn,.hub-card,.kc-tile,.kh-tool,.dl-nav a,.fcx-fold,.matiere-hub-item,.ni,.kp-seg-b,.kp-mode,.fcc-tile,.fce-tb,.ua-chip,.an-group-h,.kh-chip,.kf-crumb';
+const RIP='.k205-ways button,.kl5-m,.k176-tile,.btn,.hub-card,.kc-tile,.kh-tool,.dl-nav a,.fcx-fold,.matiere-hub-item,.ni,.kp-seg-b,.kp-mode,.fcc-tile,.fce-tb,.ua-chip,.an-group-h,.kh-chip,.kf-crumb';
 document.addEventListener('pointerdown',e=>{
   if(e.button!==0||calm())return;
   const el=e.target.closest&&e.target.closest(RIP);
@@ -113,7 +113,7 @@ document.addEventListener('pointerdown',e=>{
 },{passive:true});
 
 // Cartes qui apparaissent en cascade quand on change de page
-const RISE='.kh-card,.hub-card,.matiere-hub-item,.kc-tile,.fcx-fold,.fcx-hero,.fcx-side,.fcx-add,.ci,.an-group,.settings-card,.fce-card,.fcc-tile,.kf-head,.kh-tool,.bc,.partiel-item';
+const RISE='.k176-tile,.k178-m,.k178-g>*,.kad-what,.kad-gi,.kh-card,.hub-card,.matiere-hub-item,.kc-tile,.fcx-fold,.fcx-hero,.fcx-side,.fcx-add,.ci,.an-group,.settings-card,.fce-card,.fcc-tile,.kf-head,.kh-tool,.bc,.partiel-item';
 function rise(scr){
   if(!scr||calm())return;
   const now=performance.now();if(scr._kcRiseT&&now-scr._kcRiseT<250)return;scr._kcRiseT=now;

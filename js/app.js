@@ -374,15 +374,13 @@ window.renderMatieresHub = function () {
     const fid   = f.id;
     const fname = f.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     const dn = sec === 'done';
-    return `<div class="matiere-hub-item${dn ? ' mh-done' : ''}" data-fid="${fid}" data-sec="${sec}" onclick="openMatiereOptions('${fid}','${fname}')">
+    return `<div class="matiere-hub-item${dn ? ' mh-done' : ''}" data-fid="${fid}" data-sec="${sec}" style="--mc:${f.color || 'var(--kc-primary)'}" onclick="openMatiereOptions('${fid}','${fname}')">
       <span class="mh-grip ms" title="Glisser pour changer l'ordre" onclick="event.stopPropagation()">drag_indicator</span>
-      <button type="button" class="matiere-hub-dot mh-dot-btn" style="background:${f.color || 'var(--primary)'}" title="Changer la couleur" aria-label="Changer la couleur de ${f.name.replace(/"/g, '&quot;')}" onclick="event.stopPropagation();mhPickColor('${fid}',this)"></button>
+      <button type="button" class="m205-ic" title="Changer la couleur" aria-label="Changer la couleur de ${f.name.replace(/"/g, '&quot;')}" onclick="event.stopPropagation();mhPickColor('${fid}',this)"><span class="ms">${dn ? 'task_alt' : 'folder'}</span></button>
       <div class="matiere-hub-info">
-        <div class="matiere-hub-name">${f.name}</div>
+        <div class="matiere-hub-name" translate="no">${f.name}</div>
         <div class="matiere-hub-meta">${nc} cours · ${a.n} question${a.n !== 1 ? 's' : ''}${a.h && !dn ? ` · <span style="color:var(--error)">${a.h} difficile${a.h > 1 ? 's' : ''}</span>` : ''}${dn ? ' · <span class="mh-done-lbl">terminée</span>' : ''}</div>
-        ${a.n ? `<div class="kh-mini-bar" title="Maîtrise : ${pct} %"><span style="width:${pct}%"></span></div>` : ''}
       </div>
-      ${a.n ? `<div class="kh-mini-pct">${pct}<small> %</small></div>` : ''}
       <div class="matiere-hub-actions">
         ${dn ? '' : `<button class="mha-btn mh-star${f.fav ? ' on' : ''}" title="${f.fav ? 'Retirer des favoris' : 'Mettre en favori'}" aria-pressed="${!!f.fav}"
           onclick="event.stopPropagation();mhToggleFav('${fid}',this)"><span class="ms">star</span></button>`}
@@ -401,6 +399,7 @@ window.renderMatieresHub = function () {
           <span class="ms">delete</span>
         </button>
       </div>
+      ${a.n ? `<div class="m205-p ${!(a.m || a.h) ? 'no' : pct >= 70 ? 'hi' : pct >= 40 ? 'mi' : 'lo'}" title="Questions acquises : ${pct} %"><b>${pct} %</b><small>acquis</small><i><u style="width:${pct}%"></u></i></div>` : '<div class="m205-p" aria-hidden="true"></div>'}
       <span class="ms matiere-hub-arrow">arrow_forward_ios</span>
     </div>`;
   };
@@ -466,7 +465,7 @@ function _mhInitDrag(root) {
       const up = () => {
         grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
         ph.replaceWith(item);
-        item.classList.remove('mh-drag'); item.style.cssText = '';
+        item.classList.remove('mh-drag'); ['width', 'left', 'top', 'transform'].forEach(k => item.style.removeProperty(k));   /* v205 : garde la couleur (--mc) */
         // nouvel ordre : on replace les matières de ce groupe dans le tableau folders, aux mêmes emplacements
         const ids = [...group.querySelectorAll('.matiere-hub-item')].map(x => x.dataset.fid);
         if (typeof folders !== 'undefined') {

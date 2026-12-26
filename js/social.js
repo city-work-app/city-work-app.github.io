@@ -236,9 +236,9 @@ function _socialRenderAuth(msg,isErr){
     </div>
     <div class="soc-row2">
       ${typeof kcProfSelectHTML==='function'?kcProfSelectHTML():''}
-      <div class="fg2"><label class="fl" for="au-promo">Promo (facultatif)</label><input class="fi" id="au-promo" maxlength="24" value="${promo}" placeholder="ex : L1, K2"></div>
+      <div class="fg2"><label class="fl" for="au-promo">Promo (facultatif)</label><input class="fi" id="au-promo" maxlength="24" value="${promo}" placeholder="Choisir ton année"></div>
     </div>
-    <div class="fg2"><label class="fl" for="au-school">École / fac (facultatif)</label><input class="fi" id="au-school" maxlength="60" value="${_socEsc(localStorage.getItem('kp_school')||'')}" placeholder="ex : Université Lyon 3"><small class="soc-hint">Pour trouver les cours de ta promo et le classement de ta fac.</small></div>
+    <div class="fg2"><label class="fl" for="au-school">École / fac (facultatif)</label><input class="fi" id="au-school" maxlength="60" value="${_socEsc(localStorage.getItem('kp_school')||'')}" placeholder="Chercher ton école ou ta ville"><small class="soc-hint">Pour trouver les cours de ta promo et le classement de ta fac.</small></div>
     <button class="btn btn-p soc-wide" id="au-go" onclick="_socialDoSignup()">Créer mon compte</button>
     <p class="soc-small">Ton XP, ton personnage et ta carrière seront sauvegardés sur ton compte. Tes cours aussi, dans un espace privé, pour les retrouver sur tous tes appareils. Tu peux tout effacer quand tu veux.</p>
     <p class="soc-small">En créant un compte, tu confirmes avoir 15 ans ou plus (ou l’accord d’un parent) et tu acceptes les <a href="#" data-kl="cgu">conditions d’utilisation</a>. Voir aussi la <a href="#" data-kl="priv">confidentialité</a>.</p>`;
@@ -424,7 +424,7 @@ function socialSetScope(s){_soc.scope=s;_soc.lb=null;_socialRenderLB();_socialRe
 function socialSetFil(f){
   const myF=(localStorage.getItem('kp_prof')||'').replace(/"/g,''),myE=(localStorage.getItem('kp_school')||'').trim();
   if(f==='f'&&!myF){if(typeof kcPickProf==='function')kcPickProf();return;}
-  if(f==='e'&&!myE){if(typeof kcPrompt==='function')kcPrompt('Ton école ou ta fac','',{icon:'apartment'}).then(v=>{if(v&&v.trim()){localStorage.setItem('kp_school',v.trim());if(typeof socialPushProfile==='function')socialPushProfile(true);_soc.fil='e';_socialRenderLB();}});return;}
+  if(f==='e'&&!myE){if(typeof kcSchoolPick==='function')kcSchoolPick().then(v=>{if(v&&v.trim()){localStorage.setItem('kp_school',v.trim());if(typeof socialPushProfile==='function')socialPushProfile(true);_soc.fil='e';_socialRenderLB();}});return;}
   _soc.fil=f;_socialRenderLB();
 }
 function socialSetMetric(m){_soc.metric=m;_soc.lb=null;_socialRenderLB();_socialReloadLB();}
@@ -531,7 +531,7 @@ function _socialRenderSide(){
         <button class="soc-friend" onclick="socialOpenFriend('${p.id}')">
           <span class="soc-friend-av">${gamAvatarSVG(p.avatar,38)}</span>
           <span class="soc-friend-txt"><b>${_socEsc(_socName(p))}</b><small>Niv. ${p.level} · ${(p.week&&p.week.xp||0).toLocaleString('fr-FR')} XP cette semaine</small></span>
-          <span class="soc-city" role="button" tabindex="0" title="Lui écrire" aria-label="Lui écrire" onclick="event.stopPropagation();kcChatOpen('${p.id}')"><span class="ms">chat</span></span>
+          <span class="soc-city" role="button" tabindex="0" title="Lui écrire" aria-label="Lui écrire" onclick="event.stopPropagation();kcChatOpen('${p.id}')"><span class="ms">chat</span>${window.kcChatBadge?kcChatBadge(p.id):''}</span>
           <span class="soc-city" role="button" tabindex="0" title="Voir sa ville" aria-label="Voir sa ville" onclick="event.stopPropagation();cityVisitFriend('${p.id}')"><span class="ms">location_city</span></span>
           <span class="ms soc-chev">chevron_right</span>
         </button>`).join(''):`<p class="soc-empty">Pas encore d’amis. Ajoute tes camarades pour les défier !</p><button class="btn btn-sm btn-g soc-wide" onclick="socialOpenAdd()"><span class="ms" style="font-size:16px">person_add</span> Ajouter des amis</button>`}

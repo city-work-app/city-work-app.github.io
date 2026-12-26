@@ -341,26 +341,53 @@ function ping(to) {
     else go();
   } catch (e) { /* rien */ }
 }
+/* v205 (26 déc. 2026) : le nombre de messages non lus se voit partout — à côté de chaque ami ([data-kcu]), menu de gauche, barre du bas,
+   barre du haut (#kcu-top, seulement quand il y en a) et cloche de l'accueil. */
+const BY = {};
+window.kcChatUnreadOf = id => BY[id] || 0;
+window.kcChatBadge = id => `<i class="kcu-n" data-kcu="${esc(id)}"${BY[id] ? '' : ' hidden'}>${cap(BY[id])}</i>`;
+function cap(n) { return n > 99 ? '99+' : n || ''; }
+function fillBy() { Object.keys(BY).forEach(k => delete BY[k]); (C.convs || []).forEach(x => { if (x.friend && +x.unread > 0) BY[x.friend.id] = +x.unread; }); }
+function paint() {
+  const n = C.unread;
+  const put = (b, v) => { const t = String(cap(v)); if (b.hidden === !v && b.textContent === t) return; const pop = v && b.textContent !== t; b.hidden = !v; b.textContent = t; if (pop) { b.classList.remove('kcu-pop'); void b.offsetWidth; b.classList.add('kcu-pop'); } };
+  D.querySelectorAll('.kch-badge').forEach(b => put(b, n));
+  D.querySelectorAll('[data-kcu]').forEach(b => put(b, BY[b.dataset.kcu] || 0));
+  const nav = $('nav-social');
+  if (nav) { let b = nav.querySelector('.kcu-n'); if (!b) { b = D.createElement('i'); b.className = 'kcu-n kcu-nav'; b.hidden = true; nav.appendChild(b); } put(b, n); }
+  const bar = D.querySelector('header.topbar .fr');
+  if (bar) {
+    let t = $('kcu-top');
+    if (n && !t) { t = D.createElement('button'); t.type = 'button'; t.id = 'kcu-top'; t.className = 'ib'; t.innerHTML = '<span class="ms">chat</span><i class="kcu-n" hidden></i>'; t.onclick = () => window.kcChatOpen(); bar.insertBefore(t, bar.firstChild); }
+    if (t) { t.style.display = n ? '' : 'none'; const l = n + ' message' + (n > 1 ? 's' : '') + ' non lu' + (n > 1 ? 's' : ''); t.title = l; t.setAttribute('aria-label', l); put(t.querySelector('.kcu-n'), n); }
+  }
+}
 function setUnread(n) {
   C.unread = Math.max(0, n | 0);
-  D.querySelectorAll('.kch-badge').forEach(b => { b.hidden = !C.unread; b.textContent = C.unread > 99 ? '99+' : C.unread; });
+  fillBy(); paint();
   try { if (typeof _socialUpdateBadges === 'function') _socialUpdateBadges(); } catch (e) { /* rien */ }
+  try { if (window.kcBell) window.kcBell(); } catch (e) { /* rien */ }
 }
 let lastN = -1;
 async function refreshUnread(notify) {
-  if (!(typeof socialIsLogged === 'function' && socialIsLogged())) return;
+  if (!(typeof socialIsLogged === 'function' && socialIsLogged())) { if (C.unread) { C.convs = null; setUnread(0); } return; }
   try {
     const n = await rpc('count_unread_messages');
-    if (notify && n > C.unread && typeof showNotif === 'function' && !$('kch')) showNotif('Nouveau message d’un ami · Amis & classement → Messages', 'info');
+    /* de qui viennent-ils ? seulement quand le nombre a changé */
+    if (n !== C.unread || (n && !Object.keys(BY).length)) { try { if (n) C.convs = (await rpc('list_conversations')) || []; else (C.convs || []).forEach(x => { x.unread = 0; }); } catch (e) { /* le total suffit */ } }
+    if (notify && n > C.unread && typeof showNotif === 'function' && !$('kch')) {
+      const w = (C.convs || []).find(x => x.unread); showNotif(w ? 'Nouveau message de ' + nameOf(w.friend) : 'Nouveau message d’un ami', 'info');
+    }
     setUnread(n); lastN = n;
   } catch (e) { /* SQL pas encore lancé : pas de pastille */ }
 }
-/* au démarrage (une fois connecté) puis toutes les 2 min */
+/* au démarrage (une fois connecté), toutes les minutes et au retour sur l'onglet */
 let boot = 0;
 function tick() {
   if (typeof socialIsLogged === 'function' && socialIsLogged()) { listenMine(); refreshUnread(lastN >= 0); }
 }
 setTimeout(function first() { if (++boot > 20) return; if (typeof socialIsLogged === 'function' && socialIsLogged()) tick(); else setTimeout(first, 3000); }, 4000);
-setInterval(() => { if (!D.hidden) tick(); }, 120000);
-window._kchDbg = C;
+setInterval(() => { if (!D.hidden) tick(); }, 60000);
+let back = 0; D.addEventListener('visibilitychange', () => { if (!D.hidden && Date.now() - back > 15000) { back = Date.now(); tick(); } });
+window._kchDbg = C; window._kchSet = setUnread;
 })();

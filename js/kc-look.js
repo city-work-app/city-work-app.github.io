@@ -6,7 +6,7 @@
    2. Thèmes de saison automatiques : Noël (1er–31 déc.), Halloween (24 oct.–1er nov.), printemps (20 mars–30 avril) :
       petites particules (neige, chauves-souris, pétales) sauf pendant un quiz, et le personnage met tout seul
       un bonnet de Noël / un chapeau de sorcier / une couronne de fleurs (gamAvatarSVG enveloppé).
-      kp_season = 'auto' | 'off' ; kp_season_char = '0' pour garder son chapeau ; essai : kcSeasonTry('noel').
+      kp_season = 'auto' | 'off' (v205 : éteint d'office pour un nouveau) ; kp_season_char = '0' pour garder son chapeau ; essai : kcSeasonTry('noel').
    3. Profil vitrine (kp_vitrine {b: bannière, g: badge préféré, bio, city}) : affiché sur mon profil et dans la fiche
       d'un ami (socialOpenFriend enveloppé) ; envoyé au serveur dans avatar._v (kcVitrineData, kc-onboard.js).
    4. Carte « Ambiance du site » dans Paramètres (fond, saisons, personnage du quiz, vitrine).
@@ -95,9 +95,11 @@ async function pickPhoto(){
 
 /* ───────── 2. Thèmes de saison ───────── */
 const FEST={noel:{n:'Noël',ic:'ac_unit',hat:'noel'},halloween:{n:'Halloween',ic:'nights_stay',hat:'sorcier'},printemps:{n:'Printemps',ic:'local_florist',hat:'fleurs'}};
+/* v205 : les saisons ne s'allument plus toutes seules ; celui qui les avait déjà les garde */
+try{if(localStorage.getItem('kp_season')==null)localStorage.setItem('kp_season',localStorage.getItem('kp_onb')?'auto':'off');}catch(e){}
 function festNow(){
   const f=sessionStorage.getItem('kp_season_try');if(f&&FEST[f])return f;
-  if(LS('kp_season','auto')==='off')return null;
+  if(LS('kp_season','off')==='off')return null;
   const d=new Date(),m=d.getMonth()+1,dd=d.getDate(),k=m*100+dd;
   if(m===12)return 'noel';
   if((m===10&&dd>=24)||(m===11&&dd<=1))return 'halloween';
@@ -438,7 +440,7 @@ function renderCard(){
     ${w.t!=='none'?`<div class="kcl-sl"><label><span>Voile (lisibilité)</span><input type="range" min="20" max="90" value="${w.veil}" data-wv="veil"></label>${w.t==='photo'?`<label><span>Flou</span><input type="range" min="0" max="16" value="${w.blur}" data-wv="blur"></label>`:''}</div>`:''}
     ${w.t!=='none'&&hid.length?`<div class="kcl-hid"><span class="ms">visibility_off</span><span>Caché sur : ${esc(hid.join(', '))} (réglé en couleur unie)</span><button type="button" data-wshow="1">Afficher partout</button></div>`:''}
     <div class="kcl-l">Thèmes de saison</div>
-    <div class="kcl-row"><label class="kcl-sw"><input type="checkbox" data-k="season"${LS('kp_season','auto')!=='off'?' checked':''}><i></i><span>Automatiques (Noël, Halloween, printemps)</span></label>
+    <div class="kcl-row"><label class="kcl-sw"><input type="checkbox" data-k="season"${LS('kp_season','off')!=='off'?' checked':''}><i></i><span>Automatiques (Noël, Halloween, printemps)</span></label>
       <label class="kcl-sw"><input type="checkbox" data-k="schar"${LS('kp_season_char','1')!=='0'?' checked':''}><i></i><span>Mon personnage s’habille pour l’occasion</span></label></div>
     <div class="kcl-try"><span>Essayer :</span>${Object.entries(FEST).map(([k,v])=>`<button type="button" class="${tr===k?'on':''}" data-try="${k}"><span class="ms">${v.ic}</span>${v.n}</button>`).join('')}${tr?'<button type="button" data-try=""><span class="ms">close</span>Arrêter l’essai</button>':''}
       <small>${f&&!tr?'En ce moment : '+FEST[f].n:''}</small></div>

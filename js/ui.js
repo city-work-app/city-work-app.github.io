@@ -750,12 +750,13 @@ function showNotif(msg,type){const el=document.getElementById('notif');el.textCo
 // ════════════════════════════════════════════
 // Depuis le 15 nov. 2026 : UN seul design (« Cobalt »). Le thème = mode clair/sombre ; la couleur d'accent est à part (kp_accent).
 const THEMES = ['cobalt','cobalt-dark'];
+/* v205 : en sombre, ambre, olive, sarcelle, cyan et ciel étaient trop clairs pour le texte blanc des boutons */
 const ACCENTS = [
   {id:'bleu',name:'Bleu cobalt',c:'#2B5CFF'},{id:'indigo',name:'Indigo',c:'#4F46E5',d:'#6366F1'},{id:'violet',name:'Violet',c:'#7C3AED'},
   {id:'fuchsia',name:'Fuchsia',c:'#C026D3',d:'#D946EF'},{id:'rose',name:'Rose',c:'#DB2777'},{id:'rouge',name:'Framboise',c:'#E11D48'},
-  {id:'corail',name:'Corail',c:'#E5484D',d:'#F2555A'},{id:'orange',name:'Orange',c:'#EA580C'},{id:'ambre',name:'Ambre',c:'#D97706',d:'#F59E0B'},
-  {id:'olive',name:'Olive',c:'#4D7C0F',d:'#65A30D'},{id:'vert',name:'Émeraude',c:'#059669'},{id:'teal',name:'Sarcelle',c:'#0D9488',d:'#14B8A6'},
-  {id:'cyan',name:'Cyan',c:'#0891B2',d:'#06B6D4'},{id:'ciel',name:'Ciel',c:'#0284C7',d:'#0EA5E9'},{id:'ardoise',name:'Ardoise',c:'#475569',d:'#64748B'}
+  {id:'corail',name:'Corail',c:'#E5484D',d:'#F2555A'},{id:'orange',name:'Orange',c:'#EA580C'},{id:'ambre',name:'Ambre',c:'#BF7206',d:'#C97A06'},
+  {id:'olive',name:'Olive',c:'#4D7C0F',d:'#5F8A14'},{id:'vert',name:'Émeraude',c:'#059669'},{id:'teal',name:'Sarcelle',c:'#0D9488'},
+  {id:'cyan',name:'Cyan',c:'#0891B2'},{id:'ciel',name:'Ciel',c:'#0284C7'},{id:'ardoise',name:'Ardoise',c:'#475569',d:'#64748B'}
 ];
 // Couleurs d'accent avec leurs propres règles dans cobalt.css ; les autres (et la couleur perso) passent par --kc-acc
 const ACCENTS_CSS = ['bleu','rose','rouge','violet','vert','orange'];
@@ -1100,6 +1101,12 @@ function resetLook(){
   applyLook();applyTheme(localStorage.getItem('kp_theme')||'cobalt');
 }
 if(window.matchMedia){try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(_themeIsAuto())applyTheme(_sysDark()?'cobalt-dark':'cobalt');});}catch(e){}}
+/* v205 : couleur choisie très claire (jaune, rose pâle…) → texte noir dessus au lieu du blanc (body.k205-dk, kc-v205.css §2) */
+function kcInkOn(){
+  const m=/^#([0-9a-f]{6})$/i.exec(getComputedStyle(document.body).getPropertyValue('--kc-primary').trim());let on=false;
+  if(m){const n=parseInt(m[1],16),f=[n>>16,n>>8&255,n&255].map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4);});on=1.05/(.2126*f[0]+.7152*f[1]+.0722*f[2]+.05)<2.9;}
+  document.body.classList.toggle('k205-dk',on);
+}
 function applyTheme(theme){
   if(OLD_THEMES[theme]){
     const [acc,dark]=OLD_THEMES[theme];
@@ -1119,7 +1126,7 @@ function applyTheme(theme){
     const col=acc==='custom'?(localStorage.getItem('kp_accent_custom')||'#2B5CFF'):(theme==='cobalt-dark'&&ad.d?ad.d:ad.c);
     document.body.dataset.accentCustom='1';document.body.style.setProperty('--kc-acc',col);
   }
-  applyLook();
+  applyLook();kcInkOn();
   const tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.content=theme==='cobalt-dark'?'#09090B':'#FFFFFF';
   _syncThemePickers();
   const icon=document.getElementById('dark-icon');

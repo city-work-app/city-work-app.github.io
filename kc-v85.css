@@ -85,7 +85,6 @@
 .kob-set .btn{white-space:nowrap}
 @media (max-width:640px){.kob-set{grid-template-columns:1fr}}
 .kc-prof-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))!important}
-html.kp-nonsante .hub-card[onclick*="showImagingHub"]{display:none!important}
 
 /* ───────── §2 Planning ───────── */
 .kc-dlg-bg.kpl-dlg .kc-dlg{width:min(720px,100%)}

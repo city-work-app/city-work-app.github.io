@@ -200,7 +200,9 @@ const TB=[
 ];
 const TB_ACT=[
   {id:'a:full',n:'Plein écran',ic:'fullscreen'},
-  {id:'a:edit',n:'Personnaliser la page',ic:'dashboard_customize'}
+  {id:'a:edit',n:'Personnaliser la page',ic:'dashboard_customize'},
+  {id:'a:simple',n:'Mode simple',ic:'filter_center_focus'},
+  {id:'a:help',n:'Aide',ic:'help'}
 ];
 const TB_WID=[
   {id:'w:streak',n:'Série (jours d’affilée)',ic:'local_fire_department'},
@@ -276,7 +278,9 @@ function tbRun(id){
     try{if(on)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(p&&p.catch)p.catch(()=>{});}}catch(e){if(typeof showNotif==='function')showNotif('Le navigateur a refusé le plein écran','err');}
     return;
   }
-  if(id==='a:edit'){window.kcHomeEdit(true);return;}
+  if(id==='a:edit'){open('easy');return;}
+  if(id==='a:simple'){if(window.kcSimple)window.kcSimple.set(!window.kcSimple.on(),1);return;}
+  if(id==='a:help'){showScreen('aide');return;}
   if(id==='w:streak'){if(typeof showScreen==='function')showScreen('stats');return;}
   if(id==='w:goal'){if(window.kcGoalDialog)window.kcGoalDialog();return;}
   if(id==='w:clock'||id==='w:date'){if(typeof showScreen==='function')showScreen('agenda');return;}
@@ -344,12 +348,43 @@ function sortable(root,onDrop){
 }
 
 /* ───────── Panneau ───────── */
-let tab='home';
+/* v205 (26 déc. 2026) : « on comprend rien » → une première page toute simple (onglet « easy ») : un modèle tout prêt, des interrupteurs
+   pour montrer ou cacher, puis des lignes en français simple. Les anciens onglets sont devenus les pages derrière ces lignes. */
+const MODELS=[
+  ['simple','Essentiel','L’objectif et les raccourcis',[['goal','L'],['progress','S'],['modes','F']]],
+  ['full','Complet','Tout est affiché',BLOCKS.map(b=>[b.id,b.size])],
+  ['study','Révision','Ce qu’il faut travailler',[['goal','L'],['weak','S'],['modes','F'],['agenda','L'],['progress','S']]],
+  ['track','Suivi','Tes progrès et ton activité',[['progress','S'],['activity','L'],['goal','L'],['weak','S'],['modes','F']]]
+];
+const DESC={goal:'Questions à faire aujourd’hui',progress:'Niveau, série et semaine',modes:'QCM, annales, flashcards…',activity:'Tes questions jour par jour',weak:'Tes matières les plus fragiles',agenda:'Examens et évènements proches',city:'Ta ville et la météo',quote:'Une phrase pour se motiver'};
+const TITLES={easy:['Mon accueil','Les changements se voient tout de suite'],home:['Taille des cadres','Petit, large ou toute la largeur'],nav:['Menu de gauche','Ordre, catégories, gauche ou droite'],top:['Boutons du haut','Ajoute, enlève, change l’ordre'],els:['Logo, recherche, profil…','Afficher ou cacher'],bar:['Barre du bas','L’ordre des boutons']};
+let PREV=null;   /* la mise en page d'avant l'essai d'un modèle */
+const isPhone=()=>!!(window.kcPhone&&window.kcPhone());
+const sigOf=c=>c.filter(x=>!x.hide).map(x=>x.id+(x.w?'~':x.size)).join();
+function easyUI(){
+  const c=homeCfg(),sg=sigOf(c),si=!!(window.kcSimple&&window.kcSimple.on()),ph=isPhone();
+  const mini=m=>`<span class="kl5-pv">${m[3].map(([id,s])=>`<i class="s${s}"><span class="ms">${BLOCKS.find(b=>b.id===id).ic}</span></i>`).join('')}</span>`;
+  const row=(a,ic,t,d,x)=>`<button class="kl-link" ${a}><span class="ms">${ic}</span><span><b>${t}</b><small>${d}</small></span>${x||'<span class="ms">chevron_right</span>'}</button>`;
+  return `<div class="kl5-t">Un modèle tout prêt</div>
+    <div class="kl5-ms">${MODELS.map(m=>`<button type="button" class="kl5-m${sg===m[3].map(x=>x.join('')).join()?' on':''}" data-a="model" data-v="${m[0]}">${mini(m)}<b>${m[1]}</b><small>${m[2]}</small></button>`).join('')}</div>
+    ${PREV?'<button type="button" class="btn btn-g btn-sm kl5-prev" data-a="prev"><span class="ms">undo</span>Revenir à ma mise en page d’avant</button>':''}
+    <div class="kl5-t">Ce que je vois<small>Glisse <span class="ms">drag_indicator</span> pour changer l’ordre</small></div>
+    <div class="kl-list" data-list="home">${c.map(x=>{const B=BLOCKS.find(b=>b.id===x.id);return `<div class="kl-item kl-sm kl5-i${x.hide?' off':''}" data-id="${x.id}"><button class="kl-grip" aria-label="Déplacer ${esc(B.n)}"><span class="ms">drag_indicator</span></button>
+      <span class="kl-ic"><span class="ms">${B.ic}</span></span><div class="kl-main"><b>${esc(B.n)}</b><small class="kl-d">${DESC[x.id]||''}</small></div><label class="kp-switch"><input type="checkbox" data-sw="blk"${x.hide?'':' checked'} aria-label="Afficher ${esc(B.n)}"><span></span></label></div>`;}).join('')}</div>
+    <div class="kl5-t">Le reste de l’écran</div>
+    <label class="kl-link kl5-sw"><span class="ms">filter_center_focus</span><span><b>Mode simple</b><small>Moins de boutons à l’écran ; les autres restent dans « Plus d’outils »</small></span><span class="kp-switch"><input type="checkbox" data-sw="simple"${si?' checked':''}><span></span></span></label>
+    ${row('data-a="modes"','bolt','Mes raccourcis','Les boutons sous l’objectif : choisis-en jusqu’à 8')}
+    ${ph?row('data-t="bar"','dock_to_bottom','Barre du bas','L’ordre des boutons sur ton téléphone'):row('data-t="nav"','menu','Menu de gauche','Range les pages, cache celles qui ne servent pas')+row('data-t="top"','toolbar','Boutons du haut','Recherche, musique, heure, météo…')}
+    ${row('data-t="els"','visibility','Logo, recherche, profil, niveau','Afficher ou cacher')}
+    ${row('data-a="wx"','partly_cloudy_day','Météo de ma ville','Le vrai temps de chez toi sur « Ma ville »')}
+    ${row('data-a="colors"','palette','Couleurs et fond d’écran','La couleur, la police, la photo de fond')}
+    ${ph?'':row('data-t="home"','width','Taille des cadres','Petit, large ou toute la largeur')+row('data-a="direct"','open_with','Déplacer à la souris','Attrape les cadres directement sur l’accueil')}`;
+}
+let tab='easy';
 function panel(){
   let p=$('kl-panel');if(p)return p;
   p=document.createElement('aside');p.id='kl-panel';p.className='kl-panel';p.setAttribute('aria-label','Personnaliser la mise en page');
-  p.innerHTML=`<header class="kl-h"><span class="kl-h-ic"><span class="ms">dashboard_customize</span></span><div><b>Mise en page</b><small>Les changements s’appliquent tout de suite</small></div><button class="kl-x" data-a="close" aria-label="Fermer"><span class="ms">close</span></button></header>
-    <nav class="kl-tabs" role="tablist"><button data-t="home">Accueil</button><button data-t="nav">Menu</button><button data-t="top">Barre du haut</button><button data-t="els">Afficher</button><button data-t="bar">Barre du bas</button></nav>
+  p.innerHTML=`<header class="kl-h"><button class="kl-x kl5-back" data-t="easy" aria-label="Retour" hidden><span class="ms">arrow_back</span></button><span class="kl-h-ic"><span class="ms">dashboard_customize</span></span><div><b class="kl5-h1"></b><small class="kl5-h2"></small></div><button class="kl-x" data-a="close" aria-label="Fermer"><span class="ms">close</span></button></header>
     <div class="kl-body" id="kl-body"></div>
     <footer class="kl-f"><button class="btn btn-g" data-a="reset"><span class="ms">restart_alt</span>Réinitialiser</button><span style="flex:1"></span><button class="btn btn-p" data-a="close">Terminé</button></footer>`;
   document.body.appendChild(p);
@@ -361,16 +396,20 @@ function panel(){
   return p;
 }
 function open(t){
-  tab=t||tab;const p=panel();
-  if(tab==='home'&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');
+  tab=t||'easy';const p=panel();
+  if((tab==='home'||tab==='easy')&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');
   draw();requestAnimationFrame(()=>p.classList.add('open'));document.body.classList.add('kl-open');
 }
 function close(){const p=$('kl-panel');if(p)p.classList.remove('open');document.body.classList.remove('kl-open');}
 window.kcLayoutOpen=open;window.kcLayoutClose=close;
 function draw(){
   const p=panel(),b=$('kl-body');
-  p.querySelectorAll('.kl-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===tab));
-  if(tab==='home')b.innerHTML=homeUI();
+  const T=TITLES[tab]||TITLES.easy,sub=tab!=='easy',sc=b.scrollTop,same=b.dataset.tab===tab;b.dataset.tab=tab;
+  p.querySelector('.kl5-h1').textContent=T[0];p.querySelector('.kl5-h2').textContent=T[1];
+  p.querySelector('.kl5-back').hidden=!sub;p.querySelector('.kl-h-ic').hidden=sub;
+  setTimeout(()=>{b.scrollTop=same?sc:0;},0);
+  if(tab==='easy')b.innerHTML=easyUI();
+  else if(tab==='home')b.innerHTML=homeUI();
   else if(tab==='nav')b.innerHTML=navUI();
   else if(tab==='top')b.innerHTML=topUI();
   else if(tab==='els')b.innerHTML=elsUI();
@@ -422,22 +461,31 @@ function barUI(){
 function setCfg(part,val){const o=load();o[part]=val;save(o);applyAll();}
 function onSorted(){
   const p=$('kl-panel');
-  if(tab==='home'){const c=homeCfg(),order=[...p.querySelectorAll('[data-list="home"] .kl-item')].map(x=>x.dataset.id);setCfg('home',order.map(id=>c.find(x=>x.id===id)));draw();}
+  if(tab==='home'||tab==='easy'){const c=homeCfg(),order=[...p.querySelectorAll('[data-list="home"] .kl-item')].map(x=>x.dataset.id);setCfg('home',order.map(id=>c.find(x=>x.id===id)));draw();}
   else if(tab==='nav'){const c=navCfg();c.groups.forEach((g,gi)=>{g.items=[...p.querySelectorAll(`[data-list="nav"][data-g="${gi}"] .kl-item`)].map(x=>x.dataset.id);});setCfg('nav',c);draw();}
   else if(tab==='top'){const c=topCfg();c.items=[...p.querySelectorAll('[data-list="top"] .kl-item')].map(x=>x.dataset.id);setCfg('top',c);}
   else{setCfg('bar',[...p.querySelectorAll('[data-list="bar"] .kl-item')].map(x=>x.dataset.id));}
 }
 function onInput(e){
+  const sw=e.target.closest('[data-sw]');
+  if(sw){if(e.type!=='change')return;
+    if(sw.dataset.sw==='simple'){if(window.kcSimple)window.kcSimple.set(sw.checked);return;}
+    const id=sw.closest('.kl-item').dataset.id,c=homeCfg(),x=c.find(y=>y.id===id);if(x){x.hide=!sw.checked;setCfg('home',c);draw();}return;}
   const br=e.target.closest('.kl-brand');if(br){const o=load();o.brand=br.value.slice(0,24);save(o);applyShow();return;}
   const n=e.target.closest('.kl-gname');if(!n)return;
   const c=navCfg();const g=c.groups[+n.dataset.g];if(!g)return;g.label=n.value.slice(0,30);setCfg('nav',c);
 }
 function onClick(e){
   const b=e.target.closest('[data-a],[data-t]');if(!b)return;
-  if(b.dataset.t){tab=b.dataset.t;draw();if(tab==='home'&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');return;}
+  if(b.dataset.t){tab=b.dataset.t;draw();if((tab==='home'||tab==='easy')&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');return;}
   const a=b.dataset.a,item=b.closest('.kl-item'),id=item&&item.dataset.id;
   if(a==='close'){close();return;}
   if(a==='direct'){kcHomeEdit(true);return;}
+  if(a==='colors'){close();if(window.kcSettings)window.kcSettings('look');return;}
+  if(a==='model'){const m=MODELS.find(x=>x[0]===b.dataset.v),c=homeCfg();if(!m)return;
+    if(!PREV&&!MODELS.some(y=>sigOf(c)===y[3].map(z=>z.join('')).join()))PREV=JSON.stringify(load().home||null);
+    const on=m[3].map(([id,size])=>({id,size,hide:false}));setCfg('home',on.concat(c.filter(x=>!on.some(y=>y.id===x.id)).map(x=>({id:x.id,size:x.size,hide:true}))));draw();return;}
+  if(a==='prev'){const o=load(),h=JSON.parse(PREV);PREV=null;if(h)o.home=h;else delete o.home;save(o);applyAll();draw();return;}
   if(a==='modes'){if(window.kcShortcutsPick)kcShortcutsPick();return;}
   if(a==='size'||a==='hide'){const c=homeCfg(),x=c.find(y=>y.id===id);if(!x)return;if(a==='size'){x.size=b.dataset.v;delete x.w;}else x.hide=!x.hide;setCfg('home',c);draw();return;}
   if(a==='tbput'){if(tbAdd(b.dataset.id))draw();return;}
@@ -453,7 +501,8 @@ function onClick(e){
   if(a==='mat'){close();if(typeof showScreen==='function')showScreen('matieres-hub');return;}
   if(a==='reset'){
     const o=load();
-    if(tab==='home'){delete o.home;delete o.homeGap;delete o.homeMax;}else if(tab==='nav')delete o.nav;else if(tab==='top')delete o.top;else if(tab==='els'){delete o.show;delete o.brand;}else delete o.bar;
+    if(tab==='easy'&&o.home)PREV=JSON.stringify(o.home);
+    if(tab==='home'||tab==='easy'){delete o.home;delete o.homeGap;delete o.homeMax;}else if(tab==='nav')delete o.nav;else if(tab==='top')delete o.top;else if(tab==='els'){delete o.show;delete o.brand;}else delete o.bar;
     save(o);
     if(tab==='nav'){document.body.classList.remove('kc-nav-right');}
     if(tab==='bar')document.querySelectorAll('.bnav > .ni').forEach(x=>x.style.order='');
@@ -725,7 +774,7 @@ document.addEventListener('click',e=>{
     if(a==='size'||a==='hide'){const c=homeCfg(),x=c.find(y=>y.id===blk.dataset.blk);if(!x)return;if(a==='size'){x.size=b.dataset.v;delete x.w;}else x.hide=!x.hide;const o=load();o.home=c;save(o);applyHome();decorate();}
     else if(a==='modes'){if(window.kcShortcutsPick)kcShortcutsPick();}
     else if(a==='done')kcHomeEdit(false);
-    else if(a==='more'){kcHomeEdit(false);open('nav');}
+    else if(a==='more'){kcHomeEdit(false);open('easy');}
     else if(a==='reset'){const o=load();delete o.home;delete o.homeGap;delete o.homeMax;delete o.nav;delete o.top;save(o);document.body.classList.remove('kc-nav-right');applyAll();decorate();if(typeof showNotif==='function')showNotif('Mise en page d’origine remise','ok');}
     else if(a==='tbrm'){const it=b.closest('[data-tb]');if(it){tbRemove(it.dataset.tb);decorateTop();}}
     else if(a==='tbadd'){if($('kc-tb-pop'))closePop();else tbPop();}

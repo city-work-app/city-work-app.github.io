@@ -2,8 +2,8 @@
    En-tête unique : .hub-header.kc-pagehead(.k176-h) = flèche ronde + petit mot + titre 34 px + boutons.
    Largeur unique : 1080 px. Coins : 16 px (blocs), 14 px (tuiles). Nouvelle page → reprendre ce gabarit. */
 /* 1. largeur */
-body.cobalt :is(#screen-partiels,#screen-diagram,#screen-concepts,#screen-imaging,#screen-plan,#screen-heatmap,#screen-braindump,#screen-audio,#screen-audio-folder,#screen-prompts,#screen-matieres-hub,#screen-matiere-options,#screen-outils,#screen-profil-hub,#screen-modes-hub,#screen-mindmap,#screen-manage,#screen-agenda,#screen-social,#screen-profil) .wrap{max-width:1080px!important;margin-left:auto;margin-right:auto;box-sizing:border-box}
-body.cobalt :is(#screen-partiels,#screen-diagram,#screen-concepts,#screen-imaging,#screen-plan,#screen-heatmap,#screen-braindump,#screen-audio,#screen-audio-folder,#screen-prompts,#screen-mindmap) .wrap{padding-top:88px!important;padding-bottom:100px!important}
+body.cobalt :is(#screen-partiels,#screen-diagram,#screen-concepts,#screen-imaging,#screen-plan,#screen-heatmap,#screen-braindump,#screen-audio,#screen-audio-folder,#screen-prompts,#screen-matieres-hub,#screen-matiere-options,#screen-outils,#screen-profil-hub,#screen-modes-hub,#screen-mindmap,#screen-manage,#screen-agenda,#screen-social,#screen-profil,#screen-aide) .wrap{max-width:1080px!important;margin-left:auto;margin-right:auto;box-sizing:border-box}
+body.cobalt :is(#screen-partiels,#screen-diagram,#screen-concepts,#screen-imaging,#screen-plan,#screen-heatmap,#screen-braindump,#screen-audio,#screen-audio-folder,#screen-prompts,#screen-mindmap,#screen-aide) .wrap{padding-top:88px!important;padding-bottom:100px!important}
 #km-hub{max-width:none}
 body.cobalt #screen-atelier .kia-wrap{max-width:1080px;padding-top:24px;box-sizing:border-box}
 /* 2. en-têtes */

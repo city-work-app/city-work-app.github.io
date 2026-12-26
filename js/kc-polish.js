@@ -99,6 +99,8 @@ function refresh(){ // réaffiche l'écran courant après un retour en arrière
 function dayKey(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).toISOString().slice(0,10);}
 function notifs(){
   const out=[],now=new Date(),tk=dayKey(now);
+  /* v205 : messages non lus */
+  try{const m=window.kcChatUnread?window.kcChatUnread():0;if(m)out.push({id:'msg:'+m+':'+tk,ic:'chat',cls:'t-violet',urgent:true,t:m+' message'+(m>1?'s':'')+' non lu'+(m>1?'s':''),s:'Tes amis t’ont écrit',go:()=>window.kcChatOpen&&window.kcChatOpen()});}catch(e){}
   /* flashcards en cours d'écriture */
   try{const o=JSON.parse(lsGet('kp_fce_open','null'));if(o&&o.key){const f=(G('conceptFolders',[])||[]).find(x=>x.id===o.key);if(f)out.push({id:'fce:'+o.key,ic:'edit_note',cls:'t-violet',t:'Flashcards à terminer',s:'« '+f.name+' » : reprends là où tu t’étais arrêté',go:()=>window.fceOpen&&window.fceOpen(o.key)});}}catch(e){}
   /* révisions du jour */
@@ -149,6 +151,7 @@ function bell(){
   else if(d)d.remove();
   b.setAttribute('aria-label',n?n+' notification'+(n>1?'s':''):'Notifications');
 }
+window.kcBell=bell;
 function notifClose(){const p=$('kc-notif');if(p)p.remove();document.removeEventListener('mousedown',outside,true);document.removeEventListener('keydown',onKey,true);}
 function outside(e){if(!e.target.closest('#kc-notif')&&!e.target.closest('#kh-bell'))notifClose();}
 function onKey(e){if(e.key==='Escape'){e.stopPropagation();notifClose();}}

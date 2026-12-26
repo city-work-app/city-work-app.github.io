@@ -47,11 +47,11 @@ function varsFor(cfg,dark){
   if(dark){
     V['--kc-primary-text']=mix(C,68,'#fff');V['--kc-primary-soft']=mix(C,17,'transparent');
     V['--kc-bg']=mix(C,7*f,'#08080A');V['--kc-bg-side']=mix(C,8.5*f,'#0A0A0C');V['--kc-surface']=mix(C,10*f,'#0F0F12');
-    V['--kc-surface-2']=mix(C,14*f,'#17171B');V['--kc-border']=mix(C,24*f,'#1F1F23');V['--kc-mix-base']=mix(C,7*f,'#08080A');
+    V['--kc-surface-2']=mix(C,14*f,'#17171B');V['--kc-border']=mix(C,36*f,'#2B2B32');V['--kc-mix-base']=mix(C,7*f,'#08080A');
   }else{
-    V['--kc-primary-text']=mix(C,82,'#000');V['--kc-primary-soft']=mix(C,11,'#fff');
+    V['--kc-primary-text']=mix(C,lum(C)>.62?48:82,'#000');V['--kc-primary-soft']=mix(C,11,'#fff');
     V['--kc-bg']=mix(C,5*f,'#fff');V['--kc-bg-side']=mix(C,7*f,'#fff');V['--kc-surface']=mix(C,1.6*f,'#fff');
-    V['--kc-surface-2']=mix(C,8*f,'#fff');V['--kc-border']=mix(C,17*f,'#fff');V['--kc-mix-base']=mix(C,5*f,'#fff');
+    V['--kc-surface-2']=mix(C,8*f,'#fff');V['--kc-border']=mix(C,34*f,'#DEDEE5');V['--kc-mix-base']=mix(C,5*f,'#fff');
   }
   return V;
 }
@@ -61,9 +61,9 @@ function apply(force){
   const scr=b.dataset.screen||'home',dark=b.classList.contains('dark'),cfg=cfgFor(scr);
   const key=cfg?cfg.c+'|'+cfg.k+'|'+dark:'none';
   if(key===lastKey&&!force)return;lastKey=key;
-  if(!cfg){VARS.forEach(v=>b.style.removeProperty(v));b.classList.remove('kc-scol');return;}
+  if(!cfg){VARS.forEach(v=>b.style.removeProperty(v));b.classList.remove('kc-scol');if(window.kcInkOn)kcInkOn();return;}
   const V=varsFor(cfg,dark);VARS.forEach(v=>{if(V[v])b.style.setProperty(v,V[v]);else b.style.removeProperty(v);});
-  b.classList.add('kc-scol');
+  b.classList.add('kc-scol');if(window.kcInkOn)kcInkOn();
 }
 window.kcColorsApply=()=>apply(true);
 

@@ -9,7 +9,7 @@
         e) « Par où commencer ? » (Atelier IA, import, Drive commun…).
       Fini / passé → kp_onb = 1. Revoir : Paramètres > Ma filière > « Revoir la visite guidée », ou kcTour().
    2. La filière adapte le site : exemples des fenêtres Nouvelle matière / Nouveau cours / Nouveau dossier,
-      Imagerie cachée hors santé (html.kp-nonsante), texte de la carte Paramètres. Évènement 'kc-prof' (kc-extras.js).
+      (v205 : mêmes outils pour toutes les filières, Imagerie comprise), texte de la carte Paramètres. Évènement 'kc-prof' (kc-extras.js).
    3. kcAvatarPayload() : personnage envoyé au serveur + filière / école / promo / vitrine (_f, _e, _y, _v) dans la
       colonne avatar (jsonb, déjà modifiable) → classement par filière / école sans changer la base.
    ========================================================= */
@@ -51,8 +51,8 @@ document.addEventListener('kc-prof',()=>{applyFil();try{if(typeof socialPushProf
 function settingsExtras(){
   const g=$('kp-prof-grid');if(!g||$('kob-set'))return;
   const w=document.createElement('div');w.id='kob-set';w.className='kob-set';
-  w.innerHTML=`<label><span>École / fac</span><input class="fi" id="kob-set-school" maxlength="60" placeholder="ex : Université Lyon 3" value="${esc(LS('kp_school',''))}"></label>
-    <label><span>Année / promo</span><input class="fi" id="kob-set-promo" maxlength="24" placeholder="ex : L1, K2, PASS" value="${esc(LS('kp_promo',''))}"></label>
+  w.innerHTML=`<label><span>École / fac</span><input class="fi" id="kob-set-school" maxlength="60" placeholder="Chercher ton école ou ta ville" value="${esc(LS('kp_school',''))}"></label>
+    <label><span>Année / promo</span><input class="fi" id="kob-set-promo" maxlength="24" placeholder="Choisir ton année" value="${esc(LS('kp_promo',''))}"></label>
     <button type="button" class="btn btn-g btn-sm" onclick="kcTour()"><span class="ms" style="font-size:16px">tour</span>Revoir la visite guidée</button>`;
   g.after(w);
   const save=()=>{SS('kp_school',($('kob-set-school').value||'').trim());SS('kp_promo',($('kob-set-promo').value||'').trim());
@@ -99,8 +99,8 @@ function welcomeHTML(){
       <div class="kob-grp">Santé</div><div class="kob-fils">${grp('sante')}</div>
       <div class="kob-grp">Autres études</div><div class="kob-fils">${grp('autre')}</div>
       <div class="kob-row2">
-        <label><span>École / fac <em>facultatif</em></span><input class="fi" id="kob-school" maxlength="60" placeholder="ex : Université Lyon 3" value="${esc(LS('kp_school',''))}"></label>
-        <label><span>Année / promo <em>facultatif</em></span><input class="fi" id="kob-promo" maxlength="24" placeholder="ex : L1, K2, PASS" value="${esc(LS('kp_promo',''))}"></label>
+        <label><span>École / fac <em>facultatif</em></span><input class="fi" id="kob-school" maxlength="60" placeholder="Chercher ton école ou ta ville" value="${esc(LS('kp_school',''))}"></label>
+        <label><span>Année / promo <em>facultatif</em></span><input class="fi" id="kob-promo" maxlength="24" placeholder="Choisir ton année" value="${esc(LS('kp_promo',''))}"></label>
       </div>
       <small class="kob-hint"><span class="ms">info</span>Avec ton école, tu trouves les cours de ta promo dans le Drive commun et tu te compares aux étudiants de ta fac.</small>
       <div class="kob-foot">${dots}<button class="btn btn-g" data-ob="back">Retour</button><button class="btn btn-p" data-ob="next"${cur?'':' disabled'}>Continuer<span class="ms">arrow_forward</span></button></div>`;

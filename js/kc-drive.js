@@ -186,7 +186,7 @@ document.addEventListener('click',e=>{
   else if(a==='more'){if(!D.loading)load(true);}
   else if(a==='share')window.kcDriveShare();
   else if(a==='school'){
-    if(!mySchool()){if(typeof kcPrompt==='function')kcPrompt('Ton école ou ta fac','',{icon:'apartment'}).then(v=>{if(v&&v.trim()){try{localStorage.setItem('kp_school',v.trim());}catch(_){}D.school=true;load(false);}});return;}
+    if(!mySchool()){if(typeof kcSchoolPick==='function')kcSchoolPick().then(v=>{if(v&&v.trim()){try{localStorage.setItem('kp_school',v.trim());}catch(_){}D.school=true;load(false);}});return;}
     D.school=!D.school;load(false);}
   else if(a==='cat'){D.cat=b.dataset.k;try{localStorage.setItem('kdr_cat',D.cat);}catch(_){}if(D.v2)load(false);else render();}
   else if(a==='peek'){e.stopPropagation();peek(b.dataset.id);}

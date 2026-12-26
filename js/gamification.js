@@ -640,13 +640,20 @@ function gamAvatarSVG(ch,size){
   }
   /* tenue portée dans le dos (cape, sac) */
   let backO='';
-  if(ch.outfit==='cape')backO=`<path d="M26 44 Q12 70 16 94 Q50 86 84 94 Q88 70 74 44 Z" fill="#d62839"/><path d="M26 44 Q20 62 22 80" stroke="#a51d2c" stroke-width="2" fill="none"/>`;
-  if(ch.outfit==='sacados')backO=`<rect x="13" y="50" width="16" height="30" rx="6" fill="#2a6fdb"/><rect x="71" y="50" width="16" height="30" rx="6" fill="#2a6fdb"/>`;
+  /* v205 : avec une tenue, le personnage a un vrai petit corps sous la tête (avant, cravate et compagnie tombaient sur la bouche) */
+  const dressed=!!ch.outfit,coat=ch.outfit==='blouse';
+  if(ch.outfit==='cape')backO=`<path d="M37 60 Q18 78 19 96 Q35 90 50 93 Q65 90 81 96 Q82 78 63 60 Z" fill="#d62839"/><path d="M33 68 Q26 80 27 92 M67 68 Q74 80 73 92" stroke="#a51d2c" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  if(ch.outfit==='sacados')backO=`<rect x="24" y="62" width="52" height="28" rx="9" fill="#2a6fdb"/><rect x="24" y="74" width="52" height="16" rx="8" fill="#1f56ad"/><path d="M43 63 Q50 55 57 63" stroke="#1f56ad" stroke-width="3" fill="none"/>`;
   const body=robot?`<rect x="20" y="33" width="60" height="56" rx="18" fill="${c}"/>`
-    :ghost?`<path d="M19 60 C19 37 32 30 50 30 C68 30 81 37 81 60 L81 88 Q75.7 82 70.3 88 Q65 82 59.7 88 Q54.3 82 49 88 Q43.7 82 38.3 88 Q33 82 27.7 88 Q23 82 19 88 Z" fill="${c}" opacity=".96"/>`
+    :ghost&&!dressed?`<path d="M19 60 C19 37 32 30 50 30 C68 30 81 37 81 60 L81 88 Q75.7 82 70.3 88 Q65 82 59.7 88 Q54.3 82 49 88 Q43.7 82 38.3 88 Q33 82 27.7 88 Q23 82 19 88 Z" fill="${c}" opacity=".96"/>`
     :`<ellipse cx="50" cy="61" rx="31" ry="29" fill="${c}"/>`;
   const belly=noBelly||ghost?'':robot?`<rect x="36" y="64" width="28" height="16" rx="6" fill="${lt}" opacity=".6"/><circle cx="44" cy="72" r="2.5" fill="#ff7a8a"/><circle cx="52" cy="72" r="2.5" fill="#ffd166"/>`:`<ellipse cx="50" cy="72" rx="17" ry="12.5" fill="${lt}" opacity=".55"/>`;
-  const feet=ghost?'':`<ellipse cx="38" cy="89" rx="8" ry="4.5" fill="${feetC}"/><ellipse cx="62" cy="89" rx="8" ry="4.5" fill="${feetC}"/>`;
+  const bc={pingouin:'#ffffff',requin:'#f4f7fa',renard:white}[sp]||lt,arm=coat?'#ffffff':sp==='abeille'?ink:sp==='panda'?ink:dk,armS=coat?' stroke="#cfd6df" stroke-width="1"':'';
+  const torso=!dressed?'':(ghost?'':`<ellipse cx="41.5" cy="94" rx="7.5" ry="4" fill="${feetC}"/><ellipse cx="58.5" cy="94" rx="7.5" ry="4" fill="${feetC}"/>`)
+    +`<ellipse cx="31.5" cy="76" rx="5" ry="10" fill="${arm}"${armS} transform="rotate(24 31.5 76)"/><ellipse cx="68.5" cy="76" rx="5" ry="10" fill="${arm}"${armS} transform="rotate(-24 68.5 76)"/>`+(coat?`<circle cx="27.8" cy="84.6" r="3.4" fill="${sp==='panda'?ink:c}"/><circle cx="72.2" cy="84.6" r="3.4" fill="${sp==='panda'?ink:c}"/>`:'')
+    +(robot?`<rect x="33" y="58" width="34" height="35" rx="9" fill="${c}"/>`:ghost?`<path d="M36 58 Q31 76 30 95 Q35 90 40 95 Q45 90 50 95 Q55 90 60 95 Q65 90 70 95 Q69 76 64 58 Z" fill="${c}" opacity=".96"/>`:`<path d="M37 58 Q30 74 33 88 Q36 94 50 94 Q64 94 67 88 Q70 74 63 58 Z" fill="${c}"/>`)
+    +(ghost?'':robot?`<rect x="40" y="76" width="20" height="10" rx="4" fill="${lt}" opacity=".6"/>`:`<ellipse cx="50" cy="81" rx="10.5" ry="11" fill="${bc}" opacity="${bc===lt?.55:1}"/>`);
+  const feet=ghost||dressed?'':`<ellipse cx="38" cy="89" rx="8" ry="4.5" fill="${feetC}"/><ellipse cx="62" cy="89" rx="8" ry="4.5" fill="${feetC}"/>`;
   /* yeux : selon l'expression choisie */
   const mood=ch.mood,arc=(x,up)=>`<path d="M${x-5} ${ey+(up?2:-1)} Q${x} ${ey+(up?-5:4)} ${x+5} ${ey+(up?2:-1)}" stroke="${eyeC}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
   const dot=x=>robot?`<rect x="${x-5}" y="${ey-5}" width="10" height="10" rx="3" fill="#1f2937"/><rect x="${x-2.5}" y="${ey-2.5}" width="5" height="5" rx="1.5" fill="#5eead4"/>`
@@ -680,29 +687,29 @@ function gamAvatarSVG(ch,size){
   else mouth=`<path d="M45 ${my} Q50 ${my+(mood==='joie'||mood==='amour'?7:5)} 55 ${my}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
   /* tenue (devant) */
   let outfit='';
-  switch(ch.outfit){
-    case 'papillon':outfit=`<path d="M50 80 L39 74 L39 86 Z M50 80 L61 74 L61 86 Z" fill="#d62839" stroke="#a51d2c" stroke-width="1" stroke-linejoin="round"/><circle cx="50" cy="80" r="3" fill="#a51d2c"/>`;break;
-    case 'echarpe':outfit=`<path d="M22 74 Q50 84 78 74 L77 82 Q50 92 23 82 Z" fill="#e63946"/><path d="M28 76 L30 84 M38 79 L39 87 M62 79 L61 87 M72 76 L70 84" stroke="#fff" stroke-width="2" opacity=".55"/><path d="M60 82 L66 99 L74 96 L68 80 Z" fill="#c92c39"/>`;break;
-    case 'stetho':outfit=`<path d="M28 70 Q34 86 50 86 Q66 86 72 70" stroke="#4a5568" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M62 84 Q64 92 59 94" stroke="#4a5568" stroke-width="2.2" fill="none"/><circle cx="58" cy="94" r="4" fill="#cbd5e0" stroke="#4a5568" stroke-width="1.6"/>`;break;
-    case 'blouse':outfit=`<path d="M20 70 Q22 88 34 94 L50 94 L50 80 L36 68 Q27 66 20 70 Z" fill="#fff" stroke="#d9dee5" stroke-width="1"/><path d="M80 70 Q78 88 66 94 L50 94 L50 80 L64 68 Q73 66 80 70 Z" fill="#fff" stroke="#d9dee5" stroke-width="1"/><rect x="60" y="82" width="9" height="7" rx="1.5" fill="#eef2f7" stroke="#d9dee5" stroke-width=".8"/><path d="M63 80 L63 85" stroke="#2a6fdb" stroke-width="1.6"/>`;break;
-    case 'cravate':outfit=`<path d="M46 75 L54 75 L52 79 L56 93 L50 98 L44 93 L48 79 Z" fill="#2a6fdb" stroke="#1f56ad" stroke-width="1" stroke-linejoin="round"/><path d="M47 86 L53 83 M46 91 L54 87" stroke="#9cc3ff" stroke-width="1.4"/>`;break;
-    case 'collier':{let f='';const C_=['#ff6b9a','#ffd166','#6ee7b7','#7cc4ff','#c39bff'];for(let k=0;k<9;k++){const t=k/8,x=26+t*48,y=73+Math.sin(t*Math.PI)*12;f+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="${C_[k%5]}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.4" fill="#fff8d6"/>`;}outfit=f;break;}
-    case 'medaille':outfit=`<path d="M38 72 L46 86 L50 84 L42 70 Z" fill="#2a6fdb"/><path d="M62 72 L54 86 L50 84 L58 70 Z" fill="#e63946"/><circle cx="50" cy="88" r="7" fill="#ffd166" stroke="#e0a800" stroke-width="1.6"/><path d="M50 84.5 L51.3 87.2 L54.2 87.4 L52 89.3 L52.7 92.2 L50 90.6 L47.3 92.2 L48 89.3 L45.8 87.4 L48.7 87.2 Z" fill="#e0a800"/>`;break;
-    case 'sacados':outfit=`<path d="M30 52 Q27 70 31 88 M70 52 Q73 70 69 88" stroke="#1f56ad" stroke-width="4" fill="none" stroke-linecap="round"/>`;break;
-    case 'cape':outfit=`<path d="M30 70 Q50 78 70 70" stroke="#a51d2c" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="50" cy="75" r="3.4" fill="#ffd166" stroke="#e0a800" stroke-width="1"/>`;break;
+  switch(ch.outfit){   /* v205 : dessinées sur le petit corps (cou ≈ 68, x 33–67, bas 94) */
+    case 'papillon':outfit=`<path d="M50 71.5 L40.5 66.5 Q39 71.5 40.5 77 Z M50 71.5 L59.5 66.5 Q61 71.5 59.5 77 Z" fill="#d62839" stroke="#a51d2c" stroke-width="1" stroke-linejoin="round"/><rect x="47.2" y="68.7" width="5.6" height="5.6" rx="2" fill="#a51d2c"/><circle cx="50" cy="81" r="1.2" fill="#a51d2c"/><circle cx="50" cy="86.5" r="1.2" fill="#a51d2c"/>`;break;
+    case 'echarpe':outfit=`<path d="M56 71 L58.5 91 L67 89.5 L64.5 69 Z" fill="#c92c39"/><path d="M58.8 86 L66.6 84.6" stroke="#fff" stroke-width="2" opacity=".7"/><path d="M33.5 63 Q50 72 66.5 63 Q69 67 67 71.5 Q50 80 33 71.5 Q31 67 33.5 63 Z" fill="#e63946"/><path d="M40 67 L39 74 M47 69 L46.5 76 M54 69 L54.5 76 M61 66.5 L62 73.5" stroke="#fff" stroke-width="1.8" opacity=".55" stroke-linecap="round"/>`;break;
+    case 'stetho':outfit=`<path d="M38.5 64 Q38 80 50 80.5 Q62 80 61.5 64" stroke="#3f4a5a" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M50 80.5 Q50.5 88 56 87.5" stroke="#3f4a5a" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="59" cy="87" r="4" fill="#dbe3ec" stroke="#3f4a5a" stroke-width="1.8"/><circle cx="59" cy="87" r="1.4" fill="#3f4a5a"/>`;break;
+    case 'blouse':outfit=`<path d="M44 64 L50 74 L56 64 Z" fill="#7cc4e8"/><path d="M37 60 Q30 74 32 91 Q40 95.5 49.4 94.5 L49.4 78 L43 64 Z" fill="#fff" stroke="#cfd6df" stroke-width="1" stroke-linejoin="round"/><path d="M63 60 Q70 74 68 91 Q60 95.5 50.6 94.5 L50.6 78 L57 64 Z" fill="#fff" stroke="#cfd6df" stroke-width="1" stroke-linejoin="round"/><path d="M42.5 64 L39.5 71 L49.4 78 M57.5 64 L60.5 71 L50.6 78" fill="none" stroke="#b9c3cf" stroke-width="1.1" stroke-linejoin="round"/><rect x="55.5" y="81" width="8" height="6.5" rx="1.2" fill="#f1f5f9" stroke="#cfd6df" stroke-width=".9"/><path d="M58 78.5 L58 83" stroke="#2a6fdb" stroke-width="1.6" stroke-linecap="round"/><circle cx="47" cy="83" r=".9" fill="#b9c3cf"/><circle cx="47" cy="88.5" r=".9" fill="#b9c3cf"/>`;break;
+    case 'cravate':outfit=`<path d="M40.5 64 L50 69 L44.5 75.5 Z M59.5 64 L50 69 L55.5 75.5 Z" fill="#fff" stroke="#d5dae2" stroke-width=".9" stroke-linejoin="round"/><path d="M47 68 L53 68 L51.8 72 L54.2 86 L50 91 L45.8 86 L48.2 72 Z" fill="#2a6fdb" stroke="#1f56ad" stroke-width="1" stroke-linejoin="round"/><path d="M47.6 78 L52.2 75.6 M46.9 83.5 L53.3 80" stroke="#9cc3ff" stroke-width="1.3" stroke-linecap="round"/>`;break;
+    case 'collier':{let f='';const C_=['#ff6b9a','#ffd166','#6ee7b7','#7cc4ff','#c39bff'];for(let k=0;k<9;k++){const t=k/8,x=36+t*28,y=66+Math.sin(t*Math.PI)*11;f+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${C_[k%5]}" stroke="rgba(0,0,0,.1)" stroke-width=".6"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1" fill="#fff8d6"/>`;}outfit=f;break;}
+    case 'medaille':outfit=`<path d="M39 63 L47.5 81 L51.5 79 L43.5 62.5 Z" fill="#2a6fdb"/><path d="M61 63 L52.5 81 L48.5 79 L56.5 62.5 Z" fill="#e63946"/><circle cx="50" cy="83.5" r="6.4" fill="#ffd166" stroke="#e0a800" stroke-width="1.5"/><path d="M50 80.2 L51.2 82.6 L53.9 82.9 L51.9 84.7 L52.5 87.3 L50 85.9 L47.5 87.3 L48.1 84.7 L46.1 82.9 L48.8 82.6 Z" fill="#e0a800"/>`;break;
+    case 'sacados':outfit=`<path d="M40.5 63 Q37 76 38.5 90 M59.5 63 Q63 76 61.5 90" stroke="#1f56ad" stroke-width="3.8" fill="none" stroke-linecap="round"/><path d="M38.5 78 H61.5" stroke="#1f56ad" stroke-width="2.2"/><rect x="47.5" y="76" width="5" height="4" rx="1" fill="#ffd166"/>`;break;
+    case 'cape':outfit=`<path d="M36 62 Q50 75 64 62 L66 67 Q50 80 34 67 Z" fill="#d62839"/><circle cx="50" cy="72" r="3.4" fill="#ffd166" stroke="#e0a800" stroke-width="1"/>`;break;
   }
-  let face='';
+  let face='',my2=my;const beaky=/^(pingouin|poussin|hibou)$/.test(sp),mm=Math.min(my,beaky?68:70),dkE=sp==='panda'||sp==='raton';   /* dkE : contour des yeux déjà noir → accessoires bordés de clair */
   switch(ch.face){
-    case 'lunettes':face=`<g fill="none" stroke="#3a2f2a" stroke-width="2.2"><circle cx="${ex1}" cy="${ey}" r="8"/><circle cx="${ex2}" cy="${ey}" r="8"/><path d="M${ex1+8} ${ey} H${ex2-8}"/></g>`;break;
-    case 'soleil':face=`<g fill="#1f1f1f"><rect x="${ex1-9}" y="${ey-6}" width="18" height="12" rx="5"/><rect x="${ex2-9}" y="${ey-6}" width="18" height="12" rx="5"/></g><path d="M${ex1+9} ${ey-1} H${ex2-9}" stroke="#1f1f1f" stroke-width="2.4"/><path d="M${ex1-5} ${ey-3} l4 0" stroke="#fff" stroke-width="1.5" opacity=".6"/>`;break;
-    case 'moustache':face=`<path d="M50 ${my-3} C45 ${my-6.5} 38 ${my-5} 35.5 ${my-.5} C40.5 ${my-2} 45 ${my-1} 50 ${my-2.4} C55 ${my-1} 59.5 ${my-2} 64.5 ${my-.5} C62 ${my-5} 55 ${my-6.5} 50 ${my-3} Z" fill="#5a3b2e"/>`;break;
+    case 'lunettes':face=`<g fill="none" stroke="${dkE?'#f0c36a':'#3a2f2a'}" stroke-width="2.2"><circle cx="${ex1}" cy="${ey}" r="8"/><circle cx="${ex2}" cy="${ey}" r="8"/><path d="M${ex1+8} ${ey} H${ex2-8}"/></g>`;break;
+    case 'soleil':face=`<g fill="#1f1f1f"${dkE?' stroke="#f4f1ea" stroke-width="1.2"':''}><rect x="${ex1-9}" y="${ey-6}" width="18" height="12" rx="5"/><rect x="${ex2-9}" y="${ey-6}" width="18" height="12" rx="5"/></g><path d="M${ex1+9} ${ey-1} H${ex2-9}" stroke="#1f1f1f" stroke-width="2.4"/><path d="M${ex1-5} ${ey-3} l4 0" stroke="#fff" stroke-width="1.5" opacity=".6"/>`;break;
+    case 'moustache':my2=beaky?73.5:my;face=`<path d="M50 ${my2-3} C45 ${my2-6.5} 38 ${my2-5} 35.5 ${my2-.5} C40.5 ${my2-2} 45 ${my2-1} 50 ${my2-2.4} C55 ${my2-1} 59.5 ${my2-2} 64.5 ${my2-.5} C62 ${my2-5} 55 ${my2-6.5} 50 ${my2-3} Z" fill="#5a3b2e"/>`;break;
     case 'coeur':face=`<g fill="#ff4d6d" opacity=".92">${[ex1,ex2].map(x=>`<path d="M${x} ${ey+7} C${x-12} ${ey-1} ${x-7} ${ey-11} ${x} ${ey-4} C${x+7} ${ey-11} ${x+12} ${ey-1} ${x} ${ey+7} Z"/>`).join('')}</g><path d="M${ex1+7} ${ey-2} H${ex2-7}" stroke="#d6335a" stroke-width="2.2"/>`;break;
     case 'monocle':face=`<circle cx="${ex2}" cy="${ey}" r="8" fill="#dff3ff" fill-opacity=".35" stroke="#c9a227" stroke-width="2.2"/><path d="M${ex2+7} ${ey+4} Q${ex2+12} ${ey+16} ${ex2+6} ${ey+26}" stroke="#c9a227" stroke-width="1.3" fill="none"/>`;break;
-    case 'masque':face=`<path d="M30 ${my-6} Q50 ${my-10} 70 ${my-6} L68 ${my+7} Q50 ${my+13} 32 ${my+7} Z" fill="#cfe9ff" stroke="#9cc9ec" stroke-width="1"/><path d="M34 ${my-1} Q50 ${my-4} 66 ${my-1} M35 ${my+4} Q50 ${my+1} 65 ${my+4}" stroke="#9cc9ec" stroke-width="1.2" fill="none"/><path d="M30 ${my-6} L20 ${my-10} M70 ${my-6} L80 ${my-10}" stroke="#9cc9ec" stroke-width="1.4"/>`;break;
-    case 'barbe':face=`<path d="M27 ${my-4} Q30 ${my+20} 50 ${my+22} Q70 ${my+20} 73 ${my-4} Q66 ${my+4} 58 ${my+1} Q50 ${my+6} 42 ${my+1} Q34 ${my+4} 27 ${my-4} Z" fill="#6b4532"/>`;break;
+    case 'masque':face=`<path d="M30 ${mm-6} Q50 ${mm-10} 70 ${mm-6} L68 ${mm+7} Q50 ${mm+13} 32 ${mm+7} Z" fill="#cfe9ff" stroke="#9cc9ec" stroke-width="1"/><path d="M34 ${mm-1} Q50 ${mm-4} 66 ${mm-1} M35 ${mm+4} Q50 ${mm+1} 65 ${mm+4}" stroke="#9cc9ec" stroke-width="1.2" fill="none"/><path d="M30 ${mm-6} L20 ${mm-10} M70 ${mm-6} L80 ${mm-10}" stroke="#9cc9ec" stroke-width="1.4"/>`;break;
+    case 'barbe':face=`<path d="M27 ${my-4} Q30 ${my+20} 50 ${my+22} Q70 ${my+20} 73 ${my-4} Q66 ${my+4} 58 ${my+1} Q50 ${my+6} 42 ${my+1} Q34 ${my+4} 27 ${my-4} Z" fill="#6b4532"/>`+mouth.split(ink).join('#ffe3d3');break;
     case 'rousseur':face=[[33,62],[37,64],[34.5,66.5],[67,62],[63,64],[65.5,66.5]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.1" fill="#b5653f" opacity=".8"/>`).join('');break;
     case 'pansement':face=`<g transform="rotate(-25 68 64)"><rect x="60" y="61" width="16" height="6" rx="3" fill="#f2c7a5" stroke="#d9a982" stroke-width=".8"/><rect x="65.5" y="61" width="5" height="6" fill="#e6b28d"/></g>`;break;
-    case 'cache':face=`<path d="M22 ${ey-12} L78 ${ey+2}" stroke="${ink}" stroke-width="1.6"/><ellipse cx="${ex1}" cy="${ey}" rx="8" ry="7" fill="${ink}"/>`;break;
+    case 'cache':face=`<path d="${frog?`M25.5 ${ey-5} L75.5 ${ey+4}`:`M26.5 ${ey-11} L80 ${ey+1}`}" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="${ex1}" cy="${ey}" rx="8" ry="7" fill="${ink}"${dkE?' stroke="#f4f1ea" stroke-width="1.2"':''}/>`;break;
   }
   let hat='';
   switch(ch.hat){
@@ -728,7 +735,11 @@ function gamAvatarSVG(ch,size){
     case 'cowboy':hat=`<path d="M12 37 Q20 46 50 44 Q80 46 88 37 Q84 33 76 37 Q50 41 24 37 Q16 33 12 37 Z" fill="#8b5a2b"/><path d="M30 38 Q28 20 38 18 Q50 24 62 18 Q72 20 70 38 Z" fill="#a0693a"/><path d="M30.5 33 Q50 37 69.5 33" stroke="#5e3b1c" stroke-width="2.4" fill="none"/>`;break;
     case 'aureole':hat=`<ellipse cx="50" cy="17" rx="19" ry="5.5" fill="none" stroke="#ffd166" stroke-width="3.5"/><ellipse cx="50" cy="17" rx="19" ry="5.5" fill="none" stroke="#fff3c4" stroke-width="1.2"/>`;break;
   }
-  return `<svg class="gam-av-svg" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">${backO}${back}${body}${belly}${feet}${top}${eyes}${cheeks}${mouth}${outfit}${face}${hat}</svg>`;
+  /* grenouille : ses yeux sont tout en haut, le chapeau se pose au-dessus, entre eux */
+  if(frog&&hat&&!/^(casque|bandeau|aureole)$/.test(ch.hat))hat=`<g transform="translate(17 1) scale(.66)">${hat}</g>`;
+  let hd=back+body+belly+feet+top+eyes+cheeks+mouth+face+hat;
+  if(dressed)hd=`<g transform="translate(12.5 -1) scale(.75)">${hd}</g>`;
+  return `<svg class="gam-av-svg" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">${dressed?backO+torso:''}${hd}${dressed?outfit:''}</svg>`;
 }
 
 // =========================================================

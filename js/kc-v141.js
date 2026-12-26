@@ -13,18 +13,20 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
 
 /* ═════════ 1. Paramètres en onglets ═════════ */
 const TABS=[['gen','person','Général','Profil, filière, langue'],
-  ['look','palette','Apparence','Couleurs, police, taille'],
-  ['wall','wallpaper','Fond d’écran','Photo et saisons'],
-  ['home','dashboard_customize','Accueil et menus','Cadres et plein écran'],
+  ['look','palette','Affichage du site','Couleurs, fond, accueil'],
   ['qcm','quiz','QCM','Affichage et réponses'],
   ['sound','volume_up','Sons et musique','Clics, voix, Spotify'],
   ['keys','keyboard','Clavier','Tes raccourcis'],
   ['data','database','Mes données','Sauvegarde et imports'],
-  ['qs','list_alt','Mes questions','Cours et questions']];
+  ['qs','list_alt','Mes questions','Cours et questions'],
+  ['help','help','Aide','Mode d’emploi et avis']];
+/* v205 : couleurs, fond d'écran et accueil réunis dans « Affichage du site » (trois pastilles en haut) ; kcSettings('wall') et ('home') marchent toujours */
+const SUB=[['look','palette','Couleurs et texte'],['wall','wallpaper','Fond d’écran'],['home','dashboard_customize','Accueil et menus']];
+const isSub=t=>SUB.some(x=>x[0]===t),known=t=>isSub(t)||TABS.some(x=>x[0]===t);
 /* [ce qu'on cherche dans la carte, onglets, ordre, demi-largeur] */
 const TAG=[['#k177-set','gen home',0],['#mg-firstname','gen',1],['#kp-prof-grid','gen',2],['#klg-list,#klg-card','gen',3],['#goal-input-mg','gen',4,1],['[onclick*="openExamManager"]','gen',5,1],
   ['#mg-theme-grid','look wall',2],['#brightness-slider','look',3],['#kc-look-card','wall',1],
-  ['[onclick*="kcHomeEdit"]','home',1],['#k89-set-card','home',2],['#k141-qcm','qcm',1],['#k141-qcm2','qcm',2],
+  ['#k205-mep','home',1],['#k89-set-card','home',2],['#k141-qcm','qcm',1],['#k141-qcm2','qcm',2],
   ['#kp-sound-body','sound',1],['#k141-voice','sound',3],['#kp-spotify-toggle','sound',2],['#kp-keys-body,#kp-keys-card','keys',1],
   ['[onclick*="exportData"]','data',1],['#k141-sync','data',2],['#ksf-card','data',2,1],['[onclick*="kcImportOpen"]','data',3,1],['[onclick*="modal-notion"]','data',4,1],['[onclick*="resetStats"]','data',5,1],['[onclick*="clearAll"]','data',6,1],['#klg-acc','data',7]];
 let TAB='gen',Q='';
@@ -75,9 +77,9 @@ function nav(){
   s.classList.add('k141');const g=D.createElement('div');g.className='k141-g';n=D.createElement('nav');n.id='k141-nav';n.setAttribute('aria-label','Réglages');
   n.innerHTML=`<label class="k141-s"><span class="ms">search</span><input type="search" placeholder="Chercher un réglage" aria-label="Chercher un réglage" autocomplete="off"></label>
     <div class="k141-l" role="tablist">${TABS.map(t=>`<button type="button" role="tab" data-t141="${t[0]}"><span class="ms">${t[1]}</span><span><b>${t[2]}</b><small>${t[3]}</small></span></button>`).join('')}</div>`;
-  const m=D.createElement('div');m.className='k141-m';m.innerHTML='<div class="k141-none" hidden><span class="ms">search_off</span>Aucun réglage avec ce mot</div>';
+  const m=D.createElement('div');m.className='k141-m';m.innerHTML=`<div class="k205-sub" role="tablist" aria-label="Affichage du site" hidden>${SUB.map(t=>`<button type="button" role="tab" data-t141="${t[0]}"><span class="ms">${t[1]}</span>${t[2]}</button>`).join('')}</div>`+'<div class="k141-none" hidden><span class="ms">search_off</span>Aucun réglage avec ce mot</div>';
   tabs.before(g);g.append(n,m);m.append(a,b);tabs.hidden=true;tabs.style.display='none';
-  n.addEventListener('click',e=>{const b=e.target.closest('[data-t141]');if(b)go(b.dataset.t141,true);});
+  g.addEventListener('click',e=>{const b=e.target.closest('[data-t141]');if(b)go(b.dataset.t141,true);});
   const inp=n.querySelector('input');inp.addEventListener('input',()=>{Q=inp.value;find();});
   inp.addEventListener('keydown',e=>{if(e.key==='Escape'&&Q){e.stopPropagation();inp.value=Q='';find();}});
   build();tag();new MutationObserver(tag).observe(a,{childList:true});
@@ -88,6 +90,7 @@ const SYN={'#mg-theme-grid':'theme sombre clair nuit couleur police taille zoom 
 function find(){
   const p=$('mg-panel-settings'),q=norm(Q).trim();if(!p)return;p.classList.toggle('k141-q',!!q);let n=0;
   if(!q){for(const c of p.children)c.classList.remove('k141-hit');show();return;}
+  const sb0=D.querySelector('.k205-sub');if(sb0)sb0.hidden=true;
   const W=q.split(/\s+/);$('mg-panel-questions').style.display='none';p.style.display='';
   for(const c of p.children){let t=c.textContent;for(const k in SYN)if(c.matches(k)||c.querySelector(k))t+=' '+SYN[k];t=norm(t);const ok=W.every(w=>t.includes(w));c.classList.toggle('k141-hit',ok);if(ok)n++;}
   D.querySelector('.k141-none').hidden=n>0;D.querySelectorAll('#k141-nav [data-t141]').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-selected','false');});
@@ -96,7 +99,8 @@ function show(){
   const p=$('mg-panel-settings'),q=$('mg-panel-questions');if(!p||!nav())return;
   D.querySelector('.k141-none').hidden=true;
   p.dataset.tab=TAB;p.style.display=TAB==='qs'?'none':'';q.style.display=TAB==='qs'?'':'none';
-  D.querySelectorAll('#k141-nav [data-t141]').forEach(b=>{const on=b.dataset.t141===TAB;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);
+  const sb=D.querySelector('.k205-sub');if(sb){sb.hidden=!isSub(TAB);sb.querySelectorAll('button').forEach(b=>{const on=b.dataset.t141===TAB;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});}
+  D.querySelectorAll('#k141-nav [data-t141]').forEach(b=>{const on=b.dataset.t141===(isSub(TAB)?'look':TAB);b.classList.toggle('on',on);b.setAttribute('aria-selected',on);
     if(on){const l=b.parentNode;if(l.scrollWidth>l.clientWidth)l.scrollTo({left:b.offsetLeft-l.clientWidth/2+b.offsetWidth/2,behavior:'smooth'});}});
   paint();
   if(TAB==='keys'&&typeof window.kcKeysRender==='function')window.kcKeysRender();
@@ -105,7 +109,8 @@ function show(){
 D.addEventListener('kc-qview',()=>{if($('k141-qcm'))paint();});
 let OLD=null;
 function go(t,top){
-  TAB=TABS.some(x=>x[0]===t)?t:'gen';const i=D.querySelector('#k141-nav input');if(i&&i.value){i.value='';}if(Q){Q='';const p=$('mg-panel-settings');p.classList.remove('k141-q');}
+  if(t==='help'){if(typeof showScreen==='function')showScreen('aide');return;}
+  TAB=known(t)?t:'gen';const i=D.querySelector('#k141-nav input');if(i&&i.value){i.value='';}if(Q){Q='';const p=$('mg-panel-settings');p.classList.remove('k141-q');}
   if(OLD)OLD(TAB==='qs'?'questions':'settings');show();
   if(top){const s=$('screen-manage'),g=s.querySelector('.k141-g');if(g.getBoundingClientRect().top<0)window.scrollTo({top:0,behavior:'instant'});}
 }

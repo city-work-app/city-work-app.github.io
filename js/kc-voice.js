@@ -313,7 +313,7 @@ new MutationObserver(()=>{if(document.body.dataset.screen==='fiche')ficheBtn();e
 function hubCard(){
   const g=document.querySelector('#screen-outils .hub-grid');if(!g||$('kv-hubcard'))return;
   const b=document.createElement('button');b.className='hub-card';b.id='kv-hubcard';b.setAttribute('aria-label','Mode audio');b.onclick=()=>window.kcVoiceHub();
-  b.innerHTML='<div class="hub-card-icon" style="background:linear-gradient(135deg,#0ea5e9,#6366f1)"><span class="ms">headphones</span></div><div class="hub-card-body"><div class="hub-card-name">Mode audio <span class="kia-new">Nouveau</span></div><div class="hub-card-desc">Le site te lit tes questions, flashcards et fiches à voix haute : révise dans les transports ou en marchant</div></div>';
+  b.innerHTML='<div class="hub-card-icon" style="background:linear-gradient(135deg,#0ea5e9,#6366f1)"><span class="ms">headphones</span></div><div class="hub-card-body"><div class="hub-card-name">Mode audio </div><div class="hub-card-desc">Tes questions, tes cartes et tes fiches lues à voix haute</div></div>';
   g.appendChild(b);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hubCard);else hubCard();
