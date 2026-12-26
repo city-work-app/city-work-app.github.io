@@ -1,0 +1,113 @@
+/* v209 (26 déc. 2026) — lecteur Spotify du site = le même que celui d'un compte relié, fenêtre « Ta musique », logo seul quand rien ne joue */
+
+/* ── barre du haut : rien en lecture = le logo Spotify, c'est tout ── */
+.sp-zlogo{display:none}
+#sp-player.sp-zero{gap:0;opacity:1;cursor:pointer;border-radius:50%}
+#sp-player.sp-zero>:not(.sp-cover-wrap){display:none!important}
+#sp-player.sp-zero .sp-cover-wrap{display:grid;place-items:center;width:40px;height:40px;border-radius:50%!important;transform:none;box-shadow:none}
+#sp-player.sp-zero .sp-cover-wrap:hover{background:var(--kc-surface-2)}
+#sp-player.sp-zero .sp-cover-wrap>*{display:none!important}
+#sp-player.sp-zero .sp-cover-wrap>.sp-zlogo{display:block!important;width:26px;height:26px;fill:#1DB954}
+#sp-player.sp-zero:focus-visible{outline:2px solid var(--kc-primary);outline-offset:2px}
+
+/* ── la musique du site dans le lecteur du haut ── */
+body.sp-sm:not(.sp-on) #sp-topbar{display:flex!important}
+#sp-player.sp-site{opacity:1}
+#sp-player.sp-site .sp-track,#sp-player.sp-site .sp-artist{font-style:normal}
+#sp-player.sp-site .sp-artist{color:var(--on-sv)}
+#sp-player.sp-site #sp-expand-btn{display:grid}
+#sp-player.sp-nonx .sp-btn:is([onclick*="Prev"],[onclick*="Next"]){display:none}
+#sp-player.sp-site .sp-cover-placeholder{background:var(--kc-surface-2)!important}
+@media(max-width:640px){body.sp-sm #sp-player.sp-site .sp-info,body.sp-sm #sp-player.sp-site .sp-btn:not(.sp-btn--play),body.sp-sm #sp-player.sp-site .sp-like{display:none!important}}
+
+/* ── panneau du lecteur : mêmes mesures que #sp-panel ── */
+.k209-l,.k209-dev,.k209-ft{display:none}
+body .kmu-dock.k209.on.k209:not(.min){width:320px;box-sizing:border-box;border-radius:16px;border:1px solid rgba(128,128,128,.22);display:flex;flex-direction:column;max-height:calc(100dvh - 84px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+@media(max-width:640px){body .kmu-dock.k209.on.k209:not(.min){width:auto}}
+.kmu-dock.k209>*{flex:none}
+.kmu-dock.k209 .kmu-dh{align-items:flex-start;gap:12px;padding:14px 8px 0 14px;border:0}
+.kmu-dock.k209 .kmu-dl{width:52px;height:52px;flex:none;border-radius:10px;overflow:hidden;background:rgba(128,128,128,.16)}
+.kmu-dock.k209 .kmu-dl img{width:100%;height:100%;object-fit:cover;display:block}
+.kmu-dock.k209 .kmu-dtx{align-self:center}
+.kmu-dock.k209 .kmu-dt{font-size:14px;line-height:1.25;font-weight:700;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kmu-dock.k209 .kmu-ds{margin-top:2px;font-size:12px}
+.kmu-dock.k209 .kmu-dh [data-m="list"],.kmu-dock.k209 .kmu-dh [data-m="min"],.kmu-dock.k209:not(.k209-ct) .kmu-dh .k207-lk{display:none}
+.kmu-dock.k209 .kmu-dh [data-m="stop"]{margin:-6px 0 0 -8px}
+.kmu-dock.k209 .kmu-ctl{display:grid;grid-template-columns:32px 1fr 32px;grid-template-areas:"tc sk td" "bt bt bt";align-items:center;gap:6px 8px;padding:8px 14px 0;border:0}
+.kmu-dock.k209 .kmu-ctl[hidden]{display:none}
+.kmu-dock.k209 .kmu-tc{grid-area:tc;text-align:left;min-width:0}.kmu-dock.k209 .kmu-td{grid-area:td;text-align:right;min-width:0}.kmu-dock.k209 .kmu-seek{grid-area:sk;--kc-primary:#1DB954}
+.kmu-dock.k209 .kmu-seek::-webkit-slider-runnable-track{height:5px}.kmu-dock.k209 .kmu-seek::-webkit-slider-thumb{width:14px;height:14px;margin-top:-4.5px;border:0}
+.kmu-dock.k209 .kmu-btns{grid-area:bt;display:flex;align-items:center;justify-content:flex-start;gap:4px;margin:0 -8px}
+.kmu-dock.k209 .kmu-btns button{width:auto;height:32px;border-radius:8px}
+.kmu-dock.k209 .kmu-btns .ms{font-size:18px}
+.kmu-dock.k209:not(.k209-ct) .kmu-btns :is([data-m="prev"],[data-m="pp"],[data-m="next"]){display:none}
+.kmu-dock.k209.spq .kmu-btns .k207-o{display:flex;align-items:center;gap:6px;padding:0 9px;font:600 12px var(--kc-font);color:var(--kc-ink-2)}
+.kmu-dock.k209.spq .kmu-btns .k207-o:hover{background:rgba(128,128,128,.14);color:var(--kc-ink)}.kmu-dock.k209.spq .kmu-btns .k207-o.on{color:#1DB954}
+.kmu-dock.k209 .k209-l{display:inline}
+.kmu-dock.k209 .k209-dev{display:flex;align-items:center;gap:5px;margin-left:auto;padding-right:8px;font-size:11.5px;color:var(--kc-ink-2);white-space:nowrap}.kmu-dock.k209 .k209-dev .ms{font-size:16px}
+/* ouvert ailleurs que sous le lecteur du haut (QCM, téléphone) : les boutons sont ici */
+.kmu-dock.k209.k209-ct .kmu-btns{justify-content:center;gap:12px;margin:0}
+.kmu-dock.k209.k209-ct .kmu-btns button{width:40px;height:40px;padding:0;border-radius:50%;justify-content:center}.kmu-dock.k209.k209-ct .kmu-btns .ms{font-size:24px}
+.kmu-dock.k209.k209-ct .kmu-btns .kmu-ppb{width:46px;height:46px;background:none;color:#1DB954}
+.kmu-dock.k209.k209-ct.spq .kmu-btns .k207-o .ms{font-size:19px}.kmu-dock.k209.k209-ct :is(.k209-l,.k209-dev){display:none}
+.kmu-dock.k209:not(.spq) .kmu-btns :is([data-m="prev"],[data-m="next"],.k207-o){display:none}
+/* À suivre */
+.kmu-dock.k209 .k207-sq{order:3;margin-top:10px;border-top:1px solid rgba(128,128,128,.18)}
+.kmu-dock.k209:not(.spq) .k207-sq{order:3;margin-top:8px}.kmu-dock.k209:not(.spq):not(.k209-ct) .kmu-btns{display:none}
+.kmu-dock.k209 .k207-qh{padding:8px 10px 2px 14px;border:0;font-size:12px;color:var(--kc-ink-2)}.kmu-dock.k209 .k207-qh b{font-weight:600}
+.kmu-dock.k209 .k207-ql{height:236px;max-height:32vh;padding:0 8px 20px;-webkit-mask:linear-gradient(#000 calc(100% - 26px),transparent);mask:linear-gradient(#000 calc(100% - 26px),transparent)}
+.kmu-dock.k209 .k207-qr{height:46px;padding:5px 8px 5px 6px;content-visibility:visible}.kmu-dock.k209 .k207-qn{display:none}.kmu-dock.k209 .k207-qr:hover{background:rgba(128,128,128,.14)}
+.kmu-dock.k209 .k207-qt b{font-size:13px}
+.kmu-dock.k209 .k209-ft{display:block;order:4;border-top:1px solid rgba(128,128,128,.18);padding:4px 6px}
+.k209-ft button{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--kc-ink);opacity:.8;font:600 12.5px var(--kc-font);cursor:pointer}.k209-ft button:hover{opacity:1;background:rgba(128,128,128,.14)}.k209-ft .ms{font-size:17px}
+/* le lecteur officiel de Spotify (obligatoire et visible) : petit, tout en bas */
+.kmu-dock.k209 .kmu-fr{order:5;margin:4px 12px 12px;border-radius:12px;overflow:hidden}
+.kmu-dock.k209:not(.spq) .kmu-fr{order:2;margin:10px 12px 4px}
+.kmu-dock.k209 .kmu-ctl{order:1}.kmu-dock.k209 .kmu-dh{order:0}
+
+/* ── fenêtre « Ta musique » ── */
+#kmu-panel .kmu-p{width:min(440px,calc(100vw - 24px));max-height:min(82vh,720px);padding:18px 20px 16px;box-sizing:border-box}
+.k209-hd{display:flex;align-items:center;justify-content:space-between;margin:-4px -8px 12px 0}.k209-hd b{font-size:20px;font-weight:650;letter-spacing:-.01em}
+#kmu-panel .kmu-add{padding:6px 6px 6px 14px}#kmu-panel .kmu-add input{font-size:15px;height:38px}
+.k209-sv{display:flex;flex-wrap:wrap;gap:4px 12px;margin:9px 2px 0;font-size:12px;color:var(--kc-ink-2)}.k209-sv span{display:inline-flex;align-items:center;gap:5px}
+.k209-s{display:flex;align-items:baseline;gap:7px;margin:20px 0 6px;font-size:15px;font-weight:650;color:var(--kc-ink)}.k209-s em{font:500 13px var(--kc-font);color:var(--kc-ink-2)}
+.k209-r{position:relative;display:flex;align-items:center;margin:0 -8px;padding-right:4px;border-radius:12px}.k209-r:hover,.k209-r:focus-within{background:var(--kc-surface-2)}
+.k209-go{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:7px 8px;border:0;border-radius:12px;background:none;color:var(--kc-ink);text-align:left;font-family:inherit;cursor:pointer}
+.k209-cv{position:relative;flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:9px;overflow:hidden;background:var(--kc-surface-2)}.k209-cv img{width:100%;height:100%;object-fit:cover;display:block}
+.k209-r:hover .k209-cv{background:var(--kc-border)}.k209-cv.lk,.k209-r:hover .k209-cv.lk{background:#1DB954;color:#04210e}
+.k209-pl{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.5);color:#fff;opacity:0;transition:opacity .12s}.k209-pl .ms{font-size:26px}.k209-r:hover .k209-pl,.k209-go:focus-visible .k209-pl,.k209-r.on .k209-pl{opacity:1}
+.k209-tx{min-width:0;display:flex;flex-direction:column;gap:2px}.k209-tx b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k209-r.on .k209-tx b{color:#1DB954}
+.k209-tx small{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--kc-ink-2)}.k209-tx small svg{flex:none}.k209-tx small span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k209-m{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:none;color:var(--kc-ink-2);cursor:pointer}.k209-m:hover{background:var(--kc-border);color:var(--kc-ink)}.k209-m .ms{font-size:20px}
+.k209-st.on{color:#f0b429}.k209-st.on .ms{font-variation-settings:'FILL' 1}
+@media(hover:hover){.k209-h{display:none}.k209-r:hover .k209-h,.k209-r:focus-within .k209-h{display:grid}}
+.k209-e{margin:0;font-size:14px;line-height:1.45;color:var(--kc-ink-2)}
+.k209-i summary{display:flex;align-items:center;justify-content:space-between;margin-top:14px;list-style:none;cursor:pointer}.k209-i summary::-webkit-details-marker{display:none}.k209-i summary .k209-s{margin:6px 0}.k209-i summary>.ms{color:var(--kc-ink-2);transition:transform .15s}.k209-i[open] summary>.ms{transform:rotate(180deg)}
+.k209-n{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--kc-border);font-size:13px;line-height:1.45;color:var(--kc-ink-2)}.k209-n button{padding:0;border:0;background:none;color:var(--kc-primary-text);font:600 13px var(--kc-font);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+/* ── v209 : photos d'annale (kc-photos.js) et choix d'une annale du site ── */
+.kpd-ph .kpd-w{width:min(860px,100%)}.kpd-ph .kpd-b{min-height:min(420px,60vh)}
+.kph-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:12px}
+.kph-sc{display:flex;align-items:center;gap:9px;font:500 13.5px var(--kc-font);color:var(--kc-ink);cursor:pointer}.kph-sc input{position:absolute;opacity:0;pointer-events:none}
+.kph-sc i{position:relative;width:38px;height:22px;border-radius:99px;background:var(--kc-border);transition:background .15s}.kph-sc i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.kph-sc input:checked+i{background:var(--kc-primary)}.kph-sc input:checked+i::after{transform:translateX(16px)}.kph-sc input:focus-visible+i{outline:2px solid var(--kc-primary);outline-offset:2px}
+.kph-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));grid-auto-rows:max-content;gap:12px;padding:12px;border-radius:14px;background:var(--kc-surface-2)}
+.kph-grid.no{display:flex;padding:0;background:none}
+.kph-e{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:40px 24px;border:2px dashed var(--kc-border);border-radius:16px;background:none;color:var(--kc-ink);font-family:var(--kc-font);cursor:pointer}.kph-e:hover{border-color:var(--kc-primary);background:var(--kc-primary-soft)}
+.kph-e .ms{font-size:36px;color:var(--kc-primary)}.kph-e b{font-size:16px;font-weight:600}.kph-e small{max-width:380px;font-size:13.5px;line-height:1.5;color:var(--kc-ink-2)}
+.kph-p{display:flex;flex-direction:column;gap:7px;padding:9px;border-radius:12px;background:var(--kc-surface);cursor:grab;touch-action:none;user-select:none}
+.kph-t{display:grid;grid-template:100%/100%;place-items:center;height:200px;pointer-events:none}.kph-t canvas{max-width:100%;max-height:100%;border-radius:4px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.28);opacity:0;transition:opacity .15s}.kph-t canvas.ok{opacity:1}
+.kph-p>div{display:flex;align-items:center;gap:2px}.kph-p em{flex:1;padding-left:4px;font:600 14px var(--kc-font);color:var(--kc-ink)}
+.kph-p button{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:9px;background:none;color:var(--kc-ink-2);cursor:pointer}.kph-p button:hover{background:var(--kc-surface-2);color:var(--kc-ink)}.kph-p button .ms{font-size:20px}
+.apdf-ph{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px}
+.ca-dz{display:flex;flex-direction:column;gap:8px;min-width:0}.ca-dz .ca-drop{flex:1}.ca-site{display:flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 10px;font-size:13.5px}.ca-site .ms{font-size:18px}
+.kpd-pk .kpd-w{width:min(520px,100%);max-height:min(640px,100%)}.kpd-pk .kpd-b .fi{flex:none;width:100%;height:42px;box-sizing:border-box;margin-bottom:8px}
+.kph-l{overflow:auto;min-height:0;margin:0 -8px;padding-bottom:4px}.kph-l h4{margin:14px 10px 4px;font:600 13px var(--kc-font);color:var(--kc-ink-2)}.kph-l h4:first-child{margin-top:4px}.kph-l p{margin:18px 10px;color:var(--kc-ink-2)}
+.kph-l button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 10px;border:0;border-radius:11px;background:none;color:var(--kc-ink);font-family:var(--kc-font);text-align:left;cursor:pointer}.kph-l button:hover,.kph-l button:focus-visible{background:var(--kc-surface-2)}.kph-l button.busy{opacity:.5}
+.kph-l button>.ms{flex:none;font-size:22px;color:var(--kc-primary)}.kph-l button>span:last-child{min-width:0;display:flex;flex-direction:column;gap:2px}.kph-l b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kph-l small{font-size:12.5px;color:var(--kc-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.kph-grid{grid-template-columns:1fr 1fr;gap:8px;padding:8px}.kph-t{height:160px}}
+/* surlignages du PDF enlevés ou cachés (kc-v91.js, natPaint) */
+.k209-nh{position:absolute;inset:0;pointer-events:none}.k209-nh canvas{position:absolute;display:block;max-width:none}
+/* « Expliquer » : le passage choisi se lit en entier, jamais une ligne coupée en deux */
+.kex .kex-term:not(.kex-img){flex:0 0 auto;max-height:min(30vh,190px)}
+.kex.kex-tl .kex-term:not(.kex-img){max-height:min(18vh,110px)}

@@ -89,13 +89,21 @@ function embed(it,dark){
   return null;
 }
 const logo=(svc,sz)=>{const S=SVC[svc];return S?`<svg viewBox="0 0 24 24" width="${sz||18}" height="${sz||18}" fill="${S.c}" aria-hidden="true">${S.ic}</svg>`:'';};
+/* v209 : pochettes des playlists (oEmbed officiel), gardées sur l'appareil */
+const CV=new Map(Object.entries((()=>{try{return JSON.parse(localStorage.getItem('kp_music_cv')||'{}')||{};}catch(e){return {};}})()));
+const vid=it=>(String(it.eid).match(/v:([A-Za-z0-9_-]{6,})/)||[])[1];
+function coverOf(it){if(it.svc==='youtube'&&vid(it))return 'https://i.ytimg.com/vi/'+vid(it)+'/mqdefault.jpg';if(it.kind==='likes'||it.kind==='liste'){const L=listOf(it)||[];for(const i of L.slice(0,6)){const m=TM.get(i);if(m&&m.c)return m.c;}return '';}return CV.get(it.eid)||'';}
+const cvAsk=new Set();
+function askCover(it,then){if(coverOf(it)||cvAsk.has(it.eid))return;cvAsk.add(it.eid);
+  if(it.kind==='likes'||it.kind==='liste'){const L=listOf(it)||[];if(L[0])meta(L[0]).then(()=>coverOf(it)&&then(coverOf(it)));return;}
+  oe(it).then(j=>{const u=j&&/^https:/.test(j.thumbnail_url||'')?j.thumbnail_url:'';if(!u)return;CV.set(it.eid,u);try{localStorage.setItem('kp_music_cv',JSON.stringify(Object.fromEntries([...CV].slice(-80))));}catch(e){}then(u);});}
 /* titre : demande au service quand c'est possible (oEmbed), sinon « Playlist Spotify »… */
-async function fetchTitle(it){
+async function oe(it){
   const o={spotify:'https://open.spotify.com/oembed?url=',youtube:'https://www.youtube.com/oembed?format=json&url=',soundcloud:'https://soundcloud.com/oembed?format=json&url='}[it.svc];
-  if(!o)return null;
-  try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),5000);
-    const r=await fetch(o+encodeURIComponent(it.url),{signal:ctl.signal});if(!r.ok)return null;const j=await r.json();return j&&j.title?String(j.title).slice(0,90):null;}catch(e){return null;}
+  if(!o||!it.url)return null;
+  try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),5000);const r=await fetch(o+encodeURIComponent(it.url),{signal:ctl.signal});return r.ok?await r.json():null;}catch(e){return null;}
 }
+const fetchTitle=async it=>{const j=await oe(it);if(j&&/^https:/.test(j.thumbnail_url||''))CV.set(it.eid,j.thumbnail_url);return j&&j.title?String(j.title).slice(0,90):null;};
 
 /* ───────── Dock du lecteur ─────────
    v86 (25 nov. 2026) : le lecteur se range dans la barre du haut, à côté de Spotify (#kmu-pill : logo, titre, lecture/pause,
@@ -117,9 +125,9 @@ function dock(){
       <button type="button" data-m="stop" title="Arrêter et fermer"><span class="ms">close</span></button></div>
     <div class="kmu-fr"></div>
     <div class="kmu-ctl" hidden>
-      <span class="kmu-btns"><button type="button" data-m="sh" class="k207-o k207-sh" title="Aléatoire"><span class="ms">shuffle</span></button><button type="button" data-m="prev" title="Précédent" class="kmu-yt"><span class="ms">skip_previous</span></button>
+      <span class="kmu-btns"><button type="button" data-m="sh" class="k207-o k207-sh" title="Aléatoire"><span class="ms">shuffle</span><span class="k209-l">Aléatoire</span></button><button type="button" data-m="prev" title="Précédent" class="kmu-yt"><span class="ms">skip_previous</span></button>
       <button type="button" data-m="pp" class="kmu-ppb" title="Lecture / pause"><span class="ms f">play_arrow</span></button>
-      <button type="button" data-m="next" title="Suivant" class="kmu-yt"><span class="ms">skip_next</span></button><button type="button" data-m="rp" class="k207-o k207-rp" title="Répéter"><span class="ms">repeat</span></button></span>
+      <button type="button" data-m="next" title="Suivant" class="kmu-yt"><span class="ms">skip_next</span></button><button type="button" data-m="rp" class="k207-o k207-rp" title="Répéter"><span class="ms">repeat</span><span class="k209-l">Répéter</span></button><span class="k209-dev"><span class="ms">laptop</span>Ce navigateur</span></span>
       <span class="kmu-tc">0:00</span>
       <input type="range" class="kmu-seek" min="0" max="1000" value="0" step="1" aria-label="Position dans le morceau">
       <span class="kmu-td">0:00</span>
@@ -129,11 +137,12 @@ function dock(){
       <button type="button" data-m="mute" title="Couper / remettre le son"><span class="ms">volume_up</span></button>
       <input type="range" class="kmu-vr" min="0" max="100" value="80" step="1" aria-label="Volume de la musique">
       <span class="kmu-vp">80 %</span>
-    </div>`;
+    </div>
+    <div class="k209-ft"><button type="button" data-m="list"><span class="ms">queue_music</span>Changer de playlist</button><button type="button" data-m="cfg"><span class="ms">tune</span>Personnaliser le lecteur</button></div>`;
   d.addEventListener('click',e=>{const b=e.target.closest('[data-m]');
     if(!b)return;
     e.stopPropagation();const a=b.dataset.m;
-    if(a==='min')setMin(true);else if(a==='stop')stop();else if(a==='list'){setMin(true);window.kcMusicOpen();}
+    if(a==='min')setMin(true);else if(a==='stop')stop();else if(a==='list'){setMin(true);window.kcMusicOpen();}else if(a==='cfg'){setMin(true);if(window.kcMusicUiOpen)window.kcMusicUiOpen();}
     else if(a==='pp')ctl('play');else if(a==='next')ctl('next');else if(a==='prev')ctl('prev');
     else if(a==='sh')ctl('shuffle');else if(a==='rp')ctl('repeat');else if(a==='like'){const r=likeSet();if(r==='ok')notify('Ajouté à « Mes titres aimés » (dans Ma musique)','ok');}
     else if(a==='vol'){const v=d.querySelector('.kmu-vol');v.hidden=!v.hidden;b.setAttribute('aria-expanded',String(!v.hidden));b.classList.toggle('on',!v.hidden);}
@@ -150,7 +159,7 @@ function dock(){
   sk.addEventListener('pointerup',()=>setTimeout(()=>{CT.drag=false;},300));
   document.body.appendChild(d);
   document.addEventListener('pointerdown',e=>{const dd=$('kmu-dock');if(!dd||dd.classList.contains('min')||!dd.classList.contains('on'))return;
-    if(dd.contains(e.target)||e.target.closest('#kmu-pill,#kq-mus-btn,#kmu-panel,.kmu-pbg,#kc-dlg'))return;setMin(true);},true);
+    if(dd.contains(e.target)||e.target.closest('#kmu-pill,#sp-player.sp-site,#kq-mus-btn,#kmu-panel,.kmu-pbg,#kc-dlg'))return;setMin(true);},true);
   return d;
 }
 /* pastille dans la barre du haut, juste après Spotify */
@@ -170,43 +179,53 @@ function anchorEl(){
   const q=$('kq-mus-btn');
   if(document.body.dataset.screen==='quiz'&&q&&q.getBoundingClientRect().width)return q;
   const p=$('kmu-pill');if(p&&p.getBoundingClientRect().width)return p;
+  const t=$('sp-player');if(t&&t.classList.contains('sp-site')&&t.getBoundingClientRect().width)return t;
   const b=$('kc-mus-btn');if(b&&b.getBoundingClientRect().width)return b;
   return null;
 }
 function place(){
   const d=$('kmu-dock');if(!d||!d.classList.contains('on'))return;
-  if(innerWidth<=640){d.style.top='';d.style.left='8px';d.style.right='8px';d.style.bottom='76px';return;}
-  const a=anchorEl();d.style.bottom='';
+  if(innerWidth<=640){d.classList.add('k209-ct');d.style.top='';d.style.left='8px';d.style.right='8px';d.style.bottom='76px';return;}
+  const a=anchorEl();d.style.bottom='';d.classList.toggle('k209-ct',!a||!(a.id==='sp-player'||a.id==='kmu-pill'));
   const w=d.offsetWidth||380;
   if(a){const r=a.getBoundingClientRect();d.style.top=Math.round(r.bottom+8)+'px';d.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2)))+'px';d.style.right='auto';}
   else{d.style.top='70px';d.style.right='16px';d.style.left='auto';}
 }
 addEventListener('resize',place);
+/* v209 : le lecteur du haut (le même que pour un Spotify relié) ouvre ce panneau : au survol il se referme en sortant, au clic il reste */
+let HOV=false,hovT=0;
+window.kcMusicShow=how=>{const d=$('kmu-dock');if(!d||!d.classList.contains('on')){window.kcMusicOpen();return;}clearTimeout(hovT);
+  if(how==='hover'){if(d.classList.contains('min')){setMin(false);HOV=true;}return;}
+  if(d.classList.contains('min')){setMin(false);HOV=false;}else if(HOV)HOV=false;else setMin(true);};
+document.addEventListener('pointerover',e=>{if(!HOV||e.pointerType==='touch')return;const i=e.target.closest&&e.target.closest('#kmu-dock,#sp-player,#kc-dlg');clearTimeout(hovT);if(!i)hovT=setTimeout(()=>{if(HOV)setMin(true);},260);});
+document.addEventListener('pointerdown',e=>{if(HOV&&e.target.closest&&e.target.closest('#kmu-dock'))HOV=false;},true);
 function setMin(v){const d=$('kmu-dock');if(!d)return;
   if(!v)place();
   d.classList.toggle('min',v);const s=st();s.min=v;save(s);
   const ch=document.querySelector('#kmu-pill .kmu-pl-chev');if(ch)ch.textContent=v?'expand_more':'expand_less';
   const pp=$('kmu-pill');if(pp)pp.classList.toggle('open',!v);
   const qb=$('kq-mus-btn');if(qb)qb.classList.toggle('open',!v);
+  const xb=$('sp-expand-btn');if(xb&&document.body.classList.contains('sp-sm'))xb.classList.toggle('open',!v);if(v)HOV=false;
   if(!v)requestAnimationFrame(place);}
 function syncUI(){
   syncBtn();
   const on=!!($('kmu-dock')&&$('kmu-dock').classList.contains('on'));
-  const p=on?pill():$('kmu-pill');
   document.body.classList.toggle('kmu-on',on);
+  const top=!!(window.spSiteUi&&window.spSiteUi())&&document.body.classList.contains('sp-sm');
+  let p=on&&!top?pill():$('kmu-pill');if(p&&(top||!on)){p.remove();p=null;}
   if(p&&CT.it){const it=CT.it;p.querySelector('.kmu-pl-ic').innerHTML=logo(it.svc,16);
     p.querySelector('.kmu-pl-tx b').textContent=CT.vt?CT.vt:it.title||((KIND[it.kind]||'')+' '+SVC[it.svc].n);
     p.querySelector('.kmu-pl-tx small').textContent=CT.vt&&it.title?it.title:SVC[it.svc].n;{const n=p.querySelector('.k207-pn');if(n)n.hidden=!(CT.yt||SQ.on);}}
-  /* pastille « musique » de la barre du haut (spotify.js, lecteur du site) : titre tout de suite */
-  {const sp=$('sp-player');if(sp&&sp.classList.contains('sp-site')&&(CT.yt||CT.ctl)&&CT.vt){const t=$('sp-track'),a=$('sp-artist');if(t&&t.textContent!==CT.vt)t.textContent=CT.vt;if(a&&CT.it){const x=SVC[CT.it.svc].n+' · '+(CT.it.title||'clique pour changer');if(a.textContent!==x)a.textContent=x;}}}
   {const d=$('kmu-dock'),dt=d&&d.querySelector('.kmu-dt');if(dt&&CT.vt&&dt.textContent!==CT.vt)dt.textContent=CT.vt;
     /* v136 : 2e ligne = nom de la playlist · place du morceau ; vue vidéo / compacte */
     const ds=d&&d.querySelector('.kmu-ds');if(ds&&CT.it){const it=CT.it,L=CT.pl,i=CT.pidx;
-      const x=SQ.on?[it.title||'Spotify',`${SQ.k+1} / ${SQ.ids.length}`].join(' · '):CT.ctl&&CT.vt&&it.title&&it.title!==CT.vt?it.title:CT.yt?[CT.vt&&it.title&&it.title!==CT.vt?it.title:'YouTube',Array.isArray(L)&&L.length>1&&typeof i==='number'?`${i+1} / ${L.length}`:''].filter(Boolean).join(' · '):(SVC[it.svc]||{}).n||'';
+      const x=it.svc==='spotify'?artistOf(curId())||(CT.vt&&it.title!==CT.vt?it.title:'')||'Spotify':CT.ctl&&CT.vt&&it.title&&it.title!==CT.vt?it.title:CT.yt?[CT.vt&&it.title&&it.title!==CT.vt?it.title:'YouTube',Array.isArray(L)&&L.length>1&&typeof i==='number'?`${i+1} / ${L.length}`:''].filter(Boolean).join(' · '):(SVC[it.svc]||{}).n||'';
       if(ds.textContent!==x)ds.textContent=x;}
     if(d){const c=!!(CT.yt&&st().ytc);d.classList.toggle('ytc',c);const vb=d.querySelector('.kmu-viewb');if(vb){vb.querySelector('.ms').textContent=c?'smart_display':'compress';vb.title=c?'Afficher la vidéo en grand':'Lecteur compact (la vidéo devient une vignette)';}}}
+  if(CT.it&&CT.it.svc==='spotify'){const d=$('kmu-dock'),l=d&&d.querySelector('.kmu-dl'),c=(TM.get(curId())||{}).c||CV.get(CT.it.eid)||'';if(l&&l.dataset.c!==c+'|'){l.dataset.c=c+'|';l.innerHTML=c?`<img src="${esc(c)}" alt="">`:logo('spotify',26);}
+    if(CT.dur>31)findArtist(curId(),CT.dur);}
   const can=!!(CT.ctl||CT.yt);
-  {const d=$('kmu-dock'),id=curId();if(d){const l=d.querySelector('.k207-lk');l.hidden=!id;const on=!!id&&liked(id);l.classList.toggle('on',on);l.title=on?'Enlever de mes titres aimés':'J’aime';d.querySelector('.k207-sh').classList.toggle('on',SQ.sh);const r=d.querySelector('.k207-rp');r.classList.toggle('on',SQ.rp>0);r.querySelector('.ms').textContent=SQ.rp===2?'repeat_one':'repeat';r.title=['Répéter','Répéter la playlist','Répéter ce titre'][SQ.rp];}}
+  {const d=$('kmu-dock'),id=curId();if(d){const l=d.querySelector('.k207-lk');l.hidden=!id;const on=!!id&&liked(id);l.classList.toggle('on',on);l.title=on?'Enlever de mes titres aimés':'J’aime';d.querySelector('.k207-sh').classList.toggle('on',SQ.sh);const r=d.querySelector('.k207-rp');r.classList.toggle('on',SQ.rp>0);r.querySelector('.ms').textContent=SQ.rp===2?'repeat_one':'repeat';r.querySelector('.k209-l').textContent=['Répéter','Playlist','Ce titre'][SQ.rp];r.title=['Répéter','Répéter la playlist','Répéter ce titre'][SQ.rp];}}
   document.querySelectorAll('.kmu-pl-pp,.kmu-ppb').forEach(b=>{b.hidden=!can;b.querySelector('.ms').textContent=CT.paused?'play_arrow':'pause';});
   if(p)p.classList.toggle('playing',can&&!CT.paused);
   {const dd=$('kmu-dock');if(dd)dd.classList.toggle('kmu-playing',!!CT.yt&&!CT.paused);}   /* v137 : pendant la lecture, YouTube ne réaffiche plus ses gros boutons au survol */
@@ -302,7 +321,7 @@ function seek(sec){
 window.kcMusicCanCtl=()=>!!(CT.ctl||CT.yt);
 window.kcMusicCtl=ctl;
 window.kcMusicDock=function(){const d=$('kmu-dock');if(d&&d.classList.contains('on'))setMin(!d.classList.contains('min'));else window.kcMusicOpen();};
-window.kcMusicState=()=>{const id=curId(),m=id&&TM.get(id);return {on:!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),it:CT.it,paused:CT.paused,can:!!(CT.ctl||CT.yt),vt:CT.yt||CT.ctl?CT.vt||'':'',id,cover:m&&m.c||'',liked:!!id&&liked(id),svc:CT.it?SVC[CT.it.svc].n:'',n:SQ.on?SQ.k+1+' / '+SQ.ids.length:''};};
+window.kcMusicState=()=>{const id=curId(),m=id&&TM.get(id);return {on:!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),it:CT.it,paused:CT.paused,can:!!(CT.ctl||CT.yt),nx:!!(CT.yt||SQ.on),vt:CT.yt||CT.ctl?CT.vt||'':'',id,cover:m&&m.c||(CT.it?coverOf(CT.it):''),artist:artistOf(id),liked:!!id&&liked(id),svc:CT.it?SVC[CT.it.svc].n:'',n:SQ.on?SQ.k+1+' / '+SQ.ids.length:''};};
 window.kcMusicLike=likeSet;
 window.kcMusicVol=d=>{if(!CT.yt)return null;const s=st();s.vol=Math.max(0,Math.min(100,(s.vol==null?80:s.vol)+d));s.muted=false;save(s);applyVol();return s.vol;};
 
@@ -326,6 +345,14 @@ const likes=()=>{const l=rj('kp_music_l',[]);return Array.isArray(l)?l:[];};
 const liked=id=>likes().some(x=>x.id==='sp:'+id);
 function listOf(it){if(it.kind==='likes')return likes().map(x=>x.id.slice(3));const p=rj('kp_music_pl',{})[it.eid];return p&&Array.isArray(p.ids)&&p.ids.length?p.ids:null;}
 function setList(eid,ids){const p=rj('kp_music_pl',{});p[eid]={ids:ids.slice(0,5000),at:Date.now()};const K=Object.keys(p);if(K.length>30)K.sort((a,b)=>p[a].at-p[b].at).slice(0,K.length-30).forEach(k=>delete p[k]);wj('kp_music_pl',p);}
+const artistOf=id=>((id&&TM.get(id))||{}).a||'';
+/* v209 : sans compte relié, Spotify ne donne pas le nom de l'artiste → Deezer (public, sans clé) : même titre ET même durée à 1 s près, sinon rien */
+const AF=new Set(),pure=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s*[([].*?[)\]]|\s+-\s.*$/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function findArtist(id,dur){const m=id&&TM.get(id);if(!m||!m.t||m.a||AF.has(id)||!pure(m.t))return;AF.add(id);
+  const cb='kcDz'+Date.now().toString(36)+Math.floor(Math.random()*1e4),s=document.createElement('script'),end=()=>{delete window[cb];s.remove();};
+  window[cb]=j=>{end();const h=((j&&j.data)||[]).find(x=>pure(x.title)===pure(m.t)&&Math.abs(x.duration-dur)<=1.6);if(!h||!h.artist)return;m.a=String(h.artist.name).slice(0,90);tmSave();syncUI();
+    document.querySelectorAll(`#kmu-dock .k207-qr[data-i="${id}"] .k207-qt`).forEach(q=>{if(!q.querySelector('small')){const y=document.createElement('small');y.textContent=m.a;q.appendChild(y);}});};
+  s.src='https://api.deezer.com/search?limit=40&output=jsonp&callback='+cb+'&q='+encodeURIComponent('track:"'+pure(m.t)+'"');s.onerror=end;document.head.appendChild(s);setTimeout(()=>{if(window[cb])end();},8000);}
 const curId=()=>SQ.on?SQ.ids[SQ.ord[SQ.k]]||null:(CT.uri||'').startsWith('spotify:track:')?CT.uri.slice(14):null;
 function mix(keep){const n=SQ.ids.length,c=SQ.ord[SQ.k]||0;SQ.ord=Array.from({length:n},(_,i)=>i);if(SQ.sh){for(let i=n-1;i>0;i--){const j=Math.random()*(i+1)|0;[SQ.ord[i],SQ.ord[j]]=[SQ.ord[j],SQ.ord[i]];}if(keep){const j=SQ.ord.indexOf(c);[SQ.ord[0],SQ.ord[j]]=[SQ.ord[j],SQ.ord[0]];}SQ.k=0;}else SQ.k=keep?c:0;}
 function sqTitle(){const id=curId();if(!id)return;const c=TM.get(id);CT.vt=c&&c.t||'';if(!CT.vt)meta(id,true).then(m=>{if(m&&curId()===id){CT.vt=m.t;syncUI();sqMark();}});}
@@ -395,9 +422,9 @@ function play(it,fromUser){
   const d=dock(),fr=d.querySelector('.kmu-fr');
   destroyCtl();ytHelp(false);CT.it=it;CT.vt="";CT.pl=null;CT.uri='';CT.ps=null;SQ.on=false;SQ.lp=null;SQ.sh1=null;SQ.want=null;
   d.querySelector('.kmu-dl').innerHTML=logo(it.svc,16);d.querySelector('.kmu-dt').textContent=it.title||((KIND[it.kind]||'')+' '+SVC[it.svc].n);
-  if(it.svc==='spotify'){const L=listOf(it),q=st().sq;if(L&&L.length){SQ.on=true;SQ.ids=L;SQ.k=0;const i=q&&q.e===it.eid?L.indexOf(q.id):-1;mix();if(i>=0)SQ.k=SQ.ord.indexOf(i);e.h=152;sqTitle();}
+  if(it.svc==='spotify'){const L=listOf(it),q=st().sq;if(L&&L.length){SQ.on=true;SQ.ids=L;SQ.k=0;const i=q&&q.e===it.eid?L.indexOf(q.id):-1;mix();if(i>=0)SQ.k=SQ.ord.indexOf(i);sqTitle();}
     else if(it.kind==='playlist'||it.kind==='album'){if(window.spListTracks)window.spListTracks(it.kind,it.eid.split('/')[1]).then(T=>{if(!T||!T.length||CT.it!==it)return;for(const t of T)TM.set(t.id,{t:t.t,a:t.a,c:t.c});tmSave();setList(it.eid,T.map(t=>t.id));if(CT.paused&&!(CT.pos>1))play(it,false);else notify('Playlist entière prête : '+T.length+' titres (rouvre-la pour l’utiliser)','ok');}).catch(()=>{});}}
-  d.classList.toggle('spq',SQ.on);sqDraw();
+  d.classList.toggle('spq',SQ.on);d.classList.toggle('k209',it.svc==='spotify');if(it.svc!=='spotify')d.querySelector('.kmu-dl').removeAttribute('data-c');if(SQ.on)e.h=80;sqDraw();
   fr.style.setProperty('--h',e.h+'px');
   d.classList.add('on');d.dataset.svc=it.svc;
   const plain=()=>{fr.innerHTML=`<iframe title="${esc(SVC[it.svc].n)}" src="${esc(e.src)}" height="${e.h}" allow="${e.allow}" ${e.sandbox?`sandbox="${e.sandbox}"`:''} loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;return fr.firstChild;};
@@ -438,34 +465,31 @@ new MutationObserver(()=>{const d=$('kmu-dock');if(d&&!d.classList.contains('min
 
 /* ───────── Panneau ───────── */
 let PANEL=null;
+/* v209 : une ligne = la pochette, le nom, une étoile ; toute la ligne lance la musique. Favoris en haut. */
 function rowHTML(it,mine){
-  const cur=st().cur===(it.id||it.eid)&&!!($('kmu-dock')&&$('kmu-dock').classList.contains('on'));
-  return `<div class="kmu-row${cur?' on':''}" data-id="${esc(it.id||it.eid)}" data-def="${mine?'':'1'}">
-    <span class="kmu-ic" style="--c:${SVC[it.svc].c}">${logo(it.svc,20)}</span>
-    <span class="kmu-tx"><b>${esc(it.title||((KIND[it.kind]||'Lien')+' '+SVC[it.svc].n))}</b><small>${esc(SVC[it.svc].n)} · ${esc(KIND[it.kind]||'')}</small></span>
-    <button type="button" class="kmu-play" data-k="play" title="${cur?'En cours':'Écouter'}"><span class="ms">${cur?'graphic_eq':'play_arrow'}</span></button>
-    ${mine?`<button type="button" class="kmu-mini" data-k="ren" title="Renommer"><span class="ms">edit</span></button><button type="button" class="kmu-mini" data-k="del" title="Retirer"><span class="ms">delete</span></button>`
-      :`<button type="button" class="kmu-mini" data-k="fav" title="Ajouter à mes playlists"><span class="ms">bookmark_add</span></button>`}
+  const cur=st().cur===(it.id||it.eid)&&!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),c=coverOf(it),lk=it.kind==='likes',nm=it.title||((KIND[it.kind]||'Lien')+' '+SVC[it.svc].n),n=(it.svc==='spotify'&&listOf(it)||[]).length;
+  return `<div class="k209-r${cur?' on':''}" data-id="${esc(it.id||it.eid)}" data-def="${mine?'':'1'}" data-e="${esc(it.eid)}">
+    <button type="button" class="k209-go" data-k="play" aria-label="${cur?'En cours':'Écouter'} ${esc(nm)}"><span class="k209-cv${lk?' lk':''}">${lk?'<span class="ms f">favorite</span>':c?`<img src="${esc(c)}" alt="" loading="lazy">`:logo(it.svc,24)}<i class="k209-pl"><span class="ms f">${cur?'graphic_eq':'play_arrow'}</span></i></span>
+    <span class="k209-tx"><b translate="no">${esc(nm)}</b><small>${logo(it.svc,13)}<span>${cur?'En cours · ':''}${esc(lk?'Ta sélection':KIND[it.kind]||SVC[it.svc].n)}${n?' · '+n+(n>1?' titres':' titre'):''}</span></small></span></button>
+    ${lk?'':`${mine?`<button type="button" class="k209-m k209-h" data-k="ren" title="Renommer" aria-label="Renommer"><span class="ms">edit</span></button><button type="button" class="k209-m k209-h" data-k="del" title="Retirer de la liste" aria-label="Retirer de la liste"><span class="ms">delete</span></button>`:''}<button type="button" class="k209-m k209-st${it.fav?' on':''}" data-k="fav" title="${it.fav?'Enlever des favoris':'Mettre en favori'}" aria-label="${it.fav?'Enlever des favoris':'Mettre en favori'}" aria-pressed="${!!it.fav}"><span class="ms">star</span></button>`}
   </div>`;
 }
+let IDEAS=null;
 function panelHTML(){
-  const s=st();let spot='';
-  try{const g=typeof window.spGetState==='function'?window.spGetState():null;
-    spot=`<div class="kmu-spot"><span class="kmu-ic" style="--c:#1DB954">${logo('spotify',18)}</span><span><b>Télécommande Spotify</b><small>${g&&g.on?'Connectée : pilote ton Spotify depuis la barre du haut (S = pause, D = suivant)':'Pour les comptes autorisés : contrôle ton vrai Spotify (téléphone, ordinateur…)'}</small></span>${g&&g.on?'':'<button type="button" class="btn btn-g btn-sm" data-k="spot">Connecter</button>'}</div>`;}catch(e){}
-  return `<div class="kmu-h"><span class="kmu-hic"><span class="ms">queue_music</span></span><div><b>Ta musique pour réviser</b><small>Colle le lien d’une playlist : elle joue ici, même quand tu changes de page.</small></div><button type="button" class="kmu-x" data-k="close" aria-label="Fermer"><span class="ms">close</span></button></div>
-    <form class="kmu-add" data-k="add"><span class="ms">link</span><input id="kmu-in" type="text" inputmode="url" placeholder="Colle ici le lien de ta playlist…" autocomplete="off" spellcheck="false"><button type="submit" class="btn btn-p btn-sm">Ajouter</button></form>
-    <div class="kmu-svcs">${Object.keys(SVC).map(k=>`<span title="${SVC[k].n}">${logo(k,16)}${SVC[k].n}</span>`).join('')}</div>
+  const s=st(),F=s.list.filter(x=>x.fav).sort((a,b)=>b.fav-a.fav),M=s.list.filter(x=>!x.fav),I=DEF.filter(d=>!s.list.some(x=>x.eid===d.eid)),lk=likes().length;let g=null;try{g=typeof window.spGetState==='function'?window.spGetState():null;}catch(e){}
+  const sec=(t,n)=>`<h3 class="k209-s">${t}${n?`<em>${n}</em>`:''}</h3>`,open=IDEAS==null?s.list.length<3:IDEAS;
+  return `<div class="k209-hd"><b>Ta musique</b><button type="button" class="k209-m" data-k="close" aria-label="Fermer"><span class="ms">close</span></button></div>
+    <form class="kmu-add" data-k="add"><span class="ms">link</span><input id="kmu-in" type="text" inputmode="url" placeholder="Colle le lien d’une playlist" aria-label="Lien d’une playlist" autocomplete="off" spellcheck="false"><button type="submit" class="btn btn-p btn-sm">Ajouter</button></form>
+    <p class="k209-sv">${Object.keys(SVC).map(k=>`<span>${logo(k,14)}${SVC[k].n}</span>`).join('')}</p>
     <div class="kmu-msg" id="kmu-msg" hidden></div>
-    <div class="kmu-sec">Mes playlists ${s.list.length?`<em>${s.list.length}</em>`:''}</div>
-    ${likes().length?`<div class="kmu-list">${rowHTML({svc:'spotify',kind:'likes',eid:'likes',title:'Mes titres aimés'},false).replace(/<button[^>]*data-k="fav"[\s\S]*?<\/button>/,'')}</div>`:''}
-    <div class="kmu-list">${s.list.length?s.list.map(it=>rowHTML(it,true)).join(''):'<div class="kmu-empty">Aucune pour l’instant : colle un lien au-dessus, ou ajoute une playlist de révision ci-dessous.</div>'}</div>
-    <div class="kmu-sec">Playlists de révision</div>
-    <div class="kmu-list">${DEF.map(it=>rowHTML(it,false)).join('')}</div>
-    ${spot}
-    <small class="kmu-note"><span class="ms">info</span>Chaque lecteur est le lecteur officiel du service : sans compte, Spotify et Apple Music ne jouent souvent que des extraits de 30 s ; connecte-toi dans le lecteur pour tout écouter.</small>`;
+    ${F.length||lk?sec('Favoris',F.length+(lk?1:0))+(lk?rowHTML({svc:'spotify',kind:'likes',eid:'likes',title:'Mes titres aimés'},false):'')+F.map(x=>rowHTML(x,true)).join(''):''}
+    ${sec('Mes playlists',M.length)}${M.length?M.map(x=>rowHTML(x,true)).join(''):`<p class="k209-e">${F.length?'Toutes tes playlists sont dans tes favoris.':'Colle un lien au-dessus, ou choisis une idée ci-dessous.'}</p>`}
+    ${I.length?`<details class="k209-i"${open?' open':''}><summary><h3 class="k209-s">Idées pour réviser<em>${I.length}</em></h3><span class="ms">expand_more</span></summary>${I.map(x=>rowHTML(x,false)).join('')}</details>`:''}
+    ${g&&g.on?'':`<p class="k209-n">Sans compte connecté dans ce navigateur, Spotify et Apple Music ne jouent que 30 secondes par titre. ${g?'<button type="button" data-k="spot">Relier mon Spotify</button>':''}</p>`}`;
 }
+function covers(){if(!PANEL)return;const s=st();[{svc:'spotify',kind:'likes',eid:'likes'}].concat(s.list,DEF).forEach(it=>{if(it.kind!=='likes')askCover(it,u=>{document.querySelectorAll('#kmu-panel .k209-r').forEach(r=>{if(r.dataset.e!==it.eid)return;const c=r.querySelector('.k209-cv'),v=c.querySelector('svg,img');if(v){const i=document.createElement('img');i.src=u;i.alt='';v.replaceWith(i);}});});});}
 function msg(t,err){const m=$('kmu-msg');if(!m)return;m.hidden=!t;m.textContent=t||'';m.classList.toggle('err',!!err);}
-function renderP(){if(PANEL){const sc=PANEL.querySelector('.kmu-p').scrollTop;PANEL.querySelector('.kmu-p').innerHTML=panelHTML();PANEL.querySelector('.kmu-p').scrollTop=sc;}}
+function renderP(){if(PANEL){const sc=PANEL.querySelector('.kmu-p').scrollTop;PANEL.querySelector('.kmu-p').innerHTML=panelHTML();covers();PANEL.querySelector('.kmu-p').scrollTop=sc;}}
 function closeP(){if(!PANEL)return;const p=PANEL;PANEL=null;p.classList.remove('open');setTimeout(()=>p.remove(),180);document.removeEventListener('keydown',keyP,true);}
 function keyP(e){if(e.key==='Escape'&&PANEL){e.stopPropagation();closeP();}}
 async function add(raw){
@@ -484,8 +508,9 @@ window.kcMusicOpen=function(ev){
   const p=document.createElement('div');p.className='kmu-pbg';p.id='kmu-panel';
   p.innerHTML='<div class="kmu-p" role="dialog" aria-label="Musique"></div>';
   document.body.appendChild(p);PANEL=p;renderP();
-  const btn=(document.body.dataset.screen==='quiz'&&$('kq-mus-btn'))||($('kmu-pill')&&$('kmu-pill').getBoundingClientRect().width?$('kmu-pill'):$('kc-mus-btn')),box=p.querySelector('.kmu-p');
-  if(btn&&btn.getBoundingClientRect().width&&innerWidth>640){const r=btn.getBoundingClientRect();box.style.top=Math.round(r.bottom+8)+'px';box.style.left=Math.round(Math.max(12,Math.min(innerWidth-432,r.left+r.width/2-210)))+'px';}
+  p.addEventListener('toggle',e=>{if(e.target.classList.contains('k209-i'))IDEAS=e.target.open;},true);
+  const btn=(document.body.dataset.screen==='quiz'&&$('kq-mus-btn'))||anchorEl(),box=p.querySelector('.kmu-p');
+  if(btn&&btn.getBoundingClientRect().width&&innerWidth>640){const r=btn.getBoundingClientRect();box.style.top=Math.round(r.bottom+8)+'px';box.style.left=Math.round(Math.max(12,Math.min(innerWidth-452,r.left+r.width/2-220)))+'px';}
   else p.classList.add('center');
   requestAnimationFrame(()=>p.classList.add('open'));
   document.addEventListener('keydown',keyP,true);
@@ -496,11 +521,11 @@ window.kcMusicOpen=function(ev){
     const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
     if(k==='close'){closeP();return;}
     if(k==='spot'){closeP();if(typeof window.spotifyLogin==='function')window.spotifyLogin();return;}
-    const row=b.closest('.kmu-row');if(!row)return;
+    const row=b.closest('.k209-r');if(!row)return;
     const id=row.dataset.id,def=row.dataset.def==='1',s=st();
     const it=id==='likes'?{svc:'spotify',kind:'likes',eid:'likes',title:'Mes titres aimés',url:''}:def?DEF.find(x=>x.eid===id):s.list.find(x=>x.id===id);if(!it)return;
     if(k==='play'){closeP();setTimeout(()=>play(it,true),60);}
-    else if(k==='fav'){if(!s.list.some(x=>x.eid===it.eid)){s.list.unshift(Object.assign({id:'m'+Date.now().toString(36)},it));save(s);}renderP();notify('Ajoutée à tes playlists','ok');}
+    else if(k==='fav'){let x=s.list.find(y=>y.eid===it.eid);if(!x){x=Object.assign({id:'m'+Date.now().toString(36)},it);if(s.cur===it.eid)s.cur=x.id;s.list.unshift(x);}if(x.fav)delete x.fav;else x.fav=Date.now();save(s);renderP();}
     else if(k==='del'){s.list=s.list.filter(x=>x.id!==id);save(s);if(s.cur===id)stop();renderP();}
     else if(k==='ren'){(typeof kcPrompt==='function'?kcPrompt('Nom de la playlist',it.title||'',{icon:'edit'}):Promise.resolve(null)).then(v=>{if(v==null)return;const s2=st(),x=s2.list.find(y=>y.id===id);if(x){x.title=String(v).trim().slice(0,90);save(s2);renderP();}});}
   });

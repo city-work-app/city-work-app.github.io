@@ -184,17 +184,27 @@ function prefetch(o){
 const KCACHE='kp_kex_cache';
 try{const o=JSON.parse(localStorage.getItem(KCACHE)||'null');if(o&&Array.isArray(o))o.forEach(([k,v])=>{if(k&&v)CACHE.set(k,v);});}catch(e){}
 let keepT=0;function keep(){clearTimeout(keepT);keepT=setTimeout(()=>{try{localStorage.setItem(KCACHE,JSON.stringify([...CACHE.entries()].slice(-160)));}catch(e){}},800);}
+/* v209 : le passage est écrit en entier (il défile s'il est long) ; très long = coupé entre deux mots, jamais dedans */
+const cutW=t=>t.length>900?t.slice(0,900).replace(/\s+\S*$/,'')+'…':t;
+/* v209 : la fenêtre s'ouvre là où on l'a laissée la dernière fois (kp_kex_pos) ; double-clic sur son titre = à nouveau à côté du texte */
+function posGet(){try{const p=JSON.parse(localStorage.getItem('kp_kex_pos')||'null');return p&&p.l>=0&&p.t>=0?p:null;}catch(e){return null;}}
+function posKeep(p){const r=p.getBoundingClientRect();try{localStorage.setItem('kp_kex_pos',JSON.stringify({l:Math.round(r.left),t:Math.round(r.top)}));}catch(e){}}
+function posPut(p){
+  const q=posGet();if(!q||innerWidth<640)return false;const w=p.offsetWidth,l=Math.max(0,Math.min(q.l,innerWidth-w-8)),t=Math.max(0,Math.min(q.t,innerHeight-230));
+  if(wins().some(x=>x!==p&&x._mv&&Math.abs(x.getBoundingClientRect().left-l)<60&&Math.abs(x.getBoundingClientRect().top-t)<60))return false;   /* une fenêtre est déjà à cette place */
+  p._mv=true;Object.assign(p.style,{left:l+'px',top:t+'px',right:'auto',bottom:'auto'});fit(p);return true;
+}
 function open(o){
   o=norm(o);if(!o)return;
   /* v138 : plusieurs explications côte à côte (réglage « nw ») ; au-delà, la plus ancienne laisse sa place */
   {const mx=innerWidth<640?1:Math.max(1,Math.min(4,cfg().nw||2));const W=wins();while(W.length>=mx)closeW(W.shift());}
   const p=D.createElement('div');p.id='kex';p.className='kex k91-pop';p.setAttribute('translate','no');p.setAttribute('role','dialog');p.setAttribute('aria-label','Explication');
-  p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':o.mode==='q'&&o.label?'Expliquer '+esc(o.label):'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
+  p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer : elle restera là. Double-clic : à côté du texte"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':o.mode==='q'&&o.label?'Expliquer '+esc(o.label):'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
       <button class="k91-x kex-fb${window.KFAST&&KFAST.hasKey()?' kex-fon':''}" data-kx="fast" title="IA ultra-rapide (Groq, gratuite) : réponses presque instantanées"><span class="ms">bolt</span></button>
       <button class="k91-x" data-kx="set" title="Régler les réponses (résumé, exemples, longueur, langue…)"><span class="ms">tune</span></button>
       <button class="k91-x" data-kx="copy" title="Copier l’explication"><span class="ms">content_copy</span></button>
       <button class="k91-x" data-kx="x" title="Fermer (Échap)"><span class="ms">close</span></button></div>
-    ${o.img?`<div class="kex-term kex-img"><img src="${o.img}" alt="Zone envoyée à l’IA"></div>`:`<div class="kex-term">« ${esc((o.show||o.term).length>160?(o.show||o.term).slice(0,160)+'…':(o.show||o.term))} »</div>`}
+    ${o.img?`<div class="kex-term kex-img"><img src="${o.img}" alt="Zone envoyée à l’IA"></div>`:`<div class="kex-term">« ${esc(cutW(o.show||o.term))} »</div>`}
     <div class="kex-body"></div>
     <div class="kex-chips">${(o.mode==='tr'?CHIPS_TR:CHIPS).map(c=>`<button data-kc="${c[0]}">${c[1]}</button>`).join('')}</div>
     <form class="kex-f"><input class="kex-in" type="text" placeholder="Une autre question sur ce passage…" autocomplete="off" spellcheck="true"><button class="kex-go" type="submit" title="Demander"><span class="ms">arrow_upward</span></button></form>`;
@@ -203,7 +213,7 @@ function open(o){
   /* chaque fenêtre garde sa propre conversation : S = celle qu'on est en train de toucher */
   ['pointerdown','click','submit','input','change','keydown','focusin'].forEach(t=>p.addEventListener(t,()=>{if(p._kx)S=p._kx;},true));
   p.addEventListener('pointerdown',()=>{wins().forEach(w=>w.classList.toggle('kex-top',w===p));},true);
-  place(p,o.rect);tile();
+  if(!posPut(p))place(p,o.rect);tile();
   p.addEventListener('pointerdown',e=>e.stopPropagation());
   p.addEventListener('mousedown',e=>e.stopPropagation());
   p.addEventListener('click',onClick);
@@ -253,12 +263,15 @@ function place(p,r){
   if(r.left-g-w>=8){put(r.left-g-w,y,null,B0-y);return;}
   if(below>=above)put(x,B0-Math.max(below,230),null,Math.max(below,230));else put(x,T0,null,Math.max(above,230));
 }
-function fit(p){if(!p||p.classList.contains('kex-sheet')||(p.classList.contains('kex-tl')&&!p._mv))return;const b=p.getBoundingClientRect();if(b.bottom>innerHeight-8)p.style.top=Math.round(Math.max(8,innerHeight-8-b.height))+'px';}
+function fit(p){
+  if(p&&p._mv&&!p.classList.contains('kex-sheet')){const t=p.getBoundingClientRect().top,h=innerHeight-8-t;if(h<200)p.style.top=Math.max(8,innerHeight-208)+'px';p.style.maxHeight=Math.round(Math.min(560,Math.max(200,h),p.classList.contains('kex-tl')?innerHeight*.46:1e4))+'px';return;}   /* v209 : posée à la main = elle ne bouge plus, c'est sa hauteur qui s'adapte */
+  if(!p||p.classList.contains('kex-sheet')||(p.classList.contains('kex-tl')&&!p._mv))return;const b=p.getBoundingClientRect();if(b.bottom>innerHeight-8)p.style.top=Math.round(Math.max(8,innerHeight-8-b.height))+'px';}
 function drag(p){
   const h=p.querySelector('.kex-h');let st=null;
   h.addEventListener('pointerdown',e=>{if(e.target.closest('button')||p.classList.contains('kex-sheet'))return;const r=p.getBoundingClientRect();st={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId,x0:e.clientX,y0:e.clientY};h.setPointerCapture(e.pointerId);e.preventDefault();});
   h.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;if(!st.on){if(Math.abs(e.clientX-st.x0)+Math.abs(e.clientY-st.y0)<5)return;st.on=true;if(!p._mv){p._mv=true;p.style.bottom='';p.style.maxHeight='';tile();}}p.style.left=Math.round(Math.max(0,Math.min(e.clientX-st.x,innerWidth-80)))+'px';p.style.top=Math.round(Math.max(0,Math.min(e.clientY-st.y,innerHeight-40)))+'px';});
-  const end=e=>{if(st&&e.pointerId===st.id)st=null;};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  const end=e=>{if(st&&e.pointerId===st.id){if(st.on){fit(p);posKeep(p);}st=null;}};h.addEventListener('pointerup',end);
+  h.addEventListener('dblclick',e=>{if(e.target.closest('button')||p.classList.contains('kex-sheet'))return;try{localStorage.removeItem('kp_kex_pos');}catch(_){}p._mv=false;p.style.top=p.style.bottom=p.style.maxHeight='';S=p._kx||S;place(p,p._kx&&p._kx.o.rect);tile();note('La fenêtre s’ouvrira de nouveau à côté du texte');});h.addEventListener('pointercancel',end);
 }
 function onClick(e){
   const k2=e.target.closest('[data-k2]');
@@ -499,7 +512,7 @@ async function relay(k){
 }
 
 D.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('kex')){const t=e.target;if(t&&t.closest&&t.closest('.kai-dlg-bg'))return;const W=wins();closeW(W[W.length-1]);e.stopPropagation();}},true);
-addEventListener('resize',()=>{if(wins().length>1){if(innerWidth>=640){wins().forEach(p=>{p._mv=false;});tile();return;}while(wins().length>1)closeW(wins()[0]);}const p=$('kex');if(!p)return;p.classList.toggle('kex-sheet',innerWidth<640);if(innerWidth>=640){const r=p.getBoundingClientRect();if(r.right>innerWidth||r.bottom>innerHeight)place(p,null);}});
+addEventListener('resize',()=>{if(wins().length>1){if(innerWidth>=640){wins().forEach(p=>{p._mv=false;posPut(p);});tile();return;}while(wins().length>1)closeW(wins()[0]);}const p=$('kex');if(!p)return;p.classList.toggle('kex-sheet',innerWidth<640);if(innerWidth>=640){const r=p.getBoundingClientRect();if(r.right>innerWidth||r.bottom>innerHeight){if(!p._mv||!posPut(p))place(p,null);}}});
 
 window.kcExplain=open;
 window.kcExplain.close=close;

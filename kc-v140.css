@@ -12,7 +12,7 @@
 .k140-an>i.k91-trx{opacity:0}
 .k96-hlhid .k140-an{opacity:0!important}
 /* v202 : QCM — quand la réponse est montrée, les surlignages déjà présents dans le PDF deviennent pâles (avant : même jaune que la réponse → toute la diapo semblait choisie) */
-#kst.k202 .k140-an{opacity:calc(var(--kp-hl,.81)*.24)}
+#kst.k202 .k140-an{opacity:0}   /* v209 : plus aucune trace (avant : une teinte rose pâle restait) */
 .kst-hitrow button.alt{opacity:.72;border-style:dashed}
 #kst .kst-ov{opacity:var(--kp-hl,.81)}
 #kst .kst-ov .kst-seg{border-radius:3px}

@@ -39,7 +39,7 @@ window.KCORE=[
   "js/audio.js?v=2",
   "js/datepicker.js?v=1",
   "js/app.js?v=205",
-  "js/spotify.js?v=21",
+  "js/spotify.js?v=22",
   "js/pdf-import.js?v=8",
   "js/home-v2.js?v=3",
   "js/config.js?v=3",
@@ -48,14 +48,14 @@ window.KCORE=[
   "js/social.js?v=207",
   "js/kc-sync.js?v=14",
   "js/kc-safe.js?v=1",
-  "js/city.js?v=52",
+  "js/city.js?v=53",
   "js/home-cobalt.js?v=206",
   "js/quiz-cobalt.js?v=10",
   "js/flashcards-cobalt.js?v=183",
   "js/ai-gemini.js?v=8",
   "js/fc-editor.js?v=10",
   "js/ultra-ai.js?v=7",
-  "js/cobalt-plus.js?v=185",
+  "js/cobalt-plus.js?v=186",
   "js/ux-cobalt.js?v=206",
   "js/kc-cit.js?v=1","js/kc-extras.js?v=5",
   "js/atelier-ia.js?v=7",
@@ -75,27 +75,28 @@ window.KCORE=[
   "js/kc-plan.js?v=3",
   "js/kc-buddy.js?v=4",
   "js/kc-imgedit.js?v=1",
-  "js/kc-music.js?v=9",
+  "js/kc-music.js?v=10",
   "js/kc-tts.js?v=1",
   "js/kc-say.js?v=1",
   "js/kc-voice.js?v=205",
   "js/kc-look.js?v=207",
   "js/kc-v207.js?v=1",
+  "js/kc-v209.js?v=1",
   "js/kc-rooms.js?v=1",
-  "js/kc-study.js?v=38",
+  "js/kc-study.js?v=39",
   "js/kc-v86.js?v=205",
   "js/kc-v87.js?v=2",
   "js/kc-v88.js?v=12",
   "js/kc-v89.js?v=13",
-  "js/kc-v98.js?v=14",
+  "js/kc-v98.js?v=15",
   "js/kc-v100.js?v=1",
   "js/kc-v101.js?v=198",
   "js/kc-v125.js?v=183",
-  "js/kai-fast.js?v=2",
-  "js/kc-explain.js?v=9",
+  "js/kai-fast.js?v=3",
+  "js/kc-explain.js?v=10",
   "js/kc-chat.js?v=205",
   "js/kc-v132.js?v=1",
-  "js/kc-v133.js?v=5",
+  "js/kc-v133.js?v=6",
   "js/kc-math.js?v=1",
   "js/kc-v134.js?v=182",
   "js/kc-v137.js?v=12",
@@ -111,12 +112,12 @@ window.KCORE=[
   "js/kc-legal.js?v=206",
   "js/kc-v177.js?v=207",
   "js/kc-annees.js?v=1","js/kc-ecole.js?v=2",
-  "js/kc-aide.js?v=3",
+  "js/kc-aide.js?v=4",
   "js/kc-anim.js?v=2",
   "js/kc-schema-db.js?v=1","js/kc-lien.js?v=1","js/kc-chantier.js?v=1","js/kc-an.js?v=1"
 ];
 KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
- notes:{files:["js/kc-site-plan.js?v=207","js/kc-notes.js?v=4"],only:1,stubs:["kcNotesOpen"]},
+ notes:{files:["js/kc-site-plan.js?v=208","js/kc-notes.js?v=5"],only:1,stubs:["kcNotesOpen"]},
  demo:{files:["js/kc-demo.js?v=1"],only:1},
  oral:{files:["js/kc-oral.js?v=2"],only:1,stubs:["kcOralOpen"]},
  annee:{files:["js/kc-annee.js?v=1"],only:1,stubs:["kcAnnee"]},
@@ -124,22 +125,23 @@ KLazy({mesure:{files:["js/kc-mesure-admin.js?v=1"],only:1},
  zip:{files:["https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"]},
  pdf:{files:[
   "js/pdf.min.js?v=1",
-  "js/annale-import.js?v=11",
+  "js/annale-import.js?v=12",
   "js/kc-sujet-read.js?v=3",
   "js/kc-pdfsync.js?v=2",
   "js/kc-smooth.js?v=1",
-  "js/cours-annales.js?v=207",
+  "js/cours-annales.js?v=208",
   "js/kc-ref.js?v=3",
   "js/kc-ocr.js?v=1",
   "js/kc-tema.js?v=1",
   "js/kc-v90.js?v=171",
   "js/kc-fonts.js?v=1",
-  "js/kc-v91.js?v=42",
-  "js/kc-v96.js?v=10",
+  "js/kc-v91.js?v=43",
+  "js/kc-v96.js?v=11",
+  "js/kc-photos.js?v=1",
   "js/kc-sujet.js?v=3",
   "js/kc-annq.js?v=3",
   "js/kc-lot.js?v=4"],
-  stubs:['coursAnnalesOpen','coursAnnalesView','annaleImportOpen','kcLotOpen'],
+  stubs:['coursAnnalesOpen','coursAnnalesView','annaleImportOpen','kcLotOpen','kcPhotosOpen','kcAnnPick','kcCrsPick'],
   each:{'js/pdf.min.js':function(){pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('js/pdf.worker.min.js',document.baseURI).href;}}},
  map:{files:[
   "js/mindmap.js?v=204",
@@ -188,10 +190,10 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="City Work" />
 <!-- v183 : icônes = une seule police allégée (130 Ko au lieu de 7 Mo), refaite par outils/icones.py quand une nouvelle icône est utilisée -->
-<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/icones.woff2?v=2eecaae7">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/icones.woff2?v=a5538f95">
 <style>
-@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=2eecaae7) format('woff2')}
-@font-face{font-family:'Material Symbols Outlined';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=2eecaae7) format('woff2')}
+@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=a5538f95) format('woff2')}
+@font-face{font-family:'Material Symbols Outlined';font-style:normal;font-weight:400;font-display:block;src:url(fonts/icones.woff2?v=a5538f95) format('woff2')}
 .material-symbols-outlined,.material-symbols-rounded{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -206,7 +208,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="desktop.css?v=19">
 <link rel="stylesheet" href="gamification.css?v=4">
 <link rel="stylesheet" href="social.css?v=2">
-<link rel="stylesheet" href="city.css?v=38">
+<link rel="stylesheet" href="city.css?v=39">
 <link rel="stylesheet" href="annale-import.css?v=2">
 <link rel="stylesheet" href="cours-annales.css?v=4">
 <link rel="stylesheet" href="home-v2.css?v=1">
@@ -215,15 +217,15 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="cobalt-plus.css?v=5">
 <link rel="stylesheet" href="atelier-ia.css?v=1">
 <link rel="stylesheet" href="cobalt-more.css?v=10">
-<link rel="stylesheet" href="kc-v85.css?v=205">
+<link rel="stylesheet" href="kc-v85.css?v=206">
 <link rel="stylesheet" href="kc-v86.css?v=9">
 <link rel="stylesheet" href="kc-v87.css?v=1">
 <link rel="stylesheet" href="kc-v88.css?v=1">
 <link rel="stylesheet" href="kc-v89.css?v=4">
 <link rel="stylesheet" href="kc-v90.css?v=1">
-<link rel="stylesheet" href="kc-v91.css?v=5">
+<link rel="stylesheet" href="kc-v91.css?v=6">
 <link rel="stylesheet" href="kc-v94.css?v=2">
-<link rel="stylesheet" href="kc-v96.css?v=4">
+<link rel="stylesheet" href="kc-v96.css?v=5">
 <link rel="stylesheet" href="kc-v98.css?v=7">
 <link rel="stylesheet" href="kc-v100.css?v=1">
 <link rel="stylesheet" href="kc-v101.css?v=204">
@@ -234,15 +236,15 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v135.css?v=1">
 <link rel="stylesheet" href="kc-v136.css?v=2">
 <link rel="stylesheet" href="kc-v137.css?v=2">
-<link rel="stylesheet" href="kc-v138.css?v=1">
+<link rel="stylesheet" href="kc-v138.css?v=2">
 <link rel="stylesheet" href="kc-v139.css?v=1">
-<link rel="stylesheet" href="kc-v140.css?v=2">
+<link rel="stylesheet" href="kc-v140.css?v=3">
 <link rel="stylesheet" href="kc-v141.css?v=1">
-<link rel="stylesheet" href="kc-v142.css?v=1">
+<link rel="stylesheet" href="kc-v142.css?v=2">
 <link rel="stylesheet" href="kc-v143.css?v=2">
 <link rel="stylesheet" href="kc-career.css?v=1">
 <link rel="stylesheet" href="kc-v146.css?v=8">
-<link rel="stylesheet" href="kc-v160.css?v=2">
+<link rel="stylesheet" href="kc-v160.css?v=3">
 <link rel="stylesheet" href="kc-v166.css?v=2">
 <link rel="stylesheet" href="kc-v167.css?v=1">
 <link rel="stylesheet" href="kc-v173.css?v=1">
@@ -261,6 +263,7 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
 <link rel="stylesheet" href="kc-v205.css?v=2">
 <link rel="stylesheet" href="kc-v206.css?v=1">
 <link rel="stylesheet" href="kc-v207.css?v=1">
+<link rel="stylesheet" href="kc-v209.css?v=1">
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://api.groq.com" crossorigin>
 <!-- Styles déplacés vers styles7.css — voir section "Composants base" -->
@@ -322,10 +325,11 @@ try{if((localStorage.getItem('kcu_c')||'[]').length>2)document.documentElement.c
       <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
       Connecter Spotify
     </button>
-    <div class="sp-topbar-player" id="sp-player" style="display:none">
+    <div class="sp-topbar-player sp-zero" id="sp-player" style="display:none">
       <div class="sp-cover-wrap">
         <img id="sp-cover" src="" alt="" class="sp-cover">
         <div class="sp-cover-placeholder"><span class="ms" style="font-size:15px">music_note</span></div>
+        <svg class="sp-zlogo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
       </div>
       <div class="sp-info">
         <div id="sp-track" class="sp-track">—</div>

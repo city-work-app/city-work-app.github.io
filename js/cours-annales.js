@@ -750,7 +750,7 @@ function wzEnsure(){
   d.innerHTML='<div class="md ca-wz" role="dialog" aria-label="Relier un cours aux annales"><div id="ca-wz-body"></div></div>';
   d.addEventListener('click',e=>{if(e.target===d&&!WZ.busy)wzClose();});
   d.addEventListener('click',wzClick);
-  d.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.file&&t.files[0])wzSetFile(t.dataset.file,t.files[0]);});
+  d.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.file&&t.files[0])wzSetFile(t.dataset.file,t.files[0],t.files);});
   d.addEventListener('input',e=>{if(e.target&&e.target.id==='ca-key')setKey(e.target.value.trim());});
   document.body.appendChild(d);
 }
@@ -774,15 +774,16 @@ function wzStop(){
 function wzHead(title,desc){return `<div class="ca-wz-head"><div><div class="mdttl">${title}</div>${desc?`<div class="mddesc">${desc}</div>`:''}</div><button class="ca-x" data-a="wzclose" aria-label="Fermer"><span class="ms">close</span></button></div>`;}
 function dropHtml(k,label,hint){
   const f=WZ[k];
-  return `<label class="ca-drop${f?' has':''}" data-drop="${k}"><input type="file" accept="application/pdf,.pdf" data-file="${k}" hidden>
-    <span class="ms">${f?'task':k==='course'?'menu_book':'quiz'}</span><b>${label}</b><small>${f?esc(f.name):hint}</small></label>`;
+  return `<div class="ca-dz"><label class="ca-drop${f?' has':''}" data-drop="${k}"><input type="file" accept="application/pdf,.pdf${k==='annale'?',image/*" multiple':'"'} data-file="${k}" hidden>
+    <span class="ms">${f?'task':k==='course'?'menu_book':'quiz'}</span><b>${label}</b><small${f?' translate="no"':''}>${f?esc(f.name):hint}</small></label>
+    <button type="button" class="btn btn-g ca-site" data-a="site" data-k="${k}"><span class="ms">folder_open</span>${k==='annale'?'Choisir une annale du site':'Choisir un cours du site'}</button></div>`;   /* v209 */
 }
 function wzForm(err){
   const R=WZ.rerun,key=getKey();
   $('ca-wz-body').innerHTML=wzHead(R?'Relancer la recherche':'Relier un cours aux annales',
     R?'Les liens que tu as placés ou validés toi-même sont gardés.':'Je colore dans ton cours les passages tombés à l’examen (<b class="ca-t1">1 fois</b>, <b class="ca-t2">2 fois</b>, <b class="ca-t3">3 fois et +</b>). Un clic sur un passage montre la question, un clic sur la question montre le passage.')+
     (err?`<div class="ca-err"><span class="ms">error</span><span>${esc(err)}</span></div>`:'')+
-    (R?'':`<div class="ca-drops">${dropHtml('course','Le cours (PDF)','clique ou glisse le PDF ici')}${dropHtml('annale','L’annale (PDF)','avec les bonnes réponses (surlignées, ✔ ou « Bonne réponse : C »)')}</div>`)+
+    (R?'':`<div class="ca-drops">${dropHtml('course','Le cours (PDF)','clique ou glisse le PDF ici')}${dropHtml('annale','L’annale (PDF)','PDF ou photos, avec les bonnes réponses (surlignées, ✔ ou « Bonne réponse : C »)')}</div>`)+
     `<div class="ca-lbl">Qui cherche les passages ?</div>
     <div class="ca-meth">
       <button class="ca-m${WZ.method==='local'?' on':''}" data-a="meth" data-m="local"><span class="ms">memory</span><span><b>IA gratuite du navigateur</b><small>Gratuite et illimitée, rien à régler. Elle cherche la ligne exacte (même dans les tableaux), puis relit les meilleurs passages avec la question. La 1<sup>re</sup> fois : téléchargement d’environ 0,7 Go. Sur un appareil sans carte graphique compatible : recherche sans IA, immédiate, un peu moins précise.</small></span></button>
@@ -801,10 +802,11 @@ function wzForm(err){
   document.querySelectorAll('#ca-wz-body .ca-drop').forEach(z=>{
     z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('over');});
     z.addEventListener('dragleave',()=>z.classList.remove('over'));
-    z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('over');const f=e.dataTransfer.files[0];if(f)wzSetFile(z.dataset.drop,f);});
+    z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('over');const f=e.dataTransfer.files[0];if(f)wzSetFile(z.dataset.drop,f,e.dataTransfer.files);});
   });
 }
-function wzSetFile(k,f){
+function wzSetFile(k,f,all){
+  if(k==='annale'&&/^image\//.test(f.type||'')&&window.kcPhotosOpen){window.kcPhotosOpen([...(all||[f])],{use:x=>wzSetFile('annale',x)});return;}   /* v209 : photos d'annale */
   if(!/\.pdf$/i.test(f.name||'')&&f.type!=='application/pdf'){wzForm('« '+f.name+' » n’est pas un PDF.');return;}
   WZ[k]=f;wzForm();
 }
@@ -821,6 +823,7 @@ function wzClick(e){
   else if(a==='meth'){WZ.method=b.dataset.m;try{localStorage.setItem('kcu_ca_method',WZ.method);}catch(_){}wzForm();}
   else if(a==='eye'){const i=$('ca-key');if(i)i.type=i.type==='password'?'text':'password';}
   else if(a==='go')wzRun();
+  else if(a==='site'){const k=b.dataset.k;(k==='annale'?window.kcAnnPick:window.kcCrsPick)(b).then(f=>{if(f){WZ[k]=f;wzForm();}});}   /* v209 */
   else if(a==='finishLocal')finishPending('local');
   else if(a==='useHL')hlUse();
   else if(a==='ignoreHL'){const h=WZ._hl;WZ._hl=null;if(h)wzRun(h.P);}
@@ -847,12 +850,13 @@ async function wzRun(preP){
       if(!C.segs.length)throw new Error('Je ne trouve pas de texte dans ce cours. Si c’est un scan (des photos de pages), il faut d’abord le passer dans un logiciel de reconnaissance de texte (OCR).');
       addContext(C.segs,C.pages);
       if(typeof window._annaleReadPdf!=='function')throw new Error('le module d’annales n’est pas chargé, recharge la page');
-      const lines=await window._annaleReadPdf(new Blob([annaleBuf],{type:'application/pdf'}),(l,pct)=>prog(String(l).replace(/^Lecture de la page/,'Lecture de l’annale : page'),.5+pct/200));
-      prog('Lecture des questions…',1);const qs=parseAnnale(lines);markDups(qs);
+      const lines=await window._annaleReadPdf(new Blob([annaleBuf],{type:'application/pdf'}),(l,pct)=>prog(String(l).replace(/^Lecture de la page/,'Lecture de l’annale : page'),.5+pct/200),{ocr:true});
+      prog('Lecture des questions…',1);const qs=parseAnnale(lines);if(WZ.annale.kcQ)window.kcAnnBack(WZ.annale,qs);markDups(qs);
       if(!qs.length)throw new Error('Je n’ai trouvé aucune question avec des réponses A, B, C… dans l’annale. Si c’est un scan, il faut d’abord le passer dans un logiciel de reconnaissance de texte (OCR).');
       P={id:newId(),name:WZ.course.name.replace(/\.pdf$/i,'').replace(/[_]+/g,' ').trim()||'Cours',created:Date.now(),
         courseName:WZ.course.name,annaleName:WZ.annale.name,course:courseBuf,annale:annaleBuf,
         pages:C.pages,segs:C.segs,qs,links:{},pending:[],showOrig:!C.oldAnnales,method:WZ.method,dupV:1};
+      if(WZ.annale.kcF)P.kcF=WZ.annale.kcF;if(WZ.annale.kcF||lines.ocr){P.annV=5;P.secs=qs.secs||[];}   /* v209 : annale faite avec les questions du site */
       const H=hlImport(C,qs);
       if(H){WZ.busy=false;WZ._hl={P,H};hlAsk(P,H);return;}
       /* v96 : l'annale indique déjà les pages du cours → aucune recherche, on les suit */
@@ -1190,7 +1194,7 @@ function pdfRelayOpen(P){
 
 /* ───────────────────────── 9. Lecteur ───────────────────────── */
 let V=null,saveT=null;
-async function save(P){P.updated=Date.now();await dbPut(P);}
+async function save(P){P.updated=Date.now();await dbPut(P);if(P.kcF&&!P.kcT){P.kcT=1;try{window.kcAnnTie(P);}catch(e){console.warn('[annale] lien',e);}}}
 function saveSoon(){clearTimeout(saveT);const P=V&&V.P;saveT=setTimeout(()=>{if(P)save(P).catch(e=>notify('Enregistrement impossible : '+e.message,'err'));},400);}
 async function openViewer(id){
   const P=await dbGet(id).catch(()=>null);
@@ -1352,7 +1356,7 @@ function prime(doc,p){const g=V&&V.pg&&V.pg[doc];if(!g)return;[p-1,p+1,p].forEac
 async function renderPage(el){
   if(!V)return;
   const doc=el.dataset.doc,p=+el.dataset.p,pdf=await getPdf(doc);if(!pdf||!V)return;
-  const key=String(Math.round(el.clientWidth))+(doc==='course'&&V.P.showOrig?'o':'');
+  const hidH=!!el.closest('.k96-hlhid'),key=String(Math.round(el.clientWidth))+(doc==='course'&&V.P.showOrig?'o':'')+(hidH?'h':'');   /* v209 : « cachés » = redessinée sans aucun surlignage du PDF */
   if(el.dataset.r===key)return;el.dataset.r=key;
   if(el._task){const t0=el._task;el._task=null;try{t0.cancel();}catch(e){}}
   const page=await pdf.getPage(p),d=V.dims[doc][p-1],dpr=Math.min(2,window.devicePixelRatio||1);
@@ -1360,7 +1364,7 @@ async function renderPage(el){
   const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
   const AM=pdfjsLib.AnnotationMode||{};
   const showAnn=doc==='annale'||V.P.showOrig;
-  const AN=window.kcAnn?await window.kcAnn.prep(pdf,page,doc==='course'&&showAnn):null;if(el.dataset.r!==key)return;   /* v140 : surlignages du PDF sur un calque, découpés sous les miens */
+  const AN=window.kcAnn?await window.kcAnn.prep(pdf,page,doc==='course'&&showAnn&&!hidH,hidH&&showAnn):null;if(el.dataset.r!==key)return;   /* v140 : surlignages du PDF sur un calque, découpés sous les miens */
   /* v93 : un rendu remplacé par un plus récent ne remet plus la page à « pas dessinée » (avant : r='' alors que la page était bien dessinée) */
   let task=null;
   try{
@@ -1374,6 +1378,7 @@ async function renderPage(el){
   }catch(e){if(!e||e.name!=='RenderingCancelledException')console.warn('[cours-annales] rendu',e);if(!task||el._task===task){el.dataset.r='';el._task=null;}return;}
   el._task=null;
 }
+window._caReAnn=()=>{if(V)document.querySelectorAll('#ca-viewer .ca-page').forEach(el=>{if(el.dataset.r)renderPage(el);});};
 function releasePage(el){
   if(!el.dataset.r)return;
   if(el._task){try{el._task.cancel();}catch(e){}el._task=null;}

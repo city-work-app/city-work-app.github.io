@@ -1343,3 +1343,9 @@ button.cty-kpi:hover{background:var(--hov)}
 .cty.dk .cty-panel .cty-lb .rk{color:#5fd6cb}
 .cty.dk .cty-panel .cty-fr b.ok{color:#6fd39a}
 .cty.dk .cty-panel .cty-fr b.ko{color:#f3a9a0}
+
+/* ═══ v209 (26 déc. 2026) : bandeau du concert au-dessus des boutons de la balade, panneau « ce qu'ils attendent » ═══ */
+.cty-walk .cty-live.inw{position:static;transform:none;order:-1;left:auto;bottom:auto;max-width:min(440px,calc(100vw - 32px));animation:none;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.cty-wwait{position:absolute;z-index:5;transform:translate(-50%,-100%);margin-top:-10px;display:flex;align-items:center;gap:7px;padding:7px 12px 7px 9px;border-radius:12px;background:rgba(18,23,29,.86);color:#fff;font:600 13px var(--kc-font,inherit);white-space:nowrap;pointer-events:none}
+.cty-wwait[hidden]{display:none}.cty-wwait .ms{font-size:19px;color:#ff6b6b}.cty-wwait b{font-variant-numeric:tabular-nums;color:#ffd166}
+.cty.photo .cty-wwait,.cty.win .cty-wwait{display:none}

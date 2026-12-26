@@ -242,7 +242,7 @@ body.focus-mode .kbd{opacity:.85}
 
 /* ───────── §5 Musique ───────── */
 #kc-mus-btn.kmu-live{color:var(--kc-primary-text);background:var(--kc-primary-soft)}
-#kc-mus-btn.kmu-live::after{content:'';position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--kc-green);box-shadow:0 0 0 2px var(--kc-surface)}
+/* v209 : pastille verte retirée (l'infobulle « Musique » s'écrivait dedans) */
 #kc-mus-btn{position:relative}
 .kmu-pbg{position:fixed;inset:0;z-index:10030;opacity:0;transition:opacity .16s}
 .kmu-pbg.open{opacity:1}

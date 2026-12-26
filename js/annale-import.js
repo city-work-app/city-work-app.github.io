@@ -25,11 +25,11 @@ function ensureModal(){
   d.addEventListener('click',e=>{if(e.target===d&&!BUSY)close();});
   d.innerHTML=`<div class="md apdf" role="dialog" aria-label="Importer une annale">
     <div class="apdf-head"><div><div class="mdttl">Importer une annale</div>
-      <div class="mddesc">Dépose le PDF de l’examen : je retrouve les questions et les bonnes réponses toute seule, puis je te prépare le QCM.</div></div>
+      <div class="mddesc">Dépose le PDF ou les photos de l’examen : je retrouve les questions et les bonnes réponses toute seule, puis je te prépare le QCM.</div></div>
       <button class="apdf-x" data-act="close" aria-label="Fermer"><span class="ms">close</span></button></div>
     <div id="apdf-body"></div></div>`;
   d.addEventListener('click',onClick);
-  d.addEventListener('change',e=>{if(e.target&&e.target.id==='apdf-input'&&e.target.files[0])start(e.target.files[0]);});
+  d.addEventListener('change',e=>{if(e.target&&e.target.id==='apdf-input'&&e.target.files[0])take(e.target.files);});
   document.body.appendChild(d);
 }
 function open(file){
@@ -37,11 +37,14 @@ function open(file){
   if(typeof openModal==='function')openModal('modal-apdf');else $('modal-apdf').classList.add('open');
   if(file)start(file);else showDrop();
 }
+/* v209 : une ou plusieurs photos → on les range d'abord (kc-photos.js) */
+function take(F){F=[...F];const I=F.filter(f=>/^image\//.test(f.type||''));if(I.length&&I.length===F.length&&window.kcPhotosOpen){close();window.kcPhotosOpen(I);}else start(F.find(f=>!I.includes(f))||F[0]);}
 function close(){if(BUSY)return;if(typeof closeModal==='function')closeModal('modal-apdf');else $('modal-apdf').classList.remove('open');}
 function showDrop(err,ai){
   $('apdf-body').innerHTML=`${err?`<div class="apdf-err"><span class="ms">error</span>${esc(err)}</div>`:''}${err&&ai&&window.KAI&&FILE&&!/\.(docx|odt|pptx|txt|md|rtf|html?|tex|ipynb|csv)$/i.test(FILE.name)?`<button type="button" class="btn btn-g apdf-ai" data-act="airead"><span class="ms">auto_awesome</span>Faire lire « ${esc(FILE.name)} » par l’IA (gratuit)</button>`:''}${err&&ai&&window.KSUJ&&FILE?`<button type="button" class="btn btn-p apdf-ai" data-act="sujet"><span class="ms">description</span>L’ouvrir comme un sujet à rédiger</button>`:''}
-    <label class="apdf-drop" id="apdf-drop"><input type="file" id="apdf-input" accept="application/pdf,.pdf,.docx,.odt,.pptx,.txt,.md,.rtf,.html,image/png,image/jpeg,image/webp" hidden>
-      <span class="ms">upload_file</span><b>Glisse ton document ici</b><small>PDF, Word, LibreOffice, texte, photo ou scan</small></label>
+    <label class="apdf-drop" id="apdf-drop"><input type="file" id="apdf-input" accept="application/pdf,.pdf,.docx,.odt,.pptx,.txt,.md,.rtf,.html,image/*" multiple hidden>
+      <span class="ms">upload_file</span><b>Glisse ton document ici</b><small>PDF, Word, LibreOffice, texte ou scan</small></label>
+    <button type="button" class="btn btn-g apdf-ph" data-act="photos"><span class="ms">add_a_photo</span>Depuis des photos</button>
     <div class="apdf-tips">
       <div><span class="ms">format_color_fill</span><span>Les bonnes réponses <b>surlignées</b>, écrites <b>en couleur</b> ou <b>en gras</b> sont reconnues.</span></div>
       <div><span class="ms">emergency</span><span>Ça marche aussi avec un <b>*</b> ou un <b>✔</b> à côté de la réponse, une ligne « Respuesta correcta : c » ou une <b>grille</b> en fin de document (1-c, 2-b…).</span></div>
@@ -50,7 +53,7 @@ function showDrop(err,ai){
   const z=$('apdf-drop');
   z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('over');});
   z.addEventListener('dragleave',()=>z.classList.remove('over'));
-  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('over');const f=e.dataTransfer.files[0];if(f)start(f);});
+  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('over');if(e.dataTransfer.files[0])take(e.dataTransfer.files);});
 }
 function showProgressModal(label,pct){showProgress(label,pct);}
 function showProgress(label,pct){
@@ -666,6 +669,7 @@ function onClick(e){
   const b=e.target.closest('[data-act]');if(!b)return;
   const act=b.dataset.act,i=+b.dataset.i;
   if(act==='close')close();
+  else if(act==='photos'){close();window.kcPhotosOpen();}
   else if(act==='todo'){const el=document.querySelector('#apdf-list .apdf-q.todo');if(el)el.scrollIntoView({block:'center'});}
   else if(act==='set'){if(QS[i].one)return;QS[i].correct=+b.dataset.k;QS[i].warn='';refreshCard(i);}
   else if(act==='del'){QS[i].del=true;refreshCard(i);}
@@ -704,6 +708,7 @@ document.addEventListener('drop',e=>{
   if(document.querySelector('#ca-viewer,.kc-dlg-bg,.kpd'))return;
   if(window.kcAhTab&&window.kcAhTab()==='pdf'){window.kcPdfAdd([...e.dataTransfer.files]);return;}   /* v98 : onglet « Mes PDF » */
   if(window.kcAhTab&&window.kcAhTab()==='sujets'&&window.KSUJ){window.KSUJ.import([...e.dataTransfer.files]);return;}   /* v179 */
+  if(/^image\//.test(f.type||'')){window.kcPhotosOpen([...e.dataTransfer.files]);return;}   /* v209 */
   if(/\.(pdf|docx|odt|pptx|txt|md|rtf)$/i.test(f.name)||f.type==='application/pdf')open(f);
 });
 window.annaleImportOpen=open;

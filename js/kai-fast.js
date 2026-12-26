@@ -66,7 +66,7 @@ let lastFree=0;
 async function free(o){
   const wait=lastFree+15500-Date.now();if(wait>0)throw Err('IA sans clé : attends quelques secondes entre deux questions','rate');
   lastFree=Date.now();
-  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),25000);
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),o.timeout||25000);
   if(o.signal)o.signal.addEventListener('abort',()=>ctl.abort(),{once:true});
   try{
     const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai-fast',messages:msgs(o),temperature:.4}),signal:ctl.signal});

@@ -615,10 +615,10 @@ async function renderPage(el){
     const cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
     /* v88 : surlignages cachés → on cache aussi les surlignages / notes faits dans le PDF lui-même (annotations) */
     const ro={canvasContext:cv.getContext('2d'),viewport:vp};
-    const hide=!hlOn()&&!ST.reveal;el.dataset.ann=hide?'0':'1';
-    try{if(hide&&pdfjsLib.AnnotationMode)ro.annotationMode=pdfjsLib.AnnotationMode.DISABLE;}catch(e){}
+    const hide=!hlOn();el.dataset.ann=hide?'0':'1';
     /* v140 : les surlignages du PDF lui-même sont posés sur un calque (même jaune que les miens, jamais deux couches) */
-    const AN=!hide&&window.kcAnn?await window.kcAnn.prep(pdf,page,true):null;if(AN)ro.annotationMode=AN.mode;if(!ok())return;
+    const AN=window.kcAnn?await window.kcAnn.prep(pdf,page,!hide,hide):null;   /* v209 : cachés = cachés, même quand on montre la réponse */
+    if(AN)ro.annotationMode=AN.mode;if(!ok())return;
     el._task=task=page.render(ro);window.kcSm.pace(task,$('kst-sc'));await task.promise;if(el._task!==task)return;el._task=null;
     el._anL=AN;
     const old=el.querySelector('canvas:not(.k91-bdc)');if(old)old.replaceWith(cv);else el.prepend(cv);
@@ -646,11 +646,11 @@ function drawOverlay(el){
   ov.innerHTML=h;if(window.kcHlCut)window.kcHlCut(el);
 }
 /* v202 : la réponse ressort, les surlignages du PDF lui-même deviennent pâles */
-function dimSync(){const p=$('kst');if(p)p.classList.toggle('k202',!!((ST.shown||curA())&&ST.hits.some(h=>h.ids.length&&!h.none)));}
+function dimSync(){const p=$('kst');if(!p)return;const on=!!((ST.shown||curA())&&ST.hits.some(h=>h.ids.length&&!h.none));if(p.classList.contains('k202')===on)return;p.classList.toggle('k202',on);if(window.kcNatAll)window.kcNatAll();}
 function redrawAll(){
   dimSync();
   /* v88 : si l'affichage des annotations du PDF doit changer, on redessine les pages */
-  const want=(!hlOn()&&!ST.reveal)?'0':'1';let re=false;
+  const want=!hlOn()?'0':'1';let re=false;
   ST.pages.forEach(p=>{if(p.dataset.done&&p.dataset.ann&&p.dataset.ann!==want){p.dataset.done='';re=true;}});
   if(re)relayout();
   ST.pages.forEach(p=>{if(p.dataset.done)drawOverlay(p);});}

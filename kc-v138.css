@@ -50,8 +50,7 @@ body.dark .dp-acq{background:rgba(6,182,212,.14);color:#67e8f9;border-color:rgba
 .kmu-pl-tx{overflow:hidden}
 .kmu-pl-tx small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
 /* le rond vert qui recouvrait l'icône Musique */
-#kc-mus-btn.kmu-live::after,#kq-mus-btn.kmu-live::after{content:none!important}
-#kc-mus-btn.kmu-live[data-tooltip]:hover::after{content:attr(data-tooltip)!important}
+#kq-mus-btn.kmu-live::after{content:none!important}
 
 /* ── Barres de lecture faciles à attraper ── */
 #sp-seek-track{height:5px;margin:0 2px}

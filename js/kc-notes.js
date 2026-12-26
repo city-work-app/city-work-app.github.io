@@ -52,6 +52,9 @@ const st=D.createElement('style');st.textContent=`
 .knt-all{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--kc-border);border-radius:14px;background:none;color:var(--kc-ink);text-align:left;font-family:inherit;cursor:pointer}.knt-all:hover{border-color:var(--kc-primary);background:var(--kc-surface-2)}.knt-all>span:nth-child(2){flex:1;min-width:0}.knt-all b{display:block;font-size:15px;font-weight:600}.knt-all small{font-size:13px;color:var(--kc-ink-2)}.knt-all>.ms{font-size:21px;color:var(--kc-ink-2)}.knt-all>.ms:first-child{color:var(--kc-primary)}
 .knt-pb{height:6px;border-radius:9px;background:var(--kc-surface-2);overflow:hidden}.knt-pb i{display:block;height:100%;width:0;border-radius:9px;background:var(--kc-primary);transition:width .4s}
 .knt-al{display:flex;flex-direction:column}.knt-al label{display:flex;align-items:center;gap:11px;min-height:44px;border-top:1px solid var(--kc-border);cursor:pointer}.knt-al label:first-child{border-top:0}.knt-al label.off .knt-at{opacity:.5}.knt-at{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}.knt-as{display:flex;align-items:center;gap:6px;flex:none;font-size:13px;color:var(--kc-ink-2)}.knt-as .ms{font-size:18px}.knt-as .ok{color:#2fa36b}.knt-as .ko{color:#d97706}.knt-as .run{animation:kntr 1s linear infinite}@keyframes kntr{to{transform:rotate(360deg)}}.knt-ia .ms{color:var(--kc-primary)}
+.knt-go{display:flex;flex-direction:column;gap:14px;padding:16px;border:1px solid var(--kc-primary);border-radius:14px}.knt-go ol{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none;counter-reset:g}.knt-go li{position:relative;padding-left:38px;counter-increment:g}.knt-go li:before{content:counter(g);position:absolute;left:0;top:-2px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--kc-primary);color:#fff;font-size:14px;font-weight:600}.knt-go li b{display:block;font-size:15px;font-weight:600}.knt-go li>span{display:block;margin-top:3px;font-size:13.5px;line-height:1.45;color:var(--kc-ink-2);overflow-wrap:anywhere}.knt-go li .btn{margin-top:9px}
+.knt-go summary{min-height:32px;display:flex;align-items:center;gap:6px;font-size:14px;color:var(--kc-ink-2);cursor:pointer}.knt-go summary .ms{font-size:20px}.knt-go summary::-webkit-details-marker{display:none}.knt-go details[open] summary .ms{transform:rotate(180deg)}.knt-go summary:hover{color:var(--kc-ink)}
+.knt-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin-top:10px}.knt-g button{display:flex;flex-direction:column;padding:0;border:2px solid var(--kc-border);border-radius:12px;overflow:hidden;background:var(--kc-surface-2);color:var(--kc-ink);font:500 13px inherit;font-family:inherit;cursor:pointer}.knt-g button:hover,.knt-g button.next{border-color:var(--kc-primary)}.knt-g button.got{opacity:.6}.knt-g img{display:block;width:100%;height:92px;object-fit:cover;object-position:top}.knt-g button>span{display:flex;align-items:center;justify-content:center;gap:4px;min-height:32px}.knt-g .ms{font-size:17px;color:#2fa36b}
 #knt-ai .klg-ht b{font-size:16px}.kna{display:flex;flex-direction:column;gap:16px}.kna-t{width:100%;min-height:150px;max-height:46dvh;box-sizing:border-box;padding:14px;border:1px solid var(--kc-border);border-radius:14px;background:var(--kc-bg);color:var(--kc-ink);font:400 15.5px/1.55 inherit;font-family:inherit;resize:none;overflow-y:auto}.kna-t:focus{outline:2px solid var(--kc-primary);outline-offset:-1px}
 .kna h3{margin:0;font-size:15px;font-weight:600}.kna-s{margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--kc-ink-2)}.kna-q{display:flex;flex-direction:column;gap:12px}.kna-w{display:flex;align-items:center;gap:10px;margin:0;font-size:14.5px;color:var(--kc-ink-2)}.kna-w .ms{font-size:20px;color:var(--kc-primary);animation:knaw 1.2s ease-in-out infinite alternate}@keyframes knaw{from{opacity:.35}}
 .kna-f{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px;border-top:1px solid var(--kc-border)}.kna-f .btn-p{margin-left:auto}.kna-d{display:flex;gap:10px;padding:12px 13px;border-radius:12px;background:var(--kc-surface-2)}.kna-d>.ms{font-size:20px;color:var(--kc-primary)}.kna-d p{margin:5px 0 0;font-size:14px;line-height:1.45}.kna-i{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:11px 13px;border-radius:12px;background:var(--kc-surface-2);font-size:14px;line-height:1.45}.kna-i span{flex:1;min-width:190px}
@@ -184,23 +187,51 @@ async function small(p){const bm=await createImageBitmap(new Blob([p.b],{type:p.
 const gem=()=>!!(W.KAI&&W.KAI.hasKey()),groq=()=>!!(W.KFAST&&W.KFAST.hasKey());
 const JOBS=new Map();                                  /* une demande en cours par note : fermer la fenêtre ne l'arrête pas */
 function aiRun(n){if(JOBS.has(n.id))return JOBS.get(n.id).p;const p=aiRun0(n),J=JOBS.get(n.id);if(J)J.p=p;return p;}
+/* ce que l'IA reçoit pour une note */
+function noteMsg(n){const old=n.pr||{},qa=(old.qa||[]).concat((old.q||[]).filter(x=>(x.a||'').trim())).slice(-9);
+  return {qa,txt:`Note du propriétaire :\n« ${n.t.trim()||'(pas de texte : tout est dans les photos)'} »\n`+(n.p.length?`\nPhotos jointes : ${n.p.length}.`:'\nAucune photo.')+(PG[n.s]?`\nPage ouverte quand il a commencé la note : ${PG[n.s]} (un indice, peut-être sans rapport).`:'')+(n.dv==='tel'?'\nIl écrivait depuis son téléphone (un indice).':'')
+      +(qa.length?'\n\nSes réponses à tes questions :\n'+qa.map(x=>'- '+x.q+' → '+x.a.trim()).join('\n'):'')
+      +(/\b(touche|change|enl[eè]ve|modifie|supprime)\w*\s+pas\b|\bgarde\w*\b|\blaisse\w*\b|\bsans\b|\bsauf\b|\bpas touche/i.test(n.t)?'\n\nAttention : cette note contient un interdit (« touche pas », « garde », « sans »…). Ce qu’il protège ne doit pas changer : écris-le dans « À ne pas toucher », jamais comme une demande.':'')};}
+/* range la réponse de l'IA dans la note ; sm = petite IA (ses rappels sont vérifiés deux fois) */
+async function keep(n,out,qa,k0,sm,pl){const R=cutQ(out,true,pl);if(sm)R.d=R.d.filter(x=>near(x,n.t));if(!R.t)return false;
+  n.pr={t:R.t,d:R.d,q:R.q.map(q=>({q,a:''})),qa,k:k0};n.up=Date.now();
+  if(L.includes(n)){drop(n.id);await put(n);}            /* note supprimée entre-temps : on ne la recrée pas */
+  return true;}
+/* v209 : toutes les notes dans UNE demande (avant : une demande par note, 40 à 90 s d'attente chacune sans clé). Chaque note est rangée dès que l'IA passe à la suivante.
+   Rend les notes qui n'ont pas eu de réponse : elles sont refaites une par une. */
+const NM=/(?:^|\n)[ \t*#]*={2,}\s*NOTE\s*(\d+)\s*={2,}[ \t*]*(?=\n|$)/gi;
+function cutN(t){const M=[...String(t||'').matchAll(NM)];return M.map((m,i)=>({i:+m[1]-1,t:t.slice(m.index+m[0].length,i+1<M.length?M[i+1].index:undefined),end:i+1<M.length}));}
+async function aiMany(N,done){
+  const kg=gem(),kq=!kg&&groq(),voit=kg||kq,G=[];
+  /* petits paquets en même temps avec une clé (réponse plus vite) ; un seul paquet sans clé (une demande à la fois) */
+  const A=voit?N:N.filter(n=>n.t.trim()),sz=kg?3:kq?2:8;for(let i=0;i<A.length;i+=sz)G.push(A.slice(i,i+sz));
+  await Promise.all(G.map(async g=>{
+    const M=g.map(noteMsg),K0=g.map(keyN),ok=new Set(),run=(async()=>{
+      const pl=plan({t:g.map(n=>n.t).join(' '),s:g[0].s,pr:{}},kg),full=kg?pl:plan(g[0],true),im=[];
+      if(voit)for(const n of g){const I=[];for(const p of n.p.slice(0,kq?2:5))I.push(await small(p));im.push(I);}
+      const sys=SYS(voit,'')+`\n\nTu reçois ${g.length} notes d’un coup. Traite-les une par une, dans l’ordre, sans les mélanger et sans en oublier. Pour CHAQUE note, écris d’abord une ligne contenant seulement ===NOTE 1=== (puis ===NOTE 2===, etc.), puis la réponse complète dans la forme demandée ci-dessus : la phrase, les blocs numérotés, ===DEJA===, ===QUESTIONS===. Le numéro des photos recommence à 1 à chaque note. Sois concis.\n\n${pl}`;
+      const save=async(t,fin)=>{for(const x of cutN(t)){const n=g[x.i];if(!n||ok.has(x.i))continue;if(x.end||fin){ok.add(x.i);const r=await keep(n,x.t,M[x.i].qa,K0[x.i],!kg,full);if(!r)ok.delete(x.i);else{JOBS.delete(n.id);aiDraw(n);done&&done(n);}}else{const J=JOBS.get(n.id);if(J){J.t=cutQ(x.t).t;aiLive(n);}}}};
+      let q=Promise.resolve(),lastN=0;const on=t=>{const c=cutN(t).length;if(c!==lastN){lastN=c;q=q.then(()=>save(t));}};
+      const parts=g.flatMap((n,i)=>[{t:`══ NOTE ${i+1} ══\n${M[i].txt}`}].concat(((im[i])||[]).map((u,k)=>({t:`Photo ${k+1} de la note ${i+1} :`,u})))),all=parts.filter(p=>!p.u).map(p=>p.t).join('\n\n');
+      let out='';
+      if(kg)out=await W.KAI.stream({fast:true,system:sys,contents:[{role:'user',parts:parts.flatMap(p=>p.u?[{text:p.t},{inlineData:{mimeType:'image/jpeg',data:p.u.split(',')[1]}}]:[{text:p.t}])}],temperature:.3,onText:on});
+      else if(kq)out=await W.KFAST.groq({system:sys,msgs:parts.map(p=>({role:'user',text:p.t,img:p.u})),maxTokens:900*g.length,onText:on});
+      else out=await W.KFAST.free({system:sys,msgs:[{role:'user',text:all}],timeout:60000});
+      await q;await save(out,true);
+    })().catch(e=>console.warn('[notes] IA groupée',e)).then(()=>g.forEach((n,i)=>{if(!ok.has(i))JOBS.delete(n.id);}));
+    g.forEach(n=>JOBS.set(n.id,{t:'',err:null,p:run}));done&&done();await run;}));
+}
 async function aiRun0(n){
-  const J={t:'',err:null},k0=keyN(n),old=n.pr||{};JOBS.set(n.id,J);aiDraw(n);
-  const qa=(old.qa||[]).concat((old.q||[]).filter(x=>(x.a||'').trim())).slice(-9);
+  const J={t:'',err:null},k0=keyN(n);JOBS.set(n.id,J);aiDraw(n);
   try{
-    const im=[];if(gem()||groq())for(const p of n.p.slice(0,5))im.push(await small(p));
-    const txt=`Note du propriétaire :\n« ${n.t.trim()||'(pas de texte : tout est dans les photos)'} »\n`+(n.p.length?`\nPhotos jointes : ${n.p.length}.`:'\nAucune photo.')+(PG[n.s]?`\nPage ouverte quand il a commencé la note : ${PG[n.s]} (un indice, peut-être sans rapport).`:'')+(n.dv==='tel'?'\nIl écrivait depuis son téléphone (un indice).':'')
-      +(qa.length?'\n\nSes réponses à tes questions :\n'+qa.map(x=>'- '+x.q+' → '+x.a.trim()).join('\n'):'');
-    const nt=/\b(touche|change|enl[eè]ve|modifie|supprime)\w*\s+pas\b|\bgarde\w*\b|\blaisse\w*\b|\bsans\b|\bsauf\b|\bpas touche/i.test(n.t)?'\n\nAttention : cette note contient un interdit (« touche pas », « garde », « sans »…). Ce qu’il protège ne doit pas changer : écris-le dans « À ne pas toucher », jamais comme une demande.':'';
+    const im=[],M=noteMsg(n),qa=M.qa,txt=M.txt;if(gem()||groq())for(const p of n.p.slice(0,5))im.push(await small(p));
     const on=t=>{J.t=cutQ(t).t;aiLive(n);},E=[];
-    let sm=true;if(gem())E.push(async()=>{const o=await W.KAI.stream({system:SYS(true,plan(n,true)),contents:[{role:'user',parts:im.flatMap((u,i)=>[{text:'Photo '+(i+1)+' :'},{inlineData:{mimeType:'image/jpeg',data:u.split(',')[1]}}]).concat([{text:txt+nt}])}],temperature:.3,onText:on});sm=false;return o;});
-    if(groq())E.push(()=>W.KFAST.groq({system:SYS(true,plan(n)),msgs:im.map((u,i)=>({role:'user',text:'Photo '+(i+1)+' :',img:u})).concat([{role:'user',text:txt+nt}]),maxTokens:2200,onText:on}));
-    if(W.KFAST&&n.t.trim())E.push(async()=>{for(let i=0;;i++)try{return await W.KFAST.free({system:SYS(false,plan(n)),msgs:[{role:'user',text:txt+nt}],onText:on});}catch(e){const lim=e.kind==='rate'||/\(402\)/.test(e.message);if(!lim)throw e;if(i>4)throw new Error('L’IA sans clé est très demandée. Réessaie dans une minute, ou active Gemini.');J.w=1;aiDraw(n);await new Promise(r=>setTimeout(r,10000));}});
+    let sm=true;if(gem())E.push(async()=>{const o=await W.KAI.stream({fast:true,system:SYS(true,plan(n,true)),contents:[{role:'user',parts:im.flatMap((u,i)=>[{text:'Photo '+(i+1)+' :'},{inlineData:{mimeType:'image/jpeg',data:u.split(',')[1]}}]).concat([{text:txt}])}],temperature:.3,onText:on});sm=false;return o;});
+    if(groq())E.push(()=>W.KFAST.groq({system:SYS(true,plan(n)),msgs:im.map((u,i)=>({role:'user',text:'Photo '+(i+1)+' :',img:u})).concat([{role:'user',text:txt}]),maxTokens:2200,onText:on}));
+    if(W.KFAST&&n.t.trim())E.push(async()=>{for(let i=0;;i++)try{return await W.KFAST.free({system:SYS(false,plan(n)),msgs:[{role:'user',text:txt}],onText:on});}catch(e){const lim=e.kind==='rate'||/\(402\)/.test(e.message);if(!lim)throw e;if(i>4)throw new Error('L’IA sans clé est très demandée. Réessaie dans une minute, ou active Gemini.');J.w=1;aiDraw(n);await new Promise(r=>setTimeout(r,10000));}});
     if(!E.length)throw Object.assign(new Error('Pour lire une photo sans texte, l’IA a besoin d’une clé gratuite.'),{kind:'nokey'});
     let out='',last=null;for(const f of E){try{out=await f();if(cutQ(out,true).t)break;out='';}catch(e){last=last||e;console.warn('[notes] IA',e);}J.t='';}
-    const R=cutQ(out,true,plan(n,true));if(sm)R.d=R.d.filter(x=>near(x,n.t));if(!R.t)throw last||new Error('L’IA n’a rien répondu.');
-    n.pr={t:R.t,d:R.d,q:R.q.map(q=>({q,a:''})),qa,k:k0};n.up=Date.now();
-    if(L.includes(n)){drop(n.id);await put(n);}            /* note supprimée entre-temps : on ne la recrée pas */
+    if(!await keep(n,out,qa,k0,sm,plan(n,true)))throw last||new Error('L’IA n’a rien répondu.');
     JOBS.delete(n.id);
   }catch(e){J.err=e;JOBS.delete(n.id);aiDraw(n,e);return;}
   aiDraw(n);const bt=D.querySelector(`#knt-w .knt-n[data-nid="${n.id}"] .knt-ia`);if(bt)bt.querySelector('[data-ml]').textContent='Voir le prompt pour Claude';   /* jamais lastChild : l'effet de clic ajoute un élément à la fin */
@@ -208,7 +239,7 @@ async function aiRun0(n){
 function aiLive(n){const b=$('knt-ai');if(!b||b._n!==n.id)return;const J=JOBS.get(n.id),t=b.querySelector('.kna-t');if(!J||!J.t)return;if(!t){aiDraw(n);return;}t.value=J.t;grow(t);t.scrollTop=t.scrollHeight;}
 /* ce qui est copié : le prompt + les réponses données + les questions restées ouvertes, que Claude posera */
 function aiText(n,nop){const P=n.pr,ok=P.q.filter(x=>(x.a||'').trim()),no=P.q.filter(x=>!(x.a||'').trim());
-  return P.t.trim()+((P.d||[]).length?'\n\nPeut-être déjà sur le site (vérifie d’abord ; si c’est bien ce que je demande, dis-le-moi au lieu de le refaire) :\n'+P.d.map(x=>'- '+x).join('\n'):'')+(ok.length?'\n\nPrécisions :\n'+ok.map(x=>'- '+x.q+' '+x.a.trim()).join('\n'):'')+(no.length?'\n\nAvant de commencer, demande-moi :\n'+no.map(x=>'- '+x.q).join('\n'):'')+(n.p.length&&!nop&&!/photo/i.test(P.t)?'\n\n('+(n.p.length>1?n.p.length+' photos jointes':'1 photo jointe')+')':'')+(n.t.trim()?'\n\nMa note d’origine, mot pour mot (si quelque chose manque ou diffère au-dessus, c’est elle qui compte) :\n« '+n.t.trim()+' »':'');}
+  return P.t.trim()+((P.d||[]).length?'\n\nPeut-être déjà sur le site (vérifie d’abord ; si c’est bien ce que je demande, dis-le-moi au lieu de le refaire) :\n'+P.d.map(x=>'- '+x).join('\n'):'')+(ok.length?'\n\nPrécisions :\n'+ok.map(x=>'- '+x.q+' '+x.a.trim()).join('\n'):'')+(no.length?'\n\nAvant de commencer, demande-moi :\n'+no.map(x=>'- '+x.q).join('\n'):'')+(n.t.trim()?'\n\nMa note d’origine, mot pour mot (si quelque chose manque ou diffère au-dessus, c’est elle qui compte) :\n« '+n.t.trim()+' »':'');}
 function aiDraw(n,err){
   const b=$('knt-ai');if(!b||b._n!==n.id)return;const J=JOBS.get(n.id),P=n.pr,y=b.querySelector('.klg-body'),f=b.querySelector('.kna-f');
   if(J){y.innerHTML=`<div class="kna"><p class="kna-w"><span class="ms">auto_awesome</span>${J.w&&!J.t?'L’IA sans clé fait une pause entre deux demandes : encore un peu de patience…':n.p.length&&(gem()||groq())?'L’IA lit ta note et regarde '+(n.p.length>1?'tes photos…':'ta photo…'):'L’IA lit ta note…'}</p>${J.t?`<textarea class="kna-t" readonly translate="no">${esc(J.t)}</textarea>`:''}</div>`;f.hidden=true;return;}
@@ -220,7 +251,7 @@ function aiDraw(n,err){
     ${n.p.length?`<div>${phs(n)}</div>`:''}<div data-sh></div>
     <p class="kna-s">Ta note d’origine est ajoutée à la fin quand tu copies : rien ne se perd.</p>
     ${!gem()&&!groq()?`<div class="kna-i"><span>${n.p.length?'L’IA sans clé n’a pas vu tes photos et oublie parfois un détail. Avec Gemini (gratuit), elle les regarde et comprend mieux.':'Écrit par l’IA sans clé, qui oublie parfois un détail. Gemini (gratuit) comprend mieux.'}</span><button type="button" class="btn btn-g btn-sm" data-ka="key">Activer Gemini</button></div>`:''}</div>`;
-  f.hidden=false;f.innerHTML='<button type="button" class="btn btn-g btn-sm" data-ka="re"><span class="ms">refresh</span><span data-rl></span></button><button type="button" class="btn btn-p btn-sm" data-ka="copy"><span class="ms">content_copy</span><span data-ml>'+cpL(n.p.length)+'</span></button>';if(n.p.length)sheets(n.p.map((p,i)=>[p,'Photo '+(i+1)])).catch(()=>{});reL(n,b);grow(y.querySelector('.kna-t'));
+  f.hidden=false;f.innerHTML='<button type="button" class="btn btn-g btn-sm" data-ka="re"><span class="ms">refresh</span><span data-rl></span></button><button type="button" class="btn btn-p btn-sm" data-ka="copy"><span class="ms">content_copy</span><span data-ml>'+cpL()+'</span></button>';if(n.p.length&&dev()!=='tel')pdfOf(n.p.map((p,i)=>[p,'Photo '+(i+1)])).catch(()=>{});reL(n,b);grow(y.querySelector('.kna-t'));
 }
 const reL=(n,b)=>{const l=b.querySelector('[data-rl]');if(l)l.textContent=n.pr.q.some(x=>(x.a||'').trim())?'Refaire avec mes réponses':'Refaire';};
 function aiOpen(n){
@@ -234,13 +265,13 @@ function aiOpen(n){
     else if(k==='copy')copyAll(b,a,aiText(n),n.p.map((p,i)=>[p,'Photo '+(i+1)]));});
   if(JOBS.has(n.id)||(n.pr&&n.pr.t))aiDraw(n);else aiRun(n);
 }
-W._knt={sheets,allText,proof,near,cutQ,aiText,SYS,plan};
+W._knt={mkPdf,cutN,aiMany,noteMsg,sheets,allText,proof,near,cutQ,aiText,SYS,plan};
 
 
 /* ── v207 : copier le prompt AVEC les photos ──
    Le presse-papiers d'un site ne prend qu'une image à la fois : les photos sont rangées sur une planche, chacune avec son numéro (« Photo 1 »…), à leur
    taille réelle (rien de flou). Beaucoup de photos = plusieurs planches, copiées l'une après l'autre. */
-const cpL=n=>n?'Copier le prompt et '+(n>1?'les photos':'la photo'):'Copier le prompt';
+const cpL=()=>'Copier le prompt';
 const SH=new Map();
 function sheets(A){const k=A.map(x=>x[0].id+x[1]).join();if(!SH.has(k)){if(SH.size>4)SH.delete(SH.keys().next().value);SH.set(k,mkSheets(A).catch(e=>{SH.delete(k);throw e;}));}return SH.get(k);}
 async function mkSheets(A){
@@ -255,16 +286,35 @@ async function mkSheets(A){
   it.forEach(i=>i.bm.close&&i.bm.close());return out;
 }
 const V=()=>(/Mac|iP/.test(navigator.platform||'')?'Cmd':'Ctrl')+' + V';
+/* v209 : toutes les photos dans UN fichier PDF, une par page, avec son numéro. Le prompt donne son nom : Claude va le lire tout seul, il n'y a que le texte à coller. */
+async function mkPdf(A){
+  const E=new TextEncoder(),B=[],at=[];let len=0;const w=x=>{const u=typeof x==='string'?E.encode(x):x;B.push(u);len+=u.length;},ob=(i,x)=>{at[i]=len;w(i+' 0 obj\n'+x);};
+  w('%PDF-1.4\n');const n=A.length;ob(1,'<</Type/Catalog/Pages 2 0 R>>\nendobj\n');ob(2,`<</Type/Pages/Count ${n}/Kids[${A.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>\nendobj\n`);
+  for(let i=0;i<n;i++){const [p,l]=A[i],bm=await createImageBitmap(new Blob([p.b],{type:p.mt})),T=46,c=D.createElement('canvas');c.width=Math.max(bm.width,200);c.height=bm.height+T;
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';x.font='600 28px system-ui,sans-serif';x.textBaseline='middle';x.fillText(l,8,T/2);x.drawImage(bm,0,T);bm.close&&bm.close();
+    const j=new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/jpeg',.9))).arrayBuffer()),W1=Math.round(c.width*.72),H1=Math.round(c.height*.72),k=3+i*3,q=`q ${W1} 0 0 ${H1} 0 0 cm /I Do Q`;
+    ob(k,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W1} ${H1}]/Resources<</XObject<</I ${k+2} 0 R>>>>/Contents ${k+1} 0 R>>\nendobj\n`);
+    ob(k+1,`<</Length ${q.length}>>\nstream\n${q}\nendstream\nendobj\n`);
+    ob(k+2,`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`);w(j);w('\nendstream\nendobj\n');}
+  const x0=len,N=3+n*3;w(`xref\n0 ${N}\n0000000000 65535 f \n`+Array.from({length:N-1},(_,i)=>String(at[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${x0}\n%%EOF`);
+  return new Blob(B,{type:'application/pdf'});}
+const PF=new Map();
+function pdfOf(A){const k=A.map(x=>x[0].id+x[1]).join();if(!PF.has(k)){if(PF.size>2)PF.delete(PF.keys().next().value);PF.set(k,mkPdf(A).catch(e=>{PF.delete(k);throw e;}));}return PF.get(k);}
+const give=(b,nm)=>{const u=URL.createObjectURL(b),a=D.createElement('a');a.href=u;a.download=nm;D.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);};
 async function copyAll(b,a,txt,A){
   const lb=a.querySelector('[data-ml]'),was=lb.textContent,ic=a.querySelector('.ms'),ok=()=>{lb.textContent='Copié';ic.textContent='check';setTimeout(()=>{if(a.isConnected){lb.textContent=was;ic.textContent='content_copy';}},2200);};
-  if(!A.length){try{await navigator.clipboard.writeText(txt);ok();}catch(x){said('Le navigateur a refusé la copie : sélectionne le texte puis Cmd + C','err');}return;}
-  const SS=sheets(A);let both=true;
-  /* texte et image dans la même copie ; si le navigateur refuse, le texte seul */
-  try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([txt],{type:'text/plain'}),'image/png':SS.then(s=>s[0].b)})]);}
-  catch(e){both=false;try{await navigator.clipboard.writeText(txt);}catch(x){said('Le navigateur a refusé la copie : sélectionne le texte puis Cmd + C','err');return;}}
-  ok();const S2=await SS.catch(()=>[]);const h=b.querySelector('[data-sh]');if(!h||!S2.length)return;const n1=both&&S2.length>1?1:0;
-  h.innerHTML=`<div class="kna-d"><span class="ms">content_paste</span><div><h3>Colle dans Claude avec ${V()}</h3><p>${S2.length>1?'Tes photos tiennent sur '+S2.length+' images. Copie puis colle chacune :':both?'Si la photo n’apparaît pas à côté du texte, copie-la seule et colle encore une fois :':'Puis copie '+(A.length>1?'les photos':'la photo')+' et colle encore une fois :'}</p><div class="knt-b" style="margin-top:9px">${S2.map((s,i)=>`<button type="button" class="btn btn-g btn-sm" data-si="${i}"><span class="ms">${n1&&!i?'check':'image'}</span><span data-ml>${s.l.length>1?'Photos '+s.l[0].replace(/^\D+/,'')+' à '+s.l[s.l.length-1].replace(/^\D+/,''):s.l[0]}</span></button>`).join('')}<button type="button" class="btn btn-g btn-sm" data-si="t" style="margin:0"><span class="ms">notes</span><span data-ml>Texte seul</span></button></div></div></div>`;
-  h.onclick=async e=>{const q=e.target.closest('[data-si]');if(!q)return;const i=q.dataset.si;try{if(i==='t')await navigator.clipboard.writeText(txt);else await navigator.clipboard.write([new ClipboardItem({'image/png':S2[+i].b})]);q.querySelector('.ms').textContent='check';said('Copié : colle maintenant dans Claude ('+V()+')');}catch(x){said('Le navigateur a refusé la copie','err');}};
+  const d=new Date(),z=x=>String(x).padStart(2,'0'),tel=dev()==='tel',m=A.length>1,nm=`photos-notes-${z(d.getDate())}-${z(d.getMonth()+1)}-${z(d.getHours())}h${z(d.getMinutes())}m${z(d.getSeconds())}.pdf`;
+  let pdf=null;if(A.length&&!tel)try{pdf=pdfOf(A);pdf.catch(()=>{});}catch(e){}
+  if(A.length)txt+=pdf?`\n\nMes photos : ${m?'les '+A.length+' photos sont':'la photo est'} dans le fichier « ${nm} » de mon dossier Téléchargements (~/Downloads), une par page, avec ${m?'leur':'son'} numéro. Ouvre ce fichier et regarde ${m?'toutes les pages':'la page'} avant de commencer. Si tu ne le trouves pas, demande-le-moi.`:`\n\n(${m?A.length+' photos jointes, chacune avec son numéro':'1 photo jointe'})`;
+  try{await navigator.clipboard.writeText(txt);}catch(x){said('Le navigateur a refusé la copie : sélectionne le texte puis Cmd + C','err');return;}
+  ok();if(!A.length)return;
+  let file=false;if(pdf)try{give(await pdf,nm);file=true;}catch(e){console.warn('[notes] photos',e);}
+  const h=b.querySelector('[data-sh]');if(!h)return;let next=0;const got=new Set();
+  h.innerHTML=`<div class="knt-go"><ol><li><b>Va dans Claude et colle avec ${V()}</b><span>Le texte est copié.</span></li>${file?`<li><b>${m?'Tes '+A.length+' photos sont déjà':'Ta photo est déjà'} dans tes Téléchargements</b><span>Rien d’autre à coller : le texte donne à Claude le nom du fichier. S’il ne le trouve pas, glisse « <span translate="no">${esc(nm)}</span> » dans la discussion.</span><button type="button" class="btn btn-g btn-sm" data-pf><span class="ms">download</span>Télécharger encore</button></li>`:''}</ol>
+    <details${file?'':' open'}><summary>${file?'Ou colle les photos une par une':m?'Puis colle les photos une par une':'Puis colle la photo'}<span class="ms">expand_more</span></summary><p class="kna-s">Clique sur ${m?'une photo : elle est copiée. Colle-la dans Claude, puis reviens cliquer sur la suivante':'la photo : elle est copiée. Colle-la dans Claude'}.</p><div class="knt-g">${A.map((x,i)=>`<button type="button" data-si="${i}"><img src="${src(x[0])}" alt=""><span><span class="ms" hidden>check</span>${esc(x[1])}</span></button>`).join('')}</div></details></div>`;
+  const mark=()=>h.querySelectorAll('[data-si]').forEach((q,i)=>{q.classList.toggle('got',got.has(i));q.classList.toggle('next',i===next&&!got.has(i));q.querySelector('.ms').hidden=!got.has(i);});mark();
+  h.onclick=async e=>{if(e.target.closest('[data-pf]')){try{give(await pdf,nm);}catch(x){said('Le fichier n’a pas pu être fait','err');}return;}
+    const q=e.target.closest('[data-si]');if(!q)return;const i=+q.dataset.si;try{await navigator.clipboard.write([new ClipboardItem({'image/png':sheets([A[i]]).then(s=>s[0].b)})]);got.add(i);next=A.findIndex((_,k)=>!got.has(k));mark();said(A[i][1]+' copiée : colle-la dans Claude ('+V()+')');}catch(x){said('Le navigateur a refusé la copie : fais un clic droit sur la photo, puis « Copier l’image »','err');}};
   h.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 
@@ -275,7 +325,7 @@ function allText(N){
   let o=0;const B=N.map((n,i)=>{const d=o;o+=n.p.length;let t=n.pr&&n.pr.t?aiText(n,true):(n.t.trim()?'« '+n.t.trim()+' »\n(ma note telle quelle : elle n’a pas été réécrite)':'Voir '+(n.p.length>1?'les photos':'la photo')+'.');
     if(d)t=t.replace(/\b(photos?\s+(?:n[°o]\s*)?)(\d+)((?:\s*(?:,|et|à|-)\s*(?:photos?\s+)?\d+)*)/gi,(m,a,x,r)=>+x>n.p.length?m:a+(+x+d)+r.replace(/\d+/g,y=>+y>n.p.length?y:+y+d));
     return `══════ NOTE ${i+1} sur ${N.length} ══════${n.p.length?' ('+(n.p.length>1?'photos '+(d+1)+' à '+o:'photo '+o)+')':''}\n${t}`;});
-  return `Voici mes ${N.length} notes sur le site. Je voudrais que tu les traites toutes en une seule fois, sans en oublier une seule.\n\n- Fais la liste des ${N.length} notes avant de commencer et coche-les au fur et à mesure.\n- Si deux notes parlent de la même chose, traite-les ensemble.\n- S’il reste des questions, pose-les-moi toutes en une fois, puis avance sur le reste.\n- À la fin, dis-moi note par note ce qui est fait et ce qui ne l’est pas, puis fais une seule mise en ligne.${o?'\n- Les '+o+' photos sont jointes, chacune avec son numéro.':''}\n\n${B.join('\n\n')}`;}
+  return `Voici mes ${N.length} notes sur le site. Je voudrais que tu les traites toutes en une seule fois, sans en oublier une seule.\n\n- Fais la liste des ${N.length} notes avant de commencer et coche-les au fur et à mesure.\n- Si deux notes parlent de la même chose, traite-les ensemble.\n- S’il reste des questions, pose-les-moi toutes en une fois, puis avance sur le reste.\n- À la fin, dis-moi note par note ce qui est fait et ce qui ne l’est pas, puis fais une seule mise en ligne.\n\n${B.join('\n\n')}`;}
 const allPh=N=>{let i=0;return N.flatMap(n=>n.p.map(p=>[p,'Photo '+(++i)]));};
 let AR=0;
 function allOpen(){
@@ -285,17 +335,18 @@ function allOpen(){
   const stat=n=>fresh(n)?['check_circle','ok','Prêt']:JOBS.has(n.id)?['progress_activity','run','L’IA écrit…']:ko.has(n.id)?['error','ko','Gardée telle quelle']:['schedule','','En attente'];
   function paint(){if(my!==AR||!b.isConnected)return;const X=on(),ok=X.filter(fresh).length,q=X.reduce((s,n)=>s+(n.pr&&n.pr.q?n.pr.q.filter(x=>!(x.a||'').trim()).length:0),0),end=!cur;
     if(!y.querySelector('.knt-al'))y.innerHTML=`<div class="kna"><div><p class="kna-w" style="margin-bottom:9px"></p><div class="knt-pb"><i></i></div></div><div class="knt-al">${N.map((n,i)=>`<label><input type="checkbox" data-i="${i}" checked><span class="knt-at" translate="no">${lb(n,i)}</span><span class="knt-as"></span></label>`).join('')}</div><p class="kna-s" data-inf></p><div data-sh></div></div>`;
-    const w=y.querySelector('.kna-w');w.innerHTML=end?`<span>${ok===X.length?'Tout est prêt.':ok+' sur '+X.length+' réécrites. Les autres seront copiées telles quelles.'}</span>`:`<span class="ms">auto_awesome</span><span>${ok} sur ${X.length} notes prêtes</span>`;
+    const w=y.querySelector('.kna-w');w.innerHTML=end?`<span>${ok===X.length?'Tout est prêt.':ok+' sur '+X.length+' réécrites. Les autres seront copiées telles quelles.'}</span>`:`<span class="ms">auto_awesome</span><span>${ok?ok+' sur '+X.length+' notes prêtes':'L’IA lit tes '+X.length+' notes d’un coup…'}</span>`;
     y.querySelector('.knt-pb i').style.width=(X.length?ok/X.length*100:0)+'%';
     y.querySelectorAll('.knt-al label').forEach((l,i)=>{const s=stat(N[i]);l.classList.toggle('off',off[i]);l.querySelector('.knt-as').innerHTML=off[i]?'':`<span class="ms ${s[1]}">${s[0]}</span><small>${s[2]}</small>`;});
-    const im=X.reduce((s,n)=>s+n.p.length,0);y.querySelector('[data-inf]').textContent=(im?im+(im>1?' photos seront copiées, numérotées. ':' photo sera copiée. '):'')+(q?(q>1?q+' questions de l’IA sont ajoutées : Claude te les posera.':'Une question de l’IA est ajoutée : Claude te la posera.'):'');
-    f.innerHTML=`${end&&ko.size?'<button type="button" class="btn btn-g btn-sm" data-ta="re"><span class="ms">refresh</span>Réessayer</button>':''}<button type="button" class="btn btn-p btn-sm" data-ta="copy"${X.length?'':' disabled'}><span class="ms">content_copy</span><span data-ml>${end||ok===X.length?(X.length>1?'Copier les '+X.length+' notes'+(im?' et les photos':''):cpL(im)):'Copier sans attendre'}</span></button>`;}
-  /* 2 notes à la fois avec une clé, une seule sans clé (limite de l'IA gratuite) */
-  async function go(){ko.clear();const Q=on().filter(n=>!fresh(n)),k=gem()||groq()?2:1;cur=Q.length;paint();
+    const im=X.reduce((s,n)=>s+n.p.length,0);y.querySelector('[data-inf]').textContent=(im?(dev()==='tel'?im+(im>1?' photos à coller après le texte. ':' photo à coller après le texte. '):im+(im>1?' photos iront dans un seul fichier, numérotées. ':' photo ira dans un fichier. ')):'')+(q?(q>1?q+' questions de l’IA sont ajoutées : Claude te les posera.':'Une question de l’IA est ajoutée : Claude te la posera.'):'');
+    f.innerHTML=`${end&&ko.size?'<button type="button" class="btn btn-g btn-sm" data-ta="re"><span class="ms">refresh</span>Réessayer</button>':''}<button type="button" class="btn btn-p btn-sm" data-ta="copy"${X.length?'':' disabled'}><span class="ms">content_copy</span><span data-ml>${end||ok===X.length?(X.length>1?'Copier les '+X.length+' notes':cpL()):'Copier maintenant, avec mes mots'}</span></button>`;}
+  /* tout d'un coup d'abord ; ce qui manque est refait note par note (3 à la fois avec une clé) */
+  async function go(){ko.clear();let Q=on().filter(n=>!fresh(n));const k=gem()||groq()?3:1;cur=Q.length;paint();
+    const X=Q.filter(n=>!JOBS.has(n.id));if(X.length>1)await aiMany(X,paint);Q=Q.filter(n=>!fresh(n));cur=Q.length;if(my!==AR||!b.isConnected)return;
     await Promise.all(Array.from({length:k},async()=>{while(Q.length&&b.isConnected&&my===AR){const n=Q.shift();if(off[N.indexOf(n)]){cur--;continue;}const p=JOBS.has(n.id)?JOBS.get(n.id).p:aiRun(n);paint();try{await p;}catch(e){}if(!fresh(n))ko.set(n.id,1);cur--;paint();}}));cur=0;paint();}
   y.addEventListener('change',e=>{if(e.target.dataset.i!=null){off[+e.target.dataset.i]=!e.target.checked;const h=y.querySelector('[data-sh]');h.innerHTML='';paint();}});
   f.addEventListener('click',e=>{const a=e.target.closest('[data-ta]');if(!a)return;if(a.dataset.ta==='re')go();else{const X=on();copyAll(b,a,allText(X),allPh(X));}});
-  go();sheets(allPh(N)).catch(()=>{});
+  go();if(dev()!=='tel'&&N.some(n=>n.p.length))pdfOf(allPh(N)).catch(()=>{});
 }
 
 /* ── v207 : dictée ── la phrase s'écrit dans la note dès qu'on fait une petite pause */

@@ -79,9 +79,11 @@ async function capture(R,mode){
       ctx=(inZ?'[Texte lu dans la zone]\n'+inZ.slice(0,1800)+'\n\n':'')+'[Reste de la page]\n'+all.slice(0,900);}
     /* v135 : les mots DANS le cadre (centre du mot dedans), ligne par ligne → « Traduire » sans image (plus rapide) */
     if(Tx&&Tx.words){let li=null,cur=[];const out=[];
-      Tx.words.forEach(w=>{const cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;if(cx<x0||cx>x1||cy<y0||cy>y1)return;if(li!==null&&w.li!==li){out.push(cur.join(' '));cur=[];}li=w.li;cur.push(w.t);});
+      const z=[x0,y0,x1,y1],inz=k91.inZone;   /* v209 : mots entiers, et le texte traduit s'il est affiché */
+      Tx.words.forEach(w=>{if(!inz(z,w.x0,w.y0,w.x1,w.y1))return;if(li!==null&&w.li!==li){out.push(cur.join(' '));cur=[];}li=w.li;cur.push(w.t);});
       if(cur.length)out.push(cur.join(' '));zText=out.join('\n').trim();
-      if(window.kcTableText)zTab=window.kcTableText(Tx.words.filter(w=>{const cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;return cx>=x0&&cx<=x1&&cy>=y0&&cy<=y1;}),pb.width/pb.height);}}}catch(e){}
+      const seen=k91.seenText(best,Tx,z);if(seen){ctx='[Texte d’origine de la zone]\n'+zText+'\n\n'+ctx.replace(/^\[Texte lu dans la zone\][\s\S]*?\n\n/,'');zText=seen;}
+      else if(window.kcTableText)zTab=window.kcTableText(Tx.words.filter(w=>inz(z,w.x0,w.y0,w.x1,w.y1)),pb.width/pb.height);}}}catch(e){console.warn('[zone]',e);}
   let course='';try{const V=window._k91&&window._k91.VV&&window._k91.VV();course=(V&&V.P&&(V.P.courseName||V.P.name))||'';}catch(e){}
   if(!course){const n=$('kst-name');if(n)course=n.textContent.trim();}
   const inQ=best.closest('#kst'),qq=inQ&&$('qq');

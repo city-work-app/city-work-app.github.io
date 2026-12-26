@@ -2,7 +2,7 @@
 
 /* ── PDF : surlignages sur cases colorées, images qui passent d'une page à l'autre, traduction sur place ── */
 .k142-sol{position:absolute;inset:0;pointer-events:none}.k142-sol canvas{position:absolute}
-.k96-hlhid .k142-sol{display:none}
+#ca-viewer.k96-hlhid .k142-sol{display:none}
 .k142-over{overflow:visible!important;z-index:5}
 .k142-zw{position:absolute;z-index:30;display:grid;place-items:center;border-radius:6px;pointer-events:none;background:color-mix(in srgb,var(--kc-primary,#3b5bfd) 9%,transparent);box-shadow:inset 0 0 0 2px var(--kc-primary,#3b5bfd);transition:opacity .2s;overflow:hidden}
 .k142-zw::before{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%) 0 0/220% 100%;animation:k142sw 1.3s linear infinite}

@@ -77,7 +77,7 @@ window.kcAhList=function(tab,X,hit,empty){
   if(tab==='sujets')return window.KSUJ?window.KSUJ.hub.empty(empty):'<div class="ah-empty"><small>Chargement…</small></div>';
   const L=X[tab].filter(x=>hit(x.name));
   if(!X[tab].length)return !X.ready?'<div class="ah-empty"><small>Chargement…</small></div>':tab==='cours'?empty('link','Aucun cours relié','Choisis un cours et une annale en PDF : les passages déjà tombés à l’examen sont colorés dans ton cours.','<button class="btn btn-p" onclick="coursAnnalesOpen()">Relier un cours</button>')
-    :empty('picture_as_pdf','Aucun PDF pour l’instant','Ouvre un PDF pour le lire, le surligner, le modifier ou le traduire. Tu peux aussi en combiner plusieurs en un seul.','<button class="btn btn-p" onclick="kcPdfPick()">Ouvrir un PDF</button>');
+    :empty('picture_as_pdf','Aucun PDF pour l’instant','Ouvre un PDF pour le lire, le surligner, le modifier ou le traduire. Tu peux aussi en combiner plusieurs en un seul.','<button class="btn btn-p" onclick="kcPdfPick()">Ouvrir un PDF</button> <button class="btn btn-g" onclick="kcPhotosOpen()"><span class="ms">add_a_photo</span>Photos en PDF</button>');
   if(!L.length)return empty('search_off','Rien trouvé','Essaie un autre mot.');
   return window.k178.grid(tab,window.kcAhCards(tab,L),!hit('\u0000'));
 };
@@ -112,6 +112,7 @@ async function make(name,buf,ed,prog){
   P.courseName=P.name+'.pdf';await readInto(P,buf,prog);await E().dbPut(P);return P;
 }
 window.kcPdfAdd=async function(files){
+  {const I=[...(files||[])].filter(f=>f&&/^image\//.test(f.type||''));if(I.length&&I.length===[...files].length){await KNeed('pdf');return window.kcPhotosOpen(I);}}   /* v209 : photos → fenêtre d'assemblage */
   files=[...(files||[])].filter(isPdf);if(!files.length){notify('Il faut un fichier PDF','err');return;}
   await KNeed('pdf');
   const w=wait('Ouverture…');let last=null,ok=0;
@@ -120,7 +121,7 @@ window.kcPdfAdd=async function(files){
   if(files.length===1)coursAnnalesView(last.id);else{notify(ok+' PDF ajoutés','ok');window.kcPdfHub();}
 };
 function choose(cb){const i=D.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.multiple=true;i.onchange=()=>cb([...i.files].filter(isPdf));i.click();}
-window.kcPdfPick=()=>choose(f=>{if(f.length)window.kcPdfAdd(f);});
+window.kcPdfPick=()=>{const i=D.createElement('input');i.type='file';i.accept='application/pdf,.pdf,image/*';i.multiple=true;i.onchange=()=>{const F=[...i.files],p=F.filter(isPdf);if(F.length)window.kcPdfAdd(p.length?p:F);};i.click();};
 /* l'ancien petit lecteur (bouton « Lire un PDF ») ouvre maintenant celui-ci */
 const oldReader=window.openPdfReader;
 window.openPdfReader=function(s){if(s&&typeof s==='object'&&s.arrayBuffer)return window.kcPdfAdd([s]);return oldReader?oldReader(s):null;};
@@ -486,6 +487,7 @@ async function pagesOpen(id,o){
   if(o.ask)setTimeout(()=>insert(m.querySelector('[data-k="ins"]')),250);
   return m;
 }
+window._k98={shell,wait,why,make,refresh,library,readAll,compose};   /* v209 : kc-photos.js */
 window.kcPdfPages=pagesOpen;
 /* « Insérer » depuis le lecteur : on choisit quoi, puis les pages s'affichent avec l'ajout à la bonne place */
 window.kcPdfInsert=function(btn,id,after){
