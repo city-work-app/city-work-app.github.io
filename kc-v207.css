@@ -1,0 +1,46 @@
+/* kc-v207.css — City Work v207 (26 déc. 2026) */
+/* Personnaliser : Annuler / Rétablir / mises en page d'avant (kc-layout.js) */
+.k207-us{display:inline-flex;gap:2px;flex:none}
+.k207-u{display:inline-grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:10px;background:none;color:var(--kc-ink);cursor:pointer;transition:background .15s,opacity .15s}
+.k207-u .ms{font-size:20px;color:inherit}
+.k207-u:hover:not(:disabled){background:var(--kc-surface-2)}
+.k207-u:disabled{opacity:.32;cursor:default}
+.k207-u:focus-visible{outline:2px solid var(--kc-primary);outline-offset:1px}
+.kl-f .k6-reset{margin-left:0;white-space:nowrap}
+
+/* Lecteur Spotify du site : playlist entière (kc-music.js) */
+.kmu-dock .k207-o{display:none}.kmu-dock .k207-lk[hidden]{display:none}
+.kmu-dock .k207-lk.on{color:#1DB954}.kmu-dock .k207-lk.on .ms{font-variation-settings:'FILL' 1}
+.kmu-dock.spq .kmu-dh{padding:10px 8px 8px 14px;border-bottom:0}
+.kmu-dock.spq .kmu-fr{margin:0 12px;border-radius:12px;overflow:hidden}
+.kmu-dock.spq .kmu-ctl{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"tc sk td" "bt bt bt";gap:4px 10px;border-top:0;padding:10px 16px 8px}
+.kmu-dock.spq .kmu-tc{grid-area:tc}.kmu-dock.spq .kmu-td{grid-area:td}.kmu-dock.spq .kmu-seek{grid-area:sk}
+.kmu-dock.spq .kmu-btns{grid-area:bt;display:flex;align-items:center;justify-content:center;gap:14px}
+.kmu-dock.spq .kmu-btns button{display:grid;width:38px;height:38px}.kmu-dock.spq .kmu-btns .ms{font-size:25px}
+.kmu-dock.spq .kmu-ctl .kmu-ppb{width:46px;height:46px}.kmu-dock.spq .kmu-ctl .kmu-ppb .ms{font-size:28px}
+.kmu-dock.spq .kmu-btns .k207-o{color:var(--kc-ink-2)}.kmu-dock.spq .kmu-btns .k207-o .ms{font-size:20px}.kmu-dock.spq .kmu-btns .k207-o.on{color:#1DB954}
+.kmu-dock.k207-drop{outline:2px dashed #1DB954;outline-offset:-4px}
+.k207-sq[hidden],.k207-xt[hidden],.k207-how[hidden]{display:none}
+.k207-full{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--kc-border);background:none;color:var(--kc-ink);text-align:left;font-family:inherit;cursor:pointer}
+.k207-full:hover{background:var(--kc-surface-2)}.k207-full>span:nth-of-type(2){flex:1;min-width:0}.k207-full b{display:block;font-size:13px}.k207-full small{font-size:11.5px;color:var(--kc-ink-2)}.k207-full .ms{font-size:20px;color:var(--kc-ink-2)}
+.k207-full.hey{animation:k207hey .9s ease 2}@keyframes k207hey{50%{background:var(--kc-primary-soft)}}
+.k207-how{padding:4px 14px 12px;font-size:12.5px;line-height:1.5;color:var(--kc-ink-2)}.k207-how ol{margin:0 0 8px;padding-left:18px}.k207-how li{margin:3px 0}
+.k207-how kbd{padding:1px 6px;border-radius:5px;background:var(--kc-surface-2);color:var(--kc-ink);font:600 11px var(--kc-font)}
+.k207-pr{display:flex;gap:8px}.k207-pr textarea{flex:1;min-width:0;height:36px;padding:8px 10px;border-radius:10px;border:1px solid var(--kc-border);background:var(--kc-surface-2);color:var(--kc-ink);font:500 13px var(--kc-font);resize:none}
+.k207-xt{display:flex;align-items:center;gap:8px;padding:8px 14px;font-size:12px;line-height:1.35;color:var(--kc-ink-2);background:var(--kc-surface-2)}.k207-xt .ms{font-size:18px}.k207-xt span:nth-child(2){flex:1}
+.k207-xt button{flex:none;border:0;border-radius:99px;padding:6px 11px;background:#1DB954;color:#04210e;font:700 12px var(--kc-font);cursor:pointer}
+.k207-qh{display:flex;align-items:center;gap:8px;padding:6px 10px 4px 16px;border-top:1px solid var(--kc-border);font-size:12.5px}.k207-qh span:not(.ms){flex:1;color:var(--kc-ink-2)}
+.k207-qh button{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--kc-ink-2);cursor:pointer}.k207-qh button:hover{background:var(--kc-surface-2)}.k207-qh .ms{font-size:18px}
+.k207-ql{max-height:min(236px,32vh);overflow-y:auto;overscroll-behavior:contain;padding:0 8px 10px;scrollbar-width:thin}
+.k207-qr{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:4px 8px;border:0;border-radius:10px;background:none;color:var(--kc-ink);text-align:left;font-family:inherit;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 44px}
+.k207-qr:hover{background:var(--kc-surface-2)}.k207-qn{flex:none;min-width:24px;text-align:right;font:500 11px var(--kc-mono);color:var(--kc-ink-2)}
+.k207-qc{flex:none;width:34px;height:34px;border-radius:7px;overflow:hidden;display:grid;place-items:center;background:var(--kc-surface-2);color:var(--kc-ink-2)}.k207-qc img{width:100%;height:100%;object-fit:cover;display:block}.k207-qc .ms{font-size:17px}
+.k207-qt{flex:1;min-width:0}.k207-qt b,.k207-qt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k207-qt b{font-size:13px;font-weight:600}.k207-qt small{font-size:11.5px;color:var(--kc-ink-2)}.k207-qt i{display:block;height:9px;width:60%;border-radius:5px;background:var(--kc-surface-2)}
+.k207-qg{font-size:18px;color:#1DB954;opacity:0}.k207-qr:hover .k207-qg{opacity:1}.k207-qr.on b,.k207-qr.on .k207-qn{color:#1DB954}
+.k207-pn[hidden]{display:none}
+/* YouTube bloqué */
+.k207-yt{display:flex;flex-direction:column;gap:6px;margin:10px 12px 0;padding:12px;border-radius:12px;background:var(--kc-surface-2);font-size:12.5px;line-height:1.45;color:var(--kc-ink-2)}
+.k207-yt b{font-size:13.5px;color:var(--kc-ink)}.k207-yt div{display:flex;flex-wrap:wrap;gap:6px}.k207-yt small{font-size:11.5px}
+.kmu-dock.yt.ytc .k207-yt{margin-top:0}
+/* bas du panneau « Personnaliser » sur téléphone : tout tient sur deux lignes */
+@media(max-width:560px){.kl-panel .kl-f{flex-wrap:wrap;row-gap:8px}.kl-panel .kl-f .k6-reset{order:3;flex:1 0 100%;text-align:center}.kl-panel .kl-f .btn{min-height:44px}}

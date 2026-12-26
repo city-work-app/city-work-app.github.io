@@ -445,7 +445,7 @@ function _socialRenderLB(){
   /* v85 : classement par filière / école (lu dans avatar._f / avatar._e envoyés par kcAvatarPayload) */
   const myF=(localStorage.getItem('kp_prof')||'').replace(/"/g,''),myE=typeof kcSchoolKey==='function'?kcSchoolKey(localStorage.getItem('kp_school')||''):'';
   if(_soc.fil==='f'&&!myF)_soc.fil='';if(_soc.fil==='e'&&!myE)_soc.fil='';
-  const allRows=(_soc.lb&&_soc.lb.rows)||[];
+  const allRows=((_soc.lb&&_soc.lb.rows)||[]).map(r=>window.kcMe?window.kcMe(r):r);   /* v207 : mon personnage à jour, pas la copie du serveur */
   const rows=allRows.filter(r=>!_soc.fil||r.is_me||(_soc.fil==='f'?(r.avatar&&r.avatar._f)===myF:typeof kcSchoolKey==='function'&&kcSchoolKey(r.avatar&&r.avatar._e)===myE));
   const filN=myF&&window.KC_PROFS&&KC_PROFS[myF]?KC_PROFS[myF].n:'';
   const filBar=`<div class="lb-fil" role="group" aria-label="Filtrer le classement">
@@ -498,7 +498,7 @@ function _socialRenderLB(){
         <div class="lb-ms">${GAM_MILESTONES.map(m=>`<span class="lb-ms-chip${q>=m.q?' done':''}" title="${m.q} questions dans la semaine"><span class="ms">${q>=m.q?'check_circle':m.icon}</span>${m.name} <b>+${m.xp} XP</b></span>`).join('')}</div>
         ${next?`<div class="lb-ms-next"><span>Encore <b>${next.q-q}</b> questions pour « ${next.name} »</span><div class="gam-bar"><div class="gam-bar-fill" style="width:${pct}%"></div></div></div>`:'<div class="lb-ms-next">Tous les paliers sont atteints cette semaine, bravo !</div>'}
       </div>
-      ${champs.length?`<div class="lb-champs"><span>Champions de la semaine dernière :</span>${champs.map((c,i)=>`<span class="lb-champ"><span class="lb-medal m${i+1}">${i+1}</span>${gamAvatarSVG(c.avatar,28)}<b>${_socEsc(_socName(c))}</b><small>${(c.week_xp||0).toLocaleString('fr-FR')} XP</small></span>`).join('')}</div>`:''}
+      ${champs.length?`<div class="lb-champs"><span>Champions de la semaine dernière :</span>${champs.map(c=>window.kcMe?window.kcMe(c):c).map((c,i)=>`<span class="lb-champ"><span class="lb-medal m${i+1}">${i+1}</span>${gamAvatarSVG(c.avatar,28)}<b>${_socEsc(_socName(c))}</b><small>${(c.week_xp||0).toLocaleString('fr-FR')} XP</small></span>`).join('')}</div>`:''}
       <details class="lb-how"><summary>Comment ça marche ?</summary>
         <p>Le classement repart à zéro chaque lundi. Chaque réponse rapporte de l’XP (<b>+${GAM_XP.correct}</b> si juste, <b>+${GAM_XP.wrong}</b> sinon), plus des bonus de session, d’objectif du jour et de série. Les bonus (paliers, podium) font monter ton niveau mais ne comptent pas dans le classement.</p>
         <p>Dimanche soir, le podium « Tout le monde » en XP gagne <b>+${GAM_PODIUM[0]}</b>, <b>+${GAM_PODIUM[1]}</b> et <b>+${GAM_PODIUM[2]} XP</b> (versés à la prochaine ouverture de l’app). La précision n’est calculée qu’à partir de 20 questions dans la semaine.</p>

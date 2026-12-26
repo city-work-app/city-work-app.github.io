@@ -105,6 +105,8 @@ const L='ABCDEFGH';
 const HP={};   /* cours qui ont un PDF → la question ouvre le cours */
 function pdfs(){[...new Set(S.order.map(q=>q.courseId))].forEach(async c=>{if(!c||c in HP&&HP[c])return;let h=false;try{h=window.kcStudyHas?await window.kcStudyHas(c):false;}catch(e){}HP[c]=h;
   if(h&&S.on)S.order.forEach((q,i)=>{if(q.courseId===c&&!out(q)){const el=$('k137-q-'+i);if(el)el.classList.add('pdf');}});});}
+/* v207 : PDF ajouté pendant le QCM → les questions s'y relient tout de suite (avant : il fallait relancer le QCM pour que le clic marche) */
+document.addEventListener('kc-coursepdf',e=>{delete HP[e.detail];if(S.on)pdfs();});
 /* thèmes : seulement si les questions sont rangées thème par thème */
 let GR=[];
 function groups(){GR=[];S.order.forEach((q,i)=>{const g=GR[GR.length-1];if(g&&g.c===q.courseId)g.b=i;else GR.push({c:q.courseId,a:i,b:i});});

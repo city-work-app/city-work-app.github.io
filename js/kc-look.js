@@ -110,7 +110,7 @@ function festNow(){
 (function wrapAv(){
   const A=window.gamAvatarSVG;if(typeof A!=='function'){setTimeout(wrapAv,300);return;}if(A._kcs)return;
   const w=function(ch,size){
-    try{const f=festNow(),edit=document.querySelector('#modal-gam-char.open');if(f&&!edit&&LS('kp_season_char','1')!=='0'&&ch&&typeof ch==='object'&&!ch._noFest){ch=Object.assign({},ch,{hat:FEST[f].hat});}}catch(e){}
+    try{const f=festNow(),edit=document.querySelector('#modal-gam-char.open');if(f&&!edit&&LS('kp_season_char','1')!=='0'&&ch&&typeof ch==='object'&&!ch._noFest&&!ch.hat){ch=Object.assign({},ch,{hat:FEST[f].hat});}}catch(e){}
     return A.call(this,ch,size);
   };w._kcs=true;window.gamAvatarSVG=w;
 })();

@@ -988,6 +988,9 @@ button.cty-kpi:hover{background:var(--hov)}
 .cty-walk kbd{font:600 10.5px var(--kc-font,inherit);padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.18);color:inherit}
 .cty-walk-b{display:flex;gap:4px;padding:5px;border-radius:16px;background:rgba(18,23,29,.78);backdrop-filter:blur(10px);color:#eef2f4;box-shadow:0 10px 30px rgba(0,0,0,.28)}
 .cty-wb{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 11px;border:0;border-radius:12px;background:transparent;color:inherit;font:600 12.5px var(--kc-font,inherit);cursor:pointer;white-space:nowrap}
+.cty-wfire{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:31;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border:0;border-radius:99px;background:rgba(18,23,29,.82);color:#fff;font:650 13px var(--kc-font,inherit);cursor:pointer;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.cty-wfire .ms{font-size:19px;color:#ff8a3d;font-variation-settings:'FILL' 1}.cty-wfire .ms.ar{color:#fff;font-size:17px;transition:transform .2s}.cty-wfire:hover{background:rgba(18,23,29,.95)}
+.cty-wfire i{display:none;width:90px;height:6px;border-radius:9px;background:rgba(255,255,255,.22);overflow:hidden}.cty-wfire i u{display:block;height:100%;width:0;border-radius:9px;background:#4cc9f0;transition:width .2s linear}.cty-wfire.on i{display:block}
 .cty-wb .ms{font-size:19px}.cty-wb:hover{background:rgba(255,255,255,.12)}.cty-wb.on{background:#fff;color:#14232b}.cty-wb.on kbd{background:rgba(0,0,0,.1)}
 .cty-walk-h{font-size:12px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7);transition:opacity .6s;white-space:nowrap}
 .cty-walk-h kbd{margin-right:2px;background:rgba(0,0,0,.45);text-shadow:none}.cty-walk-h.out{opacity:0}

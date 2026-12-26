@@ -39,8 +39,8 @@ async function dbGet(id){
   if(ALG.has(id))await ALG.get(id);
   const P=await dbGet0(id);
   if(P&&!(V&&V.P&&V.P.id===id)&&ansFix(P.qs,P))dbPut(P).catch(()=>{});   /* v159 */
-  if(!P||P.solo||!P.course||!P.annale||P.exV===3||P.pgMap||!(P.qs||[]).some(q=>(q.coursP||[]).length)||!(P.segs||[]).length||!(P.pages||[]).length||V&&V.P&&V.P.id===id)return P;
-  const job=(async()=>{try{const n=exactRun(P);temaSetup(P);await dbPut(P);console.info('[cours-annales] pages alignées :',n);}catch(e){console.warn('[cours-annales] alignement',e);}})();
+  if(!P||P.solo||!P.course||!P.annale||P.exV===4||P.pgMap||!(P.qs||[]).some(q=>(q.coursP||[]).length)||!(P.segs||[]).length||!(P.pages||[]).length||V&&V.P&&V.P.id===id)return P;
+  const job=(async()=>{try{const n=exactRun(P);if(P.relo)await relocate(P);temaSetup(P);await dbPut(P);console.info('[cours-annales] pages alignées :',n);}catch(e){console.warn('[cours-annales] alignement',e);}})();
   ALG.set(id,job);await job;ALG.delete(id);return P;
 }
 const dbPut=o=>{try{if(window._kcPS)window._kcPS.touch(o);}catch(e){}return tx('readwrite',s=>s.put(o));};   /* v158 : liste des PDF identiques à jour (kc-pdfsync.js) */
@@ -625,8 +625,8 @@ async function sensMatch(segs,qs,prog){
 async function localMatch(segs,qs,prog){
   const out=new Map(),R=[];
   for(let n=0;n<qs.length;n++){R.push(window.KREF.pick(qs[n],segs));if(n%25===24){prog(`Je cherche les passages : ${n+1} / ${qs.length} questions…`,n/qs.length);await yieldUI();}}
-  if(R.filter(r=>r&&r.c>=.5).length<qs.length*.5)return busySegs(await sensMatch(segs,qs,prog));
-  qs.forEach((q,n)=>{const r=R[n];out.set(q.id,r&&r.c>=.12?hitsOut(r.hits,r.hits[0].sure?.8:.5):{segs:[],conf:0});});
+  if(window.KREF.known?window.KREF.known(qs,segs)<.3:R.filter(r=>r&&r.c>=.5).length<qs.length*.5)return busySegs(await sensMatch(segs,qs,prog));   /* cours et annale dans deux langues */
+  qs.forEach((q,n)=>{const r=R[n];out.set(q.id,r&&r.c>=.12&&(r.hits[0].sure||r.ev==null||r.ev>=.3)?hitsOut(r.hits,r.hits[0].sure?.8:.5):{segs:[],conf:0});});
   return busySegs(out);
 }
 
@@ -810,13 +810,14 @@ function wzSetFile(k,f){
 }
 function wzProgress(label,frac,sub){
   const b=$('ca-wz-body');
-  if(!$('ca-prog'))b.innerHTML=wzHead('Je relie ton cours aux annales…','')+`<div class="ca-prog" id="ca-prog"><div class="ca-spin"></div><b id="ca-plabel"></b><div class="ca-bar"><i id="ca-pbar"></i></div><small id="ca-psub"></small><small class="ca-pnote">Garde cet onglet ouvert pendant la recherche.</small><small class="ca-pnote">Pour arrêter, clique sur la croix.</small></div>`;
+  if(!$('ca-prog'))b.innerHTML=wzHead('Je relie ton cours aux annales…','')+`<div class="ca-prog" id="ca-prog"><div class="ca-spin"></div><b id="ca-plabel"></b><div class="ca-bar"><i id="ca-pbar"></i></div><small id="ca-psub"></small><small class="ca-pnote">Garde cet onglet ouvert pendant la recherche.</small><small class="ca-pnote">Pour arrêter, clique sur la croix.</small><button type="button" class="btn btn-g btn-sm" id="ca-pskip" data-a="skipocr" hidden>Passer cette étape</button></div>`;
   $('ca-plabel').textContent=label;$('ca-pbar').style.width=Math.round(Math.max(0,Math.min(1,frac||0))*100)+'%';if(sub!=null)$('ca-psub').textContent=sub;
 }
 function wzClick(e){
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a;
   if(a==='wzclose'){if(WZ.busy)wzStop();else wzClose();}
+  else if(a==='skipocr'){WZ.skip=true;b.hidden=true;}
   else if(a==='meth'){WZ.method=b.dataset.m;try{localStorage.setItem('kcu_ca_method',WZ.method);}catch(_){}wzForm();}
   else if(a==='eye'){const i=$('ca-key');if(i)i.type=i.type==='password'?'text':'password';}
   else if(a==='go')wzRun();
@@ -856,12 +857,13 @@ async function wzRun(preP){
       if(H){WZ.busy=false;WZ._hl={P,H};hlAsk(P,H);return;}
       /* v96 : l'annale indique déjà les pages du cours → aucune recherche, on les suit */
       if(qs.filter(q=>(q.coursP||[]).length).length>=Math.max(3,qs.length*.4)){
-        P.links0={};P.method='pages';P.annV=5;P.secs=qs.secs||[];exactRun(P);await save(P);WZ.busy=false;wzClose();
-        notify(`Cours relié : ${stats(P).inC} questions placées grâce aux pages écrites dans l’annale`,'ok');openViewer(P.id);return;
+        P.links0={};P.method='pages';P.annV=5;P.secs=qs.secs||[];exactRun(P);if(P.pgNo){P.method=WZ.method;P.links={};delete P.relo;}else{await save(P);WZ.busy=false;wzClose();
+        notify(`Cours relié : ${stats(P).inC} questions placées grâce aux pages écrites dans l’annale`,'ok');openViewer(P.id);return;}
       }
     }
     const keepOwn=qid=>{const l=P.links[qid];return l&&(l.src==='main'||l.ok);};
     const todo=P.qs.filter(q=>!keepOwn(q.id)&&!(P.exact&&cpOf(P,q).length));
+    if(todo.length)await ocrCourse(P,prog);
     if(WZ.method==='relais'||WZ.method==='pdfs'){
       P.method=WZ.method;P.pending=todo.map(q=>q.id);
       prog('Préparation de la consigne…',1);await save(P);
@@ -1243,7 +1245,7 @@ async function openViewer(id){
     /* v186 : cours où des pages surlignées ont été ajoutées avant cette version : lues une fois */
     let na=0;if(P.pgMap&&P.hlAddV!==1){try{na=await hlAdd(P);P.hlAddV=1;}catch(e){console.warn('[cours-annales] surlignages des pages ajoutées',e);}}
     if(!V||V.P!==P)return;const plus=ch&&v4?P.qs.length-nq0:0;
-    let nx=0;if(ch||na||P.exV!==3){nx=exactRun(P);ch=true;V.segById=new Map(P.segs.map(s=>[s.id,s]));}
+    let nx=0;if(ch||na||P.exV!==4){nx=exactRun(P);ch=true;const rl=(P.relo||[]).length;if(rl){await relocate(P);if(!V||V.P!==P)return;notify('Les pages écrites dans cette annale viennent d’une autre version du cours : les questions sont replacées d’après leur texte','ok');}V.segById=new Map(P.segs.map(s=>[s.id,s]));}
     temaSetup(P);
     /* « par défaut » = les liens d'origine + les corrections automatiques des thèmes */
     if(P.temaV!==1){const D={qs:P.qs,segs:P.segs,temaR:P.temaR,secs:P.secs,links:clone(P.links0||P.links),temaTried:{}};temaFix(D);P.linksD=D.links;P.temaV=1;ch=true;}
@@ -1889,7 +1891,7 @@ async function hlAdd(P,hl){
 const GROW=new Map();
 function annGrow(P){
   if(!annOld(P)||V&&V.P&&V.P.id===P.id)return Promise.resolve(0);if(GROW.has(P.id))return GROW.get(P.id);
-  const j=(async()=>{const n0=P.qs.length;if(!await annUpgrade(P))return 0;exactRun(P);temaSetup(P);temaFix(P);if(!(V&&V.P&&V.P.id===P.id))await dbPut(P);return P.qs.length-n0;})().finally(()=>GROW.delete(P.id));
+  const j=(async()=>{const n0=P.qs.length;if(!await annUpgrade(P))return 0;exactRun(P);if(P.relo)await relocate(P);temaSetup(P);temaFix(P);if(!(V&&V.P&&V.P.id===P.id))await dbPut(P);return P.qs.length-n0;})().finally(()=>GROW.delete(P.id));
   GROW.set(P.id,j);return j;
 }
 async function annUpgrade(P){
@@ -1929,7 +1931,7 @@ function temaSetup(P){
 }
 /* ── v96 : la page écrite dans l'annale fait autorité (« Cours : p. 604 ») ──
    Le site ne cherche plus où est la réponse : il ouvre la page indiquée par l'IA qui a fait l'annale, et vérifie seulement que cette page parle bien de la question. */
-function cpOf(P,q){const n=(P.pages||[]).length,o=P.pgOff||0,m=P.pgMap,al=P.pgAl;return [...new Set((q.coursP||[]).map(p=>{if(al&&al[p]!=null)p=al[p];return !p?0:m?m[p+o]||0:p+o;}))].filter(p=>p>=1&&p<=n);}   /* v101 : P.pgMap = pages déplacées avec « Organiser » */
+function cpOf(P,q){if(P.pgNo)return [];const n=(P.pages||[]).length,o=P.pgOff||0,m=P.pgMap,al=P.pgAl;return [...new Set((q.coursP||[]).map(p=>{if(al&&al[p]!=null)p=al[p];return !p?0:m?m[p+o]||0:p+o;}))].filter(p=>p>=1&&p<=n);}   /* v101 : P.pgMap = pages déplacées avec « Organiser » */
 function pageBags(P){const n=P.pages.length,B=Array.from({length:n+1},()=>new Set()),df=new Map();
   P.segs.forEach(s=>{if(B[s.p]&&!s.user)toks(s.t).forEach(w=>B[s.p].add(w));});
   B.forEach(b=>b.forEach(w=>df.set(w,(df.get(w)||0)+1)));
@@ -1978,7 +1980,7 @@ function pageAlign(P,G){
 }
 function exactCheck(P){
   const has=P.qs.filter(q=>(q.coursP||[]).length);P.exact=has.length>=3&&has.length>=P.qs.length*.4;
-  P.pgOff=0;delete P.pgAl;delete P.pgAp;if(!P.exact)return null;
+  P.pgOff=0;delete P.pgAl;delete P.pgAp;delete P.pgNo;if(!P.exact)return null;
   const G=pageBags(P),WQ=new Map(has.map(q=>[q.id,qWords(q)])),n=P.pages.length;
   /* les surlignages numérotés du cours confirment déjà la numérotation ? sinon on regarde si toutes les pages sont décalées du même nombre */
   const L0=P.links0||{},sp=new Map(P.segs.map(s=>[s.id,s.p]));let agree=0,tot=0;
@@ -1989,6 +1991,8 @@ function exactCheck(P){
     const mean=d=>{let s=0,k=0;has.forEach(q=>{const c=q.coursP.map(p=>p+d).filter(p=>p>=1&&p<=n);k++;if(c.length)s+=Math.max(...c.map(p=>coverOf(G,WQ.get(q.id),p)));});return s/k;};
     const m0=mean(0);let bd=0,bm=m0;for(let d=-20;d<=20;d++){const m=d?mean(d):m0;if(m>bm){bm=m;bd=d;}}
     if(bd&&bm>m0*1.5&&bm-m0>.1&&has.length>=6)P.pgOff=bd;}
+    /* v207 : même recalés, ces numéros ne parlent pas de ce cours (plusieurs diapos par feuille, autre année) → on ne les suit plus, on cherche avec le texte */
+    const K=window.KREF;if(K&&K.pagesOk)try{const x=K.pagesOk(has.slice(0,800),P.segs,q=>cpOf(P,q));if(!x.ok){P.pgNo=1;P.exact=false;P.pgOff=0;delete P.pgAl;delete P.pgAp;console.info('[cours-annales] pages d’une autre version du cours',x);return null;}}catch(e){console.warn('[cours-annales] pages',e);}
   }
   const doubt=new Map(),cov=has.map(q=>{const c=cpOf(P,q);return c.length?Math.max(...c.map(p=>coverOf(G,WQ.get(q.id),p))):0;});
   const med=cov.slice().sort((a,b)=>a-b)[cov.length>>1]||0;
@@ -2171,11 +2175,29 @@ function exactLinks(P,L,doubt,all){
   return n;
 }
 function exactRun(P){
-  if(P.pgMap){P.exV=3;return 0;}   /* v101 : pages réorganisées à la main → les liens ne bougent plus tout seuls */
+  if(P.pgMap){P.exV=4;return 0;}   /* v101 : pages réorganisées à la main → les liens ne bougent plus tout seuls */
   const nw=fixWide(P,P.links);
-  const doubt=exactCheck(P);if(!P.exact){if(P.linksD)fixWide(P,P.linksD);P.exV=3;return nw;}
+  const doubt=exactCheck(P);
+  if(P.pgNo){P.relo=P.qs.filter(q=>{const l=P.links[q.id];if(l&&(l.src!=='page'||l.ok))return false;delete P.links[q.id];return (q.coursP||[]).length;}).map(q=>q.id);delete P.linksD;P.exV=4;P.temaV=1;return nw;}
+  if(!P.exact){if(P.linksD)fixWide(P,P.linksD);P.exV=4;return nw;}
   P.linksD=clone(P.links0||{});exactLinks(P,P.linksD,doubt,true);
-  const n=exactLinks(P,P.links,doubt,false);P.exV=3;P.temaV=1;return n+nw;
+  const n=exactLinks(P,P.links,doubt,false);P.exV=4;P.temaV=1;return n+nw;
+}
+/* v207 : questions rangées sur les pages d'une autre version du cours → replacées avec leur texte (kc-ref.js), sans bloquer la page */
+async function relocate(P){
+  const ids=new Set(P.relo||[]),K=window.KREF;if(!ids.size||!K)return 0;let n=0,k=0;
+  for(const q of P.qs){if(!ids.has(q.id)||P.links[q.id])continue;const r=K.pick(q,P.segs);if(r&&r.c>=.12&&(r.hits[0].sure||r.ev==null||r.ev>=.3)){const h=hitsOut(r.hits,r.hits[0].sure?.8:.45);P.links[q.id]={segs:h.segs,cut:h.cut,conf:h.conf,src:'local',ok:false};n++;}if(++k%8===0)await yieldUI();}
+  delete P.relo;return n;
+}
+/* v207 : listes, tableaux et schémas en image : lus avant de chercher (kc-ocr.js) */
+async function ocrCourse(P,prog){
+  const n=(P.pages||[]).length;if(!window.KOCR||!P.course||window.kcPhone&&window.kcPhone()||navigator.onLine===false||P.ocrD&&P.ocrD.n===n&&Object.keys(P.ocrD.p).length>=n)return;
+  if(!P.ocrD||P.ocrD.n!==n||P.ocrD.v!==2)P.ocrD={n,p:{},v:2};WZ.skip=false;let pdf=null;const t0=Date.now(),k0=Object.keys(P.ocrD.p).length;
+  try{pdf=await pdfjsLib.getDocument({data:copyBuf(P.course)}).promise;prog('Lecture des images du cours…',0);const b=$('ca-pskip');if(b)b.hidden=false;
+    await window.KOCR.scan(pdf,P.segs,{done:P.ocrD.p,stop:()=>prog.off()||WZ.skip,on:(p,L,k)=>{window.KOCR.merge(P.segs,p,L);const s=(Date.now()-t0)/Math.max(1,k-k0)*(n-k)/1000;prog(`Lecture des images du cours : page ${k} sur ${n}${k-k0>8?` (encore ${s>90?Math.round(s/60)+' min':Math.max(5,Math.round(s/5)*5)+' s'})`:''}`,k/n);}});
+  }catch(e){if(e&&e.kind==='stop')throw e;console.warn('[cours-annales] images',e);}
+  finally{const b=$('ca-pskip');if(b)b.hidden=true;if(pdf)try{pdf.destroy();}catch(e){}if(window.KREF)window.KREF.drop(P.segs);}
+  prog('Je cherche les passages…',0);
 }
 function secOf(P,q){const i=q.secO!=null?q.secO:q.sec;return i==null?null:(P.secs||[]).find(s=>s.i===i)||null;}
 function secShort(s){const t=String(s.title||'');return t.length>64?t.slice(0,62)+'…':t;}

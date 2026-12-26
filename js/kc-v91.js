@@ -256,6 +256,7 @@ function ocrClean(c){
       if(thin>=4)for(let k=a;k<X;k++){const j=(Y*W+k)*4;d[j]=d[j+1]=d[j+2]=255;}}a=-1;}
   x.putImageData(I,0,0);
 }
+window.kcOcrClean=ocrClean;   /* v207 : aussi utilisé par kc-ocr.js */
 async function ocrPage1(el,Z,V,doc,p,key){
   el.classList.add('k136-ocr');
   try{

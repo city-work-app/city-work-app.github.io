@@ -98,7 +98,7 @@
     const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
     let M = null; try { M = window.kcMusicState && window.kcMusicState(); } catch (e) {}
     _siteMus = !!(M && M.on && M.it && !kind);
-    const T = _siteMus ? [M.vt || M.it.title || 'Ma playlist', M.vt ? 'YouTube · ' + (M.it.title || 'clique pour changer') : 'YouTube · clique pour changer']
+    const T = _siteMus ? [M.vt || M.it.title || 'Ma playlist', M.svc + ' · ' + (M.vt && M.it.title ? M.it.title : 'clique pour changer')]
       : kind === 'ad' ? ['Publicité Spotify', 'La musique revient juste après']
       : kind === 'on' ? ['Lecture en cours', 'Titre non communiqué par Spotify']
       : kind === 'deny' ? ['Accès refusé par Spotify', 'Ce compte n’est pas autorisé']
@@ -106,15 +106,16 @@
       : ['Rien en lecture', 'Appuie sur ▶ pour reprendre'];
     const tip = T[0] === 'Rien en lecture' ? 'Ta musique joue quand même ? Vérifie que l’appli Spotify utilise le même compte que celui connecté ici.' : T[0];
     const play = _siteMus ? !M.paused : kind === 'on' || kind === 'ad';
-    if (tEl && tEl.textContent === T[0] && aEl && aEl.textContent === T[1] && _isPlaying === play && img && img.style.display === 'none') return;
+    if (tEl && tEl.textContent === T[0] && aEl && aEl.textContent === T[1] && _isPlaying === play && img && (_siteMus && M.cover ? img.src === M.cover : img.style.display === 'none')) return;
     /* v132 : la musique du site (YouTube) n'est pas Spotify → logo YouTube, et un clic ouvre « Ma musique » pour changer de morceau / playlist */
     const pl = document.getElementById('sp-player'); if (pl) pl.classList.toggle('sp-site', _siteMus);
     const goMus = _siteMus ? (e => { if (e) e.stopPropagation(); if (window.kcMusicOpen) window.kcMusicOpen(); }) : null;
-    if (tEl) { tEl.textContent = T[0]; tEl.title = _siteMus ? 'Musique YouTube du site · clique pour changer de morceau ou de playlist' : tip; tEl.onclick = goMus; tEl.style.cursor = _siteMus ? 'pointer' : ''; }
+    if (tEl) { tEl.textContent = T[0]; tEl.title = _siteMus ? 'Musique du site · clique pour changer de morceau ou de playlist' : tip; tEl.onclick = goMus; tEl.style.cursor = _siteMus ? 'pointer' : ''; }
     if (aEl) { aEl.textContent = T[1]; aEl.title = _siteMus ? 'Changer de musique' : tip; aEl.onclick = goMus; aEl.style.cursor = _siteMus ? 'pointer' : ''; }
-    if (ph) { ph.innerHTML = _siteMus ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-label="YouTube"><rect x="1.5" y="5" width="21" height="14" rx="4.2" fill="#ff0033"/><path d="M10 9.2v5.6l4.8-2.8z" fill="#fff"/></svg>' : '<span class="ms" style="font-size:15px">music_note</span>'; ph.onclick = goMus; ph.style.cursor = _siteMus ? 'pointer' : ''; }
-    if (img) { img.style.cssText = ''; img.style.display = 'none'; }
-    if (ph) ph.style.display = 'flex';
+    if (ph) { ph.innerHTML = _siteMus && M.svc !== 'YouTube' ? '<span class="ms" style="font-size:15px">music_note</span>' : _siteMus ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-label="YouTube"><rect x="1.5" y="5" width="21" height="14" rx="4.2" fill="#ff0033"/><path d="M10 9.2v5.6l4.8-2.8z" fill="#fff"/></svg>' : '<span class="ms" style="font-size:15px">music_note</span>'; ph.onclick = goMus; ph.style.cursor = _siteMus ? 'pointer' : ''; }
+    if (img && _siteMus && M.cover) { if (img.src !== M.cover) img.src = M.cover; img.style.cssText = 'display:block!important;width:34px;height:34px;object-fit:cover;border-radius:7px;'; if (ph) ph.style.display = 'none'; }
+    else { if (img) { img.style.cssText = ''; img.style.display = 'none'; }
+    if (ph) ph.style.display = 'flex'; }
     _isPlaying = play; spSetPlayIcon(play); clearInterval(_spProgressTimer);
     try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
   }
@@ -157,6 +158,22 @@
     return { artists: T.map(t => t.artists[0] && t.artists[0].name).filter(Boolean), tracks: T.map(t => t.name) };
   };
   /* v142 : ouvrir le morceau, l'artiste ou l'album en cours (onglet ville, panneau) ; retrouver un titre ; l'aimer en un clic */
+  /* v207 : liste complète d'une playlist / d'un album avec le compte relié (pour le lecteur du site) ; aimer un titre par son id */
+  window.spListTracks = async function (kind, id) {
+    if (!spToken || !id) return null;
+    const out = [], base = kind === 'album' ? ['/albums/' + id + '/tracks'] : ['/playlists/' + id + '/items', '/playlists/' + id + '/tracks'], lim = kind === 'album' ? 50 : 100;
+    for (const b of base) {
+      for (let off = 0; off < 5000; off += lim) {
+        const r = await spFetch(b + '?limit=' + lim + '&offset=' + off); if (!r || !Array.isArray(r.items)) break;
+        for (const x of r.items) { const t = x && (x.track || x.item || x); if (!t || !t.id || (t.type && t.type !== 'track')) continue;
+          const im = t.album && t.album.images; out.push({ id: t.id, t: t.name || '', a: (t.artists || []).map(q => q.name).join(', '), c: im && im.length ? im[im.length - 1].url : '' }); }
+        if (!r.next) break;
+      }
+      if (out.length) break;
+    }
+    return out;
+  };
+  window.spLikeId = async (id, want) => { if (!spToken) return false; const m = want ? 'PUT' : 'DELETE'; return !!(await spFetch('/me/library?uris=' + encodeURIComponent('spotify:track:' + id), m) || await spFetch('/me/tracks?ids=' + id, m)); };
   window.spOpenItem = function (k) {
     const u = k === 'artist' ? _artistUrl : k === 'album' ? _albumUrl : _trackUrl;
     if (!u || !_currentTrackId) return false; location.href = u; return true;
@@ -188,6 +205,7 @@
   function spLikeUi() {
     const b = document.getElementById('sp-like-btn'); if (!b) return;
     const t = spToken && spLikeTarget(), pl = document.getElementById('sp-player');
+    if (_siteMus) { const M = window.kcMusicState && window.kcMusicState(); b.hidden = !(M && M.id); if (!b.hidden) { b.classList.toggle('on', M.liked); b.classList.remove('unk'); b.querySelector('.ms').textContent = M.liked ? 'check_circle' : 'add_circle'; b.title = M.liked ? 'Dans tes titres aimés · clic pour l’enlever' : 'Ajouter à tes titres aimés'; } return; }
     if (!t || (pl && pl.classList.contains('sp-idle'))) { b.hidden = true; return; }
     b.hidden = false;
     const c = _liked[t.id], on = !!(c && c.v);
@@ -218,6 +236,7 @@
   /* clic sur la coche : change tout de suite, puis Spotify confirme (sinon on remet comme avant) */
   window.spLikeToggle = async function (ev) {
     if (ev) ev.stopPropagation();
+    if (_siteMus && window.kcMusicLike) { window.kcMusicLike(); spLikeUi(); return; }
     const t = spLikeTarget(); if (!t) return;
     const c = _liked[t.id], want = !(c && c.v);
     _liked[t.id] = { v: want, at: Date.now() }; spLikeUi();

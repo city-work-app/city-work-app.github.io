@@ -337,6 +337,46 @@ function sortable(root,onDrop){
   });
 }
 
+/* ───────── v207 : revenir en arrière ─────────
+   « Je ne peux pas remettre comme avant » : tant que le panneau ou le mode édition est ouvert, chaque changement (d'où qu'il vienne : raccourcis, menu, barre, cadres)
+   est comparé à l'état d'avant → Annuler / Rétablir (Cmd+Z, Cmd+Maj+Z), « Tout annuler » = comme à l'ouverture.
+   Les 6 dernières mises en page sont gardées (kp_layout_prev) → « Mises en page d'avant ». */
+const SNAP=[KEY,'kp_simple_keep','kp_simple'],PREV='kp_layout_prev';
+const H={on:false,un:[],re:[],last:'',base:''};
+const snap=()=>JSON.stringify(SNAP.map(k=>{try{return localStorage.getItem(k);}catch(e){return null;}}));
+function prevs(){try{const a=JSON.parse(localStorage.getItem(PREV)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function hStart(){if(H.on)return;H.on=true;H.un=[];H.re=[];H.last=H.base=snap();hBtns();}
+function hSeen(){if(!H.on)return;const c=snap();if(c===H.last)return;H.un.push(H.last);if(H.un.length>60)H.un.shift();H.re=[];H.last=c;hBtns();}
+const hSoon=()=>{if(H.on){setTimeout(hSeen,0);setTimeout(hSeen,220);}};
+['click','change','pointerup','keyup'].forEach(t=>document.addEventListener(t,hSoon,true));
+function hEnd(){if(!H.on)return;hSeen();H.on=false;if(snap()!==H.base){const L=prevs().filter(x=>x.s!==H.base);L.unshift({at:Date.now(),s:H.base});try{localStorage.setItem(PREV,JSON.stringify(L.slice(0,6)));}catch(e){}}hBtns();}
+function hPut(s){
+  const a=JSON.parse(s);SNAP.forEach((k,i)=>{try{if(a[i]==null)localStorage.removeItem(k);else localStorage.setItem(k,a[i]);}catch(e){}});
+  save(load());H.last=snap();   /* date + envoi dans le compte */
+  document.body.classList.remove('kc-nav-right');applyAll();if(window.kcShortcutsRender)window.kcShortcutsRender();if(window.kcSimple&&window.kcSimple.redo)window.kcSimple.redo();
+  const p=$('kl-panel');if(p&&p.classList.contains('open'))draw();if(EDIT)decorate();fitSoon(60);hBtns();
+}
+function undo(){hSeen();if(!H.un.length)return;H.re.push(H.last);const re=H.re;hPut(H.un.pop());H.re=re;hBtns();}
+function redo(){if(!H.re.length)return;H.un.push(H.last);hPut(H.re.pop());hBtns();}
+function undoAll(){hSeen();if(H.last===H.base)return;H.un.push(H.last);H.re=[];hPut(H.base);if(typeof showNotif==='function')showNotif('Tout est comme avant tes changements','ok');}
+function hBtns(){document.querySelectorAll('[data-h7]').forEach(b=>{const k=b.dataset.h7;b.disabled=k==='un'?!H.un.length:k==='re'?!H.re.length:k==='all'?H.last===H.base:!prevs().length;});}
+const h7=(k,ic,t)=>`<button type="button" class="k207-u" data-h7="${k}" title="${t}" aria-label="${t}"><span class="ms">${ic}</span></button>`;
+const H7=()=>`<span class="k207-us">${h7('un','undo','Annuler le dernier changement (Cmd+Z)')}${h7('re','redo','Rétablir (Cmd+Maj+Z)')}${h7('prev','history','Revenir à une mise en page d’avant')}</span>`;
+function prevPop(btn){
+  if($('k207-prev')){closePop();return;}hSeen();
+  const L=prevs(),d=t=>new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+  popAt('k207-prev',btn,`<div class="kh-epop-h"><b>Remettre comme avant</b></div>
+    ${H.on&&H.last!==H.base?'<button type="button" class="kh-epop-i" data-h7p="base"><span class="ms">undo</span><span>Avant mes changements d’aujourd’hui</span></button>':''}
+    ${L.map((x,i)=>`<button type="button" class="kh-epop-i" data-h7p="${i}"><span class="ms">history</span><span>Avant le ${d(x.at)}</span></button>`).join('')}`,btn.getBoundingClientRect().top>innerHeight/2);
+}
+document.addEventListener('click',e=>{
+  const p=e.target.closest('[data-h7p]'),b=e.target.closest('[data-h7]');if(!p&&!b)return;e.preventDefault();e.stopImmediatePropagation();
+  if(p){const k=p.dataset.h7p;closePop();if(k==='base')undoAll();else{const x=prevs()[+k];if(x){hSeen();H.un.push(H.last);H.re=[];hPut(x.s);if(typeof showNotif==='function')showNotif('Mise en page remise. « Annuler » pour revenir','ok');}}return;}
+  const k=b.dataset.h7;if(k==='un')undo();else if(k==='re')redo();else if(k==='all')undoAll();else prevPop(b);
+},true);
+document.addEventListener('pointerdown',e=>{const p=$('k207-prev');if(p&&!p.contains(e.target)&&!e.target.closest('[data-h7="prev"]'))closePop();},true);
+document.addEventListener('keydown',e=>{if(!H.on||!(e.metaKey||e.ctrlKey)||String(e.key).toLowerCase()!=='z'||/^(INPUT|TEXTAREA)$/.test((e.target||{}).tagName||'')&&e.target.type!=='checkbox')return;e.preventDefault();e.stopPropagation();if(e.shiftKey)redo();else undo();},true);
+
 /* ───────── Panneau ───────── */
 /* v206 (26 déc. 2026) : « 3 menus plus simples » → un seul panneau, trois pages identiques (Raccourcis, Menu, Boutons du haut) : une ligne = une icône,
    un nom, un interrupteur ; ce qui est allumé en haut, le reste dessous, les réglages rares repliés. Il s'ouvre sous la barre du haut, qui reste visible.
@@ -356,7 +396,7 @@ function panel(){
   p.innerHTML=`<header class="kl-h"><div><b class="k6-h1"></b><small class="k6-h2"></small></div><button class="kl-x" data-a="close" aria-label="Fermer"><span class="ms">close</span></button></header>
     <nav class="k6-tabs" aria-label="Ce que tu règles"><button type="button" data-t="short">Raccourcis</button><button type="button" data-t="nav">Menu</button><button type="button" data-t="bar">Barre du bas</button><button type="button" data-t="top">Boutons du haut</button></nav>
     <div class="kl-body" id="kl-body"></div>
-    <footer class="kl-f"><button class="k6-reset" data-a="reset">Remettre comme au début</button><span style="flex:1"></span><button class="btn btn-p" data-a="close">Terminé</button></footer>`;
+    <footer class="kl-f">${H7()}<button class="k6-reset" data-a="reset">Remettre comme au début</button><span style="flex:1"></span><button class="btn btn-p" data-a="close">Terminé</button></footer>`;
   document.body.appendChild(p);
   p.addEventListener('click',onClick);
   p.addEventListener('input',onInput);
@@ -373,9 +413,9 @@ function open(t){
   const p=panel();
   if((tab==='home'||tab==='short')&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');
   const tb=document.querySelector('header.topbar'),r=tb&&!isPhone()?tb.getBoundingClientRect():null;p.style.top=r&&r.top>=0&&r.bottom<120?Math.round(r.bottom)+'px':'';
-  draw();requestAnimationFrame(()=>p.classList.add('open'));document.body.classList.add('kl-open');
+  hStart();draw();hBtns();requestAnimationFrame(()=>p.classList.add('open'));document.body.classList.add('kl-open');
 }
-function close(){const p=$('kl-panel');if(p)p.classList.remove('open');document.body.classList.remove('kl-open');}
+function close(keep){const p=$('kl-panel');if(p)p.classList.remove('open');document.body.classList.remove('kl-open');if(!EDIT&&keep!==1)hEnd();closePop();}
 window.kcLayoutOpen=open;window.kcLayoutClose=close;
 function draw(){
   const p=panel(),b=$('kl-body'),T=TITLES[tab],sc=b.scrollTop,same=b.dataset.tab===tab;b.dataset.tab=tab;
@@ -474,7 +514,7 @@ function onClick(e){
     if(tab==='nav'){document.body.classList.remove('kc-nav-right');}
     if(tab==='bar')document.querySelectorAll('.bnav > .ni').forEach(x=>x.style.order='');
     applyAll();draw();
-    if(typeof showNotif==='function')showNotif('Mise en page d’origine remise','ok');
+    if(typeof showNotif==='function')showNotif('Mise en page d’origine remise. « Annuler » pour revenir','ok');
   }
 }
 
@@ -564,16 +604,17 @@ function toolbar(on){
   if(!on){if(t)t.remove();return;}
   if(!t){t=document.createElement('div');t.id='kh-etool';t.className='kh-etool';document.body.appendChild(t);}
   t.innerHTML=`<span class="ms">open_with</span><span class="kh-etool-t"><b>Mode édition</b><small>Glisse les cadres · tire leurs bords · change la barre du haut</small></span>
+    ${H7()}
     <button type="button" class="btn btn-g" data-e="space"><span class="ms">straighten</span>Espaces</button>
     <button type="button" class="btn btn-g" data-e="more"><span class="ms">tune</span>Plus d’options</button>
-    <button type="button" class="btn btn-g" data-e="reset"><span class="ms">restart_alt</span>Réinitialiser</button>
+    <button type="button" class="btn btn-g" data-e="reset"><span class="ms">restart_alt</span>Comme au début</button>
     <button type="button" class="btn btn-p" data-e="done"><span class="ms">check</span>Terminé</button>`;
 }
 window.kcHomeEdit=function(on){
   on=on===undefined?!EDIT:!!on;
   if(on===EDIT){if(on)decorate();return;}
   EDIT=on;document.body.classList.toggle('kh-editing',on);
-  if(on){if(document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');close();decorate();toolbar(true);}
+  if(on){if(document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');hStart();close(1);decorate();toolbar(true);hBtns();}
   else{undecorate();toolbar(false);close();}
   fitSoon(260);
 };
@@ -742,7 +783,7 @@ document.addEventListener('click',e=>{
     else if(a==='modes'){if(window.kcShortcutsPick)kcShortcutsPick();}
     else if(a==='done')kcHomeEdit(false);
     else if(a==='more'){kcHomeEdit(false);open(isPhone()?'bar':'nav');}
-    else if(a==='reset'){const o=load();delete o.home;delete o.homeGap;delete o.homeMax;delete o.nav;delete o.top;save(o);document.body.classList.remove('kc-nav-right');applyAll();decorate();if(typeof showNotif==='function')showNotif('Mise en page d’origine remise','ok');}
+    else if(a==='reset'){const o=load();delete o.home;delete o.homeGap;delete o.homeMax;delete o.nav;delete o.top;save(o);document.body.classList.remove('kc-nav-right');applyAll();decorate();if(typeof showNotif==='function')showNotif('Mise en page d’origine remise. « Annuler » pour revenir','ok');}
     else if(a==='tbrm'){const it=b.closest('[data-tb]');if(it){tbRemove(it.dataset.tb);decorateTop();}}
     else if(a==='tbadd'){if($('kc-tb-pop'))closePop();else tbPop();}
     else if(a==='tbput'){if(tbAdd(b.dataset.id)){decorateTop();tbPop();}}

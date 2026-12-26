@@ -124,5 +124,5 @@ function sync(){
 /* suit les changements d'écran (showScreen met body[data-screen]) */
 new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 window.kcBuddySet=function(v){SS('kp_buddy',v?'1':'0');sync();};
-window.kcBuddyOn=on;
+window.kcBuddyOn=on;window.kcBuddy={redraw(){if(!$('kbd'))return;B.last='';setFace(B.sleeping?'dodo':null);}};   /* v207 */
 })();

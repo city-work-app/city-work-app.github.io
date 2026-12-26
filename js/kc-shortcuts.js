@@ -154,13 +154,18 @@ window.kcFullscreen=fsToggle;
 function remoteOn(){try{return !!(window.spGetState&&window.spGetState().on);}catch(e){return false;}}
 /* v86 : les touches Musique marchent aussi avec le lecteur « colle ta playlist » (kc-music.js) */
 function spOn(){try{return remoteOn()||!!(window.kcMusicCanCtl&&window.kcMusicCanCtl());}catch(e){return false;}}
-function mus(a,ic,t){if(remoteOn()||!window.kcMusicCtl)return false;const r=window.kcMusicCtl(a);if(a==='play'){spToast(r?'play_arrow':'pause',r?'Lecture':'Pause');}else spToast(ic,t);return true;}
+function mus(a,ic,t){if(remoteOn()||!window.kcMusicCtl)return false;const r=window.kcMusicCtl(a);if(r==='liste'){spToast('playlist_add_check','Active « Playlist entière » dans le lecteur');return true;}if(a==='play'){spToast(r?'play_arrow':'pause',r?'Lecture':'Pause');}else spToast(ic,t);return true;}
 function spToast(ic,t){
   let el=$('ksp-toast');if(!el){el=document.createElement('div');el.id='ksp-toast';el.className='ksp-toast';document.body.appendChild(el);}
   el.innerHTML=`<span class="ms">${ic}</span><span>${esc(t)}</span>`;el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
   clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1600);
 }
-function spVol(d){const st=window.spGetState?window.spGetState():{};const v=Math.max(0,Math.min(100,Math.round((+st.vol||50)+d)));try{window.spVolumeInput&&window.spVolumeInput(v);window.spVolumeCommit&&window.spVolumeCommit(v);}catch(e){}spToast(v?'volume_up':'volume_off','Volume '+v+' %');}
+/* v207 : titre du lecteur du site (Spotify intégré) quand le compte relié ne joue rien */
+function siteSp(){try{const g=window.spGetState?window.spGetState():{},m=window.kcMusicState&&window.kcMusicState();return m&&m.on&&m.id&&!(g.on&&g.has)?m:null;}catch(e){return null;}}
+function siteLike(w){const m=siteSp();if(!m)return false;const r=window.kcMusicLike(w),t=m.vt?' « '+m.vt+' »':'';spToast(w?'favorite':'heart_minus',(w?(r==='deja'?'Déjà dans tes titres aimés':'Ajouté à tes titres aimés'):(r==='deja'?'Pas dans tes titres aimés':'Enlevé de tes titres aimés'))+t);return true;}
+function spVol(d){
+  if(!remoteOn()&&window.kcMusicState){const v=window.kcMusicVol?window.kcMusicVol(d):null;if(v!=null){spToast(v?'volume_up':'volume_off','Volume '+v+' %');return;}spToast('volume_up','Volume : utilise les touches de ton appareil');return;}
+  const st=window.spGetState?window.spGetState():{};const v=Math.max(0,Math.min(100,Math.round((+st.vol||50)+d)));try{window.spVolumeInput&&window.spVolumeInput(v);window.spVolumeCommit&&window.spVolumeCommit(v);}catch(e){}spToast(v?'volume_up':'volume_off','Volume '+v+' %');}
 /* touches natives de content.js qui doivent être « coupées » si on les a réattribuées */
 const NATIVE_ALIAS={'+':['+','='],'Space':['Space']};
 const RUN={
@@ -178,13 +183,13 @@ const RUN={
   sp_next:()=>{if(mus('next','skip_next','Suivant'))return;fn('spotifyNext');spToast('skip_next','Morceau suivant');},
   sp_prev:()=>{if(mus('prev','skip_previous','Précédent'))return;fn('spotifyPrev');spToast('skip_previous','Morceau précédent');},
   sp_up:()=>spVol(10),sp_down:()=>spVol(-10),
-  sp_like:()=>{if(!window.spLikeNow)return;spToast('favorite','J’aime…');window.spLikeNow().then(r=>{
+  sp_like:()=>{if(siteLike(true))return;if(!window.spLikeNow)return;spToast('favorite','J’aime…');window.spLikeNow().then(r=>{
     const st=window.spGetState?window.spGetState():{},t=st.track?' « '+st.track+' »':'';
     if(r==='ok')spToast('favorite','Ajouté à tes Titres likés'+t);
     else if(r==='deja')spToast('favorite','Déjà dans tes Titres likés'+t);
     else if(r==='none')spToast('music_off','Aucun morceau à liker');
     else spToast('error','Spotify a refusé · reconnecte Spotify si ça continue');}).catch(()=>spToast('error','Spotify ne répond pas'));},
-  sp_unlike:()=>{if(!window.spUnlikeNow)return;spToast('heart_minus','J’enlève…');window.spUnlikeNow().then(r=>{
+  sp_unlike:()=>{if(siteLike(false))return;if(!window.spUnlikeNow)return;spToast('heart_minus','J’enlève…');window.spUnlikeNow().then(r=>{
     const st=window.spGetState?window.spGetState():{},t=st.track?' « '+st.track+' »':'';
     if(r==='ok')spToast('heart_minus','Enlevé de tes Titres likés'+t);
     else if(r==='deja')spToast('heart_minus','Pas dans tes Titres likés'+t);
@@ -222,7 +227,7 @@ window.addEventListener('keydown',e=>{
   const ov=$('search-overlay');if(ov&&ov.classList.contains('open'))return;
   const c=combo(e);if(!c)return;
   /* « Mes notes » ouvertes par-dessus la page : I les ferme, les autres touches ne font rien derrière */
-  if($('knt-w')){if(e.key==='Escape')return;if(c===keyOf(ACT.find(a=>a.id==='notes'))&&!$('knt-v')&&!$('knt-ai')){e.preventDefault();RUN.notes();}e.stopImmediatePropagation();return;}
+  if($('knt-w')){if(e.key==='Escape')return;if(c===keyOf(ACT.find(a=>a.id==='notes'))&&!$('knt-v')&&!$('knt-ai')&&!$('knt-tt')){e.preventDefault();RUN.notes();}e.stopImmediatePropagation();return;}
   const sp=spOn();
   const hit=LST().find(a=>(!a.quiz||inQuiz)&&(!a.sp||sp)&&(!a.spr||remoteOn())&&keyOf(a)===c);
   if(hit){e.preventDefault();e.stopImmediatePropagation();try{RUN[hit.id]();}catch(err){console.warn(err);}return;}

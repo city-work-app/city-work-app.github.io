@@ -740,6 +740,7 @@ function gamAvatarSVG(ch,size){
   /* grenouille : ses yeux sont tout en haut, le chapeau se pose au-dessus, entre eux */
   if(frog&&hat&&!/^(casque|bandeau|aureole)$/.test(ch.hat))hat=`<g transform="translate(17 1) scale(.66)">${hat}</g>`;
   let hd=back+body+(dressed?'':belly)+feet+top+eyes+cheeks+mouth+face+hat;
+  if(size==='parts')return {hat:ch.hat,c,dk,lt,sp,dressed,back,top,belly,eyes,cheeks,mouth,face,outfit,backO,feetC,bc,arm};   /* v207 : les morceaux du dessin, pour la version 3D (house.js, buildChar) */
   const low=x=>`<g transform="translate(4.5 9.4) scale(.91 .9)">${x}</g>`;   /* le corps reste plus petit que la tête */
   if(dressed)hd=`<g transform="translate(5 -4.6) scale(.9)">${hd}</g>`;
   return `<svg class="gam-av-svg" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">${dressed?low(backO+torso):''}${hd}${dressed?low(outfit):''}</svg>`;
@@ -950,7 +951,8 @@ function gamSaveCharacter(){
   gam.char=gamNormChar(_gamDraftChar);gam.charChosen=true;gamSave();
   closeModal('modal-gam-char');gamRefreshUI();
   if(_houseMod&&!_houseVisit)_houseMod.update({char:gam.char});
-  if(typeof socialPushProfile==='function')socialPushProfile();
+  if(typeof socialPushProfile==='function')socialPushProfile(true);
+  document.dispatchEvent(new CustomEvent('kc-char'));   /* v207 : redessiné partout (kc-v207.js) */
   showNotif('Personnage enregistré !','ok');
 }
 
@@ -1033,7 +1035,7 @@ function _houseLoad(){
   if(!_houseLoading){
     _houseLoading=new Promise((res,rej)=>{
       if(window.KineHouseReady)return res(window.KineHouseReady);
-      const s=document.createElement('script');s.src='js/house.js?v=9';
+      const s=document.createElement('script');s.src='js/house.js?v=10';
       s.onload=()=>window.KineHouseReady?res(window.KineHouseReady):rej(new Error('house.js chargé mais vide'));
       s.onerror=()=>rej(new Error('fichier js/house.js introuvable'));
       document.head.appendChild(s);

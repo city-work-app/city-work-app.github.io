@@ -134,7 +134,7 @@ function setSimple(on,say){SS('kp_simple',on?'1':'0');css();D.querySelectorAll('
   if(say&&typeof showNotif==='function')showNotif(on?'Mode simple allumé : l’essentiel à l’écran':'Mode simple éteint : tous les boutons sont là','ok');}
 /* v206 : hides('nav'|'top', id) = page ou bouton rangé dans « Plus d'outils » en ce moment ; pin(…, true) = le garder dans la barre */
 const itemOf=(bar,id)=>BARS[bar].items.find(x=>x[1].includes('"'+id+'"'));
-window.kcSimple={on:simple,set:setSimple,open,
+window.kcSimple={on:simple,set:setSimple,open,redo:()=>css(),
   hides(bar,id){const it=itemOf(bar,id);return !!it&&hiddenIn(bar,it,phone(),simple(),keep());},
   pin(bar,id,on){const it=itemOf(bar,id);if(!it||!simple()&&on)return;const k=bar+':'+it[0],a=keep().filter(x=>x!==k);if(on)a.push(k);SS('kp_simple_keep',JSON.stringify(a));css();}};
 /* v206 : « ? » discret sur la carte du profil (avant : deux lignes en bas du menu) → aide, visite, avis, mode simple */
