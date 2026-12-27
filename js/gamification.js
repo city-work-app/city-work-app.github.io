@@ -835,6 +835,7 @@ function gamToggleProfileMenu(e){
   if(e)e.stopPropagation();
   const m=document.getElementById('gam-menu');if(!m)return;
   if(m.classList.contains('open')){m.classList.remove('open');return;}
+  if(window.kcGate&&window.kcGate('niveau'))return;   /* v213 */
   _gamRenderMenu();m.classList.add('open');
 }
 function _gamCloseMenu(){const m=document.getElementById('gam-menu');if(m)m.classList.remove('open');}

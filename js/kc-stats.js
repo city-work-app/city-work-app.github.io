@@ -27,10 +27,10 @@ let range=(()=>{try{return localStorage.getItem('kst_range')||'30';}catch(e){ret
 if(!RANGES.some(r=>r[0]===range))range='30';
 /* v143 : ce qu'on regarde — '' = ce qui compte dans l'objectif, '*' = tout, sinon un type (q, a, f, m, v) */
 const KDS=window.KC_KINDS||[['q','QCM','quiz']],ALLK=KDS.map(k=>k[0]);
-let VIEW='';
+let VIEW='',SUBJ=false;
 const kinds=()=>VIEW==='*'?ALLK:VIEW?[VIEW]:kcGoalKinds();
 const sameGoal=()=>kinds().join()===kcGoalKinds().join();
-const UNIT=()=>{const k=kinds();return k.length===1&&k[0]==='f'?'carte':k.length===1&&k[0]==='m'?'idée':'question';};
+const UNIT=()=>{if(SUBJ)return 'question';const k=kinds();return k.length===1&&k[0]==='f'?'carte':k.length===1&&k[0]==='m'?'idée':'question';};
 const pl=(n,w,ws)=>nf(n)+' '+(n>1?(ws||w+'s'):w);
 const kd=k=>new Date(k+'T12:00:00');
 const fmtD=k=>{const d=kd(k);return d.getDate()+' '+MON[d.getMonth()];};
@@ -81,7 +81,7 @@ const niceMax=v=>{if(v<=5)return 5;const p=Math.pow(10,Math.floor(Math.log10(v))
 
 /* ── 1. Activité (barres HTML, bulle au survol) ── */
 /* détail d'un jour : « QCM 45, annales 20 » (si plusieurs types sont affichés) */
-function partsTxt(ks){const K=kinds();if(K.length<2)return '';const t={};ks.forEach(k=>{const p=kcDayParts(k);K.forEach(x=>{t[x]=(t[x]||0)+(p[x]||0);});});const L=KDS.filter(k=>t[k[0]]);if(!L.length||(L.length===1&&L[0][0]==='q'))return '';return ' · '+L.map(k=>k[1]+' : '+nf(t[k[0]])).join(', ');}
+function partsTxt(ks){const K=kinds();if(SUBJ||K.length<2)return '';const t={};ks.forEach(k=>{const p=kcDayParts(k);K.forEach(x=>{t[x]=(t[x]||0)+(p[x]||0);});});const L=KDS.filter(k=>t[k[0]]);if(!L.length||(L.length===1&&L[0][0]==='q'))return '';return ' · '+L.map(k=>k[1]+' : '+nf(t[k[0]])).join(', ');}
 function activity(D,days){
   const U=UNIT();
   const today=new Date(),weekly=days>90;let pts=[];
@@ -185,8 +185,62 @@ function kTabs(P){
   return b('*','select_all','Tout',all,VIEW==='*'||(!VIEW&&!gl))+(gl&&!one?b('','flag',gl,gk.reduce((s,k)=>s+t[k],0),!VIEW,'Ce qui compte dans ton objectif'):'')+KDS.map(k=>b(k[0],k[2],k[1],t[k[0]],VIEW===k[0]||(!VIEW&&one&&gk[0]===k[0]))).join('');
 }
 window.kcStatsGoalChanged=()=>{VIEW='';render();};
+/* ═════ v213 (27 déc. 2026) : statistiques d'UNE matière (« Statistiques » depuis la page d'une matière, window._kcStFor) ═════
+   Jour par jour : journal kcu_an (kc-an.js), réponses comptées par cours. Temps d'avant la v213 : partagé selon le nombre de réponses. */
+function subjData(fid){
+  const D=data(),C=D.cs.filter(c=>c.folderId===fid),ids=new Set(C.map(c=>c.id)),dc={},day={},byC={},A=window.kcAnDays?window.kcAnDays():{};
+  for(const k in A)for(const dev in A[k]){const x=A[k][dev]||{};for(const c in x.c||{}){if(!ids.has(c))continue;const [n,ok,s]=x.c[c],o=day[k]||(day[k]={t:0,c:0,secs:0,n:1});dc[k]=(dc[k]||0)+n;o.t+=n;o.c+=ok;o.secs+=s!=null?s:x.n?(x.s||0)*n/x.n:0;const b=byC[c]||(byC[c]={n:0,k:0,last:''});b.n+=n;b.k+=ok;if(k>b.last)b.last=k;}}
+  return Object.assign(D,{C,ids,dc,dcG:dc,dcA:dc,day,byC,same:false,sub:1,qs:D.qs.filter(q=>ids.has(q.courseId)&&!D.boy(q.id))});
+}
+function renderSubj(root,f){
+  SUBJ=true;let h='';try{h=subjHTML(f);}finally{SUBJ=false;}root.innerHTML=h;
+}
+function subjHTML(f){
+  const D=subjData(f.id),days=+range,R=RANGES.find(r=>r[0]===range),per=R[1],today=new Date(),Q=D.qs,N=Q.length;
+  const sum=off=>{let n=0,c=0,s=0,a=0;for(let i=0;i<days;i++){const k=dk(addD(today,-i-off*days)),o=D.day[k];if(o&&o.t){n+=o.t;c+=o.c;s+=o.secs;a++;}}return {n,s,a,r:n?c/n*100:null};};
+  const P=sum(0),V=sum(1),cnt={acquired:0,easy:0,medium:0,hard:0,new:0};Q.forEach(q=>{const d=D.gd(q.id);cnt[d in cnt?d:'new']++;});
+  const tot=N||1,mast=Math.round((cnt.acquired+cnt.easy+cnt.medium)/tot*100),seen=N?Math.round((N-cnt.new)/tot*100):0;
+  const parts=[['Acquises','Réussies 2 fois de suite',cnt.acquired,'#22C55E'],['Faciles','Réussies du premier coup, à confirmer une 2e fois',cnt.easy,'#A3E635'],['Moyennes','Réussies la dernière fois, ratées juste avant',cnt.medium,'#F59E0B'],['Difficiles','Ratées la dernière fois',cnt.hard,'#EF4444'],['Jamais vues','Pas encore rencontrées en QCM',cnt.new,'color-mix(in srgb,var(--kc-ink-2) 30%,transparent)']];
+  window._ks3Hard=Q.filter(q=>D.gd(q.id)==='hard');
+  const weak=Q.map(q=>{const d=D.dd[q.id];return d&&d.attempts>=2?{q,r:(d.errors||0)/d.attempts,a:d.attempts}:null;}).filter(x=>x&&x.r>0).sort((a,b)=>b.r-a.r||b.a-a.a).slice(0,8);window._ks2Weak=weak.map(x=>x.q);
+  const last=Object.keys(D.dc).filter(k=>D.dc[k]>0).sort().pop(),SU=success(D,days),nCards=(G('flashcards',[])||[]).filter(c=>D.ids.has(c.courseId)).length;
+  const rows=D.C.map(c=>{const q=Q.filter(x=>x.courseId===c.id);let at=0,er=0,s=0,m=0,h=0;q.forEach(x=>{const d=D.dd[x.id];if(d&&d.attempts){at+=d.attempts;er+=d.errors||0;s++;}const g=D.gd(x.id);if(g==='acquired'||g==='easy'||g==='medium')m++;if(g==='hard')h++;});
+    return {c,n:q.length,seen:s,rate:at?Math.round((1-er/at)*100):null,mast:q.length?Math.round(m/q.length*100):0,hard:h,last:(D.byC[c.id]||{}).last||''};}).sort((a,b)=>(b.n>0)-(a.n>0)||a.mast-b.mast);
+  const lead=!N?'Cette matière n’a pas encore de question : importe un QCM pour voir ta progression.':!last&&seen?`Tu as déjà vu <b>${seen} %</b> des ${nf(N)} questions de cette matière. Tes prochains QCM s’afficheront ici jour par jour.`:!last?`Tu n’as pas encore fait de QCM dans cette matière. Elle a <b>${pl(N,'question')}</b>.`:!P.n?`Rien dans cette matière sur les ${esc(R[2].toLowerCase())}. Dernière fois : ${fmtDL(last).toLowerCase()}.`:`Sur les ${esc(R[2].toLowerCase())}, tu as répondu à <b>${pl(P.n,'question')}</b> de cette matière en <b>${pl(P.a,'jour')}</b>, avec <b class="z-${zone(P.r)}">${Math.round(P.r)} % de bonnes réponses</b>.`;
+  return `<header class="ks3-head">
+    <div class="ks3-hl"><button type="button" class="hub-back ks3-back" data-ks2="back" aria-label="Retour à la matière" data-t3="Retour à la matière"><span class="ms">arrow_back</span></button>
+      <div><p class="ks3-kick">Statistiques de la matière</p><h1 translate="no">${esc(f.name)}</h1></div></div>
+    <button type="button" class="btn btn-g" data-ks2="global"><span class="ms">bar_chart</span>Toutes les matières</button>
+    <div class="ks3-seg" role="tablist" aria-label="Période">${RANGES.map(([v,l,t])=>`<button class="${v===range?'on':''}" data-ks2="range" data-v="${v}" role="tab" aria-selected="${v===range}" data-t3="${esc(t)}">${l}</button>`).join('')}</div>
+  </header>
+  <p class="ks3-lead"><span class="ms">insights</span><span>${lead}</span></p>
+  <section class="ks3-kpis">
+    <div class="ks3-kpi"><div class="ks3-kpi-h"><span class="ms">quiz</span>Questions · ${per}</div><div class="ks3-kpi-v">${nf(P.n)}</div><div class="ks3-kpi-f">${delta(P.n,V.n)}<span>vs période d’avant</span></div></div>
+    <div class="ks3-kpi"><div class="ks3-kpi-h"><span class="ms">check_circle</span>Bonnes réponses · ${per}</div><div class="ks3-kpi-v z-${zone(P.r)}">${P.r==null?'—':Math.round(P.r)+'<small> %</small>'}</div><div class="ks3-kpi-f">${P.r==null?'<span>aucun QCM sur la période</span>':delta(P.r,V.r,'pt')+'<span>vs période d’avant</span>'}</div></div>
+    <div class="ks3-kpi"><div class="ks3-kpi-h"><span class="ms">schedule</span>Temps de QCM · ${per}</div><div class="ks3-kpi-v">${fmtDur(P.s)}</div><div class="ks3-kpi-f"><span>${P.a?'≈ '+fmtDur(P.s/P.a)+' par jour révisé':'pas encore de temps'}</span></div></div>
+    <div class="ks3-kpi"><div class="ks3-kpi-h"><span class="ms">event</span>Dernière révision</div><div class="ks3-kpi-v k213-kd">${last?fmtD(last):'—'}</div><div class="ks3-kpi-f"><span>${pl(D.C.length,'cours','cours')} · ${pl(nCards,'flashcard')}</span></div></div>
+  </section>
+  <section class="ks3-row">
+    <div class="ks3-card ks3-wide"><div class="ks3-card-h"><div><h2>Activité</h2><p>Questions de cette matière par ${days>90?'semaine':'jour'} · passe la souris sur une barre pour le détail</p></div></div>${activity(D,days)}</div>
+    <div class="ks3-card ks3-mastc"><div class="ks3-card-h"><div><h2>Maîtrise</h2><p>${N?`Où en sont tes ${pl(N,'question')}`:'Pas encore de question'}</p></div></div>
+      <div class="ks3-big"><b>${N?mast:0}<small>%</small></b><span>maîtrisées<br><em>${seen} % déjà vues</em></span></div>
+      <div class="ks3-stack">${parts.map(p=>p[2]?`<i style="flex:${p[2]};background:${p[3]}" data-t3="${esc(p[0]+' : '+nf(p[2])+' ('+Math.round(p[2]/tot*100)+' %)')}"></i>`:'').join('')}</div>
+      <ul class="ks3-legend">${parts.map(p=>`<li data-t3="${esc(p[1])}"><i style="background:${p[3]}"></i><span><b>${p[0]}</b><small>${p[1]}</small></span><em>${nf(p[2])}</em></li>`).join('')}</ul>
+      ${cnt.hard?`<button class="btn btn-p ks3-sm" data-ks2="allhard"><span class="ms">bolt</span>Réviser les difficiles (${Math.min(40,cnt.hard)})</button>`:''}</div>
+  </section>
+  <section class="ks3-card"><div class="ks3-card-h"><div><h2>Réussite au fil du temps</h2><p>% de bonnes réponses ${days>30?'chaque semaine':'chaque jour où tu as fait des QCM de cette matière'}</p></div></div>${SU.html}</section>
+  <section class="ks3-card"><div class="ks3-card-h"><div><h2>Par cours</h2><p>Les moins maîtrisés en premier · clique pour ouvrir le cours</p></div></div>
+    ${rows.length?`<div class="ks3-subj"><div class="ks3-subj-h"><span>Cours</span><span>Vues</span><span>Bonnes réponses</span><span>Maîtrise</span><span></span></div>${rows.map(x=>`<div class="ks3-subj-r" data-ks2="course" data-v="${esc(x.c.id)}" role="button" tabindex="0">
+        <span class="ks3-subj-n"><i style="background:${esc(f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(x.c.name)}</span></span>
+        <span class="ks3-num">${nf(x.seen)}<small> / ${nf(x.n)}</small></span><span class="ks3-num z-${zone(x.rate)}">${x.rate==null?'—':x.rate+' %'}</span>
+        <span class="ks3-mbar2"><span><i style="width:${x.mast}%"></i></span><b>${x.mast} %</b></span>
+        <span>${x.hard?`<button class="ks3-pill" data-ks2="chard" data-v="${esc(x.c.id)}" data-t3="Réviser les questions difficiles de ce cours"><span class="ms">bolt</span>${pl(x.hard,'difficile')}</button>`:x.n?'<span class="ks3-ok" data-t3="Aucune question difficile"><span class="ms f">verified</span></span>':''}</span></div>`).join('')}</div>`:'<div class="ks3-empty"><span class="ms">folder_open</span>Cette matière n’a pas encore de cours.</div>'}</section>
+  <section class="ks3-card"><div class="ks3-card-h"><div><h2>À retravailler</h2><p>Les questions de cette matière où tu te trompes le plus souvent</p></div>${weak.length?`<button class="btn btn-p ks3-sm" data-ks2="weak"><span class="ms">play_arrow</span>Réviser ces ${weak.length}</button>`:''}</div>
+    ${weak.length?`<ol class="ks3-weak">${weak.map(x=>{const c=D.C.find(y=>y.id===x.q.courseId),ok=Math.round((1-x.r)*100);return `<li translate="no"><div><b>${esc(String(x.q.question||'').slice(0,120))}${String(x.q.question||'').length>120?'…':''}</b><small>${esc(c&&c.name||'')}</small></div><span class="ks3-rate z-${zone(ok)}">${Math.round((1-x.r)*x.a)}/${x.a}</span></li>`;}).join('')}</ol>`:'<div class="ks3-empty"><span class="ms">sentiment_satisfied</span>Rien à signaler : aucune question ratée plusieurs fois.</div>'}</section>`;
+}
 function render(){
   const root=$('ks2-root');if(!root)return;
+  {const f=window._kcStFor&&(G('folders',[])||[]).find(x=>x.id===window._kcStFor);if(f){root.classList.add('ks3');renderSubj(root,f);return;}}
   root.classList.add('ks3');
   const D=data(),days=+range,P=periodStats(D,days,0),Q=periodStats(D,days,1),S=streaks(D);
   const R=RANGES.find(r=>r[0]===range),per=R[1],perL=R[2];
@@ -335,9 +389,13 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-ks2]');if(!b||!b.closest('#ks2-root'))return;
   const a=b.dataset.ks2,v=b.dataset.v;hideT();
   if(a==='kind'){VIEW=v;render();return;}
+  if(a==='back'){if(typeof navBack==='function')navBack();else showScreen('matieres-hub');return;}
+  if(a==='global'){window._kcStFor=null;render();window.scrollTo(0,0);return;}
+  if(a==='course'){if(typeof openCourse==='function')openCourse(v);return;}
   if(a==='range'){range=v;try{localStorage.setItem('kst_range',v);}catch(_){}render();return;}
   const go=(qs,title)=>{if(qs.length&&typeof launchS==='function'){try{rBack='profil';}catch(_){}launchS(qs,title,false,false,true,false,false);}};
   if(a==='hard'){e.stopPropagation();const D=data(),cids=new Set(D.cs.filter(c=>c.folderId===v).map(c=>c.id)),qs=D.qs.filter(q=>cids.has(q.courseId)&&!D.boy(q.id)&&D.gd(q.id)==='hard');go(typeof shuffle==='function'?shuffle(qs):qs,'Questions difficiles');return;}
+  if(a==='chard'){e.stopPropagation();const D=data(),qs=D.qs.filter(q=>q.courseId===v&&!D.boy(q.id)&&D.gd(q.id)==='hard');go(typeof shuffle==='function'?shuffle(qs):qs,'Questions difficiles');return;}
   if(a==='allhard'){const qs=(window._ks3Hard||[]).slice();go((typeof shuffle==='function'?shuffle(qs):qs).slice(0,40),'Questions difficiles');return;}
   if(a==='open'){if(typeof openFolder==='function')openFolder(v);return;}
   if(a==='weak'){go((window._ks2Weak||[]).slice(),'À retravailler');}

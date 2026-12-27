@@ -3,6 +3,7 @@
    Rien n'est public : base IndexedDB kine-notes sur l'appareil + son propre compte (kc-sync.js, table kp_sync lisible par lui seul).
    v194 : « Prompt pour Claude » : une IA (Gemini, sinon Groq, sinon l'IA sans clé) réécrit la note en demande claire, gardée dans n.pr.
    Une note = {id,t:texte,p:[{id,b:ArrayBuffer,mt,w,h}],at,up,done:0|date,s:page ouverte,dv:'tel'|'ordi',pr:{t,q:[{q,a}],qa:[{q,a}],k}}.
+   v213 : bug / changement / petite demande = trois formes (SYS), « Où regarder » écrit par le site (spot, table F de kc-site-plan.js), notes rangées par page (byPage), meilleur modèle Gemini qui réfléchit pour une note longue ou avec photos (big, pow).
    v207 : dictée au micro (kcMic, kc-oral.js), « un seul prompt pour toutes mes notes » (allOpen), photos copiées avec le prompt (planches numérotées, sheets). Le brouillon reste sur l'appareil (kine-notes-br, pas envoyé). */
 (function(){
 'use strict';
@@ -133,19 +134,30 @@ Règles :
 Forme, en texte simple (pas de gras, pas de titre #), sans introduction :
 Une phrase qui résume tout. Puis, pour CHAQUE demande, un bloc numéroté :
 1. Le nom court de la demande
+La suite du bloc dépend de la demande :
+a) PETITE demande (une couleur, une taille, un mot, une icône, enlever, déplacer ou renommer une seule chose) : UNE seule ligne en plus.
+Où : la page et l'élément. Le nom court de la demande dit déjà tout ce qu'il veut (exemple : « le bouton Valider en vert » → « 2. Bouton « Valider » en vert », puis la ligne « Où », et c'est fini). N'écris ni « Aujourd'hui », ni « Ce que je veux », ni « C'est réussi si ».
+b) BUG (quelque chose ne marche pas, disparaît, plante, saccade, affiche une erreur ou n'importe quoi) :
+Où : la page et l'élément (téléphone ou ordinateur si c'est dit).
+Ce que je faisais juste avant : seulement s'il le dit, sinon « pas précisé ».
+Ce qui se passe : le problème, tel qu'on le voit.
+Ce qui devrait se passer : le comportement normal.
+À chaque fois : oui, non ou parfois, seulement s'il le dit, sinon « pas précisé ».
+c) CHANGEMENT ou NOUVEAUTÉ :
 Où : la page et l'élément (téléphone ou ordinateur si c'est dit).
 Aujourd'hui : ce qui gêne.
 Ce que je veux : le résultat attendu.
 C'est réussi si : ce que Claude peut vérifier en regardant l'écran.
+N'écris jamais deux fois la même idée : si une ligne répète une autre, enlève-la. N'écris jamais (a), (b), (c) ni le mot « petite demande ».
 Puis, seulement s'il y a des interdits, une ligne « À ne pas toucher : … ».
 
 Puis une ligne contenant seulement ===DEJA=== et, dessous, 0 à 3 lignes commençant par « - » : ce qu'il demande et qui existe DÉJÀ d'après le plan, avec l'endroit exact où le trouver, ou la touche déjà prise. Chaque ligne finit par la preuve entre [[ ]] : 3 à 12 mots recopiés du plan sans rien changer. Pas de preuve dans le plan = n'écris pas la ligne. N'invente jamais un réglage. Tu le tutoies. Seulement si le plan le dit clairement et que c'est bien la même chose : une page qui existe et qu'il veut changer n'est pas « déjà là », et un défaut à réparer non plus. Garde quand même la demande dans le prompt. Sinon écris « rien ».
 
-Puis une ligne contenant seulement ===QUESTIONS=== et, dessous, 0 à 3 questions courtes, une par ligne commençant par « - ». Tu tutoies le propriétaire. Seulement ce qui changerait vraiment le travail et n'est ni dans la note ni dans ses réponses. Si la note juge sans expliquer (« moche », « nul », « en mieux »), demande ce qui gêne. Ne demande jamais comment le site est fait aujourd'hui (Claude le voit tout seul) : seulement ses goûts et ses choix. Sinon écris « aucune ».
+Puis une ligne contenant seulement ===QUESTIONS=== et, dessous, 0 à 3 questions courtes, une par ligne commençant par « - ». Tu tutoies le propriétaire. Seulement ce qui changerait vraiment le travail et n'est ni dans la note ni dans ses réponses. Pour un bug, si la note ne dit pas ce qu'il faisait juste avant, ou si ça arrive à chaque fois, demande-le (une seule question pour les deux) : c'est ce qui permet de retrouver la panne. Pour une petite demande claire, aucune question. Si la note juge sans expliquer (« moche », « nul », « en mieux »), demande ce qui gêne. Ne demande jamais comment le site est fait aujourd'hui (Claude le voit tout seul) : seulement ses goûts et ses choix. Sinon écris « aucune ».
 
-Exemple. Note : « le menu a gauche il prend trop de place sur mon ordi et jaimerai que la recherche souvre quand je tape s. garde les icone comme ça »
+Exemple. Note : « le menu a gauche il prend trop de place sur mon ordi et jaimerai que la recherche souvre quand je tape s. garde les icone comme ça. la croix des fenetre plus grosse. et des fois ma photo de profil disparait »
 Réponse :
-Je voudrais que le menu de gauche prenne moins de place et que la touche S ouvre la recherche.
+Je voudrais un menu de gauche plus étroit, la touche S pour la recherche, une croix plus grosse dans les fenêtres, et que ma photo de profil ne disparaisse plus.
 
 1. Menu de gauche moins large
 Où : le menu de gauche, sur ordinateur.
@@ -159,11 +171,22 @@ Aujourd'hui : la touche S n'ouvre pas la recherche.
 Ce que je veux : quand j'appuie sur S, la recherche s'ouvre.
 C'est réussi si : S ouvre la recherche, sauf quand je suis en train d'écrire du texte.
 
+3. Croix de fermeture plus grosse
+Où : en haut à droite de toutes les fenêtres.
+
+4. Bug : ma photo de profil disparaît
+Où : ma photo de profil.
+Ce que je faisais juste avant : pas précisé.
+Ce qui se passe : la photo n'est plus là.
+Ce qui devrait se passer : elle reste toujours affichée.
+À chaque fois : non, parfois.
+
 À ne pas toucher : les icônes du menu, elles restent comme elles sont.
 ===DEJA===
 - La recherche s'ouvre déjà au clavier avec la touche /, et tu peux changer cette touche dans Paramètres › Clavier. La touche S sert déjà à la musique (lecture / pause). [[touches S = lecture / pause, D = suivant]]
 ===QUESTIONS===
 - Tu veux que le menu garde les mots à côté des icônes, ou seulement les icônes ?
+- Qu'est-ce que tu faisais juste avant que ta photo disparaisse ?
 
 ${plan||''}`;
 const plan=(n,tout)=>{try{return W.kcSitePlan?W.kcSitePlan(n.t+' '+((n.pr||{}).qa||[]).map(x=>x.a).join(' '),n.s,tout):'';}catch(e){return '';}};
@@ -202,10 +225,13 @@ async function keep(n,out,qa,k0,sm,pl){const R=cutQ(out,true,pl);if(sm)R.d=R.d.f
    Rend les notes qui n'ont pas eu de réponse : elles sont refaites une par une. */
 const NM=/(?:^|\n)[ \t*#]*={2,}\s*NOTE\s*(\d+)\s*={2,}[ \t*]*(?=\n|$)/gi;
 function cutN(t){const M=[...String(t||'').matchAll(NM)];return M.map((m,i)=>({i:+m[1]-1,t:t.slice(m.index+m[0].length,i+1<M.length?M[i+1].index:undefined),end:i+1<M.length}));}
+/* v213 : note longue ou avec photos → le meilleur modèle Gemini, qui réfléchit avant d'écrire (quelques secondes de plus) ; petite note → le plus rapide */
+const big=n=>n.p.length>0||n.t.trim().length>260||n.t.trim().split('\n').filter(x=>x.trim()).length>3;
+const pow=b=>b?{think:'medium'}:{fast:true};
 async function aiMany(N,done){
   const kg=gem(),kq=!kg&&groq(),voit=kg||kq,G=[];
   /* petits paquets en même temps avec une clé (réponse plus vite) ; un seul paquet sans clé (une demande à la fois) */
-  const A=voit?N:N.filter(n=>n.t.trim()),sz=kg?3:kq?2:8;for(let i=0;i<A.length;i+=sz)G.push(A.slice(i,i+sz));
+  const A=voit?N:N.filter(n=>n.t.trim()),sz=kg?3:kq?2:8;for(const Z of kg?[A.filter(n=>!big(n)),A.filter(big)]:[A])for(let i=0;i<Z.length;i+=sz)G.push(Z.slice(i,i+sz));
   await Promise.all(G.map(async g=>{
     const M=g.map(noteMsg),K0=g.map(keyN),ok=new Set(),run=(async()=>{
       const pl=plan({t:g.map(n=>n.t).join(' '),s:g[0].s,pr:{}},kg),full=kg?pl:plan(g[0],true),im=[];
@@ -215,7 +241,7 @@ async function aiMany(N,done){
       let q=Promise.resolve(),lastN=0;const on=t=>{const c=cutN(t).length;if(c!==lastN){lastN=c;q=q.then(()=>save(t));}};
       const parts=g.flatMap((n,i)=>[{t:`══ NOTE ${i+1} ══\n${M[i].txt}`}].concat(((im[i])||[]).map((u,k)=>({t:`Photo ${k+1} de la note ${i+1} :`,u})))),all=parts.filter(p=>!p.u).map(p=>p.t).join('\n\n');
       let out='';
-      if(kg)out=await W.KAI.stream({fast:true,system:sys,contents:[{role:'user',parts:parts.flatMap(p=>p.u?[{text:p.t},{inlineData:{mimeType:'image/jpeg',data:p.u.split(',')[1]}}]:[{text:p.t}])}],temperature:.3,onText:on});
+      if(kg)out=await W.KAI.stream({...pow(g.some(big)),system:sys,contents:[{role:'user',parts:parts.flatMap(p=>p.u?[{text:p.t},{inlineData:{mimeType:'image/jpeg',data:p.u.split(',')[1]}}]:[{text:p.t}])}],temperature:.3,onText:on});
       else if(kq)out=await W.KFAST.groq({system:sys,msgs:parts.map(p=>({role:'user',text:p.t,img:p.u})),maxTokens:900*g.length,onText:on});
       else out=await W.KFAST.free({system:sys,msgs:[{role:'user',text:all}],timeout:60000});
       await q;await save(out,true);
@@ -227,7 +253,7 @@ async function aiRun0(n){
   try{
     const im=[],M=noteMsg(n),qa=M.qa,txt=M.txt;if(gem()||groq())for(const p of n.p.slice(0,5))im.push(await small(p));
     const on=t=>{J.t=cutQ(t).t;aiLive(n);},E=[];
-    let sm=true;if(gem())E.push(async()=>{const o=await W.KAI.stream({fast:true,system:SYS(true,plan(n,true)),contents:[{role:'user',parts:im.flatMap((u,i)=>[{text:'Photo '+(i+1)+' :'},{inlineData:{mimeType:'image/jpeg',data:u.split(',')[1]}}]).concat([{text:txt}])}],temperature:.3,onText:on});sm=false;return o;});
+    let sm=true;if(gem())E.push(async()=>{const o=await W.KAI.stream({...pow(big(n)),system:SYS(true,plan(n,true)),contents:[{role:'user',parts:im.flatMap((u,i)=>[{text:'Photo '+(i+1)+' :'},{inlineData:{mimeType:'image/jpeg',data:u.split(',')[1]}}]).concat([{text:txt}])}],temperature:.3,onText:on});sm=false;return o;});
     if(groq())E.push(()=>W.KFAST.groq({system:SYS(true,plan(n)),msgs:im.map((u,i)=>({role:'user',text:'Photo '+(i+1)+' :',img:u})).concat([{role:'user',text:txt}]),maxTokens:2200,onText:on}));
     if(W.KFAST&&n.t.trim())E.push(async()=>{for(let i=0;;i++)try{return await W.KFAST.free({system:SYS(false,plan(n)),msgs:[{role:'user',text:txt}],onText:on});}catch(e){const lim=e.kind==='rate'||/\(402\)/.test(e.message);if(!lim)throw e;if(i>4)throw new Error('L’IA sans clé est très demandée. Réessaie dans une minute, ou active Gemini.');J.w=1;aiDraw(n);await new Promise(r=>setTimeout(r,10000));}});
     if(!E.length)throw Object.assign(new Error('Pour lire une photo sans texte, l’IA a besoin d’une clé gratuite.'),{kind:'nokey'});
@@ -238,12 +264,16 @@ async function aiRun0(n){
   aiDraw(n);const bt=D.querySelector(`#knt-w .knt-n[data-nid="${n.id}"] .knt-ia`);if(bt)bt.querySelector('[data-ml]').textContent='Voir le prompt pour Claude';   /* jamais lastChild : l'effet de clic ajoute un élément à la fin */
 }
 function aiLive(n){const b=$('knt-ai');if(!b||b._n!==n.id)return;const J=JOBS.get(n.id),t=b.querySelector('.kna-t');if(!J||!J.t)return;if(!t){aiDraw(n);return;}t.value=J.t;grow(t);t.scrollTop=t.scrollHeight;}
+/* v213 : « où regarder » vient du site (table F de kc-site-plan.js, vérifiée à chaque mise en ligne), jamais de l'IA */
+const spot=n=>{try{return W.kcSitePlan.where(n.t+'\n'+((n.pr||{}).t||''),n.s);}catch(e){return [];}};
+const fil=j=>j.map(x=>x.startsWith('../')?'files/'+x.slice(3):'files/js/'+x).join(', ');
+const lookAt=n=>{const S=spot(n);return S.length?'\n\nOù regarder (ajouté par le site ; à vérifier, le problème peut venir d’ailleurs) :\n'+S.map(s=>`- ${s.n} : fiche ${s.d.map(x=>'docs/'+x).join(', ')} ; ${fil(s.j)}`).join('\n'):'';};
 /* ce qui est copié : le prompt + les réponses données + les questions restées ouvertes, que Claude posera */
 function aiText(n,nop){const P=n.pr,ok=P.q.filter(x=>(x.a||'').trim()),no=P.q.filter(x=>!(x.a||'').trim());
-  return P.t.trim()+((P.d||[]).length?'\n\nPeut-être déjà sur le site (vérifie d’abord ; si c’est bien ce que je demande, dis-le-moi au lieu de le refaire) :\n'+P.d.map(x=>'- '+x).join('\n'):'')+(ok.length?'\n\nPrécisions :\n'+ok.map(x=>'- '+x.q+' '+x.a.trim()).join('\n'):'')+(no.length?'\n\nAvant de commencer, demande-moi :\n'+no.map(x=>'- '+x.q).join('\n'):'')+(n.t.trim()?'\n\nMa note d’origine, mot pour mot (si quelque chose manque ou diffère au-dessus, c’est elle qui compte) :\n« '+n.t.trim()+' »':'');}
+  return P.t.trim()+lookAt(n)+((P.d||[]).length?'\n\nPeut-être déjà sur le site (vérifie d’abord ; si c’est bien ce que je demande, dis-le-moi au lieu de le refaire) :\n'+P.d.map(x=>'- '+x).join('\n'):'')+(ok.length?'\n\nPrécisions :\n'+ok.map(x=>'- '+x.q+' '+x.a.trim()).join('\n'):'')+(no.length?'\n\nAvant de commencer, demande-moi :\n'+no.map(x=>'- '+x.q).join('\n'):'')+(n.t.trim()?'\n\nMa note d’origine, mot pour mot (si quelque chose manque ou diffère au-dessus, c’est elle qui compte) :\n« '+n.t.trim()+' »':'');}
 function aiDraw(n,err){
   const b=$('knt-ai');if(!b||b._n!==n.id)return;const J=JOBS.get(n.id),P=n.pr,y=b.querySelector('.klg-body'),f=b.querySelector('.kna-f');
-  if(J){y.innerHTML=`<div class="kna"><p class="kna-w"><span class="ms">auto_awesome</span>${J.w&&!J.t?'L’IA sans clé fait une pause entre deux demandes : encore un peu de patience…':n.p.length&&(gem()||groq())?'L’IA lit ta note et regarde '+(n.p.length>1?'tes photos…':'ta photo…'):'L’IA lit ta note…'}</p>${J.t?`<textarea class="kna-t" readonly translate="no">${esc(J.t)}</textarea>`:''}</div>`;f.hidden=true;return;}
+  if(J){y.innerHTML=`<div class="kna"><p class="kna-w"><span class="ms">auto_awesome</span>${J.w&&!J.t?'L’IA sans clé fait une pause entre deux demandes : encore un peu de patience…':n.p.length&&(gem()||groq())?'L’IA lit ta note et regarde '+(n.p.length>1?'tes photos…':'ta photo…'):big(n)&&gem()?'L’IA réfléchit à ta note…':'L’IA lit ta note…'}</p>${J.t?`<textarea class="kna-t" readonly translate="no">${esc(J.t)}</textarea>`:''}</div>`;f.hidden=true;return;}
   if(err||!P){const nk=!gem();y.innerHTML=`<div class="kna"><p class="klg-err">${esc((err&&err.message)||'L’IA n’a pas répondu.')}</p>${nk?'<p class="kna-s">Avec une clé Gemini (gratuite, 2 minutes, une seule fois), l’IA répond mieux et voit tes photos.</p>':''}</div>`;f.hidden=false;f.innerHTML=`${nk?'<button type="button" class="btn btn-g btn-sm" data-ka="key"><span class="ms">key</span>Activer Gemini</button>':''}<button type="button" class="btn btn-p btn-sm" data-ka="re"><span class="ms">refresh</span>Réessayer</button>`;return;}
   y.innerHTML=`<div class="kna">${P.k!==keyN(n)?'<div class="kna-i"><span>Tu as changé la note depuis ce prompt.</span><button type="button" class="btn btn-g btn-sm" data-ka="re">Refaire</button></div>':''}
     <textarea class="kna-t" aria-label="Le prompt pour Claude" translate="no">${esc(P.t)}</textarea>
@@ -266,7 +296,6 @@ function aiOpen(n){
     else if(k==='copy')copyAll(b,a,aiText(n),n.p.map((p,i)=>[p,'Photo '+(i+1)]),[n]);});
   if(JOBS.has(n.id)||(n.pr&&n.pr.t))aiDraw(n);else aiRun(n);
 }
-W._knt={mkPdf,cutN,aiMany,noteMsg,sheets,allText,proof,near,cutQ,aiText,SYS,plan};
 
 
 /* ── v207 : copier le prompt AVEC les photos ──
@@ -330,12 +359,17 @@ async function copyAll(b,a,txt,A,N){
 /* ── v207 : un seul prompt pour toutes les notes ── chaque note est réécrite à part (l'IA n'en oublie aucune), puis tout est réuni ; les photos sont renumérotées. */
 const todo=()=>L.filter(n=>!n.done&&(n.t.trim()||n.p.length)).sort((x,y)=>x.at-y.at);
 const fresh=n=>!!(n.pr&&n.pr.t&&n.pr.k===keyN(n));
-function allText(N){
-  let o=0;const B=N.map((n,i)=>{const d=o;o+=n.p.length;let t=n.pr&&n.pr.t?aiText(n,true):(n.t.trim()?'« '+n.t.trim()+' »\n(ma note telle quelle : elle n’a pas été réécrite)':'Voir '+(n.p.length>1?'les photos':'la photo')+'.');
+/* v213 : les notes qui parlent de la même page se suivent (Spotify ensemble, puis les PDF…) */
+const pageOf=n=>{const s=spot(n)[0];return s?s.n:PG[n.s]?PG[n.s][0].toUpperCase()+PG[n.s].slice(1):'Autres';};
+function byPage(N){const M=new Map();N.forEach(n=>{const k=pageOf(n);(M.get(k)||M.set(k,[]).get(k)).push(n);});const A=[...M].filter(x=>x[0]!=='Autres');if(M.has('Autres'))A.push(['Autres',M.get('Autres')]);return A;}
+const inOrder=N=>byPage(N).flatMap(x=>x[1]);
+function allText(N0){
+  const G=byPage(N0),N=G.flatMap(x=>x[1]),HD=new Map(G.map(([k,L])=>[L[0],k+(L.length>1?' ('+L.length+' notes)':'')]));
+  let o=0;const B=N.map((n,i)=>{const d=o;o+=n.p.length;let t=n.pr&&n.pr.t?aiText(n,true):(n.t.trim()?'« '+n.t.trim()+' »\n(ma note telle quelle : elle n’a pas été réécrite)'+lookAt(n):'Voir '+(n.p.length>1?'les photos':'la photo')+'.');
     if(d)t=t.replace(/\b(photos?\s+(?:n[°o]\s*)?)(\d+)((?:\s*(?:,|et|à|-)\s*(?:photos?\s+)?\d+)*)/gi,(m,a,x,r)=>+x>n.p.length?m:a+(+x+d)+r.replace(/\d+/g,y=>+y>n.p.length?y:+y+d));
-    return `══════ NOTE ${i+1} sur ${N.length} ══════${n.p.length?' ('+(n.p.length>1?'photos '+(d+1)+' à '+o:'photo '+o)+')':''}\n${t}`;});
-  return `Voici mes ${N.length} notes sur le site. Je voudrais que tu les traites toutes en une seule fois, sans en oublier une seule.\n\n- Fais la liste des ${N.length} notes avant de commencer et coche-les au fur et à mesure.\n- Si deux notes parlent de la même chose, traite-les ensemble.\n- S’il reste des questions, pose-les-moi toutes en une fois, puis avance sur le reste.\n- À la fin, dis-moi note par note ce qui est fait et ce qui ne l’est pas, puis fais une seule mise en ligne.\n\n${B.join('\n\n')}`;}
-const allPh=N=>{let i=0;return N.flatMap(n=>n.p.map(p=>[p,'Photo '+(++i)]));};
+    return (G.length>1&&HD.has(n)?`▓▓ PAGE : ${HD.get(n)} ▓▓\n\n`:'')+`══════ NOTE ${i+1} sur ${N.length} ══════${n.p.length?' ('+(n.p.length>1?'photos '+(d+1)+' à '+o:'photo '+o)+')':''}\n${t}`;});
+  return `Voici mes ${N.length} notes sur le site. Je voudrais que tu les traites toutes en une seule fois, sans en oublier une seule.\n\n- Fais la liste des ${N.length} notes avant de commencer et coche-les au fur et à mesure.\n${G.length>1?'- Les notes sont rangées par page du site : traite une page à la fois.\n':''}- Si deux notes parlent de la même chose, traite-les ensemble.\n- S’il reste des questions, pose-les-moi toutes en une fois, puis avance sur le reste.\n- À la fin, dis-moi note par note ce qui est fait et ce qui ne l’est pas, puis fais une seule mise en ligne.\n\n${B.join('\n\n')}`;}
+const allPh=N=>{let i=0;return inOrder(N).flatMap(n=>n.p.map(p=>[p,'Photo '+(++i)]));};
 let AR=0;
 function allOpen(){
   const b=K.box('knt-tt','klg-docw',`<div class="klg-h"><span class="klg-ic"><span class="ms">auto_awesome</span></span><div class="klg-ht"><b>Toutes mes notes</b><small>Un seul prompt à coller dans Claude</small></div>${K.X}</div><div class="klg-body"></div><div class="kna-f"></div>`);b.firstElementChild.setAttribute('aria-label','Toutes mes notes');
@@ -419,4 +453,5 @@ W.kcNotesOpen=async function(){
 /* Cmd / Ctrl + V : une capture d'écran copiée va dans la note en cours */
 W.addEventListener('paste',e=>{if(!$('knt-w')||$('knt-ai')||$('knt-tt'))return;const F=[...((e.clipboardData||{}).items||[])].filter(x=>/^image\//.test(x.type)).map(x=>x.getAsFile()).filter(Boolean);
   if(!F.length||(e.clipboardData.getData('text/plain')||'').trim())return;const n=cur();e.preventDefault();e.stopImmediatePropagation();if(n)addPhotos(n,F);},true);
+W._knt={big,spot,byPage,allPh,mkPdf,cutN,aiMany,noteMsg,sheets,allText,proof,near,cutQ,aiText,SYS,plan};
 })();

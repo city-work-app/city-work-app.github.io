@@ -332,7 +332,7 @@ function parse(lines){
   const st={hl:0,mark:0,line:0,key:0,todo:0,warn:0};
   for(const q of qs){
     q.text=clean(q.text);
-    q.answers.forEach(a=>{let tx=a.text;a.mark=a.pre||RX_MARK_START.test(tx)||RX_MARK_END.test(tx);tx=tx.replace(RX_MARK_START,'').replace(RX_MARK_END,'');a.r=Math.max(ratio(a),avg(a.lab)>=.6?.99:0);a.text=clean(tx);});
+    q.answers.forEach(a=>{let tx=a.text;a.mark=a.pre||RX_MARK_START.test(tx)||RX_MARK_END.test(tx)||!!(window.kcHasTick&&window.kcHasTick(tx));tx=tx.replace(RX_MARK_START,'').replace(RX_MARK_END,'');a.r=Math.max(ratio(a),avg(a.lab)>=.6?.99:0);a.text=clean(tx);});
     const hl=q.answers.map((a,k)=>[a.r,k]).filter(x=>x[0]>=.5).sort((x,y)=>y[0]-x[0]);
     q.correct=-1;q.warn='';
     if(trustHL&&hl.length&&hl.length<q.answers.length){q.correct=hl[0][1];q.src='hl';if(hl.length>1)q.warn='Plusieurs réponses semblent surlignées : vérifie.';}
@@ -526,7 +526,7 @@ function decide(qs,keys){
   const rat=(x,k)=>{const F=x[k]||[];let on=0,tot=0;for(let i=0;i<x.text.length;i++){if(/\s/.test(x.text[i]))continue;tot++;if(F[i])on++;}return tot?on/tot:0;};
   const hue=x=>{const c=[0,0,0,0];(x.ci||[]).forEach(v=>c[v]++);return c[2]>c[1]&&c[2]>c[3]?2:c[1]>c[3]?1:3;};
   const st={hl:0,mark:0,line:0,key:0,color:0,bold:0,todo:0,warn:0};
-  qs.forEach(q=>q.answers.forEach(a=>{let tx=a.text;a.mark=a.mark||RX_MARK_START.test(tx)||RX_MARK_END.test(tx);a.r=Math.max(rat(a,'fl'),avg(a.lab)>=.6?.99:0);a.c=rat(a,'ci');a.b=a.bt?a.bo/a.bt:0;a.hu=hue(a);
+  qs.forEach(q=>q.answers.forEach(a=>{let tx=a.text;a.mark=a.mark||RX_MARK_START.test(tx)||RX_MARK_END.test(tx)||!!(window.kcHasTick&&window.kcHasTick(tx));a.r=Math.max(rat(a,'fl'),avg(a.lab)>=.6?.99:0);a.c=rat(a,'ci');a.b=a.bt?a.bo/a.bt:0;a.hu=hue(a);
     a.text=clean(tx.replace(RX_MARK_START,'').replace(RX_MARK_END,''));}));
   const one=(q,f)=>{const k=q.answers.map((a,i)=>[f(a),i]).filter(x=>x[0]);return k.length===1?k[0][1]:-1;};
   const n=qs.length||1,share=f=>qs.filter(q=>one(q,f)>=0).length,many=f=>qs.filter(q=>q.answers.filter(f).length>1).length;
@@ -570,7 +570,7 @@ function analyse(lines){
   if(U&&su>=sr)return unNote(U);
   return unNote(r);
 }
-const unNote=r=>{try{if(window.kcAnsFix)r.qs.forEach(q=>{const c=window._caEngine.ansCut;q.answers.forEach(a=>{const x=c(a.text);if(x){a.text=x.t;if(x.note)q.expl=clean((q.expl||'')+' '+x.note);}});});}catch(e){}return r;};
+const unNote=r=>{try{if(window.kcAnsFix)r.qs.forEach(q=>{const c=window._caEngine.ansCut;if(q.text&&window.kcHasTick&&window.kcHasTick(q.text))q.text=window.kcNoTick(q.text).trim()||q.text;q.answers.forEach(a=>{const x=c(a.text);if(x){a.text=x.t;if(x.note)q.expl=clean((q.expl||'')+' '+x.note);}});});}catch(e){}return r;};
 function fromDoc(E){
   const st={hl:0,mark:0,line:0,key:0,doc:0,todo:0,warn:0};
   const qs=E.map(q=>{
@@ -593,7 +593,7 @@ async function aiAnswers(){
     if(b)b.innerHTML=`<span class="ms">hourglass_top</span>L’IA réfléchit… ${k} / ${T.length}`;
     const P=T.slice(k,k+25),txt=P.map(o=>`#${o.i}\n${o.q.text}\n${o.q.answers.map((a,j)=>'abcdefgh'[j]+') '+a.text).join('\n')}`).join('\n\n');
     try{
-      const R=await KAI.ask({temperature:0,json:true,system:'Tu corriges des QCM universitaires de santé. Pour chaque question (#numéro), donne la lettre de la seule meilleure réponse. Si tu n’es pas sûr, mets r à "".',
+      const R=await KAI.ask({temperature:0,think:'medium',json:true,system:'Tu corriges des QCM universitaires de santé. Pour chaque question (#numéro), donne la lettre de la seule meilleure réponse. Si tu n’es pas sûr, mets r à "".',
         schema:{type:'ARRAY',items:{type:'OBJECT',properties:{n:{type:'INTEGER'},r:{type:'STRING'}},required:['n','r']}},contents:[{role:'user',parts:[{text:txt}]}]});
       (Array.isArray(R)?R:[]).forEach(r=>{const o=P.find(x=>x.i===+r.n),j='abcdefgh'.indexOf(String(r.r||'?').trim().toLowerCase()[0]||'?');
         if(o&&j>=0&&j<o.q.answers.length&&o.q.correct<0){o.q.correct=j;o.q.warn='Réponse proposée par l’IA : à vérifier';done++;}});
@@ -609,7 +609,7 @@ async function aiRead(){
     const img=/^image\//.test(f.type||'');if(f.size>14*1024*1024)throw new Error('ce fichier est trop lourd pour l’IA (14 Mo maximum)');
     let part;if(img){const a=new Uint8Array(await f.arrayBuffer());let z='';for(let i=0;i<a.length;i+=32768)z+=String.fromCharCode.apply(null,a.subarray(i,i+32768));part={inline_data:{mime_type:f.type,data:btoa(z)}};}
     else part=(await KAI.pdfPart(f)).part;
-    const R=await KAI.ask({temperature:0,json:true,system:'Tu recopies des QCM d’un document, mot pour mot, dans la langue du document, sans traduire ni inventer. Corrige seulement les fautes évidentes de numérisation.',
+    const R=await KAI.ask({temperature:0,think:'minimal',json:true,system:'Tu recopies des QCM d’un document, mot pour mot, dans la langue du document, sans traduire ni inventer. Corrige seulement les fautes évidentes de numérisation.',
       schema:{type:'ARRAY',items:{type:'OBJECT',properties:{question:{type:'STRING'},answers:{type:'ARRAY',items:{type:'STRING'}},correct:{type:'INTEGER'}},required:['question','answers','correct']}},
       contents:[{role:'user',parts:[part,{text:'Recopie toutes les questions à choix multiples de ce document, dans l’ordre. « answers » : les réponses sans leur lettre. « correct » : position (0 = première) de la réponse marquée comme bonne dans le document (entourée, cochée, surlignée, en couleur, en gras, grille de correction) ; −1 si le document ne l’indique pas.'}]}],
       onStatus:t=>{if(t&&$('apdf-plabel'))$('apdf-plabel').textContent=t;}});

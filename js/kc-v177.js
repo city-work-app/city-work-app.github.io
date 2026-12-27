@@ -75,7 +75,7 @@ function plus(){
   if(q){const x=q.querySelector('.kq-quit'),y=$('k177-quiz');if(x&&y&&x.style.order&&y.style.order!==x.style.order)y.style.order=x.style.order;}   /* juste avant « Quitter » */
   const c=D.querySelector(BARS.ca.host);if(c&&!$('k177-ca')){const m=c.querySelector('[data-a="menu"]');const b=mk('button','k177-ca','ca-ib k177-b','<span class="ms">apps</span>','ca');b.title='Plus d’outils';b.setAttribute('aria-label','Plus d’outils');b.style.order='98';c.insertBefore(b,m||null);}
   const s=D.querySelector(BARS.st.host);if(s&&!s.querySelector('.k177-b')){const b=mk('button','k177-st','kst-b k177-b','<span class="ms">apps</span>','st');b.title='Plus d’outils';b.setAttribute('aria-label','Plus d’outils');b.style.order='98';s.appendChild(b);}
-  for(const [id,bar] of [['k177-nav','nav'],['k177-top','top'],['k177-quiz','quiz'],['k177-ca','ca'],['k177-st','st']]){const b=$(id);if(b)b.classList.toggle('k177-none',!some(bar));}
+  for(const [id,bar] of [['k177-nav','nav'],['k177-top','top'],['k177-quiz','quiz'],['k177-ca','ca'],['k177-st','st']]){const b=$(id);if(b)b.classList.toggle('k177-none',bar!=='top'&&!some(bar));}
 }
 /* ── la fenêtre ── */
 let PAN=null,TMP=null;
@@ -108,8 +108,7 @@ function open(btn){
       h+=`${list.length>1?`<div class="k177-t">${BARS[b].title}</div>`:''}<div class="k177-g">`+R.map(([it])=>{const sp=ph&&SPECIAL[b+':'+it[0]]&&SPECIAL[b+':'+it[0]](),pinned=kp.includes(b+':'+it[0]);
         if(sp)return `<div class="k177-r k177-st" data-b="${b}" data-i="${it[0]}"><span class="ms">${it[3]}</span><b>${it[2]}</b><span class="k177-sg">${sp.btns.map((x,i)=>`<button type="button" data-step="${i}" aria-label="${it[2]} ${x[0]}">${x[0]}</button>`).join('<em>'+esc(sp.val())+'</em>')}</span></div>`;
         return `<div class="k177-r" data-b="${b}" data-i="${it[0]}"><button type="button" class="k177-go"><span class="ms">${it[3]}</span><b>${it[2]}</b></button>${ph||b==='nav'&&!simple()?'':`<button type="button" class="k177-pin${pinned?' on':''}" aria-pressed="${pinned}" title="${pinned?'Remettre dans « Plus d’outils »':'Toujours montrer dans la barre'}" aria-label="${pinned?'Remettre dans Plus d’outils':'Toujours montrer '+it[2]}"><span class="ms">keep</span></button>`}</div>`;}).join('')+'</div>';}
-    el.innerHTML=`<div class="k177-h"><b>Plus d’outils</b><button type="button" class="k177-x" aria-label="Fermer"><span class="ms">close</span></button></div><div class="k177-bd">${h||'<p class="k177-e">Tout est déjà dans la barre.</p>'}</div>
-      ${`<label class="k177-f"><span><b>Mode simple</b><small>Moins de boutons à l’écran</small></span><span class="kp-switch"><input type="checkbox" ${simple()?'checked':''}><span></span></span></label>`}`;};
+    el.innerHTML=`<div class="k177-h"><b>Plus d’outils</b><button type="button" class="k177-x" aria-label="Fermer"><span class="ms">close</span></button></div><div class="k177-bd">${h||(base==='top'?'':'<p class="k177-e">Tout est déjà dans la barre.</p>')}${base==='top'?`<label class="k177-f in"><span class="ms">filter_center_focus</span><span><b>Mode simple</b><small>Moins de boutons à l’écran</small></span><span class="kp-switch"><input type="checkbox" ${simple()?'checked':''}><span></span></span></label>`:''}</div>`;};   /* v213 : l'interrupteur n'est que dans le « Plus d'outils » du haut, toujours là pour pouvoir le rallumer */
   draw();
   let bg=null;if(ph){bg=D.createElement('div');bg.className='k177-bg';bg.addEventListener('click',close);B.appendChild(bg);}
   B.appendChild(el);PAN={el,btn,bg};btn.setAttribute('aria-expanded','true');

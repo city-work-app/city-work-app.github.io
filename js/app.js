@@ -399,7 +399,7 @@ window.renderMatieresHub = function () {
           <span class="ms">delete</span>
         </button>
       </div>
-      ${a.n ? `<div class="m205-p ${!(a.m || a.h) ? 'no' : pct >= 70 ? 'hi' : pct >= 40 ? 'mi' : 'lo'}" title="Questions acquises : ${pct} %"><b>${pct} %</b><small>acquis</small><i><u style="width:${pct}%"></u></i></div>` : '<div class="m205-p" aria-hidden="true"></div>'}
+      ${`<div class="m205-p ${!(a.m || a.h) ? 'no' : pct >= 70 ? 'hi' : pct >= 40 ? 'mi' : 'lo'}" title="Questions acquises : ${pct} %"><b>${pct} %</b><small>acquis</small><i><u style="width:${pct}%"></u></i></div>`}
       <span class="ms matiere-hub-arrow">arrow_forward_ios</span>
     </div>`;
   };
@@ -615,6 +615,7 @@ window.openMatiereStats = function () {
     window.curF = window._currentMatiereId;
   }
   window._statsReturnScreen = 'matiere-options';
+  window._kcStNext = window._currentMatiereId;   // v213 : seulement cette matière
   if (typeof showScreen === 'function') showScreen('stats');
 };
 

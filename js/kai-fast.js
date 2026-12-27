@@ -61,16 +61,18 @@ async function groq(o){
   }
   throw last||Err('Groq indisponible','busy');
 }
-/* Pollinations : gratuit sans clé (réponse d'un bloc, ~5 s). Une demande à la fois, ~1 / 15 s */
+/* Pollinations : gratuit sans clé. Une demande à la fois, ~1 / 15 s ; le service fait patienter de 2 à 45 s selon l'affluence.
+   v213 : réponse écrite en direct (avant : rien à l'écran jusqu'au dernier mot, et abandon après 25 s alors que la réponse allait arriver) */
 let lastFree=0;
 async function free(o){
   const wait=lastFree+15500-Date.now();if(wait>0)throw Err('IA sans clé : attends quelques secondes entre deux questions','rate');
   lastFree=Date.now();
-  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),o.timeout||25000);
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),o.timeout||55000);
   if(o.signal)o.signal.addEventListener('abort',()=>ctl.abort(),{once:true});
   try{
-    const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai-fast',messages:msgs(o),temperature:.4}),signal:ctl.signal});
+    const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai-fast',stream:true,messages:msgs(o),temperature:.4}),signal:ctl.signal});
     if(!r.ok)throw Err(r.status===429?'IA sans clé très demandée : réessaie dans 15 secondes':'IA sans clé indisponible ('+r.status+')',r.status===429?'rate':'busy');
+    if(/event-stream/.test(r.headers.get('content-type')||'')){const t=(await sse(r,o)).trim();if(!t)throw Err('L’IA n’a rien répondu','busy');return t;}
     const j=await r.json();const t=String(((((j||{}).choices||[])[0]||{}).message||{}).content||'').trim();
     if(!t)throw Err('L’IA n’a rien répondu','busy');
     o.onText&&o.onText(t,t);return t;

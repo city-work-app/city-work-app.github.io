@@ -353,7 +353,7 @@ async function grpOpen(){
   let PJ=[];try{PJ=(await window._caEngine.dbAll()).map(p=>({id:p.id,name:p.name,p}));}catch(e){}
   const has=await Promise.all(C.map(c=>window.kcStudyHas?window.kcStudyHas(c.id):false)),miss=has.filter(x=>!x).length;
   const G=window.kcDlg({icon:'library_books',title:'Un PDF pour tous les cours',sub:`${C.length} cours ici · ${miss} sans PDF`,
-    body:`<div class="k96-grp"><button type="button" class="k96-drop" data-g="file"><span class="ms">upload_file</span><b>Choisis le PDF qui regroupe les cours</b><small>ou dépose-le ici — je retrouve chaque Tema et je le range dans le bon cours</small></button>
+    body:`<div class="k96-grp"><button type="button" class="k96-drop" data-g="file"><span class="ms">upload_file</span><b>Choisis le PDF qui regroupe les cours</b><small>ou dépose-le ici — je retrouve chaque ${window.kcMot?kcMot().s:'thème'} et je le range dans le bon cours</small></button>
       ${PJ.length?`<div class="k96-pj"><small>Ou un cours déjà importé dans Cours ↔ Annales :</small>${PJ.slice(0,6).map((p,i)=>`<button type="button" data-g="pj" data-i="${i}"><span class="ms">link</span>${esc(p.name)}</button>`).join('')}</div>`:''}</div>`,
     foot:`<button class="btn btn-g" data-x>Fermer</button>`});
   const body=G.el.querySelector('.k96-grp');let X=null;
@@ -369,11 +369,11 @@ async function grpOpen(){
       table();
     }catch(e){console.error(e);notify('Lecture impossible : '+(e&&e.message||e),'err');G.close();}};
   const table=()=>{const ok=Object.keys(X.R).length;
-    body.innerHTML=`<p class="k96-gi">${X.T.length?`<b>${X.T.length} thèmes trouvés</b> dans « ${esc(X.name)} » (${X.n} pages). ${ok} cours sur ${C.length} reconnus. Vérifie, corrige si besoin, puis « Ranger ».`:`Je n’ai pas trouvé de « Tema 1, Tema 2… » dans ce PDF. Écris les pages de chaque cours.`}</p>
+    body.innerHTML=`<p class="k96-gi">${X.T.length?`<b>${X.T.length} ${window.kcMot?kcMot().p:'thèmes'} trouvés</b> dans « ${esc(X.name)} » (${X.n} pages). ${ok} cours sur ${C.length} reconnus. Vérifie, corrige si besoin, puis « Ranger ».`:`Je n’ai pas trouvé de « ${window.kcMot?kcMot().S:'Thème'} 1, ${window.kcMot?kcMot().S:'Thème'} 2… » dans ce PDF. Écris les pages de chaque cours.`}</p>
       <div class="k96-gt">${C.map((c,i)=>{const t=X.T[X.R[i]],h=X.hint&&X.hint[i];return `<div class="k96-gr${t?'':' no'}" data-c="${i}"><label><input type="checkbox" ${t?'checked':''}><span><b>${esc(c.name)}</b>${has[i]?'<small class="w">a déjà un PDF : il sera remplacé</small>':''}</span></label>
         <select><option value="">— choisir —</option>${X.T.map((z,k)=>`<option value="${k}" ${k===X.R[i]?'selected':''}>${esc(z.label+(z.title?' · '+z.title:''))}</option>`).join('')}</select>
         <span class="k96-gp">p. <input type="text" inputmode="numeric" class="k96-n" value="${t?t.a:h||''}"> à <input type="text" inputmode="numeric" class="k96-n" value="${t?t.b:''}"></span></div>`;}).join('')}</div>
-      <button class="btn btn-p k96-gok" data-g="ok"><span class="ms">check</span>Ranger chaque Tema dans son cours</button>`;
+      <button class="btn btn-p k96-gok" data-g="ok"><span class="ms">check</span>Ranger chaque ${window.kcMot?kcMot().s:'thème'} dans son cours</button>`;
     /* cours qui ont déjà un PDF : pas remplacés sauf si on coche */
     body.querySelectorAll('.k96-gr').forEach(r=>{if(has[+r.dataset.c])r.querySelector('[type=checkbox]').checked=false;});};
   body.addEventListener('change',e=>{const r=e.target.closest('.k96-gr');if(!r)return;if(e.target.tagName==='SELECT'){const t=X.T[+e.target.value],I=r.querySelectorAll('.k96-n');if(e.target.value!==''&&t){I[0].value=t.a;I[1].value=t.b;r.querySelector('[type=checkbox]').checked=true;r.classList.remove('no');}}
@@ -397,7 +397,7 @@ async function grpOpen(){
   });
 }
 window.kcGroupPdf=grpOpen;
-function grpBtn(){['matiere','subfolder'].forEach(s=>{const a=D.querySelector(`#screen-${s} .kf-actions`);if(!a||a.querySelector('.k96-gb'))return;const b=D.createElement('button');b.type='button';b.className='btn btn-g k96-gb';b.title='Un seul PDF avec tous les cours : chaque Tema est rangé dans le bon cours';b.innerHTML='<span class="ms">library_books</span>PDF groupé';b.onclick=grpOpen;const add=a.querySelector('[onclick^="openAddSubFolder"],[onclick^="openAddCourseInSub"]');if(add)add.after(b);else a.appendChild(b);});}
+function grpBtn(){['matiere','subfolder'].forEach(s=>{const a=D.querySelector(`#screen-${s} .kf-actions`);if(!a||a.querySelector('.k96-gb'))return;const b=D.createElement('button');b.type='button';b.className='btn btn-g k96-gb';b.title='Un seul PDF avec tous les cours : chacun est rangé au bon endroit';b.innerHTML='<span class="ms">library_books</span>PDF groupé';b.onclick=grpOpen;const add=a.querySelector('[onclick^="openAddSubFolder"],[onclick^="openAddCourseInSub"]');if(add)add.after(b);else a.appendChild(b);});}
 grpBtn();new MutationObserver(()=>grpBtn()).observe(D.body,{attributes:true,attributeFilter:['data-screen']});
 window._k96={F,build,pdfLib,npg,parsePages,save,matchThemes,findRun,findGo,themesOf,range,bake};
 })();

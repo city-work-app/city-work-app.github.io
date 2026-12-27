@@ -665,8 +665,9 @@ function shuffle(arr){
 // ════════════════════════════════════════════
 const PAL=['#2D5A3D','#8B3A2A','#004d75','#7A3A8B','#C49A3C','#2A7A6A','#3f627e','#5A7A2A','#3A5A8B','#8B6A2A'];
 let selC=PAL[0];
-function renderCP(id,cur){selC=cur||PAL[0];document.getElementById(id).innerHTML=PAL.map(c=>`<div class="cpdot${c===selC?' selected':''}" style="background:${c}" onclick="pickC('${c}','${id}')"></div>`).join('');}
-function pickC(c,id){selC=c;document.querySelectorAll('#'+id+' .cpdot').forEach(d=>{d.classList.toggle('selected',d.style.background===c);});}
+function renderCP(id,cur){selC=cur||PAL[0];const b=document.getElementById(id);b.setAttribute('role','radiogroup');b.setAttribute('aria-label','Couleur');const L=PAL.includes(selC)?PAL:[selC].concat(PAL);   /* v213 : la couleur choisie se voit (contour + coche), même si elle n'est pas dans la palette */
+  b.innerHTML=L.map((c,i)=>`<button type="button" role="radio" class="cpdot${c===selC?' selected':''}" data-c="${c}" aria-checked="${c===selC}" aria-label="Couleur ${i+1}" style="--c:${c}" onclick="pickC('${c}','${id}')"><span class="ms" aria-hidden="true">check</span></button>`).join('');}
+function pickC(c,id){selC=c;document.querySelectorAll('#'+id+' .cpdot').forEach(d=>{const on=d.dataset.c===c;d.classList.toggle('selected',on);d.setAttribute('aria-checked',on);});}
 
 // ════════════════════════════════════════════
 // CONCEPTS + SRS

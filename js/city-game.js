@@ -141,6 +141,7 @@ function seaLook(m){const str=S.set.seas==null?'hpea':S.set.seas;if(!str)return 
 function seaQ(c){return Math.floor((c+30)/90);}
 function calInfo(){const c=Math.max(0,S.cal||0),k=Math.floor(c/30),d=Math.floor(c%30),rm=k%12,y=Math.floor(c/360),O=S.seaO;
   if(O&&O.q===seaQ(c))return{m:SEA_LK[O.k],nx:SEA_LK[O.k],d,f:0,y,rm};return{m:seaLook(rm),nx:seaLook((rm+1)%12),d,f:(c%30)/30,y,rm};}
+function calNew(){S.cal=150;S.calv=2;S.seaO=null;}   /* v213 : une nouvelle ville commence toujours le 1er juin, en été */
 function calStep(dt){if(S.speed&&!VISIT)S.cal=(S.cal||0)+dt*90/(60*(+S.set.sl||20));}
 function seaSet(str){S.set.seas=str;S.seaO=null;}
 function seaGo(key){S.seaO={k:key,q:seaQ(Math.max(0,S.cal||0))};}
@@ -243,7 +244,7 @@ function save(){
 function load(){
   let o=null;try{o=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){o=null;}
   SV.clear();svcAt.fill(0);
-  if(!o||!o.map){S=defaults();S.seed=(Math.random()*1e9)|0;S.biome=BIOME_IDS[(Math.random()*BIOME_IDS.length)|0];extLoadFix();applyProf();NZ=makeNoise(S.seed);genMap(S.seed);return true;}   // nouvelle ville : paysage tiré au hasard
+  if(!o||!o.map){S=defaults();S.seed=(Math.random()*1e9)|0;S.biome=BIOME_IDS[(Math.random()*BIOME_IDS.length)|0];calNew();extLoadFix();applyProf();NZ=makeNoise(S.seed);genMap(S.seed);return true;}   // nouvelle ville : paysage tiré au hasard
   S=Object.assign(defaults(),o);delete S.map;delete S.svc;
   S.tax=Object.assign({r:9,c:9,i:9,o:9},S.tax||{});S.set=Object.assign(defaults().set,S.set||{});S.dem=Object.assign(defaults().dem,S.dem||{});
   if(!Array.isArray(S.hist))S.hist=[];if(!S.seen)S.seen={};
@@ -7546,7 +7547,7 @@ function newLandscape(b){
   if(S.set.asv!==false&&cityValue().n)slotWrite(`Avant le paysage « ${BIOMES[b].n} »`,{auto:'avant'});
   const v=cityValue().v,kept=cityValue().n?prevSave(v):false;   // v4.1 : copie complète de l'ancienne ville (Réglages → Paysage → Récupérer)
   for(const s of [...SV.values()])removeSvc(s.id);
-  S.money+=v;S.pol={};S.biome=b;S.seed=(Math.random()*1e9)|0;NZ=makeNoise(S.seed);
+  S.money+=v;S.pol={};S.biome=b;S.seed=(Math.random()*1e9)|0;calNew();NZ=makeNoise(S.seed);
   genMap(S.seed);
   UNDO.length=0;S.pat=null;PATRES=null;S.rep=[];S.crisis=null;S.flood=null;S.dists={};S.mlines=[];S.lmods=[];S.dmg={};
   BIO_PICK=null;hideSelection();closePanel();followStop();

@@ -111,6 +111,8 @@ function notifs(){
      les 20 questions les plus urgentes, sans les matières terminées (kcDailySRS, kc-v72.js) */
   let srs=[];try{srs=G('kcDailySRS',()=>[])()||[];}catch(e){}
   const pl=G('kcPlanLabel',null)?G('kcPlanLabel',null)():null;   /* v85 : planning d'examen */
+  /* v213 : rappels des séances du planning (KSEA) */
+  try{(window.KSEA?window.KSEA.soon():[]).forEach(z=>out.push({id:z.id,ic:z.ic,cls:'t-orange',urgent:true,t:z.t,s:z.s,go:()=>window.KSEA.view(z.x.id,z.date)}));}catch(e){}
   if(pl){if(!pl.done)out.push({id:'plan:'+tk,ic:'event_upcoming',cls:'t-violet',t:pl.title,s:pl.sub,go:()=>{const f=G('kcPlanLaunch',null);if(f)f();}});}
   else if(srs.length)out.push({id:'srs20:'+tk,ic:'my_location',cls:'t-rose',t:'Ta révision du jour : '+srs.length+' question'+(srs.length>1?'s':''),s:'Les plus urgentes à revoir · environ '+Math.max(2,Math.round(srs.length*0.4))+' min',go:()=>{const f=G('kcLaunchDailySRS',null);if(f)f();}});
   /* examens et évènements proches */

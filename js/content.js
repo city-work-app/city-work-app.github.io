@@ -82,7 +82,7 @@ function applyImportExisting(){
 // ── Toggle topbar buttons : 1er clic → écran, 2ème clic → accueil ──
 function _tbToggle(targetScreen, altScreen){
   const cur=document.body.dataset.screen;
-  if(cur===targetScreen||(altScreen&&cur===altScreen)){
+  if((cur===targetScreen||(altScreen&&cur===altScreen))&&!(targetScreen==='stats'&&window._kcStFor)){
     showScreen('home');
   } else {
     if(targetScreen==='profil-hub'){
@@ -164,7 +164,8 @@ function _mcConfirm(){closeModal('modal-confirm');if(_mcCallback){_mcCallback();
 function showScreen(id){
   // 15 nov. 2026 : « Statistiques » et « Profil & Stats » ne font plus qu'une page (#screen-profil)
   let _toStats=false;
-  if(id==='stats'){id='profil';_toStats=true;}
+  if(window.kcGate&&window.kcGate(id))return;if(window.kcMot)window.kcMot.fill();   /* v213 : pages réservées à ceux qui ont un compte (kc-v213.js) */
+  if(id==='stats'){id='profil';_toStats=true;window._kcStFor=window._kcStNext||null;window._kcStNext=null;}   /* v213 : _kcStFor = matière montrée (kc-stats.js) */
   // Pause/resume quiz timer when leaving/entering the quiz screen
   if(id!=='quiz'&&timerInterval&&session&&session.qs){
     // Leaving quiz — pause timer
@@ -1269,7 +1270,7 @@ function setNCMode(mode) {
   if (mode === 'bulk') updateNCBulkPreview();
 }
 function updateNCBulkPreview() {
-  const prefix = (document.getElementById('nc-prefix')?.value || 'Thème').trim();
+  const prefix = (document.getElementById('nc-prefix')?.value || (window.kcMot ? kcMot().S : 'Thème')).trim();
   const from = parseInt(document.getElementById('nc-from')?.value) || 1;
   const to = parseInt(document.getElementById('nc-to')?.value) || 10;
   const count = Math.max(0, to - from + 1);
@@ -1288,7 +1289,7 @@ function saveCourse(){
   const n0=courses.length,hub=document.body.dataset.screen==='qcm-hub';
   const redraw=()=>{if(inSub)renderSubFolder();else renderMatiere();if(hub&&window.kcQcmShow)window.kcQcmShow(courses[n0].id);};   /* v197 : la page QCM montre tout de suite le nouveau cours */
   if(_ncMode==='bulk'){
-    const prefix=(document.getElementById('nc-prefix').value||'Thème').trim();
+    const prefix=(document.getElementById('nc-prefix').value||(window.kcMot?kcMot().S:'Thème')).trim();
     const from=parseInt(document.getElementById('nc-from').value)||1;
     const to=parseInt(document.getElementById('nc-to').value)||10;
     if(to<from){showNotif('"À" doit être ≥ "De"','err');return;}

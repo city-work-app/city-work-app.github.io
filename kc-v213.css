@@ -1,0 +1,68 @@
+/* kc-v213.css — v213 (27 déc. 2026) : couleurs bien visibles, séances du planning (kc-seances.js), compte obligatoire (kcGate), statistiques d'une matière, mode simple en haut */
+
+/* ── 1. Choix d'une couleur : contour + coche sur celle qui est choisie ── */
+.cpick{gap:10px}
+button.cpdot{position:relative;display:inline-grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;transform:none;transition:box-shadow .14s}
+button.cpdot .ms{display:none;font-size:21px;font-weight:700;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.65),0 1px 1px rgba(0,0,0,.4)}
+button.cpdot:hover{transform:none;box-shadow:0 0 0 2px var(--kc-surface,#fff),0 0 0 4px color-mix(in srgb,var(--kc-ink,#111) 35%,transparent)}
+button.cpdot.selected{transform:none;box-shadow:0 0 0 3px var(--kc-surface,#fff),0 0 0 6px var(--kc-ink,#111)}
+button.cpdot.selected .ms{display:block}
+button.cpdot:focus-visible{outline:2px solid var(--kc-primary);outline-offset:7px}
+
+/* ── 2. Compte obligatoire ── */
+.k213-gl{list-style:none;margin:0;padding:0;font-family:var(--kc-font)}
+.k213-gl li{display:flex;align-items:center;gap:14px;padding:11px 0}.k213-gl li+li{border-top:1px solid color-mix(in srgb,var(--kc-ink) 9%,transparent)}
+.k213-gl .ms{flex:none;font-size:24px;color:var(--kc-primary-text)}.k213-gl b{display:block;font-size:15px;font-weight:600;line-height:21px}.k213-gl small{display:block;font-size:14px;line-height:20px;color:var(--kc-ink-2)}
+.k213-gp{margin:12px 0 0;font-size:14px;line-height:20px;color:var(--kc-ink-2)}
+
+/* ── 3. Planning : séances à soi ── */
+.k213-n{display:block;padding:4px 0;border:0;background:none;color:inherit;font-family:var(--kc-font);text-align:left;cursor:pointer}.k213-n:hover b{text-decoration:underline;text-underline-offset:3px}
+.k213-n strong{font-weight:600;color:var(--kc-ink)}
+.k213-sc{width:100%;border:1px solid color-mix(in srgb,var(--c) 60%,transparent);background:var(--kc-surface);font-family:var(--kc-font);text-align:left;cursor:pointer}.k213-sc:hover{border-color:var(--c)}
+.kp5-dd .k213-sc b{white-space:normal}.kp5-mini .k213-sc{width:auto}
+.kp5 .k213-sl{display:flex;flex-direction:column;border:1px solid var(--kc-border);border-radius:16px;background:var(--kc-surface);overflow:hidden}
+.k213-sl li+li{border-top:1px solid color-mix(in srgb,var(--kc-ink) 9%,transparent)}
+.k213-sl button{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 14px;border:0;background:none;color:var(--kc-ink);font-family:var(--kc-font);text-align:left;cursor:pointer}.k213-sl button:hover{background:var(--kc-primary-soft)}
+.k213-sl .ms{flex:none;font-size:22px;color:color-mix(in srgb,var(--c) 70%,var(--kc-ink))}.k213-sl .ms:last-child{font-size:19px;color:var(--kc-ink-2)}
+.k213-sl span:not(.ms){flex:1;min-width:0}.k213-sl b{display:block;font-size:15px;font-weight:600;line-height:20px;overflow-wrap:anywhere}.k213-sl small{display:block;font-size:13.5px;line-height:19px;color:var(--kc-ink-2)}
+.kp5-one header{justify-content:flex-start}.kp5-one header b{margin-right:auto}
+
+/* ── 4. Fenêtre d'une séance ── */
+.k213-tys{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
+.k213-ty{display:flex;align-items:center;gap:9px;min-height:46px;padding:6px 12px;border:1px solid var(--kc-border);border-radius:12px;background:var(--kc-surface);color:var(--kc-ink);font:500 14.5px/18px var(--kc-font);text-align:left;cursor:pointer}
+.k213-ty .ms{flex:none;font-size:20px;color:var(--kc-ink-2)}.k213-ty span:last-child{min-width:0;overflow-wrap:anywhere}.k213-ty:hover{border-color:var(--kc-primary)}
+.k213-ty.on{border-color:var(--kc-primary);background:var(--kc-primary-soft);color:var(--kc-primary-text);font-weight:600;box-shadow:inset 0 0 0 1px var(--kc-primary)}.k213-ty.on .ms{color:inherit}
+.k213-nw{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding:14px;border:1px solid var(--kc-border);border-radius:14px}.k213-nw label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;color:var(--kc-ink-2)}
+.k213-ics{display:flex;flex-wrap:wrap;gap:6px}.k213-ics button{width:42px;height:42px;display:grid;place-items:center;padding:0;border:1px solid var(--kc-border);border-radius:11px;background:none;color:var(--kc-ink);cursor:pointer}.k213-ics .ms{font-size:21px}.k213-ics [aria-pressed="true"]{border-color:var(--kc-primary);background:var(--kc-primary-soft);color:var(--kc-primary-text)}
+.k213-2{margin:16px 0 6px}.k213-hr,.k213-d details .k213-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.kp5-2.k213-2{grid-template-columns:1fr 1fr}
+.k213-f{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:14px;font-weight:500;color:var(--kc-ink-2)}.k213-f small{font-size:13px;font-weight:400}.k213-hr .k213-f,.k213-2>.k213-f{margin-top:0}.k213-d textarea.fi{min-height:0}
+.k213-sg{gap:3px;background:var(--kc-surface-2)}.k213-sg .kp-seg-b{min-height:42px;font-size:14.5px}.k213-sg .kp-seg-b.active{background:var(--kc-surface);box-shadow:0 0 0 1px var(--kc-primary),0 1px 3px rgba(0,0,0,.12);color:var(--kc-primary-text)}
+.k213-dl{margin-top:12px;font-size:14px;font-weight:500;color:var(--kc-ink-2)}.k213-w>.kp5-st:first-child{border-top:0}
+.k213-pv{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--kc-primary-soft);color:var(--kc-ink);font-size:14px;line-height:20px}.k213-pv:empty{display:none}
+.k213-li{margin-top:8px;border-top:1px solid color-mix(in srgb,var(--kc-ink) 9%,transparent)}.k213-li b{font-size:14.5px}.k213-li small{font-size:13.5px}
+.k213-dlg .k213-del{margin-right:auto;color:var(--error,#E5484D)}
+.k213-v{display:flex;flex-direction:column;gap:9px;font-family:var(--kc-font);font-size:15px;line-height:21px}.k213-v>div{display:flex;gap:10px}.k213-v .ms{flex:none;font-size:20px;color:var(--kc-ink-2)}.k213-v span:last-child{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.k213-ck{list-style:none;margin:0;padding:0;font-family:var(--kc-font)}.k213-ck label{display:flex;align-items:center;gap:11px;min-height:44px;font-size:15px;line-height:21px;cursor:pointer}.k213-ck li+li{border-top:1px solid color-mix(in srgb,var(--kc-ink) 9%,transparent)}.k213-ck input{flex:none;width:20px;height:20px;accent-color:var(--kc-primary)}.k213-ck input:checked+span{text-decoration:line-through;color:var(--kc-ink-2)}
+.k213-mo{margin-top:6px}
+
+/* « Pas besoin » : à part des quatre autres */
+.k212-rl li>span button[data-v="4"]{border-left:3px double var(--kc-border)!important}
+.k212-rl li[data-l="4"]>b{color:var(--kc-ink-2);text-decoration:line-through;text-decoration-thickness:1px}
+.k212-rl [data-v="4"][aria-checked="true"]{background:color-mix(in srgb,var(--kc-ink) 24%,transparent)!important}
+.k212-rt b{font-weight:600}
+
+/* ── 5. Mode simple dans « Plus d'outils » du haut ── */
+.k177-f.in{gap:12px;min-height:46px;margin-top:6px;padding:8px 8px 2px;border-top:1px solid var(--kc-border)}.k177-f.in .ms{flex:none;font-size:20px;color:var(--kc-ink-2)}.k177-f.in>span:nth-child(2){flex:1}
+.k177-g:empty+.k177-f.in,.k177-bd>.k177-f.in:first-child{margin-top:0;border-top:0}
+
+/* ── 6. Statistiques d'une matière ── */
+.k213-kd{font-size:20px!important}
+@media(min-width:761px){.ks3-head>[data-ks2="global"]{margin-left:auto}}
+
+@media(max-width:900px){.k212-rl:not(.ro) li:has(button[data-v="4"]){flex-wrap:wrap}}
+@media(max-width:620px){.k213-tys{grid-template-columns:1fr 1fr}.k213-ty{padding:6px 10px;font-size:14px}.kp5-2.k213-2,.k213-d details .k213-2{grid-template-columns:1fr}.k213-sg .kp-seg-b{padding:0 6px;font-size:13.5px}.k212-rl li>span button{padding:0 4px;font-size:12.5px}.k213-dlg .kc-dlg-f{flex-wrap:wrap}}
+.kc-dlg-bg.k213-dlg .kc-dlg{display:flex;flex-direction:column;max-height:calc(100dvh - 32px);overflow:hidden}.kc-dlg-bg.k213-dlg .kc-dlg-b{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.kp5-ex+.k176-sec{margin-top:22px}
+/* téléphone : « Ajouter une séance » sous les examens plutôt que dans l'en-tête */
+.k213-ad{display:none}
+@media(max-width:760px){.k213-hd{display:none!important}.k213-ad{display:flex;width:100%;height:46px;margin-top:14px;justify-content:center;border-radius:12px}.k213-dlg .k213-sg{flex-wrap:nowrap}.k213-dlg .k213-sg .kp-seg-b{flex:1 1 0;white-space:normal;line-height:17px}.k213-mo{display:grid;grid-template-columns:repeat(4,1fr)}}

@@ -28,7 +28,7 @@ function counts(qs){
   qs.forEach(q=>{const d=gd(q.id);if(d==='hard')hard++;if(d==='acquired'||d==='easy'||d==='medium')ok++;});
   return {n:qs.length,hard,p:qs.length?Math.round(ok/qs.length*100):0};
 }
-const ring=s=>`<span class="kx-ring k142-r" style="--p:${s.p};--rc:${s.p>=70?'#22c55e':s.p>=40?'#f59e0b':'#ef4444'}" title="${s.p} % acquis"><i>${s.n?s.p:'–'}</i></span>`;
+const ring=s=>`<span class="kx-ring k142-r" style="--p:${s.p};--rc:${s.p>=70?'#22c55e':s.p>=40?'#f59e0b':'#ef4444'}" title="${s.p} % acquis"><i>${s.n?s.p:0}</i></span>`;
 const btnFin=(id,name,f,par)=>par?`<span class="k142-par" title="Fini avec sa matière ou son dossier"><span class="ms">check_circle</span>Fini</span>`
   :`<button type="button" class="k142-b${f?' on':''}" data-fin="${id}" data-n="${esc(name)}" title="${f?'Remettre dans « Pas fini »':'Marquer comme fini'}"><span class="ms">${f?'undo':'check'}</span><span>${f?'Remettre':'Fini'}</span></button>`;
 const sub=(s,pre)=>`${pre?pre+' · ':''}${pl(s.n,'question')}${s.hard?` · <span style="color:var(--error)">${pl(s.hard,'difficile')}</span>`:''}`;

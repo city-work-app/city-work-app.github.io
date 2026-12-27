@@ -257,20 +257,26 @@ const RX_CUT=new RegExp('\\s+(?:⚠|📖|💡|📌|📝|✏\\s|✖\\s|✗\\s*\\(
   +'|Ta\\s+(?:note\\s*:|correction\\s)|Le\\s+libellé\\s+des\\s+options|Les\\s+chiffres\\s+des\\s+options|Options?\\s+(?:[a-h](?:\\s*(?:et|[–—-])\\s*[a-h])?\\s+)?(?:non\\s+conserv|incompl)|Énoncé\\s+(?:incomplet|tronqu|résum)|Clé\\s+du\\s+corrigé|Le\\s+(?:recueil|corrigé(?:\\s+officiel)?)\\s+(?:marqu|ne\\s|indiqu|donn|écriv)'
   +'|Non\\s+couvert\\s*(?:\\.|par\\s+le\\s+cours)|Cas\\s+ambigu|Confiance\\s+(?:moyenne|faible)\\s*\\.|Cours\\s*:\\s*(?:p\\.|non\\s+couvert)|[a-dA-D]\\s+=\\s+(?:ta\\s+correction|réponse\\s+marquée|corrigé\\s+officiel))','u');
 const RX_TICK=/^\s*[✓✔✅]+\s*|\s*[✓✔✅]+\s*$/g;
+/* v213 : la coche « ✔ » du corrigé, posée dans la marge entre deux lignes d'une réponse, se retrouvait au milieu du texte (« se encarga de ✔ medir ») : enlevée où qu'elle soit.
+   Un texte qui contient aussi des croix (« V ✓ / F ✗ ») n'est pas touché : là, les signes veulent dire quelque chose. */
+const RX_TMID=/\s*[✓✔✅☑]\uFE0F?\s*/gu,hasTick=s=>/[✓✔✅☑]/u.test(String(s||''))&&!/[✗✘❌☒☐]/u.test(String(s||''));
+const noTick=s=>{s=String(s).replace(RX_TICK,'');return hasTick(s)?s.replace(RX_TMID,' ').replace(/\s+([.,;:)])/g,'$1'):s;};
 function ansCut(s){
   s=String(s==null?'':s);const m=s.match(RX_CUT);let t=s,note='';
   if(m&&m.index>0&&s.slice(0,m.index).replace(/<[^>]+>|\s/g,'')){t=s.slice(0,m.index);note=s.slice(m.index).trim();}
-  const u=t.replace(RX_TICK,'');if(u.trim())t=u;
+  const u=noTick(t);if(u.trim())t=u;
   return t===s?null:{t:t.trim(),note};
 }
 /* nettoie les réponses d'une liste de questions (kcu_q ou P.qs) ; rend le nombre de questions changées */
 function ansFix(L,P){
   let n=0;(L||[]).forEach(q=>{if(!q||!Array.isArray(q.answers))return;let c=false;
     const A=q.answers.map(a=>{if(typeof a!=='string')return a;const r=ansCut(a);if(!r)return a;c=true;if(r.note&&!q.rem){const x=cleanNote(P||{},r.note);if(x)q.rem=x;}return r.t;});
-    if(c){q.answers=A;n++;}});
+    if(c){if(!(q.correct>=0)&&!q.free){const T=q.answers.map((a,i)=>hasTick(a)?i:-1).filter(i=>i>=0);if(T.length===1)q.correct=T[0];}q.answers=A;}
+    for(const k of ['question','text'])if(typeof q[k]==='string'&&hasTick(q[k])){const u=noTick(q[k]).trim();if(u&&u!==q[k]){q[k]=u;c=true;}}
+    if(c)n++;});
   return n;
 }
-window.kcAnsFix=ansFix;window.kcNoteLine=noteLine;
+window.kcAnsFix=ansFix;window.kcNoTick=noTick;window.kcHasTick=hasTick;window.kcNoteLine=noteLine;
 function parseAnnale(lines){
   const pages=new Set(lines.map(l=>l.page)).size,norm=t=>clean(t).replace(/\d+/g,'#').toLowerCase(),seen=new Map();
   lines.forEach(l=>{const k=norm(l.text);if(k.length>2){if(!seen.has(k))seen.set(k,new Set());seen.get(k).add(l.page);}});
@@ -353,7 +359,9 @@ function parseAnnale(lines){
   qs.forEach((q,i)=>{
     q.id='Q'+(i+1);
     const hl=q.answers.map((a,k)=>[ratio(a),k]).filter(x=>x[0]>=.5);
-    const mk=q.answers.findIndex(a=>a.mark||RX_OK.test(a.text));
+    let mk=q.answers.findIndex(a=>a.mark||RX_OK.test(a.text));
+    if(mk<0){const T=q.answers.map((a,i)=>hasTick(a.text)?i:-1).filter(i=>i>=0);if(T.length===1)mk=T[0];}   /* v213 : coche au milieu de la réponse */
+    q.text=noTick(q.text).trim()||q.text;
     if(mk>=0)q.correct=mk;
     else if(q.marked>=0&&q.marked<q.answers.length)q.correct=q.marked;
     else if(hl.length===1)q.correct=hl[0][1];

@@ -7,6 +7,7 @@
       l'image part à l'IA), discussion à droite ; U.log = messages {w,t,img,th,qa}, contents() = ce qui part à l'IA ; plan de la séance + partie en cours, score, bilan.
       Blocs dans les réponses : ```plan```, ```step```, ```quiz```, ```suggestions```, ```flashcards``` ; renvois [p. 4] cliquables.
       Google surchargé → KFAST.groq prend le relais (si clé).
+   v213 : docParts() = la 1re réponse part avec le texte des pages, le PDF complet est envoyé une seule fois (KAI.upload) pour la suite.
    ========================================================= */
 (function(){
 'use strict';
@@ -143,6 +144,7 @@ const aiPill=()=>`<button class="ua-aist" onclick="KAI.openKeyDialog().then(()=>
 function renderSetup(){
   const root=$('ua-root');if(!root)return;
   U.view='setup';document.body.classList.remove('ul-on');
+  if(window.KAI&&KAI.warm)KAI.warm();if(window.KFAST&&KFAST.warm)KFAST.warm();   /* v213 : connexion à l'IA prête avant de commencer */
   const s=set(),src=U.src,langKnown=LANGS.some(l=>l[0]===s.lang),y=scrollY,ly=$('ul-lib')?$('ul-lib').scrollTop:0;
   root.className='ua ua-v-setup';
   if(U.smart){root.innerHTML=smartSetupHTML(s,langKnown);return;}
@@ -364,7 +366,7 @@ window.uaResume=async function(id){
   U.src=o.src;U.pdf=null;U.smart=!!o.smart;
   if(o.src.kind==='pdf'){const buf=await tx('f','readonly',s=>s.get(id)).catch(()=>null);if(!buf){showNotif('Le PDF de cette séance n’est plus là : choisis-le à nouveau','err');return;}
     try{await KNeed('pdf');U.src.buf=buf;U.pdf=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;}catch(e){showNotif('Impossible de lire ce PDF','err');return;}}
-  U.id=U.fid=id;U.log=o.log||[];U.plan=o.plan||[];U.step=o.step||0;U.end=!!o.end;U.sc=o.sc||{ok:0,n:0};U.doc=null;if(o.mode)SS(U.smart?'kp_smart_mode':'kp_ultra_mode',o.mode);
+  U.id=U.fid=id;U.log=o.log||[];U.plan=o.plan||[];U.step=o.step||0;U.end=!!o.end;U.sc=o.sc||{ok:0,n:0};U.doc=U.up=null;if(o.mode)SS(U.smart?'kp_smart_mode':'kp_ultra_mode',o.mode);
   renderConv();
   U.log.forEach((x,i)=>{if(x.w==='me')addMsg('me',x.t,x.img,i);else{const m=addMsg('ai','',null,i);renderAI(m,x.t,true,i<U.log.length-1);}});
   if(o.pg>1&&U.pdf&&U.pdfOpen)setTimeout(()=>uaGoPage(o.pg,1),500);
@@ -372,25 +374,45 @@ window.uaResume=async function(id){
 };
 
 /* ───────── Discussion ───────── */
+/* v213 : ne plus attendre l'envoi du PDF. Petit PDF : envoyé tel quel. Sinon la 1re réponse part tout de suite avec le TEXTE des pages (lu sur l'appareil),
+   pendant que le PDF complet (schémas compris) est envoyé une seule fois chez Google : dès le message suivant, l'IA l'a en entier. */
+const srcKey=s=>[U.id,s.name,s.from,s.to].join('|');
+async function docBuf(s){
+  if(!(s.from>1||s.to<s.pages))return s.buf;
+  try{const {PDFDocument}=await window._k96.pdfLib(),a=await PDFDocument.load(s.buf.slice(0),{ignoreEncryption:true}),b=await PDFDocument.create();(await b.copyPages(a,Array.from({length:s.to-s.from+1},(_,i)=>s.from-1+i))).forEach(p=>b.addPage(p));return (await b.save()).buffer;}
+  catch(e){console.warn('[ultra] extrait impossible',e);return null;}
+}
+/* le texte des pages, 6 à la fois ; e = assez de texte pour commencer (un scan n'en a pas) */
+async function docText(s){
+  const n=s.to-s.from+1,T=[];let k=0;await Promise.all(Array.from({length:6},async()=>{while(k<n){const i=k++;try{const c=await (await U.pdf.getPage(s.from+i)).getTextContent();T[i]=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').trim();}catch(e){T[i]='';}}}));
+  let t='';for(let i=0;i<n&&t.length<260000;i++)t+=`\n[p. ${s.from+i}]\n${T[i]}`;return {t,ok:T.join('').length>n*180};
+}
 async function docParts(){
   if(U.doc)return U.doc;const s=U.src;
   if(s.kind==='course'||s.kind==='folder')return U.doc=[{text:s.text}];
   if(s.kind!=='pdf')return U.doc=[];
-  let buf=s.buf;const part=s.from>1||s.to<s.pages;
-  if(part){try{const {PDFDocument}=await window._k96.pdfLib(),a=await PDFDocument.load(buf.slice(0),{ignoreEncryption:true}),b=await PDFDocument.create();(await b.copyPages(a,Array.from({length:s.to-s.from+1},(_,i)=>s.from-1+i))).forEach(p=>b.addPage(p));buf=(await b.save()).buffer;}
-    catch(e){console.warn('[ultra] extrait impossible',e);buf=null;}}
-  const note=part?`\nCe document est un extrait : sa 1re page est la page ${s.from} du cours, sa dernière la page ${s.to}. Pour citer une page, utilise TOUJOURS le numéro du cours (page de l’extrait + ${s.from-1}).`:'';
-  if(buf&&buf.byteLength<=14*1024*1024){const p=await KAI.pdfPart(new File([buf],s.name+'.pdf',{type:'application/pdf'}));return U.doc=[p.part,{text:'Document : « '+s.name+' ».'+note}];}
-  /* trop gros ou protégé : le texte, page par page */
-  let t='';for(let i=s.from;i<=s.to&&t.length<260000;i++){const c=await (await U.pdf.getPage(i)).getTextContent();t+=`\n[p. ${i}]\n`+c.items.map(x=>x.str).join(' ');}
-  return U.doc=[{text:'Document « '+s.name+' » (texte de chaque page, sans les images) :\n'+t}];
+  const key=srcKey(s),part=s.from>1||s.to<s.pages,here=()=>U.src===s&&srcKey(s)===key;
+  const cite={text:'Document : « '+s.name+' ».'+(part?`\nCe document est un extrait : sa 1re page est la page ${s.from} du cours, sa dernière la page ${s.to}. Pour citer une page, utilise TOUJOURS le numéro du cours (page de l’extrait + ${s.from-1}).`:'')};
+  const txt=d=>[{text:'Document « '+s.name+' » (texte de chaque page, sans les images) :\n'+d.t}];
+  if(U.up&&U.up.key===key){if(U.up.txt)return U.up.txt;return U.up.p;}
+  const X=U.up={key,txt:null};
+  X.p=(async()=>{
+    const small=async b=>{const p=await KAI.pdfPart(new File([b],s.name+'.pdf',{type:'application/pdf'}));return [p.part,cite];};
+    const full=(async()=>{const b=await docBuf(s);if(!b)return null;if(b.byteLength<300*1024)return small(b);
+      try{if(b.byteLength<=50*1024*1024)return [await KAI.upload(b,s.name),cite];}catch(e){if(e&&e.kind==='key')throw e;console.warn('[ultra] envoi du PDF',e);}
+      return b.byteLength<=14*1024*1024?small(b):null;})();
+    full.then(d=>{if(d&&here())U.doc=d;},()=>{});
+    const fast=docText(s).then(d=>{X.t=d;if(!d.ok)return full.then(f=>f||txt(d));return Promise.race([full,new Promise(r=>setTimeout(r,250))]).then(f=>f||txt(d));});
+    const d=await Promise.race([full.then(f=>f||new Promise(()=>{}),()=>new Promise(()=>{})),fast]);X.txt=d;full.then(f=>{if(!f&&here())U.doc=X.t?txt(X.t):d;},()=>{if(here())U.doc=X.t?txt(X.t):d;});return d;
+  })();
+  X.p.catch(()=>{if(U.up===X)U.up=null;});return X.p;
 }
 window.uaStart=async function(blank){
   if(!window.KAI){showNotif('Module IA non chargé : recharge la page','err');return;}
   if(blank===true)U.src={kind:'none',name:'Discussion libre'};
   if(!U.src){showNotif('Choisis d’abord ton cours','err');return;}
   if(!(await KAI.ensureKey())){renderSetup();return;}
-  U.id='u'+Date.now().toString(36);U.log=[];U.plan=[];U.step=0;U.end=false;U.sc={ok:0,n:0};U.doc=null;
+  U.id='u'+Date.now().toString(36);U.log=[];U.plan=[];U.step=0;U.end=false;U.sc={ok:0,n:0};U.doc=U.up=null;
   renderConv();
   say(U.src.kind==='none'?'On commence ?':U.src.kind==='folder'?'Révision de « '+U.src.name+' » · '+(MODES[set().mode]||MODES.guided).t:'C’est parti avec « '+U.src.name+' »');
 };
@@ -647,7 +669,7 @@ function setBusy(b){
   const s=$('ua-send');if(s){s.classList.toggle('stop',b);s.innerHTML=`<span class="ms">${b?'stop':'arrow_upward'}</span>`;s.setAttribute('aria-label',b?'Arrêter':'Envoyer');}
   document.querySelectorAll('#ua-quick button').forEach(x=>x.disabled=b);
 }
-async function reply(){
+async function reply(re){
   const m=addMsg('ai');if(!m)return;const sid=U.id;
   const bub=m.querySelector('.ua-bub');bub.innerHTML='<div class="ua-typing"><i></i><i></i><i></i></div>';
   setBusy(true);
@@ -659,8 +681,10 @@ async function reply(){
     if(!U.doc&&U.src.kind==='pdf')st('Lecture de ton cours…');
     const C=await contents();if(ctl.signal.aborted)throw Object.assign(new Error('stop'),{name:'AbortError'});st('');
     let full='';
-    try{full=await KAI.stream({system:sysPrompt(),contents:C,signal:ctl.signal,temperature:.55,onText,onStatus:st});}
-    catch(e){ /* Google surchargé : l'IA ultra-rapide (Groq) prend le relais si sa clé est là, avec le texte des pages en cours */
+    try{full=await KAI.stream({system:sysPrompt(),contents:C,signal:ctl.signal,temperature:.55,gap:3000,onText,onStatus:st});}
+    catch(e){
+      if(e&&e.kind==='file'&&!re&&!last){(C[0].parts||[]).forEach(KAI.upForget);U.doc=U.up=null;m.remove();setBusy(false);U.ctrl=null;return reply(true);}   /* PDF plus chez Google : renvoyé */
+      /* Google surchargé : l'IA ultra-rapide (Groq) prend le relais si sa clé est là, avec le texte des pages en cours */
       if(last||!window.KFAST||!KFAST.hasKey()||!/^(busy|rate|daily)$/.test(e&&e.kind||''))throw e;
       st('Une autre IA prend le relais…');let ctx='';if(U.pdf)for(let i=Math.max(U.src.from,CP-2);i<=Math.min(U.src.to,CP+4);i++){const c=await (await U.pdf.getPage(i)).getTextContent();ctx+=`\n[p. ${i}]\n`+c.items.map(x=>x.str).join(' ');}else ctx=String(U.src.text||'').slice(0,16000);
       full=await KFAST.groq({system:sysPrompt()+(ctx?'\n\nEXTRAIT DU COURS (pages en cours) :\n'+ctx.slice(0,16000):''),msgs:U.log.slice(-8).map(x=>({role:x.w==='me'?'user':'model',text:x.t,img:x.w==='me'&&x.img&&x===U.log[U.log.length-1]?x.img:undefined})),signal:ctl.signal,onText,maxTokens:1800});}

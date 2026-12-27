@@ -7,7 +7,7 @@
      · les derniers jours : révision générale de tous les thèmes, les plus fragiles d'abord ; plus aucun thème nouveau.
    KPLAN.sim(E, S) :
      E = [{id, D (jours avant l'examen, 0 = aujourd'hui), start (1er jour), t0 (jour ≤ 0 où le planning a commencé), pace ('calm'|'norm'|'fast'), goal ('exam'|'long'), mix ('r' et 'q' : l'ordre des séances après la découverte, 'rq' par défaut ; v212, selon la filière), T:[{id, n (séances faites), last (jour, négatif), at (1re séance), pre (vu avant le planning), r (1 facile, 2 moyen, 3 difficile), nb (pas avant ce jour)}]}]
-     S = {n1, rev, qcm (par jour), off:k=>bool, done:{v,r,q} (déjà faits aujourd'hui)}
+     S = {n1, rev, qcm (par jour), off:k=>bool, f:k=>0..1 (v213, facultatif : part du maximum disponible ce jour-là, à cause des séances à soi), done:{v,r,q} (déjà faits aujourd'hui)}
      → {days:[{k, off, L:[{e, t, k:'v'|'r'|'q'|'f', n}]}], ex:{id:{miss, fin, F, late, min, lastNew}}}
      v = découvrir, r = revoir, q = QCM, f = révision générale
    Chargé avant kc-plan.js.
@@ -40,7 +40,7 @@ function sim(E,S){
   const work=(a,b)=>{let n=0;for(let k=a;k<=b;k++)if(!off(k))n++;return n;};
   for(let k=0;k<H;k++){
     const d={k,off:off(k),L:[]};days.push(d);if(d.off)continue;
-    let s={v:S.n1,r:S.rev,q:S.qcm};if(k===0&&S.done)s={v:Math.max(0,s.v-S.done.v),r:Math.max(0,s.r-S.done.r),q:Math.max(0,s.q-S.done.q)};
+    const g=S.f?Math.max(0,Math.min(1,S.f(k))):1,lo=n=>g===1?n:Math.round(n*g);let s={v:lo(S.n1),r:lo(S.rev),q:lo(S.qcm)};if(k===0&&S.done)s={v:Math.max(0,s.v-S.done.v),r:Math.max(0,s.r-S.done.r),q:Math.max(0,s.q-S.done.q)};
     const put=(x,z,kd)=>{d.L.push({e:x.e.id,t:z.t.id,k:kd,n:z.n});z.n++;if(z.at==null)z.at=k;z.last=k;z.due=k+gap(z.n,Math.max(1,x.fin-z.at),x.e.goal,z.r);z.r=2;z.day=k;};
     const act=X.filter(x=>k>=(x.e.start||0)&&k<x.e.D);
     /* 1. révision générale : chaque thème une fois, réparti sur les derniers jours ; fragiles d'abord s'il n'y a pas la place */

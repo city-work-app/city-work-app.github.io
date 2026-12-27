@@ -5,7 +5,7 @@
      hasKey() / getKey() / setKey(k)
      ensureKey()               → Promise<bool> : ouvre la fenêtre d'activation si besoin
      openKeyDialog()           → fenêtre d'activation / gestion de la clé
-     stream({system, contents, onText, signal, temperature, fast, maxTokens}) → texte complet (réponse en direct)
+     stream({system, contents, onText, signal, temperature, fast, maxTokens, think, gap}) → texte complet (réponse en direct)
                                fast:true (v130) = modèles 2.5 flash d'abord, sans « réflexion » → la réponse commence tout de suite
      ask({system, contents, json, schema, temperature})      → texte (ou objet si json)
      pdfPart(file)             → {inline_data} (≤ 14 Mo) sinon {text} extrait avec PDF.js
@@ -22,6 +22,8 @@ async function readErr(r){
   let j=null;try{j=await r.json();}catch(e){}
   const err=(j&&j.error)||{},msg=err.message||('erreur '+r.status),det=JSON.stringify(err.details||[]);
   if(/API_KEY_INVALID|API key not valid/i.test(msg+det)||r.status===401)return Err('Google refuse cette clé : vérifie que tu l’as copiée en entier.','key');
+  if((r.status===403||r.status===404||r.status===400)&&/\bfile\b/i.test(msg)&&!/too large|exceeds/i.test(msg))return Err('Le cours envoyé n’est plus chez Google','file');   /* v213 : gardé 48 h */
+  if(r.status===400&&/thinking/i.test(msg))return Err('Réglage refusé','think');
   if(r.status===403)return Err('Google refuse cette clé ('+msg+').','key');
   if(r.status===429){
     const daily=/PerDay|per day|daily/i.test(msg+det),m=det.match(/"retryDelay":"(\d+)/);
@@ -54,11 +56,19 @@ async function models(){
   try{sessionStorage.setItem('kai_models2',JSON.stringify(ms));}catch(e){}
   return ms;
 }
+/* v213 : temps de réflexion du modèle avant d'écrire. Sans ce réglage, les Gemini 3 réfléchissent « moyennement » à chaque demande : plusieurs secondes de silence.
+   o.think = 'minimal' | 'low' | 'medium' | 'high' ; par défaut : minimal en mode rapide, low sinon. Niveau refusé par un modèle → le suivant, puis aucun. */
+const NOLV={'gemini-3.8-flash':['minimal']};
+function level(o,m){if(!m||!/^gemini-([3-9]|\d\d)/.test(m))return '';const no=NOLV[m]||[],L=['minimal','low','medium','high'];if(no.includes('*'))return '';
+  for(let i=Math.max(0,L.indexOf(o.think||(o.fast?'minimal':'low')));i<L.length;i++)if(!no.includes(L[i]))return L[i];return '';}
+async function gen(m,kind,o,signal){
+  for(;;){const lv=level(o,m);try{return await call('models/'+m+':'+kind,body(o,m),signal);}catch(e){if(e.kind!=='think')throw e;if(!lv){e.kind='other';throw e;}(NOLV[m]=NOLV[m]||[]).push(lv);}}}
 function body(o,m){
   /* v142 : les modèles 3 et plus n'acceptent plus « temperature » ni « thinkingBudget » (réglages de la famille 2.5) */
   const old=!m||/^gemini-[12]\b/.test(m);
   const b={contents:o.contents,generationConfig:old?{temperature:o.temperature==null?.6:o.temperature}:{}};
   if(o.fast&&m&&/^gemini-2\.5-flash-lite/.test(m))b.generationConfig.thinkingConfig={thinkingBudget:0};
+  {const lv=level(o,m);if(lv)b.generationConfig.thinkingConfig={thinkingLevel:lv};}
   if(o.maxTokens)b.generationConfig.maxOutputTokens=o.maxTokens;
   if(o.system)b.systemInstruction={parts:[{text:o.system}]};
   if(o.json){b.generationConfig.responseMimeType='application/json';if(o.schema)b.generationConfig.responseSchema=o.schema;}
@@ -71,7 +81,8 @@ const textOf=j=>((((j||{}).candidates||[])[0]||{}).content||{}).parts?j.candidat
 const sleep=(ms,signal)=>new Promise((res,rej)=>{const t=setTimeout(res,ms);if(signal)signal.addEventListener('abort',()=>{clearTimeout(t);const e=new Error('aborted');e.name='AbortError';rej(e);},{once:true});});
 /* v142 : les plus rapides (gratuits) aujourd'hui. gemini-2.5-flash n'existe plus (Google le renvoie vers 3.5 flash-lite) : c'est ce qui rendait la lecture des images si lente */
 const FASTM=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite'];
-let goodModel='';/* dernier modèle qui a répondu : essayé en premier */
+let goodModel='',goodFast='';/* dernier modèle qui a répondu (demandes normales / rapides) : essayé en premier */
+const good=(o,m)=>{if(o.fast)goodFast=m;else goodModel=m;};
 async function withModels(fn,o){
   o=o||{};
   /* v132 : en mode rapide, on n'attend pas la liste des modèles (un aller-retour de moins) : flash-lite (le plus rapide) puis flash */
@@ -79,7 +90,7 @@ async function withModels(fn,o){
   if(o.fast){let c=null;try{c=JSON.parse(sessionStorage.getItem('kai_models2')||'null');}catch(e){}
     if(c&&c.length)ms=c;else{ms=FASTM.slice();models().catch(()=>{});}}
   else ms=await models();
-  if(goodModel&&ms.includes(goodModel))ms=[goodModel].concat(ms.filter(m=>m!==goodModel));
+  const gd=o.fast?goodFast:goodModel;if(gd&&ms.includes(gd))ms=[gd].concat(ms.filter(m=>m!==gd));
   if(o.fast){const f=n=>{const i=FASTM.indexOf(n);return i>=0?i:/flash-lite/.test(n)?FASTM.length:FASTM.length+1;};ms=ms.slice().sort((a,b)=>f(a)-f(b));}   /* v130 : modèles rapides d'abord */
   let last=null,dead=new Set();
   for(let round=0;round<3;round++){
@@ -91,7 +102,7 @@ async function withModels(fn,o){
     let tried=0;
     for(const m of ms){
       if(dead.has(m))continue;tried++;
-      try{const r=await fn(m);goodModel=m;try{o.onStatus&&o.onStatus('');}catch(e){}return r;}
+      try{const r=await fn(m);good(o,m);try{o.onStatus&&o.onStatus('');}catch(e){}return r;}
       catch(e){
         if(e&&e.name==='AbortError')throw e;
         last=e;
@@ -107,7 +118,7 @@ async function withModels(fn,o){
 }
 async function ask(o){
   return withModels(async m=>{
-    const j=await (await call('models/'+m+':generateContent',body(o,m),o.signal)).json();
+    const j=await (await gen(m,'generateContent',o,o.signal)).json();
     const fb=j&&j.promptFeedback&&j.promptFeedback.blockReason;
     if(fb)throw Err('Gemini a refusé de répondre ('+fb+')','other');
     const t=textOf(j);
@@ -129,27 +140,32 @@ function readSSE(r,o,onFirst,isWin){
 }
 function streamRace(o){
   let c=null;try{c=JSON.parse(sessionStorage.getItem('kai_models2')||'null');}catch(e){}
-  const pool=(c&&c.length?FASTM.filter(n=>c.includes(n)):FASTM).concat((c||[]).filter(n=>/flash/.test(n)));
-  let ms=[...new Set(pool.length?pool:FASTM)];if(goodModel&&FASTM.includes(goodModel)&&ms.includes(goodModel))ms=[goodModel].concat(ms.filter(m=>m!==goodModel));ms=ms.slice(0,3);
+  const lite=c&&c.length?FASTM.filter(n=>c.includes(n)):FASTM,gd=o.fast?goodFast:goodModel;
+  /* v213 : la course sert aussi aux demandes normales : les deux meilleurs modèles, puis un rapide si aucun n'a commencé à écrire */
+  const pool=o.fast?lite.concat((c||[]).filter(n=>/flash/.test(n))):(c||[]).filter(n=>/flash/.test(n)&&!/lite|preview|exp/.test(n)).slice(0,2).concat(lite);
+  let ms=[...new Set(pool.length?pool:FASTM)];if(gd&&(!o.fast||FASTM.includes(gd))&&ms.includes(gd))ms=[gd].concat(ms.filter(m=>m!==gd));ms=ms.slice(0,3);
+  const gap=o.fast?1200:/^(medium|high)$/.test(o.think||'')?12000:o.gap||3500;
   return new Promise((resolve,reject)=>{
     let win=null,i=0,active=0,last=null,over=false,hedge=0;const ctls=[];
     const fin=(ok,v)=>{if(over)return;over=true;clearTimeout(hedge);ctls.forEach(x=>{if(x!==win)try{x.abort();}catch(e){}});ok?resolve(v):reject(v);};
     if(o.signal)o.signal.addEventListener('abort',()=>{ctls.forEach(x=>{try{x.abort();}catch(e){}});const e=new Error('aborted');e.name='AbortError';fin(false,e);},{once:true});
     const next=()=>{if(over||win)return;if(i>=ms.length){if(!active)fin(false,last||Err('Aucun modèle Gemini disponible','model'));return;}
       const m=ms[i++],ctl=new AbortController();ctls.push(ctl);active++;
-      clearTimeout(hedge);hedge=setTimeout(next,1200);
-      call('models/'+m+':streamGenerateContent?alt=sse',body(o,m),ctl.signal)
-        .then(r=>readSSE(r,o,()=>{if(!win){win=ctl;goodModel=m;clearTimeout(hedge);ctls.forEach(x=>{if(x!==ctl)try{x.abort();}catch(e){}});}},()=>win===ctl))
+      clearTimeout(hedge);hedge=setTimeout(next,gap);
+      gen(m,'streamGenerateContent?alt=sse',o,ctl.signal)
+        .then(r=>readSSE(r,o,()=>{if(!win){win=ctl;good(o,m);clearTimeout(hedge);ctls.forEach(x=>{if(x!==ctl)try{x.abort();}catch(e){}});}},()=>win===ctl))
         .then(full=>{active--;if(win===ctl)fin(true,full);},e=>{active--;if(e&&e.name==='AbortError'&&win!==ctl){if(!win&&!active)next();return;}
-          if(win===ctl){fin(false,e);return;}last=e;if(e&&e.kind==='key'){fin(false,e);return;}next();if(!active&&i>=ms.length)fin(false,last);});
+          if(win===ctl){fin(false,e);return;}last=e;if(e&&(e.kind==='key'||e.kind==='file')){fin(false,e);return;}next();if(!active&&i>=ms.length)fin(false,last);});
     };
     next();
   });
 }
 async function stream(o){
-  if(o.fast&&!o.json){try{return await streamRace(o);}catch(e){if((e&&e.name==='AbortError')||(e&&e.kind==='key'))throw e;/* sinon : chemin normal (pauses + autres modèles) */}}
+  if(!o.json){if(!o.fast)await models().catch(()=>{});   /* la liste est gardée pour la visite */
+    let part=false;const o2=Object.assign({},o,{onText:(f,t)=>{part=true;o.onText&&o.onText(f,t);}});
+    try{return await streamRace(o2);}catch(e){if((e&&e.name==='AbortError')||(e&&/^(key|file)$/.test(e.kind))||(part&&!o.fast))throw e;/* sinon : chemin normal (pauses + autres modèles) */}}
   return withModels(async m=>{
-    const r=await call('models/'+m+':streamGenerateContent?alt=sse',body(o,m),o.signal);
+    const r=await gen(m,'streamGenerateContent?alt=sse',o,o.signal);
     const rd=r.body.getReader(),dec=new TextDecoder();let buf='',full='';
     for(;;){
       const {value,done}=await rd.read();if(done)break;
@@ -186,6 +202,25 @@ async function pdfPart(file){
   const t=await pdfText(buf);
   return {part:{text:'Document « '+file.name+' » ('+t.pages+' pages, texte extrait) :\n'+t.text},buf,mode:'text'};
 }
+
+/* v213 : un PDF envoyé UNE fois chez Google (gardé 48 h, lié à la clé), puis seulement cité dans chaque message.
+   Avant : le PDF entier repartait à chaque question (jusqu'à 14 Mo). upload(buf,nom) → {file_data} */
+const UPS=new Map();
+async function upId(buf){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',buf));const k=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(getKey())));return [...h.slice(0,10),...k.slice(0,4)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+const upL=()=>{try{const L=JSON.parse(localStorage.getItem('kp_kai_up')||'[]').filter(x=>x&&x.u&&x.t>Date.now()-46*36e5);return L;}catch(e){return [];}};
+const upS=L=>{try{localStorage.setItem('kp_kai_up',JSON.stringify(L.slice(-12)));}catch(e){}};
+async function upload(buf,name){
+  const id=await upId(buf);if(UPS.has(id))return UPS.get(id);const old=upL().find(x=>x.id===id);if(old)return {file_data:{mime_type:'application/pdf',file_uri:old.u}};
+  const p=(async()=>{
+    const B='kine'+Math.random().toString(36).slice(2),b=new Blob([`--${B}\r\nContent-Type: application/json; charset=utf-8\r\n\r\n${JSON.stringify({file:{display_name:'cours'}})}\r\n--${B}\r\nContent-Type: application/pdf\r\n\r\n`,buf,`\r\n--${B}--`]);
+    let r;try{r=await fetch(BASE.replace('/v1beta/','/upload/v1beta/')+'files',{method:'POST',headers:{'x-goog-api-key':getKey(),'X-Goog-Upload-Protocol':'multipart','Content-Type':'multipart/related; boundary='+B},body:b});}catch(e){throw Err('Impossible de joindre Google (internet coupé ?)','net');}
+    if(!r.ok)throw await readErr(r);let f=(await r.json()).file;
+    for(let i=0;f&&f.state==='PROCESSING'&&i<30;i++){await sleep(700);f=await (await call(f.name)).json();}
+    if(!f||!f.uri||f.state==='FAILED')throw Err('Envoi du cours refusé','other');
+    upS(upL().filter(x=>x.id!==id).concat([{id,u:f.uri,t:Date.now()}]));return {file_data:{mime_type:'application/pdf',file_uri:f.uri}};})();
+  UPS.set(id,p);p.catch(()=>{}).finally(()=>UPS.delete(id));return p;
+}
+const upForget=part=>{const u=part&&part.file_data&&part.file_data.file_uri;upS(upL().filter(x=>x.u!==u));};
 
 /* Mini Markdown sûr (tout est échappé avant) */
 function inline(s){
@@ -278,5 +313,5 @@ let warmT=0;
 function warm(){if(!getKey()||Date.now()-warmT<45000)return;warmT=Date.now();
   try{fetch(BASE+'models?pageSize=1',{headers:{'x-goog-api-key':getKey()},cache:'no-store'}).then(r=>{if(r.ok)return r.json();}).catch(()=>{});}catch(e){}
   try{if(!sessionStorage.getItem('kai_models2'))models().catch(()=>{});}catch(e){}}
-window.KAI={hasKey:()=>!!getKey(),getKey,setKey,models,ask,stream,pdfPart,pdfText,md,esc,ensureKey,openKeyDialog,warm};
+window.KAI={hasKey:()=>!!getKey(),getKey,setKey,models,ask,stream,upload,upForget,pdfPart,pdfText,md,esc,ensureKey,openKeyDialog,warm};
 })();

@@ -1665,16 +1665,19 @@ function selectPGFeel(val) {
 function _switchPartielTab(tab) {}
 
 
+/* v213 : thème mis en « Pas besoin » dans le planning → ne compte plus */
+function _pNeed(p) { return !(window.kcPlanSkip && window.kcPlanSkip(p.id)); }   /* function : l'accueil est dessiné avant la fin de ce fichier */
 function _groupScore(gid) {
-  const qs = partiels.filter(p => p.groupId === gid);
+  const qs = partiels.filter(p => p.groupId === gid && _pNeed(p));
   if (!qs.length) return 0;
   const pts = qs.reduce((s, p) => s + (p.status === 'done' ? 2 : p.status === 'seen' ? 1 : 0), 0);
   return Math.round(pts / (qs.length * 2) * 100);
 }
 function partielScore() {
-  if (!partiels.length) return 0;
-  const pts = partiels.reduce((s, p) => s + (p.status === 'done' ? 2 : p.status === 'seen' ? 1 : 0), 0);
-  return Math.round(pts / (partiels.length * 2) * 100);
+  const P = partiels.filter(_pNeed);
+  if (!P.length) return 0;
+  const pts = P.reduce((s, p) => s + (p.status === 'done' ? 2 : p.status === 'seen' ? 1 : 0), 0);
+  return Math.round(pts / (P.length * 2) * 100);
 }
 function _pgDaysLeft(g) {
   if (!g || !g.examDate) return null;
@@ -1782,16 +1785,16 @@ function _renderPartielsInner() {
 
   // Stats globales
   const statsEl = document.getElementById('partiels-stats');
-  const total = partiels.length;
-  const done = partiels.filter(p => p.status === 'done').length;
-  const seen = partiels.filter(p => p.status === 'seen').length;
-  const todo = partiels.filter(p => p.status === 'todo').length;
+  const PN = partiels.filter(_pNeed), total = PN.length;
+  const done = PN.filter(p => p.status === 'done').length;
+  const seen = PN.filter(p => p.status === 'seen').length;
+  const todo = PN.filter(p => p.status === 'todo').length;
   const pct = partielScore();
   if (statsEl && total > 0 && partielGroups.length) {
     statsEl.style.display = '';
     const next = partielGroups.map(g => [_pgDaysLeft(g), g]).filter(x => x[0] !== null && x[0] >= 0).sort((a, b) => a[0] - b[0])[0];
     statsEl.className = 'fcx-today';
-    statsEl.innerHTML = `<div class="fcx-today-t"><b>${pct} % prêt</b><small>${done+seen} thème${done+seen>1?'s':''} vu${done+seen>1?'s':''} sur ${total}${next ? ` · prochain examen : <span translate="no">${escapeHTML(next[1].name)}</span> ${next[0] === 0 ? 'aujourd’hui' : 'dans ' + next[0] + ' jour' + (next[0] > 1 ? 's' : '')}` : ''}</small></div>
+    statsEl.innerHTML = `<div class="fcx-today-t"><b>${pct} % prêt</b><small>${done+seen} ${done+seen>1?_pMot().p:_pMot().s} vu${done+seen>1?'s':''} sur ${total}${next ? ` · prochain examen : <span translate="no">${escapeHTML(next[1].name)}</span> ${next[0] === 0 ? 'aujourd’hui' : 'dans ' + next[0] + ' jour' + (next[0] > 1 ? 's' : '')}` : ''}</small></div>
       <div class="fcx-prog"><i class="m" style="flex:${done}"></i><i class="l" style="flex:${seen}"></i><i class="n" style="flex:${todo}"></i></div>
       <div class="fcx-leg"><span><i class="m"></i>${done} maîtrisé${done>1?'s':''}</span><span><i class="l"></i>${seen} en cours</span><span><i class="n"></i>${todo} à faire</span></div>`;
   } else if (statsEl) statsEl.style.display = 'none';
@@ -1801,7 +1804,7 @@ function _renderPartielsInner() {
   if (!grid) return;
 
   if (!partielGroups.length) {
-    grid.innerHTML = `<div class="k176-empty"><span class="ms">school</span><b>Aucune matière</b><p>Crée ta première matière et ajoute les thèmes à réviser avant l’examen.</p><button class="btn btn-p" onclick="openPartielGroupModal(null)"><span class="ms">add</span> Nouvelle matière</button></div>`;
+    grid.innerHTML = `<div class="k176-empty"><span class="ms">school</span><b>Aucune matière</b><p>Crée ta première matière et ajoute les ${_pMot().p} à réviser avant l’examen.</p><button class="btn btn-p" onclick="openPartielGroupModal(null)"><span class="ms">add</span> Nouvelle matière</button></div>`;
     const rc = document.getElementById('pg-right-col'); if (rc) rc.style.display = 'none';
     return;
   }
@@ -1809,7 +1812,7 @@ function _renderPartielsInner() {
   // ── Grille des matières (toujours affichée en premier) ──
   const _past = g => { const d = _pgDaysLeft(g); return d !== null && d < 0; };
   const _tiles = L => L.map(g => {
-    const themes = partiels.filter(p => p.groupId === g.id), px = !themes.length && window.kcPlanExam ? window.kcPlanExam(g.id) : null;   /* v212 */
+    const own = partiels.filter(p => p.groupId === g.id), themes = own.filter(_pNeed), px = !own.length && window.kcPlanExam ? window.kcPlanExam(g.id) : null;   /* v212 */
     const gpct = px ? px.pct : _groupScore(g.id), gn = px ? px.N : themes.length;
     const gdone = px ? px.solid : themes.filter(p => p.status === 'done').length;
     const gseen = px ? px.seen - px.solid : themes.filter(p => p.status === 'seen').length;
@@ -1823,7 +1826,7 @@ function _renderPartielsInner() {
     const rem = gtodo + Math.round(gseen * .5), perDay = daysLeft > 0 && rem > 0 ? Math.ceil(rem / daysLeft) : 0;
     return `<div class="k176-tile k176-pt${past ? ' past' : ''}" onclick="openPGDetail('${g.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'&&event.target===this)openPGDetail('${g.id}')">
       <div class="k176-tt">${gcol ? `<i class="k212-dot" style="--c:${escapeHTML(gcol)}"></i>` : ''}<b translate="no">${escapeHTML(g.name)}</b>${feelEmoji}<button type="button" class="k176-mini" onclick="event.stopPropagation();partielGroupMenu(this,'${g.id}')" aria-label="Options" title="Options"><span class="ms">more_horiz</span></button></div>
-      <small>${gn ? `${gn} thème${gn>1?'s':''} · ${gdone} maîtrisé${gdone>1?'s':''} · ${gseen} en cours` : 'Choisis la matière ou les thèmes à réviser'}</small>
+      <small>${gn ? `${gn} ${gn>1?_pMot().p:_pMot().s} · ${gdone} maîtrisé${gdone>1?'s':''} · ${gseen} en cours` : `Choisis la matière ou les ${_pMot().p} à réviser`}</small>
       <div class="k176-bar"><i style="width:${gpct}%;background:${barColor}"></i></div>
       <div class="k176-ft"><span>${gpct} %</span><span${past || daysLeft === null ? '' : ` style="color:${dColor}"`}>${daysLeft === null ? 'Pas de date' : (past ? 'Passé · ' : daysLeft === 0 ? 'Aujourd’hui · ' : 'J−' + daysLeft + ' · ') + examStr}</span></div>
     </div>`;
@@ -1926,7 +1929,7 @@ function partielGroupMenu(b, id) {
 function _deletePartielGroup(gid) {
   const g = partielGroups.find(x => x.id === gid);
   if (!g) return;
-  showConfirm(`Supprimer "${g.name}" ?`, g.examDate ? 'Ses thèmes et son examen (agenda, planning) seront supprimés définitivement.' : 'Les thèmes seront supprimés définitivement.', 'Supprimer', () => {
+  showConfirm(`Supprimer "${g.name}" ?`, g.examDate ? 'Ses ' + _pMot().p + ' et son examen (agenda, planning) seront supprimés définitivement.' : 'Les ' + _pMot().p + ' seront supprimés définitivement.', 'Supprimer', () => {
     if (window.kcExamDrop) window.kcExamDrop(gid);
     partiels = partiels.filter(p => p.groupId !== gid);
     partielGroups = partielGroups.filter(x => x.id !== gid);
@@ -2075,11 +2078,12 @@ function renderPGDetail() {
   if (!g) { renderPartiels(); return; }
 
   const themes = partiels.filter(p => p.groupId === _pgDetailId);
-  const done  = themes.filter(p => p.status === 'done');
-  const seen  = themes.filter(p => p.status === 'seen');
-  const todo  = themes.filter(p => p.status === 'todo');
+  const need  = themes.filter(_pNeed);
+  const done  = need.filter(p => p.status === 'done');
+  const seen  = need.filter(p => p.status === 'seen');
+  const todo  = need.filter(p => p.status === 'todo');
   const px = !themes.length && window.kcPlanExam ? window.kcPlanExam(_pgDetailId) : null;   /* v212 : thèmes de la matière du site */
-  const gpct  = px ? px.pct : _groupScore(_pgDetailId), gn = px ? px.N : themes.length, gd = px ? px.solid : done.length, gs = px ? px.seen - px.solid : seen.length, gt = px ? px.N - px.seen : todo.length;
+  const gpct  = px ? px.pct : _groupScore(_pgDetailId), gn = px ? px.N : need.length, gd = px ? px.solid : done.length, gs = px ? px.seen - px.solid : seen.length, gt = px ? px.N - px.seen : todo.length;
   const daysLeft   = _pgDaysLeft(g);
   const barColor   = gpct >= 75 ? '#22c55e' : gpct >= 40 ? '#f59e0b' : gpct > 0 ? '#ef4444' : 'var(--surf-highest)';
   const dColor     = daysLeft === null ? 'var(--on-sv)' : daysLeft <= 3 ? '#ef4444' : daysLeft <= 7 ? '#f59e0b' : '#22c55e';
@@ -2149,7 +2153,7 @@ function renderPGDetail() {
           ranges.push(start === end ? `${start}` : `${start}-${end}`);
           return `<div style="background:${pi.bg};border-left:2px solid ${pi.color};border-radius:0 6px 6px 0;padding:3px 7px;margin-bottom:2px">
             <div style="font-size:10px;font-weight:700;color:${pi.color}">${pi.label}</div>
-            <div style="font-size:12px;font-weight:600;color:var(--on-surface)">Thème${nums.length>1?'s':''} ${ranges.join(', ')} <span style="color:var(--on-sv);font-weight:400">(${nums.length})</span></div>
+            <div style="font-size:12px;font-weight:600;color:var(--on-surface)">${nums.length>1?_pMot().P:_pMot().S} ${ranges.join(', ')} <span style="color:var(--on-sv);font-weight:400">(${nums.length})</span></div>
           </div>`;
         }).join('');
       }
@@ -2177,7 +2181,7 @@ function renderPGDetail() {
 
     agendaHTML = `<div class="pg-detail-agenda">
       <div style="font-size:13px;font-weight:800;color:var(--on-surface);margin-bottom:2px">Calendrier de révision</div>
-      <div style="font-size:11px;color:var(--on-sv);margin-bottom:10px">${daysLeft<0?'Passé':'J−'+daysLeft} · ${totalTaches} tâches planifiées · ${themes.length} thème${themes.length>1?'s':''}</div>
+      <div style="font-size:11px;color:var(--on-sv);margin-bottom:10px">${daysLeft<0?'Passé':'J−'+daysLeft} · ${totalTaches} tâches planifiées · ${themes.length} ${themes.length>1?_pMot().p:_pMot().s}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
         ${['Voir','Réviser','Re-réviser','Voir + Réviser'].map(p=>{ const pi=_phaseInfo(p); return `<span style="font-size:10px;font-weight:700;color:${pi.color};background:${pi.bg};padding:2px 7px;border-radius:99px">${pi.label}</span>`; }).join('')}
       </div>
@@ -2202,7 +2206,7 @@ function renderPGDetail() {
   };
 
   function themeCard(p, idx) {
-    const si = siMap[p.status] || siMap.todo;
+    const si = _pNeed(p) ? siMap[p.status] || siMap.todo : { label: 'Pas besoin', color: 'var(--on-sv)' };
     // Trouver la date à laquelle ce thème est "à voir" dans le calendrier
     const themeLabel = `Thème ${idx + 1}`;
     let dateVoir = null;
@@ -2221,7 +2225,7 @@ function renderPGDetail() {
       <div style="display:flex;align-items:center;gap:10px">
         <div style="min-width:28px;height:28px;border-radius:50%;background:var(--surf-low);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--on-sv);flex-shrink:0">${idx+1}</div>
         <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:700;color:var(--on-surface)">${p.name}${dateLabel}</div>
+          <div style="font-size:13px;font-weight:700;color:var(--on-surface)" translate="no">${escapeHTML(p.name)}${dateLabel}</div>
           <div style="font-size:11px;color:${si.color};font-weight:600">${si.label}</div>
         </div>
         <span class="ms" style="font-size:16px;color:var(--on-sv)">chevron_right</span>
@@ -2236,20 +2240,20 @@ function renderPGDetail() {
       <button class="hub-back" onclick="renderPartiels()" aria-label="Retour aux partiels"><span class="ms">arrow_back</span></button>
       <div class="k176-ht"><p class="hub-kicker">Mes partiels</p><h1 class="hub-title" translate="no">${escapeHTML(g.name)}</h1></div>
       <button class="btn btn-sm btn-g" onclick="openPartielGroupModal('${g.id}')"><span class="ms">edit</span> Modifier</button>
-      <button class="btn btn-sm btn-p" onclick="openPartielModal(null,'${g.id}')"><span class="ms">add</span> Ajouter un thème</button>
+      <button class="btn btn-sm btn-p" onclick="openPartielModal(null,'${g.id}')"><span class="ms">add</span> Ajouter un ${_pMot().s}</button>
     </div>
 
-    <section class="fcx-today"><div class="fcx-today-t"><b>${gpct} % prêt${daysLeft === null ? '' : daysLeft < 0 ? ' · examen passé' : daysLeft === 0 ? ' · examen aujourd’hui' : ` · examen dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`}</b><small>${gn} thème${gn>1?'s':''}</small></div>
+    <section class="fcx-today"><div class="fcx-today-t"><b>${gpct} % prêt${daysLeft === null ? '' : daysLeft < 0 ? ' · examen passé' : daysLeft === 0 ? ' · examen aujourd’hui' : ` · examen dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`}</b><small>${gn} ${gn>1?_pMot().p:_pMot().s}</small></div>
       <div class="fcx-prog"><i class="m" style="flex:${gd}"></i><i class="l" style="flex:${gs}"></i><i class="n" style="flex:${gt}"></i></div>
       <div class="fcx-leg"><span><i class="m"></i>${gd} maîtrisé${gd>1?'s':''}</span><span><i class="l"></i>${gs} en cours</span><span><i class="n"></i>${gt} à faire</span></div></section>
 
     <div class="pg-detail-grid">
       <div class="pg-detail-left">
-        <div class="k176-sec">Thèmes <small>${gn}</small>${gn && window.kcPlanRead ? `<button type="button" class="btn btn-g btn-sm k212-rd" onclick="kcPlanRead('${g.id}')"><span class="ms">checklist</span> Ce que j’ai déjà lu</button>` : ''}</div>
+        <div class="k176-sec">${_pMot().P} <small>${gn}</small>${gn && window.kcPlanRead ? `<button type="button" class="btn btn-g btn-sm k212-rd" onclick="kcPlanRead('${g.id}')"><span class="ms">checklist</span> Ce que j’ai déjà lu</button>` : ''}</div>
         ${themes.length ? themes.map((p, i) => themeCard(p, i)).join('') : window.kcPlanList && window.kcPlanList(g.id) || `<div style="text-align:center;padding:32px;color:var(--on-sv)">
           <div style="margin-bottom:10px"><span class="ms" style="font-size:32px;color:var(--on-sv)">edit_note</span></div>
-          <div style="font-size:14px;font-weight:600;margin-bottom:6px">Aucun thème</div>
-          <button class="btn btn-p btn-sm" onclick="openPartielModal(null,'${g.id}')">+ Ajouter un thème</button>${window.kcPlanPick ? ` <button class="btn btn-g btn-sm" onclick="kcPlanPick('${g.id}')">Choisir une matière du site</button>` : ''}
+          <div style="font-size:14px;font-weight:600;margin-bottom:6px">Aucun ${_pMot().s}</div>
+          <button class="btn btn-p btn-sm" onclick="openPartielModal(null,'${g.id}')">+ Ajouter un ${_pMot().s}</button>${window.kcPlanPick ? ` <button class="btn btn-g btn-sm" onclick="kcPlanPick('${g.id}')">Choisir une matière du site</button>` : ''}
         </div>`}
       </div>
       <div class="pg-detail-right">
@@ -2319,7 +2323,7 @@ function deletePartielGroup() {
   if (!_partielGroupEditId) return;
   showConfirm(
     'Supprimer cette matière ?',
-    'Les thèmes de cette matière seront déplacés dans "Sans matière". Son examen disparaît aussi de l’agenda et du planning.',
+    'Les ' + _pMot().p + ' de cette matière seront déplacés dans "Sans matière". Son examen disparaît aussi de l’agenda et du planning.',
     'Supprimer',
     () => {
       if (window.kcExamDrop) window.kcExamDrop(_partielGroupEditId);
@@ -2397,7 +2401,7 @@ function renderPartielsIntensif() {
         <div style="background:${statusColor}15;border-radius:10px;padding:10px 12px;margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px">
           <div>
             <div style="font-size:22px;font-weight:900;color:${statusColor};font-family:'Manrope',sans-serif;line-height:1">${dailyTarget}</div>
-            <div style="font-size:11px;color:var(--on-sv)">thème${dailyTarget>1?'s':''}/jour · ${remaining} restant${remaining>1?'s':''} sur ${daysLeft}j</div>
+            <div style="font-size:11px;color:var(--on-sv)">${dailyTarget>1?_pMot().p:_pMot().s}/jour · ${remaining} restant${remaining>1?'s':''} sur ${daysLeft}j</div>
           </div>
           <button onclick="event.stopPropagation();openPartielGroupModal('${g.id}')" style="background:none;border:1px solid var(--border-subtle);border-radius:8px;padding:5px 10px;font-size:12px;color:var(--on-sv);cursor:pointer">Modifier</button>
         </div>` : '';
@@ -2474,17 +2478,17 @@ function openPartielModal(id, groupId) {
   if (id) {
     const p = partiels.find(x => x.id === id);
     if (!p) return;
-    document.getElementById('modal-partiel-title').textContent = 'Modifier le thème';
+    document.getElementById('modal-partiel-title').textContent = 'Modifier le ' + _pMot().s;
     document.getElementById('partiel-name').value = p.name;
     document.getElementById('partiel-delete-btn').style.display = '';
     _partielStatus = p.status;
     _partielConf = p.confidence || 1;
     sel.value = p.groupId || '';
   } else {
-    document.getElementById('modal-partiel-title').textContent = 'Nouveau thème';
+    document.getElementById('modal-partiel-title').textContent = 'Nouveau ' + _pMot().s;
     document.getElementById('partiel-name').value = '';
-    document.getElementById('partiel-range-prefix').value = 'Thème';
-    document.getElementById('partiel-range-from').value = '';
+    document.getElementById('partiel-range-prefix').value = _pMot().S;
+    document.getElementById('partiel-range-from').value = '1';
     document.getElementById('partiel-range-to').value = '';
     document.getElementById('partiel-delete-btn').style.display = 'none';
     if (_partielGroupCtx) sel.value = _partielGroupCtx;
@@ -2533,25 +2537,31 @@ function switchPartielMode(mode) {
   document.getElementById('partiel-single-row').style.display = mode === 'single' ? '' : 'none';
   document.getElementById('partiel-range-row').style.display = mode === 'range' ? '' : 'none';
   document.getElementById('partiel-delete-btn').style.display = mode === 'range' ? 'none' : (window._partielEditId ? '' : 'none');
-  document.getElementById('partiel-save-btn').textContent = mode === 'range' ? 'Créer les thèmes' : 'Enregistrer';
+  document.getElementById('partiel-save-btn').textContent = mode === 'range' ? 'Créer' : 'Enregistrer';
   // show "also create courses" only in range mode
   const gid = document.getElementById('partiel-group-sel').value;
   _updateAlsoCourseRow();
   _updateRangePreview();
 }
 
+/* v213 : l'aperçu et le bouton lisent la même chose (avant : « 1 » grisé n'était pas une vraie valeur → « Vérifie la plage de numéros ») */
+function _pMot() { return window.kcMot ? window.kcMot() : { S: 'Thème', P: 'Thèmes', s: 'thème', p: 'thèmes' }; }
+function _partielRange() {
+  const v = id => parseInt(document.getElementById(id).value, 10);
+  const prefix = document.getElementById('partiel-range-prefix').value.trim() || _pMot().S;
+  let from = v('partiel-range-from'), to = v('partiel-range-to');
+  if (isNaN(from)) from = 1;
+  if (isNaN(to)) return { prefix, from, to: from, n: 0, err: 'Écris le dernier numéro' };
+  if (from < 0 || to < from) return { prefix, from, to, n: 0, err: `Le dernier numéro doit être au moins ${from}` };
+  const n = to - from + 1;
+  return n > 200 ? { prefix, from, to, n: 0, err: 'Maximum 200 à la fois' } : { prefix, from, to, n, err: '' };
+}
 function _updateRangePreview() {
   const pre = document.getElementById('partiel-range-preview');
   if (!pre) return;
-  const prefix = (document.getElementById('partiel-range-prefix').value.trim() || 'Thème');
-  const from = parseInt(document.getElementById('partiel-range-from').value) || 1;
-  const to = parseInt(document.getElementById('partiel-range-to').value) || from;
-  const count = Math.max(0, to - from + 1);
-  if (count <= 0) { pre.textContent = ''; return; }
-  const sample = count <= 3
-    ? Array.from({length: count}, (_, i) => `${prefix} ${from + i}`).join(', ')
-    : `${prefix} ${from}, ${prefix} ${from + 1} … ${prefix} ${to}`;
-  pre.textContent = `→ ${count} thème${count > 1 ? 's' : ''} : ${sample}`;
+  const r = _partielRange(), M = _pMot(), a = i => `${r.prefix} ${i}`, b = document.getElementById('partiel-save-btn');
+  pre.textContent = r.err ? r.err : `→ ${r.n} ${r.n > 1 ? M.p : M.s} : ${r.n <= 3 ? Array.from({ length: r.n }, (_, i) => a(r.from + i)).join(', ') : `${a(r.from)}, ${a(r.from + 1)} … ${a(r.to)}`}`;
+  if (b && _partielMode === 'range') b.textContent = r.n ? `Créer ${r.n > 1 ? 'les ' + r.n + ' ' + M.p : '1 ' + M.s}` : `Créer les ${M.p}`;
 }
 
 function _updateAlsoCourseRow() {
@@ -2574,15 +2584,8 @@ function savePartiel() {
 
   if (_partielMode === 'range' && !_partielEditId) {
     // ── MODE PLAGE ──
-    const prefix = (document.getElementById('partiel-range-prefix').value.trim() || 'Thème');
-    const from = parseInt(document.getElementById('partiel-range-from').value);
-    const to = parseInt(document.getElementById('partiel-range-to').value);
-    if (isNaN(from) || isNaN(to) || from < 1 || to < from) {
-      showNotif('Vérifie la plage de numéros', 'error'); return;
-    }
-    if (to - from + 1 > 60) {
-      showNotif('Maximum 60 thèmes à la fois', 'error'); return;
-    }
+    const { prefix, from, to, n: total, err } = _partielRange();
+    if (err || !total) { showNotif(err || 'Vérifie les numéros', 'error'); document.getElementById('partiel-range-to').focus(); return; }
     const alsoCourse = document.getElementById('partiel-also-course').checked;
     const g = groupId ? partielGroups.find(x => x.id === groupId) : null;
     const linkedFid = g && g.folderId ? g.folderId : null;
@@ -2598,16 +2601,17 @@ function savePartiel() {
     if (_pgDetailId) renderPGDetail(); else renderPartiels();
     renderPartielsHomeCard();
     if (alsoCourse && linkedFid) renderMatiere && renderMatiere();
-    const count = to - from + 1;
-    showNotif(`${count} thème${count > 1 ? 's' : ''} créé${count > 1 ? 's' : ''} !`, 'ok');
+    const M = _pMot();
+    showNotif(`${total} ${total > 1 ? M.p : M.s} créé${total > 1 ? 's' : ''} !`, 'ok');
     return;
   }
 
   // ── MODE UNITAIRE ──
   const name = document.getElementById('partiel-name').value.trim();
-  if (!name) { showNotif('Donne un nom au thème', 'error'); return; }
+  if (!name) { showNotif('Donne un nom au ' + _pMot().s, 'error'); return; }
   if (_partielEditId) {
     const idx = partiels.findIndex(x => x.id === _partielEditId);
+    if (idx >= 0 && partiels[idx].status !== _partielStatus && window.kcPlanUnskip) window.kcPlanUnskip(_partielEditId);
     if (idx >= 0) partiels[idx] = { ...partiels[idx], name, status: _partielStatus, confidence: _partielConf, groupId };
   } else {
     partiels.push({ id: uid(), name, status: _partielStatus, confidence: _partielConf, groupId });
@@ -2616,7 +2620,7 @@ function savePartiel() {
   closeModal('modal-partiel');
   if (_pgDetailId) renderPGDetail(); else renderPartiels();
   renderPartielsHomeCard();
-  showNotif(_partielEditId ? 'Thème mis à jour' : 'Thème ajouté !', 'ok');
+  showNotif(_partielEditId ? _pMot().S + ' mis à jour' : _pMot().S + ' ajouté !', 'ok');
 }
 
 function deletePartiel() {
@@ -2626,14 +2630,14 @@ function deletePartiel() {
   closeModal('modal-partiel');
   if (_pgDetailId) renderPGDetail(); else renderPartiels();
   renderPartielsHomeCard();
-  showNotif('Thème supprimé', 'ok');
+  showNotif(_pMot().S + ' supprimé', 'ok');
 }
 
 // ── Import (supporte # Matière headers) ──
 function importPartiels() {
   const raw = document.getElementById('partiel-import-txt').value;
   const lines = raw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-  if (!lines.length) { showNotif('Aucun thème détecté', 'error'); return; }
+  if (!lines.length) { showNotif('Aucun ' + _pMot().s + ' détecté', 'error'); return; }
 
   let currentGroupId = null;
   let added = 0;
@@ -2658,7 +2662,7 @@ function importPartiels() {
   document.getElementById('partiel-import-txt').value = '';
   renderPartiels();
   renderPartielsHomeCard();
-  showNotif(added + ' thème' + (added > 1 ? 's' : '') + ' importé' + (added > 1 ? 's' : '') + ' !', 'ok');
+  showNotif(added + ' ' + (added > 1 ? _pMot().p : _pMot().s) + ' importé' + (added > 1 ? 's' : '') + ' !', 'ok');
 }
 
 // ── Luminosité ──

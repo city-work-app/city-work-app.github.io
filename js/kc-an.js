@@ -15,8 +15,9 @@ let day='',mine=null,tm=0;
 function cur(){const t=dk(new Date());if(day!==t){if(tm)save();day=t;const o=all()[t];mine=o&&o[DEV]?o[DEV]:{n:0,k:0,s:0,h:{},c:{}};}return mine;}
 function save(){clearTimeout(tm);tm=0;if(!mine||!day)return;const o=all();(o[day]||(o[day]={}))[DEV]=mine;const lim=dk(new Date(Date.now()-430*864e5));for(const k in o)if(k<lim)delete o[k];SS(KEY,o);}
 const later=()=>{if(!tm)tm=setTimeout(save,2500);};
-const add=(o,k,n,ok)=>{const x=o[k]||(o[k]=[0,0]);x[0]+=n;x[1]+=ok;};
-function log(cid,ok,secs){const d=cur();d.n++;if(ok)d.k++;d.s+=Math.max(0,Math.min(600,Math.round(secs||0)));add(d.h,new Date().getHours(),1,ok?1:0);if(cid)add(d.c,cid,1,ok?1:0);later();}
+const add=(o,k,n,ok,s)=>{const x=o[k]||(o[k]=[0,0]);x[0]+=n;x[1]+=ok;if(s!=null)x[2]=(x[2]||0)+s;};   /* v213 : c[cours]=[réponses, justes, secondes] */
+function log(cid,ok,secs){const d=cur();d.n++;if(ok)d.k++;d.s+=Math.max(0,Math.min(600,Math.round(secs||0)));add(d.h,new Date().getHours(),1,ok?1:0);if(cid)add(d.c,cid,1,ok?1:0,Math.max(0,Math.min(600,Math.round(secs||0))));later();}
+W.kcAnDays=()=>{const o=all();if(mine&&day)(o[day]||(o[day]={}))[DEV]=mine;return o;};   /* v213 : statistiques d'une matière (kc-stats.js) */
 const f0=W.recordAnswer;if(typeof f0==='function')W.recordAnswer=function(q,ok,s){const r=f0.apply(this,arguments);try{const x=questions.find(z=>z.id===q);log(x&&x.courseId,ok,s);}catch(e){}return r;};
 const p0=W.pushSessionHistory;if(typeof p0==='function')W.pushSessionHistory=function(e){const r=p0.apply(this,arguments);try{if(e&&e.type==='flashcards'&&e.secs>0){cur().s+=Math.min(7200,Math.round(e.secs));later();}}catch(x){}return r;};
 W.addEventListener('pagehide',()=>{if(tm)save();});
