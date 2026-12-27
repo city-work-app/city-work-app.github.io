@@ -200,8 +200,9 @@ let O=null,R=null;
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const svgImg=(s,w)=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);if(!/xmlns=/.test(s))s=s.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');s=s.replace(/<svg([^>]*?)\swidth="[^"]*"/,'<svg$1').replace(/<svg([^>]*?)\sheight="[^"]*"/,'<svg$1').replace('<svg',`<svg width="${w}" height="${w}"`);i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);});
 const pic=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u;});
-function shell(){if(O)return;O=D.createElement('div');O.id='kan';O.className='kan';O.setAttribute('role','dialog');O.setAttribute('aria-modal','true');O.setAttribute('aria-label','Mon année en 60 secondes');D.body.appendChild(O);D.documentElement.classList.add('kan-on');D.addEventListener('keydown',key,true);}
-function close(){if(R)R.end();R=null;if(O)O.remove();O=null;D.documentElement.classList.remove('kan-on');D.removeEventListener('keydown',key,true);}
+function shell(){if(O)return;O=D.createElement('div');{const z=$('kan');if(z)z.remove();}O.id='kan';O.className='kan';O.setAttribute('role','dialog');O.setAttribute('aria-modal','true');O.setAttribute('aria-label','Mon année en 60 secondes');D.body.appendChild(O);D.documentElement.classList.add('kan-on');D.addEventListener('keydown',key,true);}
+/* v214 : la fenêtre se referme dans le bouton d'où elle est partie (l'ouverture : kcAnnee dans kc-v214.js) */
+function close(){if(R)R.end();R=null;const o=O;if(o){o.onclick=null;o.style.pointerEvents='none';if(W.kcBloomOut)W.kcBloomOut(o);else o.remove();}O=null;D.documentElement.classList.remove('kan-on');D.removeEventListener('keydown',key,true);}
 function key(e){if(!O||$('kc-dlg'))return;const k=e.key;if(k==='Escape'){e.stopPropagation();e.preventDefault();if(R&&R.rec)R.cancel();else close();return;}if(!R||R.rec)return;if(k==='ArrowRight')R.go(1);else if(k==='ArrowLeft')R.go(-1);else if(k===' '&&!e.target.closest('button'))R.toggle();else if(k==='m'||k==='M')R.mute();else return;e.preventDefault();e.stopPropagation();}
 function menu(){shell();if(R){R.end();R=null;}const m=A.mode(),L=A.periods(),t=A.dk(new Date()),old=A.periods(L[0].y-1),one=p=>{const n=A.count(p),fut=p.a>t,live=!fut&&p.b>=t;return `<li><button data-p="${p.id}" ${n<20?'disabled':''} class="${p.year?'yr':''}"><b>${esc(p.n)}</b><small>${fut?`Commence le ${fD(p.a)}`:n<20?`${pl(n,'réponse')} : il en faut 20 pour faire un film`:`${pl(n,'réponse')}${live?', en cours':''}`}</small><span class="ms">${n<20?'lock':'play_circle'}</span></button></li>`;};
   const past=old.filter(p=>A.count(p)>=20);O.innerHTML=`<div class="kan-m"><button class="kan-x" data-x aria-label="Fermer"><span class="ms">close</span></button><h1>Mon année en 60 secondes</h1><p>Un film de tes révisions : tes chiffres, tes progrès, ta personnalité, et quoi faire ensuite.</p>
@@ -244,5 +245,5 @@ function player(d,S){
   W._kcAnT={S,d,seek:t=>{T=t;on=false;if(M)M.stop();draw();},play,pause,get T(){return T;},cv};
   ic();if(still)jump(0);else{draw();play();}q('[data-a=pp]').focus({preventScroll:true});
 }
-W.kcAnnee=id=>{if(id){const Y=new Date().getFullYear();for(const y of[Y,Y-1,Y-2]){const p=A.periods(y).find(z=>z.id===id);if(p){film(p);return;}}}menu();};
+W.kcAnneeGo=id=>{if(id){const Y=new Date().getFullYear();for(const y of[Y,Y-1,Y-2]){const p=A.periods(y).find(z=>z.id===id);if(p){film(p);return;}}}menu();};
 })();

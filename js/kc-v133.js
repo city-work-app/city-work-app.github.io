@@ -158,6 +158,7 @@ function pageButtons(){
 let CM=null;
 function cmClose(){if(CM){CM.remove();CM=null;}}
 function place(m,x,y){const w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.round(Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.round(y+h>innerHeight-8?Math.max(8,y-h):y)+'px';}
+window.kcMenuAt=(x,y,i)=>openMenu(x,y,i);
 function openMenu(x,y,items){
   cmClose();
   const m=D.createElement('div');m.className='k133-cm';m.setAttribute('role','menu');

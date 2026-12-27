@@ -1095,7 +1095,7 @@ function startCourse(){
   openModal('modal-blocks');
 }
 function resumeFromBlocks(){closeModal('modal-blocks');resumeSession();}
-function _initBlocksModal(n){
+function _initBlocksModal(n){window._blockBack=null;
   document.getElementById('total-count').textContent=n;
   const f=document.getElementById('blocks-from');const t=document.getElementById('blocks-to');
   if(f)f.value=1;if(t)t.value=n;
@@ -1143,7 +1143,7 @@ function launchAllQuestions(){
   if(!window._blockQs)return;
   closeModal('modal-blocks');
   window._blocks=null;window._currentBlock=undefined;
-  rBack=window._blockMode;
+  rBack=window._blockBack||window._blockMode;
   const bt=document.getElementById('blocks-shuffle-toggle');
   const{from,to}=_getBlockRange();
   const base=_getFilteredBlockQs();
@@ -1163,7 +1163,7 @@ function launchWithBlocks(blockSize){
   const blocks=[];for(let i=0;i<qs.length;i+=blockSize)blocks.push(qs.slice(i,i+blockSize));
   if(!blocks.length){showNotif('Aucune question dans cette plage.','err');return;}
   window._blocks=blocks;window._currentBlock=0;window._blockSize=blockSize;
-  rBack=window._blockMode;
+  rBack=window._blockBack||window._blockMode;
   launchS(blocks[0],`${window._blockTopic} (Bloc ${1}/${blocks.length})`,false,false,false,false,!!window._blockIsAnnales);
 }
 function startSurvival(){
@@ -1188,7 +1188,7 @@ function openModal(id){
 }
 function closeModal(id){document.getElementById(id).classList.remove('open');}
 function closeBg(e,id){if(e.target.id===id)closeModal(id);}
-function openAddCourse(){openModal('modal-nc');}  // cours direct dans matière
+function openAddCourse(){window._ncSub=null;openModal('modal-nc');}  // cours direct dans matière
 function openAddSubFolder(){openModal('modal-nsf');}
 function openAddCourseInSub(){openModal('modal-nc');}  // cours dans sous-dossier (même modal, saveCourse détecte curSF)
 function openImport(){
@@ -1285,7 +1285,7 @@ function updateNCBulkPreview() {
 }
 function saveCourse(){
   const inSub=document.getElementById('screen-subfolder').classList.contains('active');
-  const sfid=inSub?curSF:null;
+  const sfid=inSub?curSF:window._ncSub&&subFolders.some(s=>s.id===window._ncSub&&s.folderId===curF)?window._ncSub:null;   /* v214 : « Ajouter dans ce dossier » depuis la page de la matière */
   const n0=courses.length,hub=document.body.dataset.screen==='qcm-hub';
   const redraw=()=>{if(inSub)renderSubFolder();else renderMatiere();if(hub&&window.kcQcmShow)window.kcQcmShow(courses[n0].id);};   /* v197 : la page QCM montre tout de suite le nouveau cours */
   if(_ncMode==='bulk'){
@@ -3240,7 +3240,7 @@ document.addEventListener('keydown', e=>{
 function endFCSession(){
   const s=fcSess.correct,t=fcSess.cards.length;
   showNotif(`Session terminée : ${s}/${t} (${Math.round(s/t*100)}%)`, 'ok');
-  if(fcSess.returnTo==='course'){showScreen('course');}
+  if(/^(course|matiere|subfolder)$/.test(fcSess.returnTo)){showScreen(fcSess.returnTo);}
   else{switchTab(fcSess.returnTo);}
 }
 

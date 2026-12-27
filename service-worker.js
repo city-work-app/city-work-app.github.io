@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kineplus-v213';
+const CACHE_NAME = 'kineplus-v214';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -29,7 +29,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME && !/^(kc-tts|kc-amb|transformers|webllm)/.test(k)).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE_NAME && !/^(kc-tts|kc-voix|kc-amb|transformers|webllm)/.test(k)).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();

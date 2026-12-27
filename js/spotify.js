@@ -212,7 +212,7 @@
     }
     return out;
   };
-  window.spLikeId = async (id, want) => { if (!spToken) return false; const m = want ? 'PUT' : 'DELETE'; return !!(await spFetch('/me/library?uris=' + encodeURIComponent('spotify:track:' + id), m) || await spFetch('/me/tracks?ids=' + id, m)); };
+  window.spLikeId = async (id, want) => { if (!spToken) return false; _liked[id] = { v: want, at: Date.now() }; if (!want && _twin[id] && _twin[id] !== id) { spFetch('/me/library?uris=' + encodeURIComponent('spotify:track:' + _twin[id]), 'DELETE'); delete _twin[id]; } const m = want ? 'PUT' : 'DELETE'; return !!(await spFetch('/me/library?uris=' + encodeURIComponent('spotify:track:' + id), m) || await spFetch('/me/tracks?ids=' + id, m)); };
   window.spOpenItem = function (k) {
     { const M = spSiteM(); if (M && M.id) { location.href = 'spotify:track:' + M.id; return true; } }
     const u = k === 'artist' ? _artistUrl : k === 'album' ? _albumUrl : _trackUrl;
@@ -238,10 +238,33 @@
     if (!id || _siteMus || _trackUrl === 'spotify:episode:' + id) return null;
     return { id, uri: 'spotify:track:' + id };
   }
+  const spHas = async ids => { const h = await spFetch('/me/library/contains?uris=' + encodeURIComponent(ids.map(i => 'spotify:track:' + i).join(','))) || await spFetch('/me/tracks/contains?ids=' + ids.join(',')); return Array.isArray(h) ? h : null; };
+  /* v214 : « pas liké » alors qu'il l'est dans Spotify : le même enregistrement existe sous plusieurs numéros (album, single, réédition, morceau remplacé selon le pays).
+     On regarde donc aussi le numéro d'origine (linked_from) et les autres sorties du même titre : même nom, mêmes artistes, même durée à 2 s près. _twin = le numéro liké. */
+  const _twin = {}, _from = {};
+  const spNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   async function spIsLiked(t) {
-    const has = await spFetch('/me/library/contains?uris=' + encodeURIComponent(t.uri)) || await spFetch('/me/tracks/contains?ids=' + t.id);
-    return Array.isArray(has) ? has[0] === true : null;
+    const ids = [t.id].concat(_from[t.id] && _from[t.id] !== t.id ? [_from[t.id]] : []), has = await spHas(ids);
+    if (!has) return null;
+    const k = has.indexOf(true); if (k >= 0) { _twin[t.id] = ids[k]; return true; }
+    let nm = t.name, ar = t.artist, du = t.dur;
+    if (!nm && _curInfo && _curInfo.id === t.id) { nm = _curInfo.name; ar = _curInfo.artist; du = _durationMs; }
+    if (!nm || !ar) return false;
+    const a0 = ar.split(', ')[0], r = await spFetch('/search?type=track&limit=10&q=' + encodeURIComponent(`track:${nm} artist:${a0}`));
+    const S = ((r && r.tracks && r.tracks.items) || []).filter(x => x && x.id && !ids.includes(x.id) && spNorm(x.name) === spNorm(nm) && spNorm((x.artists || []).map(y => y.name).join(', ')) === spNorm(ar) && (!du || Math.abs(x.duration_ms - du) < 2000)).map(x => x.id);
+    if (!S.length) return false;
+    const h2 = await spHas(S), j = h2 ? h2.indexOf(true) : -1; if (j >= 0) { _twin[t.id] = S[j]; return true; }
+    return false;
   }
+  /* « Ce navigateur » avec un compte relié : l'état vient de Spotify, pas seulement de la liste du site (null = pas encore su) */
+  const _askS = new Set();
+  window.spLikedOf = (id, name, artist, dur) => {
+    if (!spToken || !id) return null; const c = _liked[id];
+    if ((!c || Date.now() - c.at > 60000) && !_askS.has(id)) { _askS.add(id);
+      spIsLiked({ id, uri: 'spotify:track:' + id, name, artist, dur }).then(v => { _askS.delete(id); if (v !== null) _liked[id] = { v, at: Date.now() }; else if (c) c.at = Date.now(); else setTimeout(() => _askS.delete(id), 15000), _askS.add(id);
+        if (v !== null && (!c || c.v !== v)) try { document.dispatchEvent(new CustomEvent('kc-sp-liked', { detail: id })); } catch (e) {} spLikeUi(); }); }
+    return c ? c.v : null;
+  };
   function spLikeUi() {
     const b = document.getElementById('sp-like-btn'); if (!b) return;
     const t = spToken && spLikeTarget(), pl = document.getElementById('sp-player');
@@ -261,12 +284,14 @@
   }
   document.addEventListener('kc-sp-change', () => setTimeout(spLikeUi, 0));
   window.spLikeUi = spLikeUi;
+  /* enlever : l'autre numéro du même morceau aussi, sinon il resterait liké */
+  const spTwinOut = (t, want) => { const w = _twin[t.id]; if (!want && w && w !== t.id) { spFetch('/me/library?uris=' + encodeURIComponent('spotify:track:' + w), 'DELETE'); } delete _twin[t.id]; };
   async function spLikeSet(want) {
     if (!spToken) return 'off';
     const t = spLikeTarget(); if (!t) return 'none';
     const has = await spIsLiked(t);
     if (has === want) { _liked[t.id] = { v: want, at: Date.now() }; spLikeUi(); return 'deja'; }
-    const m = want ? 'PUT' : 'DELETE';
+    const m = want ? 'PUT' : 'DELETE'; spTwinOut(t, want);
     const ok = await spFetch('/me/library?uris=' + encodeURIComponent(t.uri), m) || await spFetch('/me/tracks?ids=' + t.id, m);
     if (ok) { _liked[t.id] = { v: want, at: Date.now() }; spLikeUi(); }
     return ok ? 'ok' : 'err';
@@ -281,7 +306,7 @@
     const c = _liked[t.id], want = !(c && c.v);
     _liked[t.id] = { v: want, at: Date.now() }; spLikeUi();
     const b = document.getElementById('sp-like-btn'); if (b) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
-    const m = want ? 'PUT' : 'DELETE';
+    const m = want ? 'PUT' : 'DELETE'; spTwinOut(t, want);
     const ok = await spFetch('/me/library?uris=' + encodeURIComponent(t.uri), m) || await spFetch('/me/tracks?ids=' + t.id, m);
     if (!ok) { _liked[t.id] = { v: !want, at: Date.now() }; spLikeUi(); if (typeof showNotif === 'function') showNotif('Spotify a refusé · reconnecte Spotify si ça continue', 'err'); }
   };
@@ -561,6 +586,7 @@
       _currentTrackId = newId;
       if (_spPanelOpen) spLoadQueue();
     }
+    if (track.linked_from && track.linked_from.id) _from[newId] = track.linked_from.id;
     _curInfo = { id: newId, name: track.name, artist: (track.artists || []).map(a => a.name).join(', ') || (track.show && track.show.name) || 'Podcast', cover: coverUrl };
     spPrefetchNext(newId);
     try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
@@ -947,7 +973,7 @@
   /* v89 : « À suivre » apparaît titre par titre (1, 2, 3, 4) — la dernière liste connue s'affiche tout de suite,
      4 lignes fantômes pendant le chargement (le panneau ne change plus de taille), pas de nouveau rendu si la file n'a pas changé */
   let _qLast = null, _qLastKey = '';
-  const QN = 12;
+  const QN = 10;   /* v214 : 5 titres visibles, les autres en descendant (10 en tout) */
   const qMap = q => (q || []).slice(0, QN).map(t => ({ id: t.id, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', ') || (t.show && t.show.name) || '',
     cover: ((t.album && t.album.images) || t.images || []).slice(-1).map(i => i.url)[0] || '' }));
   function spQueueHTML(items) {
@@ -983,7 +1009,7 @@
     if (!list) return;
     const sm = spSiteM();
     if (sm) {   /* v210 : la liste vient du site ; titres et pochettes lus au fur et à mesure qu'on descend */
-      _qLast = window.kcMusicQueue(); _qLastKey = sm.qk;
+      _qLast = window.kcMusicQueue().slice(0, QN); _qLastKey = sm.qk;
       list.parentNode.hidden = !_qLast.length;
       list.innerHTML = spQueueHTML(_qLast); list.scrollTop = 0; spSiteFill(list); return;
     }

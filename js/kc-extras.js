@@ -1,7 +1,7 @@
 /* =========================================================
    kc-extras.js — v63 (15 nov. 2026)
    1. Citation de personnes connues sur l'accueil (carte #kh-quote, en bas) selon la filière (kp_prof = kine | med | dent | veto),
-      mélangée à des citations sur l'apprentissage. Change toutes les 6 heures (sans compte à rebours) ; bouton ↻ = une autre.
+      mélangée à des citations sur l'apprentissage. Change toutes les 6 heures (sans compte à rebours) ; bouton ↻ = une autre. v214 : jamais deux fois la même (kp_quote).
       Filière : kp_prof (inscription, Paramètres, accueil) ; à défaut, celle de « Ma ville » (kcu_city.prof).
    2. Sons de l'interface (Paramètres > Sons) : touches du clavier (4 sons) et clics (4 sons),
       chacun activable ; volume commun. Sons fabriqués avec Web Audio (aucun fichier à charger).
@@ -198,21 +198,30 @@ function getProf(){
   try{const c=typeof ls==='function'?ls('kcu_city',null):null;if(c&&PROFS[c.prof]&&c.prof!=='kine')return c.prof;}catch(e){}
   return '';
 }
-let qShift=0;
-function pickQuote(){
-  const prof=getProf();
+/* v214 : une citation passée (bouton ↻, ou changée toute seule après 6 h) ne revient plus. kp_quote = {c: celle affichée, t: depuis quand, s: [déjà passées]}
+   (clés = texte réduit à une empreinte, donc la même phrase rangée dans deux filières compte une seule fois), réuni entre appareils (kc-sync.js, mCit).
+   Ordre : filière + langue du site + apprendre, puis les autres filières. Tout lu → on le dit, avec « Recommencer ». */
+const qKey=q=>{let h=5381;for(const c of String(q[0]).toLowerCase().normalize('NFD').replace(/[^\p{L}]/gu,'').slice(0,60))h=(Math.imul(h,33)^c.codePointAt(0))>>>0;return h.toString(36);};
+const qSt=()=>{let o=null;try{o=JSON.parse(LS('kp_quote','null'));}catch(e){}return {g:+(o&&o.g)||0,c:o&&o.c||'',t:+(o&&o.t)||0,s:o&&Array.isArray(o.s)?o.s:[]};};
+function qPool(){
+  const prof=getProf(),lg=window.kcLang?window.kcLang.get():'fr',loc=(window.KC_CIT||{})[lg]||[],M=new Map();
   const own=prof==='sf'?Q.med:prof==='autre'?[]:(prof?Q[prof]:Q.kine)||[];
-  const pool=own.map(x=>[x,prof||'kine']).concat(Q.learn.map(x=>[x,'learn']));
-  const slot=Math.floor(Date.now()/SLOT)+qShift;
-  /* v206 : une citation sur deux vient d'un auteur de la langue du site, dans sa langue (kc-cit.js) */
-  const lg=window.kcLang?window.kcLang.get():'fr',loc=(window.KC_CIT||{})[lg];
-  if(loc&&(slot%2===0)){const n=slot/2,k=((n*(loc.length%7?7:5))%loc.length+loc.length)%loc.length;return {q:loc[k],cat:'learn',prof,lang:lg};}
-  const i=((slot*7919)%pool.length+pool.length)%pool.length;
-  return {q:pool[i][0],cat:pool[i][1],prof};
+  const add=(L,cat,o)=>L.forEach(q=>{const k=qKey(q);if(!M.has(k))M.set(k,Object.assign({k,q,cat,prof},o));});
+  add(own,prof||'kine',{r:0});add(loc,'learn',{r:0,lang:lg});add(Q.learn,'learn',{r:0});Object.keys(Q).forEach(p=>add(Q[p],'learn',{r:1}));
+  return M;
 }
-function renderQuote(){
+function pickQuote(pass){
+  const M=qPool(),st=qSt(),now=Date.now();
+  if(!pass&&M.has(st.c)&&!st.s.includes(st.c)&&now-st.t<SLOT)return M.get(st.c);
+  if(st.c&&!st.s.includes(st.c))st.s.push(st.c);
+  const S=new Set(st.s),L=[...M.values()].filter(x=>!S.has(x.k)),A=L.filter(x=>!x.r),P=A.length?A:L,x=P[Math.floor(Math.random()*P.length)];
+  st.c=x?x.k:'';st.t=now;SS('kp_quote',JSON.stringify(st));return x||null;
+}
+function renderQuote(pass){
   const el=$('kh-quote');if(!el)return;
-  const r=pickQuote(),[text,who,src]=r.q,no=r.lang?` translate="no" lang="${r.lang}"`:'';el.dataset.lg=window.kcLang?window.kcLang.get():'fr';
+  const r=pickQuote(pass===true);
+  if(!r){el.innerHTML='<blockquote class="kh-quote-t">Tu as lu toutes les citations du site.</blockquote><div class="kh-quote-m"><button type="button" class="btn btn-g btn-sm" onclick="event.stopPropagation();kcQuoteAgain()"><span class="ms">restart_alt</span>Recommencer depuis le début</button></div>';return;}
+  const [text,who,src]=r.q,no=r.lang?` translate="no" lang="${r.lang}"`:'';el.dataset.lg=window.kcLang?window.kcLang.get():'fr';
   const tag=r.cat==='learn'?'Apprendre':(PROFS[r.cat]||PROFS.kine).n;
   el.innerHTML=`<span class="kh-quote-mark" aria-hidden="true">“</span>
     <blockquote class="kh-quote-t"${no}>${esc(text)}</blockquote>
@@ -221,7 +230,8 @@ function renderQuote(){
       ${r.prof?'':`<a class="kh-link" onclick="event.stopPropagation();kcPickProf()">Choisir ma filière</a>`}
       <button class="kh-quote-next" type="button" title="Une autre citation" onclick="event.stopPropagation();kcNextQuote()"><span class="ms">refresh</span></button></div>`;
 }
-window.kcNextQuote=function(){qShift++;const el=$('kh-quote');if(el){el.classList.remove('kh-q-in');void el.offsetWidth;el.classList.add('kh-q-in');}renderQuote();};
+window.kcQuoteAgain=function(){SS('kp_quote',JSON.stringify({g:qSt().g+1,c:'',t:0,s:[]}));renderQuote();};
+window.kcNextQuote=function(){const el=$('kh-quote');if(el){el.classList.remove('kh-q-in');void el.offsetWidth;el.classList.add('kh-q-in');}renderQuote(true);};
 window.kcSetProf=function(p){
   if(!PROFS[p])return;
   SS('kp_prof',p);

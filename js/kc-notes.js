@@ -382,13 +382,16 @@ function allOpen(){
     y.querySelector('.knt-pb i').style.width=(X.length?ok/X.length*100:0)+'%';
     y.querySelectorAll('.knt-al label').forEach((l,i)=>{const s=stat(N[i]);l.classList.toggle('off',off[i]);l.querySelector('.knt-as').innerHTML=off[i]?'':`<span class="ms ${s[1]}">${s[0]}</span><small>${s[2]}</small>`;});
     const im=X.reduce((s,n)=>s+n.p.length,0);y.querySelector('[data-inf]').textContent=(im?(dev()==='tel'?im+(im>1?' photos à coller après le texte. ':' photo à coller après le texte. '):im+(im>1?' photos iront dans un seul fichier, numérotées. ':' photo ira dans un fichier. ')):'')+(q?(q>1?q+' questions de l’IA sont ajoutées : Claude te les posera.':'Une question de l’IA est ajoutée : Claude te la posera.'):'');
-    f.innerHTML=`${end&&ko.size?'<button type="button" class="btn btn-g btn-sm" data-ta="re"><span class="ms">refresh</span>Réessayer</button>':''}<button type="button" class="btn btn-p btn-sm" data-ta="copy"${X.length?'':' disabled'}><span class="ms">content_copy</span><span data-ml>${end||ok===X.length?(X.length>1?'Copier les '+X.length+' notes':cpL()):'Copier maintenant, avec mes mots'}</span></button>`;}
+    f.innerHTML=`${end&&ko.size?'<button type="button" class="btn btn-g btn-sm" data-ta="re"><span class="ms">refresh</span>Réessayer</button>':''}<button type="button" class="btn btn-p btn-sm" data-ta="copy"${X.length?'':' disabled'}><span class="ms">content_copy</span><span data-ml>${end||ok===X.length?(X.length>1?'Copier les '+X.length+' notes':cpL()):'Copier maintenant, avec mes mots'}</span></button>`;if(X.length)f.insertAdjacentHTML('afterbegin','<button type="button" class="btn btn-g btn-sm" data-ta="fin"><span class="ms">done_all</span>C’est bon, tout est donné</button>');given();}
+  /* v214 : « tout est donné » = les notes cochées vont dans « Fait » et la fenêtre se ferme ; après la copie, c'est le bouton principal */
+  let cp=false;const given=()=>{const g=f.querySelector('[data-ta="fin"]'),c=f.querySelector('[data-ta="copy"]');if(!g||!c||!cp)return;g.className='btn btn-p btn-sm';c.className='btn btn-g btn-sm';};
+  function fin(){const X=on(),Y=X.filter(n=>!n.done);AR++;K.shut(b);if(Y.length)sent(Y);TAB='0';draw();said(X.length>1?'C’est noté : tes '+X.length+' notes sont données et rangées dans « Fait »':'C’est noté : ta note est donnée et rangée dans « Fait »');}
   /* tout d'un coup d'abord ; ce qui manque est refait note par note (3 à la fois avec une clé) */
   async function go(){ko.clear();let Q=on().filter(n=>!fresh(n));const k=gem()||groq()?3:1;cur=Q.length;paint();
     const X=Q.filter(n=>!JOBS.has(n.id));if(X.length>1)await aiMany(X,paint);Q=Q.filter(n=>!fresh(n));cur=Q.length;if(my!==AR||!b.isConnected)return;
     await Promise.all(Array.from({length:k},async()=>{while(Q.length&&b.isConnected&&my===AR){const n=Q.shift();if(off[N.indexOf(n)]){cur--;continue;}const p=JOBS.has(n.id)?JOBS.get(n.id).p:aiRun(n);paint();try{await p;}catch(e){}if(!fresh(n))ko.set(n.id,1);cur--;paint();}}));cur=0;paint();}
   y.addEventListener('change',e=>{if(e.target.dataset.i!=null){off[+e.target.dataset.i]=!e.target.checked;const h=y.querySelector('[data-sh]');h.innerHTML='';paint();}});
-  f.addEventListener('click',e=>{const a=e.target.closest('[data-ta]');if(!a)return;if(a.dataset.ta==='re')go();else{const X=on();copyAll(b,a,allText(X),allPh(X),X);}});
+  f.addEventListener('click',e=>{const a=e.target.closest('[data-ta]');if(!a)return;if(a.dataset.ta==='re')go();else if(a.dataset.ta==='fin')fin();else{const X=on();copyAll(b,a,allText(X),allPh(X),X).then(()=>{if(X.every(n=>n.done)){cp=true;given();}});}});
   go();if(dev()!=='tel'&&N.some(n=>n.p.length))pdfOf(allPh(N)).catch(()=>{});
 }
 
@@ -414,14 +417,16 @@ function webDict(X){const R=W.SpeechRecognition||W.webkitSpeechRecognition,r=X.r
   r.onerror=e=>{if(/network|service|language/.test(e.error)){W.kcMic.noWeb();X.rec=null;const n=X.n;DC=null;dict(n);}else if(/not-allowed|audio-capture/.test(e.error)){X.rec=null;DC=null;micL(X.n,'Dicter');said('Le micro est bloqué. Clique sur le cadenas à gauche de l’adresse du site, autorise le micro, puis réessaie','err');}};
   r.onend=()=>{X.base=null;X.tmp='';if(DC===X&&X.rec)setTimeout(()=>{try{if(DC===X)r.start();}catch(e){}},150);};r.start();}
 /* ailleurs (Opera, Firefox) : on enregistre, chaque phrase est écrite dès la pause */
-async function segDict(X){const M=W.kcMic,V={on:false,b:[],pre:[],sil:0,voi:0,fl:.004};
-  const cut=()=>{const B=V.b;V.b=[];V.on=false;V.voi=0;if(B.length<8)return;const f=new Float32Array(B.reduce((s,x)=>s+x.length,0));let k=0;B.forEach(x=>{f.set(x,k);k+=x.length;});X.todo++;lab();
+/* v214 : un film ou de la musique s'entend dans le micro → le bruit de fond est mesuré en continu (le plus calme des 3 dernières secondes) et la pause se juge
+   par rapport à la voix. Avant, le bruit passait pour de la voix : rien ne s'écrivait avant 25 secondes. */
+async function segDict(X){const M=W.kcMic,V={on:false,b:[],pre:[],sil:0,voi:0,fl:.004,h:[],pk:0};
+  const cut=()=>{const B=V.b;V.b=[];V.on=false;V.voi=0;V.pk=0;if(B.length<8)return;const f=new Float32Array(B.reduce((s,x)=>s+x.length,0));let k=0;B.forEach(x=>{f.set(x,k);k+=x.length;});X.todo++;lab();
     X.q=X.q.then(()=>M.text(f,{lang:X.lg,hint:'idées pour un site de révision (QCM, annales, flashcards, cours en PDF)',note:t=>{X.nt=t;lab();}})).then(t=>{t=String(t||'').replace(/^\(rien\)\.?$/i,'').trim();if(!M.bad(t)&&(byId(X.n.id)===X.n))putT(X.n,t);}).catch(e=>{console.warn('[notes] dictée',e);said('Je n’ai pas réussi à écrire cette phrase : vérifie ta connexion','err');}).then(()=>{X.todo--;X.nt='';lab();});};
   const lab=()=>{if(DC===X)micL(X.n,X.nt||(X.todo?'J’écris…':V.on?'Je t’entends…':'J’écoute… (arrêter)'),true);else if(X.todo)micL(X.n,X.nt||'J’écris…');else micL(X.n,'Dicter');};
   X.cut=cut;X.lab=lab;
-  await M.on((f,lv)=>{if(!f||DC!==X)return;const m=micB(X.n);if(m)m.style.setProperty('--lv',Math.min(1,lv*9).toFixed(2));const th=Math.max(.008,V.fl*3);if(!V.on&&lv<th)V.fl=V.fl*.97+lv*.03;
+  await M.on((f,lv)=>{if(!f||DC!==X)return;const m=micB(X.n);if(m)m.style.setProperty('--lv',Math.min(1,lv*9).toFixed(2));V.h.push(lv);if(V.h.length>75)V.h.shift();if(V.h.length%5===0||V.h.length===75)V.fl=[...V.h].sort((p,q)=>p-q)[Math.floor(V.h.length*.2)];const th=V.fl+Math.max(.006,Math.min(V.fl*1.6,.03));
     if(!V.on){V.pre.push(f);if(V.pre.length>12)V.pre.shift();V.voi=lv>th?V.voi+1:Math.max(0,V.voi-1);if(V.voi>=3){V.on=true;V.b=V.pre;V.pre=[];V.sil=0;lab();}return;}
-    V.b.push(f);V.sil=lv<th*.8?V.sil+40:0;if(V.sil>=900||V.b.length>25*25)cut();});}
+    V.b.push(f);V.pk=Math.max(V.pk*.995,lv);const lw=Math.max(th*.8,V.fl+(V.pk-V.fl)*.18),ln=V.b.length*40;V.sil=lv<lw?V.sil+40:Math.max(0,V.sil-120);if(V.sil>=(ln>9000?240:ln>5000?520:900)||ln>14000)cut();});}
 async function dictEnd(){const X=DC;if(!X)return;DC=null;if(X.rec){const r=X.rec;X.rec=null;try{r.stop();}catch(e){}await new Promise(z=>setTimeout(z,250));micL(X.n,'Dicter');return;}
   if(X.cut)X.cut();try{W.kcMic&&W.kcMic.off();}catch(e){}if(X.lab)X.lab();else micL(X.n,'Dicter');await Promise.race([X.q,new Promise(r=>setTimeout(r,20000))]);}
 setInterval(()=>{if(DC&&!$('knt-w'))dictEnd();},700);      /* fenêtre fermée : le micro s'arrête */

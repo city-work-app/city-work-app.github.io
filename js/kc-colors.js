@@ -66,6 +66,9 @@ function apply(force){
   b.classList.add('kc-scol');if(window.kcInkOn)kcInkOn();
 }
 window.kcColorsApply=()=>apply(true);
+/* v214 : UNE couleur du site (kp_accent) ; un onglet peut ensuite avoir la sienne (kp_scol, sans « all »). Choisir la couleur du site remet tous les onglets avec elle. */
+window.kcColorsClear=()=>{const o=load(),n=Object.keys(o).length;if(!n)return 0;save({});apply(true);try{refreshInline();}catch(e){}return n;};
+try{const o=load();if(o.all){if(okHex(o.all.c)){localStorage.setItem('kp_accent_custom',o.all.c);localStorage.setItem('kp_accent','custom');localStorage.setItem('kp_look_bg','teinte');if(typeof applyTheme==='function')setTimeout(()=>applyTheme(localStorage.getItem('kp_theme')||'cobalt'),0);}delete o.all;save(o);}}catch(e){}
 
 /* v87 (26 nov. 2026) : fond d'écran (photo, dégradé…) écran par écran — kp_wall_scr {groupe:'on'|'off'} */
 const WKEY='kp_wall_scr';
@@ -117,23 +120,22 @@ function applyWall(){
 window.kcWallScrApply=applyWall;
 
 /* ───────── Fenêtre de choix ───────── */
-let cur='quiz';
+let cur='quiz',MODE='';   /* MODE : 'c' = couleur seulement, 'w' = fond seulement, '' = les deux */
 function bodyHTML(){
   const o=load(),g=GROUPS.find(x=>x.id===cur)||GROUPS[0],c=o[g.id],inh=!c&&g.id!=='all';
   const dark=document.body.classList.contains('dark');
   const prev=cfg=>{const V=cfg?varsFor(cfg,dark):null;return V?`--pb:${V['--kc-bg']};--ps:${V['--kc-surface-2']};--pp:${V['--kc-primary']};--pd:${V['--kc-border']}`:'';};
   return `<div class="ksc">
-    <div class="ksc-groups" role="tablist">${GROUPS.map(x=>{const cc=o[x.id];return `<button type="button" class="ksc-g${x.id===cur?' on':''}" data-sg="${x.id}"><span class="ms">${x.ic}</span>${esc(x.n)}${cc&&okHex(cc.c)?`<i style="background:${cc.c}"></i>`:''}</button>`;}).join('')}</div>
+    <div class="ksc-groups" role="tablist">${GROUPS.filter(x=>x.id!=='all').map(x=>{const cc=MODE==='w'?null:o[x.id];return `<button type="button" class="ksc-g${x.id===cur?' on':''}" data-sg="${x.id}"><span class="ms">${x.ic}</span>${esc(x.n)}${cc&&okHex(cc.c)?`<i style="background:${cc.c}"></i>`:''}</button>`;}).join('')}</div>
     <div class="ksc-main">
-      <div class="ksc-ttl"><span class="ms">${g.ic}</span><b>${esc(g.n)}</b><small>${g.id==='all'?'Les écrans sans couleur à eux prennent celle-ci':inh?(o.all&&okHex(o.all.c)?'Prend la couleur de « Tout le site »':'Couleurs normales du site'):'Couleur propre à ces écrans'}</small></div>
-      <div class="ksc-sw">
+      <div class="ksc-ttl"><span class="ms">${g.ic}</span><b>${esc(g.n)}</b><small>${MODE==='w'?'':inh?'Prend la couleur du site':'A sa propre couleur'}</small></div>
+      ${MODE==='w'?'':`<div class="ksc-sw">
         <button type="button" class="ksc-s ksc-none${!c?' on':''}" data-sc="" title="${g.id==='all'?'Couleurs normales du site':'Comme le reste du site'}"><span class="ms">${g.id==='all'?'format_color_reset':'link'}</span><small>${g.id==='all'?'Aucune':'Comme le site'}</small></button>
         ${PAL.map(([n,h])=>`<button type="button" class="ksc-s${c&&c.c===h?' on':''}" data-sc="${h}" title="${esc(n)}" style="--sw:${h}"><span class="ksc-dot"></span><small>${esc(n)}</small></button>`).join('')}
         <label class="ksc-s ksc-cust${c&&!PAL.some(p=>p[1]===c.c)?' on':''}" title="Ma couleur" style="${c&&!PAL.some(p=>p[1]===c.c)?'--sw:'+c.c:''}"><span class="ksc-dot"><span class="ms">colorize</span></span><small>Ma couleur</small><input type="color" value="${c?c.c:'#e11d48'}" data-scc></label>
       </div>
-      <div class="ksc-row"><span>Intensité</span><div class="ksc-seg">${KS.map((k,i)=>`<button type="button" class="${(c?c.k:1)===i?'on':''}" data-sk="${i}"${c?'':' disabled'}>${k[1]}</button>`).join('')}</div></div>
-      ${wallRow(g)}
-      <div class="ksc-prev" style="${prev(c||(!inh?null:o.all))}"><div class="ksc-pv"><i></i><i></i><i></i><b></b></div><small>Aperçu</small></div>
+      <div class="ksc-row"><span>Intensité</span><div class="ksc-seg">${KS.map((k,i)=>`<button type="button" class="${(c?c.k:1)===i?'on':''}" data-sk="${i}"${c?'':' disabled'}>${k[1]}</button>`).join('')}</div></div>`}
+      ${MODE==='c'?'':wallRow(g)}
     </div></div>`;
 }
 function wallRow(g){
@@ -151,20 +153,24 @@ function wallRow(g){
     </div>`;
 }
 /* v88 : grille des écrans directement dans Paramètres > Apparence */
-function inlineHTML(){
+function inlineHTML(m){
   const o=load(),w=wload();
+  if(m==='c'){const L=GROUPS.filter(x=>x.id!=='all'&&o[x.id]&&okHex(o[x.id].c));
+    return `<div class="ksc-inline k214-own" data-m="c">${L.map(x=>`<span class="k214-oc"><button type="button" data-sgo="${x.id}"><i style="background:${o[x.id].c}"></i>${esc(x.n)}</button><button type="button" class="x" data-sdel="${x.id}" title="Reprendre la couleur du site" aria-label="${esc(x.n)} : reprendre la couleur du site"><span class="ms">close</span></button></span>`).join('')}<button type="button" class="btn btn-g btn-sm" data-sgo=""><span class="ms">add</span>${L.length?'Un autre onglet':'Choisir un onglet'}</button></div>`;}
+  if(m==='w')return `<div class="ksc-inline" data-m="w">${GROUPS.filter(x=>x.id!=='all').map(x=>{const ph=w[x.id]==='img'&&wimg(x.id),v=w[x.id];return `<button type="button" class="ksc-ig" data-sgo="${x.id}"><span class="ksc-igd${ph?' on ph':''}" style="${ph?`background-image:url('${ph}')`:''}"><span class="ms">${x.ic}</span></span><span class="ksc-ign">${esc(x.n)}</span><small>${ph?'Sa photo':v==='off'?'Couleur unie':v==='on'?'Fond du site':'Comme le site'}</small></button>`;}).join('')}</div>`;
   return `<div class="ksc-inline">${GROUPS.map(x=>{const c=o[x.id],ok=c&&okHex(c.c),ph=w[x.id]==='img'&&wimg(x.id);
     return `<button type="button" class="ksc-ig" data-sgo="${x.id}" style="${ok?'--sw:'+c.c:''}"><span class="ksc-igd${ok?' on':''}${ph?' ph':''}" style="${ph?`background-image:url('${ph}')`:''}"><span class="ms">${x.ic}</span></span><span class="ksc-ign">${esc(x.n)}</span><small>${ok?(PAL.find(p=>p[1]===c.c)||['Ma couleur'])[0]:x.id==='all'?'Normale':'Comme le site'}${ph?' · photo':''}</small></button>`;}).join('')}</div>`;
 }
 window.kcColorsInline=inlineHTML;
-function refreshInline(){document.querySelectorAll('.ksc-inline').forEach(el=>{el.outerHTML=inlineHTML();});}
-document.addEventListener('click',e=>{const b=e.target.closest('.ksc-inline [data-sgo]');if(b)window.kcColorsOpen(b.dataset.sgo);});
+function refreshInline(){document.querySelectorAll('.ksc-inline').forEach(el=>{el.outerHTML=inlineHTML(el.dataset.m);});}
+document.addEventListener('click',e=>{const d=e.target.closest('.ksc-inline [data-sdel]');if(d){const o=load();delete o[d.dataset.sdel];save(o);apply(true);refreshInline();return;}const b=e.target.closest('.ksc-inline [data-sgo]');if(b)window.kcColorsOpen(b.dataset.sgo||'quiz',b.closest('.ksc-inline').dataset.m);});
 function redraw(bg){const b=bg.querySelector('.kc-dlg-b');if(b){const sc=b.querySelector('.ksc-groups')?.scrollLeft||0;b.innerHTML=bodyHTML();const gg=b.querySelector('.ksc-groups');if(gg)gg.scrollLeft=sc;}}
 function setCur(patch){const o=load();if(patch===null)delete o[cur];else o[cur]=Object.assign({k:1},o[cur]||{},patch);save(o);apply(true);try{refreshInline();}catch(e){}}
-window.kcColorsOpen=function(g){
-  if(g&&GROUPS.some(x=>x.id===g))cur=g;else{const gg=groupOf(document.body.dataset.screen);cur=gg?gg.id:'all';}
+window.kcColorsOpen=function(g,m){
+  MODE=m||'';if(g==='all')g='quiz';
+  if(g&&GROUPS.some(x=>x.id===g))cur=g;else{const gg=groupOf(document.body.dataset.screen);cur=gg?gg.id:'quiz';}
   if(typeof window.kcDlg!=='function'){if(typeof showNotif==='function')showNotif('Fenêtre indisponible','err');return;}
-  window.kcDlg({title:'Couleurs des écrans',sub:'Donne une ambiance de couleur à chaque partie du site',icon:'palette',body:bodyHTML(),
+  window.kcDlg({title:MODE==='w'?'Un fond pour chaque onglet':'Une autre couleur pour un onglet',sub:MODE==='w'?'Les autres gardent le fond du site':'Les autres gardent la couleur du site',icon:MODE==='w'?'wallpaper':'palette',body:bodyHTML(),
     foot:'<button class="btn btn-g" data-sreset>Tout remettre</button><span style="flex:1"></span><button class="btn btn-p" data-x>Terminé</button>',
     onOpen(bg){
       bg.classList.add('ksc-dlg');
@@ -177,7 +183,7 @@ window.kcColorsOpen=function(g){
         if(t.closest('[data-swp]')){const o=wload();o[cur]='img';wsave(o);applyWall();redraw(bg);refreshInline();return;}
         if(t.closest('[data-swd]')){try{localStorage.removeItem(wimgKey(cur));}catch(_){}const o=wload();if(o[cur]==='img')delete o[cur];wsave(o);applyWall();redraw(bg);refreshInline();return;}
         const kb=t.closest('[data-sk]');if(kb&&!kb.disabled){setCur({k:+kb.dataset.sk});redraw(bg);return;}
-        if(t.closest('[data-sreset]')){(typeof kcConfirm==='function'?kcConfirm('Remettre les couleurs normales partout ?',{ok:'Remettre'}):Promise.resolve(true)).then(ok=>{if(!ok)return;save({});wsave({});apply(true);applyWall();redraw(bg);refreshInline();});}
+        if(t.closest('[data-sreset]')){(typeof kcConfirm==='function'?kcConfirm(MODE==='w'?'Remettre le fond du site sur tous les onglets ?':'Remettre la couleur du site sur tous les onglets ?',{ok:'Remettre'}):Promise.resolve(true)).then(ok=>{if(!ok)return;if(MODE!=='w')save({});if(MODE!=='c')wsave({});apply(true);applyWall();redraw(bg);refreshInline();});}
       });
       bg.addEventListener('input',e=>{const i=e.target.closest('[data-scc]');if(i&&okHex(i.value)){setCur({c:i.value.toLowerCase()});const l=i.closest('.ksc-cust');if(l){l.style.setProperty('--sw',i.value);}}});
       bg.addEventListener('change',e=>{if(e.target.closest('[data-scc]'))redraw(bg);});

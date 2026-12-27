@@ -373,7 +373,9 @@ function mPump(){while(mRun<4&&mWait.length){const w=mWait.shift();mRun++;mFly.s
   fetch('https://open.spotify.com/oembed?url=spotify:track:'+w.id,{signal:ac.signal}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.title){const v=Object.assign(TM.get(w.id)||{},{t:String(j.title).slice(0,140),c:j.thumbnail_url||''});TM.set(w.id,v);tmSave();w.r(v);if(curId()===w.id&&!CT.vt){CT.vt=v.t;syncUI();}}else w.r(null);}).catch(()=>w.r(null)).finally(()=>{clearTimeout(to);mFly.delete(w.id);mRun--;mPump();});}}
 const parseTracks=t=>{const o=[],S=new Set();for(const m of String(t||'').matchAll(/track[\/:]([A-Za-z0-9]{22})/g))if(!S.has(m[1])){S.add(m[1]);o.push(m[1]);}return o;};
 const likes=()=>{const l=rj('kp_music_l',[]);return Array.isArray(l)?l:[];};
-const liked=id=>likes().some(x=>x.id==='sp:'+id);
+/* v214 : compte Spotify relié → c'est Spotify qui dit si le titre est aimé (spLikedOf), sinon la liste du site */
+const liked=id=>{const m=TM.get(id)||{},v=window.spLikedOf?window.spLikedOf(id,m.t,m.a,id===curId()&&CT.dur?CT.dur*1000:0):null;return v==null?likes().some(x=>x.id==='sp:'+id):v;};
+document.addEventListener('kc-sp-liked',()=>{try{syncUI();}catch(e){}});
 function listOf(it){if(it.kind==='likes')return likes().map(x=>x.id.slice(3));const p=rj('kp_music_pl',{})[it.eid];return p&&Array.isArray(p.ids)&&p.ids.length?p.ids:null;}
 function setList(eid,ids){const p=rj('kp_music_pl',{});p[eid]={ids:ids.slice(0,5000),at:Date.now()};const K=Object.keys(p);if(K.length>30)K.sort((a,b)=>p[a].at-p[b].at).slice(0,K.length-30).forEach(k=>delete p[k]);wj('kp_music_pl',p);}
 const artistOf=id=>((id&&TM.get(id))||{}).a||'';
@@ -405,8 +407,8 @@ function sqUpd(x){if(x.playingURI)CT.uri=x.playingURI;const pos=(x.position||0)/
   return false;}
 /* certains morceaux (extraits) finissent sans prévenir : plus de nouvelles alors qu'on était à la dernière seconde → suivant */
 setInterval(()=>{const L=SQ.lp;if(SQ.on&&CT.ctl&&L&&!L.p&&!CT.paused&&L.dur>5&&L.pos>L.dur-1.7&&Date.now()-L.at>1500&&L.id===curId()){SQ.lp=null;sqNext(1,true);}},600);
-function likeSet(want){const id=curId();if(!id)return 'none';const l=likes(),i=l.findIndex(x=>x.id==='sp:'+id),has=i>=0;if(want==null)want=!has;if(has===want)return 'deja';
-  if(want)l.unshift({id:'sp:'+id,t:(TM.get(id)||{}).t||'',at:Date.now()});else l.splice(i,1);wj('kp_music_l',l);try{if(window.spLikeId)window.spLikeId(id,want);}catch(e){}syncUI();return want?'ok':'enl';}
+function likeSet(want){const id=curId();if(!id)return 'none';const l=likes(),i=l.findIndex(x=>x.id==='sp:'+id),has=liked(id);if(want==null)want=!has;if(has===want)return 'deja';
+  if(want){if(i<0)l.unshift({id:'sp:'+id,t:(TM.get(id)||{}).t||'',at:Date.now()});}else if(i>=0)l.splice(i,1);wj('kp_music_l',l);try{if(window.spLikeId)window.spLikeId(id,want);}catch(e){}syncUI();return want?'ok':'enl';}
 /* ── le bas du lecteur : À suivre, ou « playlist entière » ── */
 function sqBox(){const d=document.querySelector('#sp-panel .sp-panel-inner')||dock();let b=document.querySelector('.k207-sq');if(!b){b=document.createElement('div');b.className='k207-sq';const qs=d.querySelector('.sp-queue-section');if(qs)qs.after(b);else d.appendChild(b);
     b.addEventListener('click',e=>{const t=e.target.closest('[data-q]');if(!t)return;e.stopPropagation();const q=t.dataset.q;

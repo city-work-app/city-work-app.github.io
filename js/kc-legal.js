@@ -41,6 +41,7 @@ priv:{t:'Confidentialité',ic:'shield_person',h:`
 <ul><li><b>Affichage du site</b> : polices de Google Fonts, petits programmes de jsDelivr, cdnjs et Hugging Face.</li>
 <li><b>Expliquer, cours et cartes créés par l’IA</b> : Google Gemini ou Groq (avec ta clé), Pollinations (sans clé). Ils reçoivent le passage ou l’image que tu envoies.</li>
 <li><b>Vérifier les passages avec Gemini</b>, si tu l’actives à côté d’un QCM : le texte du cours et les questions sont envoyés à Google Gemini avec ta clé. Sans cette option, la recherche se fait dans ton navigateur.</li>
+<li><b>Mode audio avec la voix Google</b>, si tu as mis ta clé gratuite : le texte lu (questions, cartes, fiches) est envoyé à Google Gemini pour être dit à voix haute. Avec la voix HD ou celle de l’appareil, rien n’est envoyé.</li>
 <li><b>Oral avec l’IA</b>, si tu le lances : ta voix est envoyée à Google Gemini (ou à Groq) pendant la séance, avec le cours choisi, pour te répondre. City Work ne garde aucun enregistrement : seulement la note et le bilan, dans tes données.</li>
 <li><b>Schémas</b>, si tu demandes à l’IA : l’image du schéma est envoyée à Google Gemini. Sans clé, les mots sont lus dans ton navigateur.</li>
 <li><b>Photos d’examen ou de copie, exercices de « S’exercer »</b>, si tu demandes à l’IA : la photo ou le texte est envoyé à Google Gemini ou à Groq. Cache ton nom sur la photo si tu ne veux pas l’envoyer. Un QCM imprimé par le site est corrigé dans ton navigateur, sans envoi.</li>

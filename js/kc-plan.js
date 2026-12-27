@@ -194,9 +194,9 @@ function build(force){
     return {ex,c,g,All,T,D,t0,st,col:CO.o[ex.id],S:new Map(T.map(t=>[t.id,state(t,L,t0)]))};});
   if(ch)JS('kp_plans',P);
   const off=k=>{const d=dateAt(k);return S.off.includes(d.getDay())||S.offD.includes(dk(d));};
-  const done={v:0,r:0,q:0};Object.values(L).forEach(h=>h.forEach(x=>{if(x.d===day)done[x.k==='f'?'r':x.k]=(done[x.k==='f'?'r':x.k]||0)+1;}));
+  const done={v:0,r:0,q:0};Object.values(L).forEach(h=>h.forEach(x=>{if(x.d===day&&!x.av)done[x.k==='f'?'r':x.k]=(done[x.k==='f'?'r':x.k]||0)+1;}));
   const feel={bad:3,medium:2,good:1};
-  const E=X.filter(x=>x.c.on&&x.T.length&&x.D>0).map(x=>({id:x.ex.id,D:x.D,start:x.st,t0:x.st?0:x.t0,pace:x.c.pace,goal:x.c.goal,mix:F.mix,T:x.T.map(t=>{const z=x.S.get(t.id),nb=S.later[t.id]?idx(S.later[t.id]):0;return {id:t.id,n:z.n,last:z.last,at:z.at,pre:z.pre,r:z.n?z.r:2,nb:nb>0?nb:0};})}));
+  const E=X.filter(x=>x.c.on&&x.T.length&&x.D>0).map(x=>({id:x.ex.id,D:x.D,start:x.st,t0:x.st?0:x.t0,pace:x.c.pace,goal:x.c.goal,mix:F.mix,T:x.T.map(t=>{const z=x.S.get(t.id),nb=S.later[t.id]?idx(S.later[t.id]):0;return {id:t.id,n:z.n,last:z.last,at:z.at,pre:z.pre,av:z.n===1&&(z.h||[]).some(h=>h.av&&h.d===day)?1:0,r:z.n?z.r:2,nb:nb>0?nb:0};})}));
   const max=S.n1*S.mV+S.rev*S.mR+S.qcm*S.mQ,f=k=>{const m=SEA?SEA.load(dk(dateAt(k))):0;return m?Math.max(.2,1-m/max):1;};   /* séances à soi : le maximum du jour baisse d'autant, jamais à moins de 20 % */
   const O={n1:S.n1,rev:S.rev,qcm:S.qcm,off,f},R=E.length?window.KPLAN.sim(E,Object.assign({done},O)):{days:[],ex:{}};
   const by=new Map();X.forEach(x=>x.T.forEach(t=>{if(!by.has(t.id))by.set(t.id,{t,x});}));
@@ -214,8 +214,9 @@ window.kcPlanDay=function(date){try{const B=build(),d=B.days.find(z=>z.date===da
 const sOn=d=>SEA?SEA.on(d):[];
 
 /* ───────── Cocher ───────── */
-function tick(tid,k,r){
-  const L=LOG(),h=L[tid]||(L[tid]=[]),d=TODAY(),z=h.find(x=>x.d===d);if(z){z.r=r||z.r;if(k)z.k=k;}else{const p=tid[0]==='p'&&(G('partiels',[])||[]).find(x=>'p:'+x.id===tid);h.push(Object.assign({d,k,r:r||2},p?{s:p.status}:{}));}
+/* av (v214) = coché en avance : la liste du jour garde ses séances, la suite se recalcule */
+function tick(tid,k,r,av){
+  const L=LOG(),h=L[tid]||(L[tid]=[]),d=TODAY(),z=h.find(x=>x.d===d);if(z){z.r=r||z.r;if(k)z.k=k;}else{const p=tid[0]==='p'&&(G('partiels',[])||[]).find(x=>'p:'+x.id===tid);h.push(Object.assign({d,k,r:r||2},av?{av:1}:{},p?{s:p.status}:{}));}
   JS('kp_rp_log',L);const S=caps();if(S.later[tid]){delete S.later[tid];rpPut({later:S.later});}part(tid,h);drop();
 }
 window.kcPlanWeak=ids=>{ids.forEach(t=>tick(t,'r',3));};   /* v212 : thèmes ratés dans une copie rendue → reviennent plus tôt */
@@ -271,10 +272,10 @@ const pl=(n,a,b)=>n+' '+(n>1?(b||a+'s'):a);
 const small=()=>innerWidth<=760;
 const dLong=d=>d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
 const jx=n=>n===0?'aujourd’hui':n===1?'demain':'dans '+n+' jours';
-function row(i,B,today){
+function row(i,B,today,d){
   const t=i.t,done=i.done,n=done?0:i.n,sub=i.k==='v'?'Première fois':i.k==='f'?'Révision générale':i.k==='q'?(t.c&&(qBy()[t.c.id]||[]).length?pl((qBy()[t.c.id]||[]).length,'question')+' de QCM':KD.q===KQ?'Teste-toi sans regarder le cours':'Sans regarder le cours'):`${n+1}e fois que tu le vois`;
-  return `<li class="kp5-i${done?' ok':''}" style="--c:${esc(i.x.col)}"><button type="button" class="kp5-ck" ${today?`data-p5="${done?'un':'ck'}" data-t="${esc(t.id)}" data-k="${i.k}"`:'disabled'} role="checkbox" aria-checked="${!!done}" aria-label="${esc(t.name)}">${done?ic('check'):''}</button>
-    <span class="kp5-n"><b translate="no">${esc(t.name)}</b><small><em class="k212-m" translate="no">${esc(i.x.ex.name)}</em>${done?KD[i.k][0]:sub}${!done&&today&&i.k!=='v'?` <button type="button" class="k212-nl" data-p5="unread" data-t="${esc(t.id)}">Pas encore lu ?</button>`:''}</small></span>
+  return `<li class="kp5-i${done?' ok':''}" style="--c:${esc(i.x.col)}"><button type="button" class="kp5-ck" ${today||(d>B.day&&!done)?`data-p5="${done?'un':today?'ck':'av'}" data-t="${esc(t.id)}" data-k="${i.k}"`:'disabled'} role="checkbox" aria-checked="${!!done}" aria-label="${esc(t.name)}">${done?ic('check'):''}</button>
+    <span class="kp5-n"><b translate="no">${esc(t.name)}</b><small><em class="k212-m" translate="no">${esc(i.x.ex.name)}</em>${done?KD[i.k][0]+(i.h&&i.h.av?' · en avance':''):sub}${!done&&today&&i.k!=='v'?` <button type="button" class="k212-nl" data-p5="unread" data-t="${esc(t.id)}">Pas encore lu ?</button>`:''}</small></span>
     ${done&&today?`<span class="kp5-r" role="group" aria-label="C’était comment ?">${[[1,'Facile'],[2,'Moyen'],[3,'Difficile']].map(([v,l])=>`<button type="button" data-p5="rate" data-t="${esc(t.id)}" data-v="${v}" aria-pressed="${(i.r||2)===v}">${l}</button>`).join('')}</span>`
       :!done&&today?`${i.k==='q'&&!(t.c&&(qBy()[t.c.id]||[]).length)?`<button type="button" class="btn btn-g btn-sm" data-p5="exo" data-t="${esc(t.id)}">S’exercer</button>`:t.c?`<button type="button" class="btn btn-g btn-sm" data-p5="${i.k==='q'?'qcm':'open'}" data-t="${esc(t.id)}">${i.k==='q'?'Faire le QCM':'Ouvrir'}</button>`:''}<button type="button" class="k178-m" data-p5="late" data-t="${esc(t.id)}" title="Reporter à demain" aria-label="Reporter à demain">${ic('event_repeat')}</button>`:''}</li>`;
 }
@@ -291,12 +292,18 @@ const sChip=(o,B)=>`<button type="button" class="kp5-c k213-sc${o.done?' ok':''}
 /* toutes les séances à soi, avec la prochaine date */
 function seaHTML(B){const L=SEA?SEA.all().map(x=>({x,o:SEA.next(x)})).filter(z=>z.o&&sIn(z)).sort((a,b)=>a.o.date<b.o.date?-1:1):[];
   return L.length?`<div class="k176-sec">Séances à venir <small>${L.length}</small></div><ul class="k213-sl">${L.map(({x,o})=>`<li style="--c:${esc(sCol(B,{x}))}"><button type="button" data-p5="sedit" data-id="${esc(x.id)}" title="Modifier">${ic(x.ic||'event')}<span><b translate="no">${esc(x.n)}</b><small>${x.rep==='once'?SEA.dS(o.date):`${SEA.when(x)} · prochaine ${SEA.dS(o.date)}`}${x.h?' à '+SEA.hT(x.h):''} · ${hm(+x.min)}</small></span>${ic('edit')}</button></li>`).join('')}</ul>`:'';}
+/* v214 : « J'ai pris de l'avance » : les thèmes pas encore prévus aujourd'hui, à cocher (6 par matière, puis tout) */
+function avHTML(B,all){
+  const now=new Set(all.map(i=>i.t.id)),G=B.X.filter(x=>x.c.on&&x.D>0&&(!V.f||x.ex.id===V.f)).map(x=>({x,L:x.T.filter(t=>!x.S.get(t.id).n&&!now.has(t.id))})).filter(g=>g.L.length);if(!G.length)return '';
+  return `<div class="k214-av${V.av?' on':''}"><button type="button" class="k214-ab" data-p5="avt" aria-expanded="${!!V.av}">${ic('fast_forward')}<span><b>J’ai pris de l’avance</b><small>Coche ce que tu as déjà vu, le reste se recalcule</small></span>${ic('expand_more','k214-cv')}</button>${V.av?G.map(({x,L})=>{const all=V.avA===x.ex.id,Z=all?L:L.slice(0,6);
+    return `<div class="k214-ag" style="--c:${esc(x.col)}"><em class="k212-m" translate="no">${esc(x.ex.name)}</em><ul>${Z.map(t=>`<li class="kp5-i"><button type="button" class="kp5-ck" data-p5="av" data-t="${esc(t.id)}" data-k="v" role="checkbox" aria-checked="false" aria-label="${esc(t.name)}"></button><span class="kp5-n"><b translate="no">${esc(t.name)}</b></span></li>`).join('')}</ul>${L.length>6?`<button type="button" class="ul-link" data-p5="ava" data-v="${all?'':esc(x.ex.id)}">${all?'Voir moins':'Voir les '+L.length}</button>`:''}</div>`;}).join(''):''}</div>`;
+}
 function todayHTML(B){
   const Z=sL(B.day),zd=Z.filter(o=>o.done).length,zm=Z.filter(o=>!o.done).reduce((a,o)=>a+(+o.x.min||0),0);
   const T=fx(B.days[0]?B.days[0].L:[]),D=fx(doneOn(B,B.day)),left=T.length+Z.length-zd,ok=D.length+zd,n=left+ok,xi=i=>B.X.indexOf(i.x),all=D.concat(T).sort((a,b)=>xi(a)-xi(b)),off=B.days[0]&&B.days[0].off;
   const nx=B.days.find(d=>d.k>0&&d.L.length);
   const head=`<div class="kp5-th"><div><h2>${dLong(new Date()).replace(/^./,c=>c.toUpperCase())}</h2><p>${left?`${pl(left,'séance')} · ≈ ${hm(minOf(T,B.S)+zm)}`:n?'Tout est fait pour aujourd’hui, bravo !':off?'Jour de repos. Profite !':'Rien de prévu aujourd’hui.'}${!left&&nx?` Prochaine séance ${jx(nx.k)}.`:''}</p></div>${n?`<span class="kp5-pc" style="--p:${Math.round(ok/n*100)}"><b>${ok}/${n}</b></span>`:''}</div>`;
-  return `<section class="kp5-today">${head}${Z.length?`<div class="kp5-g"><h3>${ic('event')}Mes séances<small>${zd}/${Z.length}</small></h3><ul>${Z.map(o=>sRow(o,B,1)).join('')}</ul></div>`:''}${['v','r','q','f'].map(k=>{const L=all.filter(i=>i.k===k);return L.length?`<div class="kp5-g"><h3>${ic(KD[k][1])}${KD[k][0]}<small>${L.filter(i=>i.done).length}/${L.length}</small></h3><ul>${L.map(i=>row(i,B,1)).join('')}</ul></div>`:'';}).join('')}</section>`;
+  return `<section class="kp5-today">${head}${Z.length?`<div class="kp5-g"><h3>${ic('event')}Mes séances<small>${zd}/${Z.length}</small></h3><ul>${Z.map(o=>sRow(o,B,1)).join('')}</ul></div>`:''}${['v','r','q','f'].map(k=>{const L=all.filter(i=>i.k===k);return L.length?`<div class="kp5-g"><h3>${ic(KD[k][1])}${KD[k][0]}<small>${L.filter(i=>i.done).length}/${L.length}</small></h3><ul>${L.map(i=>row(i,B,1)).join('')}</ul></div>`:'';}).join('')}${avHTML(B,all)}</section>`;
 }
 /* de quelle matière viennent les thèmes (cliquable : la changer) */
 function srcName(x){if(!x.All.length||x.All[0].p)return '';const S=srcOf(x.ex),A=(G('folders',[])||[]).concat(G('subFolders',[])||[]),n=S.map(i=>(A.find(f=>f.id===i)||{}).name).filter(Boolean).join(', ');
@@ -312,9 +319,11 @@ function examHTML(B){
 }
 /* une case de jour */
 function cellL(B,date){const d=B.days.find(z=>z.date===date);return {sea:sL(date),done:fx(doneOn(B,date)),todo:d?fx(d.L):[],off:d?d.off:B.off(idx(date)),ex:B.X.filter(x=>x.ex.date===date)};}
-function chip(i){return `<span class="kp5-c k-${i.k}${i.done?' ok':''}" style="--c:${esc(i.x.col)}" title="${esc(KD[i.k][0]+' · '+i.t.name+' · '+i.x.ex.name)}">${ic(i.done?'check':KD[i.k][1])}<b translate="no">${esc(i.t.name)}</b></span>`;}
+/* v214 : date donnée (calendrier) → la pastille se coche, même pour un jour à venir */
+function chip(i,d){const T=TODAY(),a=!d?'':i.done?(d===T?'un':''):d===T?'ck':d>T?'av':'',s=KD[i.k][0]+' · '+i.t.name+' · '+i.x.ex.name;
+  return `<${a?'button type="button"':'span'} class="kp5-c k-${i.k}${i.done?' ok':''}${a?' k214-c':''}" style="--c:${esc(i.x.col)}"${a?` data-p5="${a}" data-t="${esc(i.t.id)}" data-k="${i.k}" role="checkbox" aria-checked="${!!i.done}"`:''} title="${esc(s+(a==='av'?' · clique si tu l’as déjà vu':a==='ck'?' · clique pour cocher':a==='un'?' · clique pour décocher':''))}">${ic(i.done?'check':KD[i.k][1])}<b translate="no">${esc(i.t.name)}</b></${a?'button':'span'}>`;}
 /* les séances d'un jour, rangées par matière */
-function byX(B,L){return B.X.map(x=>{const l=L.filter(i=>i.x===x);return l.length?`<div class="k212-gx" style="--c:${esc(x.col)}"><em translate="no">${esc(x.ex.name)}</em>${l.map(chip).join('')}</div>`:'';}).join('');}
+function byX(B,L,dt){return B.X.map(x=>{const l=L.filter(i=>i.x===x);return l.length?`<div class="k212-gx" style="--c:${esc(x.col)}"><em translate="no">${esc(x.ex.name)}</em>${l.map(i=>chip(i,dt)).join('')}</div>`:'';}).join('');}
 /* « Toutes » + une pastille par matière : clic = ne voir qu'elle */
 function matHTML(B){const X=B.X.filter(x=>x.T.length);return X.length>1?`<div class="k212-ms" role="group" aria-label="Matières"><button type="button" data-p5="flt" data-v="" aria-pressed="${!V.f}">Toutes</button>${X.map(x=>`<button type="button" data-p5="flt" data-v="${esc(x.ex.id)}" style="--c:${esc(x.col)}" aria-pressed="${V.f===x.ex.id}"><i></i><span translate="no">${esc(x.ex.name)}</span></button>`).join('')}</div>`:'';}
 function calHTML(B){
@@ -327,14 +336,14 @@ function calHTML(B){
     h+='</div></div>';if(V.sel)h+=dayHTML(B,V.sel);}
   else{const s=day0(new Date());s.setDate(s.getDate()+7*V.at);const e=new Date(s);e.setDate(s.getDate()+6);ttl=!V.at?'7 prochains jours':`${s.getDate()} ${s.getMonth()!==e.getMonth()?MO[s.getMonth()]+' ':''}au ${e.getDate()} ${MO[e.getMonth()]}`;
     h=`<div class="kp5-w${mode==='list'?' li':''}">`;for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);const k=dk(d),c=cellL(B,k),L=c.done.concat(c.todo),past=k<t;
-      h+=`<div class="kp5-dd${k===t?' now':''}${past?' past':''}"><header><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b>${(z=>z?`<small>${hm(z)}</small>`:'')(minOf(c.todo,B.S)+c.sea.filter(o=>!o.done).reduce((a,o)=>a+(+o.x.min||0),0))}</header>${c.ex.map(x=>`<span class="kp5-e" style="--c:${esc(x.col)}">${ic('school')}<b translate="no">${esc(x.ex.name)}</b></span>`).join('')}${c.sea.map(o=>sChip(o,B)).join('')}${byX(B,L)||(c.ex.length||c.sea.length?'':`<span class="kp5-no">${c.off?'Repos':past?'':'Libre'}</span>`)}</div>`;}
+      h+=`<div class="kp5-dd${k===t?' now':''}${past?' past':''}"><header><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b>${(z=>z?`<small>${hm(z)}</small>`:'')(minOf(c.todo,B.S)+c.sea.filter(o=>!o.done).reduce((a,o)=>a+(+o.x.min||0),0))}</header>${c.ex.map(x=>`<span class="kp5-e" style="--c:${esc(x.col)}">${ic('school')}<b translate="no">${esc(x.ex.name)}</b></span>`).join('')}${c.sea.map(o=>sChip(o,B)).join('')}${byX(B,L,k)||(c.ex.length||c.sea.length?'':`<span class="kp5-no">${c.off?'Repos':past?'':'Libre'}</span>`)}</div>`;}
     h+='</div>';}
   return `<section class="kp5-cal"><div class="kp5-ch"><h2>Calendrier</h2><div class="kp-seg" role="group" aria-label="Affichage">${[[small()?'list':'week','Semaine'],['month','Mois']].map(([k,l])=>`<button type="button" class="kp-seg-b${mode===k||mode!=='month'&&k!=='month'?' active':''}" data-p5="mode" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="kp5-nv"><button type="button" class="k178-ib" data-p5="nav" data-v="-1" aria-label="Avant">${ic('chevron_left')}</button><button type="button" class="kp5-now" data-p5="nav" data-v="0">${esc(ttl)}</button><button type="button" class="k178-ib" data-p5="nav" data-v="1" aria-label="Après">${ic('chevron_right')}</button></div></div>${h}
     <div class="kp5-lg">${['v','r','q','f'].map(k=>`<span class="k-${k}">${ic(KD[k][1])}${KD[k][0]}</span>`).join('')}${SEA&&SEA.all().length?`<span>${ic('event')}Mes séances</span>`:''}</div></section>`;
 }
 function dayHTML(B,k){const c=cellL(B,k),L=c.done.concat(c.todo),i=idx(k);
-  return `<div class="kp5-one"><header><b>${dLong(parseD(k)).replace(/^./,x=>x.toUpperCase())}</b>${i>0?`<button type="button" class="btn btn-g btn-sm" data-p5="rest" data-d="${k}">${ic(B.S.offD.includes(k)?'work_history':'event_busy')}${B.S.offD.includes(k)?'Je travaille ce jour-là':'Je ne peux pas ce jour-là'}</button>`:''}${i>=0?`<button type="button" class="btn btn-g btn-sm" data-p5="sadd" data-d="${k}">${ic('add')}Ajouter une séance</button>`:''}</header>${L.length||c.sea.length?`<ul>${c.sea.map(o=>sRow(o,B,0)).join('')}${L.map(z=>row(z,B,0)).join('')}</ul>`:`<p>${c.off?'Jour de repos.':'Rien de prévu.'}</p>`}</div>`;}
+  return `<div class="kp5-one"><header><b>${dLong(parseD(k)).replace(/^./,x=>x.toUpperCase())}</b>${i>0?`<button type="button" class="btn btn-g btn-sm" data-p5="rest" data-d="${k}">${ic(B.S.offD.includes(k)?'work_history':'event_busy')}${B.S.offD.includes(k)?'Je travaille ce jour-là':'Je ne peux pas ce jour-là'}</button>`:''}${i>=0?`<button type="button" class="btn btn-g btn-sm" data-p5="sadd" data-d="${k}">${ic('add')}Ajouter une séance</button>`:''}</header>${L.length||c.sea.length?`<ul>${c.sea.map(o=>sRow(o,B,0)).join('')}${L.map(z=>row(z,B,k===B.day?1:0,k)).join('')}</ul>`:`<p>${c.off?'Jour de repos.':'Rien de prévu.'}</p>`}</div>`;}
 /* part d'exercices, selon la filière (mix) */
 const ratio=()=>{const m=fil().mix||'rq',q=(m.match(/q/g)||[]).length,n=KD.q===KQ?'QCM':KD.q[0].toLowerCase();return `${['','une séance','deux séances'][q]} sur ${['','','deux','trois'][m.length]} ${q>1?'sont':'est'} de type « ${n} »`;};
 function whyHTML(B){
@@ -499,6 +508,8 @@ document.addEventListener('click',e=>{
   if(a==='slate'){return slate(b,id,D);}
   if(a==='add')addDlg();else if(a==='set')setDlg();else if(a==='menu')menu(b,b.dataset.x);else if(a==='read')readDlg(b.dataset.x);else if(a==='flt'){V.f=v;draw();}else if(a==='unread'){const z=build().by.get(t);if(z){setSt(z.t,0);if(z.t.p)try{saveAll();}catch(e){}drop();draw();home();notify('Noté : il revient dans « '+KD.v[0]+' »');}}
   else if(a==='exo'){const z=build().by.get(t);if(z&&typeof window.kcExo==='function')window.kcExo('',{topic:z.t.name+' ('+z.x.ex.name+')',cid:z.t.c?z.t.c.id:''});}else if(a==='themes')themesDlg(b.dataset.x);
+  else if(a==='avt'){V.av=!V.av;draw();}else if(a==='ava'){V.avA=v;draw();}
+  else if(a==='av'){const z=build().by.get(t);tick(t,b.dataset.k,0,1);draw();home();avOk(t,z?z.t.name:'');}
   else if(a==='ck'){tick(t,b.dataset.k);draw();home();}else if(a==='un'){untick(t);draw();home();}else if(a==='rate'){tick(t,'',+v);draw();}
   else if(a==='late'){const S=caps();S.later[t]=dk(dateAt(1));rpPut({later:S.later});drop();draw();notify('Reporté à demain');}
   else if(a==='qcm'||a==='open'){const x=build().by.get(t);if(x&&x.t.c){if(a==='qcm')runQcm(x.t);else openCourse(x.t.c.id);}}
@@ -508,6 +519,9 @@ document.addEventListener('click',e=>{
   else if(a==='rest'){const S=caps(),d=b.dataset.d;S.offD=S.offD.includes(d)?S.offD.filter(x=>x!==d):S.offD.filter(x=>x>=TODAY()).concat([d]);rpPut({offD:S.offD});drop();draw();}
   else if(a==='go')window.kcPlanOpen();
 });
+function avOk(t,n){let e=$('k214-tt');if(e)e.remove();e=document.createElement('div');e.id='k214-tt';e.className='k214-tt';e.setAttribute('role','status');
+  e.innerHTML=`${ic('check_circle')}<span><b translate="no">${esc(n)}</b> coché en avance</span><button type="button">Annuler</button>`;document.body.appendChild(e);
+  const x=setTimeout(()=>e.remove(),6000);e.querySelector('button').onclick=()=>{clearTimeout(x);e.remove();untick(t);draw();home();};}
 /* changer une séance de jour : demain, après-demain, dans une semaine, une date, ou l'enlever */
 function slate(b,id,D){const go=k=>{SEA.move(id,D,k);window.kcPlanChanged();notify('Déplacée au '+SEA.dS(k));},p=n=>{const x=parseD(D>TODAY()?D:TODAY());x.setDate(x.getDate()+n);return dk(x);},x=SEA.get(id);if(!x||typeof window.kcAhMenu!=='function')return;
   window.kcAhMenu(b,[1,2,7].map(n=>['event_repeat',SEA.dS(p(n)),()=>go(p(n))]).concat([['calendar_month','Choisir une date',()=>window.kcDlg({title:'Changer de jour',icon:'event_repeat',body:`<input class="fi" type="date" id="k213-dt" min="${TODAY()}" value="${D}">`,foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Déplacer</button>',onOk(bg){const v=bg.querySelector('#k213-dt').value;if(!v){notify('Choisis une date','err');return false;}go(v);}})],

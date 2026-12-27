@@ -119,15 +119,26 @@ function readNav(){
   NAV0={items,groups};
   return NAV0;
 }
+/* v214 : toute page ou tout mode du catalogue des raccourcis (kc-shortcuts.js) peut aussi être mis dans le menu : id « x:<id> » */
+const NAVX={},nz=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const XSKIP=/^(annales|fc|qcm|modes|matieres|agenda|planning|partiels|social|city|house|mindmap|outils)$/;
+const navCat=()=>window.kcShortcuts?window.kcShortcuts.CAT.filter(c=>!XSKIP.test(c.id)):[];
+function navItem(k){
+  const n0=readNav();if(!n0)return null;if(n0.items[k])return n0.items[k];if(NAVX[k])return NAVX[k];
+  const c=k.startsWith('x:')&&navCat().find(x=>'x:'+x.id===k);if(!c)return null;
+  const el=document.createElement('a');el.dataset.nav=k;el.tabIndex=0;el.setAttribute('role','button');el.innerHTML=`<span class="ms">${esc(c.ic)}</span>${esc(c.n)}`;
+  const go=()=>{if(!EDIT)try{c.go();}catch(e){console.warn('[menu]',e);}};el.addEventListener('click',go);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go();}});
+  return NAVX[k]={el,ic:c.ic,n:c.n,x:1};
+}
 function navCfg(){
   const n0=readNav();if(!n0)return null;
   const s=load().nav||{};
-  const known=new Set(Object.keys(n0.items));
+  const base=Object.keys(n0.items),known={has:k=>!!n0.items[k]||(String(k).startsWith('x:')&&!!navItem(k))};
   let groups=Array.isArray(s.groups)&&s.groups.length?s.groups.map(g=>({label:String(g.label||''),items:(g.items||[]).filter(k=>known.has(k))})):n0.groups.map(g=>({label:g.label,items:g.items.slice()}));
   /* v101 : menu rangé avant l'arrivée de la page QCM → la rubrique Réviser prend le nouvel ordre (une fois ; ensuite on respecte le rangement de l'étudiant) */
   if(known.has('qcm-hub')&&!groups.some(g=>g.items.includes('qcm-hub'))){const W=n0.groups[0].items.slice();groups.forEach(g=>{g.items=g.items.filter(k=>!W.includes(k));});const t=groups.find(g=>g.label===n0.groups[0].label)||groups[0];t.items=W.concat(t.items);}
   const seen=new Set();groups.forEach(g=>{g.items=g.items.filter(k=>!seen.has(k)&&seen.add(k));});
-  const miss=[...known].filter(k=>!seen.has(k));
+  const miss=base.filter(k=>!seen.has(k));
   if(miss.length){if(!groups.length)groups.push({label:'',items:[]});groups[groups.length-1].items.push(...miss);}
   return {side:s.side==='right'?'right':'left',groups,hidden:(s.hidden||[]).filter(k=>known.has(k))};
 }
@@ -135,15 +146,15 @@ function applyNav(){
   const n0=readNav(),c=navCfg();if(!n0||!c)return;
   const nav=document.querySelector('#desktop-left .dl-nav');
   document.body.classList.toggle('kc-nav-right',c.side==='right');
-  nav.querySelectorAll('.kh-nav-label').forEach(l=>l.remove());
+  nav.querySelectorAll('.kh-nav-label,.k214-ng,a[data-nav^="x:"]').forEach(l=>l.remove());
   const search=nav.querySelector('.kh-search'),div=nav.querySelector('.dl-divider');
   const frag=document.createDocumentFragment();
   if(search)frag.appendChild(search);
-  c.groups.forEach(g=>{
+  c.groups.forEach((g,gi)=>{
     const vis=g.items.filter(k=>!c.hidden.includes(k));
-    if(!vis.length&&!g.items.length)return;
-    if(g.label){const l=document.createElement('div');l.className='kh-nav-label';l.textContent=g.label;frag.appendChild(l);}
-    g.items.forEach(k=>{const it=n0.items[k];if(!it)return;it.el.hidden=c.hidden.includes(k);frag.appendChild(it.el);});
+    if(!vis.length&&!EDIT){if(!g.items.length)return;}   /* une catégorie dont tout est enlevé n'affiche plus son titre */
+    if(EDIT||(g.label&&vis.length)){const l=document.createElement('div');l.className='kh-nav-label';l.dataset.g=gi;l.textContent=g.label;frag.appendChild(l);}
+    g.items.forEach(k=>{const it=navItem(k);if(!it)return;it.el.hidden=c.hidden.includes(k);frag.appendChild(it.el);});
   });
   if(div)frag.appendChild(div);
   nav.appendChild(frag);
@@ -406,9 +417,16 @@ function panel(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&p.classList.contains('open')&&!document.querySelector('.kc-dlg-bg'))close();});
   return p;
 }
+const sideOk=()=>{const s=$('desktop-left');return !!s&&s.getBoundingClientRect().width>60&&getComputedStyle(s).visibility!=='hidden';};
+/* montre d'un éclat la partie demandée depuis les Paramètres */
+function spot(t){
+  const el=t==='nav'?document.querySelector('#desktop-left .dl-nav'):t==='top'?tbFr():t==='short'?document.querySelector('#kh-grid .kh-blk-modes,#kh-grid .kh-blk[data-blk="modes"]'):null;
+  if(t==='els')setTimeout(()=>{const b=document.querySelector('#kh-etool [data-e="els"]');if(b)elsPop(b);},350);
+  if(el)setTimeout(()=>{if(t==='short')el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.add('k214-spot');setTimeout(()=>el.classList.remove('k214-spot'),1500);},300);
+}
 function open(t){
   if(t==='els'){OPEN6.els=1;t='nav';}
-  if((t==='home'||!t||t==='easy')&&!isPhone()){kcHomeEdit(true);return;}
+  if(!isPhone()&&(sideOk()||t!=='nav')){kcHomeEdit(true);spot(t);return;}   /* v214 : sur ordinateur, tout se règle directement sur la page (plus de panneau à interrupteurs) */
   tab=TITLES[t]?t:'home';if(tab==='nav'&&isPhone())tab='bar';
   const p=panel();
   if((tab==='home'||tab==='short')&&document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');
@@ -531,7 +549,6 @@ function decorate(){
     if(!cv){cv=document.createElement('div');cv.className='kh-ecover';el.appendChild(cv);}
     cv.innerHTML=`<div class="kh-ebar"><span class="kh-egrip"><span class="ms">drag_indicator</span><b>${esc(blkName(c.id))}</b></span>
       <span class="kh-eseg">${SIZES.map(([v,l])=>`<button type="button" class="${c.size===v&&!c.w?'on':''}" data-e="size" data-v="${v}" title="${l}">${v==='S'?'Petit':v==='L'?'Large':'Plein'}</button>`).join('')}</span>
-      ${c.id==='modes'?'<button type="button" class="kh-eeye kh-epick" data-e="modes" title="Choisir les raccourcis (0 à 8)"><span class="ms">tune</span><span>Choisir</span></button>':''}
       <button type="button" class="kh-eeye" data-e="hide" title="${c.hide?'Afficher':'Cacher'}"><span class="ms">${c.hide?'visibility_off':'visibility'}</span></button></div>
       ${c.hide?'<span class="kh-ehid">Caché</span>':''}
       <i class="kh-rz kh-rz-e" data-rz="e" title="Tire pour régler la largeur (double-clic : taille d’origine)"></i>
@@ -539,12 +556,70 @@ function decorate(){
       <i class="kh-rz kh-rz-se" data-rz="se" title="Tire pour régler la largeur et la hauteur"></i>`;
   });
   decorateTop();
-  document.querySelectorAll('#desktop-left .dl-nav a[data-nav]').forEach(x=>{x.classList.add('kh-navdrag');const c=navCfg();x.hidden=false;x.classList.toggle('kh-off',c&&c.hidden.includes(x.dataset.nav));if(!x.querySelector('.kh-navgrip')){const g=document.createElement('span');g.className='ms kh-navgrip';g.textContent='drag_indicator';x.appendChild(g);}});
+  decorateNav();decorateModes();
+}
+/* v214 : le menu de gauche se modifie sur lui-même : tout tremble, « − » enlève, « + » à côté de Réviser, Organiser… ajoute, on glisse, on touche un titre pour le renommer */
+const RM=(e,t)=>`<span class="k214-rm" role="button" tabindex="0" data-e="${e}" title="${esc(t)}" aria-label="${esc(t)}"><span class="ms">remove</span></span>`;
+const badge=(el,e,t,k)=>{if(!el||el.querySelector(':scope>.k214-rm'))return;el.classList.add('k214-j');if(!el.style.getPropertyValue('--jd'))el.style.setProperty('--jd',(-Math.random()*.3).toFixed(2)+'s');el.insertAdjacentHTML('beforeend',RM(e,t));if(k)el.lastElementChild.dataset.k=k;};
+function decorateNav(){
+  const nav=document.querySelector('#desktop-left .dl-nav'),c=navCfg();if(!nav||!c)return;
+  nav.querySelectorAll('a[data-nav]').forEach(x=>{const k=x.dataset.nav,it=navItem(k);x.classList.add('kh-navdrag');x.hidden=!navOn(c,k);if(k!=='home')badge(x,'navrm','Enlever « '+(it?it.n:k)+' » du menu');else{x.classList.add('k214-j');}});
+  nav.querySelectorAll('.kh-nav-label').forEach(l=>{if(l.querySelector('.k214-add'))return;const g=c.groups[+l.dataset.g]||{label:'',items:[]},n=g.label||'Sans titre';
+    l.innerHTML=`<button type="button" class="k214-nm" data-e="navname" title="Renommer">${esc(n)}<span class="ms">edit</span></button>${g.items.some(k=>navOn(c,k))?'':`<button type="button" class="k214-add del" data-e="navdelg" title="Supprimer cette catégorie vide" aria-label="Supprimer la catégorie ${esc(n)}"><span class="ms">delete</span></button>`}<button type="button" class="k214-add" data-e="navadd" title="Ajouter dans ${esc(n)}" aria-label="Ajouter une page dans ${esc(n)}"><span class="ms">add</span></button>`;});
+  if(!nav.querySelector('.k214-ng')){const b=document.createElement('button');b.type='button';b.className='k214-ng';b.dataset.e='navnew';b.innerHTML='<span class="ms">add</span>Nouvelle catégorie';nav.appendChild(b);}
+  [['search','.dl-nav>.kh-search','la recherche'],['prof','.dl-user-info','la carte de profil'],['lvl','.dl-xp','la barre de niveau']].forEach(([k,s,t])=>{const el=document.querySelector('#desktop-left '+s);if(el&&showOn(k))badge(el,'elrm','Enlever '+t,k);});
+  badge(document.querySelector('.topbar .logo'),'elrm','Enlever le logo','logo');
+}
+/* les raccourcis de l'accueil : pareil, sur les boutons eux-mêmes */
+function decorateModes(){
+  const box=document.querySelector('#kh-grid .kh-modes'),K=window.kcShortcuts;if(!box||!K)return;const L=K.cfg();
+  box.querySelectorAll('.kh-mode[data-ksc]').forEach(t=>{const c=K.CAT.find(x=>x.id===t.dataset.ksc);badge(t,'modrm','Enlever « '+(c?c.n:'')+' »');});
+  if(L.length<K.MAX&&!box.querySelector('.k214-ma')){const o=box.querySelector('[data-ksc-add]');if(o)o.remove();box.insertAdjacentHTML('beforeend','<button type="button" class="kh-mode kh-mode-add k214-ma" data-e="modadd"><span class="ms">add</span><span>Ajouter</span></button>');}
+}
+const popI=(e,id,ic,n,p)=>`<button type="button" class="kh-epop-i" data-e="${e}" data-id="${esc(id)}"><span class="ms">${esc(ic)}</span><span>${esc(n)}</span><span class="ms kh-epop-p">${p||'add'}</span></button>`;
+let NG=0;
+function navPop(b){
+  const l=b.closest('.kh-nav-label'),c=navCfg(),n0=readNav();if(!l||!c)return;NG=+l.dataset.g;const inn=new Set([].concat(...c.groups.map(g=>g.items)));
+  const A=Object.keys(n0.items).filter(k=>!navOn(c,k)),X=navCat().filter(x=>!inn.has('x:'+x.id)||c.hidden.includes('x:'+x.id)),G=[...new Set(X.map(x=>x.grp))];
+  popAt('k214-np',b,`<div class="kh-epop-h"><b>Ajouter dans ${esc((c.groups[NG]||{}).label||'ce groupe')}</b></div><div class="kh-epop-s">${A.length?`<div class="kh-epop-t">Pages enlevées</div>${A.map(k=>popI('navput',k,n0.items[k].ic,n0.items[k].n)).join('')}`:''}${G.map(g=>`<div class="kh-epop-t">${esc(g)}</div>${X.filter(x=>x.grp===g).map(x=>popI('navput','x:'+x.id,x.ic,x.n)).join('')}`).join('')}</div>`,false);
+}
+function modPop(b){
+  const K=window.kcShortcuts,L=K.cfg(),X=K.CAT.filter(c=>!L.includes(c.id));
+  popAt('k214-mp',b,`<div class="kh-epop-h"><b>Ajouter un raccourci</b><small>${L.length} / ${K.MAX}</small></div><div class="kh-epop-s">${[...new Set(X.map(x=>x.grp))].map(g=>`<div class="kh-epop-t">${esc(g)}</div>${X.filter(x=>x.grp===g).map(x=>popI('modput',x.id,x.ic,x.n)).join('')}`).join('')}</div>`,false);
+}
+/* « Éléments » : logo, titres, salutation… et le côté du menu */
+function elsPop(b){
+  const on=SHOWS.filter(s=>showOn(s[0])),off=SHOWS.filter(s=>!showOn(s[0])),c=navCfg();
+  popAt('k214-ep',b,`<div class="kh-epop-h"><b>Éléments de la page</b></div><div class="kh-epop-s">
+    ${off.length?`<div class="kh-epop-t">Enlevés, touche pour remettre</div>${off.map(s=>popI('elput',s[0],s[2],s[1])).join('')}`:''}
+    <div class="kh-epop-t">Affichés, touche pour enlever</div>${on.map(s=>popI('elrm',s[0],s[2],s[1],'remove')).join('')}
+    <div class="kh-epop-t">Le menu</div>${popI('navside','',c&&c.side==='right'?'left_panel_open':'right_panel_open',c&&c.side==='right'?'Mettre le menu à gauche':'Mettre le menu à droite','swap_horiz')}
+    <label class="kh-epop-r"><span>Nom à côté du logo</span><input class="fi k214-br" maxlength="24" placeholder="City Work" value="${esc(load().brand||'')}"></label></div>`,true)
+    .addEventListener('input',e=>{if(e.target.matches('.k214-br')){const o=load();o.brand=e.target.value.slice(0,24);save(o);applyShow();}});
+}
+/* une chose s'en va : elle rétrécit, puis le reste se resserre */
+function gone(el,f){if(!el||matchMedia('(prefers-reduced-motion:reduce)').matches||document.body.classList.contains('kc-calm')){f();return;}el.classList.add('k214-out');setTimeout(()=>{el.classList.remove('k214-out');f();},170);}
+const reNav=c=>{setCfg('nav',c);decorateNav();};
+function navEdit(a,b){
+  const c=navCfg();if(!c)return;const l=b.closest('.kh-nav-label'),gi=l?+l.dataset.g:-1;
+  if(a==='navrm'){const el=b.closest('a[data-nav]'),k=el.dataset.nav;gone(el,()=>{const c=navCfg();if(k.startsWith('x:')){c.groups.forEach(g=>{g.items=g.items.filter(x=>x!==k);});c.hidden=c.hidden.filter(x=>x!==k);}else{if(!c.hidden.includes(k))c.hidden.push(k);KS().pin('nav',k,false);}reNav(c);});}
+  else if(a==='navadd'){if($('k214-np')&&NG===gi)closePop();else navPop(b);}
+  else if(a==='navput'){const k=b.dataset.id,g=c.groups[NG]||c.groups[0];c.groups.forEach(x=>{x.items=x.items.filter(y=>y!==k);});g.items.push(k);c.hidden=c.hidden.filter(x=>x!==k);closePop();reNav(c);KS().pin('nav',k,true);decorateNav();
+    const n=document.querySelector(`#desktop-left a[data-nav="${k}"]`);if(n){n.scrollIntoView({block:'nearest'});n.classList.add('k214-new');setTimeout(()=>n.classList.remove('k214-new'),500);}}
+  else if(a==='navnew'){c.groups.push({label:'Nouvelle catégorie',items:[]});reNav(c);const L=document.querySelectorAll('#desktop-left .k214-nm');if(L.length)navName(L[L.length-1]);}
+  else if(a==='navdelg'){const g=c.groups.splice(gi,1)[0];if(g&&g.items.length){if(!c.groups.length)c.groups.push({label:'',items:[]});c.groups[Math.max(0,gi-1)].items.push(...g.items);}reNav(c);}
+  else if(a==='navside'){c.side=c.side==='right'?'left':'right';closePop();reNav(c);}
+  else if(a==='navname')navName(b);
+}
+function navName(b){
+  const l=b.closest('.kh-nav-label'),gi=+l.dataset.g,c=navCfg(),i=document.createElement('input');i.className='k214-in';i.maxLength=30;i.value=(c.groups[gi]||{}).label||'';i.placeholder='Sans titre';i.setAttribute('aria-label','Nom de la catégorie');b.replaceWith(i);i.focus();i.select();
+  let ok=0;const end=sv=>{if(ok)return;ok=1;const c2=navCfg();if(sv&&c2.groups[gi])c2.groups[gi].label=i.value.trim();reNav(c2);};
+  i.addEventListener('blur',()=>end(1));i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')i.blur();else if(e.key==='Escape')end(0);});
 }
 function undecorate(){
   document.querySelectorAll('.kh-ecover').forEach(x=>x.remove());
   document.querySelectorAll('.kh-blk.kh-off,.dl-nav a.kh-off').forEach(x=>x.classList.remove('kh-off'));
-  document.querySelectorAll('.kh-navgrip').forEach(x=>x.remove());
+  document.querySelectorAll('.k214-rm,.k214-ng,.k214-ma').forEach(x=>x.remove());document.querySelectorAll('.k214-j').forEach(x=>x.classList.remove('k214-j'));if(window.kcShortcutsRender)window.kcShortcutsRender();
   document.querySelectorAll('.kh-navdrag').forEach(x=>x.classList.remove('kh-navdrag'));
   undecorateTop();closePop();
   applyAll();
@@ -603,10 +678,10 @@ function toolbar(on){
   let t=$('kh-etool');
   if(!on){if(t)t.remove();return;}
   if(!t){t=document.createElement('div');t.id='kh-etool';t.className='kh-etool';document.body.appendChild(t);}
-  t.innerHTML=`<span class="ms">open_with</span><span class="kh-etool-t"><b>Mode édition</b><small>Glisse les cadres · tire leurs bords · change la barre du haut</small></span>
+  t.innerHTML=`<span class="ms">open_with</span><span class="kh-etool-t"><b>Modifie ton affichage</b><small>« − » enlève, « + » ajoute, glisse pour déplacer</small></span>
     ${H7()}
     <button type="button" class="btn btn-g" data-e="space"><span class="ms">straighten</span>Espaces</button>
-    <button type="button" class="btn btn-g" data-e="more"><span class="ms">tune</span>Plus d’options</button>
+    <button type="button" class="btn btn-g" data-e="els"><span class="ms">category</span>Éléments</button>
     <button type="button" class="btn btn-g" data-e="reset"><span class="ms">restart_alt</span>Comme au début</button>
     <button type="button" class="btn btn-p" data-e="done"><span class="ms">check</span>Terminé</button>`;
 }
@@ -614,7 +689,7 @@ window.kcHomeEdit=function(on){
   on=on===undefined?!EDIT:!!on;
   if(on===EDIT){if(on)decorate();return;}
   EDIT=on;document.body.classList.toggle('kh-editing',on);
-  if(on){if(document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');hStart();close(1);decorate();toolbar(true);hBtns();}
+  if(on){if(document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');hStart();close(1);applyNav();decorate();toolbar(true);hBtns();}
   else{undecorate();toolbar(false);close();}
   fitSoon(260);
 };
@@ -714,12 +789,12 @@ function onEditDown(e){
   const rz=e.target.closest('.kh-rz');
   if(rz){rzStart(e,rz);return;}
   if(e.target.closest('[data-e]')||e.target.closest('.kh-epop'))return;
-  const cv=e.target.closest('.kh-ecover'),nav=e.target.closest('#desktop-left .dl-nav a.kh-navdrag'),tb=e.target.closest('.topbar .fr.kc-tb-edit [data-tb]');
-  const el=cv?cv.parentElement:(nav||tb);if(!el)return;
+  const cv=e.target.closest('.kh-ecover'),nav=e.target.closest('#desktop-left .dl-nav a.kh-navdrag'),tb=e.target.closest('.topbar .fr.kc-tb-edit [data-tb]'),md=e.target.closest('#kh-grid .kh-mode[data-ksc]');
+  const el=md||(cv?cv.parentElement:(nav||tb));if(!el)return;
   e.preventDefault();
   const g=ghostOf(el,e);
   if(tb)g.gh.classList.add('kc-tb-ghost');
-  DG={el,kind:cv?'home':nav?'nav':'top',...g,id:e.pointerId,last:''};
+  DG={el,kind:md?'mode':cv?'home':nav?'nav':'top',...g,id:e.pointerId,last:''};
   el.classList.add('kh-dragging');document.body.classList.add('kh-grabbing');
   window.addEventListener('pointermove',onEditMove,{passive:false});window.addEventListener('pointerup',onEditUp);window.addEventListener('pointercancel',onEditUp);
 }
@@ -736,6 +811,10 @@ function onEditMove(e){
     const c=homeCfg(),me=c.findIndex(x=>x.id===DG.el.dataset.blk);const [m]=c.splice(me,1);
     let ti=c.findIndex(x=>x.id===t.dataset.blk);c.splice(after?ti+1:ti,0,m);
     const o=load();o.home=c;save(o);applyHome();decorate();
+  }else if(DG.kind==='mode'){
+    const t=under.closest('#kh-grid .kh-mode[data-ksc]');if(!t||t===DG.el)return;
+    const r=t.getBoundingClientRect(),after=e.clientX>r.left+r.width/2,key=t.dataset.ksc+(after?'>':'<');if(key===DG.last)return;DG.last=key;
+    if(after)t.after(DG.el);else t.before(DG.el);
   }else if(DG.kind==='top'){
     /* tirée loin sous la barre = enlevée au lâcher (comme sur Mac) */
     const bar=document.querySelector('.topbar'),out=bar&&e.clientY>bar.getBoundingClientRect().bottom+70;
@@ -751,7 +830,7 @@ function onEditMove(e){
   }else{
     const t=under.closest('#desktop-left .dl-nav a[data-nav], #desktop-left .dl-nav .kh-nav-label');if(!t||t===DG.el)return;
     const r=t.getBoundingClientRect(),after=e.clientY>r.top+r.height/2||t.classList.contains('kh-nav-label');
-    const key=(t.dataset.nav||t.textContent)+(after?'>':'<');if(key===DG.last)return;DG.last=key;
+    const key=(t.dataset.nav||'g'+t.dataset.g)+(after?'>':'<');if(key===DG.last)return;DG.last=key;
     if(after)t.after(DG.el);else t.before(DG.el);
   }
 }
@@ -762,14 +841,14 @@ function onEditUp(e){
   d.gh.remove();d.el.classList.remove('kh-dragging');document.body.classList.remove('kh-grabbing');
   if(d.kind==='top'&&d.out){tbRemove(d.el.dataset.tb);decorateTop();if(typeof showNotif==='function')showNotif('Enlevé de la barre · le bouton + permet de le remettre','ok');}
   if(d.kind==='nav'){
-    const c=navCfg(),groups=[];let cur=null;
+    const c=navCfg(),groups=c.groups.map(g=>({label:g.label,items:[]}));let cur=groups[0];
     [...document.querySelectorAll('#desktop-left .dl-nav > *')].forEach(x=>{
-      if(x.classList.contains('kh-nav-label')){cur={label:x.textContent.trim(),items:[]};groups.push(cur);}
-      else if(x.matches('a[data-nav]')){if(!cur){cur={label:'',items:[]};groups.push(cur);}cur.items.push(x.dataset.nav);}
+      if(x.classList.contains('kh-nav-label'))cur=groups[+x.dataset.g]||cur;
+      else if(x.matches('a[data-nav]')&&cur)cur.items.push(x.dataset.nav);
     });
-    c.groups.forEach(g0=>{if(!g0.items.length&&!groups.some(g=>g.label===g0.label))groups.push({label:g0.label,items:[]});});
     c.groups=groups;const o=load();o.nav=c;save(o);applyNav();decorate();
   }
+  if(d.kind==='mode'){const L=[...document.querySelectorAll('#kh-grid .kh-mode[data-ksc]')].map(x=>x.dataset.ksc);if(window.kcShortcuts)window.kcShortcuts.set(L);decorate();}
 }
 document.addEventListener('pointerdown',onEditDown,true);
 document.addEventListener('click',e=>{
@@ -778,12 +857,17 @@ document.addEventListener('click',e=>{
   if(b){
     e.preventDefault();e.stopPropagation();
     const a=b.dataset.e,blk=b.closest('.kh-blk');
-    if(a!=='tbadd'&&a!=='tbput'&&a!=='space'&&a!=='spreset')closePop();
+    if(a!=='tbadd'&&a!=='tbput'&&a!=='space'&&a!=='spreset'&&a!=='els'&&a!=='elput'&&a!=='elrm'&&!/^(nav|mod)/.test(a))closePop();
     if(a==='size'||a==='hide'){const c=homeCfg(),x=c.find(y=>y.id===blk.dataset.blk);if(!x)return;if(a==='size'){x.size=b.dataset.v;delete x.w;}else x.hide=!x.hide;const o=load();o.home=c;save(o);applyHome();decorate();}
-    else if(a==='modes'){if(window.kcShortcutsPick)kcShortcutsPick();}
+    else if(a==='modes'||a==='modadd'){const m=document.querySelector('#kh-grid .k214-ma')||b;if($('k214-mp'))closePop();else modPop(m);}
+    else if(a==='modrm'){const t=b.closest('[data-ksc]'),K=window.kcShortcuts;closePop();if(t)gone(t,()=>{K.set(K.cfg().filter(x=>x!==t.dataset.ksc));decorateModes();});}
+    else if(a==='modput'){const K=window.kcShortcuts;K.set(K.cfg().concat(b.dataset.id));decorateModes();closePop();if(K.cfg().length<K.MAX){const m=document.querySelector('#kh-grid .k214-ma');if(m)modPop(m);}}
+    else if(/^nav/.test(a))navEdit(a,b);
+    else if(a==='els'){if($('k214-ep'))closePop();else elsPop(b);}
+    else if(a==='elrm'||a==='elput'){const k=b.dataset.k||b.dataset.id,pop=!!b.closest('.kh-epop'),o=load();o.show=Object.assign({},o.show||{},{[k]:a==='elput'?1:0});save(o);applyShow();decorateNav();if(pop)elsPop(document.querySelector('#kh-etool [data-e="els"]'));else if(typeof showNotif==='function')showNotif('Enlevé. Pour le remettre : « Éléments » en bas','ok');}
     else if(a==='done')kcHomeEdit(false);
     else if(a==='more'){kcHomeEdit(false);open(isPhone()?'bar':'nav');}
-    else if(a==='reset'){const o=load();delete o.home;delete o.homeGap;delete o.homeMax;delete o.nav;delete o.top;save(o);document.body.classList.remove('kc-nav-right');applyAll();decorate();if(typeof showNotif==='function')showNotif('Mise en page d’origine remise. « Annuler » pour revenir','ok');}
+    else if(a==='reset'){const o=load();delete o.home;delete o.homeGap;delete o.homeMax;delete o.nav;delete o.top;delete o.show;delete o.brand;delete o.modes;save(o);document.body.classList.remove('kc-nav-right');if(window.kcShortcutsRender)window.kcShortcutsRender();applyAll();decorate();if(typeof showNotif==='function')showNotif('Mise en page d’origine remise. « Annuler » pour revenir','ok');}
     else if(a==='tbrm'){const it=b.closest('[data-tb]');if(it){tbRemove(it.dataset.tb);decorateTop();}}
     else if(a==='tbadd'){if($('kc-tb-pop'))closePop();else tbPop();}
     else if(a==='tbput'){if(tbAdd(b.dataset.id)){decorateTop();tbPop();}}
@@ -792,7 +876,7 @@ document.addEventListener('click',e=>{
     return;
   }
   if(!e.target.closest('.kh-epop'))closePop();
-  if(e.target.closest('.kh-ecover')||e.target.closest('#desktop-left .dl-nav a.kh-navdrag')||e.target.closest('.topbar .fr.kc-tb-edit')){e.preventDefault();e.stopPropagation();}
+  if(e.target.closest('.kh-ecover')||e.target.closest('#desktop-left')||e.target.closest('.topbar')){e.preventDefault();e.stopPropagation();}
 },true);
 /* double-clic sur un bord : retour à la taille automatique */
 document.addEventListener('dblclick',e=>{
@@ -804,7 +888,7 @@ document.addEventListener('dblclick',e=>{
   if(h.dataset.rz!=='e')delete x.h;
   const o=load();o.home=c;save(o);applyHome();decorate();
 },true);
-document.addEventListener('keydown',e=>{if(EDIT&&e.key==='Escape'){e.preventDefault();kcHomeEdit(false);}});
+document.addEventListener('keydown',e=>{if(EDIT&&e.key==='Escape'&&document.querySelector('.kh-epop')){e.preventDefault();e.stopImmediatePropagation();closePop();return;}if(EDIT&&e.key==='Enter'&&e.target.matches&&e.target.matches('.k214-rm')){e.preventDefault();e.target.click();return;}if(EDIT&&e.key==='Escape'){e.preventDefault();kcHomeEdit(false);}});
 
 /* ───────── Démarrage ───────── */
 window.kcLayoutApplyAll=function(){try{applyAll();if(EDIT)decorate();}catch(e){}};

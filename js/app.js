@@ -42,6 +42,7 @@
 document.addEventListener('click', function _delegationHub(e) {
   const el = e.target.closest('[data-action]');
   if (!el) return;
+  if (document.body.classList.contains('kh-editing') && el.closest('#desktop-left,.topbar')) return;   /* v214 : on modifie le menu, on ne l'ouvre pas */
 
   const action = el.dataset.action;
   const target = el.dataset.target;   // peut être undefined
@@ -148,20 +149,9 @@ document.addEventListener('click', function _delegationHub(e) {
     /* ── Patch 1 : screen-matiere-options (écran non listé dans _screenDepths) ── */
     const _orig1 = window.showScreen;
     window.showScreen = function (id) {
-      if (id === 'matiere-options') {
-        document.querySelectorAll('.screen').forEach(s => {
-          s.classList.remove('active');
-          s.style.display = 'none';
-        });
-        const el = document.getElementById('screen-matiere-options');
-        if (el) { el.classList.add('active'); el.style.display = 'block'; }
-        document.body.dataset.screen = 'matiere-options';
-        window.scrollTo(0, 0);
-        const hist = window._navHistory;
-        if (!window._navGoingBack && hist && typeof _navPush === 'function') _navPush('matiere-options');
-        return;
-      }
-      _orig1.apply(this, arguments);
+      /* v214 : l'ancienne page aux 6 gros boutons n'existe plus → la page de la matière */
+      if (id === 'matiere-options') { if (window._currentMatiereId) curF = window._currentMatiereId; id = 'matiere'; }
+      _orig1.call(this, id);
     };
 
     /* ── Patch 2 : sidebar active state + renderers dynamiques ── */
@@ -482,9 +472,8 @@ function _mhInitDrag(root) {
 
 window.openMatiereOptions = function (id, name) {
   window._currentMatiereId = id;
-  document.getElementById('matiere-opt-kicker').textContent = 'Matière';
-  document.getElementById('matiere-opt-title').textContent  = name;
-  if (typeof showScreen === 'function') showScreen('matiere-options');
+  window._matierePrevScreen = 'matieres-hub';
+  if (typeof openFolder === 'function') openFolder(id);
 };
 
 /* ── Renommer ── */
@@ -585,7 +574,6 @@ window.confirmDeleteMatiere = function () {
 /* ── Helpers navigation depuis matiere-options ── */
 window.startMByIdCurrent = function () {
   if (window._currentMatiereId && typeof startMById === 'function') {
-    window.rBack = 'matiere-options';
     startMById(window._currentMatiereId);
   }
 };
@@ -594,7 +582,7 @@ window._matierePrevScreen = null;
 
 window.openMatiereFolder = function () {
   if (!window._currentMatiereId) return;
-  window._matierePrevScreen = 'matiere-options';
+  window._matierePrevScreen = 'matieres-hub';
   if (typeof openFolder === 'function') openFolder(window._currentMatiereId);
 };
 
@@ -614,7 +602,7 @@ window.openMatiereStats = function () {
   if (window._currentMatiereId && typeof curF !== 'undefined') {
     window.curF = window._currentMatiereId;
   }
-  window._statsReturnScreen = 'matiere-options';
+  window._statsReturnScreen = 'matiere';
   window._kcStNext = window._currentMatiereId;   // v213 : seulement cette matière
   if (typeof showScreen === 'function') showScreen('stats');
 };

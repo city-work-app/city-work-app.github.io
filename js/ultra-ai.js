@@ -43,6 +43,16 @@ const QUICK=[
 ];
 
 const U={view:'setup',src:null,log:[],plan:[],step:0,end:false,sc:{ok:0,n:0},doc:null,id:'',busy:false,ctrl:null,pdfOpen:true,obs:null,pdf:null,smart:false};
+/* v214 : matière d'où l'on vient (« Ultra » dans la page d'une matière) : cours proposés et séances à reprendre = cette matière seulement */
+let SC=null;
+const folderOf=id=>(G('folders',[])||[]).find(f=>f.id===id);
+/* un PDF des « Cours reliés » / « Mes PDF » appartient à la matière s'il est rangé dans un dossier du même nom, ou si son nom contient celui de la matière */
+function inScope(x){if(!SC)return true;if(x.fid)return x.fid===SC.fid;const f=folderOf(SC.fid);if(!f)return false;const w=s=>nrm(s).replace(/[^a-z0-9]+/g,' ').trim(),N=w(f.name);if(!N)return false;
+  if(x.pid)try{const D=JSON.parse(localStorage.getItem('kp_ah_dirs')||'{}'),M=JSON.parse(localStorage.getItem('kp_ah_dirmap')||'{}'),d=[].concat(D.cours||[],D.pdf||[]).find(z=>z.id===M[x.pid]);if(d&&w(d.name)===N)return true;}catch(e){}
+  const has=(a,b)=>(' '+a+' ').includes(' '+b+' ');return has(w(x.n),N);}
+/* matière d'une séance gardée : notée depuis v214, sinon retrouvée par le cours ou le nom du document */
+function fidOf(o){if(o.fid)return o.fid;const C=G('courses',[])||[],s=o.src||{};if(s.courseId){const c=C.find(x=>x.id===s.courseId);return c?c.folderId:'';}
+  if(s.kind==='folder'){const v=String(s.scope||s.val||'');if(v.startsWith('f:'))return v.slice(2);const z=v.startsWith('s:')&&(G('subFolders',[])||[]).find(x=>x.id===v.slice(2));return z?z.folderId:'';}return '';}
 const set=()=>({lang:LS('kp_ultra_lang','Français'),mode:U.smart?LS('kp_smart_mode','interactive'):LS('kp_ultra_mode','guided'),level:LS('kp_ultra_level','inter')});
 const PROF_TXT={kine:['kinésithérapie, physiothérapie','en kiné'],med:['médecine','en médecine'],dent:['chirurgie dentaire, odontologie','en dentaire'],veto:['médecine vétérinaire','vétérinaire'],inf:['soins infirmiers (IFSI)','en soins infirmiers'],pharma:['pharmacie','en pharmacie'],sf:['maïeutique (sage-femme)','en maïeutique'],psy:['psychologie','en psychologie'],droit:['droit','en droit'],prepa:['classes préparatoires scientifiques et école d’ingénieurs (maths, physique, chimie, SI)','en prépa'],eco:['économie, gestion et commerce','en éco-gestion'],lettres:['lettres, langues et sciences humaines','en lettres'],sciences:['sciences (biologie, chimie, physique, maths)','en sciences'],info:['informatique','en informatique'],lycee:['programme du lycée et du baccalauréat','au lycée'],autre:['ses études','dans ses études']};
 const prof=()=>PROF_TXT[LS('kp_prof','kine')]||PROF_TXT.kine;
@@ -95,10 +105,10 @@ const LB={list:null,q:'',busy:false};
 async function lib(){
   if(LB.busy)return;LB.busy=true;
   try{await KNeed('pdf');let L=[];for(let i=0;i<20&&!(window._k98&&window._k98.library);i++)await new Promise(r=>setTimeout(r,100));
-    if(window._k98)L=(await window._k98.library()).map(x=>({g:x.g,n:x.n,m:x.m,ic:x.m==='annale'?'history_edu':'picture_as_pdf',get:x.get}));
+    if(window._k98)L=(await window._k98.library()).map(x=>({g:x.g,n:x.n,m:x.m,ic:x.m==='annale'?'history_edu':'picture_as_pdf',fid:x.fid,cidp:x.cid,pid:x.pid,get:x.get}));
     const C=G('courses',[])||[],Q=G('questions',[])||[],qn={};Q.forEach(q=>{qn[q.courseId]=(qn[q.courseId]||0)+1;});
     (G('folders',[])||[]).filter(f=>!f.isAnnale&&f.type!=='annales').forEach(f=>C.filter(c=>c.folderId===f.id).forEach(c=>{let fi=false;try{const x=typeof getFiche==='function'&&getFiche(c.id);fi=!!(x&&x.content);}catch(e){}
-      if(fi||qn[c.id])L.push({g:'Fiches et QCM · '+f.name,n:c.name,m:[fi?'fiche':'',qn[c.id]?qn[c.id]+' QCM':''].filter(Boolean).join(' + '),ic:'menu_book',cid:c.id});}));
+      if(fi||qn[c.id])L.push({g:'Fiches et QCM · '+f.name,n:c.name,m:[fi?'fiche':'',qn[c.id]?qn[c.id]+' QCM':''].filter(Boolean).join(' + '),ic:'menu_book',cid:c.id,fid:f.id});}));
     LB.list=L;}catch(e){console.warn('[ultra] bibliothèque',e);LB.list=LB.list||[];}
   LB.busy=false;drawLib();
 }
@@ -106,9 +116,10 @@ const nrm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g
 function drawLib(){
   const b=$('ul-lib');if(!b)return;
   if(!LB.list){b.innerHTML='<p class="ul-lib-e">Recherche de tes cours…</p>';return;}
+  if(SC&&!LB.list.some(inScope)){b.innerHTML='<p class="ul-lib-e">Aucun document pour « '+esc(SC.name)+' » pour l’instant. Dépose le PDF juste au-dessus, ou affiche tous tes cours.</p>';return;}
   if(!LB.list.length){b.innerHTML='<p class="ul-lib-e">Rien pour l’instant. Dépose ton premier PDF juste au-dessus.</p>';return;}
   const q=nrm(LB.q);let g='',h='';
-  LB.list.forEach((x,i)=>{if(q&&!nrm(x.n+' '+x.g).includes(q))return;if(x.g!==g){g=x.g;h+=`<h4>${esc(g)}</h4>`;}h+=`<button type="button" data-l="${i}"><span class="ms">${x.ic}</span><b translate="no">${esc(x.n)}</b><small>${esc(x.m||'')}</small></button>`;});
+  LB.list.forEach((x,i)=>{if(!inScope(x))return;if(q&&!nrm(x.n+' '+x.g).includes(q))return;if(x.g!==g){g=x.g;h+=`<h4>${esc(g)}</h4>`;}h+=`<button type="button" data-l="${i}"><span class="ms">${x.ic}</span><b translate="no">${esc(x.n)}</b><small>${esc(x.m||'')}</small></button>`;});
   b.innerHTML=h||'<p class="ul-lib-e">Aucun cours avec ce mot.</p>';
 }
 function srcCard(){
@@ -127,8 +138,8 @@ function srcCard(){
 const ago=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<1?'aujourd’hui':d<2?'hier':`il y a ${d} jours`;};
 function saved(){
   const b=$('ul-saved');if(!b)return;
-  dbAll().then(L=>{if(!$('ul-saved'))return;L.sort((a,b)=>b.at-a.at);b.hidden=!L.length;
-    b.innerHTML=L.length?`<h2>Reprendre une séance</h2><div class="ul-sv">${L.slice(0,6).map(x=>`<div class="ul-svc"><button type="button" onclick="uaResume('${esc(x.id)}')"><b translate="no">${esc(x.src.name)}</b><small>${[x.plan&&x.plan.length?`Partie ${Math.min((x.step||0)+1,x.plan.length)} sur ${x.plan.length}`:'',x.sc&&x.sc.n?`${x.sc.ok}/${x.sc.n} au quiz`:'',ago(x.at)].filter(Boolean).join(' · ')}</small><i style="--p:${x.plan&&x.plan.length?Math.round(((x.step||0)+(x.end?1:0))/x.plan.length*100):0}%"></i></button><button type="button" class="ul-svx" onclick="uaForget('${esc(x.id)}')" aria-label="Supprimer cette séance" title="Supprimer cette séance"><span class="ms">close</span></button></div>`).join('')}</div>`:'';
+  dbAll().then(A=>{if(!$('ul-saved'))return;let L=A.sort((a,b)=>b.at-a.at);if(SC)L=L.filter(x=>fidOf(x)===SC.fid||!fidOf(x)&&inScope({n:x.src&&x.src.name||''}));b.hidden=!L.length;
+    b.innerHTML=L.length?`<h2>Reprendre une séance${SC?` · <span translate="no">${esc(SC.name)}</span>`:''}</h2><div class="ul-sv">${L.slice(0,6).map(x=>`<div class="ul-svc"><button type="button" onclick="uaResume('${esc(x.id)}')"><b translate="no">${esc(x.src.name)}</b><small>${[x.plan&&x.plan.length?`Partie ${Math.min((x.step||0)+1,x.plan.length)} sur ${x.plan.length}`:'',x.sc&&x.sc.n?`${x.sc.ok}/${x.sc.n} au quiz`:'',ago(x.at)].filter(Boolean).join(' · ')}</small><i style="--p:${x.plan&&x.plan.length?Math.round(((x.step||0)+(x.end?1:0))/x.plan.length*100):0}%"></i></button><button type="button" class="ul-svx" onclick="uaForget('${esc(x.id)}')" aria-label="Supprimer cette séance" title="Supprimer cette séance"><span class="ms">close</span></button></div>`).join('')}</div>`:'';
   }).catch(()=>{b.hidden=true;});
 }
 const howCard=(s,langKnown,order,n)=>`<section class="ua-card">
@@ -151,7 +162,8 @@ function renderSetup(){
   const card=srcCard(),r=rng(),sum=src&&card?[src.name,r&&(r[0]>1||r[1]<src.pages)?`p. ${r[0]} à ${r[1]}`:'',(MODES[s.mode]||MODES.guided).t,s.lang].filter(Boolean).join(' · '):'';
   root.innerHTML=`
   <div class="ua-setup">
-    ${hero('Ton prof particulier','Apprentissage Ultra','outils')}
+    ${hero('Ton prof particulier','Apprentissage Ultra',SC?'matiere':'outils')}
+    ${SC?`<div class="k214-sc"><span class="ms">school</span><p>Seulement <b translate="no">${esc(SC.name)}</b></p><button type="button" onclick="uaScopeOff()">Voir toutes mes matières</button></div>`:''}
     <section id="ul-saved" hidden></section>
     <div class="ua-grid">
       <section class="ua-card">
@@ -178,7 +190,7 @@ function renderSetup(){
     dz.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)uaPickFile(f);});
     dz.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();dz.click();}});
     const lb=$('ul-lib');drawLib();lb.scrollTop=ly;if(!LB.list||Date.now()-(LB.at||0)>4000){LB.at=Date.now();lib();}
-    lb.addEventListener('click',async e=>{const b=e.target.closest('[data-l]');if(!b||b.classList.contains('busy'))return;const x=LB.list[+b.dataset.l];if(x.cid){uaPickCourse(x.cid);return;}
+    lb.addEventListener('click',async e=>{const b=e.target.closest('[data-l]');if(!b||b.classList.contains('busy'))return;const x=LB.list[+b.dataset.l];if(x.cid){uaPickCourse(x.cid);return;}pickFid=x.fid||(SC&&SC.fid)||'';
       b.classList.add('busy');try{const sr=await x.get();if(!sr)throw new Error('PDF introuvable');await usePdf(sr.buf,x.n,sr);}catch(err){console.warn('[ultra]',err);showNotif('Impossible d’ouvrir ce PDF','err');b.classList.remove('busy');}});
   }
   const th=$('ul-thumb');if(th&&U.pdf)U.pdf.getPage(src.from||1).then(p=>{const v=p.getViewport({scale:1}),vp=p.getViewport({scale:220/v.width});th.width=vp.width;th.height=vp.height;return p.render({canvasContext:th.getContext('2d'),viewport:vp}).promise;}).catch(()=>{});
@@ -315,12 +327,13 @@ window.uaOtherLang=async function(){
 };
 window.uaClearSrc=function(){U.src=null;U.pdf=null;renderSetup();};
 /* un PDF choisi (fichier ou déjà sur le site) : pages, thèmes trouvés, tout le document par défaut */
+let pickFid='';
 async function usePdf(buf,name,sr){
   await KNeed('pdf');
   const d=await pdfjsLib.getDocument({data:buf.slice(0)}).promise,n=d.numPages;let T=[];
   try{const K=window._k90;let t=sr&&sr.segs&&sr.segs.length&&window.kcStudyToc?await window.kcStudyToc(d,sr.segs,sr.pages):K&&K.outline?await K.outline(d):null;
     t=(t||[]).filter(x=>x&&x.p>=1&&x.p<=n&&!x.flat);if(t.length>1&&t.length<=80&&t.length<n*.6&&t.filter(x=>/^(diaposit|slide|page|p[áa]gina|folie)/i.test(x.title||x.label||'')).length<t.length/2)T=t.map((x,i)=>({t:String(x.title&&x.label&&x.title!==x.label?x.label+' · '+x.title:x.title||x.label||'Partie '+(i+1)).slice(0,80),p:x.p,b:Math.max(x.p,t[i+1]?t[i+1].p-1:n)}));}catch(e){}
-  U.pdf=d;U.src={kind:'pdf',name:String(name).replace(/\.pdf$/i,''),size:buf.byteLength,pages:n,buf,toc:T,from:1,to:n};
+  const fid=pickFid;pickFid='';U.pdf=d;U.src={kind:'pdf',fid:fid||(SC?SC.fid:''),name:String(name).replace(/\.pdf$/i,''),size:buf.byteLength,pages:n,buf,toc:T,from:1,to:n};
   renderSetup();
 }
 window.uaPickFile=async function(f){
@@ -355,9 +368,9 @@ let svT=0;
 function keep(now){clearTimeout(svT);svT=setTimeout(doKeep,now?0:500);}
 async function doKeep(){
   if(!U.src||U.src.kind==='none'||!U.id||U.log.length<2)return;
-  try{const s=U.src,o={id:U.id,at:Date.now(),src:Object.assign({},s,{buf:null,prio:null}),log:U.log.map(x=>Object.assign({},x,{img:x.th||''})),plan:U.plan,step:U.step,end:U.end,sc:U.sc,smart:U.smart,mode:set().mode,pg:CP};
+  try{const s=U.src,o={id:U.id,at:Date.now(),fid:s.fid||fidOf({src:s}),src:Object.assign({},s,{buf:null,prio:null}),log:U.log.map(x=>Object.assign({},x,{img:x.th||''})),plan:U.plan,step:U.step,end:U.end,sc:U.sc,smart:U.smart,mode:set().mode,pg:CP};
     await tx('s','readwrite',x=>x.put(o));if(s.kind==='pdf'&&s.buf&&U.fid!==U.id){U.fid=U.id;await tx('f','readwrite',x=>x.put(s.buf,U.id));}
-    const L=(await dbAll()).sort((a,b)=>b.at-a.at);for(const x of L.slice(6)){await tx('s','readwrite',z=>z.delete(x.id));await tx('f','readwrite',z=>z.delete(x.id));}
+    const L=(await dbAll()).sort((a,b)=>b.at-a.at);for(const x of L.filter(x=>L.filter(y=>(y.fid||'')===(x.fid||'')&&y.at>x.at).length>=6).concat(L.slice(18))){await tx('s','readwrite',z=>z.delete(x.id));await tx('f','readwrite',z=>z.delete(x.id));}
   }catch(e){console.warn('[ultra] séance non gardée',e);}
 }
 window.uaForget=async id=>{try{await tx('s','readwrite',s=>s.delete(id));await tx('f','readwrite',s=>s.delete(id));}catch(e){}saved();};
@@ -709,11 +722,31 @@ async function reply(re){
 /* ───────── Entrée ───────── */
 window.initUltraScreen=function(){
   const root=$('ua-root');if(!root)return;
-  if(U._entering)U._entering=false;
-  else if(U.view!=='conv'&&U.smart){U.smart=false;if(U.src&&U.src.kind==='folder')U.src=null;} // arrivée par Outils → Apprentissage Ultra normal
+  const keepSmart=U._entering;if(U._entering)U._entering=false;
+  else if(SC&&!U._sc&&U.view!=='conv'){SC=null;U.src=null;}   /* arrivée par le menu ou les outils : toutes les matières */
+  if(U.view!=='conv'&&U.smart&&!keepSmart){U.smart=false;if(U.src&&U.src.kind==='folder')U.src=null;} // arrivée par Outils → Apprentissage Ultra normal
   if(U.view==='conv'&&U.src&&thread()){document.body.classList.add('ul-on');refit();return;} // on reprend la discussion en cours
   renderSetup();
 };
+window.uaScopeOff=()=>{SC=null;LB.q='';renderSetup();};
+/* v214 : « Ultra » depuis une matière {fid} ou un cours {cid} : le PDF du cours s'il est là (sur les bonnes pages), sinon sa fiche et ses QCM */
+window.uaFor=async function(o){
+  o=o||{};const c=o.cid&&(G('courses',[])||[]).find(x=>x.id===o.cid),f=folderOf(o.fid||c&&c.folderId);
+  if(U.view==='conv'){if(U.ctrl)U.ctrl.abort();await doKeep();U.view='setup';document.body.classList.remove('ul-on');}
+  SC=f?{fid:f.id,name:f.name}:null;U.smart=false;U.src=null;U.pdf=null;LB.q='';LB.at=0;U._sc=1;showScreen('ultra');U._sc=0;
+  if(!c)return;
+  const run=++forN,ok=()=>run===forN&&U.view==='setup'&&SC&&SC.fid===f.id&&!U.src;
+  try{if(window.kcStudyHas&&await window.kcStudyHas(c.id)){await KNeed('pdf');const r=await window.kcStudyRec(c.id);if(r&&r.buf&&ok()){pickFid=c.folderId;
+    const buf=r.buf.buffer?r.buf.buffer.slice(r.buf.byteOffset,r.buf.byteOffset+r.buf.byteLength):r.buf;await usePdf(buf,c.name,r);if(!U.src||run!==forN)return;U.src.courseId=c.id;
+    /* PDF de toute la matière : on se place sur les pages de ce thème */
+    if(U.src.toc.length>1&&window.kcThemePages){const sib=(G('courses',[])||[]).filter(x=>x.folderId===c.folderId),R=window.kcThemePages(U.src.toc.map(t=>({label:t.t.split(' · ')[0],title:t.t.split(' · ')[1]||t.t,p:t.p,b:t.b})),sib.map(x=>({id:x.id,name:x.name,pages:r.by&&r.by[x.id]||[]})))[c.id];if(R){U.src.from=R.a;U.src.to=Math.min(U.src.pages,R.b);}}
+    renderSetup();return;}}}catch(e){console.warn('[ultra]',e);}
+  if(!ok())return;
+  let fi='';try{const x=typeof getFiche==='function'&&getFiche(c.id);fi=x&&x.content;}catch(e){}
+  if(fi||(G('questions',[])||[]).some(q=>q.courseId===c.id))window.uaPickCourse(c.id);
+  else{showNotif(`« ${c.name} » n’a pas encore de contenu : choisis ou dépose son PDF`,'info');}
+};
+let forN=0;
 window.uaRender=function(){if(U.view==='setup')renderSetup();};
 // anciens noms (boutons éventuels)
 window.ultraReset=function(){U.src=null;renderSetup();};

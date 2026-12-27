@@ -3821,6 +3821,8 @@ function onHudClick(e){
   else if(a==='qback')qzView(null);
   else if(a==='qpick'){QZ_PICK=QZ_PICK?null:{};renderPanel();const o=$('cty-panel').querySelector('.cty-qm-l .on');if(o)o.scrollIntoView({block:'center'});}
   else if(a==='qopen'){const f=el.dataset.f;QZ_PICK={f:(QZ_PICK&&QZ_PICK.f!=null?QZ_PICK.f:quizFilter().f)===f?'':f};const l0=$('cty-panel').querySelector('.cty-qm-l'),t0=l0?l0.scrollTop:0;renderPanel();const l1=$('cty-panel').querySelector('.cty-qm-l');if(l1)l1.scrollTop=t0;}
+  else if(a==='qlink')qzTakeLinked(el.dataset.id);
+  else if(a==='qset'&&!el.dataset.f&&qzMode()==='ann'&&qzLinked().some(x=>x.nk>0))qzTakeLinked('*');
   else if(a==='qset')qzSet(el.dataset.f,el.dataset.t);else if(a==='qmode')qzSetMode(el.dataset.k);else if(a==='qset2'){const m=qzAlt();QZ_PICK=null;if(m&&String((S.qf2||{})[m]||'')!==el.dataset.f){qzPushHist();(S.qf2||(S.qf2={}))[m]=el.dataset.f;QZV=null;QZ=null;quizNext();save();}renderPanel();}else if(a==='qinfo'){QZ_INFO=!QZ_INFO;renderPanel();}else if(a==='qtxt'){QZ_TXT=!QZ_TXT;renderPanel();}
   else if(a==='qzbig')qzToggleBig();else if(a==='qzfs')qzFont(+el.dataset.d);
   else if(a==='pol')togglePolicy(el.dataset.k);
@@ -4354,7 +4356,7 @@ function qzMode(){if(!S.qmode){const F=S.qf&&S.qf.f&&typeof folders!=='undefined
 function qzIsAnn(f){return !!f&&(f.type==='annales'||!!f.isAnnale);}
 function qzAlt(){const m=qzMode();return m==='fc'||m==='map'||m==='jeu'?m:'';}
 /* questions du mode QCM / Annales (les annales ne se mélangent plus aux QCM) */
-function qzBaseM(cmap){const B=quizBase(cmap),m=qzMode();if(m!=='qcm'&&m!=='ann')return B;const A=new Set((typeof folders!=='undefined'&&Array.isArray(folders)?folders:[]).filter(qzIsAnn).map(f=>String(f.id)));
+function qzBaseM(cmap){const m=qzMode(),B=quizBase(cmap,m==='ann');if(m!=='qcm'&&m!=='ann')return B;const A=new Set((typeof folders!=='undefined'&&Array.isArray(folders)?folders:[]).filter(qzIsAnn).map(f=>String(f.id)));
   return B.filter(q=>{const co=cmap.get(String(q.courseId));return !!(co&&A.has(String(co.folderId)))===(m==='ann');});}
 function qzSetMode(m){if(qzMode()===m)return;qzPushHist();S.qmode=m;QZ_PICK=null;QZV=null;QZ=null;quizNext();save();renderPanel();}
 const qzTx=s=>{let t=String(s==null?'':s);if(/[<&]/.test(t)){const d=document.createElement('div');d.innerHTML=t.replace(/<(br|\/p|\/div|\/li)[^>]*>/gi,' ');t=d.textContent||'';}return t.replace(/\s+/g,' ').trim();};
@@ -4418,7 +4420,20 @@ function qzView(v){
 function quizToday(){const d=new Date().toDateString();if(!S.quiz||S.quiz.d!==d)S.quiz={d,n:0};return S.quiz;}
 // Questions utilisables (4 réponses valides, pas boycottées, pas dans une matière archivée)
 function courseMap(){return new Map((typeof courses!=='undefined'&&Array.isArray(courses)?courses:[]).map(c=>[String(c.id),c]));}
-function quizBase(cmap){
+/* v214 : toutes les annales : celles déjà dans « Annales » (même « Déjà fait »), et celles restées attachées à un cours relié (préparées au premier clic) */
+let QZ_LKN=0;
+function qzLinked(){
+  if(typeof window.kcAnnLinked!=='function')return[];
+  if(!QZ_LKN){QZ_LKN=1;const again=()=>{if(qzMode()==='ann'&&$('cty-panel')&&$('cty-panel').querySelector('.cty-qk,.cty-qmo'))renderPanel();};
+    if(typeof KNeed==='function')KNeed('pdf').then(()=>{let n=0;const t=setInterval(()=>{const X=window.kcAhData&&window.kcAhData();if((X&&X.ready)||++n>40){clearInterval(t);again();}},150);},()=>{});}
+  try{return window.kcAnnLinked();}catch(e){return[];}}
+async function qzTakeLinked(id){
+  const L=qzLinked(),T=id==='*'?L.filter(x=>x.nk>0):L.filter(x=>String(x.id)===String(id));if(!T.length)return;
+  toast(T.length>1?`Je prépare tes ${T.length} annales reliées…`:'Je prépare cette annale…','history_edu');let f=null;
+  for(const x of T)try{f=await window.kcAnnConvert(x.id)||f;}catch(e){console.warn('[ville] annale',e);}
+  if(!f){renderPanel();return;}
+  const F=quizFilter();F.f=id==='*'?'':String(f.id);F.t='';QZ_PICK=null;qzPushHist();QZV=null;QZ=null;quizNext();save();renderPanel();}
+function quizBase(cmap,all){
   if(typeof questions==='undefined'||!Array.isArray(questions))return[];
   const arch=typeof archivedFolders!=='undefined'&&archivedFolders?archivedFolders:{};
   cmap=cmap||courseMap();
@@ -4426,14 +4441,15 @@ function quizBase(cmap){
     if(!q||!q.question||!Array.isArray(q.answers)||q.answers.length<2)return false;
     const c=q.correct|0;if(c<0||c>=q.answers.length||!String(q.answers[c]||'').trim())return false;
     if(typeof isBoycotted==='function'&&isBoycotted(q.id))return false;
-    const co=cmap.get(String(q.courseId));return !(co&&arch[co.folderId]);
+    const co=cmap.get(String(q.courseId));return !!all||!(co&&arch[co.folderId]);
   });
 }
 // Choix de la matière / du thème : S.qf = {f: id de matière, t: '' | 'sf:<sous-dossier>' | 'c:<cours>'}
 function quizFilter(){if(!S.qf||typeof S.qf!=='object')S.qf={f:'',t:''};return S.qf;}
 function quizMatch(q,cmap,F){
-  if(!F.f)return true;
-  const co=cmap.get(String(q.courseId));if(!co||String(co.folderId)!==F.f)return false;
+  const co=cmap.get(String(q.courseId));
+  if(!F.f)return !(co&&typeof archivedFolders!=='undefined'&&archivedFolders&&archivedFolders[co.folderId]);
+  if(!co||String(co.folderId)!==F.f)return false;
   if(!F.t)return true;
   if(F.t.startsWith('sf:'))return String(co.subFolderId)===F.t.slice(3);
   if(F.t.startsWith('c:'))return String(co.id)===F.t.slice(2);
@@ -4474,23 +4490,24 @@ function quizFilterAlt(m){
   return h+'</div>';}
 function quizFilterBar(){
   if(qzAlt())return quizFilterAlt(qzAlt());
-  const cmap=courseMap(),base=qzBaseM(cmap);if(!base.length)return '';
+  const cmap=courseMap(),base=qzBaseM(cmap),ANN=qzMode()==='ann',LK=ANN?qzLinked():[];if(!base.length&&!LK.length)return '';
   const F=quizFilter(),cnt=new Map(),inc=k=>cnt.set(k,(cnt.get(k)||0)+1);
   for(const q of base){const co=cmap.get(String(q.courseId));if(!co)continue;inc('f:'+co.folderId);if(co.subFolderId)inc('sf:'+co.subFolderId);inc('c:'+co.id);}
   const fl=(typeof folders!=='undefined'&&Array.isArray(folders)?folders:[]).filter(f=>cnt.get('f:'+f.id)),cs=(typeof courses!=='undefined'&&Array.isArray(courses)?courses:[]),sfs=(typeof subFolders!=='undefined'&&Array.isArray(subFolders)?subFolders:[]);
   const fo=fl.find(f=>String(f.id)===F.f),co=F.t.startsWith('c:')?cs.find(c=>'c:'+c.id===F.t):null,sf=F.t.startsWith('sf:')?sfs.find(x=>'sf:'+x.id===F.t):null;
   const pool=base.filter(q=>quizMatch(q,cmap,F)),n=pool.length;
   const sa=S.qseen&&Array.isArray(S.qseen[quizKey()])?new Set(S.qseen[quizKey()]):new Set(),done=pool.filter(q=>sa.has(String(q.id))).length;
-  let h=`<div class="cty-qk"><button class="cty-qk-b${QZ_PICK?' open':''}" data-act="qpick" aria-expanded="${!!QZ_PICK}" title="Choisir la matière et le thème"><i style="--c:${esc(fo&&fo.color||'#0e8c87')}"></i><span translate="no"><b>${fo?esc(fo.name||'Matière'):'Toutes les matières'}</b>${co||sf?`<em>${esc((co||sf).name||'Thème')}</em>`:fo?'<em>Tous les thèmes</em>':''}</span><span class="ms">expand_more</span></button>`
+  let h=`<div class="cty-qk"><button class="cty-qk-b${QZ_PICK?' open':''}" data-act="qpick" aria-expanded="${!!QZ_PICK}" title="Choisir la matière et le thème"><i style="--c:${esc(fo&&fo.color||'#0e8c87')}"></i><span translate="no"><b>${fo?esc(fo.name||'Matière'):ANN?'Toutes mes annales':'Toutes les matières'}</b>${co||sf?`<em>${esc((co||sf).name||'Thème')}</em>`:fo?'<em>Tous les thèmes</em>':''}</span><span class="ms">expand_more</span></button>`
     +`<span class="cty-qk-n" title="Questions déjà faites dans ce tour : aucune ne revient avant la fin"><b>${fmt(done)}</b> / ${fmt(n)}</span><u class="cty-qk-p"><i style="width:${n?done*100/n:0}%"></i></u>`;
   if(QZ_PICK){   /* v139 : menu maison (matières, puis thèmes de la matière ouverte) à la place des listes du navigateur */
     const open=QZ_PICK.f==null?F.f:QZ_PICK.f,it=(f,t,name,c,on,cl,col)=>`<button class="cty-qo ${cl||''}${on?' on':''}" data-act="qset" data-f="${esc(f)}" data-t="${esc(t)}"><i${col?` style="--c:${esc(col)}"`:''}></i><span translate="no">${name}</span><small>${fmt(c)}</small>${on?'<span class="ms">check</span>':''}</button>`;
-    h+=`<div class="cty-qm" role="listbox">${base.length>30||fl.length>6?`<label class="cty-qm-s"><span class="ms">search</span><input data-qsearch="1" placeholder="Chercher un thème" value="${esc(QZ_PICK.q||'')}" aria-label="Chercher une matière ou un thème"></label>`:''}<div class="cty-qm-l">`+it('','','Toutes les matières',base.length,!F.f,'f','#0e8c87');
+    h+=`<div class="cty-qm" role="listbox">${base.length>30||fl.length+LK.length>6?`<label class="cty-qm-s"><span class="ms">search</span><input data-qsearch="1" placeholder="Chercher un thème" value="${esc(QZ_PICK.q||'')}" aria-label="Chercher une matière ou un thème"></label>`:''}<div class="cty-qm-l">`+it('','',ANN?'Toutes mes annales':'Toutes les matières',base.filter(q=>quizMatch(q,cmap,{f:'',t:''})).length+LK.reduce((a,x)=>a+x.nk,0),!F.f,'f','#0e8c87');
     for(const f of fl){const id=String(f.id),op=open===id,L=cs.filter(c=>String(c.folderId)===id&&cnt.get('c:'+c.id)),SL=sfs.filter(x=>String(x.folderId)===id&&cnt.get('sf:'+x.id));
-      h+=`<div class="cty-qg${op?' open':''}" style="--c:${esc(f.color||'#0e8c87')}"><button class="cty-qo f${F.f===id&&!F.t?' on':''}" data-act="qopen" data-f="${esc(id)}" aria-expanded="${op}"><i></i><span translate="no">${esc(f.name||'Matière')}</span>${f.type==='annales'?'<em>annales</em>':''}<small>${fmt(cnt.get('f:'+id))}</small><span class="ms ch">expand_more</span></button><div class="cty-qg-l">`
+      h+=`<div class="cty-qg${op?' open':''}" style="--c:${esc(f.color||'#0e8c87')}"><button class="cty-qo f${F.f===id&&!F.t?' on':''}" data-act="qopen" data-f="${esc(id)}" aria-expanded="${op}"><i></i><span translate="no">${esc(f.name||'Matière')}</span>${ANN&&typeof archivedFolders!=='undefined'&&archivedFolders&&archivedFolders[f.id]?'<em>déjà fait</em>':f.type==='annales'&&!ANN?'<em>annales</em>':''}<small>${fmt(cnt.get('f:'+id))}</small><span class="ms ch">expand_more</span></button><div class="cty-qg-l">`
         +it(id,'','Tous les thèmes',cnt.get('f:'+id),F.f===id&&!F.t,'t')
         +SL.map(x=>`<div class="cty-qg-s" translate="no">${esc(x.name||'Dossier')}</div>`+it(id,'sf:'+x.id,`Tout « ${esc(x.name||'Dossier')} »`,cnt.get('sf:'+x.id),F.t==='sf:'+x.id,'t')+L.filter(c=>String(c.subFolderId)===String(x.id)).map(c=>it(id,'c:'+c.id,esc(c.name||'Cours'),cnt.get('c:'+c.id),F.t==='c:'+c.id,'t')).join('')).join('')
         +L.filter(c=>!c.subFolderId||!SL.some(x=>String(x.id)===String(c.subFolderId))).map(c=>it(id,'c:'+c.id,esc(c.name||'Cours'),cnt.get('c:'+c.id),F.t==='c:'+c.id,'t')).join('')+`</div></div>`;}
+    for(const x of LK)h+=`<div class="cty-qg" style="--c:${esc(x.col||'#5B8DEF')}"><button class="cty-qo f" data-act="qlink" data-id="${esc(x.id)}" title="Annale reliée à « ${esc(x.cours||'')} »"><i></i><span translate="no">${esc(x.name||'Annale')}</span><em>${x.nk?'cours relié':'réponses à trouver'}</em><small>${fmt(x.nk||x.nq)}</small></button></div>`;
     h+='</div></div>';}
   return h+'</div>';
 }
@@ -4541,7 +4558,7 @@ function panelQuiz(){
   const wrap=b=>`${h}<div class="cty-qz-scroll">${b}</div><div class="cty-qz-rs" title="Glisse pour agrandir ou réduire la fenêtre"></div>`;
   const bar=`${quizModeBar()}<div class="cty-qtop">${quizFilterBar()}${QZ_PICK?'':quizPills()}</div>`;
   if(QZ_PICK)return wrap(bar);   /* menu des thèmes ouvert : la question revient quand on a choisi */
-  if(QZ.empty)return wrap(bar+`<p class="cty-p">${QZ.none&&QMODE_EMPTY[qzMode()]?QMODE_EMPTY[qzMode()]:QZ.none?'Le conseil municipal n’a trouvé aucun QCM dans tes matières. Importe quelques questions dans City Work pour relever le défi !':'Aucune question disponible dans ce choix : sélectionne une autre matière ou un autre thème.'}</p>`);
+  if(QZ.empty)return wrap(bar+`<p class="cty-p">${QZ.none&&qzMode()==='ann'&&qzLinked().length?'Choisis une annale dans la liste au-dessus : je la prépare et le défi commence.':QZ.none&&QMODE_EMPTY[qzMode()]?QMODE_EMPTY[qzMode()]:QZ.none?'Le conseil municipal n’a trouvé aucun QCM dans tes matières. Importe quelques questions dans City Work pour relever le défi !':'Aucune question disponible dans ce choix : sélectionne une autre matière ou un autre thème.'}</p>`);
   if(QZV!=null&&QZH[QZV]){   // revoir une question déjà faite (lecture seule)
     const k=QZH.length-QZV;
     const nav=`<div class="cty-qnav"><button data-act="qprev"${QZV>0?'':' disabled'} title="Question d’avant" aria-label="Question d’avant"><span class="ms">arrow_back</span></button>`

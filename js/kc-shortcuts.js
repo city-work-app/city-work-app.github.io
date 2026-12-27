@@ -37,8 +37,7 @@ const CAT=[
   {id:'mindmap',grp:'Outils',n:'Cartes mentales',ic:'account_tree',t:'violet',d:'Tes cartes et tableaux blancs',go:()=>fn('showScreen','mindmap')},
   {id:'ultra',grp:'Outils',n:'Apprentissage Ultra',ic:'psychology_alt',t:'violet',d:'Un cours expliqué par l’IA',go:()=>fn('showScreen','ultra')},
   {id:'atelier',grp:'Outils',n:'Atelier IA',ic:'auto_fix_high',t:'amber',d:'ChatGPT, Gemini, Claude en copier-coller',go:()=>fn('showScreen','atelier')},
-  {id:'mespdf',grp:'Outils',n:'Mes PDF',ic:'picture_as_pdf',t:'rose',d:'Lire, surligner, modifier tes PDF',go:()=>fn('kcPdfHub')},
-  {id:'pdfcomb',grp:'Outils',n:'Combiner des PDF',ic:'merge',t:'amber',d:'Plusieurs PDF en un seul',go:()=>{fn('kcPdfHub');fn('kcPdfCombine');}},
+  {id:'mespdf',grp:'Outils',n:'Mes PDF',ic:'picture_as_pdf',t:'rose',d:'Lire, surligner, modifier, combiner tes PDF',go:()=>fn('kcPdfHub')},
   {id:'outils',grp:'Outils',n:'Tous les outils',ic:'handyman',t:'sky',d:'Imagerie, Studio, enregistrements…',go:()=>fn('showScreen','outils')},
   /* Pages */
   {id:'matieres',grp:'Pages',n:'Mes matières',ic:'folder_open',t:'sky',d:'Tes cours rangés par matière',go:()=>fn('showScreen','matieres-hub')},
@@ -223,10 +222,20 @@ const NAMES={Space:'Espace',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',Arrow
 function parts(k){const out=[];let r=String(k||'');let m;while((m=r.match(/^(Ctrl|Alt|Shift)\+(?=.)/))){out.push(m[1]);r=r.slice(m[0].length);}if(r)out.push(r);return out;}
 const pretty=k=>k?parts(k).map(p=>NAMES[p]||(p.length===1?p.toUpperCase():p)):[];
 const kbd=(k,cls)=>k?pretty(k).map(p=>`<span class="${cls}">${esc(p)}</span>`).join(''):'';
+const inText=t=>!!t&&(t.tagName==='TEXTAREA'||t.isContentEditable||(t.tagName==='INPUT'&&!/^(checkbox|radio|range|color|button|submit|reset|file|image)$/.test(t.type)));
 const inField=t=>t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);
 let REC=null;/* action en cours d'enregistrement dans Paramètres */
+/* v214 : « Mes notes » s'ouvre par-dessus tout (fenêtre ouverte, ville, carte mentale, PDF, case cochée juste avant…), sauf en train d'écrire */
+function notesKey(e){
+  if(e.repeat||!(window.kcNotesOk&&window.kcNotesOk())||inText(e.target)||$('k133-keys'))return false;
+  if(combo(e)!==keyOf(ACT.find(a=>a.id==='notes')))return false;
+  e.preventDefault();e.stopImmediatePropagation();if(!$('knt-v')&&!$('knt-ai')&&!$('knt-tt'))RUN.notes();return true;
+}
+/* un clic dans un lecteur (YouTube, Spotify) lui donne le clavier : on le reprend, sinon la touche n'arrive jamais au site */
+window.addEventListener('blur',()=>setTimeout(()=>{const a=document.activeElement;if(a&&a.tagName==='IFRAME'&&!document.fullscreenElement&&window.kcNotesOk&&window.kcNotesOk())try{a.blur();window.focus();}catch(e){}},900));
 window.addEventListener('keydown',e=>{
   if(REC){recKey(e);return;}
+  if(notesKey(e))return;
   if(inField(e.target)||$('kc-dlg')||$('kiv')||$('k133-keys')||document.querySelector('.mdbg.open'))return;
   const scr=document.body.dataset.screen,inQuiz=scr==='quiz'&&!!g('session');
   if(['mindmap-editor','city','diagram-editor'].includes(scr))return;/* ces écrans ont leurs propres raccourcis */

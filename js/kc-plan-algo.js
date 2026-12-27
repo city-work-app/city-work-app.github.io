@@ -6,7 +6,7 @@
      · on alterne « revoir » et « QCM » (se tester retient mieux que relire) ;
      · les derniers jours : révision générale de tous les thèmes, les plus fragiles d'abord ; plus aucun thème nouveau.
    KPLAN.sim(E, S) :
-     E = [{id, D (jours avant l'examen, 0 = aujourd'hui), start (1er jour), t0 (jour ≤ 0 où le planning a commencé), pace ('calm'|'norm'|'fast'), goal ('exam'|'long'), mix ('r' et 'q' : l'ordre des séances après la découverte, 'rq' par défaut ; v212, selon la filière), T:[{id, n (séances faites), last (jour, négatif), at (1re séance), pre (vu avant le planning), r (1 facile, 2 moyen, 3 difficile), nb (pas avant ce jour)}]}]
+     E = [{id, D (jours avant l'examen, 0 = aujourd'hui), start (1er jour), t0 (jour ≤ 0 où le planning a commencé), pace ('calm'|'norm'|'fast'), goal ('exam'|'long'), mix ('r' et 'q' : l'ordre des séances après la découverte, 'rq' par défaut ; v212, selon la filière), T:[{id, n (séances faites), last (jour, négatif), at (1re séance), pre (vu avant le planning), r (1 facile, 2 moyen, 3 difficile), nb (pas avant ce jour), av (v214 : coché en avance aujourd'hui : ne retire rien à la liste du jour)}]}]
      S = {n1, rev, qcm (par jour), off:k=>bool, f:k=>0..1 (v213, facultatif : part du maximum disponible ce jour-là, à cause des séances à soi), done:{v,r,q} (déjà faits aujourd'hui)}
      → {days:[{k, off, L:[{e, t, k:'v'|'r'|'q'|'f', n}]}], ex:{id:{miss, fin, F, late, min, lastNew}}}
      v = découvrir, r = revoir, q = QCM, f = révision générale
@@ -56,7 +56,7 @@ function sim(E,S){
     /* trop de QCM ou de révisions en attente : on prend la place libre de l'autre sorte */
     rest.forEach(c=>{const o=c.kd==='r'?'q':'r',w=k-c.z.due,g=Math.max(1,c.z.due-c.z.last);if(s[o]>0&&w>=Math.max(1,Math.round(g*.3))){s[o]--;put(c.x,c.z,o);}else c.x.late=Math.max(c.x.late,w);});
     /* 3. nouveaux thèmes : rythme régulier (quota depuis le début du planning), matières mélangées, l'examen le plus pressé d'abord */
-    const A=act.map(x=>{const L=x.T.filter(z=>!z.n);if(!L.length)return null;const N0=x.N-x.pre,seen=N0-L.length,fr=k>=x.ne?1:work(x.t0,k)/Math.max(1,work(x.t0,x.ne));
+    const A=act.map(x=>{const L=x.T.filter(z=>!z.n);if(!L.length)return null;const N0=x.N-x.pre,seen=N0-L.length-(k===0?x.T.filter(z=>z.t.av).length:0),fr=k>=x.ne?1:work(x.t0,k)/Math.max(1,work(x.t0,x.ne));
       return {x,L,q:Math.max(0,Math.ceil(N0*fr-1e-9)-seen-L.filter(z=>z.t.nb>k).length),ur:L.length/Math.max(1,work(k,k<=x.lastNew?x.lastNew:x.e.D-1))};}).filter(a=>a&&a.q>0).sort((a,b)=>b.ur-a.ur||a.x.e.D-b.x.e.D);
     let go=true;while(s.v>0&&go){go=false;for(const a of A){if(s.v<=0)break;if(a.q<=0)continue;const i=a.L.findIndex(z=>!(z.t.nb>k));if(i<0)continue;put(a.x,a.L.splice(i,1)[0],'v');a.q--;s.v--;go=true;}}
   }

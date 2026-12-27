@@ -14,7 +14,7 @@ const D=document,W=window;let LS;try{LS=W.localStorage;}catch(e){return;}
 const SP=Storage.prototype,OS=W.IDBObjectStore&&IDBObjectStore.prototype;
 const TABLE='kp_sync',BUCKET='kp-sync',INLINE=60000,CHUNK=20*1024*1024;
 const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_safe|kp_broken_|kp_k177_hint|kp_mes|kp_music_tt)|_m$/;
-const QUIET=/^(kp_music(_l|_pl)?)$/;   /* réécrites à chaque ouverture (heure dedans) : reçues sans recharger la page */
+const QUIET=/^(kp_music(_l|_pl)?|kp_quote)$/;   /* réécrites à chaque ouverture (heure dedans) : reçues sans recharger la page */
 const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'},'kine-sujets':{v:1,s:'sujets'},'kine-schemas':{v:1,s:'schemas'},'kine-notes':{v:1,s:'notes'}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const notify=(m,t)=>{if(typeof W.showNotif==='function')W.showNotif(m,t||'ok');};
@@ -117,7 +117,9 @@ async function textOf(r){let v=r.v,p=null;if(v.startsWith('\u0001F:')){const o=J
 const safe=why=>W.kcSafe&&W.kcSafe.snap?W.kcSafe.snap(why,{force:1}):Promise.resolve(null);
 function putKeep(k,v){applying=true;try{LS.setItem(k,JSON.stringify(v));}finally{applying=false;}}
 function mapsLive(){try{if(W.KM&&W.KM.reindex)W.KM.reindex();}catch(e){}}
-const MERGE={kcu_sujets:mSujI,kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap,kcu_an:mAn,kcu_maps_del:mMap};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
+/* v214 : citations déjà passées, réunies */
+function mCit(a,b){if((+a.g||0)!==(+b.g||0))return (+a.g||0)>(+b.g||0)?a:b;const n=(+a.t||0)>=(+b.t||0)?a:b,s=new Set([].concat(a.s||[],b.s||[]));return {g:+a.g||0,c:s.has(n.c)?'':n.c,t:n.t,s:[...s]};}
+const MERGE={kp_quote:mCit,kcu_sujets:mSujI,kcu_s:mStats,kcu_daily:mDaily,kcu_dkind:mKind,kcu_weekly_h:mMap,kcu_career:mCar,kp_pdf_del:mMap,kcu_an:mAn,kcu_maps_del:mMap};   /* kp_pdf_del : modifications de PDF supprimées (kc-pdfsync.js), réunies */
 const LIVE={kcu_s:'stats',kcu_daily:'dailyCounts',kcu_dkind:'dailyKinds',kcu_weekly_h:'weeklyHistory'};
 /* met aussi à jour la variable déjà en mémoire (data.js), sinon le prochain saveAll() réécrirait l'ancienne valeur */
 function live(k,o){try{const g=(0,eval)(LIVE[k]);if(g&&typeof g==='object'){for(const x of Object.keys(g))if(!(x in o))delete g[x];Object.assign(g,o);}}catch(e){}}
