@@ -165,7 +165,7 @@ function themesOf(ex){
   if(g){const P=(G('partiels',[])||[]).filter(p=>p.groupId===g.id);
     if(P.length){const cs=g.folderId?C.filter(c=>c.folderId===g.folderId):[],by=new Map(cs.map(c=>[nm(c.name),c])),bn=new Map();cs.forEach(c=>{const n=num(c.name);if(n&&!bn.has(n))bn.set(n,c);});
       return P.map(p=>{const c=by.get(nm(p.name))||bn.get(num(p.name))||null;return {id:'p:'+p.id,name:p.name,c,p};});}}
-  const S=new Set(srcOf(ex)),SF=G('subFolders',[])||[],T=C.filter(c=>(S.has(c.folderId)||S.has(c.subFolderId))&&!an.has(c.folderId)).map(c=>({id:'c:'+c.id,name:c.name,c})),n={};
+  const S=new Set(srcOf(ex).flatMap(i=>sfDeep(i))),SF=G('subFolders',[])||[],T=C.filter(c=>(S.has(c.folderId)||S.has(c.subFolderId))&&!an.has(c.folderId)).map(c=>({id:'c:'+c.id,name:c.name,c})),n={};
   T.forEach(t=>{const k=nm(t.name);n[k]=(n[k]||0)+1;});
   T.forEach(t=>{if(n[nm(t.name)]>1){const s=SF.find(x=>x.id===t.c.subFolderId),f=S.size>1&&F.find(x=>x.id===t.c.folderId),w=[f&&f.name,s&&s.name].filter(Boolean).join(' › ');if(w)t.name=t.c.name+' · '+w;}});   /* deux « Tema 6 » : on dit lequel */
   if(T.filter(t=>num(t.name)).length>T.length*.7)T.forEach((t,i)=>{t.o=i;}),T.sort((a,b)=>(num(a.name)||999)-(num(b.name)||999)||a.o-b.o);   /* Tema 1, 2, 3… dans l'ordre */
@@ -420,7 +420,7 @@ const readX=bg=>({start:+val(bg,'kp5s')||0,pace:val(bg,'kp5p')||'norm',goal:val(
 /* thèmes : une matière du site, une liste collée, ou juste un nombre */
 function srcHTML(on){
   on=on||[];const SF=G('subFolders',[])||[];
-  const F=(G('folders',[])||[]).filter(f=>f.type!=='annales'&&!f.isAnnale&&!arch(f.id)),C=G('courses',[])||[],n=id=>C.filter(c=>c.folderId===id||c.subFolderId===id).length,L=F.filter(f=>n(f.id)).flatMap(f=>[f].concat(SF.filter(s=>s.folderId===f.id&&n(s.id)).map(s=>({id:s.id,name:s.name,color:f.color,sub:1}))));
+  const F=(G('folders',[])||[]).filter(f=>f.type!=='annales'&&!f.isAnnale&&!arch(f.id)),C=G('courses',[])||[],n=id=>{const S=sfDeep(id);return C.filter(c=>c.folderId===id||S.includes(c.subFolderId)).length;},L=F.filter(f=>n(f.id)).flatMap(f=>[f].concat(SF.filter(s=>s.folderId===f.id&&n(s.id)).map(s=>({id:s.id,name:s.name,color:f.color,sub:1}))));
   return `<div class="kp5-l">Mes ${Th.p}</div><div class="kp-seg kp5-src3">${(L.length?[['f','Une matière du site']]:[]).concat([['n','Un nombre'],['l','Une liste']]).map(([k,t],i)=>`<button type="button" class="kp-seg-b${i?'':' active'}" data-src="${k}">${t}</button>`).join('')}</div>
     <div data-pan="f"${L.length?'':' hidden'}><div class="kpl-fs">${L.map(f=>`<label class="kpl-f${f.sub?' k212-sf':''}"><input type="checkbox" value="${esc(f.id)}"${on.includes(f.id)?' checked':''}><i style="background:${esc(f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(f.name)}</span><small>${n(f.id)}</small></label>`).join('')}</div></div>
     <div data-pan="n"${L.length?' hidden':''}><label class="kp5-nb">Combien de ${Th.p} ?<input class="fi" type="number" min="1" max="200" value="20" id="kp5-nb"></label></div>

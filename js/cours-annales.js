@@ -52,6 +52,19 @@ const RX_BULLET=/^(?:[•▪◦●○■□►▶✓✔➢➤→\-–—·*]\s*|
    Il devient un passage {num:1} ; kc-ref.js le rattache à son étiquette (« Institucionalizados »). Numéros de page et de liste : non. */
 const RX_NUM=/\d\s?[%‰°º]|[<>≥≤±~]\s?\d|\d\s*(?:-|–|—|a|à|\/|:)\s*\d|\d\s?(?:ml|cc|cm|mm|kg|mg|gr?|min|seg|s|h|hz|m|l|w)\b/i;
 function numPart(t,h,med,y){return /\d/.test(t)&&t.length<26&&y>.05&&y<.93&&!/^\(?\d{1,2}[°º]?[.)]*$/.test(t)&&RX_NUM.test(t)||/^[+~]?(?:\d{3,}|\d+(?:[.,]\d+)+)$/.test(t)&&h>med*1.7&&y>.08&&y<.92;}
+/* v224 : chiffre romain (ou 0 à 12) seul dans sa case : la colonne « Grado | 0, I, II, III, IV » d'un tableau. Avant il était jeté (moins de 4 lettres) : « Prolapso grado IV » ne pouvait pas trouver sa ligne.
+   Gardé seulement s'il y en a au moins deux, l'un sous l'autre. {num:1, rom:1, hc:titre de la colonne} ; kc-ref.js y rattache la ligne. */
+const RX_ROM=/^\(?(X{0,1}(?:IX|IV|V?I{1,3}|V|X))(?:\s?[-–\/]\s?(X{0,1}(?:IX|IV|V?I{1,3}|V|X)))?\)?[.):]?$/;
+function romKeep(L,lines,W,H){
+  const R=L.filter(x=>x.rom);if(R.length<2)return [];
+  const col=a=>R.filter(b=>Math.min(a.r[0][2],b.r[0][2])-Math.max(a.r[0][0],b.r[0][0])>-.004&&Math.abs((a.r[0][0]+a.r[0][2])/2-(b.r[0][0]+b.r[0][2])/2)<.03),out=[];
+  L.forEach(a=>{const C=col(a).filter(b=>b!==a);if(C.length<(a.rom?1:2)||!C.some(b=>b.t!==a.t))return;
+    const top=Math.min(a.r[0][1],...C.map(b=>b.r[0][1])),hh=a.r[0][3]-a.r[0][1],c0=(a.r[0][0]+a.r[0][2])/2;
+    const h=lines.map(l=>({t:l.t,x0:l.x0/W,x1:l.x1/W,y1:(l.y+l.h*.24)/H})).filter(l=>/^[A-Za-zÀ-ÿ]{4,14}s?$/.test(String(l.t).trim())&&l.y1<=top+hh*.3&&top-l.y1<hh*3&&(l.x1>l.x0?c0>=l.x0-.02&&c0<=l.x1+.02:Math.abs(l.x0-c0)<.05)).sort((x,y)=>y.y1-x.y1)[0];
+    out.push(Object.assign({},a,{num:1,rom:1,hc:h?String(h.t).trim():'',...(h?{hy:+h.y1.toFixed(4)}:{})}));});
+  out.forEach(a=>{if(!a.hc){const b=out.find(b=>b.hc&&Math.abs((a.r[0][0]+a.r[0][2]-b.r[0][0]-b.r[0][2])/2)<.03);if(b)a.hc=b.hc;}});
+  return out;
+}
 async function readCourse(bytes,prog){
   const pdf=await pdfjsLib.getDocument({data:bytes}).promise;
   const pages=[],segs=[],hl=[],nums=[];let hasHL=false,oldAnnales=false;
@@ -67,7 +80,7 @@ async function readCourse(bytes,prog){
     let title='';
     { const top=lines.filter(l=>l.y<H*.4&&/[a-zA-ZÀ-ÿ]{3}/.test(l.t)).sort((a,b)=>b.h-a.h||a.y-b.y)[0]; if(top)title=top.t.slice(0,120); }
     pages.push({w:W,h:H,title});
-    const hh=lines.map(l=>l.h).sort((a,b)=>a-b),hm=hh[hh.length>>1]||10;let nn=0;
+    const hh=lines.map(l=>l.h).sort((a,b)=>a-b),hm=hh[hh.length>>1]||10,RM=[];let nn=0;
     for(const b of blocks){
       for(const part of splitSentences(b.lines)){
         if(part.t.replace(/[^a-zA-ZÀ-ÿ]/g,'').length<4){
@@ -80,6 +93,8 @@ async function readCourse(bytes,prog){
           hd:part.r.length<=2&&b.lines[0].y<H*.3&&part.t.length<130&&!/[.:;!?]$/.test(part.t)&&!RX_BULLET.test(part.t)});   // sous-titre de diapo
       }
     }
+    lines.forEach(l=>{const t=String(l.t).trim(),rom=RX_ROM.test(t);if(rom||/^\d{1,2}$/.test(t))RM.push({id:'R'+p+'_'+(RM.length+1),p,t,rom,sec:'',hd:false,title:false,r:[[+(l.x0/W).toFixed(4),+((l.y-l.h*.86)/H).toFixed(4),+(l.x1/W).toFixed(4),+((l.y+l.h*.24)/H).toFixed(4)]]});});
+    nums.push(...romKeep(RM,lines,W,H));
     page.cleanup();
   }
   // les gros titres (taille de police nettement au-dessus de la normale de la page) sont marqués
@@ -149,7 +164,7 @@ function numAdd(segs,nums){
 }
 /* v141 : met à jour les passages déjà enregistrés (exposants, texte ligne par ligne) sans toucher aux numéros ni aux liens.
    v220 (lineV 2) : ajoute aussi les chiffres seuls. C0 = cours déjà relu (kc-study.js : le même pour le projet enregistré) */
-const LINEV=2;
+const LINEV=3;   /* v224 : 3 = chiffres romains seuls */
 async function refreshLines(segs,bytes,C0){
   const C=C0||await readCourse(bytes),by={};C.segs.forEach(s=>{(by[s.p]=by[s.p]||[]).push(s);});let n=0;
   segs.forEach(s=>{if(s.user||s.hl||s.wide||s.pg||!s.r||!s.r.length)return;

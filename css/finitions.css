@@ -1570,7 +1570,7 @@ body.kqe #kq-bar [data-qe]:nth-of-type(even){animation-delay:-.13s}
 body.kqe #kq-bar [data-qe]>*:not(.kc-tb-rm){pointer-events:none}
 body.kqe #kq-bar [data-qe].kh-dragging{opacity:.25}
 body.kqe #kq-bar [data-qe="quit"]{outline:0;animation:none;cursor:default;opacity:.55}
-body.kqe #kq-edit-btn,body.kqe #k177-quiz,body.kqe #kv-pill:not(.own){display:none!important}
+body.kqe #k177-quiz,body.kqe #kv-pill:not(.own){display:none!important}
 #kq-qe-add{order:0;border:1px dashed var(--kc-primary);color:var(--kc-primary)}
 body.kc-calm.kqe #kq-bar [data-qe]{animation:none}
 @media (prefers-reduced-motion:reduce){body.kqe #kq-bar [data-qe]{animation:none}}
@@ -1583,3 +1583,69 @@ body.kc-calm.kqe #kq-bar [data-qe]{animation:none}
 #sp-panel .sp-queue-list.sp-still .sp-queue-item{animation:none}
 .kvs-off{display:none}
 @media (max-width:700px){.kvs-off{display:inline-flex;justify-content:center;gap:8px}}
+
+/* ▌ v224 : la musique qu'on entend passe devant ; Spotify sans rien = son logo seul */
+#screen-quiz #sp-topbar.kq-in #sp-player.sp-zero{width:40px;height:40px;padding:0;border:0;background:none}
+body #screen-quiz .kq-tools #sp-topbar.kq-in #sp-player.sp-zero>:not(.sp-cover-wrap),body header.topbar #sp-topbar #sp-player.sp-zero>:not(.sp-cover-wrap){display:none!important}
+body.cobalt.kmu-1st header.topbar>.kmu-pill{order:-3;margin-left:0}
+body.cobalt.kmu-1st header.topbar>#sp-topbar{order:-2!important}
+#screen-quiz .kq-tools>.kmu-pill{height:40px;margin:0;max-width:260px}
+#screen-quiz .kq-tools>.kmu-pill .kmu-pl-tx b{max-width:120px}
+#screen-quiz .kq-tools>.kmu-pill .k211-ch{display:none}
+body.kqh-sp #screen-quiz .kq-tools>.kmu-pill{display:none!important}
+.kmu-dock.yt .kmu-loop{grid-area:bt;justify-self:start;color:var(--kc-ink-2)}
+.kmu-dock .kmu-loop.on{color:var(--kc-primary-text);background:var(--kc-primary-soft)}
+
+/* ▌ v224 : annale sans ses thèmes (kc-choix-themes.js) */
+.k224-nt{padding:14px 16px;border:1px solid var(--kc-border);border-radius:14px}
+.k224-nt p{margin:0 0 12px;font-size:14px;line-height:1.5;color:var(--kc-ink-2)}
+.k224-nt>div{display:flex;flex-wrap:wrap;gap:8px}
+.k224-nt .ms{font-size:18px}
+.apdf-th{margin:18px 2px 8px;font:600 15px/1.35 var(--kc-font);color:var(--kc-ink)}
+
+/* ▌ QCM : la barre du haut tient toujours en entier (v224, kqFit dans kc-qcm-confort.js) */
+#screen-quiz .kq-bar>.kq-tools{flex:none}
+#screen-quiz .kq-bar>.kq-tools>*,#screen-quiz .kq-bar>.kq-tools>#sp-topbar.kq-in{flex:none}
+#screen-quiz .kq-bar.kqf1{justify-content:flex-end}
+#screen-quiz .kq-bar.kqf1>.kq-mode{display:none}
+#screen-quiz .kq-bar.kqf1>.kq-only-m{margin-right:auto}
+#screen-quiz .kq-bar.kqf2 #sp-topbar.kq-in #sp-player .sp-info,#screen-quiz .kq-bar.kqf2 .kq-tools>.kmu-pill .kmu-pl-tx,#screen-quiz .kq-bar.kqf2 .kq-sp-t{display:none!important}
+#screen-quiz .kq-bar.kqf2{gap:4px;padding-left:12px;padding-right:12px}
+#screen-quiz .kq-bar.kqf2>.kq-tools{gap:4px}
+#screen-quiz .kq-bar.kqf3 #sp-topbar.kq-in .sp-btn:not(.sp-btn--play):not(.sp-btn--expand){display:none!important}
+#screen-quiz .kq-bar.kqf4 #zoom-pct{display:none}
+#screen-quiz .kq-bar.kqf5 .kq-tools>.kq-quit{width:36px;padding:0!important;font-size:0;gap:0;justify-content:center}
+#screen-quiz .kq-bar.kqf5 .kq-tools>.kq-quit .ms{margin:0}
+#screen-quiz .kq-bar.kqf6>.kq-tools{flex:0 1 auto;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:9px 0}
+#screen-quiz .kq-bar.kqf6>.kq-tools::-webkit-scrollbar{display:none}
+#screen-quiz .kq-bar.kqf6 .kq-tools>.kq-quit{position:sticky;right:0;z-index:2;background:var(--kc-surface)}
+
+/* ▌ « Modifier » reste allumé pendant la modification : un re-clic = fini (v224) */
+body.kqe #screen-quiz .kq-bar .kq-tools #kq-edit-btn{display:inline-flex!important}
+#kq-edit-btn[aria-pressed="true"],#screen-home .kh-head-actions .kh-icon-btn[aria-pressed="true"]{background:var(--kc-primary)!important;color:var(--kc-on-primary,#fff)!important;border-color:transparent!important}
+body.kh-editing .topbar [data-tb="a:edit"]{background:var(--kc-primary)!important;color:var(--kc-on-primary,#fff)!important}
+#screen-quiz .kq-tools>.kmu-pill .kmu-pl-pp,#screen-quiz .kq-tools>.kmu-pill .kmu-pl-pp .ms{color:var(--kc-surface)!important}
+
+/* ▌ dossiers dans des dossiers et favoris (v224) */
+.k224-fav{margin:0 0 24px}.k224-fav .fcx-sec{margin:0 0 12px}
+.k224-fav h2{cursor:pointer;border-radius:8px;outline:0}.k224-fav h2:focus-visible{box-shadow:0 0 0 2px var(--kc-primary)}
+.k224-fav h2 .k142-chev{font-size:20px;color:var(--kc-ink-2);transition:transform .18s}
+.k178-tl .k224-st:not(.on){display:none}
+@media (hover:hover){.k178-tl:is(:hover,:focus-within) .k224-st{display:grid;opacity:1}}
+.k178-f.k224-ff>.k178-h .k178-ft b::after,.k138-g.k224-ff>.k138-gh>b::after,.k214-fd.k224-ff .cname::after{content:"star";font-family:'Material Symbols Rounded';font-size:.86em;font-weight:400;font-variation-settings:'FILL' 1;font-feature-settings:'liga';line-height:1;color:#f2b134;margin-left:7px;display:inline-block;vertical-align:-.1em;text-transform:none;letter-spacing:0;white-space:nowrap}
+.k178-b>.k178-f{margin-bottom:8px;border:1px solid color-mix(in srgb,var(--kc-border) 80%,transparent)}
+.k178-b>.k178-f>.k178-h{padding:8px 6px 8px 12px}
+.k224-in{padding:0 0 12px 20px}
+.k138-gh .k178-m{width:34px;height:34px;margin:-4px 0}
+.k224-sf{display:flex;align-items:center;gap:10px}.k224-sf>.ms{font-size:20px;color:var(--kc-ink-2)}
+.ah-menu{max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain}
+@media (max-width:640px){.k224-in{padding:0 0 10px 10px}}
+
+/* ▌ plein écran : la page grandit comme une fenêtre qui s'ouvre (kc-transitions.js, v224) */
+#kfs{position:fixed;inset:0;z-index:2147483000;overflow:hidden;pointer-events:none;contain:strict}
+#kfs>i{position:absolute;inset:0;background:var(--kc-bg);will-change:transform}
+#kfs.up>i{box-shadow:0 0 0 100vmax var(--kc-bg),0 0 0 1px var(--kc-border)}
+
+/* ▌ question « hors cours » : les lettres restent cliquables (v224) */
+.k137-q.pdfo .k137-o.lk,.k137-q.pdfo .k137-o.lk>span:not(.ms){cursor:pointer}
+.k137-q.pdfo .k137-o.lk:hover{outline:1.5px solid color-mix(in srgb,var(--kc-ink) 38%,transparent);outline-offset:-1px}

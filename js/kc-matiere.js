@@ -15,7 +15,7 @@ const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036
 const isAnn=()=>{try{return !!isAnnalesFolder(curF);}catch(e){return false;}};
 const crs=id=>courses.find(c=>c.id===id),live=q=>!(typeof isBoycotted==='function'&&isBoycotted(q.id));
 const word=()=>{try{return kcMot();}catch(e){return {s:'thème',p:'thèmes',S:'Thème'};}};
-const MENU=(b,items)=>{const r=b.getBoundingClientRect();W.kcMenuAt(Math.max(8,r.right-240),r.bottom+6,items);};
+const MENU=(b,items)=>{const r=b.getBoundingClientRect();W.kcMenuAt(Math.max(8,r.right-240),r.bottom+6,items,b);};
 
 /* ───────── ce qu'il y a dans chaque cours (une seule lecture pour toute la page) ───────── */
 let CNT=null;
@@ -49,17 +49,21 @@ function deco(){
 }
 const isOpen=(id,n)=>{const o=rj(OK,{});return id in o?!!o[id]:n<=20;};   /* petite matière : tout est ouvert ; grande : on ouvre ce qu'on veut, c'est retenu */
 function fold(ci,id){
-  const n=courses.filter(c=>c.folderId===curF).length,L=courses.filter(c=>c.subFolderId===id),op=isOpen(id,n);
+  /* v224 : un dossier peut en contenir d'autres (subFolders[].pa) : les chiffres comptent tout, la liste montre d'abord ses dossiers */
+  const S=new Set(sfDeep(id)),n=courses.filter(c=>c.folderId===curF).length,L=courses.filter(c=>S.has(c.subFolderId)),nk=S.size-1,op=isOpen(id,n),fv=(subFolders.find(x=>x.id===id)||{}).fav;
   ci.removeAttribute('onclick');ci.dataset.sfid=id;ci.classList.add('k214-fd');ci.classList.toggle('open',op);ci.setAttribute('role','button');ci.tabIndex=0;ci.setAttribute('aria-expanded',op);
   const o=L.reduce((a,c)=>{const x=cn(c.id);a.q+=x.q;a.ok+=x.ok;a.seen+=x.seen;a.hard+=x.hard;return a;},{q:0,ok:0,seen:0,hard:0}),mt=ci.querySelector('.cmeta');
-  if(mt)mt.innerHTML=`<span>${L.length} cours</span>`+meta(o);
+  if(mt)mt.innerHTML=`${nk?`<span>${nk} dossier${nk>1?'s':''}</span>`:''}<span>${L.length} cours</span>`+meta(o);ci.classList.toggle('k224-ff',!!fv);
   ci.insertAdjacentHTML('beforeend',`<div class="k214-lm">${o.q?'<button type="button" data-lm="fqcm" title="Réviser tout le dossier"><span class="ms">quiz</span><span>QCM du dossier</span></button>':''}<button type="button" data-lm="fmore" class="k214-lmx" aria-label="Plus de choix"><span class="ms">more_horiz</span></button><span class="ms k214-ch">expand_more</span></div>`);
-  const s=D.createElement('div');s.className='k214-sub';s.dataset.of=id;s.hidden=!op;if(op)s.innerHTML=subHTML(L,id);ci.after(s);
+  const s=D.createElement('div');s.className='k214-sub';s.dataset.of=id;s.hidden=!op;ci.after(s);if(op)fill(s,id);
 }
+const fill=(s,id)=>{const K=W.k178.tree(subFolders.filter(x=>x.folderId===curF)).kids(id),L=courses.filter(c=>c.subFolderId===id);
+  s.innerHTML=K.map(k=>`<div class="ci" data-nsf="${k.id}"><div class="k214-t k224-sf"><span class="ms">folder</span><div><div class="cname" translate="no">${esc(k.name)}</div><div class="cmeta"></div></div></div></div>`).join('')+(L.length||!K.length?subHTML(L):'');
+  s.querySelectorAll(':scope>[data-nsf]').forEach(c=>fold(c,c.dataset.nsf));};
 let SM='manual';
 const subHTML=L=>{try{SM=_subFolderCourseSortMode;}catch(e){}const l=L.slice(),cmp=(a,b)=>_kcNameCmp(a.name,b.name);if(SM==='alpha')l.sort(cmp);else if(SM==='alpha-desc')l.sort((a,b)=>cmp(b,a));return l.map(rowHTML).join('')||'<p class="k214-none">Ce dossier est vide.</p>';};
 function setOpen(ci,v){const id=ci.dataset.sfid,s=ci.nextElementSibling,o=rj(OK,{});if(!s||s.dataset.of!==id)return;o[id]=v?1:0;try{localStorage.setItem(OK,JSON.stringify(o));}catch(e){}
-  ci.classList.toggle('open',v);ci.setAttribute('aria-expanded',v);if(v&&!s.childNodes.length)s.innerHTML=subHTML(courses.filter(c=>c.subFolderId===id));s.hidden=!v;}
+  ci.classList.toggle('open',v);ci.setAttribute('aria-expanded',v);if(v&&!s.childNodes.length)fill(s,id);s.hidden=!v;}
 
 /* ───────── barre du haut ───────── */
 function decks(){const cs=new Set(courses.filter(c=>c.folderId===curF).map(c=>c.id)),f=folders.find(x=>x.id===curF),nm=nrm(f&&f.name),F=new Set(conceptFolders.filter(x=>nrm(x.name)===nm).map(x=>x.id));
@@ -74,7 +78,7 @@ function mat(a,b){
   else if(a==='map')kmapOpenForFolder(curF);
   else if(a==='stats')openMatiereStats();
   else if(a==='oral')kcOralOpen({folder:curF});
-  else if(a==='all'){const L=[...D.querySelectorAll('#courses-list .k214-fd')],v=!L.every(x=>x.classList.contains('open'));L.forEach(x=>setOpen(x,v));b.innerHTML=`<span class="ms">${v?'unfold_less':'unfold_more'}</span>${v?'Tout fermer':'Tout ouvrir'}`;}
+  else if(a==='all'){const L=[...D.querySelectorAll('#courses-list .k214-fd')],v=!L.every(x=>x.classList.contains('open'));for(let k=0,P=L;P.length&&k<12;k++){P.forEach(x=>setOpen(x,v));P=v?[...D.querySelectorAll('#courses-list .k214-fd:not(.open)')]:[];}b.innerHTML=`<span class="ms">${v?'unfold_less':'unfold_more'}</span>${v?'Tout fermer':'Tout ouvrir'}`;}
   else if(a==='add')MENU(b,[{l:'Un cours (ou plusieurs)',ic:'menu_book',f:()=>openAddCourse()},{l:'Un dossier',ic:'create_new_folder',f:()=>openAddSubFolder()}]);
   else if(a==='more')MENU(b,[{l:'QCM : un '+word().s+' après l’autre',ic:'format_list_numbered',f:()=>startMatiereSequential()},{l:'Révision intelligente avec l’IA',ic:'psychology',f:()=>uaSmart('f:'+curF)},{l:'Un seul PDF pour la matière',ic:'library_books',f:()=>{const g=D.querySelector('#screen-matiere .k96-gb');if(g)g.click();}},'-',
     {l:'Renommer',ic:'edit',f:()=>openRenameFolder(curF)},{l:'Changer la couleur',ic:'palette',f:()=>openEditFolderColor()},{l:'Partager',ic:'share',f:()=>socialOpenShareFolder('mat:'+curF)}]);
@@ -83,8 +87,7 @@ function mat(a,b){
 async function mode(b){
   const ci=b.closest('.ci'),id=ci.dataset.cid,sf=ci.dataset.sfid,a=b.dataset.lm,c=id&&crs(id);
   if(a==='fqcm'){curSF=sf;startSubFolder();W._blockBack='matiere';return;}
-  if(a==='fmore'){const L=courses.filter(x=>x.subFolderId===sf);
-    MENU(b,[{l:'Ajouter un cours dans ce dossier',ic:'add',f:()=>{openAddCourse();W._ncSub=sf;}},{l:'Ouvrir le dossier (trier, sélectionner)',ic:'folder_open',f:()=>openSubFolder(sf)},{l:'Révision intelligente avec l’IA',ic:'psychology',f:()=>uaSmart('s:'+sf)},'-',{l:'Renommer',ic:'edit',f:()=>openRenameSubFolder(sf)},{l:'Partager',ic:'share',f:()=>socialOpenShareFolder(sf)},{l:'Supprimer',ic:'delete',f:()=>deleteSubFolder(sf)}]);return;}
+  if(a==='fmore'){MENU(b,[{l:'Ajouter un cours dans ce dossier',ic:'add',f:()=>{openAddCourse();W._ncSub=sf;}},{l:'Ajouter un dossier dedans',ic:'create_new_folder',f:()=>openAddSubFolder(sf)},{l:(subFolders.find(x=>x.id===sf)||{}).fav?'Retirer de tes favoris':'Mettre en favori',ic:'star',f:()=>sfFav(sf)},{l:'Ouvrir le dossier (trier, sélectionner)',ic:'folder_open',f:()=>openSubFolder(sf)},{l:'Révision intelligente avec l’IA',ic:'psychology',f:()=>uaSmart('s:'+sf)},'-',{l:'Renommer',ic:'edit',f:()=>openRenameSubFolder(sf)},{l:'Ranger dans un autre dossier…',ic:'drive_file_move',f:()=>sfMove(sf,b)},{l:'Partager',ic:'share',f:()=>socialOpenShareFolder(sf)},{l:'Supprimer',ic:'delete',f:()=>deleteSubFolder(sf)}]);return;}
   if(!c)return;curC=id;if(c.subFolderId)curSF=c.subFolderId;const o=cn(id);
   if(a==='qcm'){if(o.q){startCourse();W._blockBack=D.body.dataset.screen;}else openImport();}
   else if(a==='fc'){const L=getFlashcardsForCourse(id);if(L.length)startFCSession(L.map(x=>({...x,type:'flashcard',masteryLevel:0})),D.body.dataset.screen);else making(id);}

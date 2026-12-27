@@ -883,7 +883,7 @@ function importSelectedFolders() {
 
   (data.subFolders || []).forEach(function(sf) {
     if (selectedIds.indexOf(sf.folderId) === -1) return;
-    subFolders.push(Object.assign({}, sf, { id: newId(sf.id), folderId: newId(sf.folderId) }));
+    subFolders.push(Object.assign({}, sf, { id: newId(sf.id), folderId: newId(sf.folderId) }, sf.pa ? { pa: newId(sf.pa) } : null));
   });
 
   (data.courses || []).forEach(function(c) {

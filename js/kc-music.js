@@ -76,16 +76,16 @@ function parse(raw){
   }
   return null;
 }
-function embed(it,dark){
+function embed(it,dark,go){   /* v224 : go = lancé d'un clic → la musique part toute seule */
   if(it.kind==='likes'||it.kind==='liste')return {src:'',h:152,allow:'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'};
   if(it.svc==='spotify')return {src:`https://open.spotify.com/embed/${it.eid}?utm_source=generator${dark?'&theme=0':''}`,h:it.kind==='track'||it.kind==='episode'?152:352,allow:'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'};
   if(it.svc==='apple')return {src:'https://embed.music.apple.com/'+it.eid,h:it.kind==='song'?175:450,allow:'autoplay *; encrypted-media *; fullscreen *; clipboard-write',sandbox:'allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation'};
-  if(it.svc==='deezer')return {src:`https://widget.deezer.com/widget/${dark?'dark':'light'}/${it.eid}`,h:it.kind==='track'?150:300,allow:'encrypted-media; clipboard-write'};
+  if(it.svc==='deezer')return {src:`https://widget.deezer.com/widget/${dark?'dark':'light'}/${it.eid}${go?'?autoplay=true':''}`,h:it.kind==='track'?150:300,allow:'encrypted-media; clipboard-write'};
   if(it.svc==='youtube'){let v=(it.eid.match(/v:([^|]+)/)||[])[1];if(v==='jfKfPfyJRdk')v='rFZHOHl-L8A';   /* le direct de Lofi Girl a changé d'adresse en août 2026 : les anciens favoris marchent encore */
     const l=(it.eid.match(/l:(.+)$/)||[])[1];
     const q='?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&controls=0&fs=0'+(l?'&list='+encodeURIComponent(l):'');
     return {src:'https://www.youtube.com/embed/'+(v?encodeURIComponent(v):'videoseries')+q,h:200,allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen',yt:true};}
-  if(it.svc==='soundcloud')return {src:'https://w.soundcloud.com/player/?url='+encodeURIComponent(it.eid)+'&color=%23ff5500&auto_play=false&hide_related=true&show_comments=false&show_user=true&visual='+(it.kind==='set'?'true':'false'),h:it.kind==='set'?300:166,allow:'autoplay'};
+  if(it.svc==='soundcloud')return {src:'https://w.soundcloud.com/player/?url='+encodeURIComponent(it.eid)+'&color=%23ff5500&auto_play='+!!go+'&hide_related=true&show_comments=false&show_user=true&visual='+(it.kind==='set'?'true':'false'),h:it.kind==='set'?300:166,allow:'autoplay'};
   return null;
 }
 const logo=(svc,sz)=>{const S=SVC[svc];return S?`<svg viewBox="0 0 24 24" width="${sz||18}" height="${sz||18}" fill="${S.c}" aria-hidden="true">${S.ic}</svg>`:'';};
@@ -147,6 +147,7 @@ function dock(){
       <span class="kmu-tc">0:00</span>
       <input type="range" class="kmu-seek" min="0" max="1000" value="0" step="1" aria-label="Position dans le morceau">
       <span class="kmu-td">0:00</span>
+      <button type="button" data-m="rp" class="kmu-yt kmu-loop" title="Mettre en boucle" aria-label="Mettre en boucle" aria-pressed="false"><span class="ms">repeat</span></button>
       <button type="button" data-m="vol" title="Volume" class="kmu-yt kmu-volb" aria-expanded="false"><span class="ms">volume_up</span></button>
     </div>
     <div class="kmu-vol" hidden>
@@ -191,10 +192,10 @@ function pill(){
     if(b.dataset.p==='x'){if(pkYt()&&isSp(CT.it)){PK=null;const s=st();delete s.at;save(s);syncUI();}else stop();return;}
     if(pkYt()&&isSp(CT.it)){swap();return;}
     if(b.dataset.p==='pp')ctl('play');else if(b.dataset.p==='next')ctl('next');else if(hid())window.kcMusicOpen();else{const d=$('kmu-dock');setMin(!(d&&d.classList.contains('min'))?true:false);}});
-  sp.after(p);return p;
+  sp.after(p);if(sp.classList.contains('kq-in'))document.dispatchEvent(new CustomEvent('kc-pill'));return p;
 }
 function anchorEl(){
-  const q=$('kq-mus-btn');
+  const q=$('kq-mus-btn'),qp=$('kmu-pill');if(document.body.dataset.screen==='quiz'&&qp&&!isSp(CT.it)&&qp.getBoundingClientRect().width)return qp;
   if(document.body.dataset.screen==='quiz'&&q&&q.getBoundingClientRect().width)return q;
   const p=$('kmu-pill');if(p&&!isSp(CT.it)&&p.getBoundingClientRect().width)return p;
   const t=$('sp-player');if(t&&t.classList.contains('sp-site')&&t.getBoundingClientRect().width)return t;
@@ -230,10 +231,14 @@ function setMin(v){const d=$('kmu-dock');if(!d)return;
   const qb=$('kq-mus-btn');if(qb)qb.classList.toggle('open',!v);
   const xb=$('sp-expand-btn');if(xb&&document.body.classList.contains('sp-sm'))xb.classList.toggle('open',!v);if(v)HOV=false;
   if(!v)requestAnimationFrame(place);}
+const spHas=()=>{try{const g=window.spGetState&&window.spGetState();return !!(g&&g.on&&g.has&&!g.site);}catch(e){return false;}};
+document.addEventListener('kc-sp-change',()=>document.body.classList.toggle('kmu-1st',document.body.classList.contains('kmu-on')&&!!CT.it&&!isSp(CT.it)&&!spHas()));
 function syncUI(){
   syncBtn();
   const on=!!($('kmu-dock')&&$('kmu-dock').classList.contains('on'));
   document.body.classList.toggle('kmu-on',on);
+  /* v224 : Spotify n'a rien en lecture et une autre musique est là → elle passe devant, Spotify n'est plus que son logo derrière */
+  document.body.classList.toggle('kmu-1st',on&&!!CT.it&&!isSp(CT.it)&&!spHas());
   const top=!!(window.spSiteUi&&window.spSiteUi())&&document.body.classList.contains('sp-sm');
   const wt=on&&isSp(CT.it)&&pkYt();let p=on&&(wt||!isSp(CT.it)||!top)?pill():$('kmu-pill');if(p&&(!on||isSp(CT.it)&&top&&!wt)){p.remove();p=null;}
   if(p){p.classList.toggle('k211-w',wt);if(wt)p.classList.remove('open');}
@@ -251,6 +256,7 @@ function syncUI(){
     if(CT.dur>31)findArtist(curId(),CT.dur);}
   const can=!!(CT.ctl||CT.yt);
   {const d=$('kmu-dock'),id=curId();if(d){const l=d.querySelector('.k207-lk');l.hidden=!id;const on=!!id&&liked(id);l.classList.toggle('on',on);l.title=on?'Enlever de mes titres aimés':'J’aime';d.querySelector('.k207-sh').classList.toggle('on',SQ.sh);const r=d.querySelector('.k207-rp');r.classList.toggle('on',SQ.rp>0);r.querySelector('.ms').textContent=SQ.rp===2?'repeat_one':'repeat';r.querySelector('.k209-l').textContent=['Répéter','Playlist','Ce titre'][SQ.rp];r.title=['Répéter','Répéter la playlist','Répéter ce titre'][SQ.rp];}}
+  if(CT.yt){const l=$('kmu-dock')&&$('kmu-dock').querySelector('.kmu-loop');if(l){const r=ytRp();l.classList.toggle('on',r>0);l.setAttribute('aria-pressed',r>0);l.querySelector('.ms').textContent=r===2?'repeat_one':'repeat';l.title=l.ariaLabel=['Mettre en boucle','La playlist tourne en boucle','Ce titre tourne en boucle'][r];}}
   document.querySelectorAll('.kmu-pl-pp,.kmu-ppb').forEach(b=>{const w=wt&&b.classList.contains('kmu-pl-pp');b.hidden=!can&&!w;b.querySelector('.ms').textContent=CT.paused||w?'play_arrow':'pause';});
   if(p)p.classList.toggle('playing',can&&!CT.paused&&!wt);
   {const dd=$('kmu-dock');if(dd)dd.classList.toggle('kmu-playing',!!CT.yt&&!CT.paused);}   /* v137 : pendant la lecture, YouTube ne réaffiche plus ses gros boutons au survol */
@@ -285,6 +291,12 @@ function volUI(){const d=$('kmu-dock');if(!d)return;const s=st(),v=s.vol==null?8
   const vp=d.querySelector('.kmu-vp');if(vp)vp.textContent=m?'muet':v+' %';}
 let volT=0;
 function applyVol(){const s=st(),v=s.vol==null?80:s.vol;CT.volLock=true;clearTimeout(volT);volT=setTimeout(()=>{CT.volLock=false;},1500);if(CT.yt){ytCmd('setVolume',[v]);ytCmd(s.muted?'mute':'unMute');}volUI();}
+/* v224 : boucle de YouTube — 0 rien, 1 toute la playlist, 2 ce titre (choix gardé : kp_music.yrp ; une vidéo seule n'a que 0 et 2) */
+const ytPl=()=>!!CT.it&&/l:/.test(CT.it.eid);
+const ytRp=()=>{const r=+st().yrp||0;return r&&!ytPl()?2:r;};
+function ytLoop(){ytCmd('setLoop',[ytPl()&&ytRp()===1]);}
+/* la vidéo vient de finir et « ce titre » est en boucle → on la relance */
+function ytAgain(){if(ytRp()!==2)return;CT.pos=0;if(ytPl()&&typeof CT.li==='number')ytCmd('playVideoAt',[CT.li]);else{ytCmd('seekTo',[0,true]);ytCmd('playVideo');}}
 function ytCmd(func,args){try{CT.yt&&CT.yt.contentWindow.postMessage(JSON.stringify({event:'command',func,args:args||[]}),'*');}catch(e){}}
 window.addEventListener('message',e=>{
   if(!CT.yt||!/youtube(-nocookie)?\.com$/.test((()=>{try{return new URL(e.origin).hostname;}catch(_){return '';}})()))return;
@@ -292,10 +304,10 @@ window.addEventListener('message',e=>{
   if(!m)return;
   const i=m.info||{};
   if(m.event==='onReady'||m.event==='initialDelivery'){if(CT.go&&Date.now()-CT.go<20000)[60,900,2200].forEach(ms=>setTimeout(()=>{if(CT.go)ytCmd('playVideo');},ms));}
-  if(m.event==='onReady'){ytCmd('addEventListener',['onStateChange']);ytCmd('addEventListener',['onError']);applyVol();}
+  if(m.event==='onReady'){ytCmd('addEventListener',['onStateChange']);ytCmd('addEventListener',['onError']);applyVol();ytLoop();}
   /* volume changé dans le lecteur YouTube lui-même → on suit */
   if(typeof i.volume==='number'&&!CT.volLock){const s=st();if(s.vol!==Math.round(i.volume)||!!s.muted!==!!i.muted){s.vol=Math.round(i.volume);s.muted=!!i.muted;save(s);volUI();}}
-  if(typeof i.currentTime==='number'){CT.raw=i.currentTime;if(!(CT.resume&&i.currentTime<CT.resume-3))CT.pos=i.currentTime;}
+  if(typeof i.currentTime==='number'){CT.raw=i.currentTime;if(!(CT.resume&&i.currentTime<CT.resume-3))CT.pos=i.currentTime;if(CT.dur>5&&i.currentTime>CT.dur-3)CT.near=Date.now();}
   if(i.videoData&&i.videoData.video_id)CT.vid=i.videoData.video_id;
   /* v133 : vrai titre du morceau (avant : nom de la playlist) + titres suivant / précédent préparés à l'avance */
   if(i.videoData&&i.videoData.title){CT.vt=String(i.videoData.title);CT.va=String(i.videoData.author||'');if(CT.vid)TT.set(CT.vid,CT.vt);CT.wait=0;}
@@ -303,7 +315,10 @@ window.addEventListener('message',e=>{
   if(typeof i.playlistIndex==='number'){CT.pidx=i.playlistIndex;preTitles();}
   if(typeof i.duration==='number'&&i.duration>0)CT.dur=i.duration;
   const ps=typeof i.playerState==='number'?i.playerState:(m.event==='onStateChange'?m.info:null);
-  if(typeof ps==='number'){if(ps===1&&CT.ps!==1)hushSp();if(ps===1)CT.go=0;CT.ps=ps;CT.paused=ps!==1&&ps!==3;if(ps===1){clearTimeout(CT.wT);ytHelp(false);}}
+  if(typeof ps==='number'){const was=CT.ps;if(ps===1&&was!==1)hushSp();if(ps===1){CT.go=0;
+    /* « ce titre en boucle » dans une playlist : YouTube est parfois déjà passé au suivant tout seul → on revient au titre */
+    if(ytRp()===2&&ytPl()&&typeof CT.li==='number'&&typeof CT.pidx==='number'&&CT.pidx!==CT.li&&Date.now()-(CT.near||0)<8000&&Date.now()-(CT.usr||0)>8000){CT.near=0;ytCmd('playVideoAt',[CT.li]);}else CT.li=CT.pidx;
+    if(was!==1)ytLoop();}CT.ps=ps;if(ps===0&&was!==0)ytAgain();CT.paused=ps!==1&&ps!==3;if(ps===1){clearTimeout(CT.wT);ytHelp(false);}}
   if(m.event==='onError'){clearTimeout(CT.wT);CT.paused=true;ytHelp(true,+m.info===100);if(CT.go){CT.go=0;setMin(false);}}
   /* v116 : YouTube ignore parfois « start= » (vidéo d'une playlist…) : au 1er lancement on va nous-mêmes à la bonne seconde, d'après le VRAI temps de YouTube (CT.raw) */
   if(CT.resume&&ps===1){const r=CT.resume;CT.resume=0;if(!(CT.raw>=r-3))ytCmd('seekTo',[r,true]);
@@ -334,8 +349,9 @@ function ctl(a,side){
   }
   if(CT.yt){
     if(a==='play'){const was=CT.paused;ytCmd(was?'playVideo':'pauseVideo');CT.paused=!was;if(was)ytWatch();else clearTimeout(CT.wT);syncUI();return was;}
-    if(a==='next'||a==='prev'){ytCmd(a==='next'?'nextVideo':'previousVideo');guess(a==='next'?1:-1);return true;}
+    if(a==='next'||a==='prev'){CT.usr=Date.now();ytCmd(a==='next'?'nextVideo':'previousVideo');guess(a==='next'?1:-1);return true;}
     if(a==='fwd'){seek(CT.pos+10);return true;}if(a==='back'){seek(CT.pos-10);return true;}
+    if(a==='repeat'){const s=st(),r=ytRp();s.yrp=ytPl()?(r+1)%3:r?0:2;save(s);ytLoop();syncUI();return true;}
   }
   return false;
 }
@@ -349,7 +365,7 @@ window.kcMusicCanCtl=side=>side==='sp'&&!isSp(CT.it)?pkSp():!!(CT.ctl||CT.yt);
 window.kcMusicCtl=ctl;
 window.kcMusicDock=function(btn){const d=$('kmu-dock');if(d&&d.classList.contains('on')&&hid()){const x=$('sp-expand-btn');if(btn&&window.spSiteOpen&&document.body.classList.contains('sp-sm')&&!(x&&x.getBoundingClientRect().height))window.spSiteOpen(btn);else window.kcMusicOpen();return;}if(d&&d.classList.contains('on'))setMin(!d.classList.contains('min'));else window.kcMusicOpen();};
 window.kcMusicState=side=>{if(side==='sp'&&!isSp(CT.it)){if(!pkSp())return {on:false,it:null};const w=PK;return {hid:true,wait:true,pos:w.pos,dur:w.dur,sh:SQ.sh,rp:SQ.rp,qk:'attente',on:true,it:w.it,paused:true,can:true,nx:false,vt:w.vt||'',id:w.id,cover:w.cover||'',artist:w.artist||'',liked:!!w.id&&liked(w.id),svc:'Spotify',n:''};}
-  const id=curId(),m=id&&TM.get(id);return {hid:hid(),pos:CT.pos||0,dur:CT.dur||0,sh:SQ.sh,rp:SQ.rp,qk:[CT.it&&CT.it.eid,SQ.on?id:'',SQ.sh,SQ.rp>0,SQ.ids.length].join('|'),on:!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),it:CT.it,paused:CT.paused,can:!!(CT.ctl||CT.yt),nx:!!(CT.yt||SQ.on),vt:CT.yt||CT.ctl?CT.vt||'':'',id,cover:m&&m.c||(CT.it?coverOf(CT.it):''),artist:artistOf(id),liked:!!id&&liked(id),svc:CT.it?SVC[CT.it.svc].n:'',n:SQ.on?SQ.k+1+' / '+SQ.ids.length:''};};
+  const id=curId(),m=id&&TM.get(id);return {hid:hid(),pos:CT.pos||0,dur:CT.dur||0,yt:!!CT.yt,sh:SQ.sh,rp:CT.yt?ytRp():SQ.rp,qk:[CT.it&&CT.it.eid,SQ.on?id:'',SQ.sh,SQ.rp>0,SQ.ids.length].join('|'),on:!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),it:CT.it,paused:CT.paused,can:!!(CT.ctl||CT.yt),nx:!!(CT.yt||SQ.on),vt:CT.yt||CT.ctl?CT.vt||'':'',id,cover:m&&m.c||(CT.it?coverOf(CT.it):''),artist:artistOf(id),liked:!!id&&liked(id),svc:CT.it?SVC[CT.it.svc].n:'',n:SQ.on?SQ.k+1+' / '+SQ.ids.length:''};};
 window.kcMusicLike=likeSet;
 window.kcMusicSeek=seek;window.kcMusicJump=k=>sqLoad(k,true);window.kcMusicMeta=id=>meta(id);window.kcMusicBox=()=>sqDraw();
 /* « À suivre » : les titres d'après, dans l'ordre où ils vont passer (toute la playlist) */
@@ -408,7 +424,7 @@ function sqUpd(x){if(x.playingURI)CT.uri=x.playingURI;const pos=(x.position||0)/
 /* certains morceaux (extraits) finissent sans prévenir : plus de nouvelles alors qu'on était à la dernière seconde → suivant */
 setInterval(()=>{const L=SQ.lp;if(SQ.on&&CT.ctl&&L&&!L.p&&!CT.paused&&L.dur>5&&L.pos>L.dur-1.7&&Date.now()-L.at>1500&&L.id===curId()){SQ.lp=null;sqNext(1,true);}},600);
 function likeSet(want){const id=curId();if(!id)return 'none';const l=likes(),i=l.findIndex(x=>x.id==='sp:'+id),has=liked(id);if(want==null)want=!has;if(has===want)return 'deja';
-  if(want){if(i<0)l.unshift({id:'sp:'+id,t:(TM.get(id)||{}).t||'',at:Date.now()});}else if(i>=0)l.splice(i,1);wj('kp_music_l',l);try{if(window.spLikeId)window.spLikeId(id,want);}catch(e){}syncUI();return want?'ok':'enl';}
+  if(want){const s=st();if(s.nolk&&!(window.spGetState&&window.spGetState().on)){delete s.nolk;save(s);}if(i<0)l.unshift({id:'sp:'+id,t:(TM.get(id)||{}).t||'',at:Date.now()});}else if(i>=0)l.splice(i,1);wj('kp_music_l',l);try{if(window.spLikeId)window.spLikeId(id,want);}catch(e){}syncUI();return want?'ok':'enl';}
 /* ── le bas du lecteur : À suivre, ou « playlist entière » ── */
 function sqBox(){const d=document.querySelector('#sp-panel .sp-panel-inner')||dock();let b=document.querySelector('.k207-sq');if(!b){b=document.createElement('div');b.className='k207-sq';const qs=d.querySelector('.sp-queue-section');if(qs)qs.after(b);else d.appendChild(b);
     b.addEventListener('click',e=>{const t=e.target.closest('[data-q]');if(!t)return;e.stopPropagation();const q=t.dataset.q;
@@ -443,10 +459,10 @@ function ytHelp(on,gone){const d=$('kmu-dock');if(!d)return;let h=d.querySelecto
     if(y==='re')again();else loginPop('https://accounts.google.com/ServiceLogin?service=youtube&continue='+encodeURIComponent('https://www.youtube.com/'),again);});
   d.querySelector('.kmu-ctl').before(h);requestAnimationFrame(place);}
 function play(it,fromUser){
-  const e=embed(it,dark());if(!e)return;
+  const e=embed(it,dark(),fromUser);if(!e)return;
   const d=dock(),fr=d.querySelector('.kmu-fr');
   if(CT.it&&isSp(CT.it)!==isSp(it))park();if(PK&&isSp(PK.it)===isSp(it))PK=null;
-  destroyCtl();ytHelp(false);CT.go=0;CT.it=it;CT.vt="";CT.pl=null;CT.uri='';CT.ps=null;CT.vis=false;SQ.on=false;SQ.edit=false;SQ.lp=null;SQ.sh1=null;SQ.want=null;
+  destroyCtl();ytHelp(false);CT.go=0;CT.it=it;CT.vt="";CT.pl=null;CT.uri='';CT.ps=null;CT.li=null;CT.vis=false;SQ.on=false;SQ.edit=false;SQ.lp=null;SQ.sh1=null;SQ.want=null;
   d.querySelector('.kmu-dl').innerHTML=logo(it.svc,16);d.querySelector('.kmu-dt').textContent=it.title||((KIND[it.kind]||'')+' '+SVC[it.svc].n);
   if(it.svc==='spotify'){const L=listOf(it),q=st().sq;if(L&&L.length){SQ.on=true;SQ.ids=L;SQ.k=0;const i=q&&q.e===it.eid?L.indexOf(q.id):-1;mix();if(i>=0)SQ.k=SQ.ord.indexOf(i);sqTitle();}
     else if(it.kind==='playlist'||it.kind==='album'){if(window.spListTracks)window.spListTracks(it.kind,it.eid.split('/')[1]).then(T=>{if(!T||!T.length||CT.it!==it)return;for(const t of T)TM.set(t.id,{t:t.t,a:t.a,c:t.c});tmSave();setList(it.eid,T.map(t=>t.id));if(CT.paused&&!(CT.pos>1))play(it,false);else{const id=(CT.uri||'').slice(14),i=T.findIndex(t=>t.id===id);if(/^spotify:track:/.test(CT.uri)&&i>=0){SQ.on=true;SQ.ids=T.map(t=>t.id);mix();SQ.k=SQ.ord.indexOf(i);SQ.t0=Date.now();sqTitle();sqDraw();syncUI();}else notify('Playlist entière prête : '+T.length+' titres (rouvre-la pour l’utiliser)','ok');}}).catch(()=>{});}
@@ -481,7 +497,9 @@ function play(it,fromUser){
     const f=plain();
     /* v137 : les gros boutons de YouTube sont cachés (controls=0) : lecture / suivant sont sous la vidéo, ici seulement un petit bouton plein écran */
     {const ov=document.createElement('div');ov.className='kmu-ov';ov.innerHTML='<button type="button" data-m="fs" title="Vidéo en plein écran"><span class="ms">fullscreen</span></button>';fr.appendChild(ov);const cl=document.createElement('div');cl.className='kmu-cl';cl.dataset.m='pp';cl.title='Pause';fr.insertBefore(cl,ov);}
-    f.src=src+(src.includes('?')?'&':'?')+'enablejsapi=1'+org;CT.yt=f;CT.kind='youtube';
+    f.src=src+(src.includes('?')?'&':'?')+'enablejsapi=1'+(fromUser?'&autoplay=1':'')+org;CT.yt=f;CT.kind='youtube';
+    /* v224 : un clic dans la liste = la musique part (avant : la vidéo s'affichait et il fallait encore appuyer sur ▶). Si le navigateur bloque, on le dit au lieu d'attendre */
+    if(fromUser){CT.go=Date.now();setTimeout(()=>{if(CT.yt===f&&CT.go&&CT.ps!==1&&CT.ps!==3){CT.go=0;ytHelp(true);setMin(false);}},11000);}
     f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'kmu',channel:'widget'}),'*');}catch(_){}ytCmd('addEventListener',['onStateChange']);applyVol();setTimeout(applyVol,1200);});
     let tk=0;CT.ytTimer=setInterval(()=>{if(CT.yt&&!CT.paused&&!CT.drag){CT.pos+=1;syncUI();if(++tk%3===0)savePos();}},1000);
   }else plain();
@@ -502,12 +520,12 @@ function rowHTML(it,mine){
   return `<div class="k209-r${cur?' on':''}" data-id="${esc(it.id||it.eid)}" data-def="${mine?'':'1'}" data-e="${esc(it.eid)}">
     <button type="button" class="k209-go" data-k="play" aria-label="${cur?'En cours':'Écouter'} ${esc(nm)}"><span class="k209-cv${lk?' lk':''}">${lk?'<span class="ms f">favorite</span>':c?`<img src="${esc(c)}" alt="" loading="lazy">`:logo(it.svc,24)}<i class="k209-pl"><span class="ms f">${cur?'graphic_eq':'play_arrow'}</span></i></span>
     <span class="k209-tx"><b translate="no">${esc(nm)}</b><small>${logo(it.svc,13)}<span>${cur?'En cours · ':''}${esc(lk?'Ta sélection':KIND[it.kind]||SVC[it.svc].n)}${n?' · '+n+(n>1?' titres':' titre'):''}</span></small></span></button>
-    ${cur?'<button type="button" class="k209-m" data-k="stop" title="Arrêter la musique" aria-label="Arrêter la musique"><span class="ms">stop_circle</span></button>':''}${lk?'<button type="button" class="k209-m k209-h" data-k="send" title="Copier tous les titres pour les coller dans une playlist Spotify" aria-label="Copier tous les titres"><span class="ms">ios_share</span></button>':`${mine?`<button type="button" class="k209-m k209-h" data-k="ren" title="Renommer" aria-label="Renommer"><span class="ms">edit</span></button><button type="button" class="k209-m k209-h" data-k="del" title="Retirer de la liste" aria-label="Retirer de la liste"><span class="ms">delete</span></button>`:''}${it.svc==='spotify'&&/^(playlist|album)$/.test(it.kind)&&n&&!(window.spGetState&&window.spGetState().on)?'<button type="button" class="k209-m k209-h" data-k="maj" title="Mettre la liste des titres à jour" aria-label="Mettre la liste des titres à jour"><span class="ms">sync</span></button>':''}<button type="button" class="k209-m k209-st${it.fav?' on':''}" data-k="fav" title="${it.fav?'Enlever des favoris':'Mettre en favori'}" aria-label="${it.fav?'Enlever des favoris':'Mettre en favori'}" aria-pressed="${!!it.fav}"><span class="ms">star</span></button>`}
+    ${cur?'<button type="button" class="k209-m" data-k="stop" title="Arrêter la musique" aria-label="Arrêter la musique"><span class="ms">stop_circle</span></button>':''}${lk?'<button type="button" class="k209-m k209-h" data-k="send" title="Copier tous les titres pour les coller dans une playlist Spotify" aria-label="Copier tous les titres"><span class="ms">ios_share</span></button><button type="button" class="k209-m k209-h" data-k="dellk" title="Supprimer « Mes titres aimés »" aria-label="Supprimer « Mes titres aimés »"><span class="ms">delete</span></button>':`${mine?`<button type="button" class="k209-m k209-h" data-k="ren" title="Renommer" aria-label="Renommer"><span class="ms">edit</span></button><button type="button" class="k209-m k209-h" data-k="del" title="Retirer de la liste" aria-label="Retirer de la liste"><span class="ms">delete</span></button>`:''}${it.svc==='spotify'&&/^(playlist|album)$/.test(it.kind)&&n&&!(window.spGetState&&window.spGetState().on)?'<button type="button" class="k209-m k209-h" data-k="maj" title="Mettre la liste des titres à jour" aria-label="Mettre la liste des titres à jour"><span class="ms">sync</span></button>':''}<button type="button" class="k209-m k209-st${it.fav?' on':''}" data-k="fav" title="${it.fav?'Enlever des favoris':'Mettre en favori'}" aria-label="${it.fav?'Enlever des favoris':'Mettre en favori'}" aria-pressed="${!!it.fav}"><span class="ms">star</span></button>`}
   </div>`;
 }
 let IDEAS=null;
 function panelHTML(){
-  const s=st(),F=s.list.filter(x=>x.fav).sort((a,b)=>b.fav-a.fav),M=s.list.filter(x=>!x.fav),I=DEF.filter(d=>!s.list.some(x=>x.eid===d.eid)),lk=likes().length;let g=null;try{g=typeof window.spGetState==='function'?window.spGetState():null;}catch(e){}
+  const s=st(),F=s.list.filter(x=>x.fav).sort((a,b)=>b.fav-a.fav),M=s.list.filter(x=>!x.fav),I=DEF.filter(d=>!s.list.some(x=>x.eid===d.eid)),lk=s.nolk?0:likes().length;let g=null;try{g=typeof window.spGetState==='function'?window.spGetState():null;}catch(e){}
   const sec=(t,n)=>`<h3 class="k209-s">${t}${n?`<em>${n}</em>`:''}</h3>`,open=IDEAS==null?s.list.length<3:IDEAS;
   return `<div class="k209-hd"><b>Ta musique</b><button type="button" class="k209-m" data-k="close" aria-label="Fermer"><span class="ms">close</span></button></div>
     <form class="kmu-add" data-k="add"><span class="ms">link</span><input id="kmu-in" type="text" inputmode="url" placeholder="Colle le lien d’une playlist" aria-label="Lien d’une playlist" autocomplete="off" spellcheck="false"><button type="submit" class="btn btn-p btn-sm">Ajouter</button></form>
@@ -554,6 +572,8 @@ window.kcMusicOpen=function(ev){
     if(k==='spot'){closeP();if(typeof window.spotifyLogin==='function')window.spotifyLogin();return;}
     if(k==='stop'){stop();renderP();return;}
     if(k==='send'){const u=likes().map(x=>'https://open.spotify.com/track/'+x.id.slice(3)).join('\n');navigator.clipboard.writeText(u).then(()=>notify('Copié. Dans l’appli Spotify, ouvre une playlist et colle (Ctrl ou Cmd + V)','ok')).catch(()=>notify('Copie refusée par le navigateur','err'));return;}
+    /* v224 : supprimer « Mes titres aimés » (la liste du site ; le compte Spotify n'est pas touché). nolk = avec un compte relié, elle ne revient pas au prochain J'aime */
+    if(k==='dellk'){kcConfirm('Supprimer « Mes titres aimés » ? La liste disparaît du site. Dans ton compte Spotify, rien ne change.',{ok:'Supprimer',danger:true}).then(y=>{if(!y)return;const s2=st();s2.nolk=1;save(s2);wj('kp_music_l',[]);if(CT.it&&CT.it.kind==='likes')stop();renderP();syncUI();notify('« Mes titres aimés » supprimé','ok');});return;}
     const row=b.closest('.k209-r');if(!row)return;
     const id=row.dataset.id,def=row.dataset.def==='1',s=st();
     const it=id==='likes'?{svc:'spotify',kind:'likes',eid:'likes',title:'Mes titres aimés',url:''}:def?DEF.find(x=>x.eid===id):s.list.find(x=>x.id===id);if(!it)return;

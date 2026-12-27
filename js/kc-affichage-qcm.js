@@ -137,7 +137,7 @@ function trPick(q,b){window.kcTrMenu&&window.kcTrMenu(b,l=>{
 function trTog(q,b){if(TX.has(q.id)){TX.delete(q.id);reCard(S.order.indexOf(q));return;}const l=LSg('kp_tr_lang','');if(!l)return trPick(q,b);trCard(q,l);}
 const HP={};   /* cours qui ont un PDF → la question ouvre le cours */
 function pdfs(){[...new Set(S.order.map(q=>q.courseId))].forEach(async c=>{if(!c||c in HP&&HP[c])return;let h=false;try{h=window.kcStudyHas?await window.kcStudyHas(c):false;}catch(e){}HP[c]=h;
-  if(h&&S.on)S.order.forEach((q,i)=>{if(q.courseId===c&&!out(q)){const el=$('k137-q-'+i);if(el)el.classList.add('pdf');}});});}
+  if(h&&S.on)S.order.forEach((q,i)=>{if(q.courseId===c){const el=$('k137-q-'+i);if(el)el.classList.add(out(q)?'pdfo':'pdf');}});});}
 /* v207 : PDF ajouté pendant le QCM → les questions s'y relient tout de suite (avant : il fallait relancer le QCM pour que le clic marche) */
 document.addEventListener('kc-coursepdf',e=>{delete HP[e.detail];if(S.on)pdfs();});
 /* thèmes : seulement si les questions sont rangées thème par thème */
@@ -162,7 +162,7 @@ function cardHTML(q,i){
     else if(sheet&&pk===o)c='sel';
     return `<div role="button" class="k137-o ${c}${show?' lk':''}" data-o="${o}"${show?' aria-disabled="true"':' tabindex="0"'}><b>${L[o]||o+1}</b><span>${tr?esc(tr.a[o]):t}</span>${c==='ok'||c==='rev'?'<span class="ms k137-oi">check_circle</span>':c==='bad'?'<span class="ms k137-oi">cancel</span>':''}</div>`;}).join('');
   const st=show?(a.skipped?'skip':a.correct?'good':'wrong'):sheet&&pk!=null?'picked':'';
-  return `<section class="k137-q ${st}${HP[q.courseId]&&!out(q)?' pdf':''}${S.focus===q?' foc':''}" data-i="${i}" id="k137-q-${i}">
+  return `<section class="k137-q ${st}${HP[q.courseId]?out(q)?' pdfo':' pdf':''}${S.focus===q?' foc':''}" data-i="${i}" id="k137-q-${i}">
     <div class="k137-qh"><span class="k137-n">${i+1}</span><div class="k221-qx"><div class="k221-ac"><button type="button" class="k137-fav k145-go" data-go="${i}" title="Voir dans le cours" aria-label="Voir dans le cours"><span class="ms">menu_book</span></button>
       <button type="button" class="k137-fav k210-tr${tr?' on':''}${tb?' busy':''}" data-tr="${i}" title="${tr?'Revenir à l’original':'Traduire la question (clic droit : autre langue)'}" aria-label="${tr?'Revenir à l’original':'Traduire la question'}"><span class="ms">${tb?'progress_activity':'translate'}</span></button>
       <button type="button" class="k137-fav" data-drop="${i}" title="Enlever cette question : elle ne compte plus dans la note" aria-label="Enlever cette question"><span class="ms">do_not_disturb_on</span></button>
@@ -256,7 +256,7 @@ function onClick(e){
   if(!o||o.classList.contains('lk')){   /* la question (ou une réponse déjà corrigée) → sa place dans le cours */
     const c=e.target.closest('.k137-q');if(!c||String(getSelection?getSelection():'').length>2)return;
     const i=+c.dataset.i;focus(S.order[i]);scrollToCard(i);   /* v221 : la question cliquée devient la question principale, au milieu de l'écran */
-    if(!c.classList.contains('pdf')||!(o||e.target.closest('.k137-qh,.k137-ex'))||window.kcQGo&&!window.kcQGo())return;goCourse(S.order[i],o?+o.dataset.o:null);return;}   /* v220 : la lettre cliquée → sa ligne */
+    if(!c.classList.contains('pdf')&&!(o&&c.classList.contains('pdfo'))||!(o||e.target.closest('.k137-qh,.k137-ex'))||window.kcQGo&&!window.kcQGo())return;goCourse(S.order[i],o?+o.dataset.o:null);return;}   /* v220 : la lettre cliquée → sa ligne ; v224 : même pour une question « hors cours » (.pdfo), le cours peut parler d'une réponse sans traiter la question */
   const card=o.closest('.k137-q'),i=+card.dataset.i,q=S.order[i],oi=+o.dataset.o;
   if(ansOf(q))return;
   if(S.mode==='sheet'){if(S.pick[q.id]===oi)delete S.pick[q.id];else S.pick[q.id]=oi;focus(q);reCard(i);follow();try{saveResumeSession();}catch(e){}if(S.pick[q.id]==null)return;

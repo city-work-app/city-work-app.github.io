@@ -2602,8 +2602,8 @@ function cardHTML(m) {
   return K.tile({
     cls: (SEL.has(m.id) ? 'sel' : '') + (m.fin ? ' k178-fin' : ''), attr: 'draggable="true" data-hub="open" data-v="' + esc(m.id) + '" aria-label="' + (SELMODE ? 'Sélectionner ' : 'Ouvrir ') + esc(m.name) + '"',
     pv: (SELMODE ? '<span class="k178-ck" aria-hidden="true"><span class="ms">check</span></span>' : '') + '<span class="k178-th"' + (m.bgc ? ' style="background:' + esc(m.bgc).replace(/"/g, '') + '"' : '') + '>' + (m.th || '<span class="ms">account_tree</span>') + '</span>',
-    name: m.name || 'Sans titre', tag: (m.fav ? '<span class="ms k178-st" title="Favorite">star</span>' : '') + (cn ? '<span class="ms k178-sc" title="Liée au cours « ' + esc(cn) + ' »">school</span>' : ''),
-    meta: K.pl(n, 'idée') + ' · ' + ago(m.updated), acts: K.mb('data-hub="more" data-v="' + esc(m.id) + '"', 'Options')
+    name: m.name || 'Sans titre', tag: (cn ? '<span class="ms k178-sc" title="Liée au cours « ' + esc(cn) + ' »">school</span>' : ''),
+    meta: K.pl(n, 'idée') + ' · ' + ago(m.updated), acts: K.fav.btn(m.fav, 'data-hub="fav" data-v="' + esc(m.id) + '"') + K.mb('data-hub="more" data-v="' + esc(m.id) + '"', 'Options')
   });
 }
 function hubList() {
@@ -2629,12 +2629,15 @@ function drawHubList() {
   drawSelBar(); box.classList.toggle('k178-rows', pr.v === 'list');
   if (!index().length && !fs.length) { box.innerHTML = K.empty('account_tree', 'Aucune carte pour l’instant', 'Pars d’une carte vierge, colle la réponse d’une IA ou utilise la fiche d’un cours.', '<button class="btn btn-p" data-hub="add"><span class="ms">add</span>Ma première carte</button>'); return; }
   const live = list.filter(m => !m.fin), fin = list.filter(m => m.fin), narrow = q || pr.f !== 'all', grid = (k, L) => K.grid('m:' + k, L.map(cardHTML), SA);
-  const meta = L => K.pl(L.length, 'carte') + ' · ' + K.pl(L.reduce((t, m) => t + (m.n || 0), 0), 'idée'), can = L => L.some(m => (m.n || 0) >= 4);
-  let h = '';
-  fs.forEach((f, i) => {
-    const all = index().filter(m => m.folder === f.id && !m.fin), L = live.filter(m => m.folder === f.id); if (narrow && !L.length) return;
-    h += K.fold({ name: f.name, color: FCOL(f, i), open: q || !K.shut('m:' + f.id), sec: 'data-fdrop="' + esc(f.id) + '"', head: 'data-hub="fold" data-v="' + esc(f.id) + '"', meta: meta(all), p: mapStat(all).p, play: can(all) ? 'data-hub="fplay" data-v="' + esc(f.id) + '"' : '', menu: 'data-hub="fmenu" data-v="' + esc(f.id) + '"', body: L.length ? grid(f.id, L) : K.hollow('Dossier vide. Glisse une carte ici, ou ⋯ → « Ranger dans un dossier ».') });
-  });
+  const TR = K.tree(fs), meta = L => K.pl(L.length, 'carte') + ' · ' + K.pl(L.reduce((t, m) => t + (m.n || 0), 0), 'idée'), can = L => L.some(m => (m.n || 0) >= 4);
+  let h = SA || pr.f !== 'all' ? '' : K.fav.sec('m', live.filter(m => m.fav).map(cardHTML));
+  /* v224 : dossiers dans des dossiers (f.pa) */
+  const col = f => f.color || (TR.up(f.id) ? col(TR.up(f.id)) : FCOL(f, fs.indexOf(f)));
+  const dir = f => {
+    const S = new Set(TR.deep(f.id)), all = index().filter(m => S.has(m.folder) && !m.fin), L = live.filter(m => m.folder === f.id), KD = TR.kids(f.id), sub = KD.map(dir).join(''); if (narrow && !L.length && !sub) return '';
+    return K.fold({ name: f.name, fav: f.fav, color: col(f), open: q || !K.shut('m:' + f.id), sec: 'data-fdrop="' + esc(f.id) + '"', head: 'data-hub="fold" data-v="' + esc(f.id) + '"', meta: (KD.length ? K.pl(KD.length, 'dossier') + ' · ' : '') + meta(all), p: mapStat(all).p, play: can(all) ? 'data-hub="fplay" data-v="' + esc(f.id) + '"' : '', menu: 'data-hub="fmenu" data-v="' + esc(f.id) + '"', body: sub + (L.length ? grid(f.id, L) : KD.length ? '' : K.hollow('Dossier vide. Glisse une carte ici, ou ⋯ → « Ranger dans un dossier ».')) });
+  };
+  h += TR.roots().map(dir).join('');
   const free = live.filter(m => !folderOfMap(m)), allFree = index().filter(m => !folderOfMap(m) && !m.fin);
   if (free.length || (!narrow && allFree.length)) h += K.fold({ name: fs.length ? 'Sans dossier' : 'Mes cartes', icon: 'inbox', sys: 1, open: q || !K.shut('m:__none'), sec: 'data-fdrop="__none"', head: 'data-hub="fold" data-v="__none"', meta: meta(allFree), p: mapStat(allFree).p, play: can(allFree) ? 'data-hub="fplay" data-v="__none"' : '', body: grid('__none', free) });
   if (fin.length) { const op = q || K.shut('m:done'); h += K.fold({ name: 'Déjà fait', icon: 'check_circle', sys: 1, open: op, cls: 'k178-done', head: 'data-hub="fold" data-v="done"', meta: K.pl(fin.length, 'carte'), body: grid('done', fin) }); }   /* fermé par défaut : la clé veut dire « ouvert » */
@@ -2698,7 +2701,7 @@ function askName(title, def, cb) {
     }
   });
 }
-function newFolder(cb) { askName('Nouveau dossier', '', name => { const a = mfolders(), f = { id: uid(), name }; a.push(f); saveMFolders(a); if (cb) cb(f); else drawHubList(); }); }
+function newFolder(cb, pa) { askName(pa ? 'Nouveau dossier dans « ' + ((mfolders().find(x => x.id === pa) || {}).name || '') + ' »' : 'Nouveau dossier', '', name => { const a = mfolders(), f = { id: uid(), name }; if (pa) { f.pa = pa; if (window.k178.shut('m:' + pa)) window.k178.flip('m:' + pa); } a.push(f); saveMFolders(a); if (cb) cb(f); else drawHubList(); }); }
 function moveMaps(ids, fid) {
   let n = 0;
   ids.forEach(id => { const m = metaOf(id); if (!m) return; if (fid && fid !== '__none') m.folder = fid; else delete m.folder; n++; });
@@ -2712,7 +2715,7 @@ function moveMenu(btn, ids) {
   if (!ids.length) return;
   const m = el('div', 'km-hubmenu km-menu show'), fs = mfolders();
   m.innerHTML = '<div class="km-mv-h">Ranger ' + ids.length + ' carte' + (ids.length > 1 ? 's' : '') + ' dans…</div>' +
-    fs.map(f => '<button data-mv="' + esc(f.id) + '"><span class="ms">folder</span><span>' + esc(f.name) + '</span></button>').join('') +
+    window.k178.tree(fs).order().map(([f]) => '<button data-mv="' + esc(f.id) + '"><span class="ms">folder</span><span translate="no">' + esc(window.k178.tree(fs).path(f.id)) + '</span></button>').join('') +
     (fs.length ? '<button data-mv="__none"><span class="ms">folder_off</span><span>Sans dossier</span></button><hr>' : '') +
     '<button data-mv="__new"><span class="ms">create_new_folder</span><span>Nouveau dossier…</span></button>';
   document.body.appendChild(m);
@@ -2794,9 +2797,10 @@ function hubDo(a, v, e, b) {
     case 'selmove': e.stopPropagation(); moveMenu(b, [...SEL]); break;
     case 'seldel': delMaps([...SEL]); break;
     case 'fold': window.k178.flip('m:' + v); break;
-    case 'fplay': { const L = index().filter(m => !m.fin && (v === '__none' ? !folderOfMap(m) : m.folder === v)); if (KM.reviewAll) KM.reviewAll(L.map(m => m.id)); break; }
+    case 'fplay': { const S = new Set(window.k178.tree(mfolders()).deep(v)), L = index().filter(m => !m.fin && (v === '__none' ? !folderOfMap(m) : S.has(m.folder))); if (KM.reviewAll) KM.reviewAll(L.map(m => m.id)); break; }
     case 'fmenu': e.stopPropagation(); { const i = mfolders().findIndex(x => x.id === v), f = mfolders()[i]; if (!f) break; const go = k => () => hubDo(k, v);
-      window.kcAhMenu(b, [['edit', 'Renommer le dossier', go('fren')], ['palette', 'Couleur du dossier…', () => setTimeout(() => window.kcDirColor(FCOL(f, i), b, (c, fin) => { if (!fin) return; const a = mfolders(), x = a.find(y => y.id === v); if (x) { x.color = c; saveMFolders(a); drawHubList(); } }), 0)], ['checklist', 'Sélectionner', () => { if (window.k178.shut('m:' + v)) window.k178.flip('m:' + v); setSelMode(true); }], '-', ['delete', 'Supprimer le dossier', go('fdel'), 'bad']]); } break;
+      const chg = fn => { const a = mfolders(), x = a.find(y => y.id === v); if (x) { fn(x); saveMFolders(a); drawHubList(); } return x; };
+      window.kcAhMenu(b, [['create_new_folder', 'Ajouter un dossier dedans', () => newFolder(null, v)], window.k178.fav.item(f.fav, () => { const x = chg(x => { if (x.fav) delete x.fav; else x.fav = 1; }); if (x) window.k178.fav.say(x.name, x.fav, 1); }), '-', ['edit', 'Renommer le dossier', go('fren')], ['drive_file_move', 'Ranger dans un autre dossier…', () => window.k178.dirMenu(b, mfolders(), v, to => chg(x => { if (to) { x.pa = to; if (window.k178.shut('m:' + to)) window.k178.flip('m:' + to); } else delete x.pa; }))], ['palette', 'Couleur du dossier…', () => setTimeout(() => window.kcDirColor(FCOL(f, i), b, (c, fin) => { if (!fin) return; const a = mfolders(), x = a.find(y => y.id === v); if (x) { x.color = c; saveMFolders(a); drawHubList(); } }), 0)], ['checklist', 'Sélectionner', () => { if (window.k178.shut('m:' + v)) window.k178.flip('m:' + v); setSelMode(true); }], '-', ['delete', 'Supprimer le dossier', go('fdel'), 'bad']]); } break;
     case 'add': e.stopPropagation(); window.kcAhMenu(b, [['add', 'Carte vierge', () => hubDo('new'), '', 'Une idée au centre'], ['school', 'Depuis un cours', () => hubDo('course'), '', 'À partir de la fiche et des QCM'], ['auto_awesome', 'Avec l’IA', () => hubDo('ai'), '', 'ChatGPT ou Gemini écrit le plan'], ['playlist_add', 'Coller un plan', () => hubDo('paste'), '', 'Titres, puces ou tableau'], ['gesture', 'Tableau blanc', () => hubDo('board'), '', 'Post-it, formes, dessin libre']]); break;
     case 'plus': e.stopPropagation(); window.kcAhMenu(b, [['create_new_folder', 'Nouveau dossier', () => hubDo('fnew')], ['history', 'Anciennes cartes', () => hubDo('old')]]); break;
     case 'sort': e.stopPropagation(); window.kcAhMenu(b, [['recent', 'Plus récentes'], ['name', 'Nom (A → Z)'], ['size', 'Plus grandes']].map(x => [hubPrefs().s === x[0] ? 'check' : '', x[1], () => { setHubPref('s', x[0]); drawHubList(); }])); break;
@@ -2805,7 +2809,7 @@ function hubDo(a, v, e, b) {
     case 'fdel': {
       const a = mfolders(), f = a.find(x => x.id === v); if (!f) break;
       const n = index().filter(m => m.folder === v).length;
-      const go = () => { index().forEach(m => { if (m.folder === v) delete m.folder; }); saveIndex(); saveMFolders(a.filter(x => x.id !== v)); drawHubList(); toast('Dossier « ' + f.name + ' » supprimé'); };
+      const go = () => { index().forEach(m => { if (m.folder === v) delete m.folder; }); saveIndex(); saveMFolders(a.filter(x => x.id !== v).map(x => { if (x.pa === v) { if (f.pa) x.pa = f.pa; else delete x.pa; } return x; })); drawHubList(); toast('Dossier « ' + f.name + ' » supprimé'); };
       const msg = n ? 'Les ' + n + ' carte' + (n > 1 ? 's' : '') + ' qu’il contient ne sont pas supprimées : elles reviennent dans « Sans dossier ».' : 'Il est vide.';
       if (typeof showConfirm === 'function') showConfirm('Supprimer le dossier « ' + f.name + ' » ?', msg, 'Supprimer le dossier', go); else if (confirm('Supprimer le dossier ?')) go();
       break;

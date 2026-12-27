@@ -372,7 +372,7 @@ function boyList(C){
 
 /* fenêtre Réviser : 2 colonnes quand il y a des thèmes, résumé en bas */
 function modal(){
-  const md=D.querySelector('#modal-blocks .mb4');if(!md)return;const th=$('k143-th');md.classList.toggle('two',!!(th&&!th.hidden));
+  const md=D.querySelector('#modal-blocks .mb4');if(!md)return;const th=$('k143-th'),R=window.kcRawQs?window.kcRawQs():[],ann=R.length&&(G('folders',[])||[]).some(f=>(f.isAnnale||f.type==='annales')&&f.id===foldsOf(R)[0]);md.classList.toggle('two',!!(th&&!th.hidden||ann));   /* v224 : une annale a toujours le grand affichage */
   paint();ordPaint();inRow();const g=$('k146-go');if(g)g.checked=go();
 }
 let RF=0;

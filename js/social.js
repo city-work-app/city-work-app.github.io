@@ -799,7 +799,7 @@ function _socialFolderPayload(sfId){
   const sf=subFolders.find(x=>x.id===sfId);if(!sf)return null;
   const f=folders.find(x=>x.id===sf.folderId);
   const all=[],cs=[];
-  courses.filter(c=>c.subFolderId===sfId).forEach(c=>{
+  const _in=new Set(sfDeep(sfId));courses.filter(c=>_in.has(c.subFolderId)).forEach(c=>{
     const p=_socialCoursePayload(c.id);if(!p)return;
     const start=all.length;all.push(...p.questions);
     cs.push({name:c.name,q:[start,all.length],fiche:p.fiche,flashcards:p.flashcards});
@@ -823,7 +823,7 @@ function _socialShareTarget(s){
     const cs=courses.filter(c=>c.folderId===f.id);
     return {kind:'subject',id:'mt_'+f.id,name:f.name,cs,nsf:subFolders.filter(x=>x.folderId===f.id).length};}
   const sf=subFolders.find(x=>x.id===s.sfId);if(!sf)return null;
-  return {kind:'folder',id:'sf_'+sf.id,name:sf.name,cs:courses.filter(c=>c.subFolderId===sf.id),nsf:0};
+  return {kind:'folder',id:'sf_'+sf.id,name:sf.name,cs:courses.filter(c=>sfDeep(sf.id).includes(c.subFolderId)),nsf:0};
 }
 function _socialRenderShareFolder(body,s){
   const T=_socialShareTarget(s),isM=T&&T.kind==='subject';

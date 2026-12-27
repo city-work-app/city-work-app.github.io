@@ -37,9 +37,11 @@ const LENS=[['tres','Résumé','40 mots au maximum : un vrai résumé en 1 ou 2 
 const PRESETS=[['resume','Résumé',{len:'tres',parts:['sens','ref']}],['normal','Normal',{len:'court',parts:['sens','ref','astuce']}],
   ['exemples','Exemples',{len:'court',parts:['ref','ex']}],['detail','Détaillé',{len:'long',parts:['sens','ref','ex','astuce']}]];
 const DEF={duo:true,len:'court',parts:['sens','ref','astuce'],lang:'site',speed:'fast',perso:''};
-const ALANG=[['site','Langue du site'],['fr','Français'],['es','Español'],['en','English'],['pt','Português'],['it','Italiano'],['de','Deutsch'],['ar','العربية']];
+const ALANG=[['fr','Français'],['es','Español'],['en','English'],['pt','Português'],['it','Italiano'],['de','Deutsch'],['ar','العربية']];
 function cfg(){let c=null;try{c=JSON.parse(localStorage.getItem('kp_kex')||'null');}catch(e){}c=Object.assign({},DEF,c||{});if(!Array.isArray(c.parts))c.parts=DEF.parts.slice();return c;}
 function cfgSave(c){try{localStorage.setItem('kp_kex',JSON.stringify(c));}catch(e){}}
+/* v224 : juste le nom de chaque langue ; celle du site est en tête (et suit le site s'il change de langue : c.lang='site') */
+function langs(){const s=lang(),L=ALANG.slice(),i=L.findIndex(x=>x[0]===s);let x;if(i>=0)x=L.splice(i,1)[0];else{let n=s;try{n=new Intl.DisplayNames([s],{type:'language'}).of(s);}catch(e){}x=[s,n.replace(/^./,c=>c.toUpperCase())];}return [x,...L];}
 function ansLang(){const c=cfg();return c.lang&&c.lang!=='site'?c.lang:lang();}
 
 function system(o){
@@ -214,7 +216,7 @@ function open(o){
   {const mx=innerWidth<640?1:Math.max(1,Math.min(4,cfg().nw||2));const W=wins();while(W.length>=mx)closeW(W.shift());}
   const p=D.createElement('div');p.id='kex';p.className='kex k91-pop';p.setAttribute('translate','no');p.setAttribute('role','dialog');p.setAttribute('aria-label','Explication');
   p.innerHTML=`<div class="kex-h" title="Glisser pour déplacer, tirer un bord ou un coin pour agrandir. Double-clic : taille et place d’origine"><span class="ms kex-ic">${o.mode==='tr'?'translate':'psychology_alt'}</span><b>${o.mode==='tr'?'Traduire':o.mode==='q'&&o.label?'Expliquer '+esc(o.label):'Expliquer'}</b><span class="kex-eng"></span><span style="flex:1"></span>
-      <button class="k91-x kex-fb${window.KFAST&&KFAST.hasKey()?' kex-fon':''}" data-kx="fast" title="IA ultra-rapide (Groq, gratuite) : réponses presque instantanées"><span class="ms">bolt</span></button>
+      ${o.img?'':`<button class="k91-x kex-fb${window.KFAST&&KFAST.hasKey()?' kex-fon':''}" data-kx="fast" title="IA ultra-rapide (Groq, gratuite) : réponses presque instantanées"><span class="ms">bolt</span></button>`}
       <button class="k91-x" data-kx="set" title="Régler les réponses (résumé, exemples, longueur, langue…)"><span class="ms">tune</span></button>
       <button class="k91-x" data-kx="copy" title="Copier l’explication"><span class="ms">content_copy</span></button>
       <button class="k91-x" data-kx="x" title="Fermer (Échap)"><span class="ms">close</span></button></div>
@@ -352,7 +354,7 @@ function setDraw(){
     <div class="kex-lab">Fenêtres côte à côte</div>
     <div class="kex-seg">${[1,2,3,4].map(n=>`<button data-ks="nw" data-v="${n}" class="${(c.nw||2)===n?'on':''}">${n}</button>`).join('')}</div>
     <div class="kex-lab">Langue de la réponse</div>
-    <select class="kex-sel">${ALANG.map(l=>`<option value="${l[0]}"${c.lang===l[0]?' selected':''}>${l[0]==='site'?l[1]+' ('+esc(langName(lang()))+')':l[1]}</option>`).join('')}</select>
+    <select class="kex-sel">${langs().map(l=>`<option value="${l[0]}"${ansLang()===l[0]?' selected':''}>${esc(l[1])}</option>`).join('')}</select>
     <div class="kex-lab">Mes consignes <small>(facultatif)</small></div>
     <textarea class="kex-perso" rows="2" placeholder="Ex. : fais un petit tableau, compare avec ce qu’on voit en France, mets des émojis…">${esc(c.perso||'')}</textarea>
     <div class="kex-acts"><button data-kx="reset"><span class="ms">restart_alt</span>Par défaut</button><span style="flex:1"></span><button class="kex-pri" data-kx="apply"><span class="ms">refresh</span>Réexpliquer</button></div>`;
@@ -367,7 +369,7 @@ function setClick(e){
   else if(b.dataset.ks==='part'){c.parts=c.parts.includes(v)?c.parts.filter(x=>x!==v):PARTS.map(x=>x[0]).filter(x=>x===v||c.parts.includes(x));if(!c.parts.length)c.parts=[v];}
   cfgSave(c);setDraw();
 }
-function setChange(e){if(e.target.matches('.kex-sel')){const c=cfg();c.lang=e.target.value;cfgSave(c);}}
+function setChange(e){if(e.target.matches('.kex-sel')){const c=cfg();c.lang=e.target.value===lang()?'site':e.target.value;cfgSave(c);}}
 /* réexpliquer le même passage avec les nouveaux réglages (la conversation repart de zéro) */
 function redo(){
   if(!S)return;try{S.ctl&&S.ctl.abort();}catch(e){}try{S.ses&&S.ses.destroy&&S.ses.destroy();}catch(e){}
@@ -429,7 +431,7 @@ function twDraw(tw){
 }
 function second(me,tw,M){
   if(!tw.a||tw.st==='ok'||tw.st==='run')return;
-  if(!duo()||me.o.mode==='tr')return;
+  if(!duo()||me.o.mode==='tr'||M.some(m=>m.img))return;
   const L=engines({msgs:M,o:me.o}).filter(x=>BIG.test(x.name)),x=L.find(y=>y.name!==(tw.who||'Groq'));if(!x)return;
   tw.oth=x.name;
   const go=()=>{if(tw.st==='run'||tw.st==='ok')return;
@@ -447,9 +449,10 @@ function engines(me){
   const zoneText=/\[Texte lu dans la zone\]/.test((me.msgs[0]&&me.msgs[0].text)||'')&&!(me.o.page&&String(me.o.term).split(/\s+/).length<12);
   const L=[],sys=system(me.o);
   if(gem)L.push({name:'Gemini',delay:0,run:(signal,onText,onStatus)=>KAI.stream({system:sys,contents:me.msgs.map(m=>({role:m.role,parts:[{text:m.text}].concat(m.img?[{inlineData:{mimeType:(m.img.match(/^data:([^;]+)/)||[])[1]||'image/jpeg',data:m.img.split(',')[1]}}]:[])})),temperature:.4,fast:cfg().speed!=='smart',signal,onText,onStatus})});
-  /* v142 : une image → Groq (modèle qui voit les images, très rapide) et Gemini partent ensemble ; sans aucune clé, l'IA sans clé reçoit le texte lu dans la zone */
-  if(gq)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:sys,msgs:hasImg?me.msgs:textMsgs,signal,onText,maxTokens:me.o.page?2200:cfg().len==='long'||me.o.mode==='tr'||me.o.table?1600:900})});
-  if(hasImg&&(gem||gq||!zoneText))return L;
+  /* une image → Gemini ; sans sa clé, l'IA sans clé reçoit le texte lu dans la zone */
+  /* v224 : Groq ne répond pas aux images → il n'est plus appelé ni affiché dès qu'il y en a une */
+  if(gq&&!hasImg)L.push({name:'Groq',delay:0,run:(signal,onText)=>KFAST.groq({system:sys,msgs:textMsgs,signal,onText,maxTokens:me.o.page?2200:cfg().len==='long'||me.o.mode==='tr'||me.o.table?1600:900})});
+  if(hasImg&&(gem||!zoneText))return L;
   if(window.KFAST)L.push({name:'IA sans clé',delay:(gem||gq)?2600:0,run:(signal,onText)=>KFAST.free({system:sys+(hasImg?'\nIMPORTANT : l’image ne t’a pas été transmise. Appuie-toi UNIQUEMENT sur le texte lu donné par l’étudiant, n’invente rien de ce que l’image pourrait montrer ; si le texte est insuffisant, dis-le.':''),msgs:textMsgs,signal,onText})});
   return L;
 }
@@ -501,7 +504,7 @@ async function browserAI(me,text,show){
 /* pas d'IA disponible (ou erreur) : définition Wikipédia + comment avoir une vraie explication, gratuite */
 async function noAI(me,a,err,first){
   const noKey=!(window.KAI&&KAI.hasKey()),bad=err&&err.kind==='key'&&!/Groq/.test(err.message||''),badG=err&&err.kind==='key'&&/Groq/.test(err.message||'');
-  const noFast=!(window.KFAST&&KFAST.hasKey());
+  const noFast=!me.o.img&&!(window.KFAST&&KFAST.hasKey());   /* v224 : Groq ne lit pas les images : on ne le propose pas */
   const why=badG?'Ta clé Groq est refusée : remets-en une (c’est gratuit).':bad?'Ta clé Google gratuite est refusée : remets-en une (c’est gratuit).'
     :noKey?'Pour que l’IA t’explique ce passage, active l’IA gratuite de Google (une seule fois, 1 minute, sans carte bancaire).'
     :esc((err&&err.message)||'L’IA n’a pas pu répondre.');

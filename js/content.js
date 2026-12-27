@@ -691,7 +691,7 @@ function moveSelectedCourses() {
   const n = _selectedCourses.size;
   if (!n) return;
   // Récupérer les sous-dossiers disponibles pour cette matière
-  const sfs = subFolders.filter(s => s.folderId === curF);
+  const sfs = sfOrder(curF);
   const f = folders.find(x => x.id === curF);
   let html = '';
   // Option racine
@@ -706,7 +706,7 @@ function moveSelectedCourses() {
     html += `<div class="pi-pick" onclick="applyMoveSelected('${sf.id}')">
       <div style="display:flex;align-items:center;gap:10px">
         <span class="ms" style="font-size:18px">folder</span>
-        <div><div style="font-size:14px;font-weight:700">${sf.name}</div><div style="font-size:12px;color:var(--on-sv)">${courses.filter(x => x.subFolderId === sf.id).length} cours</div></div>
+        <div><div style="font-size:14px;font-weight:700" translate="no">${sfPath(sf.id)}</div><div style="font-size:12px;color:var(--on-sv)">${courses.filter(x => x.subFolderId === sf.id).length} cours</div></div>
       </div>
       <span class="ms" style="color:var(--on-sv)">chevron_right</span>
     </div>`;
@@ -762,8 +762,9 @@ function renderMatiere(){
     if(_folderSubSortMode==='alpha')sortedSfs.sort((a,b)=>_kcNameCmp(a.name,b.name));
     else if(_folderSubSortMode==='alpha-desc')sortedSfs.sort((a,b)=>_kcNameCmp(b.name,a.name));
     html+=`<div class="kf-toolbar"><span class="kf-tl">Dossiers <em>${sfs.length}</em></span><div class="kf-tools">${_sfSortPills}</div></div>`;
+    if(window.k178&&k178.tree)sortedSfs=k178.tree(sortedSfs).roots();   /* v224 : les autres sont dans leur dossier (kc-matiere.js) ; favoris d'abord */
     html+=sortedSfs.map(sf=>{
-      const sfCourses=courses.filter(c=>c.subFolderId===sf.id);
+      const _in=new Set(sfDeep(sf.id)),sfCourses=courses.filter(c=>_in.has(c.subFolderId));
       const sfQs=questions.filter(q=>sfCourses.some(c=>c.id===q.courseId));
       const hardN=sfQs.filter(q=>getDiff(q.id)==='hard').length;
       const dndA=isDndM?`draggable="true" ondragstart="_dndStart(event,'${sf.id}')" ondragend="_dndEnd(event)" ondragover="_dndOver(event)" ondragleave="_dndLeave(event)" ondrop="_dndDropSF(event,'${sf.id}')"`:'' ;
@@ -870,6 +871,8 @@ function renderSubFolder(){
     <div class="kf-title-row"><span class="kf-ic" style="--c:${f&&f.color?f.color:'var(--primary)'}"><span class="ms">folder</span></span><h1 class="kf-title">${sf.name}</h1><button class="bico" onclick="openRenameSubFolder('${sf.id}')" title="Renommer"><span class="ms" style="font-size:18px">edit</span></button></div>
     <div class="kf-meta"><span>${sfCourses.length} cours</span><span>${sfQs.length} question${sfQs.length!==1?'s':''}</span>${sfQs.length>0?`<span class="kf-mast"><i><b style="width:${_sfMastPct}%;background:${_sfMastColor}"></b></i><strong style="color:${_sfMastColor}">${_sfMastPct} %</strong> maîtrisé</span>`:''}</div>`;
   const el=document.getElementById('subfolder-list');
+  const _kids=window.k178&&k178.tree?k178.tree(subFolders.filter(x=>x.folderId===sf.folderId)).kids(sf.id):[],_kh=_kids.length?`<div class="kf-toolbar"><span class="kf-tl">Dossiers <em>${_kids.length}</em></span></div>`+_kids.map(k=>{const _in=new Set(sfDeep(k.id)),n=courses.filter(c=>_in.has(c.subFolderId)).length;return `<div class="ci" role="button" tabindex="0" onclick="openSubFolder('${k.id}')"><div style="display:flex;align-items:center;gap:10px;flex:1"><span class="ms" style="font-size:20px">folder</span><div><div class="cname" translate="no">${k178.esc(k.name)}</div><div class="cmeta">${n} cours</div></div></div><span class="ms" style="color:var(--on-sv);font-size:20px">chevron_right</span></div>`;}).join(''):'';
+  if(!sfCourses.length&&_kids.length){el.innerHTML=_kh;return;}
   if(!sfCourses.length){el.innerHTML=`<div class="empty"><div class="eico"><span class="ms" style="font-size:42px">edit_note</span></div><div class="ettl">Aucun cours</div><p style="font-size:14px">Ajoute des cours avec <strong>+ Cours</strong>.</p></div>`;return;}
   const color=f?f.color:'#004d75';
   const isDndS=_subFolderCourseSortMode==='custom';
@@ -878,7 +881,7 @@ function renderSubFolder(){
   if(_subFolderCourseSortMode==='alpha')sortedCourses.sort((a,b)=>_kcNameCmp(a.name,b.name));
   else if(_subFolderCourseSortMode==='alpha-desc')sortedCourses.sort((a,b)=>_kcNameCmp(b.name,a.name));
   const selBtnSub=`<button class="bico kc-selbtn${_courseSelectMode?' on':''}" onclick="toggleCourseSelectMode()" title="${_courseSelectMode?'Annuler':'Sélectionner plusieurs thèmes (supprimer, déplacer)'}"><span class="ms" style="font-size:18px">${_courseSelectMode?'close':'checklist'}</span><span>${_courseSelectMode?'Annuler':'Sélectionner'}</span></button>`;
-  let subHtml=`<div class="kf-toolbar"><span class="kf-tl">Cours <em>${sfCourses.length}</em></span><div class="kf-tools">${_subSortPills}${selBtnSub}</div></div>`;
+  let subHtml=_kh+`<div class="kf-toolbar${_kids.length?' kf-toolbar-gap':''}"><span class="kf-tl">Cours <em>${sfCourses.length}</em></span><div class="kf-tools">${_subSortPills}${selBtnSub}</div></div>`;
   subHtml+=sortedCourses.map(c=>{
     const cq=questions.filter(q=>q.courseId===c.id);
     const hardN=cq.filter(q=>getDiff(q.id)==='hard').length;
@@ -907,7 +910,7 @@ function renderSubFolder(){
   el.innerHTML=subHtml;
 }
 function startSubFolder(){
-  const sfCourses=courses.filter(c=>c.subFolderId===curSF);
+  const _in=new Set(sfDeep(curSF)),sfCourses=courses.filter(c=>_in.has(c.subFolderId));
   const qs=questions.filter(q=>sfCourses.some(c=>c.id===q.courseId)&&!isBoycotted(q.id));
   if(!qs.length){showNotif('Aucune question dans ce dossier.','err');return;}
   const sf=subFolders.find(x=>x.id===curSF);
@@ -1194,7 +1197,14 @@ function openModal(id){
 function closeModal(id){document.getElementById(id).classList.remove('open');}
 function closeBg(e,id){if(e.target.id===id)closeModal(id);}
 function openAddCourse(){window._ncSub=null;openModal('modal-nc');}  // cours direct dans matière
-function openAddSubFolder(){openModal('modal-nsf');}
+function openAddSubFolder(pa){window._nsfPa=pa||null;openModal('modal-nsf');}
+/* v224 : dossiers d'une matière rangés les uns dans les autres (subFolders[].pa) : sfDeep(id) = lui + tout ce qu'il contient */
+function sfDeep(id){return window.k178&&k178.tree?k178.tree(subFolders).deep(id):[id];}
+function sfPath(id){const s=subFolders.find(x=>x.id===id);return window.k178&&k178.tree?k178.esc(k178.tree(subFolders).path(id)):s?s.name:'';}
+function sfOrder(fid){const L=subFolders.filter(s=>s.folderId===fid);return window.k178&&k178.tree?k178.tree(L).order().map(x=>x[0]):L;}
+function sfDraw(){const s=document.body.dataset.screen;if(s==='qcm-hub'){if(window.kcQcmRender)kcQcmRender();}else if(s==='subfolder')renderSubFolder();else renderMatiere();}
+function sfMove(id,b){const s=subFolders.find(x=>x.id===id);if(!s)return;k178.dirMenu(b,subFolders.filter(x=>x.folderId===s.folderId),id,to=>{if(to)s.pa=to;else delete s.pa;saveAll();sfDraw();showNotif(to?'Rangé dans « '+(subFolders.find(x=>x.id===to)||{}).name+' »':'Dossier remis au premier niveau','ok');});}
+function sfFav(id){const s=subFolders.find(x=>x.id===id);if(!s)return;if(s.fav)delete s.fav;else s.fav=1;saveAll();sfDraw();k178.fav.say(s.name,s.fav,1);}
 function openAddCourseInSub(){openModal('modal-nc');}  // cours dans sous-dossier (même modal, saveCourse détecte curSF)
 function openImport(){
   openModal('modal-import');
@@ -1311,12 +1321,12 @@ function saveCourse(){
     showNotif('Cours créé : '+name,'ok');
   }
 }
-function saveSubFolder(){const name=document.getElementById('nsf-name').value.trim();if(!name){showNotif('Donne un nom au dossier.','err');return;}subFolders.push({id:uid(),folderId:curF,name});saveAll();closeModal('modal-nsf');renderMatiere();showNotif('Dossier créé : '+name,'ok');}
-function deleteSubFolder(sfid){const sf=subFolders.find(x=>x.id===sfid);const sfCourses=courses.filter(c=>c.subFolderId===sfid);const nq=questions.filter(q=>sfCourses.some(c=>c.id===q.courseId)).length;showConfirm(`Supprimer "${sf.name}" ?`,`${sfCourses.length} cours et ${nq} questions seront supprimés définitivement.`,'Supprimer',()=>{const cids=sfCourses.map(c=>c.id);questions=questions.filter(q=>!cids.includes(q.courseId));courses=courses.filter(c=>c.subFolderId!==sfid);subFolders=subFolders.filter(x=>x.id!==sfid);saveAll();renderMatiere();});}
+function saveSubFolder(){const name=document.getElementById('nsf-name').value.trim();if(!name){showNotif('Donne un nom au dossier.','err');return;}{const s={id:uid(),folderId:curF,name},p=window._nsfPa&&subFolders.find(x=>x.id===window._nsfPa&&x.folderId===curF);if(p)s.pa=p.id;subFolders.push(s);window._nsfPa=null;}saveAll();closeModal('modal-nsf');sfDraw();showNotif('Dossier créé : '+name,'ok');}
+function deleteSubFolder(sfid){const sf=subFolders.find(x=>x.id===sfid);const sfCourses=courses.filter(c=>c.subFolderId===sfid);const nq=questions.filter(q=>sfCourses.some(c=>c.id===q.courseId)).length;showConfirm(`Supprimer "${sf.name}" ?`,`${sfCourses.length} cours et ${nq} questions seront supprimés définitivement.${subFolders.some(x=>x.pa===sfid)?' Les dossiers qu’il contient sont gardés.':''}`,'Supprimer',()=>{const cids=sfCourses.map(c=>c.id);questions=questions.filter(q=>!cids.includes(q.courseId));courses=courses.filter(c=>c.subFolderId!==sfid);subFolders=subFolders.filter(x=>x.id!==sfid);subFolders.forEach(x=>{if(x.pa===sfid){if(sf.pa)x.pa=sf.pa;else delete x.pa;}});saveAll();sfDraw();});}
 function openRenameFolder(fid){_renameFId=fid;const f=folders.find(x=>x.id===fid);if(!f)return;document.getElementById('rename-folder-input').value=f.name;openModal('modal-rename-folder');setTimeout(()=>document.getElementById('rename-folder-input').select(),120);}
 function confirmRenameFolder(){const newName=document.getElementById('rename-folder-input').value.trim();if(!newName)return;const f=folders.find(x=>x.id===_renameFId);if(f){f.name=newName;saveAll();}closeModal('modal-rename-folder');renderMatiere();renderHome();showNotif('Matière renommée','ok');}
 function openRenameSubFolder(sfid){_renameSFId=sfid;const sf=subFolders.find(x=>x.id===sfid);if(!sf)return;document.getElementById('rename-subfolder-input').value=sf.name;openModal('modal-rename-subfolder');setTimeout(()=>document.getElementById('rename-subfolder-input').select(),120);}
-function confirmRenameSubFolder(){const newName=document.getElementById('rename-subfolder-input').value.trim();if(!newName)return;const sf=subFolders.find(x=>x.id===_renameSFId);if(sf){sf.name=newName;saveAll();}closeModal('modal-rename-subfolder');renderMatiere();renderSubFolder&&renderSubFolder();showNotif('Dossier renommé','ok');}
+function confirmRenameSubFolder(){const newName=document.getElementById('rename-subfolder-input').value.trim();if(!newName)return;const sf=subFolders.find(x=>x.id===_renameSFId);if(sf){sf.name=newName;saveAll();}closeModal('modal-rename-subfolder');if(document.body.dataset.screen==='qcm-hub')sfDraw();else{renderMatiere();renderSubFolder&&renderSubFolder();}showNotif('Dossier renommé','ok');}
 function setFolderSubSort(mode){_folderSubSortMode=mode;localStorage.setItem('kp-sf-sort',mode);renderMatiere();}
 function setSubFolderSort(mode){_subFolderCourseSortMode=mode;localStorage.setItem('kp-sfc-sort',mode);renderSubFolder();}
 function deleteCourse(cid){const c=courses.find(x=>x.id===cid);const nq=questions.filter(q=>q.courseId===cid).length;showConfirm(`Supprimer "${c.name}" ?`,`${nq} question${nq>1?'s':''} seront supprimées définitivement.`,'Supprimer',()=>{questions=questions.filter(q=>q.courseId!==cid);courses=courses.filter(x=>x.id!==cid);saveAll();if(c.subFolderId){renderSubFolder();}else{renderMatiere();}});}
@@ -1328,7 +1338,7 @@ let _moveCourseId=null;
 function openMoveCourse(cid){
   _moveCourseId=cid;
   const c=courses.find(x=>x.id===cid);if(!c)return;
-  const sfs=subFolders.filter(s=>s.folderId===c.folderId);
+  const sfs=sfOrder(c.folderId);
   document.getElementById('move-course-name').textContent=c.name;
   // Build destination list : racine de la matière + chaque dossier (sauf celui où il est déjà)
   const f=folders.find(x=>x.id===c.folderId);
@@ -1348,7 +1358,7 @@ function openMoveCourse(cid){
     html+=`<div class="pi-pick" style="${isCurrent?'opacity:.4;pointer-events:none':''}" onclick="moveCourse('${sf.id}')">
       <div style="display:flex;align-items:center;gap:10px">
         <span class="ms" style="font-size:18px">folder</span>
-        <div><div style="font-size:14px;font-weight:700">${sf.name}</div><div style="font-size:12px;color:var(--on-sv)">${courses.filter(x=>x.subFolderId===sf.id).length} cours</div></div>
+        <div><div style="font-size:14px;font-weight:700" translate="no">${sfPath(sf.id)}</div><div style="font-size:12px;color:var(--on-sv)">${courses.filter(x=>x.subFolderId===sf.id).length} cours</div></div>
       </div>
       ${isCurrent?'<span style="font-size:12px;color:var(--on-sv)">Position actuelle</span>':'<span class="ms" style="color:var(--on-sv)">chevron_right</span>'}
     </div>`;
@@ -1368,7 +1378,7 @@ function moveCourse(destSfId){
   const sfName=destSfId?(subFolders.find(x=>x.id===destSfId)||{name:'dossier'}).name:'la racine';
   showNotif(`"${c.name}" déplacé vers ${sfName} ✓`,'ok');
   // Refresh the current screen
-  if(prevSf){renderSubFolder();}else{renderMatiere();}
+  if(document.body.dataset.screen==='qcm-hub')sfDraw();else if(prevSf){renderSubFolder();}else{renderMatiere();}
 }
 
 // ════════════════════════════════════════════

@@ -3036,10 +3036,13 @@ function clipPaste(el,fx,fy){
 }
 /* coller une capture d'écran */
 D.addEventListener('paste',async e=>{
-  if(!HOST()||(e.target.closest&&e.target.closest('input,textarea,[contenteditable="true"]')))return;
-  if(!$('ca-viewer')&&!ED.on&&!CLIP)return;   /* v94 : dans le QCM, coller une image seulement en mode « Modifier » */
+  if(!HOST()||e.defaultPrevented)return;
+  /* v224 : une image se colle à tout moment, mode « Modifier » ou pas (cours à côté du QCM compris). Dans une case de texte : seulement si le presse-papiers n'a pas de texte et que la case est celle du lecteur (recherche) */
+  const CI=[...(e.clipboardData&&e.clipboardData.items||[])],it=CI.find(i=>i.type.startsWith('image/')),box=e.target.closest&&e.target.closest('input,textarea,[contenteditable="true"]');
+  if(box&&!(it&&box.matches('input')&&box.closest('#kst,#ca-viewer')&&!CI.some(i=>i.type==='text/plain')))return;
+  if([...D.querySelectorAll('.kc-dlg,.mbg.open,.modal.open,#knt-w')].some(x=>x.getClientRects().length))return;   /* une fenêtre est ouverte par-dessus : c'est elle qui reçoit l'image */
+  if(!$('ca-viewer')&&!ED.on&&!CLIP&&!it)return;
   clearTimeout(PASTET);
-  const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>i.type.startsWith('image/'));
   if(!it){if(CLIP){e.preventDefault();clipPaste();}return;}
   e.preventDefault();const f=it.getAsFile();if(!f){if(CLIP)clipPaste();return;}
   const src=await readImg(f);

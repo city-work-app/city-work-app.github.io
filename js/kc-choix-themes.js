@@ -3,6 +3,7 @@
    1. Choisir ses thèmes : kcThemes.box(hôte, thèmes, sélection, fn) = « Tous / 5 / 10 / autre nombre / au hasard » + liste à cocher.
       Dans la fenêtre « Réviser » (#k143-th, dès que les questions viennent de 2 thèmes ou plus) et dans l'examen blanc (EX.cx, kc-page-qcm.js).
    2. kcAnnEditQs(annale) : modifier le texte des questions d'une annale, thème par thème (kcEditCourseQCM, kc-qcm-texte.js).
+   3. v224 : annale ajoutée d'un seul bloc → ses thèmes sont retrouvés (kcAnnSplit), sans perdre les réponses déjà données.
    Les dossiers et le menu des annales sont dans cobalt-plus.js ; ce qui compte dans l'objectif dans data.js (dailyKinds, kcGoalKinds).
    ========================================================= */
 (function(){
@@ -87,7 +88,7 @@ if(typeof _init==='function'){
 function themes(){
   const row=D.querySelector('#modal-blocks .mb3 .mb3-sec'),md=D.querySelector('#modal-blocks .mb3');if(!md)return;
   let h=$('k143-th');if(!h){h=D.createElement('div');h.id='k143-th';h.className='k143-th';const at=$('mb4-l');if(at)at.prepend(h);else md.insertBefore(h,row);}
-  const L=themesOf(ALL);h.hidden=L.length<2;if(h.hidden){h.innerHTML='';return;}
+  const L=themesOf(ALL);h.hidden=L.length<2;if(h.hidden){h.innerHTML='';noTh(h);return;}
   const F=[...new Set(L.map(t=>t.fid))];KEY=F.length===1?F[0]:'*';
   const ap=(ids,n)=>{
     SEL=ids;const s=ids&&new Set(ids);window._blockQs=s?ALL.filter(q=>s.has(q.courseId)):ALL;
@@ -102,6 +103,60 @@ function themes(){
 }
 /* on retient le choix au moment de lancer */
 ['launchAllQuestions','launchWithBlocks'].forEach(k=>{const o=window[k];if(typeof o!=='function')return;window[k]=function(){if(SEL&&SEL.length&&KEY){const m=J('kp_thsel',{})||{};m[KEY]=SEL;JS('kp_thsel',m);}return o.apply(this,arguments);};});
+
+/* ═════════ 3. Annale sans ses thèmes (v224) ═════════
+   Avant v224, une annale importée directement en PDF était rangée d'un seul bloc : la fenêtre « Réviser » n'avait donc aucun thème à cocher.
+   On les retrouve : 1. tout seul si la même annale est aussi dans « Cours reliés » ; 2. sinon en relisant son PDF (bouton « Retrouver les thèmes »).
+   Les questions gardent leur identifiant : réponses, favoris et statistiques ne bougent pas, seul leur thème change. */
+const ak=s=>String(s==null?'':s&&typeof s==='object'?s.text:s).toLowerCase().replace(/[^a-zà-ÿ0-9]/g,'');
+window.kcAnnThemeMap=qs=>{   /* questions lues dans le PDF → fonction (énoncé, bonne réponse) => numéro du thème */
+  const full=new Map(),one=new Map(),so=q=>q.secO!=null?q.secO:q.sec;
+  (qs||[]).forEach(q=>{const s=so(q);if(s==null)return;const t=ak(q.text).slice(0,120);full.set(t+'|'+ak((q.answers||[])[q.correct]).slice(0,40),s);one.set(t,one.has(t)&&one.get(t)!==s?null:s);});
+  return (t,a)=>{t=ak(t).slice(0,120);const x=full.get(t+'|'+ak(a).slice(0,40));return x!=null?x:one.get(t);};
+};
+function annOne(qs){
+  const C=new Set((qs||[]).map(q=>q.courseId));if(C.size!==1)return null;const cs=G('courses',[])||[],c=cs.find(x=>C.has(x.id)),f=c&&(G('folders',[])||[]).find(x=>x.id===c.folderId);
+  if(!f||!(f.isAnnale||f.type==='annales'))return null;
+  const has=new Set((G('questions',[])||[]).map(q=>q.courseId));return cs.filter(x=>x.folderId===f.id&&has.has(x.id)).length===1?{f,c}:null;
+}
+/* P = {qs, secs} ; rend le nombre de thèmes faits (0 = ce n'est pas la même annale, ou elle n'a pas de thèmes) */
+function splitBy(A,P){
+  const Q=(G('questions',[])||[]).filter(q=>q.courseId===A.c.id),of=window.kcAnnThemeMap(P.qs),to=new Map();Q.forEach(q=>{const s=of(q.question,(q.answers||[])[q.correct]);if(s!=null)to.set(q,s);});
+  const S=(P.secs||[]).filter(s=>[...to.values()].includes(s.i));if(S.length<2||to.size<Q.length*.6)return 0;
+  const cs=G('courses',[]),id=new Map();S.forEach((s,i)=>{const n=String(s.title||('Thème '+s.i)).slice(0,120);if(!i){A.c.name=n;id.set(s.i,A.c.id);return;}const c=Object.assign({},A.c,{id:uid(),name:n});cs.push(c);id.set(s.i,c.id);});
+  let rest=null;Q.forEach(q=>{const s=to.get(q);if(id.has(s)){q.courseId=id.get(s);return;}if(!rest){rest=Object.assign({},A.c,{id:uid(),name:'Autres questions'});cs.push(rest);}q.courseId=rest.id;});
+  if(typeof saveAll==='function')saveAll();return S.length;
+}
+/* une sauvegarde automatique avant (kc-safe.js) */
+async function safe(A,P){if(window.kcSafe&&window.kcSafe.snap)try{await window.kcSafe.snap('avant');}catch(e){}return splitBy(A,P);}
+/* même annale dans « Cours reliés » ? (index léger d'abord : on n'ouvre que le bon projet) */
+async function fromLib(A){
+  const X=window.kcAhData?window.kcAhData():null,Q=(G('questions',[])||[]).filter(q=>q.courseId===A.c.id),T=new Set(Q.map(q=>ak(q.question).slice(0,50)));
+  const L=(X&&X.cours||[]).filter(x=>x.ann&&(x.id===A.f.caId||(x.tq||[]).filter(t=>T.has(t[0])).length>=Math.max(3,Q.length*.6)));
+  if(!L.length)return 0;await KNeed('pdf');
+  for(const x of L.slice(0,3)){const P=await window._caEngine.dbGet(x.id).catch(()=>null);if(!P)continue;if(!(P.secs||[]).length&&!(P.annV>=4)&&window._caEngine.annUpgrade)try{await window._caEngine.annUpgrade(P);}catch(e){}
+    const n=await safe(A,P);if(n)return n;}
+  return 0;
+}
+async function fromFile(A,file){
+  await KNeed('pdf');const ln=await window._annaleReadPdf(file,()=>{},{ocr:true}),qs=window._caEngine.parseAnnale(ln);
+  return qs.secs&&qs.secs.length>1?safe(A,{qs,secs:qs.secs}):-1;
+}
+window.kcAnnSplit=(fid,P)=>{const c=(G('courses',[])||[]).filter(x=>x.folderId===fid),f=(G('folders',[])||[]).find(x=>x.id===fid);return f&&c.length===1?splitBy({f,c:c[0]},P):0;};
+const TRY=new Set();
+function noTh(h){
+  const A=annOne(ALL);if(!A||A.f.oneTh||ALL.length<20)return;
+  const redo=n=>{if(typeof window.renderAnnalesHub==='function'&&D.body.dataset.screen==='annales-hub')window.renderAnnalesHub();if(typeof showNotif==='function')showNotif(n+' thèmes retrouvés dans « '+A.f.name+' »','ok');const m=$('modal-blocks');if(m&&m.classList.contains('open'))window.kcThemesAgain();};
+  h.hidden=false;h.innerHTML=`<div class="k143-h"><span class="mb3-sec">Quels thèmes ?</span></div><div class="k224-nt"><p>Cette annale a été ajoutée d’un seul bloc. Redonne son PDF : je retrouve ses thèmes, tes réponses restent.</p><div><button type="button" class="btn btn-p btn-sm" data-nt="f"><span class="ms">bookmark</span>Retrouver les thèmes</button><button type="button" class="btn btn-g btn-sm" data-nt="x">Elle n’en a pas</button></div></div>`;
+  const say=(t,w)=>{const p=h.querySelector('.k224-nt p');if(p)p.textContent=t;h.querySelectorAll('.k224-nt button').forEach(b=>{b.disabled=!!w;});};
+  h.onchange=h.oninput=h.onkeydown=null;
+  h.onclick=e=>{const b=e.target.closest('[data-nt]');if(!b)return;
+    if(b.dataset.nt==='x'){A.f.oneTh=1;if(typeof saveAll==='function')saveAll();window.kcThemesAgain();return;}
+    const i=D.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.onchange=async()=>{const f=i.files[0];if(!f)return;say('Je lis « '+f.name+' »…',1);
+      try{const n=await fromFile(A,f);if(n>0)redo(n);else say(n<0?'Je ne vois pas de titres de thèmes dans ce PDF.':'Ce PDF n’a pas les mêmes questions que cette annale. Choisis celui que tu avais importé.');}
+      catch(err){console.warn('[thèmes]',err);say('Je n’arrive pas à lire ce PDF.');}};i.click();};
+  if(!TRY.has(A.f.id)){TRY.add(A.f.id);fromLib(A).then(n=>{if(n)redo(n);}).catch(e=>console.warn('[thèmes]',e));}
+}
 
 /* ═════════ 2. Modifier les questions d'une annale ═════════ */
 window.kcAnnEditQs=function(fid){

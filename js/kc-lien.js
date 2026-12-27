@@ -104,7 +104,7 @@ async function gather(kind,id){
     const f=folders.find(x=>x.id===c.folderId);if(f)d.folders.push(cut(f,['lien']));await addCourses(d,[c]);
   }else if(kind==='sub'){   /* un dossier d'une matière */
     const s=subFolders.find(x=>x.id===id),f=s&&folders.find(x=>x.id===s.folderId);if(!f)throw new Error('Ce dossier n’existe plus.');title=s.name;d.kind='subject';
-    d.folders.push(Object.assign(cut(f,['lien']),{name:s.name}));await addCourses(d,courses.filter(c=>c.subFolderId===id));d.courses.forEach(c=>{c.subFolderId=null;});
+    d.folders.push(Object.assign(cut(f,['lien']),{name:s.name}));const In=sfDeep(id);await addCourses(d,courses.filter(c=>In.includes(c.subFolderId)));In.slice(1).forEach(i=>{const z=cut(subFolders.find(x=>x.id===i),['lien','fav']);if(z.pa===id)delete z.pa;d.subs.push(z);});d.courses.forEach(c=>{if(c.subFolderId===id)c.subFolderId=null;});
   }else if(kind==='subject'||kind==='annale'){
     const f=folders.find(x=>x.id===id);if(!f)throw new Error('Ce dossier n’existe plus.');title=f.name;d.folders.push(cut(f,['lien','annaleGroup']));
     subFolders.filter(s=>s.folderId===id).forEach(s=>d.subs.push(cut(s,['lien'])));await addCourses(d,courses.filter(c=>c.folderId===id));
@@ -160,7 +160,7 @@ async function plant(card,d){
       if(folders.some(x=>x.name===fold.name&&isAnn(x)===isAnn(fold)))fold.name=`${fold.name} (${out.by})`;if(fold.caId)fold.caId=mp(fold.caId);folders.push(fold);}
     out.f=fold.id;
   }
-  d.subs.forEach(s=>subFolders.push(Object.assign({},s,{id:mp(s.id),folderId:mp(s.folderId)})));
+  d.subs.forEach(s=>subFolders.push(Object.assign({},s,{id:mp(s.id),folderId:mp(s.folderId)},s.pa?{pa:mp(s.pa)}:null)));
   if(d.courses.length&&!fold){fold={id:nid(),name:'Reçu par lien',color:typeof PAL!=='undefined'?PAL[0]:'#5B8DEF'};folders.push(fold);}
   const subs=new Set(d.subs.map(s=>s.id));
   d.courses.forEach(c=>{const x=Object.assign({},c,{id:mp(c.id),folderId:fold.id,subFolderId:c.subFolderId&&subs.has(c.subFolderId)?mp(c.subFolderId):null,lien:L});if(x.caId){if(M.has(x.caId))x.caId=M.get(x.caId);else delete x.caId;}courses.push(x);if(!out.c)out.c=x.id;});

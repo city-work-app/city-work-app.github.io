@@ -78,12 +78,13 @@ function spMove(){
     if(!SP_HOME&&tb.parentNode&&!tools.contains(tb))SP_HOME={p:tb.parentNode,n:tb.nextSibling};
     const vol=$('kv-qbtn'),ref=vol&&vol.parentNode===tools?vol:tools.querySelector('.kq-chip');
     if(tb.parentNode!==tools||(ref&&tb.nextElementSibling!==ref)){tools.insertBefore(tb,ref||tools.firstChild);}
-    tb.classList.add('kq-in');tb.classList.remove('k91-hid');qoApply();
+    tb.classList.add('kq-in');tb.classList.remove('k91-hid');{const p=$('kmu-pill');if(p&&p.nextElementSibling!==tb)tb.before(p);}qoApply();
   }else if(SP_HOME&&tools&&tools.contains(tb)){
-    if(!window.kcSpHome(tb))SP_HOME.p.appendChild(tb);
+    if(!window.kcSpHome(tb))SP_HOME.p.appendChild(tb);{const p=$('kmu-pill');if(p){tb.after(p);p.style.removeProperty('order');}}
     tb.classList.remove('kq-in');tb.style.removeProperty('order');   /* v94 : le rang du QCM ne suit pas Spotify à l'accueil */
   }
 }
+document.addEventListener('kc-pill',()=>spMove());   /* v224 : la pastille YouTube est aussi dans la barre du QCM, à la place de Spotify */
 new MutationObserver(()=>setTimeout(spMove,40)).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 /* le panneau (« À suivre », volume…) s'ouvre juste sous le lecteur, où qu'il soit */
 (function panelPos(){
@@ -117,7 +118,7 @@ function qbButton(){
   const t=document.querySelector('#screen-quiz .kq-tools');if(!t||$('kq-edit-btn'))return;
   const b=document.createElement('button');b.id='kq-edit-btn';b.type='button';b.className='kq-ib kq-edit';
   b.title='Modifier la barre du haut';b.setAttribute('aria-label','Modifier la barre du haut');b.innerHTML='<span class="ms">tune</span>';
-  b.addEventListener('click',e=>{e.stopPropagation();qeOn(true);});
+  b.addEventListener('click',e=>{e.stopPropagation();qeOn(true);});   /* v224 : re-clic = fini (pris en charge par le clic du mode modification, plus bas) */
   const quit=t.querySelector('.kq-quit');t.insertBefore(b,quit||null);
   qoApply();
 }
@@ -131,10 +132,27 @@ function qoGet(){const a=J(QOK,[]);const o=(Array.isArray(a)?a:[]).flatMap(k=>k=
 function qoApply(){
   const t=document.querySelector('#screen-quiz .kq-tools');if(!t)return;const o=qoGet();
   QO.forEach(([k,,,sel])=>{let el=null;try{el=t.querySelector(sel);}catch(e){}if(el)el.style.order=String(1+o.indexOf(k));});
+  {const p=$('kmu-pill');if(p&&p.parentNode===t)p.style.order=String(1+o.indexOf('sp'));}
   const ts2=t.querySelector(':scope>[onclick*="show-ts"]');if(ts2)ts2.style.order=String(1+o.indexOf('ts'));
   const ed=$('kq-edit-btn');if(ed)ed.style.order=String(o[o.length-1]==='quit'?o.length:60);
+  fitWatch();kqFit();
   window.dispatchEvent(new Event('kc-qbar'));   /* v223 : la pastille de la voix suit sa place */
 }
+/* ── v224 : la barre tient toujours en entier (cours à côté, petit écran). Quand la place manque, dans l'ordre : le titre s'en va (jamais coupé),
+   puis les textes de la musique, les boutons en plus des lecteurs, le « 100 % », le mot « Quitter » (la croix reste), et enfin la barre défile, Quitter toujours visible ── */
+const FITN=6;let FRO=null,FT=null;
+function kqFit(){
+  const bar=$('kq-bar'),t=bar&&bar.querySelector('.kq-tools');if(!bar||!t||!bar.clientWidth)return;
+  const cs=getComputedStyle(bar),W=bar.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),gap=parseFloat(cs.columnGap)||0,
+    x=bar.querySelector(':scope>.kq-only-m'),xw=x&&x.offsetWidth?x.offsetWidth+gap:0,ti=innerWidth<=640?96:150,set=n=>{for(let i=1;i<=FITN;i++)bar.classList.toggle('kqf'+i,i<=n);};
+  let n=0;for(;n<=FITN;n++){set(n);if(n===FITN)break;if(t.offsetWidth+xw+(n?0:gap+ti)<=W+.5)break;}
+}
+function fitWatch(){
+  const bar=$('kq-bar'),t=bar&&bar.querySelector('.kq-tools');if(!t||FT===t||typeof ResizeObserver!=='function')return;FT=t;
+  FRO=new ResizeObserver(kqFit);FRO.observe(bar);const all=()=>{[...t.children].forEach(c=>FRO.observe(c));};all();
+  new MutationObserver(()=>{all();kqFit();}).observe(t,{childList:true});
+}
+window.kcQbarFit=kqFit;
 window.kcQbarApply=qoApply;window.kcQbarMenu=b=>qbMenu(b);   /* v141 : aussi depuis Paramètres > QCM */
 function qbMenu(btn){
   let m=$('kq-qb-pop');if(m){m.remove();return;}
@@ -188,10 +206,11 @@ function qePop(on){
   p.style.top=Math.round(y)+'px';p.style.left=Math.round(Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left+r.width/2-p.offsetWidth/2)))+'px';p.scrollTop=top;
 }
 function qeOn(on){
-  if(!on){if(!QE)return;clearInterval(QE.tm);QE=null;document.body.classList.remove('kqe');qePop(false);const t=$('kq-qe-tool'),a=$('kq-qe-add');if(t)t.remove();if(a)a.remove();
+  const eb=$('kq-edit-btn'),lb=v=>{if(!eb)return;eb.setAttribute('aria-pressed',v?'true':'false');eb.title=v?'Terminer : revenir à la barre normale':'Modifier la barre du haut';eb.setAttribute('aria-label',eb.title);};
+  if(!on){if(!QE)return;clearInterval(QE.tm);QE=null;document.body.classList.remove('kqe');lb(false);qePop(false);const t=$('kq-qe-tool'),a=$('kq-qe-add');if(t)t.remove();if(a)a.remove();
     document.querySelectorAll('#screen-quiz [data-qe]').forEach(e=>{delete e.dataset.qe;const m=e.querySelector(':scope>.kc-tb-rm');if(m)m.remove();});return;}
   if(QE||scr()!=='quiz')return;const old=$('kq-qb-pop');if(old)old.remove();
-  QE={pop:false,tm:setInterval(qeDeco,400)};document.body.classList.add('kqe');qeDeco();
+  QE={pop:false,tm:setInterval(qeDeco,400)};document.body.classList.add('kqe');lb(true);qeDeco();
   const t=document.createElement('div');t.id='kq-qe-tool';t.className='kh-etool';
   t.innerHTML=`<span class="ms">open_with</span><span class="kh-etool-t"><b>Modifie ta barre</b><small>« − » enlève, « + » ajoute, glisse pour déplacer</small></span><button type="button" class="btn btn-g" data-qe-r><span class="ms">restart_alt</span>Comme au début</button><button type="button" class="btn btn-p" data-qe-x><span class="ms">check</span>Terminé</button>`;
   document.body.appendChild(t);
@@ -209,9 +228,10 @@ function qeDrag(el,e){
 }
 document.addEventListener('pointerdown',e=>{if(!QE)return;const t=e.target.closest&&e.target;if(!t)return;
   if(QE.pop&&!t.closest('#kq-qe-pop,#kq-qe-add,.kc-tb-rm'))qePop(false);
-  if(!t.closest('#kq-bar'))return;e.stopPropagation();if(e.button>0||t.closest('.kc-tb-rm,#kq-qe-add'))return;e.preventDefault();const el=t.closest('[data-qe]');if(el)qeDrag(el,e);},true);
+  if(!t.closest('#kq-bar'))return;e.stopPropagation();if(e.button>0||t.closest('.kc-tb-rm,#kq-qe-add,#kq-edit-btn'))return;e.preventDefault();const el=t.closest('[data-qe]');if(el)qeDrag(el,e);},true);
 document.addEventListener('click',e=>{if(!QE)return;const t=e.target;if(!t.closest)return;
   if(t.closest('[data-qe-x]')){qeOn(false);return;}
+  if(t.closest('#kq-edit-btn')){e.preventDefault();e.stopPropagation();qeOn(false);return;}
   if(t.closest('[data-qe-r]')){SS(QBK,'[]');SS(QOK,'[]');const S=S3();if(S)['view','voice','amb','pal','edit','mus'].forEach(k=>S.pinKey('quiz',k,false));qbApply();qoApply();document.querySelectorAll('#screen-quiz [data-qe]').forEach(x=>{const m=x.querySelector(':scope>.kc-tb-rm');if(m)m.remove();});qeDeco();qePop(QE.pop);return;}
   const a=t.closest('[data-qadd]');if(a){qeAdd(a.dataset.qadd);return;}
   if(!t.closest('#kq-bar'))return;e.preventDefault();e.stopPropagation();const m=t.closest('[data-qrm]');if(m)qeRm(m.dataset.qrm);else if(t.closest('#kq-qe-add'))qePop(!QE.pop);},true);

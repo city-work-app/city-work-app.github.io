@@ -154,14 +154,14 @@ function pageUnits(p,list){
       const u=mk(p,r.a,cells.map(c=>c.t).join(' | '),sec,title,'r',r);u.rt=txt;u.hdr=Object.values(HD).join(' ');u.cells=cells;u.tb=p+'.'+n;u.nc=G.length;out.push(u);
     });
   });
-  numUnits(p,list,A,out,title,H);
+  numUnits(p,list,A,out,title,H);romUnits(p,list,A,out,title,H);
   out.sort((a,b)=>a.y-b.y||a.x-b.x);
   return out;
 }
 /* v220 : un chiffre écrit seul (« 50-60% » en gros, s.num) + l'étiquette qu'il chiffre → une unité « 50-60% · Institucionalizados : En pacientes que residen… ».
    Étiquette : sur la même ligne (« Tasa de éxitos   60-90 % »), sinon juste en dessous, sinon juste au-dessus. Surlignés : le chiffre et son étiquette. */
 function numUnits(p,list,A,out,title,H){
-  const N=list.filter(s=>s.num&&!s.user&&s.r&&s.r[0]).map(s=>({s,i:0,t:String(s.t).trim(),x0:s.r[0][0],y0:s.r[0][1],x1:s.r[0][2],y1:s.r[0][3],h:s.r[0][3]-s.r[0][1]}));
+  const N=list.filter(s=>s.num&&!s.rom&&!s.user&&s.r&&s.r[0]).map(s=>({s,i:0,t:String(s.t).trim(),x0:s.r[0][0],y0:s.r[0][1],x1:s.r[0][2],y1:s.r[0][3],h:s.r[0][3]-s.r[0][1]}));
   N.forEach(n=>{
     const mid=(n.y0+n.y1)/2,big=n.h>H*1.25,free=l=>!N.some(o=>o!==n&&ov(o,l)>0&&(l.y0>n.y0?o.y0>n.y0+n.h*.4&&o.y0<l.y0:o.y0<n.y0-n.h*.4&&o.y0>l.y0));
     const row=()=>{const L=A.filter(l=>Math.abs((l.y0+l.y1)/2-mid)<Math.min(l.h,n.h)*.55);const le=L.filter(l=>l.x1<=n.x0+.01).sort((a,b)=>b.x1-a.x1)[0],ri=L.filter(l=>l.x0>=n.x1-.01).sort((a,b)=>a.x0-b.x0)[0];return le&&n.x0-le.x1<.4?le:ri&&ri.x0-n.x1<.12?ri:null;};
@@ -173,6 +173,24 @@ function numUnits(p,list,A,out,title,H){
     const lab=joinT(T.map(l=>l.t)),first=T[0].x1<=n.x0+.01||T[0].y0<n.y0-n.h*.4,u=mk(p,first?T.concat(n):[n].concat(T),(first?lab.replace(/:$/,'')+': '+n.t:n.t+' '+lab)+(D.length?' ('+joinT(D.map(l=>l.t))+')':''),'',title,'s',{y0:Math.min(n.y0,l0.y0),x0:Math.min(n.x0,l0.x0)});
     u.num=1;out.push(u);
   });
+}
+/* v224 : tableau « Grado | Descripción » dont la 1re colonne n'a que des chiffres romains (s.rom, cours-annales.js) → une unité par ligne : « Grado IV: Prolapso total fuera del plano vulvar (grave) ».
+   Le texte à droite est coupé en cases (blancs) ; chaque case va au chiffre le plus proche en hauteur. */
+function romUnits(p,list,A,out,title,H){
+  const N=list.filter(s=>s.rom&&!s.user&&s.r&&s.r[0]).map(s=>({s,i:0,hy:s.hy||0,t:String(s.t).trim(),x0:s.r[0][0],y0:s.r[0][1],x1:s.r[0][2],y1:s.r[0][3],h:s.r[0][3]-s.r[0][1]}));if(N.length<2)return;
+  const C=[];N.forEach(n=>{const c=C.find(c=>Math.abs((c[0].x0+c[0].x1-n.x0-n.x1)/2)<.03);if(c)c.push(n);else C.push([n]);});
+  C.forEach(c=>{if(c.length<2)return;c.sort((a,b)=>a.y0-b.y0);
+    const gap=med(c.slice(1).map((n,i)=>n.y0-c[i].y0)),nx=Math.min(1,...C.filter(d=>d!==c&&d[0].x0>c[0].x1).map(d=>d[0].x0)),y0=c[0].y0-gap*.5,y1=c[c.length-1].y1+gap*.8;
+    const L=A.filter(l=>l.x0>=c[0].x1-.004&&l.x0<nx&&l.y1>y0&&l.y0<y1&&!(c[0].hy&&(l.y0+l.y1)/2<c[0].hy));if(!L.length)return;
+    const cols=[];L.slice().sort((a,b)=>a.x0-b.x0).forEach(l=>{const k=cols.find(k=>Math.min(k.x1,l.x1)-Math.max(k.x0,l.x0)>.002);if(k){k.x1=Math.max(k.x1,l.x1);k.a.push(l);}else cols.push({x0:l.x0,x1:l.x1,a:[l]});});
+    if(cols[0].x0-c[0].x1>.22)return;                      /* trop loin : les chiffres d'un dessin, pas la 1re case d'une ligne */
+    const G=new Map(c.map(n=>[n,[]]));
+    cols.forEach(k=>{const B=[];k.a.sort((a,b)=>a.y0-b.y0).forEach(l=>{const b=B[B.length-1];if(b&&l.y0-b.y1<l.h*.55){b.a.push(l);b.y1=l.y1;}else B.push({a:[l],y0:l.y0,y1:l.y1});});
+      const mid=n=>(n.y0+n.y1)/2,to=(y)=>c.reduce((b,n)=>Math.abs(mid(n)-y)<Math.abs(mid(b)-y)?n:b,c[0]);
+      if(B.length>=c.length-1)B.forEach(b=>{const n=c.find(n=>mid(n)>=b.y0&&mid(n)<=b.y1)||to((b.y0+b.y1)/2);if(Math.abs(mid(n)-(b.y0+b.y1)/2)<gap*.75)G.get(n).push(...b.a);});
+      else k.a.forEach(l=>{const n=c.filter(n=>n.y0<=l.y0+l.h*.5).pop();if(n&&l.y0-n.y0<gap*1.6)G.get(n).push(l);});});   /* lignes serrées : la case commence en face du chiffre */
+    G.forEach((a,n)=>{if(!a.length)return;const s=a.slice().sort((x,y)=>cols.findIndex(k=>k.a.includes(x))-cols.findIndex(k=>k.a.includes(y))||x.y0-y.y0),t=joinT(s.map(l=>l.t));if(t.replace(/[^a-zA-ZÀ-ÿ]/g,'').length<6)return;
+      const u=mk(p,[n].concat(s),(n.s.hc?n.s.hc+' ':'')+n.t.replace(/[().:\]]/g,'')+': '+t,'',title,'s',{y0:Math.min(n.y0,...s.map(l=>l.y0)),x0:n.x0});u.num=1;u.rom=1;out.push(u);});});
 }
 /* phrases d'un bloc : point suivi d'une majuscule, puce ; une phrase très courte reste avec sa voisine */
 const isO=l=>!!(l.a&&l.a[0].s.ocr);   /* v202 : ligne lue dans une image : la puce n'est pas lue → une majuscule = un nouveau point de la liste */
@@ -226,7 +244,21 @@ function fixLig(U){
 /* ───────── 2. Note par les mots ───────── */
 const FILL=new Set('siguientes siguiente afirmacion correcta correcto incorrecta incorrecto falsa falso verdadera cierta respuesta respuestas respecto senala indica cierto cual cuales donde cuando como porque paciente mujer varon hombre nino persona principal tipo caracteriza corresponde describe ocurre significa designa llama suele puede deben debe diferencia mejor frecuente mas menos quelle quel quels laquelle lequel suivantes suivante which following'.split(' '));
 const cut6=w=>w.length>6?w.slice(0,6):w;
-function tk(t){return E().toks(t).map(cut6).concat((String(t||'').match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>'#'+x.replace(',','.')));}
+function tk(t){const r=romTk(t),k=E().toks(t).map(cut6);return (r.length?k.filter(w=>!/^(?:x{0,2}(?:ix|iv|v?i{1,3}|v|x))$/.test(w)):k).concat((String(t||'').match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>'#'+x.replace(',','.')),r);}
+/* v224 : chiffres romains. « grado IV », « Grado 4 », « estadio III-IV », une case « II » → @4, @3 @4, @2. Une lettre seule (I, V, X) ne compte qu'après grado / tipo / fase… , dans une suite (« I y II », « I-II ») ou seule dans sa case. */
+const RV={I:1,V:5,X:10},rv=s=>{let n=0;for(let i=0;i<s.length;i++)n+=RV[s[i]]<(RV[s[i+1]]||0)?-RV[s[i]]:RV[s[i]];return n;};
+const RN='X{0,2}(?:IX|IV|V?I{1,3}|V|X)|XX',RK='(?:[Gg]rad[oe]?|GRADO|[Dd]egr[ée]|[Tt]ipo|TIPO|[Tt]ype|[Ee]stad[ií]o|ESTADIO|[Ss]tade|[Ss]tage|[Ff]ase|FASE|[Pp]hase|[Cc]lasse?|CLASE|[Nn]ivel|[Nn]iveau|[Ll]evel|[Gg]rupo|[Gg]roupe|[Zz]on[ae]|[Cc]ategor[ií]a|[Ff]actor|[Ff]acteur|[Pp]ar(?:es)?|[Nn]ervios?|[Nn]erfs?|NYHA|ASIA)s?';
+const RX1=new RegExp('(?<![A-Za-zÀ-ÿ0-9.])(?:'+RN+')(?![A-Za-zÀ-ÿ0-9]|\\.[A-Za-z])','g'),RX2=new RegExp('^\\s*[(]?(?:'+RN+')[).:]?\\s*(?:$|[|:])'),RX3=new RegExp('(?:^|[^A-Za-zÀ-ÿ])'+RK+'\\s*$'),RX4=new RegExp('(?:^|[^A-Za-zÀ-ÿ])'+RK+'\\s+(\\d)(?:\\s?(?:[-–/,]|y|e|et|and)\\s?(\\d))?(?![\\d.,%]*\\d)(?!\\s?(?:%|º|°|ml|cm|mm|kg|min|h\\b))','g');
+function romTk(t){
+  t=String(t||'');const out=new Set();let m;
+  if(/[IVX]/.test(t)){const L=[];RX1.lastIndex=0;while((m=RX1.exec(t)))L.push({s:m[0],a:m.index,b:m.index+m[0].length});
+    const alone=RX2.test(t);let ok=false;
+    L.forEach((x,i)=>{const pr=L[i-1],near=(p,q)=>p&&q&&/^\s?(?:[-–\/,]|,?\s?(?:y|e|et|o|u|ou|a|à|and|or|to))\s?$/.test(t.slice(p.b,q.a));
+      const key=RX3.test(t.slice(Math.max(0,x.a-14),x.a)),ch=near(pr,x);ok=key||ch&&ok;
+      if(x.s.length>1||ok||alone&&!i||near(x,L[i+1])&&L[i+1].s.length>1||ch&&pr.s.length>1)out.add('@'+rv(x.s));});}
+  RX4.lastIndex=0;while((m=RX4.exec(t))){out.add('@'+(+m[1]));if(m[2])out.add('@'+(+m[2]));}
+  return [...out];
+}
 const FILL6=new Set([...FILL].map(w=>E&&w).map(cut6));
 /* v202 : mots composés : « vesicoesfinteriana » compte aussi pour « vesical » et « esfínter », « neuromuscular » pour « muscular » (seulement si ces mots existent dans le cours) */
 function compound(U,D){
@@ -461,7 +493,11 @@ const conOf=W=>{const S=new Set(),M=con();W.forEach(x=>(M.get(x)||[]).forEach(i=
 function conU(o,n){const K=o._k||(o._k=[]);return K[n]||(K[n]=(d=>({W:conOf(d.W),C:conOf(d.C)}))(lexOf(o).D[n]));}
 /* « no », « sin », « ausencia de »… : la ligne dit le contraire de la réponse */
 const NOX=/\b(?:no|sin|ausencia|ausentes?|nunca|falta|carece|ni|ningun[ao]?|pas|sans|absence|jamais|aucune?|not|without|never|absent)\b/;
-const isMeta=a=>META.test(a)&&(tk(a).filter(x=>!FILL6.has(x)).length<2||/^(?:todas|ninguna)\s+(?:las\s+)?(?:anteriores|son|es)\b/i.test(a));
+/* v224 : réponse faite SEULEMENT de mots passe-partout : « Ninguno de los anteriores », « Aucune de ces réponses », « None of the above », « Todas son correctas », « A y B »… : aucune ligne du cours ne lui appartient */
+const MW=new Set('ellos ellas eux elles them ninguna ninguno ningun ningunas ningunos nada todo toda todas todos ambas ambos dos tres las los la lo el de del estas estos esas esos otras otros anteriores anterior opcion opciones respuesta respuestas afirmacion afirmaciones alternativas propuestas mencionadas mencionados citadas citados es son esta correcta correctas correcto correctos falsa falsas falso falsos verdadera verdaderas verdadero cierta ciertas cierto ciertos valida validas incorrecta incorrectas no ni y e o u a b c d f aucun aucune rien tout toutes tous les des ces cette reponse reponses proposition propositions precedente precedentes precedents ci dessus est sont juste justes exacte exactes correcte correctes fausse fausses vraie vraies ne n et ou deux trois none all both neither either nor of the above these those answer answers option options are is correct true false and or'.split(' '));
+const allMeta=a=>{const w=fd(strip(a)).replace(/[^a-zñ]+/g,' ').trim().split(' ').filter(Boolean);return w.length>0&&w.some(x=>/^(?:ning|nada|tod|amb|aucun|rien|tou|none|all$|both|neither|dos$|deux$)/.test(x))&&w.every(x=>MW.has(x));};
+const none=a=>/^\W*(?:ning[uú]n|nada|aucun|rien|none|neither|(?:todas|todos|toutes|tous|all)\b.*\b(?:fals|incorrect|fauss|faux|wrong))/i.test(strip(a))&&allMeta(a);
+const isMeta=a=>allMeta(a)||META.test(a)&&(tk(a).filter(x=>!FILL6.has(x)).length<2||/^(?:todas|ninguna)\s+(?:las\s+)?(?:anteriores|son|es)\b/i.test(a));
 /* meilleures lignes de ces pages pour chaque réponse → [{i,u,c,v,un}] ; c = part des mots de la réponse retrouvés, un = la ligne dit l'inverse */
 function byOption(o,P,opts,pages){
   const c0=P.ci,L=lexOf(o),M=con(),Qs=new Set(tk(P.text)),ix=x=>L.has(x)?L.idf(x):3.5,has=(x,W,K)=>W.has(x)||x.length<7&&x.length>4&&/[aoe]$/.test(x)&&['a','o','e',''].some(z=>W.has(x.slice(0,-1)+z))?1:(M.get(x)||[]).some(i=>K.has(i))?.75:0;   /* « diurnos » = « diurna » */
@@ -509,6 +545,9 @@ function option(q,segs,i,opt){
   const L=lexOf(o),key=[...new Set(tk(UNNEG(q.question)))].filter(x=>!FILL6.has(x)&&L.has(x)).sort((x,y)=>L.idf(y)-L.idf(x))[0],on=p=>near.has(p)||!key||o.U.some(u=>u.p===p&&!u.rep&&L.D[u.n].W.has(key));
   const far=new Set();o.U.forEach(u=>{if(!near.has(u.p)&&ok(u.p))far.add(u.p);});const w=(byOption(o,P,ans,far)[i]||[])[0];
   if(w&&w.c>=.75&&on(w.u.p))return out(w.u,w.v,false);
+  /* v224 : « Prolapso grado IV » : le mot ET son nombre sont écrits ensemble dans le thème → c'est bien de cette réponse que parle la ligne, même si la page ne reprend pas la question */
+  const B=[...new Set(tk(a))].filter(x=>!FILL6.has(x));if(w&&w.c>=.95&&B.length>1&&B.some(x=>/^[#@]/.test(x))&&B.some(x=>!/^[#@]/.test(x))){
+    const e=byOption(o,P,ans,far)[i].find(x=>x.c>=.95&&x.v>=w.v-.05&&!/(?:\b[IVX]+|\d)\s?[-–—\/]\s?(?:[IVX]+\b|\d)/.test(x.u.t))||w;return out(e.u,e.v,false);}   /* « grado IV » seul plutôt que « grado III-IV » */
   return good&&on(good.p)&&(r.ev!=null?r.ev>=.4:r.c>=.4)?{p:good.p,ids:good.ids,cut:good.cut,sure:false,v:good.v}:null;
 }
 /* v220 : une réponse cliquée doit montrer SA ligne. Liste à puces « o » de Word lue comme un seul bloc → on garde seulement la puce qui contient les mots de la réponse.
@@ -555,5 +594,5 @@ function pagesOk(qs,segs,pagesOf){
   let a=0,b=0,k=0;X.forEach((x,i)=>{a+=cov(x.w,x.p);[7,13,29].forEach(j=>{const y=X[(i*j+j)%X.length];if(y.p!==x.p){b+=cov(x.w,y.p);k++;}});});
   a/=X.length;b=k?b/k:0;return {ok:a>=.25&&a>=b*2.2||a>=.45,a,b,n:X.length};
 }
-window.KREF={tight,mend,proofs,option,byOption,proof,own,pagesOk,known,imgPages,feats,lexOf,drop:segs=>MEM.delete(segs),llm,llmPrompt,llmRead,units,rank,pick,prep,decide,utext,queries,parts,toHit,pageUnits,CFG,isC,textOf:h=>h.us.map(u=>u.t).join(' / ')};
+window.KREF={none,isMeta,tight,mend,proofs,option,byOption,proof,own,pagesOk,known,imgPages,feats,lexOf,drop:segs=>MEM.delete(segs),llm,llmPrompt,llmRead,units,rank,pick,prep,decide,utext,queries,parts,toHit,pageUnits,CFG,isC,textOf:h=>h.us.map(u=>u.t).join(' / ')};
 })();

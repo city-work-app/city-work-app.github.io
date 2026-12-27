@@ -35,7 +35,7 @@ function poolOf(key){
 function cfAll(){return G('conceptFolders',[])||[];}
 function descIds(id){const all=cfAll(),out=[id];for(let i=0;i<out.length;i++)all.forEach(f=>{if(f.parentId===out[i]&&!out.includes(f.id))out.push(f.id);});return out;}
 function isRootF(f){return !f.parentId||!cfAll().some(x=>x.id===f.parentId);}
-function kidsOf(id){return cfAll().filter(f=>f.parentId===id);}
+function kidsOf(id){return cfAll().filter(f=>f.parentId===id).sort((a,b)=>(b.fav?1:0)-(a.fav?1:0));}
 function ancestors(id){const all=cfAll(),out=[];let f=all.find(x=>x.id===id),n=0;while(f&&f.parentId&&n++<20){const p=all.find(x=>x.id===f.parentId);if(!p)break;out.unshift(p);f=p;}return out;}
 function treeOrder(){const all=cfAll(),out=[];const walk=(f,d)=>{out.push([f,d]);all.filter(x=>x.parentId===f.id).forEach(k=>walk(k,d+1));};all.filter(isRootF).forEach(f=>walk(f,0));return out;}
 function folderOptions(sel,skip){
@@ -291,13 +291,15 @@ function folderCard(key,name,icon,items,color,subs,fin,own){
   return K.tile({cls:'fcx-k'+(SEL&&SEL.has(key)?' fcx-on':'')+(fin?' k178-fin':''),attr:`onclick="fcxFoldClick(event,'${key}')"${ed?` draggable="true" data-fkey="${key}"`:''}`,name,tr:!ed&&key==='__none__',
     pv:`<span class="k178-cd${due&&!fin?' due':''}"${color?` style="--dc:${esc(color)}"`:''}><i>${fin?'<span class="ms">check</span>':due?due:nw?nw:items.length?'<span class="ms">check</span>':'<span class="ms">add</span>'}</i></span>${ed?'<span class="k178-ck" aria-hidden="true"><span class="ms">check</span></span>':''}`,
     meta:`${K.pl(items.length,'carte')}${subs?` · ${K.pl(subs,'dossier')}`:''}${due?` · <span class="k178-due">${due} à revoir</span>`:nw&&nw===items.length?' · jamais vues':nw?` · ${nw} jamais vue${nw>1?'s':''}`:''}`,
-    acts:own?'':`${items.length?`<button type="button" class="k178-m k178-go" title="Réviser" aria-label="Réviser" onclick="event.stopPropagation();fcxStartKey('${key}')"><span class="ms">play_arrow</span></button>`:''}${K.mb(`onclick="event.stopPropagation();fcxFoldMenu(this,'${key}')"`,'Options')}`});
+    acts:own?'':`${items.length?`<button type="button" class="k178-m k178-go" title="Réviser" aria-label="Réviser" onclick="event.stopPropagation();fcxStartKey('${key}')"><span class="ms">play_arrow</span></button>`:''}${ed?K.fav.btn((cfAll().find(x=>x.id===key)||{}).fav,`onclick="event.stopPropagation();fcxFav('${key}')"`):''}${K.mb(`onclick="event.stopPropagation();fcxFoldMenu(this,'${key}')"`,'Options')}`});
 }
+/* v224 : paquet ou dossier favori (f.fav) */
+window.fcxFav=function(k){const f=cfAll().find(x=>x.id===k);if(!f)return;if(f.fav)delete f.fav;else f.fav=1;try{saveAll();}catch(e){}renderAFCList();window.k178.fav.say(f.name,f.fav);};
 window.fcxFoldMenu=function(b,key){
   const ed=!key.startsWith('__'),L=[['edit_note','Modifier les cartes',()=>fceOpen(key)],['add','Ajouter des cartes',()=>fceOpen(key,null,{add:true})],['auto_awesome','Ajouter avec une IA',()=>fcxAI(key)]];
   L.unshift(['open_in_full','Ouvrir',()=>afcOpenView(key)]);
   if(ed){const f=cfAll().find(x=>x.id===key)||{};
-    L.push('-',['create_new_folder','Ajouter un paquet dedans',()=>fcxNewSubfolder(key)],['edit','Renommer',()=>renameF(key)],['drive_file_move','Ranger dans un dossier…',()=>fcxEditFolder(key)],['palette','Couleur…',()=>colorF(key,b)],['task_alt',f.fin?'Remettre à réviser':'Marquer comme terminé',()=>finF([key],!f.fin)],['checklist','Sélectionner',()=>{fcxSelectMode(true);fcxFoldClick(null,key);}],'-',['delete','Supprimer',()=>fcxDeleteFolders([key]),'bad']);}
+    L.push('-',['create_new_folder','Ajouter un dossier dedans',()=>fcxNewSubfolder(key)],window.k178.fav.item(f.fav,()=>fcxFav(key)),['edit','Renommer',()=>renameF(key)],['drive_file_move','Ranger dans un dossier…',()=>fcxEditFolder(key)],['palette','Couleur…',()=>colorF(key,b)],['task_alt',f.fin?'Remettre à réviser':'Marquer comme terminé',()=>finF([key],!f.fin)],['checklist','Sélectionner',()=>{fcxSelectMode(true);fcxFoldClick(null,key);}],'-',['delete','Supprimer',()=>fcxDeleteFolders([key]),'bad']);}
   if(window.kcLienItem&&(ed||key==='__none__')){const i=L.indexOf('-');L.splice(i<0?L.length:i,0,window.kcLienItem('fc',key));}
   if(window.kcAhMenu)kcAhMenu(b,L);else fceOpen(key);
 };
@@ -350,13 +352,13 @@ function hubList(){
     const op=!!q||!!FF||!K.shut('f:'+key);
     return K.fold(Object.assign({name,open:op,head:`onclick="fcxHeadClick(event,'${key}')"`,meta:tiles.length?`${K.pl(tiles.length,'paquet')} · ${K.pl(new Set(tiles.flatMap(x=>x.items)).size,'carte')}`:'Vide',p:info(items).p,play:items.length?`onclick="event.stopPropagation();fcxStartKey('${key}')"`:'',
       body:vis.length?K.grid('f:'+key,vis.map(card),SA||!!FF):K.hollow('Dossier vide. Glisse un paquet ici, ou ⋯ → « Ajouter des cartes ».')},o||{}));};
-  const roots=cf.filter(isRootF),live=roots.filter(f=>!f.fin),isDir=f=>kidsOf(f.id).length>0||!(byF[f.id]||[]).length;
-  let html='';
-  live.filter(isDir).forEach(f=>{const own=byF[f.id]||[],kids=kidsOf(f.id).filter(k=>!k.fin).map(T);
+  const finS=finSet(),roots=cf.filter(isRootF),live=roots.filter(f=>!f.fin),isDir=f=>kidsOf(f.id).length>0||!(byF[f.id]||[]).length;
+  let html=q||FF||SEL?'':K.fav.sec('f',cf.filter(f=>f.fav&&!finS.has(f.id)).map(T).map(card));
+  live.filter(isDir).sort((a,b)=>(b.fav?1:0)-(a.fav?1:0)).forEach(f=>{const own=byF[f.id]||[],kids=kidsOf(f.id).filter(k=>!k.fin).map(T);
     if(own.length)kids.unshift({key:f.id,name:'Cartes du dossier',items:own,own:1,color:hue(f)});
-    html+=fold(f.id,f.name||'Dossier',kids,deep(f.id),{color:f.color||(window.kcDirCol?window.kcDirCol({},roots.indexOf(f)):''),hcls:'fcx-hd'+(SEL&&SEL.has(f.id)?' fcx-on':''),head:`draggable="true" data-fkey="${f.id}" onclick="fcxHeadClick(event,'${f.id}')"`,menu:`onclick="event.stopPropagation();fcxFoldMenu(this,'${f.id}')"`,battr:`data-fdrop="${f.id}"`,extra:'<span class="k178-ck" aria-hidden="true"><span class="ms">check</span></span>'});});
+    html+=fold(f.id,f.name||'Dossier',kids,deep(f.id),{fav:f.fav,color:f.color||(window.kcDirCol?window.kcDirCol({},roots.indexOf(f)):''),hcls:'fcx-hd'+(SEL&&SEL.has(f.id)?' fcx-on':''),head:`draggable="true" data-fkey="${f.id}" onclick="fcxHeadClick(event,'${f.id}')"`,menu:`onclick="event.stopPropagation();fcxFoldMenu(this,'${f.id}')"`,battr:`data-fdrop="${f.id}"`,extra:'<span class="k178-ck" aria-hidden="true"><span class="ms">check</span></span>'});});
   const free=live.filter(f=>!isDir(f)).map(T);if(byF.__none__)free.push({key:'__none__',name:'Cartes sans dossier',items:byF.__none__});
-  if(free.length)html+=fold('__free__',html?'Sans dossier':'Mes paquets',free,[].concat(...free.map(x=>x.items)),{icon:'inbox',sys:1,sec:'data-fdrop="root"',play:''});
+  if(free.length)html+=fold('__free__',live.some(isDir)?'Sans dossier':'Mes paquets',free,[].concat(...free.map(x=>x.items)),{icon:'inbox',sys:1,sec:'data-fdrop="root"',play:''});
   const byC={};fcs().forEach(f=>{(byC[f.courseId]=byC[f.courseId]||[]).push({...f,type:'flashcard'});});
   const cs=G('courses',[])||[],ck=Object.keys(byC).map(id=>{const c=cs.find(x=>x.id===id);return {key:'__course_'+id,name:c?c.name:'Cours supprimé',items:byC[id]};});
   if(ck.length)html+=fold('__crs__','Flashcards de cours',ck,[].concat(...ck.map(x=>x.items)),{icon:'menu_book',sys:1,play:''});

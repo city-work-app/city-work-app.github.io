@@ -158,7 +158,7 @@ function pageButtons(){
 let CM=null;
 function cmClose(){if(CM){CM.remove();CM=null;}}
 function place(m,x,y){const w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.round(Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.round(y+h>innerHeight-8?Math.max(8,y-h):y)+'px';}
-window.kcMenuAt=(x,y,i)=>openMenu(x,y,i);
+window.kcMenuAt=(x,y,i,b)=>{const o=CMO;CMO=null;if(b&&o&&b.contains(o.t)&&Date.now()-o.at<900)return;openMenu(x,y,i);};let CMO=null;   /* v224 : re-cliquer sur le même bouton ferme son menu */
 function openMenu(x,y,items){
   cmClose();
   const m=D.createElement('div');m.className='k133-cm';m.setAttribute('role','menu');
@@ -167,7 +167,7 @@ function openMenu(x,y,items){
   m.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const it=items[+b.dataset.i];cmClose();try{it.f();}catch(err){console.warn(err);}});
   m.addEventListener('contextmenu',e=>e.preventDefault());
 }
-D.addEventListener('pointerdown',e=>{if(CM&&!CM.contains(e.target))cmClose();},true);
+D.addEventListener('pointerdown',e=>{if(CM&&!CM.contains(e.target)){CMO={t:e.target,at:Date.now()};cmClose();}},true);
 D.addEventListener('keydown',e=>{if(e.key==='Escape'&&CM){cmClose();e.stopPropagation();}},true);
 addEventListener('blur',cmClose);addEventListener('resize',cmClose);D.addEventListener('scroll',cmClose,true);
 

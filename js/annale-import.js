@@ -562,8 +562,14 @@ function decide(qs,keys){
 }
 /* v99 / v100 : trois lecteurs ; on garde celui qui trouve le plus de questions complètes (le lecteur « annale propre » gagne à égalité : il connaît « Cours : p. 12 ») */
 function analyse(lines){
+  let E0=null;const r=analyse0(lines,e=>{E0=e;});
+  /* v224 : les thèmes écrits dans l'annale (gros titres) → une rubrique par thème, comme pour une annale reliée à un cours */
+  try{const S=E0&&E0.secs||[];if(S.length>1&&window.kcAnnThemeMap){const of=window.kcAnnThemeMap(E0);r.qs.forEach(q=>{const s=q.sec!=null?q.sec:of(q.text,q.correct>=0&&q.answers[q.correct]);if(s!=null)q.sec=s;});r.qs.secs=S.filter(s=>r.qs.some(q=>q.sec===s.i)).map(s=>({i:s.i,title:s.title}));}}catch(e){console.warn('[annale-import] thèmes',e);}
+  return r;
+}
+function analyse0(lines,seen){
   const r=parse(lines),full=L=>L.filter(q=>q.answers.length>=2&&clean(q.text).length>3).length,good=L=>L.filter(q=>q.correct>=0&&q.answers.length>=2).length,sc=L=>full(L)+good(L)*.6;
-  let E=null,U=null;try{E=window._caEngine&&window._caEngine.parseAnnale(lines);}catch(e){console.warn('[annale-import]',e);}
+  let E=null,U=null;try{E=window._caEngine&&window._caEngine.parseAnnale(lines);if(E)seen(E);}catch(e){console.warn('[annale-import]',e);}
   try{U=parseAny(lines);}catch(e){console.warn('[annale-import]',e);}
   const su=U?sc(U.qs):0,sr=sc(r.qs),se=E?sc(E):0;
   if(E&&E.length&&se>=Math.max(su,sr)*.94&&(E.some(q=>q.coursP&&q.coursP.length)||se>Math.max(su,sr)))return unNote(fromDoc(E));
@@ -579,7 +585,7 @@ function fromDoc(E){
     if(q.nic)ex.push('Pas dans le cours'+(q.correct>=0?' : réponse probable':''));
     if(q.coursP&&q.coursP.length)ex.push('Cours : p. '+q.coursP.join(', '));
     if(!one){if(q.correct<0)st.todo++;else st.doc++;}
-    return {num:q.num,text:q.text,answers:q.answers.map(a=>({text:a})),correct:one?-1:q.correct,one,warn:'',expl:ex.join(' · '),page:q.page};
+    return {num:q.num,text:q.text,answers:q.answers.map(a=>({text:a})),correct:one?-1:q.correct,one,warn:'',expl:ex.join(' · '),page:q.page,sec:q.sec};
   });
   return {qs,stats:st,via:'doc'};
 }
@@ -631,13 +637,14 @@ function showReview(){
   $('apdf-body').innerHTML=`
     <div class="apdf-sum">
       <div class="apdf-chip ok"><span class="ms">task_alt</span><b>${ok}</b> question${ok>1?'s':''} prête${ok>1?'s':''}</div>
+      ${(QS.secs||[]).length>1?`<div class="apdf-chip"><span class="ms">bookmark</span><b>${QS.secs.length}</b> thèmes trouvés</div>`:''}
       ${todo?`<button type="button" class="apdf-chip todo" data-act="todo" title="Aller à la prochaine"><span class="ms">help</span><b>${todo}</b> à vérifier</button>`:''}
       ${src.length?`<small>Bonnes réponses trouvées ${esc(src.join(', '))}.${one?` ${one} question${one>1?'s n’ont':' n’a'} qu’une seule réponse dans le PDF : pas de QCM possible, ignorée${one>1?'s':''}.`:''}</small>`:''}
       ${STATS.ocr?`<small>${STATS.ocr} page${STATS.ocr>1?'s':''} scannée${STATS.ocr>1?'s':''} : le texte a été lu sur l’image, relis les questions avant de valider.</small>`:''}
       ${window.KAI&&todo?`<button type="button" class="apdf-chip ai" data-act="ai" title="IA gratuite de Google : propose la bonne réponse des questions en orange"><span class="ms">auto_awesome</span>Proposer les réponses manquantes</button>`:''}${window.KAI&&STATS.ocr?`<button type="button" class="apdf-chip ai" data-act="airead" title="L’IA relit les images : plus précis qu’une lecture automatique"><span class="ms">document_scanner</span>Mieux lire avec l’IA</button>`:''}
     </div>
     <label class="apdf-name"><span>Nom de l’annale</span><input id="apdf-name" maxlength="80" value="${esc(name)}"></label>
-    <div class="apdf-list" id="apdf-list">${QS.map(card).join('')}</div>
+    <div class="apdf-list" id="apdf-list">${QS.map((q,i)=>{const s=(QS.secs||[]).length>1&&(!i||QS[i-1].sec!==q.sec)&&QS.secs.find(x=>x.i===q.sec);return (s?`<h4 class="apdf-th" translate="no">${esc(s.title||'Thème '+s.i)}</h4>`:'')+card(q,i);}).join('')}</div>
     <div class="apdf-foot">
       <small id="apdf-skip">${todo?`Clique sur la bonne réponse des questions en orange (sinon elles seront ignorées).`:'Tout est prêt ! Tu peux cliquer sur une autre réponse pour corriger.'}</small>
       <div class="apdf-actions">
@@ -687,15 +694,18 @@ function save(mode){
   const name=clean($('apdf-name')&&$('apdf-name').value)||'Annale';
   const fid=uid(),cid=uid();
   folders.push({id:fid,name,color:'#5B8DEF',icon:'📄',isAnnale:true});
-  courses.push({id:cid,folderId:fid,subFolderId:null,name});
-  const created=keep.map(q=>({id:uid(),courseId:cid,question:q.text,answers:q.answers.map(a=>a.text),correct:q.correct,expl:q.expl||''}));
+  /* v224 : un thème = une rubrique (avant : tout dans un seul bloc, donc pas de choix des thèmes dans « Réviser ») */
+  const T=(QS.secs||[]).filter(s=>keep.some(q=>q.sec===s.i)),cof=new Map();
+  if(T.length>1)T.forEach(s=>{const id=uid();cof.set(s.i,id);courses.push({id,folderId:fid,subFolderId:null,name:String(s.title||('Thème '+s.i)).slice(0,120)});});
+  if(T.length<2||keep.some(q=>!cof.has(q.sec)))courses.push({id:cid,folderId:fid,subFolderId:null,name:T.length>1?'Autres questions':name});
+  const created=keep.map(q=>({id:uid(),courseId:cof.get(q.sec)||cid,question:q.text,answers:q.answers.map(a=>a.text),correct:q.correct,expl:q.expl||''}));
   questions.push(...created);
   if(typeof saveAll==='function')saveAll();
   close();
   if(typeof renderAnnalesHub==='function')renderAnnalesHub();
-  notify(`Annale « ${name} » créée : ${created.length} question${created.length>1?'s':''}`,'ok');
+  notify(`Annale « ${name} » créée : ${created.length} question${created.length>1?'s':''}${T.length>1?', '+T.length+' thèmes':''}`,'ok');
   if(mode==='none')return;
-  try{curF=fid;curC=cid;curSF=null;rBack='matiere';}catch(e){}
+  try{curF=fid;curC=created[0].courseId;curSF=null;rBack='matiere';}catch(e){}
   window._matiereSource='annales-hub';
   if(typeof launchS==='function')launchS(created.slice(),name,false,false,false,false,mode==='exam');
 }

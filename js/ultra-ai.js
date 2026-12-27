@@ -211,7 +211,7 @@ function folderOptions(cur){
     const n=C.filter(c=>c.folderId===f.id).length;if(!n)return;
     const sfs=SF.filter(x=>x.folderId===f.id);
     h+=`<optgroup label="${esc(f.name)}${arch(f.id)?' (terminée)':''}">`+opt('f:'+f.id,f.name+' · toute la matière · '+n+' cours')+
-      sfs.map(sf=>{const k=C.filter(c=>c.subFolderId===sf.id).length;return k?opt('s:'+sf.id,'Dossier « '+sf.name+' » · '+k+' cours'):'';}).join('')+'</optgroup>';
+      sfs.map(sf=>{const S=sfDeep(sf.id),k=C.filter(c=>S.includes(c.subFolderId)).length;return k?opt('s:'+sf.id,'Dossier « '+sf.name+' » · '+k+' cours'):'';}).join('')+'</optgroup>';
   });
   return h;
 }
@@ -261,7 +261,7 @@ window.uaPickFolder=function(val){
   let cs=[],name='';
   if(val==='all'){cs=C.filter(c=>{const f=F.find(x=>x.id===c.folderId);return f&&f.type!=='annales'&&!f.isAnnale&&!(typeof isFolderArchived==='function'&&isFolderArchived(f.id));});name='Toutes mes matières';}
   else if(val[0]==='f'){const f=F.find(x=>x.id===val.slice(2));if(!f)return;cs=C.filter(c=>c.folderId===f.id);name=f.name;}
-  else{const sf=SF.find(x=>x.id===val.slice(2));if(!sf)return;cs=C.filter(c=>c.subFolderId===sf.id);const f=F.find(x=>x.id===sf.folderId);name=(f?f.name+' › ':'')+sf.name;}
+  else{const sf=SF.find(x=>x.id===val.slice(2));if(!sf)return;const S=sfDeep(sf.id);cs=C.filter(c=>S.includes(c.subFolderId));const f=F.find(x=>x.id===sf.folderId);name=(f?f.name+' › ':'')+sf.name;}
   const ids=new Set(cs.map(c=>c.id));
   const bo=id=>{try{return typeof isBoycotted==='function'&&isBoycotted(id);}catch(e){return false;}};
   const qs=Q.filter(q=>ids.has(q.courseId)&&!bo(q.id));

@@ -86,7 +86,7 @@ function mMaps(a,b,mine){
    Toute liste d'objets avec un `id` (ou `ts`) est réunie élément par élément, en comparant avec la dernière version commune (kp_sync_b_<clé> = {id: empreinte}) :
    ajouté d'un côté → gardé ; supprimé d'un côté et pas touché de l'autre → supprimé ; supprimé ici mais modifié là-bas → gardé ;
    modifié des deux côtés → le plus récent. Sans version commune (1re connexion) : on garde tout. Marche aussi pour toute nouvelle liste ajoutée au site. */
-const OBJ=/^(kcu_diff|kcu_qstats|kcu_fc_spaced|kcu_fav|kcu_boycott|kcu_archived|kcu_kc|kcu_img_prog|kp_plans|kp_rp_log|kp_rp_st|kp_rp_x|kp_rp_xt|kp_pdf_kind|kp_resumes|kp_ah_done|kp_ann_lk|kp_exo_lv|kp_exo_h|kp_exo_cit|kp_exo_cits|kp_copies|kp_papiers|kp_palais)$/;
+const OBJ=/^(kcu_diff|kcu_qstats|kcu_fc_spaced|kcu_fav|kcu_boycott|kcu_archived|kcu_kc|kcu_img_prog|kp_plans|kp_rp_log|kp_rp_st|kp_rp_x|kp_rp_xt|kp_pdf_kind|kp_resumes|kp_ah_done|kp_favs|kp_ann_lk|kp_exo_lv|kp_exo_h|kp_exo_cit|kp_exo_cits|kp_copies|kp_papiers|kp_palais)$/;
 const NOLIST=/^(kcu_city$|kcu_resume$|kcu_maps$|kcu_maps_trash$|kcu_map_|kimg_)/;
 const isO=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const idOf=x=>isO(x)?(x.id!=null?String(x.id):x.ts!=null?'t'+x.ts:null):null;

@@ -137,9 +137,10 @@ window.kcDirColor=function(cur,b,set,title){
 const rid=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const tab=()=>window.kcAhTab?window.kcAhTab():'annales';
 const rerender=()=>{if(typeof window.renderAnnalesHub==='function')window.renderAnnalesHub();};
-window.kcAhDirNew=async function(t,thenMove){
+const openUp=(l,id)=>{if(id)window.k178.tree(l).anc(id).concat(l.find(x=>x.id===id)||[]).forEach(g=>{g.open=true;});};
+window.kcAhDirNew=async function(t,thenMove,pa){
   t=t||tab();const n=await kcPrompt('Nom du dossier','',{ok:'Créer',icon:'create_new_folder'});if(!n||!n.trim())return null;
-  const l=dirs(t),g={id:rid(),name:n.trim().slice(0,60),open:true};l.push(g);saveDirs(t,l);
+  const l=dirs(t),g={id:rid(),name:n.trim().slice(0,60),open:true};if(pa){g.pa=pa;openUp(l,pa);}l.push(g);saveDirs(t,l);
   if(thenMove)setDir(thenMove,g.id);
   rerender();notify(`Dossier « ${g.name} » créé${thenMove?'':(t==='sujets'?' · glisse un sujet':' · glisse un cours')+' dessus, ou ⋯ → Ranger dans un dossier'}`,'ok');return g;
 };
@@ -147,10 +148,10 @@ window.kcAhDirToggle=function(t,gid){const l=dirs(t),g=l.find(x=>x.id===gid);if(
 async function dirRename(t,gid){const l=dirs(t),g=l.find(x=>x.id===gid);if(!g)return;const n=await kcPrompt('Nouveau nom du dossier',g.name);if(!n||!n.trim())return;g.name=n.trim().slice(0,60);saveDirs(t,l);rerender();}
 async function dirDelete(t,gid){const l=dirs(t),g=l.find(x=>x.id===gid);if(!g)return;
   const ok=typeof kcConfirm==='function'?await kcConfirm(`Supprimer le dossier « ${g.name} » ? Les cours qu’il contient ne sont pas supprimés : ils reviennent dans « Sans dossier ».`,{ok:'Supprimer le dossier',danger:true}):true;
-  if(!ok)return;saveDirs(t,l.filter(x=>x.id!==gid));const m=dmap();Object.keys(m).forEach(k=>{if(m[k]===gid)delete m[k];});SS(MK,JSON.stringify(m));rerender();}
+  if(!ok)return;saveDirs(t,l.filter(x=>x.id!==gid).map(x=>{if(x.pa===gid){if(g.pa)x.pa=g.pa;else delete x.pa;}return x;}));const m=dmap();Object.keys(m).forEach(k=>{if(m[k]===gid)delete m[k];});SS(MK,JSON.stringify(m));rerender();}
 function moveMenu(t,pid,b){
-  const l=dirs(t),cur=dmap()[pid];
-  const items=l.map(g=>[g.id===cur?'check':'folder',g.name,()=>{setDir(pid,g.id);const x=dirs(t),gg=x.find(y=>y.id===g.id);if(gg&&gg.open===false){gg.open=true;saveDirs(t,x);}rerender();notify(`Rangé dans « ${g.name} »`,'ok');}]);
+  const l=dirs(t),cur=dmap()[pid],TR=window.k178.tree(l);
+  const items=TR.order().map(([g])=>[g.id===cur?'check':'folder',TR.path(g.id),()=>{setDir(pid,g.id);const x=dirs(t);openUp(x,g.id);saveDirs(t,x);rerender();notify(`Rangé dans « ${g.name} »`,'ok');},'','',1]);
   if(cur)items.push(['folder_off','Sortir du dossier',()=>{setDir(pid,null);rerender();}]);
   if(items.length)items.push('-');
   items.push(['create_new_folder','Nouveau dossier…',()=>window.kcAhDirNew(t,pid)]);
@@ -171,7 +172,7 @@ function setFin(ids,v,quiet){
 window.kcAhFin={set:setFin,is:id=>!!finMap()[id]};
 window.kcAhDoneToggle=function(){SS('kp_ah_done_open',LS('kp_ah_done_open','0')==='1'?'0':'1');rerender();};
 /* v178 : tout avec les cartes de dossier communes (kc-pages-type.js). Fermé : les tuiles ne sont pas dans la page (« Tout sélectionner » ne les prend donc pas) */
-window.kcAhRunDir=(t,gid)=>{const A=window.kcAhData(),m=dmap(),F=finMap(),g=dirs(t).find(x=>x.id===gid),ps=(A[t]||[]).filter(x=>(gid?m[x.id]===gid:!m[x.id])&&!F[x.id]);window.kcAhRunQs(window.kcAhLinkedQs(ps),g?g.name:'Cours reliés');};
+window.kcAhRunDir=(t,gid)=>{const A=window.kcAhData(),m=dmap(),F=finMap(),g=dirs(t).find(x=>x.id===gid),S=new Set(gid?window.k178.tree(dirs(t)).deep(gid):[]),ps=(A[t]||[]).filter(x=>(gid?S.has(m[x.id]):!m[x.id])&&!F[x.id]);window.kcAhRunQs(window.kcAhLinkedQs(ps),g?g.name:'Cours reliés');};
 if(typeof _list==='function'){
   window.kcAhList=function(t,X,hit,empty){
     if(t==='annales'||!X||!X[t]||!X[t].length&&!dirs(t).length)return _list.apply(this,arguments);
@@ -183,14 +184,17 @@ if(typeof _list==='function'){
       else{q=L.reduce((s,x)=>s+(x.n||0),0);if(t==='sujets'&&q)p=Math.round(L.reduce((s,x)=>s+x.c.ok,0)/q*100);}
       return {meta:`${K.pl(L.length,W[0],W[1])} · ${K.pl(q,t==='pdf'?'page':'question')}`,p,run};};
     const cards=(key,L)=>K.grid(t+':'+key,window.kcAhCards(t,L),SA);
-    const dir=(g,gi,items,vis,open,o)=>{const I=info(items);return K.fold(Object.assign({name:g.name,color:dcol(g,gi),open,cls:'ah-grp',sec:`data-dir="${g.id}"`,head:`data-ddrop="${g.id}" onclick="kcAhDirToggle('${t}','${g.id}')"`,meta:I.meta,p:I.p,
-      play:I.run?`onclick="event.stopPropagation();kcAhRunDir('${t}','${g.id}')"`:'',menu:`data-ahm="dir" data-id="${g.id}"`,mcls:'ah-mb',battr:`data-ddrop="${g.id}"`,
-      body:vis.length?cards(g.id,vis):K.hollow(`Dossier vide. Glisse ${t==='pdf'?'un PDF':t==='sujets'?'un sujet':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».`)},o||{}));};
+    /* v224 : dossiers dans des dossiers : L = liste où puiser (en cours ou terminés), nh = le nom d'un dossier au-dessus correspond à la recherche */
+    const TR=K.tree(gs),IN=new Map(gs.map(g=>[g.id,new Set(TR.deep(g.id))])),inn=(L,g)=>L.filter(x=>IN.get(g.id).has(m[x.id])),colD=g=>g.color||(TR.up(g.id)?colD(TR.up(g.id)):dcol(g,gs.indexOf(g)));
+    const dir=(g,L,done,up)=>{const nh=up||hit(g.name)||done&&!isQ,items=L.filter(x=>m[x.id]===g.id),vis=nh?items:items.filter(x=>hit(x.name)),KD=TR.kids(g.id).filter(k=>!done||inn(L,k).length),sub=KD.map(k=>dir(k,L,done,nh)).join('');
+      if(isQ&&!vis.length&&!sub&&(done||!nh))return '';
+      const open=isQ||g.open!==false,I=info(inn(L,g)),nf=done?0:inn(fin,g).length;return K.fold({name:g.name,fav:g.fav,color:colD(g),open,cls:'ah-grp',sec:`data-dir="${g.id}"`,head:`data-ddrop="${g.id}" onclick="kcAhDirToggle('${t}','${g.id}')"`,meta:(KD.length?K.pl(KD.length,'dossier')+' · ':'')+I.meta+(nf?` · ${nf} terminé${nf>1?'s':''}`:''),p:I.p,
+      play:I.run&&!done?`onclick="event.stopPropagation();kcAhRunDir('${t}','${g.id}')"`:'',menu:`data-ahm="dir" data-id="${g.id}"`,mcls:'ah-mb',battr:`data-ddrop="${g.id}"`,
+      body:sub+(vis.length?cards(g.id,done?vis.map(x=>Object.assign({},x,{finG:''})):vis):KD.length?'':K.hollow(nf?'Tout est terminé dans ce dossier.':`Dossier vide. Glisse ${t==='pdf'?'un PDF':t==='sujets'?'un sujet':'un cours'} ici, ou ⋯ → « Ranger dans un dossier ».`))});};
     /* v164 : dossier dont tous les cours sont finis = il part en entier dans « Terminés » */
-    const over=g=>fin.some(x=>m[x.id]===g.id)&&!all.some(x=>m[x.id]===g.id);
-    let html='';
-    gs.forEach((g,gi)=>{if(over(g))return;const items=all.filter(x=>m[x.id]===g.id),nf=fin.filter(x=>m[x.id]===g.id).length,vis=hit(g.name)?items:items.filter(x=>hit(x.name));
-      if(isQ&&!vis.length&&!hit(g.name))return;const I=nf?{meta:`${info(items).meta} · ${nf} terminé${nf>1?'s':''}`}:null;html+=dir(g,gi,items,vis,isQ||g.open!==false,I);});
+    const over=g=>inn(fin,g).length>0&&!inn(all,g).length;
+    let html=SA||X.nodone?'':K.fav.sec(t,window.kcAhCards(t,all.filter(x=>K.fav.is(x.id))));
+    TR.roots().forEach(g=>{if(!over(g))html+=dir(g,all);});
     const free=all.filter(x=>!m[x.id]||!valid.has(m[x.id])),loose=free.filter(x=>hit(x.name)),k='l:'+t;
     if(loose.length||(!isQ&&(free.length||gs.length&&all.length))){const I=info(free);
       html+=K.fold({name:gs.length?'Sans dossier':t==='pdf'?'Mes PDF':t==='sujets'?'Mes sujets':'Mes cours reliés',icon:'inbox',sys:1,open:isQ||!K.shut(k),head:`data-ddrop="" onclick="k178.flip('${k}')"`,meta:I.meta,p:I.p,play:I.run?`onclick="event.stopPropagation();kcAhRunDir('${t}','')"`:'',battr:'data-ddrop=""',body:loose.length?cards('',loose):K.hollow('Tout est rangé.')});}
@@ -199,7 +203,7 @@ if(typeof _list==='function'){
     /* terminés : par dossier entier quand il est fini, sinon à la suite */
     const finV=fin.filter(x=>hit(x.name)||(x.finG&&hit(x.finG)));
     if(finV.length){const open=isQ||LS('kp_ah_done_open','0')==='1',rest=new Set(finV);let h='';
-      if(open)gs.forEach((g,gi)=>{if(!over(g))return;const A=finV.filter(x=>m[x.id]===g.id);if(!A.length)return;A.forEach(x=>rest.delete(x));h+=dir(g,gi,A,A.map(x=>Object.assign({},x,{finG:''})),isQ||g.open!==false,{play:''});});
+      if(open)TR.roots().forEach(g=>{if(!over(g))return;const A=inn(finV,g);if(!A.length)return;A.forEach(x=>rest.delete(x));h+=dir(g,finV,1);});
       html+=K.fold({name:'Déjà fait',icon:'check_circle',sys:1,open,cls:'k178-done',head:'onclick="kcAhDoneToggle()"',meta:K.pl(isQ?finV.length:fin.length,W[0],W[1]),body:open?h+(rest.size?cards('fin',[...rest]):''):''});}
     return html||empty('search_off');
   };
@@ -210,15 +214,16 @@ window.kcAhMenuX=function(k,id,b){
   const t=tab();
   if(k==='dir'){
     /* v163 : terminer (ou remettre) tous les cours du dossier */
-    const A=window.kcAhData?window.kcAhData():{},mp=dmap(),In=(A[t]||[]).filter(x=>mp[x.id]===id).map(x=>x.id),todo=In.filter(i=>!finMap()[i]),w=t==='pdf'?'les PDF':t==='sujets'?'les sujets':'les cours';
+    const A=window.kcAhData?window.kcAhData():{},mp=dmap(),S=new Set(window.k178.tree(dirs(t)).deep(id)),In=(A[t]||[]).filter(x=>S.has(mp[x.id])).map(x=>x.id),todo=In.filter(i=>!finMap()[i]),w=t==='pdf'?'les PDF':t==='sujets'?'les sujets':'les cours';
     const fi=!In.length?[]:[todo.length?['task_alt',`Marquer ${w} comme terminés`,()=>setFin(todo,true)]:['undo',`Remettre ${w} à réviser`,()=>setFin(In,false)]];
-    window.kcAhMenu(b,[...fi,['edit','Renommer le dossier',()=>dirRename(t,id)],['palette','Couleur du dossier…',()=>setTimeout(()=>dirColor(t,id,b),0)],...(t==='sujets'?[]:[['checklist','Sélectionner',()=>window.kcAhSelect&&window.kcAhSelect(id)]]),'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
+    const G=dirs(t).find(x=>x.id===id)||{},chg=f=>{const l=dirs(t),g=l.find(x=>x.id===id);if(!g)return;f(g,l);saveDirs(t,l);rerender();return g;};
+    window.kcAhMenu(b,[...fi,['create_new_folder','Ajouter un dossier dedans',()=>window.kcAhDirNew(t,null,id)],window.k178.fav.item(G.fav,()=>{const g=chg(g=>{if(g.fav)delete g.fav;else g.fav=1;});if(g)window.k178.fav.say(g.name,g.fav,1);}),'-',['edit','Renommer le dossier',()=>dirRename(t,id)],['drive_file_move','Ranger dans un autre dossier…',()=>window.k178.dirMenu(b,dirs(t),id,to=>chg((g,l)=>{if(to)g.pa=to;else delete g.pa;openUp(l,to);}))],['palette','Couleur du dossier…',()=>setTimeout(()=>dirColor(t,id,b),0)],...(t==='sujets'?[]:[['checklist','Sélectionner',()=>window.kcAhSelect&&window.kcAhSelect(id)]]),'-',['delete','Supprimer le dossier',()=>dirDelete(t,id),'bad']]);return;}
   if(typeof _menuX!=='function')return;
   const real=window.kcAhMenu;
   window.kcAhMenu=function(btn,items){
     const i=items.indexOf('-'),add=['drive_file_move','Ranger dans un dossier…',()=>moveMenu(t,id,btn)];
     const it=items.slice();if(i>=0)it.splice(i,0,add);else it.push(add);
-    if(t!=='annales'){const f=!!finMap()[id];it.splice(1,0,[f?'undo':'task_alt',f?'Remettre à réviser':'Marquer comme terminé',()=>setFin([id],!f)]);}
+    if(t!=='annales'){const f=!!finMap()[id];it.splice(1,0,[f?'undo':'task_alt',f?'Remettre à réviser':'Marquer comme terminé',()=>setFin([id],!f)],window.k178.fav.item(window.k178.fav.is(id),()=>window.k178.fav.tog(id,finName(id))));}
     window.kcAhMenu=real;return real(btn,it);
   };
   try{_menuX.apply(this,arguments);}finally{window.kcAhMenu=real;}

@@ -723,6 +723,7 @@ window.kcHomeEdit=function(on){
   on=on===undefined?!EDIT:!!on;
   if(on===EDIT){if(on)decorate();return;}
   EDIT=on;document.body.classList.toggle('kh-editing',on);
+  document.querySelectorAll('#screen-home .kh-head-actions [onclick*="kcHomeEdit"]').forEach(b=>{b.setAttribute('aria-pressed',on?'true':'false');b.title=on?'Terminer : revenir à la page normale':'Déplacer les cadres';b.setAttribute('aria-label',on?'Terminer la modification':'Personnaliser l’accueil');});
   if(on){if(document.body.dataset.screen!=='home'&&typeof showScreen==='function')showScreen('home');hStart();close(1);applyNav();decorate();toolbar(true);hBtns();}
   else{undecorate();toolbar(false);close();}
   fitSoon(260);
@@ -873,6 +874,7 @@ function onEditUp(e){
   const d=DG;DG=null;
   window.removeEventListener('pointermove',onEditMove);window.removeEventListener('pointerup',onEditUp);window.removeEventListener('pointercancel',onEditUp);
   d.gh.remove();d.el.classList.remove('kh-dragging');document.body.classList.remove('kh-grabbing');
+  if(d.kind==='top'&&d.el.dataset.tb==='a:edit'&&!d.last&&!d.out){kcHomeEdit(false);return;}   /* v224 : re-clic sur « Personnaliser la page » = fini */
   if(d.kind==='top'&&d.out){tbRemove(d.el.dataset.tb);decorateTop();if(typeof showNotif==='function')showNotif('Enlevé de la barre · le bouton + permet de le remettre','ok');}
   if(d.kind==='nav'){
     const c=navCfg(),groups=c.groups.map(g=>({label:g.label,items:[]}));let cur=groups[0];

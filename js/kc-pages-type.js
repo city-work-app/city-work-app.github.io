@@ -46,7 +46,7 @@ const K=window.k178={esc,pl,nf,small,acq,redraw,
   /* name déjà sans HTML ; meta = HTML ; play, menu, head, sec = attributs HTML */
   fold(o){
     const sys=o.sys;   /* « Sans dossier », « Terminés » : icône grise */
-    return `<section class="k178-f${o.open?' open':''}${sys?' sys':''}${o.cls?' '+o.cls:''}"${o.sec?' '+o.sec:''}${o.color?` style="--dc:${esc(o.color)}"`:''}>
+    return `<section class="k178-f${o.open?' open':''}${sys?' sys':''}${o.fav?' k224-ff':''}${o.cls?' '+o.cls:''}"${o.sec?' '+o.sec:''}${o.color?` style="--dc:${esc(o.color)}"`:''}>
       <header class="k178-h${o.hcls?' '+o.hcls:''}" role="button" tabindex="0" aria-expanded="${!!o.open}" ${o.head||''}><span class="k178-sq${sys?' sys':''}">${ic(o.icon||'folder')}</span>
         <div class="k178-ft"><b${sys?'':' translate="no"'}${o.nattr?' '+o.nattr:''}>${esc(o.name)}</b><small><span>${o.meta||''}</span>${o.p!=null?`<span class="k178-sep"> · </span>${acq(o.p)}`:''}</small></div>
         ${o.play?`<button type="button" class="k178-all" ${o.play}>${ic('play_arrow')}Tout réviser</button>`:''}${o.menu?`<button type="button" class="k178-m${o.mcls?' '+o.mcls:''}" ${o.menu} aria-label="Options du dossier" title="Options du dossier">${ic('more_horiz')}</button>`:''}<span class="ms k178-chev" aria-hidden="true">expand_more</span>${o.extra||''}</header>
@@ -62,9 +62,40 @@ const K=window.k178={esc,pl,nf,small,acq,redraw,
   empty:(i,t,s,btn)=>`<div class="k178-e"><span class="k178-sq">${ic(i)}</span><b>${t}</b><p>${s}</p>${btn||''}</div>`,
   none:()=>K.empty('search_off','Aucun résultat','Essaie un autre mot.')
 };
+/* ▌ v224 : dossiers dans des dossiers + favoris, mêmes règles partout
+     K.tree(liste, champ)  dossiers [{id, pa, fav}] → roots(), kids(id), deep(id) (lui + tout ce qu'il contient), anc(id), top(id), order() [[f, profondeur]], path(id) « A › B »
+                           (une boucle A dans B dans A, possible après une synchro, redevient deux dossiers normaux ; favoris d'abord)
+     K.dirMenu(bouton, liste, id, ranger, champ)  menu « Ranger dans un autre dossier »
+     K.fav  éléments favoris (kp_favs = {id: date}) : is, tog, item (ligne de menu), btn (étoile d'une tuile), sec (« Tes favoris » en haut de la page) ; un dossier favori = f.fav, affiché en premier avec une étoile */
+K.tree=function(L,key){
+  key=key||'pa';const by=new Map(L.map(f=>[f.id,f])),raw=f=>f[key]&&f[key]!==f.id&&by.get(f[key])||null;
+  const up=f=>{const p=raw(f),S=new Set();let x=p;while(x&&!S.has(x.id)){if(x.id===f.id)return null;S.add(x.id);x=raw(x);}return p;};
+  const PA=new Map(L.map(f=>[f.id,up(f)])),so=A=>A.map((f,i)=>[f,i]).sort((a,b)=>(b[0].fav?1:0)-(a[0].fav?1:0)||a[1]-b[1]).map(x=>x[0]);
+  const T={up:id=>PA.get(id)||null,roots:()=>so(L.filter(f=>!PA.get(f.id))),kids:id=>so(L.filter(f=>{const p=PA.get(f.id);return p&&p.id===id;})),
+    deep(id){const o=[id];for(let i=0;i<o.length;i++)L.forEach(f=>{const p=PA.get(f.id);if(p&&p.id===o[i]&&!o.includes(f.id))o.push(f.id);});return o;},
+    anc(id){const o=[];let p=PA.get(id);while(p&&!o.includes(p)){o.unshift(p);p=PA.get(p.id);}return o;},
+    top:id=>T.anc(id)[0]||by.get(id),path:id=>T.anc(id).concat(by.get(id)||[]).map(f=>f.name).join(' › '),
+    order(){const o=[],w=(f,d)=>{o.push([f,d]);T.kids(f.id).forEach(k=>w(k,d+1));};T.roots().forEach(f=>w(f,0));return o;}};
+  return T;
+};
+K.dirMenu=function(b,L,id,set,key){
+  const T=K.tree(L,key),bad=new Set(T.deep(id)),cur=T.up(id),A=T.order().filter(x=>!bad.has(x[0].id)).map(([f])=>[cur&&cur.id===f.id?'check':'folder',T.path(f.id),()=>set(f.id),'','',1]);
+  if(cur)A.push(...(A.length?['-']:[]),['folder_off','Sortir de « '+cur.name+' »',()=>set(null)]);
+  if(!A.length)A.push(['info','Crée d’abord un autre dossier',()=>{}]);
+  window.kcAhMenu(b,A);
+};
+K.fav={key:'kp_favs',is:id=>!!J('kp_favs')[id],
+  say(n,on,dir){if(typeof showNotif==='function')showNotif(on?dir?`« ${n} » est en favori : affiché en premier`:`« ${n} » est en haut de la page, dans tes favoris`:`« ${n} » n’est plus dans tes favoris`,'ok');},
+  tog(id,n){const o=J('kp_favs'),on=!o[id];if(on)o[id]=Date.now();else delete o[id];JS('kp_favs',o);redraw();K.fav.say(n||'Ce document',on);},
+  item:(on,fn)=>['star',on?'Retirer de tes favoris':'Mettre en favori',fn],
+  btn:(on,attr)=>`<button type="button" class="k178-m k141-st k224-st${on?' on':''}" ${attr} aria-pressed="${!!on}" title="${on?'Retirer de tes favoris':'Mettre en favori'}" aria-label="${on?'Retirer de tes favoris':'Mettre en favori'}">${ic('star')}</button>`,
+  sec(key,A){if(!A.length)return '';const s=K.shut('fav:'+key);return `<section class="k224-fav"><div class="fcx-sec k141-fh${s?' shut':''}"><h2 data-k224favs="${esc(key)}" role="button" tabindex="0" aria-expanded="${!s}">${ic('star')}Tes favoris<em>${A.length}</em><span class="ms k142-chev" aria-hidden="true">expand_more</span></h2></div>${s?'':K.grid('fav:'+key,A)}</section>`;}
+};
+D.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;let b=t.closest('[data-k224fav]');if(b){e.stopPropagation();e.preventDefault();const n=b.closest('.k178-tl'),x=n&&n.querySelector('.k178-tt>b>span');K.fav.tog(b.dataset.k224fav,x?x.textContent:'');return;}
+  b=t.closest('[data-k224favs]');if(b){e.stopPropagation();K.flip('fav:'+b.dataset.k224favs);}},true);
 D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-k178more]');if(!b)return;e.stopPropagation();const o=J(MORE),k=b.dataset.k178more;if(o[k])delete o[k];else o[k]=1;JS(MORE,o);redraw();},true);
 /* clavier : Entrée / Espace sur un dossier ou une tuile = clic */
-D.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target;if(!t.matches||!t.matches('.k178-h,.k178-tl'))return;e.preventDefault();e.stopImmediatePropagation();t.click();});
+D.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target;if(!t.matches||!t.matches('.k178-h,.k178-tl,[data-k224favs]'))return;e.preventDefault();e.stopImmediatePropagation();t.click();});
 /* téléphone ↔ ordinateur : 4 ou 12 tuiles */
 let was=small(),t=0;addEventListener('resize',()=>{if(small()===was)return;was=small();clearTimeout(t);t=setTimeout(redraw,150);});
 /* gains de fin de séance (cartes mentales, flashcards) */

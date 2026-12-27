@@ -801,7 +801,11 @@ function foFind(q,i){
   /* rien de précis : la bonne réponse garde le passage de la question ; pour une autre lettre, on montre où le cours parle du sujet, en le disant */
   return H.length&&!ST.abs?{p:H[0].p,ids:H[0].ids,cut:ST.cut,weak:true,subj:!c}:null;
 }
-function foSet(q,i){try{let h=foFind(q,i);const K=window.KREF;if(h&&!h.subj&&K&&K.tight&&!(i===q.correct&&ST.hits[0]&&ST.hits[0].manual))h=K.tight(ST.rec.segs,h,(q.answers||[])[i]);ST.fo={id:q.id,i,h};}catch(e){console.warn('[study] réponse',e);ST.fo={id:q.id,i,h:null};}}
+function foSet(q,i){const a0=(q.answers||[])[i],KM=window.KREF;
+  /* v224 : « Ninguno de los anteriores », « Aucune de ces réponses » : aucune ligne ne parle d'elle → rien de surligné, pas de lettre */
+  if(KM&&KM.none&&KM.none(a0)&&!(i===q.correct&&ST.hits[0]&&ST.hits[0].manual)){ST.fo={id:q.id,i,h:null,nn:1};return;}
+  if(KM&&KM.isMeta&&KM.isMeta(a0)&&i===q.correct){ST.fo=null;return;}   /* « Todas son correctas » : toute la question */
+  try{let h=foFind(q,i);const K=window.KREF;if(h&&!h.subj&&K&&K.tight&&!(i===q.correct&&ST.hits[0]&&ST.hits[0].manual))h=K.tight(ST.rec.segs,h,(q.answers||[])[i]);ST.fo={id:q.id,i,h};}catch(e){console.warn('[study] réponse',e);ST.fo={id:q.id,i,h:null};}}
 function foShow(scroll){
   const h=foHit();ST.shown=true;renderHits();redrawAll();setTimeout(ocrRun,500);if(!h||!scroll)return;const pg=ST.pages[h.p-1];if(!pg)return;
   if(onlyOn())onlyApply([h.p]);pgNow(pg);const R=hitRects(h,h.cut);spotGo(pg,R.length?Math.min(...R.map(r=>r[1])):0,R.length?Math.max(...R.map(r=>r[3])):.03);
@@ -966,6 +970,7 @@ function renderHits(){
   if(ST.mode!=='pdf'||!ST.rec){el.innerHTML='';return;}
   if(ST.pick){el.innerHTML=`<div class="kst-pickbar"><span class="ms">ads_click</span><span>Glisse la souris sur les mots pour surligner exactement la phrase, ou clique sur un passage pour le prendre en entier. Re-clique dessus pour l’enlever.</span>${(()=>{const q=curQ();return q&&ST.rec&&((ST.rec.links||{})[q.id]||[]).length?'<button type="button" class="btn btn-g btn-sm" data-st="unpick" title="Effacer tout ce que tu as surligné pour cette question"><span class="ms">delete</span>Tout effacer</button>':'';})()}<button type="button" class="btn btn-p btn-sm" data-st="pick">Terminé</button></div>`;return;}
   const answered=!!curA();
+  if(ST.fo&&answered&&ST.fo.nn){el.innerHTML=`<div class="kst-hitrow k220-r"><b class="k220-l${ST.fo.i===curQ().correct?' ok':''}" translate="no">${LTR(ST.fo.i)}</b><span>Aucune des autres réponses : rien à montrer dans le cours.</span><button type="button" class="kst-lnk" data-st="foall">Toute la question</button></div>`;return;}
   if(ST.fo&&answered&&LTR(ST.fo.i)){const f=ST.fo,h=f.h,q=curQ(),oc=OC.rec===ST.rec&&OC.rec&&!h?`<em class="kst-llm k207-oc">${ocrTxt()}</em>`:'';
     el.innerHTML=`<div class="kst-hitrow k220-r${h&&h.weak?' k207-w':''}"><b class="k220-l${f.i===q.correct?' ok':''}" translate="no">${LTR(f.i)}</b><span>${h?(h.subj?'Pas de ligne pour cette réponse. Le sujet est ici :':h.weak?'Peut-être ici :':'Dans le cours :'):'Ton cours ne parle pas de cette réponse.'}</span>${h?`<button type="button" class="on" data-st="fogo">p. ${h.p}</button>`:''}${oc}<button type="button" class="kst-lnk" data-st="foall">Toute la question</button></div>`;return;}
   if(!hlOn()&&!ST.reveal){el.innerHTML=`<div class="kst-hitrow none"><span class="ms">visibility_off</span><span>Surlignages cachés</span><button type="button" data-st="reveal">Montrer pour cette question</button></div>`;return;}
@@ -1008,7 +1013,7 @@ function goTo(q,force){
   const wo=wantO(q);ST.fo=null;
   if(ST.mode==='fiche'){ficheHit(q,true,wo?wo.i:null);return;}
   computeHits(q);ST.shown=false;setTimeout(ocrRun,500);
-  if(wo){foSet(q,wo.i);foShow(true);if(!ST.fo.h)notify(`Ton cours ne parle pas de la réponse ${LTR(wo.i)}`,'ok');return;}
+  if(wo)foSet(q,wo.i);if(wo&&ST.fo){foShow(true);if(!ST.fo.h&&!ST.fo.nn)notify(`Ton cours ne parle pas de la réponse ${LTR(wo.i)}`,'ok');return;}
   if(!ST.hits.length&&ST.outP){ST.shown=true;renderHits();redrawAll();onlyApply();return;}
   if(!ST.hits.length){renderHits();if(force&&window.kcIsOut&&window.kcIsOut(q)){redrawAll();notify('Cette question n’est pas dans ton cours','ok');}else if(force)notify('Je n’ai pas trouvé ce passage : choisis-le toi-même (bouton « Le choisir moi-même »)','err');return;}
   showHit(!ST.abs||!!force);   /* v207 : rien de trouvé → le cours ne saute pas tout seul sur une page sans rapport */
