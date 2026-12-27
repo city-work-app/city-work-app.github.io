@@ -560,9 +560,9 @@ body.kst-on #qq{cursor:pointer}
 /* ───────── §2 Cours à côté ───────── */
 :root{--kst-w:min(46vw,760px)}
 .kst{display:none}
-body.kst-on .kst{position:fixed;top:0;right:0;bottom:0;width:var(--kst-w);z-index:880;display:flex;flex-direction:column;background:var(--kc-surface);border-left:1px solid var(--kc-border);box-shadow:-18px 0 50px rgba(0,0,0,.12);font-family:var(--kc-font);color:var(--kc-ink);animation:kstIn .28s cubic-bezier(.2,.8,.2,1)}
-@keyframes kstIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
-body.kst-on #screen-quiz .kq{margin-right:var(--kst-w);transition:margin .25s}
+body.kst-on .kst,.kst.kst-bye{position:fixed;top:0;right:0;bottom:0;width:var(--kst-w);z-index:880;display:flex;flex-direction:column;background:var(--kc-surface);border-left:1px solid var(--kc-border);box-shadow:-18px 0 50px rgba(0,0,0,.12);font-family:var(--kc-font);color:var(--kc-ink)}
+.kst.kst-bye{pointer-events:none}   /* v223 : le départ glisse (slide, kc-study.js) */
+body.kst-on #screen-quiz .kq{margin-right:var(--kst-w)}
 body.kst-on #screen-quiz .kq-rail{display:none!important}
 body.kst-on #screen-quiz .kq-main{grid-template-columns:minmax(0,1fr)!important}
 body.kst-on .kbd:not(.l){right:calc(var(--kst-w) + 18px)}
@@ -631,7 +631,7 @@ body.kst-rzing,body.kst-rzing *{cursor:col-resize!important;user-select:none!imp
 .kst-menu button:hover{background:var(--kc-surface-2)}
 .kst-menu .ms{font-size:19px;color:var(--kc-ink-2)}
 @media (max-width:900px){
-  body.kst-on .kst{top:auto;left:0;width:auto;height:52vh;border-left:0;border-top:1px solid var(--kc-border);border-radius:18px 18px 0 0}
+  body.kst-on .kst,.kst.kst-bye{top:auto;left:0;width:auto;height:52vh;border-left:0;border-top:1px solid var(--kc-border);border-radius:18px 18px 0 0}
   body.kst-on #screen-quiz .kq{margin-right:0;padding-bottom:52vh}
   .kst-rz{display:none}
 }

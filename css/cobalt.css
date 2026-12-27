@@ -919,7 +919,7 @@ body.cobalt.dark #screen-home{
 .kh-act-bar.zero{height:3px!important;background:var(--kh-surface-2,var(--surf-low));}
 .kh-act-col.today .kh-act-bar:not(.zero){box-shadow:0 0 0 2px var(--kh-surface),0 0 0 3px var(--kh-primary);}
 @media (hover:hover){.kh-act-col:hover .kh-act-bar:not(.zero){filter:brightness(1.12);}}
-.kh-act-goal{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed color-mix(in srgb,var(--kh-ink-2) 55%,transparent);pointer-events:none;margin-bottom:20px;z-index:1;}
+.kh-act-goal{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed color-mix(in srgb,var(--kh-ink-2) 55%,transparent);pointer-events:none;bottom:calc(20px + (100% - 20px)*var(--g,1));z-index:1;}
 .kh-act-goal span{position:absolute;left:0;bottom:3px;font-size:11px;color:var(--kh-ink-2);background:var(--kh-surface);padding:0 4px;border-radius:4px;}
 .kh-act-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-top:14px;border-top:1px solid var(--kh-border);}
 .kh-act-stats div{display:flex;flex-direction:column;gap:2px;min-width:0;}

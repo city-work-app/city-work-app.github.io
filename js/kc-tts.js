@@ -103,7 +103,7 @@ async function synth(S,ids,sid,rate){
 
 /* ───────── lecture ───────── */
 let AC=null,SRC=null,TOK=0;
-function ac(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C();}if(AC.state==='suspended')AC.resume().catch(()=>{});return AC;}
+function ac(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C();}if(AC.state==='suspended'&&!(window.kcVo&&window.kcVo.paused))AC.resume().catch(()=>{});return AC;}
 function playPCM(a,tok){
   return new Promise((res,rej)=>{
     if(tok!==TOK){rej('stop');return;}
@@ -114,7 +114,7 @@ function playPCM(a,tok){
     s=Math.max(0,s-keep);e=Math.min(pcm.length-1,e+keep);
     const n=Math.max(1,e-s+1),b=C.createBuffer(1,n,a.sr);b.getChannelData(0).set(pcm.subarray(s,e+1));
     const src=C.createBufferSource();src.buffer=b;
-    const g=C.createGain();g.gain.value=.95;src.connect(g);g.connect(C.destination);
+    const g=C.createGain();g.gain.value=.95;src.connect(g);g.connect(window.kcVo?window.kcVo.out(C):C.destination);
     SRC=src;src.onended=()=>{if(SRC===src)SRC=null;tok===TOK?res():rej('stop');};
     src.start();
   });

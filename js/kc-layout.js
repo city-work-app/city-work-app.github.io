@@ -203,9 +203,9 @@ function applyBar(){barCfg().forEach((id,i)=>{const b=$(id);if(b)b.style.order=i
 const TB=[
   {id:'level',n:'Niveau et XP',ic:'military_tech'},
   {id:'pomo',n:'Pomodoro',ic:'timer'},
-  {id:'mus',n:'Musique (ta playlist)',ic:'queue_music'},
+  {id:'mus',n:'Musique (tes playlists)',ic:'queue_music'},
   {id:'amb',n:'Sons d’ambiance',ic:'graphic_eq'},
-  {id:'theme',n:'Thème clair / sombre',ic:'light_mode'},
+  {id:'theme',n:'Apparence du site',ic:'palette'},
   {id:'search',n:'Recherche',ic:'search'},
   {id:'voice',n:'Commander à la voix',ic:'mic'},
   {id:'profil',n:'Mon profil',ic:'person'},
@@ -227,7 +227,11 @@ const TB_WID=[
   {id:'w:date',n:'Date',ic:'calendar_today'},
   {id:'w:wx',n:'Météo',ic:'partly_cloudy_day'}
 ];
-const TB_MAX=14;
+/* v223 : ordre de départ. « Mode simple » et « Plein écran » sont dans la barre dès le début (avant : à ajouter soi-même) ; enlevés = gardés dans off comme les autres */
+const TB_DEF=['level','pomo','mus','amb','theme','search','voice','profil','keys','stats','a:simple','a:full','manage','collapse'];
+/* rangé dans « Plus d'outils » en ce moment (mode simple, téléphone) : la modification montre exactement la même barre que d'habitude */
+const tbHid=id=>!!(window.kcSimple&&window.kcSimple.hides('top',id));
+const TB_MAX=16;
 const tbFr=()=>document.querySelector('.topbar .fr');
 function tbCat(){
   const m={};
@@ -241,9 +245,9 @@ function tbCat(){
 function topCfg(){
   const cat=tbCat(),s=load().top||{};
   const items=(Array.isArray(s.items)?s.items:[]).filter((id,i,a)=>cat[id]&&a.indexOf(id)===i);
-  const off=(Array.isArray(s.off)?s.off:[]).filter(id=>TB.some(b=>b.id===id)&&!items.includes(id));
+  const off=(Array.isArray(s.off)?s.off:[]).filter(id=>TB_DEF.includes(id)&&!items.includes(id));
   /* v73 : un bouton d'origine ajouté plus tard (ex. Sons d'ambiance) se place après son voisin d'origine, pas tout au bout */
-  TB.forEach((b,bi)=>{if(items.includes(b.id)||off.includes(b.id))return;const prev=TB.slice(0,bi).reverse().find(p=>items.includes(p.id));items.splice(prev?items.indexOf(prev.id)+1:items.length,0,b.id);});
+  TB_DEF.forEach((id,bi)=>{if(items.includes(id)||off.includes(id))return;const prev=TB_DEF.slice(0,bi).reverse().find(p=>items.includes(p));items.splice(prev?items.indexOf(prev)+1:items.length,0,id);});
   return {items,off};
 }
 function tbEl(id){const fr=tbFr();return fr?[...fr.querySelectorAll('[data-tb]')].find(x=>x.dataset.tb===id)||null:null;}
@@ -266,7 +270,7 @@ function applyTop(){
   /* le minuteur Pomodoro et le chrono du quiz restent à côté du bouton Pomodoro */
   const po=c.items.indexOf('pomo');
   ['topbar-timer','pomo-topbar-chip'].forEach(x=>{const el=$(x);if(el)el.style.order=po>=0?po+1:0;});
-  tbWidgets();
+  tbWidgets();if(window.kcSimple&&window.kcSimple.mark)window.kcSimple.mark();
 }
 const WX_IC=(code,day)=>code==null?'partly_cloudy_day':code>=95?'thunderstorm':((code>=71&&code<=77)||code===85||code===86)?'weather_snowy':((code>=51&&code<=67)||(code>=80&&code<=82))?'rainy':(code===45||code===48)?'foggy':code===3?'cloud':(code===1||code===2)?'partly_cloudy_day':day===0?'bedtime':'sunny';
 function tbWidgets(){
@@ -295,7 +299,7 @@ function tbRun(id){
     return;
   }
   if(id==='a:edit'){window.kcHomeEdit(true);return;}
-  if(id==='a:simple'){if(window.kcSimple)window.kcSimple.set(!window.kcSimple.on(),1);return;}
+  if(id==='a:simple'){if(window.kcSimple)window.kcSimple.menu(tbEl(id));return;}
   if(id==='a:help'){showScreen('aide');return;}
   if(id==='w:streak'){if(typeof showScreen==='function')showScreen('stats');return;}
   if(id==='w:goal'){if(window.kcGoalDialog)window.kcGoalDialog();return;}
@@ -310,19 +314,22 @@ document.addEventListener('click',e=>{
 document.addEventListener('fullscreenchange',()=>{const el=tbEl('a:full'),ic=el&&el.querySelector('.ms');if(ic)ic.textContent=document.fullscreenElement?'fullscreen_exit':'fullscreen';});
 setInterval(()=>{if(!document.hidden)tbWidgets();},20000);
 function tbAdd(id){
-  const c=topCfg(),cat=tbCat();if(!cat[id]||c.items.includes(id))return false;
-  if(c.items.length>=TB_MAX){if(typeof showNotif==='function')showNotif('La barre est pleine : enlève d’abord un bouton','err');return false;}
+  const c=topCfg(),cat=tbCat(),pin=c.items.includes(id)&&tbHid(id);if(!cat[id]||c.items.includes(id)&&!pin)return false;
+  if(pin)c.items=c.items.filter(x=>x!==id);
+  if(c.items.filter(x=>!tbHid(x)).length>=TB_MAX){if(typeof showNotif==='function')showNotif('La barre est pleine : enlève d’abord un bouton','err');return false;}
   const last=c.items[c.items.length-1];
   if(last==='collapse')c.items.splice(c.items.length-1,0,id);else c.items.push(id);
   c.off=c.off.filter(x=>x!==id);
-  const o=load();o.top=c;save(o);applyTop();
+  const o=load();o.top=c;save(o);if(tbHid(id))window.kcSimple.pin('top',id,true);applyTop();
   if(id==='w:wx'&&window.kcWxInfo&&!window.kcWxInfo().loc&&window.kcWeatherSetup&&!EDIT)window.kcWeatherSetup();
   return true;
 }
 function tbRemove(id){
   const c=topCfg();if(!c.items.includes(id))return;
+  const S=window.kcSimple,it=S&&S.on()&&id.indexOf(':')<0?id:'';
+  if(it){S.pin('top',it,false);if(tbHid(it)){applyTop();return;}}   /* un bouton épinglé retourne dans « Plus d'outils » */
   c.items=c.items.filter(x=>x!==id);
-  if(TB.some(b=>b.id===id))c.off.push(id);
+  if(TB_DEF.includes(id))c.off.push(id);
   const o=load();o.top=c;save(o);applyTop();
 }
 
@@ -683,9 +690,9 @@ function popAt(id,anchor,html,above){
 }
 function tbPop(){
   const a=document.querySelector('.kc-tb-add');if(!a)return;
-  const c=topCfg(),cat=tbCat(),free=Object.keys(cat).map(k=>cat[k]).filter(d=>!c.items.includes(d.id));
+  const c=topCfg(),cat=tbCat(),ph=!!(window.kcSimple&&window.kcSimple.phone()),free=Object.keys(cat).map(k=>cat[k]).filter(d=>!c.items.includes(d.id)||tbHid(d.id)&&!ph),base=d=>TB_DEF.includes(d.id);
   const grp=(t,arr)=>arr.length?`<div class="kh-epop-t">${t}</div>${arr.map(d=>`<button type="button" class="kh-epop-i" data-e="tbput" data-id="${esc(d.id)}"><span class="ms">${esc(d.ic)}</span><span>${esc(d.n)}</span><span class="ms kh-epop-p">add</span></button>`).join('')}`:'';
-  popAt('kc-tb-pop',a,`<div class="kh-epop-h"><b>Ajouter à la barre</b><small>${c.items.length} / ${TB_MAX} places</small></div><div class="kh-epop-s">${free.length?grp('Boutons d’origine enlevés',free.filter(d=>d.kind==='base'))+grp('Infos en direct',free.filter(d=>d.kind==='wid'))+grp('Raccourcis',free.filter(d=>d.kind==='nav'||d.kind==='act')):'<p class="kh-epop-e">Tout est déjà dans la barre.</p>'}${innerWidth<=640?'<p class="kh-epop-e">Sur téléphone, la barre est trop petite : les raccourcis et les infos ajoutés s’affichent sur ordinateur et tablette.</p>':''}</div>`,false);
+  popAt('kc-tb-pop',a,`<div class="kh-epop-h"><b>Ajouter à la barre</b><small>${c.items.filter(x=>!tbHid(x)).length} / ${TB_MAX} places</small></div><div class="kh-epop-s">${free.length?grp('Rangés dans « Plus d’outils »',free.filter(d=>base(d)&&c.items.includes(d.id)))+grp('Enlevés',free.filter(d=>base(d)&&!c.items.includes(d.id)))+grp('Infos en direct',free.filter(d=>d.kind==='wid'))+grp('Raccourcis',free.filter(d=>!base(d)&&(d.kind==='nav'||d.kind==='act'))):'<p class="kh-epop-e">Tout est déjà dans la barre.</p>'}${innerWidth<=640?'<p class="kh-epop-e">Sur téléphone, la barre est trop petite : les raccourcis et les infos ajoutés s’affichent sur ordinateur et tablette.</p>':''}</div>`,false);
 }
 function spacePop(btn){
   const o=load(),g=$('kh-grid'),gap=+o.homeGap||Math.round(parseFloat(getComputedStyle(g).columnGap)||20),max=+o.homeMax||1192;

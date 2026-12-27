@@ -1066,9 +1066,13 @@ function _renderExamFolderPicker(){
     </label>`).join('');
 }
 
-function getAccent(){const a=localStorage.getItem('kp_accent');return a==='custom'||ACCENTS.some(x=>x.id===a)?a:'bleu';}
+/* v223 : couleur de départ des nouveaux = indigo sur un fond très légèrement teinté (doux de jour comme de nuit, et jamais confondu avec le vert « juste », le rouge « faux » ou le jaune « moyen »).
+   __kp_neuf = premier passage sur cet appareil (jamais envoyé au compte) : ceux qui utilisaient déjà le site gardent leur couleur. */
+const LOOK_NEW=(()=>{try{if(!localStorage.getItem('kp_theme')&&!localStorage.getItem('kp_dark')&&!localStorage.getItem('kp_accent'))localStorage.setItem('__kp_neuf','1');return {get on(){return localStorage.getItem('__kp_neuf')==='1';}};}catch(e){return {on:false};}})();
+function getAccent(){const a=localStorage.getItem('kp_accent');return a==='custom'||ACCENTS.some(x=>x.id===a)?a:LOOK_NEW.on?'indigo':'bleu';}
 // ── Personnalisation (15 nov. 2026) : fond, police, taille, cartes, animations, mode auto ──
 const LOOK_DEFAULTS={bg:'neutre',font:'geist',size:'100',cards:'filet',motion:'normal',glow:'petite',contrast:'normal',keys:'normal'};
+if(LOOK_NEW.on)LOOK_DEFAULTS.bg='teinte';
 const LOOK_FONTS={geist:['Geist',''],inter:['Inter',''],manrope:['Manrope',''],bricolage:['Bricolage Grotesque',''],
   lexend:['Lexend','Lexend:wght@400;500;600;700'],atkinson:['Atkinson Hyperlegible','Atkinson+Hyperlegible:wght@400;700'],
   serif:['Source Serif 4','Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700'],system:['',''],
@@ -1101,7 +1105,8 @@ function setLook(k,v){
 }
 function resetLook(){
   Object.keys(LOOK_DEFAULTS).forEach(k=>{try{localStorage.removeItem('kp_look_'+k);}catch(e){}});
-  try{localStorage.removeItem('kp_theme_auto');localStorage.setItem('kp_accent','bleu');}catch(e){}
+  try{localStorage.removeItem('kp_theme_auto');localStorage.setItem('__kp_neuf','1');localStorage.setItem('kp_accent','indigo');}catch(e){}
+  LOOK_DEFAULTS.bg='teinte';
   applyLook();applyTheme(localStorage.getItem('kp_theme')||'cobalt');
 }
 if(window.matchMedia){try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(_themeIsAuto())applyTheme(_sysDark()?'cobalt-dark':'cobalt');});}catch(e){}}
@@ -1193,9 +1198,11 @@ function selectAccent(a,live){
   if(!live&&window.kcFade)window.kcFade(go);else go();
 }
 // Met à jour l'état actif des choix « Clair / Sombre » et des pastilles de couleur (menu du haut + Paramètres)
+let _acR=0,_acH='';
 function selectAccentCustom(hex){
   if(!/^#[0-9a-f]{6}$/i.test(hex))return;
-  localStorage.setItem('kp_accent_custom',hex);selectAccent('custom',1);
+  _acH=hex;if(_acR)return;   /* v223 : une couleur par image affichée, sans transition (kcColNow, kc-colors.js) */
+  _acR=requestAnimationFrame(()=>{_acR=0;if(window.kcColNow)window.kcColNow();localStorage.setItem('kp_accent_custom',_acH);selectAccent('custom',1);});
 }
 function _syncThemePickers(){
   const t=_themeIsAuto()?'auto':(document.body.classList.contains('dark')?'cobalt-dark':'cobalt'),a=getAccent();

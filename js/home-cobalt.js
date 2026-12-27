@@ -199,12 +199,13 @@ function renderActivity(){
     for(let w=12;w>=0;w--){
       const mon=new Date(today);mon.setDate(today.getDate()-dow-7*w);
       let v=0;for(let d=0;d<7;d++){const dt=new Date(mon);dt.setDate(mon.getDate()+d);if(dt<=today)v+=c[dkey(dt)]||0;}
-      items.push({v,lbl:(w%3===0)?`${mon.getDate()} ${MONTHS[mon.getMonth()]}`:'',tip:`Semaine du ${mon.getDate()} ${MONTHS[mon.getMonth()]} · ${v} question${v>1?'s':''}`,today:w===0,ok:v>=goal*5});
+      items.push({v,lbl:(w%3===0)?`${mon.getDate()} ${MONTHS[mon.getMonth()]}`:'',tip:`Semaine du ${mon.getDate()} ${MONTHS[mon.getMonth()]} · ${v} question${v>1?'s':''}`,today:w===0,ok:v>=goal*7});
     }
   }
   const ref=weekly?goal*7:goal;
   const max=Math.max(ref*1.15,...items.map(x=>x.v),1);
-  const bh=`<div class="kh-act-goal${ref/max>.86?' top':''}" style="bottom:${(ref/max*100).toFixed(1)}%"><span>${weekly?'objectif × 7':'objectif'} ${nf(ref)}</span></div>`+
+  /* v223 : la ligne est mesurée sur la même hauteur que les barres (sans les 20 px des dates) → une barre à l'objectif touche la ligne */
+  const bh=`<div class="kh-act-goal${ref/max>.86?' top':''}" style="--g:${(ref/max).toFixed(4)}"><span>${weekly?'objectif × 7':'objectif'} ${nf(ref)}</span></div>`+
     items.map(x=>`<div class="kh-act-col${x.today?' today':''}" title="${x.tip}"><div class="kh-act-bar${x.v?'':' zero'}${x.ok?' ok':''}" style="height:${x.v?Math.max(4,x.v/max*100).toFixed(1):0}%"></div><span>${x.lbl}</span></div>`).join('');
   if(box._h!==bh||!box.firstElementChild){box._h=bh;box.innerHTML=bh;}
   box.classList.toggle('dense',items.length>14);

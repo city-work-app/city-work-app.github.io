@@ -15,20 +15,20 @@ const phone=()=>!!(window.kcPhone&&window.kcPhone());
 const simple=()=>LS('kp_simple','1')!=='0';
 const keep=()=>{try{const a=JSON.parse(LS('kp_simple_keep','[]'));return Array.isArray(a)?a:[];}catch(e){return [];}};
 
-const T='header.topbar .fr:not(.kc-tb-edit)>',Q='#kq-bar .kq-tools ',C='#ca-viewer .ca-top ',K='#kst .k96-top ',N='#desktop-left .dl-nav>[data-nav=';
+const T='header.topbar .fr>',Q='#kq-bar .kq-tools ',C='#ca-viewer .ca-top ',K='#kst .k96-top ',N='#desktop-left .dl-nav>[data-nav=';
 const BARS={
   nav:{host:'#desktop-left .dl-nav',title:'Pages',items:[
     ['mindmap',N+'"mindmap"]','Cartes mentales','account_tree','s'],['modes',N+'"modes-hub"]','Quiz et jeux','sports_esports','s'],
     ['partiels',N+'"partiels"]','Mes partiels','school','s'],['outils',N+'"outils"]','Outils','handyman','s'],
     ['house',N+'"house"]','Mon cabinet','work','s'],['profil',N+'"profil-hub"]','Profil','person','s']]},
   top:{host:'header.topbar .fr',title:'Outils',items:[
-    ['pomo',T+'[data-tb="pomo"]','Pomodoro','timer','sp'],['mus',T+'[data-tb="mus"]','Musique','queue_music','sp'],['amb',T+'[data-tb="amb"]','Sons d’ambiance','graphic_eq','sp'],
-    ['theme',T+'[data-tb="theme"]','Apparence','palette','sp'],['stats',T+'[data-tb="stats"]','Statistiques','bar_chart','sp'],['keys',T+'[data-tb="keys"]','Raccourcis clavier','keyboard','sp'],
+    ['pomo',T+'[data-tb="pomo"]','Pomodoro','timer','sp'],['mus',T+'[data-tb="mus"]','Musique (tes playlists)','queue_music','p'],['amb',T+'[data-tb="amb"]','Sons d’ambiance','graphic_eq','sp'],
+    ['theme',T+'[data-tb="theme"]','Apparence du site','palette','p'],['stats',T+'[data-tb="stats"]','Statistiques','bar_chart','sp'],['keys',T+'[data-tb="keys"]','Raccourcis clavier','keyboard','sp'],
     ['voice',T+'[data-tb="voice"]','Commander à la voix','mic','p'],['profil',T+'[data-tb="profil"]','Mon profil','person','p'],['manage',T+'[data-tb="manage"]','Paramètres','settings','p']]},
   quiz:{host:'#kq-bar .kq-tools',title:'Pendant le QCM',items:[
     ['view',Q+'#k137-vb','Affichage des questions','crop_portrait','sp'],['ts',Q+'#quiz-zoom-ctrl','Taille du texte','format_size','p'],
     ['sp',Q+'#sp-topbar','Spotify','music_note','p'],['voice',Q+'#kv-qbtn','Lire à voix haute','volume_up','sp'],
-    ['mus',Q+'#kq-mus-btn','Musique','queue_music','sp'],['amb',Q+'#kq-amb-btn','Sons d’ambiance','graphic_eq','sp'],
+    ['mus',Q+'#kq-mus-btn','Musique (tes playlists)','queue_music','p'],['amb',Q+'#kq-amb-btn','Sons d’ambiance','graphic_eq','sp'],
     ['pal',Q+'[onclick*="kcColorsOpen"]','Couleurs du QCM','palette','sp'],['focus',Q+'#focus-btn','Plein écran','fullscreen','p'],
     ['edit',Q+'#kq-edit-btn','Modifier la barre','tune','sp']]},
   ca:{host:'#ca-viewer .ca-top',title:'Lecture du PDF',items:[
@@ -62,7 +62,7 @@ function css(){
   for(const b in BARS)for(const it of BARS[b].items)if(hiddenIn(b,it,ph,si,kp))S.push(it[1]+':not(.k177-tmp)');
   st.textContent=S.length?S.join(',\n')+'{display:none!important}':'';
   B.classList.toggle('k177-s',si);B.classList.toggle('k177-m',ph);
-  plus();
+  plus();window.dispatchEvent(new Event('kc-qbar'));
 }
 /* ── les boutons « Plus d'outils » ── */
 function mk(tag,id,cls,html,bars){const b=D.createElement(tag);b.id=id;b.className=cls;b.innerHTML=html;if(tag==='button')b.type='button';b.dataset.k177=bars;b.setAttribute('aria-haspopup','dialog');if(tag==='a'){b.tabIndex=0;b.setAttribute('role','button');}return b;}
@@ -129,11 +129,28 @@ const NAVP=[['aide','#k206-aide','Aide','help'],['qcm',N+'"qcm-hub"]','QCM','qui
 const sideOn=()=>{const s=$('desktop-left');return !!s&&s.getBoundingClientRect().width>60&&getComputedStyle(s).visibility!=='hidden';};
 const navAll=()=>NAVP.filter(x=>D.querySelector(x[1])).map(x=>[x,null]);
 /* v205 : tous les interrupteurs « Mode simple » du site restent d'accord (réglages, petit « ? » du profil) ; say = le dire à l'écran */
-function setSimple(on,say){SS('kp_simple',on?'1':'0');css();D.querySelectorAll('#k177-set input,#k206-m input').forEach(i=>{i.checked=on;});
+function setSimple(on,say){SS('kp_simple',on?'1':'0');css();D.querySelectorAll('#k177-set input,#k206-m input').forEach(i=>{i.checked=on;});msSync();
   if(say&&typeof showNotif==='function')showNotif(on?'Mode simple allumé : l’essentiel à l’écran':'Mode simple éteint : tous les boutons sont là','ok');}
+/* ── v223 : le mode simple à portée de main, en haut à droite (bouton « a:simple », kc-layout.js) : Oui / Non ── */
+let MS=null;
+const msSync=()=>{D.querySelectorAll('[data-tb="a:simple"]').forEach(b=>{b.classList.toggle('on',simple());b.setAttribute('aria-pressed',simple());});if(MS)MS.querySelectorAll('[data-ms]').forEach(b=>b.setAttribute('aria-checked',(b.dataset.ms==='1')===simple()));};
+function msClose(){if(!MS)return;MS.remove();MS=null;D.querySelectorAll('[data-tb="a:simple"]').forEach(b=>b.removeAttribute('aria-expanded'));}
+function msMenu(btn){
+  if(MS){msClose();return;}
+  const m=MS=D.createElement('div');m.id='kc-ms-pop';m.className='kcms';m.setAttribute('role','dialog');m.setAttribute('aria-label','Mode simple');
+  const o=(v,i,t,s)=>`<button type="button" role="radio" data-ms="${v}"><span class="ms">${i}</span><span><b>${t}</b><small>${s}</small></span><span class="ms kcms-ok">check_circle</span></button>`;
+  m.innerHTML=`<b class="kcms-h">Mode simple</b><div role="radiogroup" aria-label="Mode simple">${o('1','filter_center_focus','Oui','L’essentiel à l’écran, le reste dans « Plus d’outils »')}${o('0','apps','Non','Tous les boutons sont visibles')}</div>`;
+  B.appendChild(m);msSync();btn.setAttribute('aria-expanded','true');const r=btn.getBoundingClientRect();m.style.top=Math.round(r.bottom+8)+'px';m.style.left=Math.round(Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth)))+'px';
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-ms]');if(!b)return;const on=b.dataset.ms==='1';if(on!==simple())setSimple(on,1);setTimeout(msClose,160);});
+}
+D.addEventListener('pointerdown',e=>{if(MS&&!MS.contains(e.target)&&!(e.target.closest&&e.target.closest('[data-tb="a:simple"]')))msClose();},true);
+D.addEventListener('keydown',e=>{if(MS&&e.key==='Escape'){e.stopImmediatePropagation();msClose();}},true);
 /* v206 : hides('nav'|'top', id) = page ou bouton rangé dans « Plus d'outils » en ce moment ; pin(…, true) = le garder dans la barre */
 const itemOf=(bar,id)=>BARS[bar].items.find(x=>x[1].includes('"'+id+'"'));
-window.kcSimple={on:simple,set:setSimple,open,redo:()=>css(),
+window.kcSimple={on:simple,set:setSimple,open,menu:msMenu,mark:msSync,redo:()=>css(),
+  phone,pinKey(bar,k,on){const id=bar+':'+k,a=keep().filter(x=>x!==id);if(on)a.push(id);SS('kp_simple_keep',JSON.stringify(a));css();},
+  byKey(bar,k){const it=BARS[bar].items.find(x=>x[0]===k);return !!it&&hiddenIn(bar,it,phone(),simple(),[]);},   /* rangé d'office (sans compter les boutons épinglés) */
+  hidesKey(bar,k){const it=BARS[bar].items.find(x=>x[0]===k);return !!it&&hiddenIn(bar,it,phone(),simple(),keep());},
   hides(bar,id){const it=itemOf(bar,id);return !!it&&hiddenIn(bar,it,phone(),simple(),keep());},
   pin(bar,id,on){const it=itemOf(bar,id);if(!it||!simple()&&on)return;const k=bar+':'+it[0],a=keep().filter(x=>x!==k);if(on)a.push(k);SS('kp_simple_keep',JSON.stringify(a));css();}};
 /* v206 : « ? » discret sur la carte du profil (avant : deux lignes en bas du menu) → aide, visite, avis, mode simple */

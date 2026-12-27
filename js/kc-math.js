@@ -29,13 +29,15 @@ async function math(el){
 }
 window.kcMath=math;
 /* v212 : une formule avec « = » et des lettres s'ouvre d'un clic (kc-formule.js). Pas dans un bouton ni une réponse de QCM. */
-const LIVE=t=>/^[^=<>]{1,40}=[^=]{1,160}$/.test(t)&&!/\\(int|sum|prod|lim|vec|begin|Rightarrow|iff|partial|nabla)/.test(t)&&/[a-zA-Z].*[+*\/^\-]|\\(frac|sqrt|times|cdot|sin|cos|ln|log|exp)|=\s*[A-Za-z]\s*[A-Za-z]/.test(t.split('=')[1]?t:'');
-D.addEventListener('click',e=>{const k=e.target.closest&&e.target.closest('.kmath.k212-live');if(!k||e.defaultPrevented||k.closest('button,a,label,[role=button],.ob,.kfv,.fc-card,[data-ans]')||!window.kcFormule)return;const S=getSelection();if(S&&!S.isCollapsed)return;
+const LIVE=t=>window.kcMaths()&&/^[^=<>]{1,40}=[^=]{1,160}$/.test(t)&&!/\\(int|sum|prod|lim|vec|begin|Rightarrow|iff|partial|nabla)/.test(t)&&/[a-zA-Z].*[+*\/^\-]|\\(frac|sqrt|times|cdot|sin|cos|ln|log|exp)|=\s*[A-Za-z]\s*[A-Za-z]/.test(t.split('=')[1]?t:'');
+D.addEventListener('click',e=>{const k=e.target.closest&&e.target.closest('.kmath.k212-live');if(!k||!window.kcMaths()||e.defaultPrevented||k.closest('button,a,label,[role=button],.ob,.kfv,.fc-card,[data-ans]')||!window.kcFormule)return;const S=getSelection();if(S&&!S.isCollapsed)return;
   const r=k.getBoundingClientRect(),c=k.closest('p,li,section,article,div');e.stopPropagation();kcFormule({tex:k.dataset.tex,ctx:c?c.textContent.slice(0,900):'',rect:{left:r.left,right:r.right,top:r.top,bottom:r.bottom}});},true);
 /* une formule écrite en clair dans une ligne de PDF : « F = m·a », « IMC = poids / taille² » → le morceau, ou '' */
 const TK='(?:[A-Za-zα-ωΑ-ΩΔµℓ][A-Za-z0-9₀-₉α-ω_\'’]{0,7}|\\d+(?:[.,]\\d+)?|[½¼²³⁴√π∆])';
 const FX1=new RegExp('(?:^|[\\s:(«])([A-Za-zα-ωΑ-ΩΔη][A-Za-z0-9₀-₉_]{0,5}(?:\\s?\\([a-zA-Z]\\))?(?:\\s(?:m[aá]x|m[ií]n)\\.?)?)\\s*=\\s*((?:[-(\\[|]\\s*)*'+TK+'(?:[-+−–*×·∙⋅/÷^()\\[\\]|!²³⁴%\\s]{0,7}'+TK+'){0,16}[\\s)\\]|²³⁴%]*)');
-window.kcFxFind=line=>{const t=String(line||'').replace(/[\u{1D400}-\u{1D7FF}]/gu,c=>c.normalize('NFKC')).replace(/\s+/g,' ').trim();if(!t.includes('=')||t.length>220)return '';const m=t.match(FX1);if(!m)return '';let r=m[2].trim();
+/* v223 : « Formule vivante » seulement pour les études avec des maths (ingénieur, éco, sciences, info, lycée, autre) ; kiné, médecine, droit… : aucun bouton ƒ */
+window.kcMaths=()=>{let p='';try{p=(localStorage.getItem('kp_prof')||'').replace(/"/g,'');}catch(e){}return ['prepa','eco','sciences','info','lycee','autre'].includes(p);};
+window.kcFxFind=line=>{if(!window.kcMaths())return '';const t=String(line||'').replace(/[\u{1D400}-\u{1D7FF}]/gu,c=>c.normalize('NFKC')).replace(/\s+/g,' ').trim();if(!t.includes('=')||t.length>220)return '';const m=t.match(FX1);if(!m)return '';let r=m[2].trim();
   /* on s'arrête au premier vrai mot : « F = m·a donde m es la masa » */
   const W=r.split(' '),out=[];for(let i=0;i<W.length;i++){const w=W[i].replace(/[^A-Za-zÀ-ÿ]/g,''),op=/[-+−–*×·∙⋅/÷^]$/.test(out[out.length-1]||'')||/^[-+−–*×·∙⋅/÷^(]/.test(W[i])||!i;if(/^[a-zà-ÿ]{2,}$/.test(w)&&!op&&!/^(sin|cos|tan|ln|log|exp|sqrt)$/.test(w))break;out.push(W[i]);}
   r=out.join(' ').replace(/[\s,;:.]+$/,'');if(!/[-+−–*×·∙⋅/÷^²³⁴√]|^[A-Za-z]\s?[A-Za-z]$|^\d+[A-Za-z]|[a-z][A-Z]/.test(r)||!/[A-Za-zα-ω]/.test(r)||/^[-−]?\d[\d.,]*\s*[-–]\s*\d/.test(r))return '';return m[1]+' = '+r;};

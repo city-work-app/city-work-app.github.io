@@ -265,7 +265,7 @@ D.addEventListener('keydown',e=>{if(e.key==='Escape'&&W1&&!e.defaultPrevented&&!
 W.kcFormule=kcFormule;W.KFORM={B,find,own,model,calc,vals,agree,rule};
 
 /* ═════ page : toutes les formules ═════ */
-X.reg('formule',{t:'La formule vivante',ic:'function',c:'#2C7BE5',d:'Bouge chaque lettre d’une formule et regarde la courbe changer.',fil:['kine','med','dent','veto','inf','pharma','sf','psy','prepa','eco','sciences','info','lycee'],go(){
+X.reg('formule',{t:'La formule vivante',ic:'function',c:'#2C7BE5',d:'Bouge chaque lettre d’une formule et regarde la courbe changer.',fil:['prepa','eco','sciences','info','lycee','autre'],go(){
   const b=X.page({t:'La formule vivante',k:'S’exercer',body:`<div class="kfv-p"><p class="kxo-lead">Choisis une formule ou écris la tienne. Dans tes PDF, passe la souris sur une formule et clique sur ${ic('function')}.</p>
     <form class="kfv-f"><input class="fi" placeholder="Chercher, ou écrire : y = 2x^2 - 3x + 1" aria-label="Chercher ou écrire une formule"><button class="btn btn-p">Faire vivre</button></form><div class="kfv-ls"></div></div>`,back:()=>X.hub()});
   const i=b.querySelector('input'),ls=b.querySelector('.kfv-ls'),n=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');

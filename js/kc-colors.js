@@ -165,7 +165,12 @@ window.kcColorsInline=inlineHTML;
 function refreshInline(){document.querySelectorAll('.ksc-inline').forEach(el=>{el.outerHTML=inlineHTML(el.dataset.m);});}
 document.addEventListener('click',e=>{const d=e.target.closest('.ksc-inline [data-sdel]');if(d){const o=load();delete o[d.dataset.sdel];save(o);apply(true);refreshInline();return;}const b=e.target.closest('.ksc-inline [data-sgo]');if(b)window.kcColorsOpen(b.dataset.sgo||'quiz',b.closest('.ksc-inline').dataset.m);});
 function redraw(bg){const b=bg.querySelector('.kc-dlg-b');if(b){const sc=b.querySelector('.ksc-groups')?.scrollLeft||0;b.innerHTML=bodyHTML();const gg=b.querySelector('.ksc-groups');if(gg)gg.scrollLeft=sc;}}
-function setCur(patch){const o=load();if(patch===null)delete o[cur];else o[cur]=Object.assign({k:1},o[cur]||{},patch);save(o);apply(true);try{refreshInline();}catch(e){}}
+/* v223 : pendant qu'on fait glisser une couleur, plus aucune transition : chaque nouvelle couleur relançait celles des contours, qui restaient bloqués sur l'ancienne */
+let NOW=0;window.kcColNow=()=>{const h=document.documentElement;h.classList.add('kc-colnow');clearTimeout(NOW);NOW=setTimeout(()=>h.classList.remove('kc-colnow'),260);};
+/* « Ma couleur » : la fenêtre suit sans être redessinée (sinon la palette du navigateur se ferme) */
+function live(bg,l,c){l.style.setProperty('--sw',c);bg.querySelectorAll('.ksc-sw .ksc-s').forEach(x=>x.classList.toggle('on',x===l));bg.querySelectorAll('[data-sk]').forEach(x=>{x.disabled=false;});
+  const s=bg.querySelector('.ksc-ttl small');if(s)s.textContent='A sa propre couleur';const g=bg.querySelector('.ksc-g.on');if(g){let i=g.querySelector('i');if(!i){i=document.createElement('i');g.appendChild(i);}i.style.background=c;}}
+function setCur(patch){window.kcColNow();const o=load();if(patch===null)delete o[cur];else o[cur]=Object.assign({k:1},o[cur]||{},patch);save(o);apply(true);try{refreshInline();}catch(e){}}
 window.kcColorsOpen=function(g,m){
   MODE=m||'';if(g==='all')g='quiz';
   if(g&&GROUPS.some(x=>x.id===g))cur=g;else{const gg=groupOf(document.body.dataset.screen);cur=gg?gg.id:'quiz';}
@@ -185,8 +190,8 @@ window.kcColorsOpen=function(g,m){
         const kb=t.closest('[data-sk]');if(kb&&!kb.disabled){setCur({k:+kb.dataset.sk});redraw(bg);return;}
         if(t.closest('[data-sreset]')){(typeof kcConfirm==='function'?kcConfirm(MODE==='w'?'Remettre le fond du site sur tous les onglets ?':'Remettre la couleur du site sur tous les onglets ?',{ok:'Remettre'}):Promise.resolve(true)).then(ok=>{if(!ok)return;if(MODE!=='w')save({});if(MODE!=='c')wsave({});apply(true);applyWall();redraw(bg);refreshInline();});}
       });
-      bg.addEventListener('input',e=>{const i=e.target.closest('[data-scc]');if(i&&okHex(i.value)){setCur({c:i.value.toLowerCase()});const l=i.closest('.ksc-cust');if(l){l.style.setProperty('--sw',i.value);}}});
-      bg.addEventListener('change',e=>{if(e.target.closest('[data-scc]'))redraw(bg);});
+      let RQ=0;bg.addEventListener('input',e=>{const i=e.target.closest('[data-scc]');if(!i||!okHex(i.value)||RQ)return;RQ=requestAnimationFrame(()=>{RQ=0;if(!i.isConnected||!okHex(i.value))return;const c=i.value.toLowerCase();setCur({c});live(bg,i.closest('.ksc-cust'),c);});});
+      bg.addEventListener('change',e=>{const i=e.target.closest('[data-scc]');if(!i)return;cancelAnimationFrame(RQ);RQ=0;if(okHex(i.value))setCur({c:i.value.toLowerCase()});redraw(bg);});
     }});
 };
 function start(){

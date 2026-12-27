@@ -21,6 +21,17 @@ const L=['A','B','C','D','E','F','G','H'];
 /* v214 : engine 'google' (kc-voix.js, la plus humaine) par défaut ; g14 = le choix a été fait depuis (avant : tout le monde passe une fois sur Google) */
 function cfg(){const d={voice:'',rate:1,wait:6,auto:false,engine:'google',g:'f'};try{const c=JSON.parse(localStorage.getItem('kp_voice')||'{}');if(!c.g14)delete c.engine;return Object.assign(d,c);}catch(e){return d;}}
 function setCfg(o){try{localStorage.setItem('kp_voice',JSON.stringify(Object.assign(cfg(),o)));}catch(e){}}
+/* v223 : volume, couper et pause, les mêmes pour toutes les voix. Chaque moteur (kc-voix, kc-say, kc-tts) sort par kcVo.out(contexte) ;
+   le volume ne vaut que pour ce que ce fichier fait lire (use) : « Expliquer » et le reste du site gardent leur niveau. « Couper » n'est pas enregistré. */
+const OUTS=new Map(),VO=window.kcVo={paused:false,mute:false,use:false,
+  level(){if(!VO.use)return 1;if(VO.mute)return 0;const v=+cfg().vol;return v>=0&&v<=1?v:1;},
+  out(C){let g=OUTS.get(C);if(!g){g=C.createGain();g.connect(C.destination);OUTS.set(C,g);}g.gain.value=VO.level();return g;},
+  apply(){OUTS.forEach((g,C)=>{try{g.gain.setTargetAtTime(VO.level(),C.currentTime,.02);}catch(e){g.gain.value=VO.level();}});}};
+let SPK=false,SYSR=null;
+const tell=()=>window.dispatchEvent(new CustomEvent('kc-voice'));
+function setVol(v){v=Math.max(0,Math.min(1,v));VO.mute=v<.03;if(!VO.mute)setCfg({vol:v});VO.apply();if(SYSR)SYSR('vol');tell();}
+function setMute(on){VO.mute=!!on;VO.apply();if(SYSR)SYSR('vol');tell();}
+function setPause(on){if(VO.paused===!!on)return;VO.paused=!!on;OUTS.forEach((g,C)=>{try{on?C.suspend():C.resume();}catch(e){}});if(SYSR)SYSR(on?'hold':'go');tell();}
 let VOICES=[];
 function loadVoices(){if(!SY)return;VOICES=SY.getVoices()||[];}
 if(SY){loadVoices();try{SY.addEventListener('voiceschanged',loadVoices);}catch(e){SY.onvoiceschanged=loadVoices;}}
@@ -88,8 +99,12 @@ async function natAsk(id){
   if(ok)natDownload(id);
 }
 function speak(parts,o){
+  if(VO.paused)setPause(false);VO.use=true;VO.apply();SPK=true;const p=speak0(parts,o),my=TOKEN,end=()=>{if(my===TOKEN){SPK=false;VO.use=false;tell();}};
+  tell();p.then(end,end);return p;
+}
+function speak0(parts,o){
   o=o||{};
-  const my=++TOKEN;if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();if(window.kcSay)window.kcSay.stop();if(window.kcVoix&&!o.keep)window.kcVoix.stop();
+  const my=++TOKEN;SYSR=null;if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();if(window.kcSay)window.kcSay.stop();if(window.kcVoix&&!o.keep)window.kcVoix.stop();
   const chunks=chunkList(parts);
   const lang=o.lang||langOf(chunks.join(' '));
   const c=cfg(),rate=o.rate||c.rate;
@@ -125,20 +140,27 @@ function natSpeak(chunks,lang,rate,my){
 function sysSpeak(chunks,lang,rate,my){
   if(!SY){notify('La lecture à voix haute n’est pas disponible dans ce navigateur','err');return Promise.reject('nosy');}
   return new Promise((res,rej)=>{
-    let i=0;const vv=voiceFor(lang);
+    let i=0,re='',held=false;const vv=voiceFor(lang);
     const next=()=>{
       if(my!==TOKEN){rej('stop');return;}
-      if(i>=chunks.length){res();return;}
+      if(held)return;
+      if(i>=chunks.length){SYSR=null;res();return;}
       const txt=chunks[i++];
-      const u=new SpeechSynthesisUtterance(txt);u.lang=vv?vv.lang:(lang==='es'?'es-ES':lang==='en'?'en-US':'fr-FR');if(vv)u.voice=vv;u.rate=rate*.97;u.pitch=1;
-      u.onend=()=>setTimeout(next,140);u.onerror=e=>{if(my!==TOKEN||e.error==='interrupted'||e.error==='canceled')rej('stop');else setTimeout(next,60);};
+      const u=new SpeechSynthesisUtterance(txt);u.lang=vv?vv.lang:(lang==='es'?'es-ES':lang==='en'?'en-US':'fr-FR');if(vv)u.voice=vv;u.rate=rate*.97;u.pitch=1;u.volume=VO.level();
+      /* v223 : volume, couper ou pause pendant une phrase → elle est reprise (le navigateur ne sait pas changer une phrase déjà commencée) */
+      const again=()=>{if(!re||my!==TOKEN)return false;const k=re;re='';i--;if(k==='vol')setTimeout(next,40);return true;};
+      u.onend=()=>{if(!again())setTimeout(next,140);};u.onerror=e=>{if(again())return;if(my!==TOKEN||e.error==='interrupted'||e.error==='canceled')rej('stop');else setTimeout(next,60);};
       SY.speak(u);
     };
+    let tv=0;
+    SYSR=k=>{if(my!==TOKEN)return;if(k==='go'){if(held){held=false;setTimeout(next,re?90:30);}return;}
+      if(k==='hold'){held=true;clearTimeout(tv);if(SY.speaking){re='hold';SY.cancel();}return;}
+      clearTimeout(tv);tv=setTimeout(()=>{if(!held&&SY.speaking&&my===TOKEN){re='vol';SY.cancel();}},180);};
     next();
   });
 }
 const WORDS={fr:['Question','Réponse','Exact !','Non. La bonne réponse était'],es:['Pregunta','Respuesta','¡Correcto!','No. La respuesta correcta era'],en:['Question','Answer','Correct!','No. The right answer was']};
-function stopSpeak(){TOKEN++;if(window.kcVoix)window.kcVoix.stop();if(window.kcSay)window.kcSay.stop();if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();}
+function stopSpeak(){TOKEN++;SPK=false;SYSR=null;VO.use=false;if(VO.paused)setPause(false);setTimeout(tell,0);if(window.kcVoix)window.kcVoix.stop();if(window.kcSay)window.kcSay.stop();if(SY)SY.cancel();if(window.KTTS)window.KTTS.stop();}
 window.kcSpeak=speak;window.kcSpeakStop=stopSpeak;
 
 /* ───────── 1. Quiz lu à voix haute ───────── */
@@ -146,16 +168,36 @@ function quizBtn(){
   const t=document.querySelector('#screen-quiz .kq-tools');if(!t||$('kv-qbtn'))return;
   const b=document.createElement('button');b.id='kv-qbtn';b.type='button';b.className='kq-ib';b.title='Lire les questions à voix haute';b.setAttribute('aria-label','Lecture à voix haute');
   b.innerHTML='<span class="ms">volume_off</span>';
-  b.onclick=()=>{const on=!cfg().auto;setCfg({auto:on});syncQ();if(on)readQ();else stopSpeak();notify(on?'Lecture à voix haute activée':'Lecture à voix haute coupée','ok');};
+  b.onclick=()=>setAuto(!cfg().auto);
   t.insertBefore(b,t.firstChild.nextSibling);syncQ();
 }
+function setAuto(on){setCfg({auto:!!on});VO.mute=false;syncQ();if(on)readQ();else stopSpeak();tell();}
 function syncQ(){const b=$('kv-qbtn');if(!b)return;const on=cfg().auto;b.classList.toggle('on',on);b.querySelector('.ms').textContent=on?'volume_up':'volume_off';}
-function readQ(){
-  if(!cfg().auto||document.body.dataset.screen!=='quiz')return;
-  const q=$('qq'),opts=[...document.querySelectorAll('#qopts .ob')];if(!q)return;
-  const parts=[q.textContent];opts.forEach((o,i)=>{const t=o.querySelector('.otxt');parts.push(L[i]+' : '+(t?t.textContent:o.textContent));});
-  speak(parts,{lang:langOf(q.textContent)}).catch(()=>{});
+/* v223 : en liste / feuille d'examen, on lit la question touchée (ou la première sans réponse), telle qu'elle est écrite (traduite ou non) */
+function qRead(i){
+  let q,opts,num='';
+  const V=window.kcQView;
+  if(V&&V.S.on){if(i==null){const f=V.focus();i=f?V.S.order.indexOf(f):V.S.order.findIndex(x=>!((G('session',null)||{}).answers||[]).some(a=>a&&a.q===x));}
+    const c=$('k137-q-'+i);if(!c)return null;q=c.querySelector(".k137-qt span")||c.querySelector(".k137-qt");opts=[...c.querySelectorAll('.k137-o>span:not(.ms)')];}
+  else{q=$('qq');opts=[...document.querySelectorAll('#qopts .ob')].map(o=>o.querySelector('.otxt')||o);}
+  return q?{q:q.textContent,parts:[q.textContent].concat(opts.map((o,k)=>L[k]+' : '+o.textContent))}:null;
 }
+let LASTR=null;
+function readQ(i){
+  if(!cfg().auto||document.body.dataset.screen!=='quiz')return Promise.resolve();
+  const r=qRead(typeof i==='number'?i:null);if(!r)return Promise.resolve();LASTR=typeof i==='number'?i:null;
+  return speak(r.parts,{lang:langOf(r.q)}).catch(()=>{});
+}
+const fixText=(q,ok,l)=>{const lg=langOf(q.question),W=WORDS[lg];return [[ok?W[2]:W[3]+' '+(l?l+' : ':'')+q.answers[q.correct]+'.',cfg().noex?'':q.expl||''],{lang:lg}];};
+let FK='';
+window.addEventListener('kc-qfocus',e=>{if(!cfg().auto)return;const q=e.detail&&e.detail.q,V=window.kcQView;
+  setTimeout(()=>{if(!V||!V.S.on||!q||!cfg().auto)return;const i=V.S.order.indexOf(q),c=$('k137-q-'+i);if(!c)return;
+    const done=!!c.querySelector('.k137-o.ok,.k137-o.rev,.k137-o.bad'),nx=V.S.nx&&Date.now()-V.S.nx.t<1500?V.S.nx.i:null,k=q.id+(done?'!':'');
+    if(k===FK&&SPK)return;FK=k;
+    if(done){const t=TOKEN;const s=(G('session',null)||{}).answers||[],a=s.find(x=>x&&x.q===q),[p,o]=fixText(q,!!(a&&a.correct),L[q.correct]);speak(p,o).then(()=>{if(nx!=null&&cfg().auto)setTimeout(()=>{if(!SPK){FK='';readQ(nx);}},350);}).catch(()=>{});}
+    else if(V.S.pick&&V.S.pick[q.id]!=null){if(nx!=null)readQ(nx);}
+    else readQ(i);},60);});
+window.kcVoice={cfg,set:setCfg,auto:setAuto,read:()=>readQ(LASTR==null?undefined:LASTR),vol:setVol,mute:setMute,pause:setPause,speaking:()=>SPK,options:voiceOptions,choose:setVoiceChoice};
 (function hookQ(){
   const R=window.renderQ,S=window.selAns;
   if(typeof R!=='function'||typeof S!=='function'){setTimeout(hookQ,400);return;}
@@ -166,7 +208,7 @@ function readQ(){
     try{const ses=G('session',null);
       if(cfg().auto&&ses&&!ses.isAnnales&&!(window.kcHold&&window.kcHold(ses))){const q=ses.qs[ses.cur],ok=oi===q.correct;
         const map=($('qopts')||{})._map||[],di=map.indexOf(q.correct);
-        const lg=langOf(q.question),W=WORDS[lg];speak([ok?W[2]:W[3]+' '+(di>=0?L[di]+' : ':'')+q.answers[q.correct]+'.',q.expl||''],{lang:lg}).catch(()=>{});}}catch(e){}
+        const [p,o]=fixText(q,ok,di>=0?L[di]:'');speak(p,o).catch(()=>{});}}catch(e){}
     return x;};s._kv=true;window.selAns=s;
 })();
 new MutationObserver(()=>{if(document.body.dataset.screen!=='quiz'&&!LST.on&&!FI.on)stopSpeak();else if(document.body.dataset.screen==='quiz')quizBtn();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
@@ -202,6 +244,7 @@ function plHTML(){
       <label><span class="ms">speed</span><select data-s="rate">${[.8,.9,1,1.1,1.25,1.5].map(r=>`<option value="${r}"${+c.rate===r?' selected':''}>×${String(r).replace('.',',')}</option>`).join('')}</select></label>
       <label><span class="ms">hourglass_top</span><select data-s="wait">${[3,6,10,15].map(w=>`<option value="${w}"${+c.wait===w?' selected':''}>${w} s pour réfléchir</option>`).join('')}</select></label>
       <label class="kv-vc"><span class="ms">record_voice_over</span><select data-s="voice">${voiceOptions()}</select></label>
+      <label title="Volume de la voix"><span class="ms">volume_up</span><input type="range" class="kvp-vol" data-vol min="5" max="100" value="${Math.round((c.vol>=0?c.vol:1)*100)}" aria-label="Volume de la voix"></label>
     </div>${voiceTip()}${dlLine()}`;
 }
 function voiceOptions(){
@@ -273,6 +316,7 @@ window.kcListen=function(k,title){
     if(v==='gkey'){setVoiceChoice('goo:'+cfg().g);return;}if(v==='gno'){setCfg({tip:1});plRender();return;}
     if(v==='close')plClose();else if(v==='pp')toggle();else if(v==='next')plGo(1);else if(v==='prev')plGo(-1);});
   p.addEventListener('change',e=>{const s=e.target.dataset.s;if(!s)return;if(s==='voice'){setVoiceChoice(e.target.value);plRender();return;}setCfg({[s]:+e.target.value});});
+  p.addEventListener('input',e=>{if(e.target.matches('[data-vol]'))setVol(e.target.value/100);});
   document.addEventListener('keydown',plKey,true);
   try{if(navigator.mediaSession){navigator.mediaSession.metadata=new MediaMetadata({title:LST.title,artist:'City Work · mode écoute'});
     navigator.mediaSession.setActionHandler('play',()=>{if(LST.paused)toggle();});navigator.mediaSession.setActionHandler('pause',()=>{if(!LST.paused)toggle();});

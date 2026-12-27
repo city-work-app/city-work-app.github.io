@@ -408,15 +408,29 @@ function autoReopen(){
   if(!J(OPENK,{})[q.courseId])return;
   hasPdf(q.courseId).then(h=>{if(h&&inQuiz()&&!ST.open){const q2=curQ();if(q2&&q2.courseId===q.courseId)studyOpen();}});
 }
+/* v223 : le cours arrive et part en glissant. La place est donnée d'un seul coup (une seule mise en page, même avec 300 questions), puis tout glisse de l'ancienne place à la nouvelle
+   avec des transform : fluide même pendant que le PDF se charge. Animations réduites → rien. */
+const calmA=()=>document.body.classList.contains('kc-calm')||!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const spots=()=>[['.kq-col',.5],['#kq-bar .kq-tools',1]].map(([s,k])=>{const e=document.querySelector('#screen-quiz '+s);if(!e||!e.getClientRects().length)return null;const r=e.getBoundingClientRect();return {e,x:r.left+r.width*k};});
+let SLD=[];
+function slide(on,was){
+  SLD.forEach(a=>{try{a.cancel();}catch(e){}});SLD=[];const p=$('kst');if(!p)return;p.classList.remove('kst-bye');if(calmA()||!p.animate)return;
+  const o=on?{duration:460,easing:'cubic-bezier(.22,1,.36,1)'}:{duration:320,easing:'cubic-bezier(.45,.05,.55,1)'};
+  if(!on)p.classList.add('kst-bye');
+  const far=matchMedia('(max-width:900px)').matches?'translateY(102%)':'translateX(102%)',a=p.animate(on?[{transform:far},{transform:'none'}]:[{transform:'none'},{transform:far}],o),end=()=>{if(SLD.includes(a))p.classList.remove('kst-bye');};
+  a.onfinish=end;SLD.push(a);const mine=SLD;setTimeout(()=>{mine.forEach(x=>{try{x.finish();}catch(e){}});if(SLD===mine)end();},900);   /* onglet caché pendant l'animation : le cours ne reste pas dehors */
+  spots().forEach((n,i)=>{const w=was[i];if(!n||!w)return;const d=w.x-n.x;if(Math.abs(d)>1)SLD.push(n.e.animate([{transform:`translateX(${d}px)`},{transform:'none'}],o));});
+}
 function studyOpen(){
   if(!inQuiz())return;
-  panel();syncHlBtn();ST.open=true;document.body.classList.add('kst-on');
+  const new1=!document.body.classList.contains('kst-on'),was=new1&&!calmA()?spots():[];
+  panel();syncHlBtn();ST.open=true;document.body.classList.add('kst-on');if(new1)slide(true,was);
   const b=$('kq-study-btn');if(b)b.classList.add('on');
   const q=curQ();loadCourse(q?q.courseId:null);
   if(q&&q.courseId)openMark(q.courseId,true);
 }
 function studyClose(user){
-  ST.open=false;document.body.classList.remove('kst-on');const b=$('kq-study-btn');if(b)b.classList.remove('on');
+  const had=inQuiz()&&document.body.classList.contains('kst-on'),was=had&&!calmA()?spots():[];ST.open=false;document.body.classList.remove('kst-on');if(had)slide(false,was);const b=$('kq-study-btn');if(b)b.classList.remove('on');
   if(user){SS('kp_study_last','0');const q=curQ();openMark((q&&q.courseId)||ST.cid,false);if(ST.cid)openMark(ST.cid,false);}setPick(false);
 }
 window.kcStudyOpen=studyOpen;window.kcStudyClose=studyClose;
@@ -750,7 +764,7 @@ function onePerPage(H){const out=[];H.forEach(h=>{const g=out.find(o=>o.p===h.p)
 const isPg=s=>!!(s.pg||/^Page \d+ du cours$/.test(s.t||''));   /* passage « toute la page » (page faite d'images) : rien à surligner */
 function hitRects(h,cut){const C=cut||ST.cut;return h.ids.map(segById).filter(s=>s&&s.p===h.p&&!isPg(s)).flatMap(s=>C&&C[s.id]?C[s.id].map(i=>s.r[i]).filter(Boolean):s.r);}
 function computeHits(q){
-  ST.outP=null;ST.opt=[];computeHits0(q);if(ST.hits.length>1)ST.hits=onePerPage(ST.hits);try{addOpts(q);}catch(e){console.warn('[study] autres réponses',e);}
+  ST.outP=null;ST.opt=[];ST.optM=false;computeHits0(q);if(ST.hits.length>1)ST.hits=onePerPage(ST.hits);try{addOpts(q);}catch(e){console.warn('[study] autres réponses',e);}
   if(ST.own&&ST.hits.length&&!ST.hits[0].manual&&ST.outOk!==q.id){   /* v150 : strictement les pages du thème de la question */
     let i=ST.hits.filter(h=>ownOk(q,h.p));if(!i.length&&ST.only)i=ST.hits.filter(h=>h.pg&&ST.only.R.some(r=>h.p>=r.a&&h.p<=r.b));   /* v154 : page écrite dans l'annale, dans un AUTRE thème que je révise aussi → on l'ouvre (le bouton dit « p. 454 · Tema 3 ») */
     if(!i.length)ST.outP=ST.hits.map(h=>h.p);ST.hits=i;}
@@ -766,7 +780,7 @@ function addOpts(q){
   const K=window.KREF,H=ST.hits.filter(h=>!h.alt);if(!K||!K.proofs||!H.length||!(q.answers||[]).length||!(q.correct>=0))return;
   const segs=ST.rec.segs,man=H.some(h=>h.manual),lm=lmOf(q),ia=!man&&lm&&lm.h&&lm.o,pr=K.proofs(q,segs,{pages:[...new Set(H.map(h=>h.p))].slice(0,4)}),many=pr.mode==='neg'||pr.mode==='multi';
   let L=pr.list;if(ia)L=lm.o.filter(x=>x.ids.some(segById)).concat(L.filter(x=>x.c>=.9&&!lm.o.some(y=>y.i===x.i)));   /* l'IA a lu les phrases : elle passe avant les mots */
-  if(many&&!man){
+  if(many&&!man){ST.optM=true;
     L.forEach(x=>{let h=ST.hits.find(o=>o.p===x.p);if(!h){if(!ia||ST.hits.length>5)return;h={p:x.p,y:0,ids:[],sc:40,llm:true};ST.hits.push(h);}
       const had=new Set(h.ids);cutAdd(x.cut,had);x.ids.forEach(id=>{if(!had.has(id))h.ids.push(id);});h.none=false;x.y=1;});
     ST.opt=L;return;}
@@ -799,12 +813,14 @@ function foHTML(n){
 }
 /* les lignes des autres réponses et les lettres d'une page */
 function optHTML(p){
-  if(!othOn()||!(hlOn()||ST.reveal)||!(curA()||ST.shown))return '';const L=(ST.opt||[]).filter(x=>x.p===p),q=curQ();if(!L.length||!q)return '';let h='';const T=[];
+  if(!(hlOn()||ST.reveal)||!(curA()||ST.shown))return '';const q=curQ();if(!q)return '';let L=(ST.opt||[]).filter(x=>x.p===p&&(othOn()||x.i===q.correct));
+  /* v223 : la bonne réponse a TOUJOURS sa lettre : son passage est en jaune sans être dans ST.opt → on la met quand même devant (sauf « laquelle est fausse ? » : le jaune y est celui des autres réponses ; et sauf réponse pas écrite dans ce cours) */
+  if(!ST.optM&&!ST.abs&&!L.some(x=>x.i===q.correct))ST.hits.filter(x=>x.p===p&&!x.none&&!x.alt&&x.ids.length).slice(0,1).forEach(x=>{L=[{i:q.correct,p,ids:x.ids,cut:ST.cut,y:1}].concat(L);});
+  if(!L.length)return '';let h='';const T=[];
   L.forEach(x=>{if(!LTR(x.i))return;const R=x.ids.flatMap(id=>{const s=segById(id);return s?((x.cut||{})[id]||s.r.map((r,i)=>i)).map(i=>s.r[i]).filter(Boolean):[];}).filter(r=>r);if(!R.length)return;
     if(!x.y)R.forEach(r=>{const k=r.map(v=>v.toFixed(3)).join();if(T.some(t=>t.k.has(k)))return;h+=`<i class="kst-oth" style="left:${(r[0]*100).toFixed(2)}%;top:${(r[1]*100).toFixed(2)}%;width:${((r[2]-r[0])*100).toFixed(2)}%;height:${((r[3]-r[1])*100).toFixed(2)}%"></i>`;});
     const a=R.slice().sort((m,n)=>m[1]-n[1]||m[0]-n[0])[0],g=T.find(t=>Math.abs(t.y-a[1])<.006&&Math.abs(t.x-a[0])<.02),k=new Set(R.map(r=>r.map(v=>v.toFixed(3)).join()));
     if(g){if(!g.i.includes(x.i))g.i.push(x.i);k.forEach(z=>g.k.add(z));}else T.push({x:a[0],y:a[1],b:a[3],i:[x.i],k});});
-  if(new Set(T.flatMap(t=>t.i)).size<2)return h;   /* une seule réponse sur la page : pas besoin de lettre */
   const plain=t=>String(t||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
   T.forEach(t=>{t.i.sort((a,b)=>LTR(a)<LTR(b)?-1:1);h+=`<b class="kst-lt" translate="no" style="left:${(t.x*100).toFixed(2)}%;top:${((t.y+t.b)*50).toFixed(2)}%" title="${esc(t.i.map(i=>LTR(i)+(i===q.correct?' (bonne réponse)':'')+' : '+plain((q.answers||[])[i])).join('\n'))}">${t.i.map(i=>`<i class="${i===q.correct?'ok':''}">${LTR(i)}</i>`).join('')}</b>`;});
   return h;
@@ -1286,10 +1302,12 @@ async function blocksStudyRow(){
   const has=no.length<ids.length,inf=has&&ids.length===1?await pdfInfo(ids[0]):null;if(my!==blocksStudyRow.n)return;
   const gr=$('k146-go-row');if(gr)gr.hidden=!has;row.hidden=!ids.length;
   const on=LS('kp_study_pref','0')==='1'&&(has||CRSASK),v=!on?'no':LS('kp_study_all','0')==='1'?'all':'tm',one=ids.length===1;
-  const O=[['no','visibility_off','Sans'],['tm','bookmark',one?'Seulement ce thème':'Seulement ces thèmes'],['all','menu_book','Tout le cours']];
+  /* v223 : un seul thème dans la matière → « ce thème » et « tout le cours » sont la même chose : un seul choix */
+  const c1=one?courseOf(ids[0]):null,solo=!!c1&&(G('courses',[])||[]).filter(c=>c.folderId===c1.folderId).length<2;
+  const O=solo?[['no','visibility_off','Sans'],[v==='all'?'all':'tm','menu_book','Avec']]:[['no','visibility_off','Sans'],['tm','bookmark',one?'Seulement ce thème':'Seulement ces thèmes'],['all','menu_book','Tout le cours']];
   const add=`<button type="button" class="mb2-link" data-crs="add">${has?'Ajouter':'Ajouter le PDF du cours'}</button>`;
   const t=v==='no'?'':!has?`${one?'Ce thème n’a':'Ces thèmes n’ont'} pas encore de PDF. ${add}`:
-    (v==='all'?'Le PDF entier s’ouvre à côté des questions.':`Le PDF s’ouvre à côté, sur les pages ${one?'de ce thème':'des thèmes choisis'}.`)
+    (solo?'Le PDF s’ouvre à côté des questions.':v==='all'?'Le PDF entier s’ouvre à côté des questions.':`Le PDF s’ouvre à côté, sur les pages ${one?'de ce thème':'des thèmes choisis'}.`)
     +(inf?` <span translate="no">${esc(inf.n)}</span> <button type="button" class="mb2-link" data-crs="add">Changer</button>`:no.length?` ${no.length} thème${no.length>1?'s':''} sans PDF. ${add}`:'');
   row.innerHTML=`<div class="mb3-sec">Le cours à côté ?</div><div class="k145-wh">${O.map(x=>`<button type="button" class="k143-k${x[0]===v?' on':''}" data-crs="${x[0]}" aria-pressed="${x[0]===v}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</div>${t?`<p class="k145-p">${t}</p>`:''}`;
   row.dataset.on=on?'1':'';row._ids=ids;row._no=no;

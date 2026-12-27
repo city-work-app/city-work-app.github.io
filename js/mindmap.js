@@ -2650,7 +2650,7 @@ window.renderMindMapHub = function () {
   const ico = (h, i, t) => '<button type="button" class="k178-ib" data-hub="' + h + '" title="' + t + '" aria-label="' + t + '"><span class="ms">' + i + '</span></button>';
   host.innerHTML =
     '<div class="hub-header kc-pagehead k176-h k178-head"><button type="button" class="hub-back" onclick="switchTab(\'home\')" aria-label="Retour"><span class="ms">arrow_back</span></button><div class="k176-ht"><p class="hub-kicker">Réviser</p><h1 class="hub-title">Cartes mentales</h1></div>' +
-      '<div class="k178-acts">' + (index().length ? '<button class="btn btn-g kmh-selbtn" data-hub="sel" title="Sélectionner plusieurs cartes (ou Ctrl / Maj + clic)"><span class="ms">checklist</span>Sélectionner</button>' : '') +
+      '<div class="k178-acts">' + (index().length ? '<button class="btn btn-g kmh-selbtn" data-hub="sel" title="Sélectionner plusieurs cartes (ou Ctrl / Maj + clic)"><span class="ms">checklist</span><span class="kmh-sl">Sélectionner</span></button>' : '') +
       '<button class="btn btn-g k178-dots" data-hub="plus" title="Autres actions" aria-label="Autres actions"><span class="ms">more_horiz</span></button><button class="btn btn-p" data-hub="add"><span class="ms">add</span>Nouvelle carte</button></div></div>' +
     (typeof KM.hubReview === 'function' ? KM.hubReview() : '') +
     (any ? '<div class="k178-bar"><div class="k178-chips">' + chip('all', 'Toutes') + chip('fav', 'Favorites') + chip('course', 'Liées à un cours') + '</div><div class="k178-qs">' + ico('sort', 'swap_vert', 'Trier') + ico('view', pr.v === 'list' ? 'grid_view' : 'view_list', pr.v === 'list' ? 'Affichage en grille' : 'Affichage en liste') +
@@ -2674,7 +2674,7 @@ function drawSelBar() {
 function setSelMode(on) {
   SELMODE = !!on; if (!SELMODE) { SEL.clear(); LASTSEL = null; }
   const host = document.getElementById('km-hub'); if (host) host.classList.toggle('kmh-selecting', SELMODE);
-  const b = document.querySelector('#km-hub .kmh-selbtn'); if (b) { b.classList.toggle('on', SELMODE); b.lastChild.textContent = SELMODE ? 'Terminer' : 'Sélectionner'; }
+  const b = document.querySelector('#km-hub .kmh-selbtn'); if (b) { b.classList.toggle('on', SELMODE); b.querySelector('.kmh-sl').textContent = SELMODE ? 'Terminer' : 'Sélectionner'; b.querySelector('.ms').textContent = SELMODE ? 'close' : 'checklist'; }   /* v223 : jamais lastChild : l'onde du clic (.kc-rip) s'ajoute à la fin du bouton */
   drawHubList(); drawSelBar();
 }
 function toggleSel(id, range) {

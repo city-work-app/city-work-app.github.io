@@ -84,13 +84,13 @@ async function synth(text,lang,v,rate){
 }
 /* ───────── lecture ───────── */
 let AC=null,SRC=null,TOK=0,ON=false;
-function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume().catch(()=>{});return AC;}
+function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended'&&!(window.kcVo&&window.kcVo.paused))AC.resume().catch(()=>{});return AC;}
 function play(a,tok){return new Promise((res,rej)=>{
   if(tok!==TOK){rej('stop');return;}
   const C=ac(),p=a.pcm;let mx=0,s=0,e=p.length-1;for(let i=0;i<p.length;i++){const v=Math.abs(p[i]);if(v>mx)mx=v;}
   const th=Math.max(.0015,mx*.012),keep=Math.round(a.sr*.05);while(s<e&&Math.abs(p[s])<th)s++;while(e>s&&Math.abs(p[e])<th)e--;s=Math.max(0,s-keep);e=Math.min(p.length-1,e+keep);
   const n=Math.max(1,e-s+1),b=C.createBuffer(1,n,a.sr),d=b.getChannelData(0);d.set(p.subarray(s,e+1));const f=Math.min(Math.round(a.sr*.008),n>>1);for(let i=0;i<f;i++){d[i]*=i/f;d[n-1-i]*=i/f;}
-  const src=C.createBufferSource(),g=C.createGain();src.buffer=b;g.gain.value=mx>.01?Math.min(6,.8/mx):1;src.connect(g);g.connect(C.destination);
+  const src=C.createBufferSource(),g=C.createGain();src.buffer=b;g.gain.value=mx>.01?Math.min(6,.8/mx):1;src.connect(g);g.connect(window.kcVo?window.kcVo.out(C):C.destination);
   SRC=src;src.onended=()=>{if(SRC===src)SRC=null;tok===TOK?res():rej('stop');};src.start();});}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function cut(text,max){

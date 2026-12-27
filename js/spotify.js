@@ -69,7 +69,7 @@
   let _volDragging   = false;
   let _volFreezeUntil = 0;
   let _volAbort      = null;
-  let _trackUrl = '', _albumUrl = '', _artistUrl = '';
+  let _trackUrl = '', _albumUrl = '', _artistUrl = '', _ctxUri = '';   /* _ctxUri = la playlist ou l'album en cours */
   /* v88 (27 nov. 2026) : moins de latence — morceau suivant préparé à l'avance (_nextUp),
      et les réponses « en retard » de Spotify juste après un clic sont ignorées (_expect…) */
   let _nextUp = null, _nextUpFor = null, _nextUp2 = null, _nextUpAt = 0;
@@ -525,7 +525,7 @@
     if (Date.now() < _expectTrackUntil && newId === _expectNotId) return;
     if (Date.now() < _expectPlayUntil && _expectPlay !== null && !!data.is_playing !== _expectPlay) return;
     _expectTrackUntil = 0; _expectPlayUntil = 0; _acceptAt = Date.now();
-    _trackUrl = track.uri  || '';
+    _trackUrl = track.uri  || ''; _ctxUri = data.context?.uri || '';
     _albumUrl = track.album?.uri || track.show?.uri || '';
     _artistUrl = track.artists?.[0]?.uri || '';
 
@@ -974,7 +974,7 @@
      4 lignes fantômes pendant le chargement (le panneau ne change plus de taille), pas de nouveau rendu si la file n'a pas changé */
   let _qLast = null, _qLastKey = '';
   const QN = 10;   /* v214 : 5 titres visibles, les autres en descendant (10 en tout) */
-  const qMap = q => (q || []).slice(0, QN).map(t => ({ id: t.id, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', ') || (t.show && t.show.name) || '',
+  const qMap = q => (q || []).slice(0, QN).map(t => ({ id: t.id, uri: t.uri, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', ') || (t.show && t.show.name) || '',
     cover: ((t.album && t.album.images) || t.images || []).slice(-1).map(i => i.url)[0] || '' }));
   function spQueueHTML(items) {
     const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -995,14 +995,38 @@
         b.querySelector('.sp-queue-name').textContent = t.name; b.querySelector('.sp-queue-artist').textContent = t.artist; if (t.cover) { const i = new Image(); i.alt = ''; i.src = t.cover; b.querySelector('.sp-queue-cv').replaceChildren(i); } }); } }, { root: list, rootMargin: '160px' });
     Q.forEach((t, i) => { if (t.name === '…' || !t.cover) _qIO.observe(list.children[i]); });
   }
-  /* v141 : cliquer un titre de la file → on y va directement */
+  /* v141 : cliquer un titre de la file → on y va directement.
+     v223 : UN SEUL ordre à Spotify (« joue ce titre »). Avant : « suivant » répété autant de fois que de lignes → on entendait un bout de chaque morceau, le son sautait.
+       1. le titre fait partie de la playlist / de l'album en cours → on le lance dedans : la suite, l'aléatoire et « répéter » restent ;
+       2. sinon (titre ajouté à la main, artiste, radio) → on lance ce titre puis le reste de la file affichée ;
+       3. refusé par l'appareil → l'ancienne façon, son coupé pendant qu'on saute. */
+  let _jump = 0;
   async function spJump(i) {
     const t = _qLast && _qLast[i]; if (!t) return;
     if (t.site != null) { window.kcMusicJump(t.site); return; }
-    _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 5000; _nextUpFor = null; _isPlaying = true; spSetPlayIcon(true);
-    spShowTrackNow({ name: t.name, artist: t.artist, cover: t.cover }); spResetProgressUI(); spSuspendPoll(1500);
-    for (let k = 0; k <= i; k++) { if (await spFetch('/me/player/next', 'POST') === null) break; }
-    spFastResync();
+    const me = ++_jump, L = _qLast.slice(i), was = _currentTrackId, vol = _spVolume;
+    if (_curInfo && _curInfo.id) { _hist.push(_curInfo); if (_hist.length > 20) _hist.shift(); }
+    _expectNotId = was; _expectTrackUntil = Date.now() + 5000; _nextUpFor = null; _isPlaying = true; spSetPlayIcon(true);
+    _curInfo = { id: t.id, name: t.name, artist: t.artist, cover: t.cover }; _currentTrackId = t.id;
+    spShowTrackNow(_curInfo); spResetProgressUI(); clearInterval(_spProgressTimer); spStartProgressTimer(); spSuspendPoll(1500);
+    if (L.length > 1) { _qLast = L.slice(1); _qLastKey = _qLast.map(x => x.id).join('|'); spQueueDraw(); }   /* la liste avance tout de suite */
+    const uri = t.uri || 'spotify:track:' + t.id, cx = /^spotify:(playlist|album|show):/.test(_ctxUri) ? _ctxUri : '';
+    let ok = cx ? await spFetch('/me/player/play', 'PUT', { context_uri: cx, offset: { uri }, position_ms: 0 }) : null;
+    if (me !== _jump) return;
+    if (ok === null) ok = await spFetch('/me/player/play', 'PUT', { uris: L.map(x => x.uri || 'spotify:track:' + x.id), position_ms: 0 });
+    if (me !== _jump) return;
+    if (ok === null && _spErr !== 404) {
+      const cut = await spFetch('/me/player/volume?volume_percent=0', 'PUT');
+      for (let k = 0; k <= i && me === _jump; k++) if (await spFetch('/me/player/next', 'POST') === null) break;
+      if (cut !== null) await spFetch('/me/player/volume?volume_percent=' + vol, 'PUT');
+    } else if (ok === null) { _expectTrackUntil = 0; spWakeDevice(); return; }
+    if (me !== _jump) return;
+    spFastResync(); setTimeout(() => { if (me === _jump && _spPanelOpen) spLoadQueue(); }, 1400);
+  }
+  /* v223 : la liste déjà affichée est remplacée sans refaire son animation d'arrivée ni remonter en haut pour rien */
+  function spQueueDraw() {
+    const list = document.getElementById('sp-queue-list'); if (!list) return;
+    list.classList.toggle('sp-still', !!list.querySelector('.sp-queue-item')); list.innerHTML = spQueueHTML(_qLast); list.scrollTop = 0;
   }
   async function spLoadQueue() {
     const list = document.getElementById('sp-queue-list');
@@ -1011,10 +1035,10 @@
     if (sm) {   /* v210 : la liste vient du site ; titres et pochettes lus au fur et à mesure qu'on descend */
       _qLast = window.kcMusicQueue().slice(0, QN); _qLastKey = sm.qk;
       list.parentNode.hidden = !_qLast.length;
-      list.innerHTML = spQueueHTML(_qLast); list.scrollTop = 0; spSiteFill(list); return;
+      spQueueDraw(); spSiteFill(list); return;
     }
     list.parentNode.hidden = false; if (_qLast && _qLast[0] && _qLast[0].site != null) { _qLast = null; _qLastKey = ''; }
-    if (_qLast && _qLast.length) list.innerHTML = spQueueHTML(_qLast);
+    if (_qLast && _qLast.length) { if (!list.querySelector('.sp-queue-item')) spQueueDraw(); }
     else list.innerHTML = '<div class="sp-queue-skel"><i></i><i></i><i></i><i></i></div>';
     const data = await spFetch('/me/player/queue');
     if (!data || !data.queue || !data.queue.length) {
@@ -1026,7 +1050,7 @@
     const key = items.map(t => t.id).join('|');
     if (key === _qLastKey && list.querySelector('.sp-queue-item')) return;
     _qLast = items; _qLastKey = key;
-    list.innerHTML = spQueueHTML(items); list.scrollTop = 0;
+    spQueueDraw();
   }
 
   /* ═══════════════════════════════════════════════════════════════

@@ -325,8 +325,8 @@ window.kcOrder=function(qs){
   return (qs||[]).slice().sort((a,b)=>{const x=K.get(a),y=K.get(b);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2];});
 };
 function ordPaint(){
-  const h=$('k147-ord');if(!h)return;
-  h.innerHTML=`<div class="mb3-sec">Dans quel ordre ?</div><div class="k146-md">${[['pdf','format_list_numbered','Dans l’ordre','Thème 1, 2, 3… du PDF'],['mix','shuffle','Mélangées','Tous les thèmes au hasard']].map(m=>`<button type="button" data-o="${m[0]}" aria-pressed="${ORD===m[0]}" class="${ORD===m[0]?'on':''}"><span class="ms">${m[1]}</span><span><b>${m[2]}</b><small>${m[3]}</small></span></button>`).join('')}</div>`;
+  const h=$('k147-ord');if(!h)return;const one=!!(window.kcOneTheme&&window.kcOneTheme());
+  h.innerHTML=`<div class="mb3-sec">Dans quel ordre ?</div><div class="k146-md">${[['pdf','format_list_numbered','Dans l’ordre',one?'Comme dans le PDF':'Thème 1, 2, 3… du PDF'],['mix','shuffle','Mélangées',one?'Tirées au hasard':'Tous les thèmes au hasard']].map(m=>`<button type="button" data-o="${m[0]}" aria-pressed="${ORD===m[0]}" class="${ORD===m[0]?'on':''}"><span class="ms">${m[1]}</span><span><b>${m[2]}</b><small>${m[3]}</small></span></button>`).join('')}</div>`;
 }
 D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#k147-ord [data-o]');if(!b)return;ORD=b.dataset.o;SS('kp_qord',ORD);ordPaint();});
 const foldsOf=qs=>{const m=new Map((G('courses',[])||[]).map(c=>[c.id,c.folderId]));return [...new Set((qs||[]).map(q=>m.get(q.courseId)).filter(Boolean))];};
@@ -373,7 +373,7 @@ function boyList(C){
 /* fenêtre Réviser : 2 colonnes quand il y a des thèmes, résumé en bas */
 function modal(){
   const md=D.querySelector('#modal-blocks .mb4');if(!md)return;const th=$('k143-th');md.classList.toggle('two',!!(th&&!th.hidden));
-  paint();inRow();const g=$('k146-go');if(g)g.checked=go();
+  paint();ordPaint();inRow();const g=$('k146-go');if(g)g.checked=go();
 }
 let RF=0;
 wrap('openModal',(_,a)=>{if(a[0]!=='modal-blocks')return;ORD=window._wantShuffle?'mix':LS('kp_qord','pdf')==='mix'?'mix':'pdf';window._wantShuffle=false;ordPaint();});

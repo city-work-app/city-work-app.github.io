@@ -95,12 +95,12 @@ async function save(j){if(!canC()||j.n<2000)return;try{
 
 /* ───────── lecture : les morceaux sont joués l'un derrière l'autre ───────── */
 let AC=null,TOK=0,SRC=[];
-function ac(){if(!AC)AC=new (W.AudioContext||W.webkitAudioContext)();if(AC.state==='suspended')AC.resume().catch(()=>{});return AC;}
+function ac(){if(!AC)AC=new (W.AudioContext||W.webkitAudioContext)();if(AC.state==='suspended'&&!(W.kcVo&&W.kcVo.paused))AC.resume().catch(()=>{});return AC;}
 function play(j,tok){return new Promise((res,rej)=>{const C=ac();let i=0,at=0,tm=0;
   const fin=(f,x)=>{j.ear=null;clearInterval(tm);f(x);};
   const go=()=>{if(tok!==TOK)return fin(rej,'stop');
     if(!i&&!j.done&&j.n<SR*.35)return;   /* un tiers de seconde d'avance avant de commencer */
-    while(i<j.pcm.length){const f=j.pcm[i++];if(!f.length)continue;j.heard=true;const b=C.createBuffer(1,f.length,SR),s=C.createBufferSource();b.getChannelData(0).set(f);s.buffer=b;s.connect(C.destination);at=Math.max(at,C.currentTime+.04);s.start(at);at+=f.length/SR;SRC.push(s);s.onended=()=>{const k=SRC.indexOf(s);if(k>=0)SRC.splice(k,1);};}
+    while(i<j.pcm.length){const f=j.pcm[i++];if(!f.length)continue;j.heard=true;const b=C.createBuffer(1,f.length,SR),s=C.createBufferSource();b.getChannelData(0).set(f);s.buffer=b;s.connect(W.kcVo?W.kcVo.out(C):C.destination);at=Math.max(at,C.currentTime+.04);s.start(at);at+=f.length/SR;SRC.push(s);s.onended=()=>{const k=SRC.indexOf(s);if(k>=0)SRC.splice(k,1);};}
     if(j.done&&i>=j.pcm.length){if(j.err&&!j.heard)return fin(rej,j.err);if(C.currentTime>=at-.02)fin(j.err?rej:res,j.err||undefined);}};
   j.ear=go;tm=setInterval(go,60);go();});}
 function stop(){TOK++;SRC.splice(0).forEach(s=>{try{s.onended=null;s.stop();}catch(e){}});for(const [k,j] of JOBS)if(!j.done){j.dead=true;JOBS.delete(k);if(LV.cur&&LV.cur.j===j){const r=LV.cur;LV.cur=null;clearTimeout(r.tm);LV.drain=Date.now()+1500;r.rej('stop');}}}

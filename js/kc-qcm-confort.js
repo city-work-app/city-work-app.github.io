@@ -117,7 +117,7 @@ function qbButton(){
   const t=document.querySelector('#screen-quiz .kq-tools');if(!t||$('kq-edit-btn'))return;
   const b=document.createElement('button');b.id='kq-edit-btn';b.type='button';b.className='kq-ib kq-edit';
   b.title='Modifier la barre du haut';b.setAttribute('aria-label','Modifier la barre du haut');b.innerHTML='<span class="ms">tune</span>';
-  b.addEventListener('click',e=>{e.stopPropagation();qbMenu(b);});
+  b.addEventListener('click',e=>{e.stopPropagation();qeOn(true);});
   const quit=t.querySelector('.kq-quit');t.insertBefore(b,quit||null);
   qoApply();
 }
@@ -133,6 +133,7 @@ function qoApply(){
   QO.forEach(([k,,,sel])=>{let el=null;try{el=t.querySelector(sel);}catch(e){}if(el)el.style.order=String(1+o.indexOf(k));});
   const ts2=t.querySelector(':scope>[onclick*="show-ts"]');if(ts2)ts2.style.order=String(1+o.indexOf('ts'));
   const ed=$('kq-edit-btn');if(ed)ed.style.order=String(o[o.length-1]==='quit'?o.length:60);
+  window.dispatchEvent(new Event('kc-qbar'));   /* v223 : la pastille de la voix suit sa place */
 }
 window.kcQbarApply=qoApply;window.kcQbarMenu=b=>qbMenu(b);   /* v141 : aussi depuis Paramètres > QCM */
 function qbMenu(btn){
@@ -147,7 +148,8 @@ function qbMenu(btn){
       +QF.map(d=>`<div class="kqb-r"><span class="ms">${d[1]}</span><span>${esc(d[2])}</span>${sw(d[0],h)}</div>`).join('')
       +`</div><div class="kqb-f"><button type="button" class="btn btn-g btn-sm" data-qbr>Tout remettre</button><button type="button" class="btn btn-p btn-sm" data-qbx>Terminé</button></div>`;};
   draw();document.body.appendChild(m);
-  const r=btn.getBoundingClientRect(),mh=m.offsetHeight;m.style.top=Math.round(Math.max(8,Math.min(r.bottom+8,innerHeight-mh-8)))+'px';m.style.maxHeight='calc(100dvh - 16px)';m.style.overflowY='auto';m.style.right=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,Math.round(innerWidth-r.right)))+'px';
+  /* v223 : la hauteur est fixée AVANT de placer la fenêtre (elle dépassait en bas de l'écran : les dernières lignes étaient coupées) */
+  m.style.maxHeight=(innerHeight-16)+'px';m.style.overflowY='auto';const r=btn.getBoundingClientRect(),mh=m.offsetHeight;m.style.top=Math.round(Math.max(8,Math.min(r.bottom+8,innerHeight-mh-8)))+'px';m.style.right=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,Math.round(innerWidth-r.right)))+'px';
   m.addEventListener('change',e=>{const i=e.target.closest('[data-qb]');if(!i)return;let h=qbHidden().filter(x=>x!==i.dataset.qb);if(!i.checked)h.push(i.dataset.qb);SS(QBK,JSON.stringify(h));qbApply();const c=i.closest('.kqb-chip');if(c)c.classList.toggle('on',i.checked);});
   m.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('[data-qbx]'))m.remove();else if(e.target.closest('[data-qbr]')){SS(QBK,'[]');SS(QOK,'[]');qbApply();qoApply();draw();}});
   /* ranger en glissant la poignée : la barre change en direct */
@@ -157,8 +159,67 @@ function qbMenu(btn){
     window.kcSortRow(row,e,{axis:'y',done:o=>{SS(QOK,JSON.stringify(o.map(x=>x.dataset.k)));qoApply();}});});
   setTimeout(()=>{const off=e=>{if(!m.contains(e.target)&&e.target!==btn){m.remove();document.removeEventListener('pointerdown',off,true);}};document.addEventListener('pointerdown',off,true);},0);
 }
+/* ═════════ 3 bis. v223 : « Modifier la barre » comme l'accueil : les boutons frétillent, « − » enlève, « + » ajoute, on glisse pour ranger ═════════
+   Ce qu'on voit pendant la modification = exactement la barre de tous les jours (mode simple compris). Mêmes réglages que la liste : kp_qbar_hide, kp_qbar_order, kp_simple_keep. */
+let QE=null;
+const QT=()=>document.querySelector('#screen-quiz .kq-tools');
+const S3=()=>window.kcSimple;
+const inQb=k=>!qbHidden().includes(k)&&!(S3()&&S3().hidesKey('quiz',k));
+function qeEl(k){const t=QT(),d=QO.find(x=>x[0]===k);if(!t||!d)return null;if(k==='voice'&&document.body.classList.contains('kv-on')){const p=$('kv-pill');return p&&p.classList.contains('own')?p:null;}try{return t.querySelector(d[3]);}catch(e){return null;}}
+function qeDeco(){
+  const t=QT();if(!QE||!t)return;
+  qoGet().forEach(k=>{const el=qeEl(k);if(!el)return;el.dataset.qe=k;if(QLOCK.includes(k)||el.querySelector(':scope>.kc-tb-rm'))return;
+    const m=document.createElement('span');m.className='kc-tb-rm';m.dataset.qrm=k;m.title='Enlever de la barre';m.innerHTML='<span class="ms">remove</span>';el.appendChild(m);});
+  if(!$('kq-qe-add')){const a=document.createElement('button');a.type='button';a.id='kq-qe-add';a.className='kq-ib';a.title='Ajouter à la barre';a.setAttribute('aria-label','Ajouter à la barre');a.innerHTML='<span class="ms">add</span>';t.appendChild(a);}
+}
+function qeSave(h){SS(QBK,JSON.stringify(h));qbApply();}
+function qeRm(k){const S=S3();if(S&&S.byKey('quiz',k))S.pinKey('quiz',k,false);if(inQb(k))qeSave(qbHidden().filter(x=>x!==k).concat(k));
+  document.querySelectorAll('[data-qe="'+k+'"]').forEach(e=>{delete e.dataset.qe;const m=e.querySelector(':scope>.kc-tb-rm');if(m)m.remove();});qoApply();qeDeco();qePop(QE&&QE.pop);}
+function qeAdd(k){const S=S3();if(qbHidden().includes(k))qeSave(qbHidden().filter(x=>x!==k));if(S&&S.byKey('quiz',k))S.pinKey('quiz',k,true);
+  const o=qoGet().filter(x=>x!==k),q=o.indexOf('quit');o.splice(q<0?o.length:q,0,k);SS(QOK,JSON.stringify(o));qoApply();qeDeco();qePop(true);}
+function qePop(on){
+  let p=$('kq-qe-pop');if(QE)QE.pop=!!on;if(!on||!QE){if(p)p.remove();return;}
+  const a=$('kq-qe-add'),h=qbHidden(),ph=S3()&&S3().phone(),free=qoGet().filter(k=>!inQb(k)&&!(ph&&!h.includes(k))&&(qeEl(k)||k==='voice'||k==='sp'));if(!p){p=document.createElement('div');p.id='kq-qe-pop';p.className='kh-epop kqe-pop';document.body.appendChild(p);}
+  const rw=k=>{const d=QO.find(x=>x[0]===k);return `<button type="button" class="kh-epop-i" data-qadd="${k}"><span class="ms">${d[1]}</span><span>${esc(d[2])}</span><span class="ms kh-epop-p">add</span></button>`;};
+  const top=p.scrollTop;
+  p.innerHTML=`<div class="kh-epop-t">À ajouter dans la barre</div>${free.length?free.map(rw).join(''):'<p class="kh-epop-e">Tout est déjà dans la barre.</p>'}<div class="kh-epop-t">Autour de la question</div>`
+    +QF.map(d=>`<label class="kh-epop-i kqe-l"><span class="ms">${d[1]}</span><span>${esc(d[2])}</span><span class="kp-switch"><input type="checkbox" data-qf="${d[0]}"${h.includes(d[0])?'':' checked'}><span></span></span></label>`).join('');
+  p.style.maxHeight=(innerHeight-16)+'px';const r=a.getBoundingClientRect(),y=Math.max(8,Math.min(r.bottom+10,innerHeight-p.offsetHeight-8));
+  p.style.top=Math.round(y)+'px';p.style.left=Math.round(Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left+r.width/2-p.offsetWidth/2)))+'px';p.scrollTop=top;
+}
+function qeOn(on){
+  if(!on){if(!QE)return;clearInterval(QE.tm);QE=null;document.body.classList.remove('kqe');qePop(false);const t=$('kq-qe-tool'),a=$('kq-qe-add');if(t)t.remove();if(a)a.remove();
+    document.querySelectorAll('#screen-quiz [data-qe]').forEach(e=>{delete e.dataset.qe;const m=e.querySelector(':scope>.kc-tb-rm');if(m)m.remove();});return;}
+  if(QE||scr()!=='quiz')return;const old=$('kq-qb-pop');if(old)old.remove();
+  QE={pop:false,tm:setInterval(qeDeco,400)};document.body.classList.add('kqe');qeDeco();
+  const t=document.createElement('div');t.id='kq-qe-tool';t.className='kh-etool';
+  t.innerHTML=`<span class="ms">open_with</span><span class="kh-etool-t"><b>Modifie ta barre</b><small>« − » enlève, « + » ajoute, glisse pour déplacer</small></span><button type="button" class="btn btn-g" data-qe-r><span class="ms">restart_alt</span>Comme au début</button><button type="button" class="btn btn-p" data-qe-x><span class="ms">check</span>Terminé</button>`;
+  document.body.appendChild(t);
+}
+/* glisser un bouton : il suit la souris, les autres se poussent ; tiré loin sous la barre = enlevé */
+function qeDrag(el,e){
+  const k=el.dataset.qe,r=el.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top,id=e.pointerId;let gh=null,last='',out=false;
+  const mv=v=>{if(v.pointerId!==id)return;v.preventDefault();
+    if(!gh){if(Math.hypot(v.clientX-e.clientX,v.clientY-e.clientY)<4)return;gh=el.cloneNode(true);gh.classList.add('kh-ghost','kc-tb-ghost');gh.removeAttribute('id');gh.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));Object.assign(gh.style,{width:r.width+'px',height:r.height+'px'});document.body.appendChild(gh);el.classList.add('kh-dragging');qePop(false);}
+    gh.style.left=(v.clientX-dx)+'px';gh.style.top=(v.clientY-dy)+'px';const bar=$('kq-bar');out=!QLOCK.includes(k)&&v.clientY>bar.getBoundingClientRect().bottom+70;gh.classList.toggle('kc-tb-out',out);if(out)return;
+    const u=document.elementFromPoint(v.clientX,v.clientY),t=u&&u.closest('#screen-quiz [data-qe]');if(!t||t===el)return;const b=t.getBoundingClientRect(),af=v.clientX>b.left+b.width/2,ky=t.dataset.qe+(af?'>':'<');if(ky===last)return;last=ky;
+    const o=qoGet().filter(x=>x!==k),i=o.indexOf(t.dataset.qe);if(i<0)return;o.splice(af?i+1:i,0,k);SS(QOK,JSON.stringify(o));qoApply();};
+  const up=v=>{if(v.pointerId!==id)return;removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(gh)gh.remove();el.classList.remove('kh-dragging');if(out)qeRm(k);};
+  addEventListener('pointermove',mv,{passive:false});addEventListener('pointerup',up);addEventListener('pointercancel',up);
+}
+document.addEventListener('pointerdown',e=>{if(!QE)return;const t=e.target.closest&&e.target;if(!t)return;
+  if(QE.pop&&!t.closest('#kq-qe-pop,#kq-qe-add,.kc-tb-rm'))qePop(false);
+  if(!t.closest('#kq-bar'))return;e.stopPropagation();if(e.button>0||t.closest('.kc-tb-rm,#kq-qe-add'))return;e.preventDefault();const el=t.closest('[data-qe]');if(el)qeDrag(el,e);},true);
+document.addEventListener('click',e=>{if(!QE)return;const t=e.target;if(!t.closest)return;
+  if(t.closest('[data-qe-x]')){qeOn(false);return;}
+  if(t.closest('[data-qe-r]')){SS(QBK,'[]');SS(QOK,'[]');const S=S3();if(S)['view','voice','amb','pal','edit','mus'].forEach(k=>S.pinKey('quiz',k,false));qbApply();qoApply();document.querySelectorAll('#screen-quiz [data-qe]').forEach(x=>{const m=x.querySelector(':scope>.kc-tb-rm');if(m)m.remove();});qeDeco();qePop(QE.pop);return;}
+  const a=t.closest('[data-qadd]');if(a){qeAdd(a.dataset.qadd);return;}
+  if(!t.closest('#kq-bar'))return;e.preventDefault();e.stopPropagation();const m=t.closest('[data-qrm]');if(m)qeRm(m.dataset.qrm);else if(t.closest('#kq-qe-add'))qePop(!QE.pop);},true);
+document.addEventListener('change',e=>{const i=QE&&e.target.closest&&e.target.closest('[data-qf]');if(!i)return;const h=qbHidden().filter(x=>x!==i.dataset.qf);if(!i.checked)h.push(i.dataset.qf);qeSave(h);},true);
+document.addEventListener('keydown',e=>{if(QE&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(QE.pop)qePop(false);else qeOn(false);}},true);
+window.kcQbarEdit=qeOn;
 qbApply();
-new MutationObserver(()=>{if(scr()==='quiz')setTimeout(qbButton,80);else{const m=$('kq-qb-pop');if(m)m.remove();}}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
+new MutationObserver(()=>{if(scr()!=='quiz')qeOn(false);if(scr()==='quiz')setTimeout(qbButton,80);else{const m=$('kq-qb-pop');if(m)m.remove();}}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 
 /* ═════════ 4. Sélectionner plusieurs cours en glissant ═════════ */
 const LIST_SEL='#courses-list .ci,#subfolder-list .ci';

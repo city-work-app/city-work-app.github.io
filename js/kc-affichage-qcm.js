@@ -44,7 +44,11 @@ const VIEWS=[['one','crop_portrait','Une par une','Une question à la fois'],['g
 const QVK=()=>window.kcPhone&&kcPhone()?'kp_qview_m':'kp_qview';   /* v177 : affichage du téléphone à part */
 const view=()=>{const v=LSg(QVK(),'one');return VIEWS.some(x=>x[0]===v)?v:'one';};
 const WHENS=[['now','bolt','À chaque réponse'],['theme','bookmark','À la fin de chaque thème'],['end','flag','À la fin de tout']];
-const when=()=>{const v=view(),w=LSg('kp_qcorr','');if(v==='list')return 'now';if(v==='sheet')return w==='theme'?'theme':'end';return w==='theme'||w==='end'?w:'now';};
+/* v223 : un seul thème dans ce QCM (ou choisi dans la fenêtre « Réviser ») → tout ce qui parle de « chaque thème » n'a pas de sens : le choix disparaît, et un réglage « à la fin de chaque thème » gardé d'avant vaut « à la fin » */
+const oneT=()=>{const s=inQuiz()?sess():null,m=$('modal-blocks'),Q=s?s.qs:m&&m.classList.contains('open')?window._blockQs:null;if(!Q||!Q.length)return false;const c=Q[0].courseId;return Q.every(q=>q.courseId===c);};
+window.kcOneTheme=oneT;
+const whens=()=>oneT()?[WHENS[0],['end','flag','À la fin']]:WHENS;
+const when=()=>{const v=view(),w=LSg('kp_qcorr','');if(v==='list')return 'now';if(v==='sheet')return w==='theme'&&!oneT()?'theme':'end';return w==='theme'&&oneT()?'end':w==='theme'||w==='end'?w:'now';};
 /* corrigé plus tard en « une par une » / « grille » ? (l'examen blanc a ses propres règles) */
 const hold=s=>!!(s&&s.qs&&!s.isAnnales&&!s.isSurvival&&!s.smart&&when()!=='now');
 window.kcHold=hold;
@@ -271,7 +275,7 @@ function nextOpen(i,sheet){
   S.nx={i:j,t:Date.now()};setTimeout(()=>scrollToCard(j),sheet?250:700);return true;
 }
 /* question touchée : cadre + le cours la suit */
-function focus(q){if(S.focus&&S.focus!==q){const j=S.order.indexOf(S.focus),el=$('k137-q-'+j);if(el)el.classList.remove('foc');}S.focus=q;const el=$('k137-q-'+S.order.indexOf(q));if(el)el.classList.add('foc');}
+function focus(q){if(S.focus&&S.focus!==q){const j=S.order.indexOf(S.focus),el=$('k137-q-'+j);if(el)el.classList.remove('foc');}S.focus=q;const el=$('k137-q-'+S.order.indexOf(q));if(el)el.classList.add('foc');window.dispatchEvent(new CustomEvent('kc-qfocus',{detail:{q}}));}
 function goCourse(q,o){if(!q)return;focus(q);if(out(q)&&o==null){follow();return;}if(typeof window.kcFindInCourse==='function')window.kcFindInCourse(o);}
 function nextErr(){
   const B=S.order.map((q,i)=>i).filter(i=>{const a=ansOf(S.order[i]);return a&&!a.correct;});if(!B.length)return;
@@ -396,10 +400,10 @@ function setWhen(w){
   told();if(!inQuiz()||!s)return;
   if(P.length)fixSet(P,'');
   if(S.on){S.mode=null;applyView();}else if(typeof renderQ==='function')renderQ();
-  notif('Correction : '+WHENS.find(x=>x[0]===w)[2].toLowerCase(),'ok');
+  notif('Correction : '+whens().find(x=>x[0]===w)[2].toLowerCase(),'ok');
 }
 function told(){paintView();document.dispatchEvent(new CustomEvent('kc-qview'));}
-const whenHTML=()=>`<div class="mb3-sec">Quand me corriger ?</div><div class="k145-wh">${WHENS.map(x=>`<button type="button" class="k143-k${x[0]===when()?' on':''}" data-k145w="${x[0]}" aria-pressed="${x[0]===when()}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</div><p class="k145-p">${when()==='now'?'La bonne réponse s’affiche dès que tu réponds.':'Tu peux aussi te faire corriger à tout moment avec « Me corriger », puis continuer.'}</p>`;
+const whenHTML=()=>`<div class="mb3-sec">Quand me corriger ?</div><div class="k145-wh">${whens().map(x=>`<button type="button" class="k143-k${x[0]===when()?' on':''}" data-k145w="${x[0]}" aria-pressed="${x[0]===when()}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</div><p class="k145-p">${when()==='now'?'La bonne réponse s’affiche dès que tu réponds.':'Tu peux aussi te faire corriger à tout moment avec « Me corriger », puis continuer.'}</p>`;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-k145w]');if(b){e.preventDefault();setWhen(b.dataset.k145w);return;}
   if(e.target.closest&&e.target.closest('#k145-me'))showHeld(null,'');});
 function viewMenu(b){
@@ -410,7 +414,7 @@ function viewMenu(b){
   const X=['-'],bd=LSg('kp_buddy','0')==='1',au=LSg('kp_study_auto','1')!=='0';
   X.push([au?'toggle_on':'toggle_off','Le cours suit mes réponses',()=>{LSs('kp_study_auto',au?'0':'1');notif(au?'Le cours ne bouge plus tout seul':'Le cours suivra tes réponses','ok');}]);
   X.push([bd?'toggle_on':'toggle_off','Mon personnage réagit',()=>{if(window.kcBuddySet)window.kcBuddySet(!bd);}]);
-  window.kcAhMenu(b,exam(s)?V.concat(X):V.concat('-',WHENS.map(x=>[x[0]===w?'radio_button_checked':x[1],'Corrigé '+x[2].charAt(0).toLowerCase()+x[2].slice(1)+(x[0]===w?' ✓':''),()=>setWhen(x[0])]),X));
+  window.kcAhMenu(b,exam(s)?V.concat(X):V.concat('-',whens().map(x=>[x[0]===w?'radio_button_checked':x[1],'Corrigé '+x[2].charAt(0).toLowerCase()+x[2].slice(1)+(x[0]===w?' ✓':''),()=>setWhen(x[0])]),X));
 }
 
 /* ═════════════ 2 + 1. fenêtre « Réviser » : favoris + affichage + « déjà fait N fois » ═════════════ */

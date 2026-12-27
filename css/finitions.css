@@ -1480,3 +1480,106 @@ body.sph-cn.sph-x #sp-topbar:not(.kq-in) .sp-btn,body.spq-cn.spq-x #screen-quiz 
 #kvc-l button:hover,#kvc-l button:focus-visible{background:var(--kc-surface-2)}
 #kvc-l i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#14172B;color:#FFD84D;font:700 15px var(--kc-font)}
 #kvc-l span{min-width:0}#kvc-l b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14.5px/1.3 var(--kc-font)}#kvc-l small{color:var(--kc-ink-2);font:400 12.5px/1.35 var(--kc-font)}
+
+/* ▌ v223 : cocher en glissant (kc-cocher.js) */
+.kck-on,.kck-on *{cursor:default!important;user-select:none!important;-webkit-user-select:none!important}
+
+/* ▌ v223 : couleur choisie en glissant : tout change d'un coup (kcColNow, kc-colors.js) */
+html.kc-colnow,html.kc-colnow *,html.kc-colnow *::before,html.kc-colnow *::after{transition:none!important}
+
+/* ▌ v223 : QCM : à 100 % les réponses restent vers le milieu (80 % de la place, 860 px au plus) ; A+ les élargit jusqu'aux bords comme avant */
+#screen-quiz .kq.k137-lst .kq-main{--kq-c:clamp(620px,80%,860px);grid-template-columns:minmax(0,max(calc(var(--kq-c)*.96),calc(var(--kq-c) + 1700px*(var(--qs) - 1))))!important}
+@media(min-width:1024px){body.focus-mode .kq:not(.k137-lst) .kq-main{--kq-c:clamp(660px,80%,900px);grid-template-columns:minmax(0,max(calc(var(--kq-c)*.96),calc(var(--kq-c) + 1700px*(var(--qs) - 1))))}}
+@media(min-width:900px){#screen-quiz .kq.k137-lst .k137-os{padding-right:clamp(0px,calc((100% - 600px)*.25),40px)}}
+
+/* ▌ v223 : QCM : le tour de la question en cours prend la couleur du résultat (il gardait celle du site : du rouge autour d'une bonne réponse) */
+.k137-q.foc.good{box-shadow:0 0 0 1.5px var(--kc-success,#22c55e);border-color:var(--kc-success,#22c55e)}
+.k137-q.foc.wrong{box-shadow:0 0 0 1.5px var(--kc-danger,#ef4444);border-color:var(--kc-danger,#ef4444)}
+/* souris sur une réponse déjà corrigée : contour neutre, jamais la couleur du site (rouge = on croyait à une erreur) */
+.k220-go .ob.ob-off:hover,.k137-q.pdf .k137-o.lk:hover{outline-color:color-mix(in srgb,var(--kc-ink) 38%,transparent)}
+
+/* ▌ v223 : QCM : la lettre de la bonne réponse reste écrite (avant : remplacée par ✓ / ✕) ; en liste elle est verte aussi quand on s'est trompé */
+.k137-o.rev>b{background:var(--kc-success,#22c55e);color:#fff}
+#screen-quiz .kq-answers .ob:is(.correct,.reveal,.wrong) .oltr{font-size:calc(15px * (1 + (var(--qs,1) - 1) / 2))!important}
+#screen-quiz .kq-answers .ob:is(.correct,.reveal,.wrong) .oltr::before{content:none!important}
+body.k177-m #screen-quiz .kq-answers .ob:is(.correct,.reveal,.wrong)::after{display:block!important;content:'check'!important;font:20px/1 'Material Symbols Rounded'!important}
+body.k177-m #screen-quiz .kq-answers .ob.wrong::after{content:'close'!important}
+
+/* ▌ QCM : petit lecteur de la voix haute (v223, kc-lecteur-voix.js) */
+.kvp{display:inline-flex;align-items:center;gap:1px;height:38px;padding:0 4px;border:1px solid color-mix(in srgb,var(--kc-primary) 38%,var(--kc-border));border-radius:999px;background:color-mix(in srgb,var(--kc-primary) 9%,var(--kc-surface));flex:none;animation:kvpIn .26s cubic-bezier(.22,1,.36,1)}
+.kvp.out{opacity:0;transform:scale(.94);transition:opacity .16s,transform .16s;pointer-events:none}
+@keyframes kvpIn{from{opacity:0;transform:translateX(14px) scale(.96)}to{opacity:1;transform:none}}
+.kvp-b{width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--kc-ink-2);display:inline-grid;place-items:center;padding:0;cursor:pointer;flex:none;transition:background .15s,color .15s}
+.kvp-b .ms{font-size:19px}
+.kvp-b:hover,.kvp-b[aria-expanded="true"]{background:color-mix(in srgb,var(--kc-primary) 16%,transparent);color:var(--kc-ink)}
+.kvp-b:focus-visible,.kvs button:focus-visible,.kvs select:focus-visible{outline:2px solid var(--kc-primary);outline-offset:1px}
+.kvp-pp{position:relative;background:var(--kc-primary);color:var(--kc-on-primary,#fff)}
+.kvp-pp:hover{background:var(--kc-primary);color:var(--kc-on-primary,#fff);filter:brightness(1.08)}
+.kvp-eq{position:absolute;inset:0;display:none;align-items:center;justify-content:center;gap:2.5px}
+.kvp-eq i{width:2.5px;height:12px;border-radius:2px;background:currentColor;transform-origin:center;animation:kvpEq .9s ease-in-out infinite alternate}
+.kvp-eq i:nth-child(2){animation-delay:-.35s;animation-duration:.7s}.kvp-eq i:nth-child(3){animation-delay:-.6s;animation-duration:1.05s}
+@keyframes kvpEq{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+.kvp.play .kvp-pp:not(:hover):not(:focus-visible) .ms{opacity:0}.kvp.play .kvp-pp:not(:hover):not(:focus-visible) .kvp-eq{display:flex}
+.kvp.mute [data-p="mute"]{color:var(--kc-danger)}
+.kvp-vol{-webkit-appearance:none;appearance:none;width:74px;height:18px;margin:0 6px 0 2px;background:none;cursor:pointer;--v:100%}
+.kvp-vol::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--kc-primary) var(--v),color-mix(in srgb,var(--kc-ink-2) 32%,transparent) var(--v))}
+.kvp-vol::-moz-range-track{height:4px;border-radius:4px;background:color-mix(in srgb,var(--kc-ink-2) 32%,transparent)}
+.kvp-vol::-moz-range-progress{height:4px;border-radius:4px;background:var(--kc-primary)}
+.kvp-vol::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--kc-surface);border:2px solid var(--kc-primary);transition:transform .12s}
+.kvp-vol::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--kc-surface);border:2px solid var(--kc-primary)}
+.kvp-vol:hover::-webkit-slider-thumb{transform:scale(1.15)}
+.kv-set .kvp-vol{--v:0%}
+body.kv-on #kv-qbtn{display:none!important}
+@media (max-width:1180px){.kvp>.kvp-vol{display:none}}
+body.kst-on .kvp>.kvp-vol{display:none}
+@media (max-width:700px){.kvp{height:34px;padding:0 2px}.kvp>.kvp-re,.kvp>.kvp-x,.kvp>[data-p="mute"]{display:none}.kvp-b{width:28px;height:28px}}
+.kvs{position:fixed;z-index:10050;width:310px;max-width:calc(100vw - 16px);padding:14px;border-radius:16px;background:var(--kc-surface);border:1px solid var(--kc-border);box-shadow:0 18px 50px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:14px;animation:kqbIn .16s ease}
+.kvs-h{display:flex;align-items:center;justify-content:space-between;margin:-4px -4px -4px 0}.kvs-h b{font:700 15px var(--kc-font);color:var(--kc-ink)}
+.kvs-r{display:flex;flex-direction:column;gap:7px;font:600 12.5px var(--kc-font);color:var(--kc-ink-2)}
+.kvs-r>span{display:flex;justify-content:space-between}.kvs-r em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--kc-ink)}
+.kvs .kvp-vol{width:100%;margin:0}
+.kvs-sp{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.kvs-sp button{height:32px;border-radius:9px;border:1px solid var(--kc-border);background:none;color:var(--kc-ink);font:600 12.5px var(--kc-font);padding:0;cursor:pointer}
+.kvs-sp button:hover{background:var(--kc-surface-2)}
+.kvs-sp button[aria-pressed="true"]{background:var(--kc-primary);border-color:var(--kc-primary);color:var(--kc-on-primary,#fff)}
+.kvs-v{height:36px;border-radius:10px;border:1px solid var(--kc-border);background:var(--kc-surface-2);color:var(--kc-ink);font:500 13.5px var(--kc-font);padding:0 10px;width:100%}
+.kvs-l{display:flex;align-items:center;justify-content:space-between;gap:12px;font:500 13.5px/1.35 var(--kc-font);color:var(--kc-ink);cursor:pointer}
+html.kc-calm .kvp,html.kc-calm .kvp-eq i,body.kc-calm .kvp,body.kc-calm .kvp-eq i{animation:none}
+@media (prefers-reduced-motion:reduce){.kvp,.kvp-eq i{animation:none}}
+
+/* ▌ Mode simple : Oui / Non en haut à droite (v223, kc-mode-simple.js) */
+body.cobalt .topbar .fr .ib[data-tb="a:simple"].on{color:var(--kc-primary-text,var(--kc-primary))}
+.kcms{position:fixed;z-index:10050;width:310px;max-width:calc(100vw - 16px);padding:12px;border-radius:16px;background:var(--kc-surface);border:1px solid var(--kc-border);box-shadow:0 18px 50px rgba(0,0,0,.28);font-family:var(--kc-font);color:var(--kc-ink);animation:kqbIn .16s ease}
+.kcms-h{display:block;font-size:15px;font-weight:700;padding:2px 6px 10px}
+.kcms [role="radiogroup"]{display:flex;flex-direction:column;gap:6px}
+.kcms button{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--kc-border);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.kcms button>span:nth-child(2){flex:1;min-width:0}
+.kcms button b{display:block;font-size:14px;font-weight:700}.kcms button small{display:block;font-size:12.5px;line-height:1.35;color:var(--kc-ink-2);margin-top:1px}
+.kcms button .ms{font-size:21px;color:var(--kc-ink-2);flex:none}
+.kcms button:hover{background:var(--kc-surface-2)}
+.kcms button:focus-visible{outline:2px solid var(--kc-primary);outline-offset:1px}
+.kcms .kcms-ok{visibility:hidden;color:var(--kc-primary)!important}
+.kcms [aria-checked="true"]{border-color:var(--kc-primary);background:color-mix(in srgb,var(--kc-primary) 9%,transparent)}
+.kcms [aria-checked="true"] .kcms-ok{visibility:visible}
+.kcms [aria-checked="true"]>.ms:first-child{color:var(--kc-primary)}
+
+/* ▌ QCM : modifier la barre du haut comme l'accueil (v223, kc-qcm-confort.js) */
+body.kqe #kq-bar .kq-tools{gap:9px}
+body.kqe #kq-bar [data-qe]{position:relative;overflow:visible!important;cursor:grab;touch-action:none;outline:1px dashed color-mix(in srgb,var(--kc-primary) 50%,transparent);outline-offset:1px;border-radius:12px;animation:kcTbJig .26s ease-in-out infinite alternate}
+body.kqe #kq-bar [data-qe]:nth-of-type(even){animation-delay:-.13s}
+body.kqe #kq-bar [data-qe]>*:not(.kc-tb-rm){pointer-events:none}
+body.kqe #kq-bar [data-qe].kh-dragging{opacity:.25}
+body.kqe #kq-bar [data-qe="quit"]{outline:0;animation:none;cursor:default;opacity:.55}
+body.kqe #kq-edit-btn,body.kqe #k177-quiz,body.kqe #kv-pill:not(.own){display:none!important}
+#kq-qe-add{order:0;border:1px dashed var(--kc-primary);color:var(--kc-primary)}
+body.kc-calm.kqe #kq-bar [data-qe]{animation:none}
+@media (prefers-reduced-motion:reduce){body.kqe #kq-bar [data-qe]{animation:none}}
+.kqe-pop{width:320px;overflow-y:auto;overscroll-behavior:contain}
+.kqe-pop .kh-epop-i{height:36px}
+.kqe-l>.kp-switch{margin-left:auto}
+#kq-qe-tool{bottom:92px}
+
+/* ▌ Spotify : « À suivre » avance sans refaire son animation (v223, spotify.js) */
+#sp-panel .sp-queue-list.sp-still .sp-queue-item{animation:none}
+.kvs-off{display:none}
+@media (max-width:700px){.kvs-off{display:inline-flex;justify-content:center;gap:8px}}
