@@ -186,7 +186,8 @@ const ACT={
   res(k){if(typeof kcResume==='function')kcResume(k);},
   all(id){setCur(id);startMatiere();},
   due(){kcLaunchDailySRS();},
-  f(id){SS('kp_qcm_f',id);renderQcm();},
+  /* v217 : seule la matière touchée bouge, et la rangée reste où elle était */
+  f(id){const b=document.querySelector('#kx-qcm .k178-chips'),x=b?b.scrollLeft:0;SS('kp_qcm_f',id);renderQcm();const n=document.querySelector('#kx-qcm .k178-chips');if(n){n.scrollLeft=x;const c=n.querySelector('.on');if(c)c.classList.add('k217-tap');}},
   fold(id){const o=J('kp_qcm_col',{});if(LS('kp_qcm_f','')===id){SS('kp_qcm_f','');}else if(o[id])delete o[id];else o[id]=1;JS('kp_qcm_col',o);renderQcm();},
   done(){DONE=!DONE;renderQcm();},
   paper(){kcPaperScan();},
@@ -368,7 +369,11 @@ window.kcSmart=function(preF){
   if(F.some(f=>!arch(f.id)))F=F.filter(f=>!arch(f.id));
   if(!F.length){notif('Ajoute d’abord des QCM dans un cours','err');return;}
   let sel=preF?[preF]:J('kp_smart_f',[]).filter(id=>F.some(f=>f.id===id));if(!sel.length)sel=F.filter(f=>!isAn(f)).map(f=>f.id);if(!sel.length)sel=F.map(f=>f.id);
-  let n=+LS('kp_smart_n','20')||20,P=[],L=[];
+  let n=+LS('kp_smart_n','20')||20,P=[],L=[],CR=null;   /* CR : quels cours ont un PDF (note du 27 déc. : choisir avec ou sans le cours) */
+  const S2=window.kcCourseSide,crs=()=>S2?S2.get():'no',idsP=()=>[...new Set(P.map(x=>x.q.courseId))];
+  const crsT=()=>{if(crs()==='no')return 'Seulement les questions.';if(!CR)return 'Le PDF s’ouvre à côté des questions.';const I=idsP(),k=I.filter(id=>CR.has(id)).length;
+    return !k?'Aucun PDF n’est encore ajouté à ces cours : ajoute-le depuis la page du cours.':k<I.length?`Le PDF s’ouvre à côté. ${pl(I.length-k,'cours','cours')} sur ${I.length} n’${I.length-k>1?'ont':'a'} pas encore de PDF.`:'Le PDF s’ouvre à côté des questions.';};
+  const look=async bg=>{if(!S2)return;const ok=new Set();for(const id of idsP())if(await S2.has(id))ok.add(id);CR=ok;const t=bg.querySelector('.k217-crt');if(t)t.textContent=crsT();};
   const draw=(bg,again)=>{
     if(again)L=smartPool(sel);
     P=smartPick(L,Math.min(n,L.length));const c=cnt(P),miss=(c.miss||0)+(c.hard||0);
@@ -376,16 +381,18 @@ window.kcSmart=function(preF){
       <div class="kx-lab">Matières<div class="kx-chips kx-wr">${F.map(f=>`<button type="button" class="${sel.includes(f.id)?'on':''}" data-f="${f.id}" aria-pressed="${sel.includes(f.id)}"><i style="background:${esc(f.color||'var(--kc-primary)')}"></i><span translate="no">${esc(f.name)}</span></button>`).join('')}</div></div>
       <div class="kx-lab">Combien de questions ?<div class="kx-seg">${[10,20,30,50].map(x=>`<button type="button" class="${x===n?'on':''}" data-n="${x}">${x}</button>`).join('')}</div></div>
       <div class="kx-mix">${[['miss','Points faibles',miss,'replay'],['due','À revoir',c.due||0,'event_repeat'],['nw','Jamais vues',c.nw||0,'fiber_new'],['ok','Acquises',c.ok||0,'check_circle']].filter(x=>x[2]||x[0]!=='ok').map(x=>`<div class="${x[0]}"><span class="ms">${x[3]}</span><b>${x[2]}</b><small>${x[1]}</small></div>`).join('')}</div>
+      <div class="kx-lab">Le cours à côté ?<div class="kx-seg k217-crs">${[['no','Sans'],['tm','Pages de ces '+(window.kcMot?kcMot().p:'cours')],['all','Tout le cours']].map(x=>`<button type="button" class="${x[0]===crs()?'on':''}" data-crs2="${x[0]}" aria-pressed="${x[0]===crs()}">${x[1]}</button>`).join('')}</div><small class="k217-crt" aria-live="polite">${crsT()}</small></div>
       <p class="kx-small">Une question ratée revient un peu plus loin, jusqu’à ce que tu la saches.</p>`;
-    const g=bg.querySelector('[data-ok]');if(g)g.disabled=!P.length;};
+    const g=bg.querySelector('[data-ok]');if(g)g.disabled=!P.length;look(bg);};
   kcDlg({title:'Révision intelligente',icon:'psychology',sub:'Les questions les plus utiles pour toi, maintenant',body:'<div class="kx-sm"></div>',
     foot:'<button class="btn btn-g" data-ia><span class="ms">forum</span>Avec une IA</button><button class="btn btn-p" data-ok><span class="ms">play_arrow</span>Commencer</button>',
     onOpen(bg){bg.classList.add('kx-dlg');draw(bg,true);bg.addEventListener('click',e=>{
       const f=e.target.closest('[data-f]'),k=e.target.closest('[data-n]');
       if(f){const id=f.dataset.f;sel=sel.includes(id)?sel.filter(x=>x!==id):sel.concat(id);if(!sel.length)sel=[id];JS('kp_smart_f',sel.length===F.length?[]:sel);draw(bg,true);}
       else if(k){n=+k.dataset.n;SS('kp_smart_n',n);draw(bg);}
+      else if(e.target.closest('[data-crs2]')){S2&&S2.set(e.target.closest('[data-crs2]').dataset.crs2);bg.querySelectorAll('[data-crs2]').forEach(b=>{const o=b.dataset.crs2===crs();b.classList.toggle('on',o);b.setAttribute('aria-pressed',o);});bg.querySelector('.k217-crt').textContent=crsT();}
       else if(e.target.closest('[data-ia]'))smartIA(P);});},
-    onOk(){if(!P.length)return false;const why={};P.forEach(x=>{why[x.q.id]=x.w;});
+    onOk(){if(!P.length)return false;const why={};P.forEach(x=>{why[x.q.id]=x.w;});if(S2)S2.want(idsP());
       launchS(P.map(x=>x.q),'Révision intelligente',false,false,false,false,false);const S=G('session',null);if(S){S.smart={why,rep:{}};if(typeof renderQ==='function')renderQ();}}});
 };
 function smartIA(P){

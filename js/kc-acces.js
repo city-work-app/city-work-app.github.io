@@ -5,6 +5,7 @@
         kp_look_font = 'dys' · kp_look_contrast = 'fort' · kp_look_keys = 'fort'
       Styles : kc-v216.css (body[data-font=dys], body.kc-hc, body.kc-kb). Police : OpenDyslexic (licence libre OFL).
       Ordinateur réglé sur « plus de contraste » : activé tout seul tant que rien n'a été choisi.
+      v217 : « Commander à la voix » (kc-commande-voix.js) en premier dans cette carte.
    2. Tout le site au clavier (toujours actif) : Tab atteint tout ce qui se clique, Entrée ou Espace appuie, les flèches
       circulent dans les menus et les onglets, « Aller au contenu » au premier Tab, le focus suit la page qui s'ouvre
       et reste dans la fenêtre ouverte.
@@ -20,7 +21,7 @@ const LIVE='#screen-city,#screen-house,.cty-root,.kh-act-col';   /* les jeux ont
 if(W.matchMedia&&matchMedia('(prefers-contrast: more)').matches&&localStorage.getItem('kp_look_contrast')==null&&typeof LOOK_DEFAULTS==='object'){LOOK_DEFAULTS.contrast='fort';if(typeof applyLook==='function')applyLook();}
 const sw=(k,on,t,d)=>`<label class="k141-sw"><span><b>${t}</b><small>${d}</small></span><span class="kp-switch"><input type="checkbox" data-kacc="${k}"${on?' checked':''}><span></span></span></label>`;
 function paint(){const b=D.querySelector('#kacc-card .kacc-b');if(!b)return;
-  b.innerHTML=sw('dys',look('font')==='dys','Police pour dyslexiques','Lettres plus faciles à distinguer, un peu plus espacées, partout sur le site')
+  b.innerHTML=(W.kcVoiceCmd?W.kcVoiceCmd.card():'')+sw('dys',look('font')==='dys','Police pour dyslexiques','Lettres plus faciles à distinguer, un peu plus espacées, partout sur le site')
     +sw('contrast',look('contrast')==='fort','Contraste fort','Textes plus foncés, bordures nettes, liens soulignés')
     +sw('keys',look('keys')==='fort','Repères au clavier','Un cadre épais montre où tu es quand tu te déplaces avec Tab')
     +'<p class="kacc-h"><kbd>Tab</kbd> avancer · <kbd>Maj</kbd> + <kbd>Tab</kbd> reculer · <kbd>Entrée</kbd> ouvrir · <kbd>Échap</kbd> fermer · <kbd>?</kbd> tous les raccourcis</p>';}

@@ -428,8 +428,10 @@ function renderCard(){
   const w=wall(),f=festNow(),tr=sessionStorage.getItem('kp_season_try'),hid=typeof window.kcWallHidden==='function'?window.kcWallHidden():[];
   const tile=(t,g,label,bg)=>`<button type="button" class="kcl-t${w.t===t&&(!g||w.g===g)?' on':''}" data-wt="${t}"${g?` data-wg="${g}"`:''} style="${bg?'background:'+bg:''}"><span>${esc(label)}</span></button>`;
   c.innerHTML=`<div class="settings-card-hd" style="display:flex;align-items:center;gap:10px"><span class="ms" style="font-size:18px;color:var(--primary)">wallpaper</span>
-      <div><div class="settings-card-title">Fond d’écran et ambiance</div><div class="settings-card-desc">Avec les couleurs du site : fond d’écran, thèmes de saison (derrière l’écran)</div></div></div>
-    <div class="kcl-l">Fond d’écran</div>
+      <div><div class="settings-card-title">Fond d’écran</div><div class="settings-card-desc">Tout ce qui se voit derrière tes pages : teinte, image, saisons</div></div></div>
+    <div class="kcl-l">Teinte du fond</div>
+    <div class="kp-seg" role="radiogroup" aria-label="Teinte du fond">${[['neutre','Neutre'],['chaud','Chaud'],['froid','Froid'],['teinte','Teinté'],['noir','Noir pur']].map(x=>`<button type="button" class="kp-seg-b" data-kp-look="bg:${x[0]}" onclick="setLook('bg','${x[0]}')">${x[1]}</button>`).join('')}</div>
+    <div class="kcl-l">Image</div>
     <div class="kcl-walls">
       ${tile('none','','Aucun','var(--kc-surface-2)')}
       <button type="button" class="kcl-t photo${w.t==='photo'?' on':''}" data-wt="photo" style="${LS('kp_wall_img','')&&w.t==='photo'?`background-image:url('${LS('kp_wall_img','')}')`:''}"><span class="ms">add_photo_alternate</span><span>Ma photo</span></button>
@@ -439,12 +441,14 @@ function renderCard(){
     </div>
     ${w.t!=='none'?`<div class="kcl-sl"><label><span>Voile (lisibilité)</span><input type="range" min="20" max="90" value="${w.veil}" data-wv="veil"></label>${w.t==='photo'?`<label><span>Flou</span><input type="range" min="0" max="16" value="${w.blur}" data-wv="blur"></label>`:''}</div>`:''}
     ${w.t!=='none'&&hid.length?`<div class="kcl-hid"><span class="ms">visibility_off</span><span>Caché sur : ${esc(hid.join(', '))} (réglé en couleur unie)</span><button type="button" data-wshow="1">Afficher partout</button></div>`:''}
+    ${window.kcColorsInline?`<div class="kcl-l">Un autre fond pour un onglet</div>${window.kcColorsInline('w')}`:''}
     <div class="kcl-l">Thèmes de saison</div>
     <div class="kcl-row"><label class="kcl-sw"><input type="checkbox" data-k="season"${LS('kp_season','off')!=='off'?' checked':''}><i></i><span>Automatiques (Noël, Halloween, printemps)</span></label>
       <label class="kcl-sw"><input type="checkbox" data-k="schar"${LS('kp_season_char','1')!=='0'?' checked':''}><i></i><span>Mon personnage s’habille pour l’occasion</span></label></div>
     <div class="kcl-try"><span>Essayer :</span>${Object.entries(FEST).map(([k,v])=>`<button type="button" class="${tr===k?'on':''}" data-try="${k}"><span class="ms">${v.ic}</span>${v.n}</button>`).join('')}${tr?'<button type="button" data-try=""><span class="ms">close</span>Arrêter l’essai</button>':''}
       <small>${f&&!tr?'En ce moment : '+FEST[f].n:''}</small></div>
-`;   /* v141 : personnage → onglet QCM, vitrine → Profil */
+`;   /* v217 : tout le fond d'écran est ici (teinte et fond par onglet compris) */
+  if(typeof _syncThemePickers==='function')_syncThemePickers();
 }
 document.addEventListener('click',e=>{
   if(e.target.closest('#kc-look-card [data-wshow]')){if(window.kcWallShow)window.kcWallShow(true);applyWall();renderCard();return;}

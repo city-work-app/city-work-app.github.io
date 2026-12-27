@@ -593,12 +593,8 @@ function isFavorite(qid){return !!favoritedQuestions[qid];}
   saveAll();
 })();
 
-// ── Seed prompt QCM par défaut
-if(!prompts.length){
-  prompts.push({
-    id:uid(),
-    name:'📝 Générateur de QCM',
-    content:`Rôle : Tu es un expert en ingénierie pédagogique et un spécialiste du domaine abordé dans les documents joints. Ta mission est de concevoir un examen de type QCM de haute qualité, rigoureux et exhaustif, destiné à valider la compréhension profonde du cours.
+// ── Seed prompt QCM par défaut (KC_GEN : sert aussi à le reconnaître comme une consigne du site, kc-study.js)
+const KC_GEN=`Rôle : Tu es un expert en ingénierie pédagogique et un spécialiste du domaine abordé dans les documents joints. Ta mission est de concevoir un examen de type QCM de haute qualité, rigoureux et exhaustif, destiné à valider la compréhension profonde du cours.
 
 Consignes de rédaction :
 
@@ -643,9 +639,9 @@ Réponse correcte : [Lettre]
 
 Feedback : [Explication complète et percutante reliant la réponse à un concept clé du document].
 
-[COLLEZ VOTRE TEXTE/PDF ICI]`,
-    createdAt:new Date().toISOString()
-  });
+[COLLEZ VOTRE TEXTE/PDF ICI]`;
+if(!prompts.length){
+  prompts.push({id:uid(),name:'📝 Générateur de QCM',content:KC_GEN,createdAt:new Date().toISOString()});
   saveAll();
 }
 

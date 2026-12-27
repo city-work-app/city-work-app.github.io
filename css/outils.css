@@ -82,7 +82,7 @@ body.k177-m .fc-stage{padding:10px 12px}
 body.k177-m .fcx-g{padding:0 2px}body.k177-m .fcx-g b{font-size:14.5px}body.k177-m .fcx-g small{font-family:var(--kc-font);font-size:12px;white-space:nowrap;letter-spacing:-.01em}
 body.k177-m .fc-end-btn .ms{line-height:1;display:block}
 /* 5. accueil */
-body.k177-m .kh-head-actions>:is([aria-label*="Déplacer"],[title*="Déplacer"],#kh-avatar){display:none!important}
+body.k177-m .kh-head-actions>#kh-avatar{display:none!important}   /* v217 : « Personnaliser » revient (Paramètres › Accueil et menus est retiré) */
 
 /* 6. Ma ville sur téléphone : le jeu prend l'écran, quatre boutons + « Plus » */
 body.k177-m[data-screen="city"] header.topbar{display:none!important}

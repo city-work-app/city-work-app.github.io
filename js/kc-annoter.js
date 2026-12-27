@@ -214,7 +214,7 @@ function rowIcons(){
 let ROWT=null;
 new MutationObserver(ms=>{if(!/^(matiere|subfolder)$/.test(scr()))return;if(ms.some(m=>m.target.id==='courses-list'||m.target.id==='subfolder-list'||(m.target.closest&&m.target.closest('#courses-list,#subfolder-list')))){clearTimeout(ROWT);ROWT=setTimeout(rowIcons,60);}})
   .observe(D.body,{subtree:true,childList:true});
-new MutationObserver(()=>{if(/^(matiere|subfolder)$/.test(scr()))setTimeout(rowIcons,120);if(scr()==='course')setTimeout(courseExtras,150);setTimeout(settingsCard,400);}).observe(D.body,{attributes:true,attributeFilter:['data-screen']});
+new MutationObserver(()=>{if(/^(matiere|subfolder)$/.test(scr()))setTimeout(rowIcons,120);if(scr()==='course')setTimeout(courseExtras,150);}).observe(D.body,{attributes:true,attributeFilter:['data-screen']});
 let PDF_URL=null;
 async function viewPdf(cid,doc){
   if(!cid)return;
@@ -387,20 +387,11 @@ function spPanelBtn(){
 new MutationObserver(()=>{
   const m=$('kq-qb-pop');if(m&&!m.querySelector('.k89-qbsp')){const f=m.querySelector('.kqb-f');const b=D.createElement('button');b.type='button';b.className='k89-qbsp';b.innerHTML='<span class="ms">queue_music</span>Réglages du lecteur de musique<span class="ms">chevron_right</span>';
     b.addEventListener('click',e=>{e.stopPropagation();m.remove();window.kcMusicUiOpen('quiz');});if(f)m.insertBefore(b,f);else m.appendChild(b);}
-  spPanelBtn();settingsCard();
+  spPanelBtn();
 }).observe(D.body,{childList:true});
-function settingsCard(){
-  const host=$('kc-look-card');if(!host||$('k89-set-card'))return;
-  const c=D.createElement('div');c.className='settings-card';c.id='k89-set-card';
-  c.innerHTML=`<div class="settings-card-hd" style="display:flex;align-items:center;gap:10px"><span class="ms" style="font-size:18px;color:var(--primary)">tune</span>
-    <div><div class="settings-card-title">Accueil et plein écran</div><div class="settings-card-desc">Taille de l’accueil, façon de passer en plein écran</div></div></div>
-    <label class="k89-sw"><input type="checkbox" id="k89-fit-sw"${LS(FITK,'1')!=='0'?' checked':''}><i></i><span>L’accueil tient dans l’écran (salutation discrète, cadres calés sur le bas)</span></label>
-    <label class="k89-sw"><input type="checkbox" id="k129-fs-sw"${LS('kp_fs_soft','0')==='1'?' checked':''}><i></i><span>Plein écran sans le message « Pour quitter le plein écran, appuyez sur Échap » : le site cache seulement ses menus, et tu mets la fenêtre en plein écran avec ${window.kcFsHow()}</span></label>`;
-  host.after(c);
-  c.querySelector('#k89-fit-sw').addEventListener('change',e=>window.kcHomeFit(e.target.checked));
-  c.querySelector('#k129-fs-sw').addEventListener('change',e=>{SS('kp_fs_soft',e.target.checked?'1':'0');if(e.target.checked&&fsEl())fsExit();notify(e.target.checked?'Plein écran sans message activé · pour la fenêtre : '+window.kcFsHow():'Plein écran normal remis','ok');});
-}
-setTimeout(()=>{spPanelBtn();settingsCard();},1500);
+/* v217 : la carte « Accueil et plein écran » est retirée (note 12) : accueil calé sur l'écran = toujours ; plein écran sans message = Clavier › Quiz */
+try{if(localStorage.getItem(FITK)==='0')localStorage.removeItem(FITK);}catch(e){}
+setTimeout(spPanelBtn,1500);
 
 /* ═════════ 8. Annoter le PDF du cours (panneau à côté du quiz) ═════════ */
 const ANK='kp_study_ann';

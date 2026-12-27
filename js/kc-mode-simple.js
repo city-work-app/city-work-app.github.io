@@ -24,7 +24,7 @@ const BARS={
   top:{host:'header.topbar .fr',title:'Outils',items:[
     ['pomo',T+'[data-tb="pomo"]','Pomodoro','timer','sp'],['mus',T+'[data-tb="mus"]','Musique','queue_music','sp'],['amb',T+'[data-tb="amb"]','Sons d’ambiance','graphic_eq','sp'],
     ['theme',T+'[data-tb="theme"]','Apparence','palette','sp'],['stats',T+'[data-tb="stats"]','Statistiques','bar_chart','sp'],['keys',T+'[data-tb="keys"]','Raccourcis clavier','keyboard','sp'],
-    ['profil',T+'[data-tb="profil"]','Mon profil','person','p'],['manage',T+'[data-tb="manage"]','Paramètres','settings','p']]},
+    ['voice',T+'[data-tb="voice"]','Commander à la voix','mic','p'],['profil',T+'[data-tb="profil"]','Mon profil','person','p'],['manage',T+'[data-tb="manage"]','Paramètres','settings','p']]},
   quiz:{host:'#kq-bar .kq-tools',title:'Pendant le QCM',items:[
     ['view',Q+'#k137-vb','Affichage des questions','crop_portrait','sp'],['ts',Q+'#quiz-zoom-ctrl','Taille du texte','format_size','p'],
     ['sp',Q+'#sp-topbar','Spotify','music_note','p'],['voice',Q+'#kv-qbtn','Lire à voix haute','volume_up','sp'],
@@ -161,7 +161,7 @@ D.addEventListener('pointerdown',e=>{if(PAN&&!PAN.el.contains(e.target)&&!(e.tar
 
 /* ── réglage ── */
 function setCard(){
-  const p=$('mg-panel-settings');if(!p||$('k177-set'))return;const c=D.createElement('div');c.className='settings-card';c.id='k177-set';c.dataset.st='gen home';c.style.order='0';
+  const p=$('mg-panel-settings');if(!p||$('k177-set'))return;const c=D.createElement('div');c.className='settings-card';c.id='k177-set';c.dataset.st='gen';c.style.order='0';
   c.innerHTML=`<div class="settings-card-header"><span class="ms" style="font-size:18px;color:var(--primary)">apps</span><div><div class="settings-card-title">Mode simple</div><div class="settings-card-desc">Moins de boutons à l’écran. Les autres sont dans « Plus d’outils »</div></div></div>
     <div class="k141-sws"><label class="k141-sw"><span><b>Garder seulement l’essentiel</b><small>Éteins-le pour revoir tous les boutons</small></span><span class="kp-switch"><input type="checkbox"${simple()?' checked':''}><span></span></span></label></div>`;
   c.querySelector('input').addEventListener('change',e=>setSimple(e.target.checked));p.prepend(c);

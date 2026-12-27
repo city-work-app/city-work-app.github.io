@@ -11,7 +11,7 @@
 const D=document,B=D.body,$=id=>D.getElementById(id);
 const calm=()=>B.classList.contains('kc-calm')||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
 /* ── 1. pastille glissante ── */
-const SL=[['#desktop-left .dl-nav','a.dl-active'],['.k141-l','button.on'],['.k205-sub','button.on'],['.kad-seg','button.on']];
+const SL=[['#desktop-left .dl-nav','a.dl-active'],['.k141-l','button.on'],['.kad-seg','button.on']];
 const seen=new WeakSet();
 function place(box,sel,pill){
   const a=[...box.querySelectorAll(sel)].find(x=>x.offsetParent);

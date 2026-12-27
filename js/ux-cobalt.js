@@ -95,7 +95,7 @@ if(fine){
 
 /* ───────── 3. Animations ───────── */
 // Onde au clic
-const RIP='.k205-ways button,.k176-tile,.btn,.hub-card,.kc-tile,.kh-tool,.dl-nav a,.fcx-fold,.matiere-hub-item,.ni,.kp-seg-b,.kp-mode,.fcc-tile,.fce-tb,.ua-chip,.an-group-h,.kh-chip,.kf-crumb';
+const RIP='.k176-tile,.btn,.hub-card,.kc-tile,.kh-tool,.dl-nav a,.fcx-fold,.matiere-hub-item,.ni,.kp-seg-b,.kp-mode,.fcc-tile,.fce-tb,.ua-chip,.an-group-h,.kh-chip,.kf-crumb';
 document.addEventListener('pointerdown',e=>{
   if(e.button!==0||calm())return;
   const el=e.target.closest&&e.target.closest(RIP);

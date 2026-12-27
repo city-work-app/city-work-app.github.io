@@ -3784,7 +3784,7 @@ body.kc-no-prof .desktop-left .dl-user-info{display:none!important}
 body.kc-no-lvl .desktop-left .dl-xp{display:none!important}
 body.kc-no-search .desktop-left .kh-search{display:none!important}
 body.kc-no-labels .desktop-left .kh-nav-label{display:none!important}
-body.kc-no-hello .kh-head>div:first-child{visibility:hidden;height:0;overflow:hidden}
+body.kc-no-hello .kh-head>div:first-child{display:none}body.kc-no-hello .kh-head-actions{margin-left:auto}
 body.kc-no-hello .kh-head{min-height:0}
 body.kc-no-chips .kh-head-actions .kh-chip{display:none!important}
 body.kc-no-bell #kh-bell{display:none!important}

@@ -1430,15 +1430,10 @@ body.cobalt #screen-manage.k141>.wrap{max-width:1060px}
 .k141 #mg-panel-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .k141 #mg-panel-settings>.settings-card{display:none;grid-column:1/-1;margin:0;animation:none!important;opacity:1!important;transform:none!important}
 .k141 #mg-panel-settings>.settings-card[data-half]{grid-column:span 1;align-self:stretch}
-.k141 #mg-panel-settings[data-tab=gen]>[data-st~=gen],.k141 #mg-panel-settings[data-tab=look]>[data-st~=look],.k141 #mg-panel-settings[data-tab=wall]>[data-st~=wall],.k141 #mg-panel-settings[data-tab=home]>[data-st~=home],
-.k141 #mg-panel-settings[data-tab=qcm]>[data-st~=qcm],.k141 #mg-panel-settings[data-tab=sound]>[data-st~=sound],.k141 #mg-panel-settings[data-tab=keys]>[data-st~=keys],.k141 #mg-panel-settings[data-tab=data]>[data-st~=data],
+.k141 #mg-panel-settings[data-tab=gen]>[data-st~=gen],.k141 #mg-panel-settings[data-tab=look]>[data-st~=look],
+.k141 #mg-panel-settings[data-tab=sound]>[data-st~=sound],.k141 #mg-panel-settings[data-tab=keys]>[data-st~=keys],.k141 #mg-panel-settings[data-tab=data]>[data-st~=data],
 .k141 #mg-panel-settings.k141-q>.settings-card.k141-hit{display:block}
 .k141 #mg-panel-settings.k141-q>.settings-card:not(.k141-hit){display:none}
-/* la carte « Apparence » se partage : les couleurs / photos de chaque page vont avec le fond d'écran */
-.k141 #mg-panel-settings[data-tab=look]:not(.k141-q) #mg-theme-grid .kp-row-scol,.k141 #mg-panel-settings[data-tab=wall]:not(.k141-q) #mg-theme-grid>:not(.kp-row-scol){display:none}
-.k141 #mg-panel-settings[data-tab=wall]:not(.k141-q) #mg-theme-grid .kp-row-scol{border:0;padding:0}
-.k141 #mg-panel-settings[data-tab=wall]:not(.k141-q) [data-st="look wall"] .settings-card-header{display:none}
-.k141 #k89-set-card .settings-card-hd{margin-bottom:12px}
 .k141-none{padding:48px 20px;text-align:center;color:var(--kc-ink-2,var(--on-sv));font-size:14px}.k141-none .ms{display:block;font-size:32px;margin-bottom:8px}.k141-none[hidden]{display:none}
 .k141-bt{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.k141-bt .btn{display:inline-flex;align-items:center;gap:7px}.k141-bt .ms{font-size:18px}
 .k141-sws{margin-top:8px}.k141-sw{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 0;cursor:pointer}.k141-sw+.k141-sw{border-top:1px solid var(--kc-line,var(--outline-v))}

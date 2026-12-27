@@ -94,7 +94,8 @@ function enterList(v){
     box.addEventListener('click',onClick);}
   renderList();
   if(!keep&&LSg('kp_tr_auto','0')==='1'&&LSg('kp_tr_lang',''))trAll(LSg('kp_tr_lang','fr'));   /* « Traduire toutes les questions » vaut aussi pour la liste */
-  const first=S.order.findIndex(q=>!ansOf(q)&&S.pick[q.id]==null);if(first>0)setTimeout(()=>scrollToCard(first,false),60);
+  const first=S.order.findIndex(q=>!ansOf(q)&&S.pick[q.id]==null);if(window.kcTrWarm)window.kcTrWarm(S.order,Math.max(0,first));   /* v217 */
+  if(first>0)setTimeout(()=>scrollToCard(first,false),60);
   else{const m=k.querySelector('.kq-main');if(m)m.scrollTop=0;window.scrollTo(0,0);}
 }
 function leaveList(){
@@ -106,17 +107,25 @@ const L='ABCDEFGH';
 /* ── v210 : traduire une question de la liste, sur place (le même menu de langues que l'affichage « une par une ») ── */
 const TX=new Map(),TB=new Set();   /* question → {to,q,a[],e} ; questions en cours de traduction */
 const plain=h=>{const d=document.createElement('div');d.innerHTML=String(h||'');return (d.innerText||d.textContent||'').trim();};
+const trSrc=q=>[String(q.question||'')].concat((q.answers||[]).map(plain),q.expl?[plain(q.expl)]:[]);
+function trPut(q,to,out){const n=(q.answers||[]).length;if(!out||!out[0]||!(q.answers||[]).every((t,k)=>out[k+1]))return false;TX.set(q.id,{to,q:out[0],a:out.slice(1,n+1),e:q.expl?out[n+1]:''});return true;}
 async function trCard(q,to,quiet){
-  if(!window.kcTranslate||TB.has(q.id))return;const A=q.answers||[],src=[String(q.question||'')].concat(A.map(plain),q.expl?[plain(q.expl)]:[]);
+  if(!window.kcTranslate||TB.has(q.id))return;const src=trSrc(q);
   if(window.kcTrDetect&&window.kcTrDetect(src.join(' '))===to){if(!quiet&&typeof notify==='function')notify('Cette question est déjà dans cette langue','ok');return;}
   const re=()=>{const i=S.order.indexOf(q);if(S.on&&i>=0)reCard(i);};
+  if(!quiet&&window.kcTrWarm)window.kcTrWarm(S.order,S.order.indexOf(q)+1);   /* v217 : les suivantes se préparent */
+  if(window.kcTrNow&&trPut(q,to,window.kcTrNow(src,to))){re();return;}   /* v217 : déjà prête → tout de suite */
   TB.add(q.id);re();
-  try{const {out}=await window.kcTranslate(src,to);if(out[0]&&A.every((t,k)=>out[k+1]))TX.set(q.id,{to,q:out[0],a:out.slice(1,A.length+1),e:q.expl?out[A.length+1]:''});else throw 0;}
+  try{const {out}=await window.kcTranslate(src,to);if(!trPut(q,to,out))throw 0;}
   catch(e){if(!quiet&&typeof notify==='function')notify('Traduction impossible pour l’instant (connexion ?)','err');}
   TB.delete(q.id);re();
 }
-/* toutes les questions, les unes après les autres (4 à la fois) */
-async function trAll(to){const N=S.order.filter(q=>!(TX.get(q.id)||{}).to||TX.get(q.id).to!==to);let k=0;await Promise.all([0,1,2,3].map(async()=>{while(k<N.length&&S.on)await trCard(N[k++],to,true);}));}
+/* v217 : toutes les questions, 8 par requête et 4 requêtes à la fois (avant : une requête par question) */
+async function trAll(to){
+  const N=S.order.filter(q=>(TX.get(q.id)||{}).to!==to&&!(window.kcTrDetect&&window.kcTrDetect(trSrc(q).join(' '))===to)),ch=[];for(let i=0;i<N.length;i+=8)ch.push(N.slice(i,i+8));let k=0;
+  await Promise.all([0,1,2,3].map(async()=>{while(k<ch.length&&S.on){const c=ch[k++],T=c.map(trSrc);let out=[];try{out=(await window.kcTranslate([].concat(...T),to)).out;}catch(e){}
+    let p=0;c.forEach((q,j)=>{const o=out.slice(p,p+T[j].length);p+=T[j].length;if(trPut(q,to,o)){const i=S.order.indexOf(q);if(S.on&&i>=0)reCard(i);}});}}));
+}
 function trPick(q,b){window.kcTrMenu&&window.kcTrMenu(b,l=>{
   if(l==='all')trAll(LSg('kp_tr_lang','fr'));else if(l==='none'||l==='')
     {if(l==='')TX.delete(q.id);else TX.clear();l===''?reCard(S.order.indexOf(q)):reList();}
@@ -225,7 +234,7 @@ function onClick(e){
     if(when()==='theme'&&!exam(s)){const T=S.order.filter(x=>x.courseId===q.courseId);if(T.every(x=>ansOf(x)||S.pick[x.id]!=null)){setTimeout(()=>{if(S.on&&S.pick[q.id]!=null&&!ansOf(q))fixSet(T,cname(q.courseId));},450);return;}}
     nextOpen(i,true);return;}
   const secs=Math.max(1,Math.min(600,Math.round((Date.now()-S.t)/1000)));S.t=Date.now();
-  if(!record(q,oi,secs))return;S.done=s.answers.length>=s.qs.length;
+  if(!record(q,oi,secs))return;if(window.kcTrWarm)window.kcTrWarm(S.order,S.order.indexOf(q)+1);S.done=s.answers.length>=s.qs.length;
   persist();focus(q);reCard(i);follow();
   nextOpen(i,false);
 }
@@ -372,7 +381,11 @@ function viewMenu(b){
   if(typeof window.kcAhMenu!=='function')return;
   const cur=view();
   const s=sess(),w=when(),V=VIEWS.map(x=>[x[0]===cur?'radio_button_checked':x[1],x[2]+(x[0]===cur?' ✓':''),()=>setView(x[0])]);
-  window.kcAhMenu(b,exam(s)?V:V.concat('-',WHENS.map(x=>[x[0]===w?'radio_button_checked':x[1],'Corrigé '+x[2].charAt(0).toLowerCase()+x[2].slice(1)+(x[0]===w?' ✓':''),()=>setWhen(x[0])])));
+  /* v217 : l'onglet QCM des Paramètres est parti, ses deux interrupteurs sont ici */
+  const X=['-'],bd=LSg('kp_buddy','1')!=='0',au=LSg('kp_study_auto','1')!=='0';
+  X.push([au?'toggle_on':'toggle_off','Le cours suit mes réponses',()=>{LSs('kp_study_auto',au?'0':'1');notif(au?'Le cours ne bouge plus tout seul':'Le cours suivra tes réponses','ok');}]);
+  X.push([bd?'toggle_on':'toggle_off','Mon personnage réagit',()=>{if(window.kcBuddySet)window.kcBuddySet(!bd);}]);
+  window.kcAhMenu(b,exam(s)?V.concat(X):V.concat('-',WHENS.map(x=>[x[0]===w?'radio_button_checked':x[1],'Corrigé '+x[2].charAt(0).toLowerCase()+x[2].slice(1)+(x[0]===w?' ✓':''),()=>setWhen(x[0])]),X));
 }
 
 /* ═════════════ 2 + 1. fenêtre « Réviser » : favoris + affichage + « déjà fait N fois » ═════════════ */

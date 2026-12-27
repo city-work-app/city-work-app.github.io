@@ -8,7 +8,7 @@
    4. Téléphone : les ajouts de la barre du haut (cachés faute de place) sont dans un petit menu « ⋯ » (#kc-tb-more).
    5. Brouillon de l'« Ajout rapide » des flashcards (kp_fcx_draft) : le texte tapé survit à un rechargement.
    6. Mise en page (kp_layout2) enregistrée dans le compte (métadonnées du compte Supabase) : la même sur tous les appareils.
-   7. Ligne « Espace utilisé » dans Paramètres > Sauvegarde.
+   7. (v217 : espace utilisé → kc-mes-donnees.js)
    ========================================================= */
 (function(){
 'use strict';
@@ -241,24 +241,12 @@ function layoutSync(){
   else if(local&&!md.kp_layout2){lsPut(LAT,String(Date.now()));window.kcLayoutPush();}
 }
 
-/* ───────── 7. Espace utilisé (Paramètres > Sauvegarde) ───────── */
-function fmt(b){return b>=1073741824?(b/1073741824).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Go':(b/1048576).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' Mo';}
-window.kcStorageLine=function(){
-  const el=$('kc-store-line');if(!el||!window.KStore)return;
-  KStore.usage().then(u=>{
-    const used=(u.ls+u.big)*2;
-    el.innerHTML=KStore.ok
-      ?`<span class="ms">hard_drive</span><span>Tes données : <b>${fmt(used)}</b>${u.quota?` · place disponible sur cet appareil : <b>${fmt(Math.max(0,u.quota-u.usage))}</b>`:''}. Les gros contenus (questions, photos des flashcards, ville…) sont rangés sur le disque : plus de « mémoire pleine ».</span>`
-      :`<span class="ms">warning</span><span>Tes données : <b>${fmt(used)}</b> sur environ 5 Mo. La grande mémoire n’est pas disponible dans ce navigateur (navigation privée ?).</span>`;
-  });
-};
-
 /* ───────── Démarrage ───────── */
 function onScreen(){
   const sc=document.body.dataset.screen||'';
   if(sc==='home')bell();
   if(sc==='all-flashcards')setTimeout(draftRestore,120);
-  if(sc==='manage')setTimeout(window.kcStorageLine,150);
+  if(sc==='manage')setTimeout(()=>window.kcStorageLine&&window.kcStorageLine(),150);
   notifClose();
 }
 function start(){
@@ -267,7 +255,6 @@ function start(){
   setTimeout(()=>{bell();draftRestore();wrapQuick();},700);
   setInterval(()=>{if(document.body.dataset.screen==='home'&&!document.hidden)bell();},60000);
   setInterval(layoutSync,3000);
-  document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.mg-tab,[onclick*="mgTab"]'))setTimeout(window.kcStorageLine,200);});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

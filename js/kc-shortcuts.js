@@ -104,6 +104,7 @@ const ACT=[
   {id:'zout',grp:'Pendant un quiz',n:'Réduire le texte',def:'-',quiz:1},
   {id:'crs',grp:'Pendant un quiz',n:'Afficher / cacher le cours à droite',def:'c',quiz:1},
   {id:'search',grp:'Partout',n:'Rechercher',def:'/'},
+  {id:'voice',grp:'Partout',n:'Commander à la voix',def:'v',soft:1},   /* v217 */
   {id:'g_home',grp:'Partout',n:'Aller à l’accueil',def:''},
   {id:'g_flash',grp:'Partout',n:'Lancer un Flash rapide',def:''},
   {id:'g_modes',grp:'Partout',n:'Quiz & modes',def:''},
@@ -201,9 +202,12 @@ const RUN={
     else if(r==='none')spToast('music_off','Aucun morceau en cours');
     else spToast('error','Spotify a refusé · reconnecte Spotify si ça continue');}).catch(()=>spToast('error','Spotify ne répond pas'));},
   fs:()=>fsToggle(),
+  voice:()=>{if(window.kcVoiceCmd)window.kcVoiceCmd.toggle();},
   notes:()=>fn('kcNotesOpen'),
   amb:()=>{if(typeof window.kcAmbToggle!=='function')return;const on=window.kcAmbToggle();spToast(on?'graphic_eq':'pause',on?'Sons d’ambiance':'Sons d’ambiance en pause');}
 };
+/* v217 : les mêmes actions, demandées à la voix (kc-commande-voix.js). false = rien à faire (musique non branchée) */
+window.kcKeysRun=id=>{const a=ACT.find(x=>x.id===id);if(!a||!RUN[id]||a.sp&&!spOn())return false;RUN[id]();return true;};
 function ans(n){const v=LV();if(v)return v.keyDo('ans',n);const o=[...document.querySelectorAll('#qopts .ob:not(.ob-off)')][n];if(o){o.focus();o.click();}}
 const custom=()=>{try{const o=JSON.parse(localStorage.getItem(KEYS)||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}};
 const keyOf=a=>{const c=custom();return Object.prototype.hasOwnProperty.call(c,a.id)?c[a.id]:a.def;};
@@ -296,7 +300,6 @@ function drawKeys(){
 document.addEventListener('click',e=>{
   const f=e.target.closest('#kp-keys-body [data-kfs]');if(!f)return;
   const on=f.dataset.kfs==='1';try{localStorage.setItem('kp_fs_soft',on?'1':'0');}catch(err){}
-  const sw=document.getElementById('k129-fs-sw');if(sw)sw.checked=on;
   drawKeys();notify(on?'Plein écran sans message : la touche cache les menus du site':'Vrai plein écran : le navigateur affichera son message 2-3 s (il ne peut pas être enlevé)','ok');
 });
 document.addEventListener('click',e=>{

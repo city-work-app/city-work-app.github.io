@@ -4,7 +4,7 @@
      bonne réponse → saute de joie (yeux joyeux) ; erreur → déçu (_triste, petite larme) ;
      3, 5, 10, 15… bonnes réponses d'affilée → fait la fête (étoiles + confettis) ; longue réflexion → s'endort.
    Pas de réaction en mode Annales (pas de correction pendant l'épreuve).
-   Branché sur recordAnswer (comme gamification.js). Réglage : kp_buddy = '0' pour le cacher (Paramètres > Apparence,
+   Branché sur recordAnswer (comme gamification.js). Réglage : kp_buddy = '0' pour le cacher (QCM, bouton « Affichage »,
    ou le × qui apparaît au survol). Position : kp_buddy_side = 'l' | 'r'.
    ========================================================= */
 (function(){
@@ -27,9 +27,9 @@ function el(){
   let e=$('kbd');if(e)return e;
   e=document.createElement('div');e.id='kbd';e.className='kbd'+(LS('kp_buddy_side','r')==='l'?' l':'');
   e.innerHTML=`<div class="kbd-bub" aria-live="polite"></div><div class="kbd-fire"></div><div class="kbd-av"><div class="kbd-tl"></div></div><div class="kbd-sh"></div><div class="kbd-fx"></div>
-    <button type="button" class="kbd-x" title="Cacher le personnage (réglage dans Paramètres)" aria-label="Cacher le personnage"><span class="ms">close</span></button>
+    <button type="button" class="kbd-x" title="Cacher le personnage" aria-label="Cacher le personnage"><span class="ms">close</span></button>
     <button type="button" class="kbd-side" title="Changer de côté" aria-label="Changer de côté"><span class="ms">swap_horiz</span></button>`;
-  e.querySelector('.kbd-x').onclick=ev=>{ev.stopPropagation();SS('kp_buddy','0');sync();if(typeof showNotif==='function')showNotif('Personnage caché · Paramètres > Apparence pour le remettre','ok');};
+  e.querySelector('.kbd-x').onclick=ev=>{ev.stopPropagation();SS('kp_buddy','0');sync();if(typeof showNotif==='function')showNotif('Personnage caché. Pour le remettre : bouton « Affichage », en haut du QCM','ok');};
   e.querySelector('.kbd-side').onclick=ev=>{ev.stopPropagation();const l=!e.classList.contains('l');e.classList.toggle('l',l);SS('kp_buddy_side',l?'l':'r');};
   e.querySelector('.kbd-av').onclick=()=>react('poke');
   document.body.appendChild(e);

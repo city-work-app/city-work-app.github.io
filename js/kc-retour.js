@@ -10,7 +10,7 @@
       v211 : une place par niveau (P[n], au lieu d'une pile) : marche aussi après Accueil, le logo, le menu, une croix, plusieurs pas
       d'un coup ou la page rechargée (kp_fw). Une fenêtre sans nom se rouvre par le bouton qui l'avait ouverte (OP).
    3. v210 : le geste à deux doigts est géré ici (celui du navigateur est coupé : overscroll-behavior-x, kc-v210.css) : il faut un vrai
-      grand glissement, une flèche se remplit au bord, et on revient seulement si elle est pleine. Réglage kp_swipe : low (défaut) / mid / off.
+      grand glissement, une flèche se remplit au bord, et on revient seulement si elle est pleine. v217 : grand geste pour tout le monde, plus de réglage.
    Classique (pas de module). Styles : kc-v138.css.
    ========================================================= */
 (function(){
@@ -152,7 +152,6 @@ soon(1200);
 window._kcNav={want,sync,get have(){return have;},P,fwd};
 
 /* ── 3. deux doigts sur le pavé tactile ── */
-const LSw=()=>{try{return localStorage.getItem('kp_swipe')||'low';}catch(e){return 'low';}};
 let G=null,tag=null,cool=0;
 function chip(p,dir,ok){
   if(!tag){tag=D.createElement('div');tag.className='k210-sw';tag.setAttribute('aria-hidden','true');tag.innerHTML='<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/><circle class="v" cx="22" cy="22" r="19" pathLength="100"/></svg><span class="ms"></span>';}
@@ -170,7 +169,7 @@ addEventListener('wheel',e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.deltaMode)return;
   const now=performance.now(),dx=e.deltaX,dy=e.deltaY;
   if(!G){if(Date.now()<cool){cool=Math.max(cool,Date.now()+140);return;}   /* l'élan du geste d'avant ne compte pas */
-    const m=LSw();G={x:0,ax:0,ay:0,dir:0,lock:m==='off'||['city','mindmap-editor','diagram-editor'].includes(scr())&&!D.getElementById('ca-viewer'),need:Math.max(260,Math.min(m==='mid'?320:520,innerWidth*(m==='mid'?.2:.34))),pk:0,dn:0,l:0,tm:0};}
+    G={x:0,ax:0,ay:0,dir:0,lock:['city','mindmap-editor','diagram-editor'].includes(scr())&&!D.getElementById('ca-viewer'),need:Math.max(260,Math.min(520,innerWidth*.34)),pk:0,dn:0,l:0,tm:0};}
   clearTimeout(G.tm);G.tm=setTimeout(done,150);
   if(G.lock)return;if(e.defaultPrevented){G.lock=true;unchip();return;}
   G.ax+=Math.abs(dx);G.ay+=Math.abs(dy);

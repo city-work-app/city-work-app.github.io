@@ -87,9 +87,10 @@ function detect(t){
   const m=Math.max(es,en,fr,pt);if(m<1)return '';
   return m===es?'es':m===fr?'fr':m===en?'en':'pt';
 }
-let TRC=null;
+let TRC=null,TRSV=0;
 function trCache(){if(!TRC)TRC=J('kp_tr_cache',{});return TRC;}
-function trSave(){const c=trCache(),k=Object.keys(c);if(k.length>1500)k.slice(0,k.length-1200).forEach(x=>delete c[x]);JS('kp_tr_cache',c);}
+/* v217 : écrit au plus une fois toutes les 1,5 s (avant : tout le cache réécrit à chaque traduction) */
+function trSave(){if(TRSV)return;TRSV=setTimeout(()=>{TRSV=0;const c=trCache(),k=Object.keys(c);if(k.length>2500)k.slice(0,k.length-2000).forEach(x=>delete c[x]);JS('kp_tr_cache',c);},1500);}
 function hkey(to,s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return to+':'+h.toString(36)+':'+s.length;}
 const NATIVE={},NATIVE_NO={};
 async function trNative(texts,from,to){
@@ -112,38 +113,66 @@ async function trGoogle(t,to){
   if(!r.ok)throw new Error('g'+r.status);const j=await r.json();
   return {t:(j[0]||[]).map(x=>x&&x[0]||'').join(''),from:j[2]||''};
 }
-/* v87 : une seule requête pour la question + toutes les réponses (beaucoup plus rapide) */
-async function trGoogleBatch(texts,to){
-  const clean=texts.map(t=>String(t).replace(/\s*\n+\s*/g,' ').trim());
-  const q=clean.join('\n');if(encodeURIComponent(q).length>7000)return null;
-  const g=await trGoogle(q,to);const parts=g.t.split('\n').map(x=>x.trim());
-  if(parts.length!==texts.length)return null;
-  return {out:parts,from:g.from};
+/* v217 : jusqu'à 40 textes par requête (question, réponses, explication de 8 questions) ; la langue du texte est donnée : plus juste sur les réponses courtes */
+async function trGoogleBatch(texts,to,from){
+  const ch=[];let c=null;texts.forEach((t,i)=>{if(!c||c.ix.length>=40||c.n+t.length>6000){c={ix:[],n:0};ch.push(c);}c.ix.push(i);c.n+=t.length;});
+  const out=new Array(texts.length);
+  await Promise.all(ch.map(async c=>{const ac=new AbortController(),x=setTimeout(()=>ac.abort(),7000);
+    try{const r=await fetch('https://translate.googleapis.com/translate_a/t?client=gtx&sl='+(from||'auto')+'&tl='+encodeURIComponent(to),{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:c.ix.map(i=>'q='+encodeURIComponent(texts[i])).join('&')});
+      if(!r.ok)throw new Error('g'+r.status);const j=await r.json();if(!Array.isArray(j)||j.length!==c.ix.length)throw new Error('g?');c.ix.forEach((i,k)=>{out[i]=Array.isArray(j[k])?j[k][0]:j[k];});}finally{clearTimeout(x);}}));
+  return out;
 }
 async function trMyMemory(t,from,to){
   const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,480))+'&langpair='+encodeURIComponent((from||'es')+'|'+to));
   if(!r.ok)throw new Error('m'+r.status);const j=await r.json();
   const o=j&&j.responseData&&j.responseData.translatedText;if(!o||/MYMEMORY WARNING/i.test(o))throw new Error('m');return o;
 }
-async function translate(texts,to){
-  const c=trCache(),out=new Array(texts.length),need=[];let from='';
-  texts.forEach((t,i)=>{const s=String(t||'').trim();if(!s){out[i]='';return;}const k=hkey(to,s);if(c[k]!=null)out[i]=c[k];else need.push(i);});
+/* v217 : mémoire vive + textes déjà en route (un clic pendant la préparation attend la même réponse, il ne redemande rien).
+   Le traducteur de Chrome et Google partent vraiment ensemble : le premier arrivé gagne (avant : jusqu'à 5 s d'attente sur Chrome d'abord). */
+const TRM=new Map(),TRP=new Map();
+const tnorm=t=>String(t==null?'':t).replace(/\s+/g,' ').trim();
+const plainT=t=>{t=String(t==null?'':t);if(!/[<&]/.test(t))return tnorm(t);const d=document.createElement('div');d.innerHTML=t;return tnorm(d.textContent);};
+function tget(to,s){const k=hkey(to,s);if(TRM.has(k))return TRM.get(k);const v=trCache()[k];return v==null?null:v;}
+function tput(to,s,v){const k=hkey(to,s);TRM.set(k,v);trCache()[k]=v;trSave();}
+const must=p=>p.then(r=>{if(!r||r.some(x=>x==null))throw new Error('vide');return r;});
+async function trAsk(L,from,to,bg){
+  /* langue mal devinée = Google rend le texte tel quel → on redemande en le laissant deviner */
+  const same=r=>{const W=L.map((s,i)=>i).filter(i=>L[i].length>14);return from&&W.length&&W.filter(i=>r[i]===L[i]).length>W.length/2;};
+  const goo=must(trGoogleBatch(L,to,from).then(r=>same(r)?trGoogleBatch(L,to,''):r));
+  try{return await(bg?goo:Promise.any([goo,must(trNative(L,from,to))]));}catch(e){if(bg)return null;}
+  return Promise.all(L.map(async s=>{try{return (await trGoogle(s,to)).t;}catch(e){try{return await trMyMemory(s,from,to);}catch(e2){return null;}}}));
+}
+async function translate(texts,to,o){
+  const src=texts.map(tnorm),out=new Array(src.length),need=[],wait=[],bg=!!(o&&o.bg);let from='';
+  src.forEach((s,i)=>{if(!s){out[i]='';return;}const v=tget(to,s);if(v!=null){out[i]=v;return;}const p=TRP.get(hkey(to,s));if(p)wait.push([i,p]);else need.push(i);});
   if(need.length){
-    from=detect(need.map(i=>texts[i]).join(' '));
-    /* v87 : Google part en même temps que le traducteur de Chrome (on garde le premier qui marche) */
-    const goo=need.length>1?trGoogleBatch(need.map(i=>texts[i]),to).catch(()=>null):Promise.resolve(null);
-    let res=await trNative(need.map(i=>texts[i]),from,to);
-    if(!res){const b=await goo;if(b){res=b.out;if(b.from&&!from)from=b.from;}}
-    if(!res){
-      res=await Promise.all(need.map(async i=>{const s=String(texts[i]);
-        try{const g=await trGoogle(s,to);if(g.from&&!from)from=g.from;return g.t;}
-        catch(e){try{return await trMyMemory(s,from,to);}catch(e2){return null;}}}));
-    }
-    need.forEach((i,k)=>{if(res[k]!=null){out[i]=res[k];c[hkey(to,String(texts[i]).trim())]=res[k];}});
-    trSave();
+    const U=[...new Set(need.map(i=>src[i]))];from=detect(src.join(' '));
+    const J1=trAsk(U,from,to,bg).catch(()=>null),mine=U.map((s,k)=>{const p=J1.then(r=>r&&r[k]!=null?r[k]:null);TRP.set(hkey(to,s),p);return p;});
+    const r=await J1;U.forEach((s,k)=>{const h=hkey(to,s);if(TRP.get(h)===mine[k])TRP.delete(h);if(r&&r[k]!=null)tput(to,s,r[k]);});
+    need.forEach(i=>{const v=tget(to,src[i]);if(v!=null)out[i]=v;});
   }
+  for(const [i,p] of wait){const v=await p;if(v!=null)out[i]=v;}
+  if(!bg){const M=wait.map(w=>w[0]).filter(i=>out[i]==null);if(M.length){const r=await trAsk(M.map(i=>src[i]),detect(src.join(' ')),to);M.forEach((i,k)=>{if(r[k]!=null){out[i]=r[k];tput(to,src[i],r[k]);}});}}   /* la préparation avait échoué */
   return {out,from};
 }
+/* déjà traduit ? → tout de suite, sans attendre (sinon null) */
+window.kcTrNow=function(texts,to){const o=[];for(const t of texts){const s=tnorm(t),v=s?tget(to,s):'';if(v==null)return null;o.push(v);}return o;};
+/* v217 : les questions du QCM traduites à l'avance, 8 par 8, dès que l'étudiant a choisi une langue une fois → au clic, le texte est déjà là */
+const WARM={on:false,next:null,off:0};
+async function trWarm(qs,to){
+  if(!to||!qs||!qs.length||navigator.onLine===false||Date.now()<WARM.off||(navigator.connection&&navigator.connection.saveData))return;
+  if(WARM.on){WARM.next=[qs,to];return;}WARM.on=true;
+  try{const by={};
+    for(const q of qs){const T=[q.question].concat(q.answers||[],q.expl?[q.expl]:[]).map(plainT).filter(Boolean),l=detect(T.join(' '));if(l===to)continue;const N=T.filter(s=>tget(to,s)==null&&!TRP.has(hkey(to,s)));if(N.length)(by[l]=by[l]||[]).push(N);}
+    const ch=[];for(const l in by){let c=[];by[l].forEach(N=>{if(c.length&&c.length+N.length>40){ch.push(c);c=[];}c=c.concat(N);});if(c.length)ch.push(c);}
+    let k=0,bad=0;await Promise.all([0,1,2].map(async()=>{while(k<ch.length&&bad<2){const c=ch[k++];const {out}=await translate(c,to,{bg:1});if(out.every(x=>x==null))bad++;}}));
+    if(bad>1)WARM.off=Date.now()+6e4;   /* Google refuse : on laisse tranquille une minute */
+  }catch(e){}
+  WARM.on=false;const n=WARM.next;WARM.next=null;if(n)trWarm(n[0],n[1]);
+}
+/* les 60 questions qui arrivent, une fois la question affichée */
+function trWarmSoon(L,i){const to=LS('kp_tr_lang','');if(!to)return;const s=sess(),Q=L||(s&&s.qs)||[],a=L?i||0:s?s.cur||0:0;setTimeout(()=>trWarm(Q.slice(a,a+60),to),L?60:250);}
+window.kcTrWarm=trWarmSoon;
 /* éléments de la question affichée */
 function trTargets(){
   const L=[];const q=$('qq');if(q)L.push(q);
@@ -159,9 +188,9 @@ async function trApply(to,silent){
   const texts=els.map(e=>{const d=document.createElement('div');d.innerHTML=e._kstOrig;return (d.innerText||d.textContent||'').trim();});
   const src=detect(texts.join(' '));
   if(src&&src===to){if(!silent)notify('Cette question est déjà dans cette langue','ok');return;}
-  TR.busy=true;setTrBtn();
+  const now=window.kcTrNow(texts,to);if(!now){TR.busy=true;setTrBtn();}
   try{
-    const {out,from}=await translate(texts,to);
+    const {out,from}=now?{out:now,from:src}:await translate(texts,to);
     if(curQ()!==q||els.some(e=>!e.isConnected))return;
     let ok=0;els.forEach((e,i)=>{if(out[i]){e.textContent=out[i];e._kstTrH=e.innerHTML;e.classList.add('kq-trd');ok++;}});
     if(!ok){notify('Traduction impossible pour l’instant (connexion ?)','err');return;}
@@ -175,13 +204,7 @@ function trRestore(){
   TR.shown=null;trNote();
 }
 function trReset(){document.querySelectorAll('#qq,#qopts .otxt,#qexpl .kq-note-body,.kq-trd').forEach(e=>{e._kstOrig=null;e._kstTrH=null;e.classList.remove('kq-trd');});}
-/* v87 : on prépare à l'avance la traduction de la question suivante */
-function trPrefetch(to){
-  const s=sess();if(!s||!s.qs)return;const n=s.qs[s.cur+1];if(!n)return;
-  const L=[n.question].concat(n.answers||[]);if(n.expl)L.push(n.expl);
-  const c=trCache();if(L.every(t=>!String(t||'').trim()||c[hkey(to,String(t).trim())]!=null))return;
-  setTimeout(()=>{translate(L,to).catch(()=>{});},400);
-}
+function trPrefetch(to){const s=sess();if(s&&s.qs)trWarm(s.qs.slice(s.cur||0,(s.cur||0)+60),to);}
 function trNote(){
   let n=$('kq-tr-note');const q=$('qq');
   if(!TR.shown){if(n)n.remove();setTrBtn();return;}
@@ -965,7 +988,7 @@ wrapFn('renderQ',()=>{
   quizButtons();
   trReset();TR.shown=null;ST.reveal=false;ST.goAfter=false;trNote();
   const q=curQ();
-  if(q){const c=trCfg(),l=c.auto&&c.lang?c.lang:TR.sticky;if(l)setTimeout(()=>{if(curQ()===q)trApply(l,true);},0);}
+  if(q){const c=trCfg(),l=c.auto&&c.lang?c.lang:TR.sticky;if(l)setTimeout(()=>{if(curQ()===q)trApply(l,true);},0);trWarmSoon();}
   if(ST.open){ST.shown=false;if(q&&q.courseId!==ST.cid)loadCourse(q.courseId);else if(q){afterLoad();}}
   const qq=$('qq');if(qq&&!qq._kst){qq._kst=1;qq.addEventListener('click',()=>{if(!ST.open)return;if(getSelection&&String(getSelection()).length>2)return;const q2=curQ();if(q2){ST.reveal=true;goTo(q2,true);}});}
 });
@@ -1189,6 +1212,10 @@ async function crsAdd(btn,ids){
   window.kcAhMenu(btn,[['upload_file','Choisir un PDF',file],'-'].concat(L.slice(0,8).map(p=>['link',p.courseName||p.name||'Cours relié',()=>save(p.courseName||(p.name||'Cours')+'.pdf',p.course,{})])));
 }
 function wantStudy(){const r=$('mb2-study');ST.want=!!(r&&!r.hidden&&r.dataset.on);if(r&&!r.hidden&&!r.dataset.on)(r._ids||[]).forEach(c=>openMark(c,false));}   /* « Sans le cours » : le panneau resté ouvert la dernière fois ne revient pas */
+/* v217 : même choix dans « Révision intelligente » (kcSmart, kc-page-qcm.js) */
+window.kcCourseSide={get:()=>LS('kp_study_pref','0')!=='1'?'no':LS('kp_study_all','0')==='1'?'all':'tm',
+  set(k){SS('kp_study_pref',k==='no'?'0':'1');if(k!=='no')SS('kp_study_all',k==='all'?'1':'0');},has:hasPdf,
+  want(ids){ST.want=this.get()!=='no';if(!ST.want)(ids||[]).forEach(c=>openMark(c,false));}};
 wrapFn('launchAllQuestions',null,wantStudy);
 wrapFn('launchWithBlocks',null,wantStudy);
 window.kcStartCourseStudy=function(){SS('kp_study_pref','1');if(typeof startCourse==='function')startCourse();};
@@ -1321,11 +1348,12 @@ function impRenderPrompt(){
   const seg=(k,opts)=>`<div class="imp3-seg" data-k="${k}">${opts.map(([v,n])=>`<button type="button" class="${String(c[k])===v?'on':''}" data-v="${v}">${n}</button>`).join('')}</div>`;
   /* v98 : deux étapes, et on ne voit que ce qui sert (les réglages disparaissent avec ta propre consigne) */
   box.innerHTML=`<div class="imp3-st"><i>1</i><div><b>Choisis la consigne</b>
-      <div class="imp3-chips">
-        <button type="button" data-imp="pick" data-id="" class="${!custom?'on':''}">Conseillée</button>
-        ${P.slice(0,14).map(p=>`<button type="button" data-imp="pick" data-id="${esc(p.id)}" class="${custom&&src===p.id?'on':''}" title="${esc(String(p.content).slice(0,180))}">${esc(String(p.name||'Sans titre').slice(0,40))}</button>`).join('')}
-        <button type="button" data-imp="mine" class="${custom&&!src?'on':''}"><span class="ms">add</span>Écrire la mienne</button>
-      </div>
+      <div class="k217-pg site" role="group" aria-label="Proposées par le site"><div class="k217-pt"><span class="ms">location_city</span>Proposées par le site</div>
+        <div class="imp3-chips"><button type="button" data-imp="pick" data-id="" class="${!custom?'on':''}" title="Marche avec tous les cours">Conseillée</button>
+        ${impSite().concat(P.filter(impGen)).map(p=>`<button type="button" data-imp="pick" data-id="${p.id}" class="${custom&&src===p.id?'on':''}" title="${esc(p.d||'Un examen complet, avec des mini cas pratiques')}">${impGen(p)?'Examen complet':p.name}</button>`).join('')}</div></div>
+      <div class="k217-pg mine" role="group" aria-label="Mes consignes"><div class="k217-pt"><span class="ms">edit</span>Mes consignes</div>
+        <div class="imp3-chips">${P.filter(p=>!impGen(p)).slice(0,14).map(p=>`<button type="button" data-imp="pick" data-id="${esc(p.id)}" class="${custom&&src===p.id?'on':''}" title="${esc(String(p.content).slice(0,180))}" translate="no">${esc(String(p.name||'Sans titre').slice(0,40))}</button>`).join('')}
+        <button type="button" data-imp="mine" class="k217-new${custom&&!src?' on':''}"><span class="ms">add</span>Écrire la mienne</button></div></div>
       ${custom?'':`<div class="imp3-opts">
         <div><span>Questions</span>${seg('n',[['15','15'],['25','25'],['40','40'],['max','Tout le cours']])}</div>
         <div><span>Langue</span>${seg('lang',[['auto','Comme le cours'],['fr','Français'],['es','Español'],['en','English']])}</div>
@@ -1353,18 +1381,23 @@ C. Proposition
 D. Proposition
 Réponse correcte : B
 Feedback : Explication courte`;
+/* v217 : consignes toutes prêtes du Studio (kc-studio.js, table T), rangées à part de celles de l'étudiant */
+function impSite(){return !window.kcStudioText?[]:[['more','qcm',{hl:'more'},'Surtout le surligné','Insiste sur ce que tu as surligné dans ton cours'],['sim','sim',{},'Comme mon annale','De nouvelles questions dans le style de ton annale : joins aussi l’annale'],['trap','trap',{},'Sur mes erreurs','L’IA te réinterroge autrement sur les questions que tu as ratées']].map(x=>({id:'site:'+x[0],name:x[3],d:x[4],get content(){return window.kcStudioText(x[1],x[2]);}}));}
+/* « Générateur de QCM » est posé par le site dans chaque Studio neuf (data.js) : tant qu'il n'a pas été changé, ce n'est pas une consigne à soi */
+const impGen=p=>typeof KC_GEN==='string'&&String(p.content||'').trim()===KC_GEN.trim();
+const impAll=()=>impSite().concat(studioPrompts());
 function studioPrompts(){const P=G('prompts',[])||[];return P.filter(p=>p&&String(p.content||'').trim());}
-function impSrcName(){const id=LS('kp_imp_psrc','');if(!id)return '';const p=studioPrompts().find(x=>x.id===id);return p?String(p.name||'').trim():'';}
+function impSrcName(){const id=LS('kp_imp_psrc','');if(!id)return '';const p=impAll().find(x=>x.id===id);return p?String(p.name||'').trim():'';}
 document.addEventListener('click',e=>{
   const pk=e.target.closest('#imp2-prompt [data-imp="pick"],#imp2-prompt [data-imp="mine"],#imp2-prompt [data-imp="save"]');
   if(pk){const a=pk.dataset.imp;
     if(a==='pick'){const id=pk.dataset.id;
       if(!id){try{localStorage.removeItem('kp_imp_prompt');localStorage.removeItem('kp_imp_psrc');}catch(_){}impRenderPrompt();return;}
-      const p=studioPrompts().find(x=>x.id===id);if(!p)return;SS('kp_imp_prompt',String(p.content));SS('kp_imp_psrc',id);impRenderPrompt();notify('Consigne « '+(p.name||'')+' » choisie','ok');return;}
+      const p=impAll().find(x=>x.id===id);if(!p)return;SS('kp_imp_prompt',String(p.content));SS('kp_imp_psrc',id);impRenderPrompt();notify('Consigne « '+(p.name||'')+' » choisie','ok');return;}
     if(a==='mine'){SS('kp_imp_prompt',' ');try{localStorage.removeItem('kp_imp_psrc');}catch(_){}impRenderPrompt();const ta=$('imp2-ptxt');if(ta){ta.value='';ta.focus();}return;}
     if(a==='save'){const t=(($('imp2-ptxt')||{}).value||'').trim();if(!t){notify('Écris d’abord ta consigne','err');return;}
       (async()=>{const src=LS('kp_imp_psrc','');const P=G('prompts',null);if(!Array.isArray(P))return;
-        const ex=src&&P.find(x=>x.id===src);
+        const ex=src&&P.find(x=>x.id===src);   /* une consigne du site modifiée devient une consigne à soi */
         if(ex){ex.content=t;}else{let name=typeof kcPrompt==='function'?await kcPrompt('Nom de cette consigne',{value:'Ma consigne QCM',ok:'Garder'}):'Ma consigne QCM';if(name==null)return;name=String(name).trim()||'Ma consigne QCM';
           const id=typeof uid==='function'?uid():'p'+Date.now().toString(36);P.unshift({id,name,content:t});SS('kp_imp_psrc',id);}
         if(typeof saveAll==='function')saveAll();notify(ex?'Consigne mise à jour dans ton Studio':'Consigne gardée dans ton Studio','ok');impRenderPrompt();})();

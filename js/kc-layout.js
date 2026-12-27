@@ -180,10 +180,13 @@ const SHOWS=[
 /* v216 : « ya plus le profil » : même histoire pour la carte de profil et la barre de niveau. Un « − » touché par erreur les enlevait sans rien laisser.
    Enlevées avant la v216 (pas de el216) = affichées de nouveau. Depuis : en modification, une ligne « Profil caché · Afficher » reste à leur place, et l'avis propose « Remettre ». */
 const EL216=['prof','lvl'];
-function showOn(k){const l=load(),o=l.show||{};return o[k]!==0||(k==='labels'&&!l.lb215)||(!l.el216&&EL216.includes(k));}
+/* v217 : « ya plus le bonsoir » : pareil pour la salutation de l'accueil (éteinte avant la v217, sans el217 = de nouveau affichée).
+   Et tout ce qui est caché (logo, salutation, pastilles, cloche…) laisse sa place marquée en mode modification : LO, un clic = remis. */
+function showOn(k){const l=load(),o=l.show||{};return o[k]!==0||(k==='labels'&&!l.lb215)||(!l.el216&&EL216.includes(k))||(k==='hello'&&!l.el217);}
 function elSet(k,on){
   const o=load(),s=Object.assign({},o.show||{});
   if(!o.el216){EL216.forEach(x=>{if(s[x]===0)delete s[x];});o.el216=1;}
+  if(!o.el217){if(s.hello===0)delete s.hello;o.el217=1;}
   s[k]=on?1:0;o.show=s;if(k==='labels')o.lb215=1;save(o);applyShow();
 }
 function applyShow(){
@@ -204,6 +207,7 @@ const TB=[
   {id:'amb',n:'Sons d’ambiance',ic:'graphic_eq'},
   {id:'theme',n:'Thème clair / sombre',ic:'light_mode'},
   {id:'search',n:'Recherche',ic:'search'},
+  {id:'voice',n:'Commander à la voix',ic:'mic'},
   {id:'profil',n:'Mon profil',ic:'person'},
   {id:'keys',n:'Raccourcis clavier',ic:'keyboard'},
   {id:'stats',n:'Statistiques',ic:'bar_chart'},
@@ -577,14 +581,22 @@ function decorateNav(){
   nav.querySelectorAll('a[data-nav]').forEach(x=>{const k=x.dataset.nav,it=navItem(k);x.classList.add('kh-navdrag');x.hidden=!navOn(c,k);if(k!=='home')badge(x,'navrm','Enlever « '+(it?it.n:k)+' » du menu');else{x.classList.add('k214-j');}});
   nav.querySelectorAll('.kh-nav-label').forEach(l=>{if(l.querySelector('.k214-add'))return;const g=c.groups[+l.dataset.g]||{label:'',items:[]},n=g.label||'Sans titre';
     l.innerHTML=`<button type="button" class="k214-nm" data-e="navname" title="Renommer">${esc(n)}<span class="ms">edit</span></button>${g.items.some(k=>navOn(c,k))?'':`<button type="button" class="k214-add del" data-e="navdelg" title="Supprimer cette catégorie vide" aria-label="Supprimer la catégorie ${esc(n)}"><span class="ms">delete</span></button>`}<button type="button" class="k214-add" data-e="navadd" title="Ajouter dans ${esc(n)}" aria-label="Ajouter une page dans ${esc(n)}"><span class="ms">add</span></button>`;});
-  const L=document.querySelector('#desktop-left');
-  [['labels','Titres cachés',b=>{const l=nav.querySelector('.kh-nav-label');if(l)l.before(b);}],['prof','Profil caché',b=>L.querySelector('.dl-user-info').after(b)],['lvl','Niveau caché',b=>L.querySelector('.dl-xp').after(b)],['search','Recherche cachée',b=>nav.prepend(b)]].forEach(([k,t,put])=>{
-    const lo=L.querySelector(`.k215-lo[data-id="${k}"]`);if(showOn(k)){if(lo)lo.remove();return;}if(lo)return;
-    const b=document.createElement('button');b.type='button';b.className='k215-lo';b.dataset.e='elput';b.dataset.id=k;b.innerHTML=`<span class="ms">visibility_off</span><span>${t}</span><b>Afficher</b>`;put(b);});
+  const L=document.querySelector('#desktop-left'),qs=s=>document.querySelector(s),HA='#screen-home .kh-head-actions';
+  [['labels','Titres cachés',b=>{const l=nav.querySelector('.kh-nav-label');if(l)l.before(b);}],['prof','Profil caché',b=>L.querySelector('.dl-user-info').after(b)],['lvl','Niveau caché',b=>L.querySelector('.dl-xp').after(b)],['search','Recherche cachée',b=>nav.prepend(b)],
+   ['logo','Logo caché',b=>qs('.topbar .logo').after(b)],['logoimg','Image du logo cachée',b=>showOn('logo')&&qs('.topbar .logo').after(b)],['hello','Salutation cachée',b=>qs('#screen-home .kh-head>div').after(b)],['chips','Série et XP cachés',b=>qs(HA).prepend(b)],['bell','Cloche cachée',b=>qs(HA).prepend(b)]].forEach(([k,t,put])=>{
+    const lo=qs(`.k215-lo[data-id="${k}"]`);if(showOn(k)){if(lo)lo.remove();return;}if(lo)return;
+    const b=document.createElement('button');b.type='button';b.className='k215-lo';b.dataset.e='elput';b.dataset.id=k;b.innerHTML=`<span class="ms">visibility_off</span><span>${t}</span><b>Afficher</b>`;try{put(b);}catch(e){}});
+  elsBtn();
   if(!nav.querySelector('.k214-ng')){const b=document.createElement('button');b.type='button';b.className='k214-ng';b.dataset.e='navnew';b.innerHTML='<span class="ms">add</span>Nouvelle catégorie';nav.appendChild(b);}
   [['search','.dl-nav>.kh-search','la recherche'],['prof','.dl-user-info','la carte de profil'],['lvl','.dl-xp','la barre de niveau']].forEach(([k,s,t])=>{const el=document.querySelector('#desktop-left '+s);if(el&&showOn(k))badge(el,'elrm','Enlever '+t,k);});
-  badge(document.querySelector('.topbar .logo'),'elrm','Enlever le logo','logo');
+  if(showOn('logo'))badge(document.querySelector('.topbar .logo'),'elrm','Enlever le logo','logo');
+  if(showOn('hello'))badge(document.querySelector('#screen-home .kh-title'),'elrm','Enlever la salutation','hello');
 }
+/* barre du bas : « Éléments » devient « Enlevés (2) » dès que quelque chose est caché */
+function elsBtn(){const b=document.querySelector('#kh-etool [data-e="els"]');if(!b)return;const n=SHOWS.filter(s=>!showOn(s[0])).length;b.classList.toggle('k217-lo',!!n);b.innerHTML=n?`<span class="ms">visibility</span>Remettre (${n})`:'<span class="ms">category</span>Éléments';}
+/* message avec un bouton « Remettre » : l'élément revient en un clic */
+function undoTip(k){const S=SHOWS.find(x=>x[0]===k);let e=$('k214-tt');if(e)e.remove();e=document.createElement('div');e.id='k214-tt';e.className='k214-tt k217-tt';e.setAttribute('role','status');
+  e.innerHTML=`<span class="ms">visibility_off</span><span><b>${esc(S?S[1].replace(/ \(.*/,''):'Élément')}</b> : enlevé</span><button type="button" data-e="elput" data-id="${k}">Remettre</button>`;document.body.appendChild(e);setTimeout(()=>e.remove(),9000);}
 /* les raccourcis de l'accueil : pareil, sur les boutons eux-mêmes */
 function decorateModes(){
   const box=document.querySelector('#kh-grid .kh-modes'),K=window.kcShortcuts;if(!box||!K)return;const L=K.cfg();
@@ -698,7 +710,7 @@ function toolbar(on){
     <button type="button" class="btn btn-g" data-e="space"><span class="ms">straighten</span>Espaces</button>
     <button type="button" class="btn btn-g" data-e="els"><span class="ms">category</span>Éléments</button>
     <button type="button" class="btn btn-g" data-e="reset"><span class="ms">restart_alt</span>Comme au début</button>
-    <button type="button" class="btn btn-p" data-e="done"><span class="ms">check</span>Terminé</button>`;
+    <button type="button" class="btn btn-p" data-e="done"><span class="ms">check</span>Terminé</button>`;elsBtn();
 }
 window.kcHomeEdit=function(on){
   on=on===undefined?!EDIT:!!on;
@@ -879,7 +891,7 @@ document.addEventListener('click',e=>{
     else if(a==='modput'){const K=window.kcShortcuts;K.set(K.cfg().concat(b.dataset.id));decorateModes();closePop();if(K.cfg().length<K.MAX){const m=document.querySelector('#kh-grid .k214-ma');if(m)modPop(m);}}
     else if(/^nav/.test(a))navEdit(a,b);
     else if(a==='els'){if($('k214-ep'))closePop();else elsPop(b);}
-    else if(a==='elrm'||a==='elput'){const k=b.dataset.k||b.dataset.id,pop=!!b.closest('.kh-epop'),sh=a==='elput';elSet(k,sh);decorateNav();if(pop)elsPop(document.querySelector('#kh-etool [data-e="els"]'));else if(!sh&&typeof showNotif==='function')showNotif('Enlevé. Pour le remettre : « Afficher » dans le menu, ou « Éléments » en bas','ok');}
+    else if(a==='elrm'||a==='elput'){const k=b.dataset.k||b.dataset.id,pop=!!b.closest('.kh-epop'),sh=a==='elput';elSet(k,sh);decorateNav();if(pop)elsPop(document.querySelector('#kh-etool [data-e="els"]'));else if(!sh)undoTip(k);if(sh){const t=$('k214-tt');if(t)t.remove();}}
     else if(a==='done')kcHomeEdit(false);
     else if(a==='more'){kcHomeEdit(false);open(isPhone()?'bar':'nav');}
     else if(a==='reset'){const o=load();delete o.home;delete o.homeGap;delete o.homeMax;delete o.nav;delete o.top;delete o.show;delete o.brand;delete o.modes;save(o);document.body.classList.remove('kc-nav-right');if(window.kcShortcutsRender)window.kcShortcutsRender();applyAll();decorate();if(typeof showNotif==='function')showNotif('Mise en page d’origine remise. « Annuler » pour revenir','ok');}

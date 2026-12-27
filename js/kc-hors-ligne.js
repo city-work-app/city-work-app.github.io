@@ -146,16 +146,14 @@ let SZ=null;
 function card(c){
   const o=kept(),L=all().filter(x=>o[x.id]),F=G('folders')||[],rest=all().filter(x=>!x.demo&&!o[x.id]),ok=can();
   c.querySelector('.khl-body').innerHTML=!ok?'<p class="khl-0">Disponible sur le site en ligne, avec un navigateur récent.</p>':
-    `${L.length?`<ul class="khl-l">${L.map(x=>{const f=F.find(y=>y.id===x.folderId);return `<li><span class="ms">offline_pin</span><span><b translate="no">${esc(x.name)}</b>${f?`<small translate="no">${esc(f.name)}</small>`:''}</span><button type="button" class="btn btn-g btn-sm" data-khlx="${esc(x.id)}">Retirer</button></li>`;}).join('')}</ul>`:'<p class="khl-0">Aucun cours gardé. Ouvre un cours et clique sur « Garder hors ligne », ou garde tout d’un coup.</p>'}
-     <div class="k141-bt">${rest.length?`<button type="button" class="btn btn-g btn-sm" data-khla="all"${PCT>=0?' disabled':''}><span class="ms">offline_pin</span>${PCT>=0?'Préparation… '+PCT+' %':L.length?'Garder aussi les autres ('+rest.length+')':'Tout garder hors ligne'}</button>`:''}${L.length&&SZ?`<span class="khl-sz">${mo(SZ)} pour le site, en plus de tes PDF</span>`:''}</div>`;
+    `${L.length?`<ul class="khl-l">${L.map(x=>{const f=F.find(y=>y.id===x.folderId);return `<li><span class="ms">offline_pin</span><span><b translate="no">${esc(x.name)}</b>${f?`<small translate="no">${esc(f.name)}</small>`:''}</span><button type="button" class="btn btn-g btn-sm" data-khlx="${esc(x.id)}">Retirer</button></li>`;}).join('')}</ul>`:''}
+     ${rest.length||!L.length?`<ul><li class="kmd-r"><span class="ms" aria-hidden="true">offline_pin</span><span class="kmd-t"><b>${L.length?'Garder aussi les autres':'Garder tous mes cours'}</b><small>${PCT>=0?'Préparation… '+PCT+' %':L.length?rest.length+' cours en plus':'Ou un seul : ouvre un cours, puis « Garder hors ligne »'}</small></span><button type="button" class="btn btn-g btn-sm" data-khla="all"${PCT>=0||!rest.length?' disabled':''}>${PCT>=0?PCT+' %':'Tout garder'}</button></li></ul>`:''}${L.length&&SZ?`<p class="khl-sz">${mo(SZ)} pour le site, en plus de tes PDF</p>`:''}`;
 }
-function build(){
-  const p=D.getElementById('mg-panel-settings');if(!p||D.getElementById('khl-card'))return;
-  const c=D.createElement('div');c.className='settings-card';c.id='khl-card';
-  c.innerHTML='<div class="settings-card-header"><span class="ms" style="font-size:18px;color:var(--primary)">offline_pin</span><div><div class="settings-card-title">Cours hors ligne</div><div class="settings-card-desc">Révise dans le train ou en amphi, sans internet, sur cet appareil</div></div></div><div class="khl-body"></div>';
+function build(){   /* v217 : la rubrique est dessinée par kc-mes-donnees.js */
+  const c=D.getElementById('khl-card');if(!c||c._khl)return;c._khl=1;
   c.addEventListener('click',e=>{const x=e.target.closest('[data-khlx]');if(x){drop([x.dataset.khlx],1);return;}
     if(e.target.closest('[data-khla]'))keep(all().filter(y=>!y.demo).map(y=>y.id));});
-  p.append(c);card(c);
+  card(c);
 }
 const later=()=>{if(D.body.dataset.screen==='manage'){build();const c=D.getElementById('khl-card');if(c){card(c);if(Object.keys(kept()).length)used().then(n=>{SZ=n;card(c);});}}else if(D.body.dataset.screen==='course')try{head();}catch(e){}};
 {let last='';new MutationObserver(()=>{const s=D.body.dataset.screen;if(s!==last){last=s;setTimeout(later,60);}}).observe(D.body,{attributes:true,attributeFilter:['data-screen']});}
@@ -171,5 +169,5 @@ setTimeout(()=>{
   const gone=ids.filter(id=>C.length&&!C.some(c=>c.id===id));if(gone.length){drop(gone,1);if(gone.length===ids.length)return;}
   if(localStorage.getItem('kp_hl_sig')!==hash([...siteFiles()].join('|')))fill().catch(()=>{});
 },25000);
-W._kcOff={siteFiles,cssFiles,courseImages,fill,kept,BOX};
+W._kcOff={build,siteFiles,cssFiles,courseImages,fill,kept,BOX};
 })();

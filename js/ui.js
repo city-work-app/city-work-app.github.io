@@ -1215,12 +1215,10 @@ function _themePickerHTML(full){
     </div>`;
   const accents=`<div class="kp-accents" role="radiogroup" aria-label="Couleur du site">${ACCENTS.map(x=>`<button type="button" class="kp-accent" data-kp-accent="${x.id}" onclick="selectAccent('${x.id}')" title="${x.name}" aria-label="${x.name}" style="--sw:${x.c}"><span class="ms">check</span></button>`).join('')}<label class="kp-accent kp-accent-custom" data-kp-accent="custom" title="Couleur perso" aria-label="Choisir ma couleur"><span class="ms">colorize</span><input type="color" oninput="selectAccentCustom(this.value)"></label></div>`;
   if(!full)return modes+accents+`<button type="button" class="kp-more" onclick="document.getElementById('theme-picker').style.display='none';openAppearanceSettings()"><span class="ms">tune</span>Plus de réglages</button>`;
-  const fonts=[['geist','Geist'],['inter','Inter'],['manrope','Manrope'],['bricolage','Bricolage'],['lexend','Lexend'],['atkinson','Atkinson'],['dys','OpenDyslexic'],['serif','Serif'],['system','Système']];
+  const fonts=[['geist','Geist'],['inter','Inter'],['manrope','Manrope'],['bricolage','Bricolage'],['lexend','Lexend'],['atkinson','Atkinson'],['serif','Serif'],['system','Système']];
   return `<div class="kp-row"><div class="kp-lbl">Mode</div>${modes}</div>
     <div class="kp-row"><div class="kp-lbl">Couleur du site<small>Boutons, liens et onglets, partout d’un coup</small></div>${accents}</div>
     <div class="kp-row kp-row-own"><div class="kp-lbl">Un onglet d’une autre couleur<small>Facultatif, le reste garde la couleur du site</small></div>${window.kcColorsInline?window.kcColorsInline('c'):''}</div>
-    <div class="kp-row kp-row-scol"><div class="kp-lbl">Un autre fond pour un onglet</div>${window.kcColorsInline?window.kcColorsInline('w'):''}</div>
-    <div class="kp-row"><div class="kp-lbl">Teinte du fond</div>${seg('bg',[['neutre','Neutre'],['chaud','Chaud'],['froid','Froid'],['teinte','Teinté'],['noir','Noir pur']])}</div>
     <div class="kp-row"><div class="kp-lbl">Police</div><div class="kp-fonts">${fonts.map(([v,n])=>`<button type="button" class="kp-font" data-kp-look="font:${v}" onclick="setLook('font','${v}')" style="font-family:${LOOK_FONTS[v][0]?`'${LOOK_FONTS[v][0]}',`:''}system-ui,sans-serif"><b>Aa</b><span>${n}</span></button>`).join('')}</div></div>
     <div class="kp-row"><div class="kp-lbl">Taille de l'interface</div>${seg('size',[['90','90 %'],['100','100 %'],['110','110 %'],['120','120 %']])}</div>
     <div class="kp-row"><div class="kp-lbl">Cartes</div>${seg('cards',[['filet','Filet fin','crop_square'],['ombre','Ombre douce','layers'],['plat','Plates','rectangle']])}</div>

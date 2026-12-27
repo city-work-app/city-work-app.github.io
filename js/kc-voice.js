@@ -82,7 +82,7 @@ async function natDownload(id,silent){
   return NAT_DL;
 }
 async function natAsk(id){
-  if(NAT_ASKED||NAT_DL)return;NAT_ASKED=true;
+  if(NAT_ASKED||NAT_DL||window.kcVoiceCmd&&window.kcVoiceCmd.on())return;NAT_ASKED=true;   /* v217 : pas de fenêtre au milieu d'une commande à la voix */
   if(window.kcSay){window.kcSay.offer('fr');return;}   /* v101 : on propose la voix HD */
   const ok=typeof kcConfirm==='function'?await kcConfirm('Pour une voix beaucoup plus humaine, City Work peut télécharger une voix naturelle ('+(window.KTTS.MB)+' Mo, une seule fois ; ensuite elle marche même hors ligne). En attendant, la voix de ton appareil lit.',{ok:'Télécharger la voix',icon:'record_voice_over'}):true;
   if(ok)natDownload(id);

@@ -552,7 +552,7 @@ D.addEventListener('kc-auth',e=>{
 
 /* ── 7. état visible (menu du profil + fenêtre) ── */
 let ST={s:'off',m:''};
-function status(s,m){ST={s,m:m||''};const el=D.getElementById('ksy-row-sub');if(el)el.textContent=label();const ic=D.getElementById('ksy-row-ic');if(ic)ic.textContent=icon();
+function status(s,m){ST={s,m:m||''};try{D.dispatchEvent(new CustomEvent('kc-sync'));}catch(e){}const el=D.getElementById('ksy-row-sub');if(el)el.textContent=label();const ic=D.getElementById('ksy-row-ic');if(ic)ic.textContent=icon();
   const dl=D.getElementById('ksy-dlg-st');if(dl)dl.innerHTML=stHTML();}
 const ago=t=>{if(!t)return 'jamais';const s=Math.round((Date.now()-t)/1000);if(s<60)return 'à l’instant';const m=Math.round(s/60);if(m<60)return 'il y a '+m+' min';const h=Math.round(m/60);if(h<24)return 'il y a '+h+' h';return new Date(t).toLocaleDateString('fr-FR');};
 function label(){if(ST.s==='busy')return ST.m||'Synchronisation…';if(ST.s==='setup')return 'À activer (une étape dans Supabase)';if(ST.s==='err')return ST.m||'Erreur';if(!me())return 'Connecte-toi pour l’activer';
@@ -575,5 +575,5 @@ W.kcSyncOpen=function(){
       if(e.target.closest('[data-now]')){setupMissing=false;if(!linked()||M.uid!==u.id)link(u);else run({pull:true});}
       if(e.target.closest('[data-in]')&&typeof W.socialOpenAuth==='function'){bg.querySelector('[data-x]').click();W.socialOpenAuth('login');}})});
 };
-W._kcSync={get M(){return M;},get DIRTY(){return DIRTY;},run,push,pull,link,DEV,get pulling(){return pulling>0;},mark(k){if(!linked()||freeze||(M.sh&&M.sh[k]))return;DIRTY[k]=Date.now();saveDirty();schedule(6000);},_mMaps:mMaps,_merge3:merge3,hasLocal,get last(){return M&&M.last;},status:()=>ST};
+W._kcSync={get M(){return M;},get DIRTY(){return DIRTY;},run,push,pull,link,DEV,get pulling(){return pulling>0;},mark(k){if(!linked()||freeze||(M.sh&&M.sh[k]))return;DIRTY[k]=Date.now();saveDirty();schedule(6000);},_mMaps:mMaps,_merge3:merge3,hasLocal,get last(){return M&&M.last;},status:()=>ST,label:()=>label()};
 })();

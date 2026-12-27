@@ -59,7 +59,9 @@ function renderAgenda(){
   for(let i=0;i<42;i++){
     const d=new Date(start);d.setDate(start.getDate()+i);
     const key=_agKey(d),inMonth=d.getMonth()===m;
-    const rev=_agRevision(key),items=_agItems(key);
+    if(!inMonth&&i>=35&&i%7===0)break;   /* v217 : pas de 6e semaine qui n'appartient qu'au mois suivant */
+    /* v217 : un examen ou un évènement ne s'affiche que dans SON mois (sinon il apparaissait deux fois) */
+    const rev=inMonth?_agRevision(key):{q:0,sessions:0},items=inMonth?_agItems(key):[];
     if(inMonth){monthSessions+=rev.sessions;monthExams+=items.filter(x=>x.kind==='exam').length;monthEvents+=items.filter(x=>x.kind==='event').length;}
     const lvl=rev.q===0?0:rev.q<10?1:rev.q<30?2:rev.q<60?3:4;
     const wknd=d.getDay()===0||d.getDay()===6;
