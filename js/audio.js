@@ -186,6 +186,8 @@ function _renderAudioItem(r) {
         <div class="audio-item-meta">${meta}</div>
       </div>
       <div class="audio-item-actions">
+        <button class="btn btn-g btn-sm k216-aud" onclick="kcAudioCours('${r.id}')" title="Le site écrit ce qui est dit, puis en fait un cours et des questions"><span class="ms">auto_awesome</span><span>En faire un cours</span></button>
+        ${r.cid && typeof courses !== 'undefined' && courses.some(c => c.id === r.cid) ? `<button class="audio-item-action" onclick="openCourse('${r.cid}')" title="Ouvrir le cours"><span class="ms">menu_book</span></button>` : ''}
         <button class="audio-item-action" onclick="audioRename('${r.id}')" title="Renommer"><span class="ms">edit</span></button>
         <button class="audio-item-action" onclick="audioMove('${r.id}')" title="Déplacer"><span class="ms">drive_file_move</span></button>
         <button class="audio-item-action" onclick="audioDelete('${r.id}')" title="Supprimer" style="color:var(--error)"><span class="ms">delete</span></button>
@@ -383,6 +385,7 @@ async function audioDelete(id) {
   if (_audioPlayers[id]) { _audioPlayers[id].pause(); delete _audioPlayers[id]; }
   await _deleteAudioBlob(id);
   audioRecordings = audioRecordings.filter(x => x.id !== id);
+  try { localStorage.removeItem('kp_tr_' + id); } catch {}   /* v216 : le texte écrit */
   _saveAudioData();
   const el = document.getElementById('audio-item-' + id);
   if (el) el.remove();
@@ -489,7 +492,8 @@ async function audioStartRecording() {
   }
 
   _audioChunks = [];
-  _mediaRecorder = new MediaRecorder(_audioStream);
+  /* v216 : 32 kbit/s suffisent pour une voix : 2 heures ≈ 30 Mo au lieu de 115 */
+  try { _mediaRecorder = new MediaRecorder(_audioStream, { audioBitsPerSecond: 32000 }); } catch { _mediaRecorder = new MediaRecorder(_audioStream); }
   _mediaRecorder.ondataavailable = e => { if (e.data.size > 0) _audioChunks.push(e.data); };
   _mediaRecorder.onstop = _onRecordingStop;
   _mediaRecorder.start(100);
@@ -589,10 +593,13 @@ async function _onRecordingStop() {
   if (folderId) showAudioFolder(folderId);
   else { if (document.body.dataset.screen === 'audio') renderAudioHub(); }
   showNotif(`"${name}" enregistré !`, 'ok');
+  /* v216 : assez long pour être un cours → on propose la suite tout de suite */
+  if (rec.duration >= 60 && await kcConfirm('En faire un cours maintenant ? Le site écrit ce qui est dit, puis prépare un cours propre et des questions.', { ok: 'Faire le cours', cancel: 'Plus tard', icon: 'auto_awesome' })) kcAudioCours(id);
 }
 
 function audioCancelRecord() {
   if (_mediaRecorder && _mediaRecorder.state !== 'inactive') {
+    _mediaRecorder.onstop = null;   /* v216 : annuler ne garde plus un enregistrement vide */
     _mediaRecorder.stop();
     _audioChunks = [];
   }

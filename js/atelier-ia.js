@@ -688,6 +688,7 @@ function renderHub(){
       </ol>
     </section>
     <div class="kia-kinds kia-kinds-hub">${ORDER.map(k=>{const K=KINDS[k];return `<button class="kia-kind" onclick="kiaNew('${k}')" style="--c:${K.c}"><span class="kia-kind-ic"><span class="ms">${K.ic}</span></span><b>${K.t}</b><small>${K.d}</small><span class="ms kia-kind-go">arrow_forward</span></button>`;}).join('')}</div>
+    <div class="k216-src k216-src-hub"><button type="button" onclick="kcNotesCours()"><span class="ms">edit_note</span><span><b>Mes notes à la main</b><small>Des photos deviennent un cours propre et des questions</small></span></button><button type="button" onclick="kcAudioCours()"><span class="ms">graphic_eq</span><span><b>Un cours enregistré</b><small>Le son devient un cours propre et des questions</small></span></button></div>
     <div id="kia-exo"></div>
     <section class="kia-mine">
       <h2>Mes cours interactifs et ${KINDS.cases.t.toLowerCase()}${items.length?` <span>${items.length}</span>`:''}</h2>

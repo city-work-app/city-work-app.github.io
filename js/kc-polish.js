@@ -108,7 +108,7 @@ function notifs(){
   if(due>30)due=30;   /* v75 : séance ciblée (30 cartes max) */
   if(due)out.push({id:'fc:'+tk+':'+due,ic:'style',cls:'t-green',t:'Flashcards du jour : '+due+' carte'+(due>1?'s':''),s:'Les plus en retard · environ '+Math.max(2,Math.round(due*.25))+' min',go:()=>{const f=G('startDueFlashcards',null);if(f)f();}});
   /* v72 : plus de « 1995 questions à revoir » (évident quand on révise beaucoup) → une petite révision du jour,
-     les 20 questions les plus urgentes, sans les matières terminées (kcDailySRS, kc-v72.js) */
+     les 20 questions les plus urgentes, sans les matières terminées (kcDailySRS, kc-maitrise.js) */
   let srs=[];try{srs=G('kcDailySRS',()=>[])()||[];}catch(e){}
   const pl=G('kcPlanLabel',null)?G('kcPlanLabel',null)():null;   /* v85 : planning d'examen */
   /* v213 : rappels des séances du planning (KSEA) */

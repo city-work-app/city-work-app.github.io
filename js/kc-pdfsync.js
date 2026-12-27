@@ -4,7 +4,7 @@
    - Mêmes pages = même fichier, sinon même texte page par page (v3 / v4 du même cours, un Tema découpé, un PDF combiné…).
    - On FUSIONNE au lieu de recopier : chaque modification garde sa date (o.m) ; la plus récente gagne ;
      ce qui est supprimé est noté dans kp_pdf_del {id:date} pour ne pas revenir.
-   Utilisé par kc-v91.js (éditeur), cours-annales.js (ouverture, enregistrement), kc-study.js, kc-v146.js. Voir docs/cours-annales.md § v158. */
+   Utilisé par kc-pdf-lecteur.js (éditeur), cours-annales.js (ouverture, enregistrement), kc-study.js, kc-lecteur-annale.js. Voir docs/cours-annales.md § v158. */
 (function(){
 'use strict';
 const TK='kp_pdf_del',STK='kp_k94_st_',DBS={ca:['kineplus-cours-annales','projets'],st:['kineplus-study','pdfs']};

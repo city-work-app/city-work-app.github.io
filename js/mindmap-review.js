@@ -16,7 +16,7 @@ const nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]
 const plu = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 
 /* ───────── Récompenses ───────── */
-/* window.kxGain est dans kc-v178.js (v182) */
+/* window.kxGain est dans kc-pages-type.js (v182) */
 KM.gainHTML = xp => window.kxGain(xp);
 
 /* ───────── Répétition espacée ───────── */

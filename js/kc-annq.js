@@ -7,7 +7,7 @@
      q.mod = 1, q.o0, q.bx, q.fs    question modifiée : texte d'origine {text,answers,correct}, sa place dans le PDF [[page,x0,y0,x1,y1]…], taille du texte
      P.qdel = [{q,i,l,d,dups,qcm}]  questions supprimées (tout ce qu'il faut pour les remettre)
    Le PDF de départ n'est jamais touché : la nouvelle question est dessinée par-dessus (edObjs → mêmes objets « wo » / « tx » que l'éditeur),
-   donc aussi dans le lecteur d'annale (kc-v146.js) et dans le PDF téléchargé (kc-v96.js).
+   donc aussi dans le lecteur d'annale (kc-lecteur-annale.js) et dans le PDF téléchargé (kc-pdf-outils.js).
    ═══════════════════════════════════════════════════════════════════════════ */
 (function(){
 'use strict';

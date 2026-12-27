@@ -10,11 +10,11 @@
 window.KineCityReady=window.KineCityReady||(async function(){
 const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/+esm');
 // v7 (essai) : vrais modèles 3D (Kenney City Kit, licence CC0) précalculés dans js/city-models.js ; sans ce fichier, le jeu garde ses bâtiments dessinés par le code
-const KM_SRC=window.KineCityModels||await new Promise(res=>{const s=document.createElement('script');s.src='js/city-models.js?v=1';s.onload=()=>res(window.KineCityModels||null);s.onerror=()=>res(null);document.head.appendChild(s);});
+const KM_SRC=window.KineCityModels||await new Promise(res=>{const s=document.createElement('script');s.src='js/city-models.js?v=ef8447ca';s.onload=()=>res(window.KineCityModels||null);s.onerror=()=>res(null);document.head.appendChild(s);});
 /* v187 (23 déc. 2026) : version « Détaillée » de tous les bâtiments (js/city-hd.js) ; sans ce fichier, la ville garde la version légère */
-const KH=await(async()=>{try{const f=window.KineCityHD||await new Promise(res=>{const s=document.createElement('script');s.src='js/city-hd.js?v=2';s.onload=()=>res(window.KineCityHD||null);s.onerror=()=>res(null);document.head.appendChild(s);});return f?f(THREE):null;}catch(e){console.warn('[ville] version détaillée indisponible',e);return null;}})();
+const KH=await(async()=>{try{const f=window.KineCityHD||await new Promise(res=>{const s=document.createElement('script');s.src='js/city-hd.js?v=feed893e';s.onload=()=>res(window.KineCityHD||null);s.onerror=()=>res(null);document.head.appendChild(s);});return f?f(THREE):null;}catch(e){console.warn('[ville] version détaillée indisponible',e);return null;}})();
 /* v192 (24 déc. 2026) : le Grand chantier de la promo (js/city-chantier.js : 16 monuments × 7 états ; js/kc-chantier.js : avancement, membres) */
-const CHT_SRC=window.CityChantier||await new Promise(res=>{const s=document.createElement('script');s.src='js/city-chantier.js?v=1';s.onload=()=>res(window.CityChantier||null);s.onerror=()=>res(null);document.head.appendChild(s);});
+const CHT_SRC=window.CityChantier||await new Promise(res=>{const s=document.createElement('script');s.src='js/city-chantier.js?v=e7843324';s.onload=()=>res(window.CityChantier||null);s.onerror=()=>res(null);document.head.appendChild(s);});
 
 // =========================================================
 // Réglages
@@ -5699,7 +5699,7 @@ function wkAtDoor(o){if(!o||(o.k!=='in'&&o.k!=='mahouse'&&o.k!=='pat'))return tr
   return wkFrontHit(s.rot|0,s.x,s.z,s.w,s.d,.3)>0;}
 const myDoor=s=>{const k0=[TX.x,TX.z,TX.k];TX.x=s.x+s.w/2;TX.z=s.z+s.d/2;TX.k=s.rot|0;const p=MYH.door||P(.98,1.2);[TX.x,TX.z,TX.k]=k0;return p;};
 let _inP=null;
-function inLoad(){if(window.CityIn&&window.CityFilms&&window.CityQuiz&&window.CityTalk)return Promise.resolve(window.CityIn);return _inP||(_inP=Promise.all(['city-talk.js?v=1','city-films.js?v=1','city-quiz.js?v=1','city-in.js?v=5'].map(u=>new Promise((r,j)=>{const s=document.createElement('script');s.src='js/'+u;s.onload=r;s.onerror=()=>j(new Error(u));document.head.appendChild(s);}))).then(()=>window.CityIn).catch(e=>{_inP=null;throw e;}));}
+function inLoad(){if(window.CityIn&&window.CityFilms&&window.CityQuiz&&window.CityTalk)return Promise.resolve(window.CityIn);return _inP||(_inP=Promise.all(['city-talk.js?v=f2473d75','city-films.js?v=4f0265f0','city-quiz.js?v=e52d2586','city-in.js?v=07ed3638'].map(u=>new Promise((r,j)=>{const s=document.createElement('script');s.src='js/'+u;s.onload=r;s.onerror=()=>j(new Error(u));document.head.appendChild(s);}))).then(()=>window.CityIn).catch(e=>{_inP=null;throw e;}));}
 function inHum(sc){const g=E.gC,h=E.hum;E.gC=sc;E.hum=null;humInit();const H=E.hum;E.gC=g;E.hum=h;return H;}
 function inDay(){const t=new Date().toDateString();if(!S.inD||S.inD.d!==t)S.inD={d:t,xp:0};return S.inD;}
 /* arrêts où l'on peut aller : métro, gare, bus, tram ; sinon les grands bâtiments */
@@ -8558,7 +8558,7 @@ function concertStep(O,dt,run){
   liveFrame(O,dt,run);}
 /* ── v189 : le vrai son du concert (city-live.js). L'oreille = le joueur en balade, sinon la caméra : plus on s'approche, plus on entend. ── */
 let _lvP=null;
-function liveLoad(){return _lvP||(_lvP=new Promise((r,j)=>{const s=document.createElement('script');s.src='js/city-live.js?v=2';s.onload=r;s.onerror=()=>{_lvP=null;j(new Error('live'));};document.head.appendChild(s);}));}
+function liveLoad(){return _lvP||(_lvP=new Promise((r,j)=>{const s=document.createElement('script');s.src='js/city-live.js?v=2b47e135';s.onload=r;s.onerror=()=>{_lvP=null;j(new Error('live'));};document.head.appendChild(s);}));}
 function liveOwn(){try{const g=window.spGetState&&window.spGetState();if(g&&g.playing)return'sp';const m=window.kcMusicState&&window.kcMusicState();if(m&&m.on&&m.it&&!m.paused&&m.can)return'kc';}catch(e){}return'';}
 function livePause(k){try{if(k==='sp')window.spotifyPlayPause();else window.kcMusicCtl('play');}catch(e){}}
 function liveGain(O){const w=WK.on,x=w?WK.x:CAM.x,z=w?WK.z:CAM.z;return .8*Math.pow(clamp(1-(Math.hypot(O.tx[0]-x,O.tx[1]-z,w?0:CAM.dist*.5)-1.2)/11,0,1),2.2);   /* v209 : on ne l'entend plus à l'autre bout de la ville (portée 21 → 11 cases) */}

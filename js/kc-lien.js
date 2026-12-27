@@ -416,6 +416,8 @@ W.kcLienItem=item;
 W._kcLienT={pack,unpackBytes,gather,plant,openIt,land,metaOf,recv,send,after};
 
 /* ───────── démarrage ───────── */
+/* v216 : ?duel=CODE → le duel en direct d'un ami (kc-duel.js), une fois connecté */
+{const C=new URLSearchParams(location.search).get('duel');if(C&&/^[A-Za-z0-9]{6}$/.test(C)){try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}let n=0;const t=setInterval(()=>{if(++n>600){clearInterval(t);return;}if(!(window.kcHasAccount&&window.kcHasAccount())||!window.kcDuelJoin)return;clearInterval(t);window.kcDuelJoin(C);},500);}}
 const Q=new URLSearchParams(location.search).get('l');
 if(Q&&/^[A-Za-z0-9_-]{20,40}$/.test(Q))land(Q);
 /* v212 : ?promo=<annale de la promo> (kc-promo.js) */

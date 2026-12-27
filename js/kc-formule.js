@@ -3,7 +3,7 @@
    window.kcFormule({tex | txt, img, ctx, course, rect}) : fenêtre à côté de la formule → chaque lettre expliquée, un curseur par lettre, la courbe bouge.
    Ordre : banque de formules (noms, unités, valeurs réalistes, sans internet) → calcul du site sur la formule écrite → l'IA pour les noms ou pour lire une image.
    L'IA ne fait jamais les calculs : elle donne l'expression, le site la vérifie (check) et calcule tout lui-même.
-   Entrées : une formule $…$ n'importe où (kc-math.js), le bouton ƒ dans le PDF (kc-v91.js : fxHover, barre de sélection, cadre, clic droit), Atelier IA → S'exercer.
+   Entrées : une formule $…$ n'importe où (kc-math.js), le bouton ƒ dans le PDF (kc-pdf-lecteur.js : fxHover, barre de sélection, cadre, clic droit), Atelier IA → S'exercer.
    Styles : kc-v212.css §5 (.kfv-*). Voir docs/exercices.md
    ========================================================= */
 (function(){

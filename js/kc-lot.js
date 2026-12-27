@@ -10,7 +10,7 @@
      3 Ranger     : réponse collée en une ou plusieurs fois (read), lue par parseQCM, rangée grâce aux lignes
                     « === DOC n : nom === » ; compteur reçu / demandé, demande du reste (missing), un cours par document.
    Stockage : kp_lot (lot en cours, avec les questions déjà reçues), kp_lot_cfg (coefficient, au moins, au plus).
-   v198 (24 déc. 2026) : kcLotDl = même calcul et même consigne depuis « Télécharger / extraire » (kc-v96.js) ;
+   v198 (24 déc. 2026) : kcLotDl = même calcul et même consigne depuis « Télécharger / extraire » (kc-pdf-outils.js) ;
      titres reconnus par numéro de Tema ou par nom (nameIdx) ; kcLotOpen({step:3}) et kcLotOpen({text}) = ranger directement.
    Script classique. Styles : kc-lot.css.
    ========================================================= */
@@ -426,7 +426,7 @@ D.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('.klt-imp
   const c=(G('courses',[])||[]).find(x=>x.id===G('curC',null)),src=localStorage.getItem('kp_imp_psrc')||'';
   if(typeof closeModal==='function')closeModal('modal-import');
   window.kcLotOpen(Object.assign({dest:c?(c.subFolderId?'s:'+c.subFolderId:'f:'+c.folderId):''},src?{src}:{}));});
-/* v198 : le même calcul et la même consigne, depuis « Télécharger / extraire » (kc-v96.js) */
+/* v198 : le même calcul et la même consigne, depuis « Télécharger / extraire » (kc-pdf-outils.js) */
 const keyD=d=>[norm(d.name),d.pages||0].join('|');
 window.kcLotDl={
   cfg,set(o){JS('kp_lot_cfg',Object.assign(cfg(),o));},auto:pages=>auto({pages}),

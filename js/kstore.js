@@ -218,6 +218,7 @@ window.KNeed=function(n,quiet){
   }
   return g.p;
 };
+window.KFiles=function(){var o={};Object.keys(LZ).forEach(function(n){o[n]=LZ[n].def.files.slice();});return o;};   /* v216 : fichiers de chaque groupe (kc-hors-ligne.js) */
 window.KHas=function(n){return !LZ[n]||LZ[n].ok;};
 var lzT=0;
 function lazyAll(){Object.keys(LZ).filter(function(n){return !LZ[n].def.only;}).reduce(function(p,n){return p.then(function(){return window.KNeed(n,true);});},Promise.resolve()).catch(function(){});}

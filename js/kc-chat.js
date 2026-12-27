@@ -328,15 +328,18 @@ function listenMine() {
       else if ($('kch') && C.view === 'list') openList();
       else refreshUnread(true);
     });
+    /* v216 : défi en direct (kc-duel.js) reçu d'un ami */
+    C.ch.on('broadcast', { event: 'duel' }, ({ payload }) => { if (payload && window.kcDuelInvite) window.kcDuelInvite(payload); });
     C.ch.subscribe();
   } catch (e) { /* le site marche sans */ }
 }
 const OUTCH = {};
-function ping(to) {
+const ping = to => window.kcSignal(to, 'new', {});
+window.kcSignal = function (to, event, data) {
   const s = sb(), id = me(); if (!s || !to || !id) return;
   try {
     let ch = OUTCH[to];
-    const go = () => ch.send({ type: 'broadcast', event: 'new', payload: { from: id } }).catch(() => {});
+    const go = () => ch.send({ type: 'broadcast', event, payload: Object.assign({}, data, { from: id }) }).catch(() => {});
     if (!ch) { ch = OUTCH[to] = s.channel('kc-dm-' + to); ch.subscribe(st => { if (st === 'SUBSCRIBED') go(); }); }
     else go();
   } catch (e) { /* rien */ }

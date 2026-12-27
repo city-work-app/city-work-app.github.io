@@ -2596,7 +2596,7 @@ let SELMODE = false, LASTSEL = null;
 const SEL = new Set();
 function setHubPref(k, v) { const d = hubPrefs(); d[k] = v; writeJSON(HUBK, d); }
 function courseName(id) { try { const c = id && typeof courses !== 'undefined' ? courses.find(x => x.id === id) : null; return c ? c.name : ''; } catch (e) { return ''; } }
-/* v178 : tuiles et dossiers communs aux 4 pages « Réviser » (kc-v178.js) */
+/* v178 : tuiles et dossiers communs aux 4 pages « Réviser » (kc-pages-type.js) */
 function cardHTML(m) {
   const n = m.n || 0, cn = courseName(m.courseId), K = window.k178;
   return K.tile({
@@ -3131,7 +3131,7 @@ KM.boardFromCourse = function (course) {
   const id = KM.boardFromTree ? KM.boardFromTree(course.name, tree, { courseId: course.id }) : null;
   if (id) { openBoard(id); if (tree && tree._src) toast(tree._src); }
 };
-KM.curId = () => (B ? B.id : null);   /* v210 : pour rouvrir la même carte avec « en avant » (kc-v138.js) */
+KM.curId = () => (B ? B.id : null);   /* v210 : pour rouvrir la même carte avec « en avant » (kc-retour.js) */
 window.kmapSleep = function () {
   if (!B || !E) return;
   if (REV) stopRevision();

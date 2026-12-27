@@ -3,7 +3,7 @@
    Lecture : kc-sujet-read.js (window.KSR). Ici : importer, vérifier la découpe, travailler, se corriger, reprendre plus tard.
    Rangement : base IndexedDB « kine-sujets » (magasin « sujets ») : {id, name, docs, cuts, ov, fil, min} et {id:'cp|sujet|question', imgs} (photos de copie)
                kcu_sujets = liste légère {id:{id,name,fil,min,nx,nq,pts,qs,at,u}} · kcu_suj:<id> = {q:{question:{a,x,s,r,at,n,due}},ex,last,at}
-               dossiers : ceux de kc-v134.js (kp_ah_dirs.sujets)
+               dossiers : ceux de kc-dossiers-pdf.js (kp_ah_dirs.sujets)
    window.KSUJ : import(files), open(id, question), edit(id), day(), due(), items()
    Voir docs/sujets.md
    ========================================================= */
@@ -37,7 +37,7 @@ addEventListener('pagehide',()=>{if(svT)flush();});D.addEventListener('visibilit
 const cnt=x=>{const Q=st(x.id).q,o={ok:0,mid:0,nw:0,due:0},T=today()+DAY;(x.qs||[]).forEach(q=>{const a=Q[q];if(!a||a.s==null||a.bl)o.nw++;else{if(a.s===2)o.ok++;else o.mid++;if(a.due&&a.due<T)o.due++;}});return o;};
 const dur=m=>m?(m>=60?`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`:m+' min'):'';
 const items=()=>{relire();return idx().map(x=>{const c=cnt(x);return Object.assign({},x,{n:x.nq,p:x.nq?Math.round(c.ok/x.nq*100):0,c});});};
-/* v182 : branché sur la page Annales par kc-v98.js (kcAhData / kcAhCards / kcAhList / kcAhMenuX), car ce fichier arrive après l'accueil */
+/* v182 : branché sur la page Annales par kc-mes-pdf.js (kcAhData / kcAhCards / kcAhList / kcAhMenuX), car ce fichier arrive après l'accueil */
 const HUB={
   data:()=>items().sort((a,b)=>(b.at||0)-(a.at||0)),
   cards(L){return L.map(x=>window.kcAhTile({id:x.id,name:x.name,k:'sujets',fin:x.fin,p:x.p,meta:[x.fin&&x.finG?`<span translate="no">${esc(x.finG)}</span>`:'',pl(x.nq,'question').replace(' ','\u00a0'),dur(x.min).replace(/ /g,'\u00a0'),x.c.due?`<b class="ksj-due">${x.c.due} à reprendre</b>`:''].filter(Boolean).join(' · ')}));},

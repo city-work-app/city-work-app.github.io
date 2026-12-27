@@ -82,7 +82,7 @@ function row(f){
   return tile({id:f.id,name:f.name,fin:isFin(f.id),crs:K&&K.name,ined:f.inedit,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:P.n>0,p:P.p,
     meta:`${pl(P.n,'question')}${seen?` · ${seen===P.n?'toutes vues':seen+' vue'+(seen>1?'s':'')}`:''}`.replace(/ (?!·)/g,(m,i,t)=>t[i-1]==='·'?m:'\u00a0')});
 }
-/* v178 : une annale, un cours relié, un PDF = la tuile commune (kc-v178.js) */
+/* v178 : une annale, un cours relié, un PDF = la tuile commune (kc-pages-type.js) */
 function tile(x){const K=window.k178;return K.tile({cls:'ah-tile'+(x.col?' k143-col':'')+(x.fin?' k178-fin':''),name:x.name,meta:x.meta,
     attr:`${x.col?`style="--dc:${esc(x.col)}" `:''}${x.drag?`draggable="true" data-annale-fid="${esc(x.drag)}" `:''}data-open="${esc(x.id)}"`,
     pv:x.p!=null?K.ring(x.p):K.sq(x.ic,x.col),

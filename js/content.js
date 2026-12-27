@@ -164,7 +164,7 @@ function _mcConfirm(){closeModal('modal-confirm');if(_mcCallback){_mcCallback();
 function showScreen(id){
   // 15 nov. 2026 : « Statistiques » et « Profil & Stats » ne font plus qu'une page (#screen-profil)
   let _toStats=false;
-  if(window.kcGate&&window.kcGate(id))return;if(window.kcMot)window.kcMot.fill();   /* v213 : pages réservées à ceux qui ont un compte (kc-v213.js) */
+  if(window.kcGate&&window.kcGate(id))return;if(window.kcMot)window.kcMot.fill();   /* v213 : pages réservées à ceux qui ont un compte (kc-mots-compte.js) */
   if(id==='stats'){id='profil';_toStats=true;window._kcStFor=window._kcStNext||null;window._kcStNext=null;}   /* v213 : _kcStFor = matière montrée (kc-stats.js) */
   // Pause/resume quiz timer when leaving/entering the quiz screen
   if(id!=='quiz'&&timerInterval&&session&&session.qs){
@@ -3916,8 +3916,10 @@ function _cleanFiche(text){
 }
 
 
+/* v216 : une fiche peut venir d'un autre étudiant ou d'une IA : seules les balises de mise en forme passent, sans attribut */
+const _ficheTag=/<(?!\/?(?:b|strong|i|em|u|s|sub|sup|mark|br|small|code|kbd)\s*\/?>)/gi;
 function _inlineMarkdown(t){
-  return t
+  return t.replace(_ficheTag,'&lt;')
     .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
     .replace(/\*(.+?)\*/g,'<em>$1</em>')
     .replace(/`(.+?)`/g,'<code class="fiche-code">$1</code>');

@@ -366,7 +366,7 @@ function zoomImg(r,side){
       ]});
     return;
   }
-  /* v72 : visionneuse commune (kc-v72.js) : clic à côté de l'image = fermer, zoom à la molette / double-clic.
+  /* v72 : visionneuse commune (kc-maitrise.js) : clic à côté de l'image = fermer, zoom à la molette / double-clic.
      Avant, l'image occupait toute la zone (object-fit) : cliquer « à côté » zoomait au lieu de fermer. */
   if(typeof window.kcImgView==='function'){
     window.kcImgView(src,{actions:[

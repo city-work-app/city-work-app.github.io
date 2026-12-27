@@ -5,7 +5,7 @@
    Période : 7 j / 30 j / 3 mois / 1 an (kst_range). Sources : dailyCounts, sessionHistory, diffData,
    getDiff, folders, courses, questions, dailyGoal.
    Classes « ks3-* » (styles dans kc-v90.css) ; graphiques en HTML (le texte ne se déforme plus) ;
-   bulles au survol maison (#ks3-tip, attribut data-t3) — les anciennes infobulles de kc-v86.js ne s'en mêlent pas.
+   bulles au survol maison (#ks3-tip, attribut data-t3) — les anciennes infobulles de kc-petits-plus.js ne s'en mêlent pas.
    Sections : résumé en une phrase, 4 chiffres clés, activité (bulle : questions, réussite, temps du jour),
    maîtrise (barre + explication de chaque niveau), réussite dans le temps (barres colorées + tendance),
    « Quand révises-tu le mieux ? » (2 réponses séparées : où tu réussis / quand tu révises), aujourd'hui,

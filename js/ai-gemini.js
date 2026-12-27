@@ -209,15 +209,15 @@ const UPS=new Map();
 async function upId(buf){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',buf));const k=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(getKey())));return [...h.slice(0,10),...k.slice(0,4)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 const upL=()=>{try{const L=JSON.parse(localStorage.getItem('kp_kai_up')||'[]').filter(x=>x&&x.u&&x.t>Date.now()-46*36e5);return L;}catch(e){return [];}};
 const upS=L=>{try{localStorage.setItem('kp_kai_up',JSON.stringify(L.slice(-12)));}catch(e){}};
-async function upload(buf,name){
-  const id=await upId(buf);if(UPS.has(id))return UPS.get(id);const old=upL().find(x=>x.id===id);if(old)return {file_data:{mime_type:'application/pdf',file_uri:old.u}};
+async function upload(buf,name,mime){   /* v216 : mime = un son (cours enregistré), sinon un PDF */
+  mime=mime||'application/pdf';const id=await upId(buf)+(mime==='application/pdf'?'':mime);if(UPS.has(id))return UPS.get(id);const old=upL().find(x=>x.id===id);if(old)return {file_data:{mime_type:mime,file_uri:old.u}};
   const p=(async()=>{
-    const B='kine'+Math.random().toString(36).slice(2),b=new Blob([`--${B}\r\nContent-Type: application/json; charset=utf-8\r\n\r\n${JSON.stringify({file:{display_name:'cours'}})}\r\n--${B}\r\nContent-Type: application/pdf\r\n\r\n`,buf,`\r\n--${B}--`]);
+    const B='kine'+Math.random().toString(36).slice(2),b=new Blob([`--${B}\r\nContent-Type: application/json; charset=utf-8\r\n\r\n${JSON.stringify({file:{display_name:'cours'}})}\r\n--${B}\r\nContent-Type: ${mime}\r\n\r\n`,buf,`\r\n--${B}--`]);
     let r;try{r=await fetch(BASE.replace('/v1beta/','/upload/v1beta/')+'files',{method:'POST',headers:{'x-goog-api-key':getKey(),'X-Goog-Upload-Protocol':'multipart','Content-Type':'multipart/related; boundary='+B},body:b});}catch(e){throw Err('Impossible de joindre Google (internet coupé ?)','net');}
     if(!r.ok)throw await readErr(r);let f=(await r.json()).file;
-    for(let i=0;f&&f.state==='PROCESSING'&&i<30;i++){await sleep(700);f=await (await call(f.name)).json();}
+    for(let i=0;f&&f.state==='PROCESSING'&&i<(mime==='application/pdf'?30:200);i++){await sleep(700);f=await (await call(f.name)).json();}
     if(!f||!f.uri||f.state==='FAILED')throw Err('Envoi du cours refusé','other');
-    upS(upL().filter(x=>x.id!==id).concat([{id,u:f.uri,t:Date.now()}]));return {file_data:{mime_type:'application/pdf',file_uri:f.uri}};})();
+    upS(upL().filter(x=>x.id!==id).concat([{id,u:f.uri,t:Date.now()}]));return {file_data:{mime_type:mime,file_uri:f.uri}};})();
   UPS.set(id,p);p.catch(()=>{}).finally(()=>UPS.delete(id));return p;
 }
 const upForget=part=>{const u=part&&part.file_data&&part.file_data.file_uri;upS(upL().filter(x=>x.u!==u));};

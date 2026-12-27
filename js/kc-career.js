@@ -166,7 +166,7 @@ function goWork(room){OLD=false;showScreen('house');if(room)setTimeout(()=>{cons
 const FN=['Léa','Chloé','Inès','Camille','Sarah','Louise','Nadia','Yasmine','Lucas','Hugo','Adam','Karim','Théo','Yanis','Paul','Omar','Mehdi','Samuel','Moussa','Julien'],LN=['Martin','Bernard','Dubois','Petit','Durand','Leroy','Moreau','Simon','Garcia','Roux','Morel','Benali','Nguyen','Diallo','Rousseau','Haddad'];
 const PET=['Rex','Nala','Simba','Luna','Oscar','Maya','Filou','Cannelle','Pixel','Olive'];
 const SP_=['ours','chat','renard','lapin','panda','koala'];
-let CQ=null;const easyLoad=()=>W.CityQuiz?Promise.resolve():CQ||(CQ=new Promise(r=>{const s=document.createElement('script');s.src='js/city-quiz.js?v=1';s.onload=s.onerror=()=>r();document.head.appendChild(s);}));
+let CQ=null;const easyLoad=()=>W.CityQuiz?Promise.resolve():CQ||(CQ=new Promise(r=>{const s=document.createElement('script');s.src='js/city-quiz.js?v=e52d2586';s.onload=s.onerror=()=>r();document.head.appendChild(s);}));
 const SEEN=[];
 function easy(p){try{const Z=W.CityQuiz&&W.CityQuiz.get(p),L=Z&&(Z.Q||Z.q||Z.quiz);return (L||[]).map(x=>Array.isArray(x)?{p:'',q:x[0],a:x.slice(1,-1),ex:x[x.length-1]}:{p:'',q:x.q,a:x.a||[x.ok].concat(x.ko||[]),ex:x.ex||x.x||''}).filter(x=>x.q&&x.a&&x.a.length>2);}catch(e){return [];}}
 function own(){const L=[].concat(...subjects().map(s=>s.q));if(!L.length)return null;const q=pick(L,1,4)[0],c=G('courses',[]).find(c=>c.id===q.courseId);

@@ -50,7 +50,7 @@ function once(){
 }
 
 /* ───────── Écoles ───────── */
-const FILES={fr:'data/ecoles-fr.js?v=1',monde:'data/ecoles-monde.js?v=2',lycee:'data/lycees.js?v=2'};
+const FILES={fr:'data/ecoles-fr.js?v=417c5aa4',monde:'data/ecoles-monde.js?v=6ca288e4',lycee:'data/lycees.js?v=02e3ca36'};
 const wait={};let IDX={};
 function need(k){return wait[k]||(wait[k]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=FILES[k];s.async=true;s.onload=()=>{build(k);ok();};s.onerror=()=>{delete wait[k];s.remove();no(new Error('liste'));};document.head.appendChild(s);}));}
 function build(k){

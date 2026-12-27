@@ -235,25 +235,43 @@ function renderWeak(){
     if(d){a.att+=d.attempts||0;a.err+=d.errors||0;}
     if(typeof getDiff==='function'&&getDiff(q.id)==='hard')a.hard++;
   });
-  const rows=fs.map(f=>{const a=agg[f.id];if(!a||a.att<10)return null;return {f,a,pct:Math.round((1-a.err/a.att)*100)};})
-    .filter(Boolean).sort((x,y)=>x.pct-y.pct).slice(0,3);
+  /* v216 : une matière jamais travaillée compte aussi, à 0 %. Sans choix : les 3 plus fragiles, puis les matières pas encore commencées.
+     Avec un choix (kp_weak = [id de matière], bouton « Choisir les matières ») : exactement celles-là. */
+  const all=fs.map(f=>{const a=agg[f.id]||{n:0,att:0,err:0,hard:0};return {f,a,pct:a.att?Math.round((1-a.err/a.att)*100):0};});
+  _weakAll=all;
+  const sel=weakSel().filter(id=>all.some(r=>r.f.id===id));
+  const by=(x,y)=>x.pct-y.pct||y.a.n-x.a.n;
+  const rows=sel.length?all.filter(r=>sel.includes(r.f.id)).sort(by)
+    :all.filter(r=>r.a.att>=10).sort(by).concat(all.filter(r=>r.a.att<10).sort((x,y)=>(y.a.n>0)-(x.a.n>0)||by(x,y))).slice(0,3);
   _weakIds=rows.map(r=>r.f.id);
   const cta=$('kh-weak-cta');
   if(!rows.length){
-    el._h='';el.innerHTML='<div class="kh-empty">Réponds à quelques questions : tes matières les plus fragiles apparaîtront ici.</div>';
+    el._h='';el.innerHTML='<div class="kh-empty">Crée une matière : tes matières les plus fragiles apparaîtront ici.</div>';
     if(cta)cta.style.display='none';return;
   }
-  if(cta)cta.style.display='';
+  if(cta)cta.style.display=rows.some(r=>r.a.n)?'':'none';
   const h=rows.map(r=>{
     const col=r.pct<50?'var(--c-rose)':r.pct<60?'var(--c-orange)':r.pct<70?'var(--c-amber)':'var(--c-green)';
-    return `<div class="kh-subject" onclick="openFolder('${esc(r.f.id)}')" title="Ouvrir ${esc(r.f.name)}">
-      <div class="kh-subject-top"><span class="kh-subject-name">${esc(r.f.name)}</span><span class="kh-subject-pct">${r.pct} %</span></div>
+    return `<div class="kh-subject" role="button" tabindex="0" onclick="openFolder('${esc(r.f.id)}')" title="Ouvrir ${esc(r.f.name)}">
+      <div class="kh-subject-top"><span class="kh-subject-name" translate="no">${esc(r.f.name)}</span><span class="kh-subject-pct">${r.pct} %</span></div>
       <div class="kh-bar"><span style="--v:${r.pct}%;--bar-c:${col}"></span></div>
-      <span class="kh-subject-meta">${nf(r.a.n)} question${r.a.n>1?'s':''} · ${r.a.hard} difficile${r.a.hard>1?'s':''}</span>
+      <span class="kh-subject-meta">${weakMeta(r.a)}</span>
     </div>`;
-  }).join('');
+  }).join('')+(all.length>1?'<button type="button" class="k216-wk" onclick="khWeakPick()"><span class="ms">add</span>Choisir les matières</button>':'');
   if(el._h!==h||!el.firstElementChild){el._h=h;el.innerHTML=h;}   /* v206 : rien n'a changé = on ne touche pas (la montée des % n'est pas coupée) */
 }
+let _weakAll=[];
+const weakSel=()=>{const v=ls('kp_weak',[]);return Array.isArray(v)?v:[];};
+const weakMeta=a=>!a.n?'Aucune question pour l’instant':`${nf(a.n)} question${a.n>1?'s':''} · ${a.att?`${a.hard} difficile${a.hard>1?'s':''}`:'pas encore commencée'}`;
+window.khWeakPick=function(){
+  const on=new Set(_weakIds),auto=!weakSel().length;
+  window.kcDlg({title:'Matières à renforcer',sub:'Coche celles que tu veux voir sur l’accueil, même à 0 %.',icon:'my_location',
+    body:`<div class="k216-wl">${_weakAll.slice().sort((x,y)=>x.f.name.localeCompare(y.f.name)).map(r=>`<label><input type="checkbox" value="${esc(r.f.id)}"${on.has(r.f.id)?' checked':''}><span><b translate="no">${esc(r.f.name)}</b><small>${weakMeta(r.a)}</small></span><i>${r.pct} %</i></label>`).join('')}</div>`,
+    foot:`${auto?'':'<button class="btn btn-g" data-auto>Choix automatique</button>'}<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Enregistrer</button>`,
+    onOk(bg){lsSet([...bg.querySelectorAll('.k216-wl input:checked')].map(x=>x.value));},
+    onOpen(bg){const a=bg.querySelector('[data-auto]');if(a)a.onclick=()=>{lsSet([]);bg.querySelector('[data-x]').click();};}});
+  function lsSet(v){try{if(v.length)localStorage.setItem('kp_weak',JSON.stringify(v));else localStorage.removeItem('kp_weak');}catch(e){}renderWeak();}
+};
 
 /* ---------- Prochaines révisions ---------- */
 const FC_DAILY=30;

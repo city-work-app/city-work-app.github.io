@@ -260,7 +260,7 @@ function pdfNameSet(cid,n,size){const o=pdfNames();if(n)o[cid]={n,s:size||0,at:D
 async function pdfInfo(cid){const o=pdfNames();if(o[cid])return o[cid];if(!(await hasPdf(cid)))return null;const r=await recGet(cid);if(!r)return null;pdfNameSet(cid,r.name||'cours.pdf',r.size);return pdfNames()[cid];}
 window.kcStudyPdfInfo=pdfInfo;
 window.kcStudyRec=id=>recGet(id);
-/* v125 : retirer le PDF de plusieurs thèmes d'un coup (kc-v125.js) */
+/* v125 : retirer le PDF de plusieurs thèmes d'un coup (kc-supprimer.js) */
 window.kcStudyDelPdf=async cid=>{try{await recDel(cid);}catch(e){}pdfNameSet(cid,null);if(KEYS)KEYS.delete(cid);if(ST.cid===cid){ST.rec=null;ST.pdf=null;}};   /* v89 : voir le PDF ajouté à un cours */
 const fmtSize=b=>b>=1e6?(b/1e6).toFixed(1).replace('.',',')+' Mo':Math.max(1,Math.round(b/1e3))+' Ko';
 const courseOf=id=>(G('courses',[])||[]).find(c=>c.id===id);
@@ -526,7 +526,7 @@ async function savePdf(cid,name,buf,opt){
   try{await recPut(r0);if(KEYS)KEYS.add(cid);else KEYS=new Set([cid]);}
   catch(e){notify('Impossible d’enregistrer le PDF ('+(e&&e.message||'mémoire pleine ?')+')','err');return;}
   pdfNameSet(cid,name,buf.byteLength);
-  setTimeout(()=>{try{document.dispatchEvent(new CustomEvent('kc-coursepdf',{detail:cid}));}catch(e){}if(!(ST.open&&ST.cid===cid))bgIndex(cid);},600);   /* v207 : questions reliées tout de suite (kc-v137.js), images lues en tâche de fond */
+  setTimeout(()=>{try{document.dispatchEvent(new CustomEvent('kc-coursepdf',{detail:cid}));}catch(e){}if(!(ST.open&&ST.cid===cid))bgIndex(cid);},600);   /* v207 : questions reliées tout de suite (kc-affichage-qcm.js), images lues en tâche de fond */
   if(opt.quiet)return;
   {const mb=$('modal-blocks');if(mb&&mb.classList.contains('open'))SS('kp_study_pref','1');}   /* ajouté depuis la fenêtre Réviser → cours à côté activé */
   {const c=courseOf(cid);notify(`PDF « ${name} » ajouté${c?' à « '+c.name+' »':''}`,'ok');}
@@ -550,7 +550,7 @@ async function buildPages(){
   const p1=await ST.pdf.getPage(1),vp=p1.getViewport({scale:1});
   const R=vp.height/vp.width,n=ST.pdf.numPages;
   const pg=ST.rec.pages||[];
-  let h='';for(let i=1;i<=n;i++){const P=pg[i-1],r=P&&P.w?P.h/P.w:R;h+=`<div class="kst-pg${pageOk(i)?'':' kst-off'}" data-doc="study" data-p="${i}" style="--r:${r.toFixed(4)}"><canvas></canvas><div class="kst-ov"></div><div class="k91-tr"></div><div class="k91-ed"></div><span class="kst-pn">${i}</span></div>`;}   /* v94 : calques de l'éditeur (kc-v91.js), comme dans Cours ↔ Annales */
+  let h='';for(let i=1;i<=n;i++){const P=pg[i-1],r=P&&P.w?P.h/P.w:R;h+=`<div class="kst-pg${pageOk(i)?'':' kst-off'}" data-doc="study" data-p="${i}" style="--r:${r.toFixed(4)}"><canvas></canvas><div class="kst-ov"></div><div class="k91-tr"></div><div class="k91-ed"></div><span class="kst-pn">${i}</span></div>`;}   /* v94 : calques de l'éditeur (kc-pdf-lecteur.js), comme dans Cours ↔ Annales */
   box.innerHTML=h;
   ST.pages=[...box.querySelectorAll('.kst-pg')];
   /* v160 : une page à la fois, aperçus pendant un défilement rapide, pages lointaines libérées (avant : toutes gardées en mémoire → tout ralentissait) */
@@ -625,7 +625,7 @@ async function renderPage(el){
     el._anL=AN;
     const old=el.querySelector('canvas:not(.k91-bdc)');if(old)old.replaceWith(cv);else el.prepend(cv);
     if(window.kcAnn)window.kcAnn.paint(el,AN);
-    el.dispatchEvent(new CustomEvent('kst-rendered',{bubbles:true}));   /* v94 : l'éditeur du PDF (kc-v91.js) redessine mes modifications */
+    el.dispatchEvent(new CustomEvent('kst-rendered',{bubbles:true}));   /* v94 : l'éditeur du PDF (kc-pdf-lecteur.js) redessine mes modifications */
   }catch(e){if(!task||el._task===task){el._task=null;el.dataset.done='';}return;}
   drawOverlay(el);
 }
@@ -907,7 +907,7 @@ async function pickSeg(id){
   recPut(ST.rec).catch(()=>{});
   computeHits(q);ST.hi=0;ST.shown=true;renderHits();redrawAll();
 }
-/* v118 : en mode « Corriger », glisser la souris sur les mots (sélection de kc-v91.js) = surligner exactement cette phrase.
+/* v118 : en mode « Corriger », glisser la souris sur les mots (sélection de kc-pdf-lecteur.js) = surligner exactement cette phrase.
    Elle remplace les passages trouvés automatiquement ; v154 : ceux choisis avant aussi, sauf sur la même page (placePick). */
 window._kstPickWords=function(el,rects,text){
   if(!ST.pick||!ST.rec||!rects||!rects.length)return false;const q=curQ();if(!q)return false;
@@ -977,7 +977,7 @@ wrapFn('selAns',()=>{
     resSave();
   },60);
 });
-/* v137 : mode liste (kc-v137.js) → le panneau suit la question qu'on vient de répondre */
+/* v137 : mode liste (kc-affichage-qcm.js) → le panneau suit la question qu'on vient de répondre */
 window.kcStudyFollow=function(){const q=curQ();if(!ST.open||!q)return;if(q.courseId!==ST.cid){loadCourse(q.courseId);return;}
   if(curA()&&LS('kp_study_auto','1')!=='0'&&hlOn()){if(ST.mode==='fiche')ficheHit(q,true);else goTo(q,false);}else{ST.reveal=false;ST.shown=false;ST.hi=0;afterLoad();redrawAll();}resSave();};
 /* le panneau s'ouvre si on l'a demandé au lancement (fenêtre Réviser) */

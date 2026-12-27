@@ -1,0 +1,51 @@
+/* Pages « QCM gratuits » (fabriquées par outils/pages-google.py) */
+:root{--ink:#14161d;--ink2:#555b6b;--bg:#fff;--card:#f6f7fa;--bd:#dfe2ea;--p:#2b5cff;--pt:#2350e6;--ok:#0f7a4f;--okb:#e3f5ec;--no:#b3321f;--nob:#fdeae6;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--ink:#f2f3f7;--ink2:#a3a9b8;--bg:#0b0b0e;--card:#141419;--bd:#2a2c36;--p:#4668ff;--pt:#93a9ff;--ok:#6fd3a4;--okb:#10281e;--no:#ff9d8c;--nob:#321712;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 Geist,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--pt);text-underline-offset:3px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--p);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--bd)}
+.top nav{display:flex;align-items:center;gap:18px}
+.top nav a:not(.go){color:var(--ink2);text-decoration:none}
+.logo{font-weight:700;font-size:19px;color:var(--ink);text-decoration:none}
+.logo span{font-weight:400}
+.go{display:inline-block;background:var(--p);color:#fff;text-decoration:none;font-weight:600;font-size:16px;line-height:1.3;padding:11px 18px;border-radius:12px}
+.go:hover{filter:brightness(1.08)}
+.top .go{padding:9px 14px;font-size:15px}
+main{max-width:760px;margin:0 auto;padding:28px 20px 40px}
+.crumb{margin:0 0 6px;font-size:15px;color:var(--ink2)}
+h1{font-size:clamp(28px,5.4vw,38px);line-height:1.15;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:21px;line-height:1.35;margin:0 0 12px}
+.lead{font-size:18.5px;color:var(--ink2);margin:0 0 8px}
+.meta{margin:0 0 26px;font-weight:600;font-size:15.5px}
+.q{border:1px solid var(--bd);border-radius:18px;padding:20px;margin:0 0 18px}
+.q h2{font-size:18.5px;display:flex;gap:12px;margin:0 0 14px}
+.q h2 span{flex:none;color:var(--pt);min-width:1.1em}
+.q ol{list-style:none;margin:0;padding:0;display:grid;gap:8px;counter-reset:r}
+.q button{counter-increment:r;width:100%;text-align:left;font:inherit;font-size:16.5px;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:11px 14px 11px 44px;position:relative;cursor:pointer}
+.q button::before{content:counter(r,upper-alpha);position:absolute;left:16px;font-weight:600;color:var(--ink2)}
+.q button:hover:not(:disabled){border-color:var(--p)}
+.q button:disabled{cursor:default}
+.q .ok{background:var(--okb);border-color:var(--ok);color:var(--ink);font-weight:600}
+.q .ko{background:var(--nob);border-color:var(--no)}
+.q details{margin-top:14px}
+.q summary{cursor:pointer;color:var(--pt);font-weight:500;width:fit-content}
+.q details p{margin:10px 0 0}
+.fiche{background:var(--card);border-radius:18px;padding:22px 24px;margin:0 0 18px}
+.fiche h3{font-size:17.5px;margin:18px 0 6px}
+.fiche p,.fiche ul{margin:0 0 8px}
+.fiche ul{padding-left:22px}
+.cta{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:24px;margin:30px 0}
+.cta p{margin:0 0 16px}
+.more{margin:32px 0 0}
+.more h2 a{color:inherit;text-decoration-color:var(--bd)}
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.cards a{display:block;height:100%;border:1px solid var(--bd);border-radius:14px;padding:14px 16px;text-decoration:none;color:var(--ink);line-height:1.35}
+.cards a:hover{border-color:var(--p)}
+.cards small{display:block;color:var(--ink2);font-size:14.5px;margin-top:4px}
+.links{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0}
+.note{font-size:15px;color:var(--ink2);margin:28px 0 0}
+footer{border-top:1px solid var(--bd);padding:20px;display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:center;font-size:15px}
+footer a{color:var(--ink2)}
+@media(max-width:480px){.top nav a:not(.go){display:none}main{padding-top:20px}.q{padding:16px}}

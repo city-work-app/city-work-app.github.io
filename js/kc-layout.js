@@ -177,7 +177,15 @@ const SHOWS=[
 /* v215 : « tout est collé dans le menu » : les titres Réviser, Organiser… avaient été éteints dans « Éléments » sans que rien ne le montre.
    Éteints avant la v215 (pas de lb215) = affichés de nouveau, sans rien réécrire. Éteints depuis : un espace reste entre les groupes (.k215-gap)
    et le mode modification les montre barrés, avec « Afficher » (.k215-lo) */
-function showOn(k){const l=load(),o=l.show||{};return o[k]!==0||(k==='labels'&&!l.lb215);}
+/* v216 : « ya plus le profil » : même histoire pour la carte de profil et la barre de niveau. Un « − » touché par erreur les enlevait sans rien laisser.
+   Enlevées avant la v216 (pas de el216) = affichées de nouveau. Depuis : en modification, une ligne « Profil caché · Afficher » reste à leur place, et l'avis propose « Remettre ». */
+const EL216=['prof','lvl'];
+function showOn(k){const l=load(),o=l.show||{};return o[k]!==0||(k==='labels'&&!l.lb215)||(!l.el216&&EL216.includes(k));}
+function elSet(k,on){
+  const o=load(),s=Object.assign({},o.show||{});
+  if(!o.el216){EL216.forEach(x=>{if(s[x]===0)delete s[x];});o.el216=1;}
+  s[k]=on?1:0;o.show=s;if(k==='labels')o.lb215=1;save(o);applyShow();
+}
 function applyShow(){
   const B=document.body;if(!B)return;SHOWS.forEach(([k])=>B.classList.toggle('kc-no-'+k,!showOn(k)));
   const sp=document.querySelector('.topbar .logo>span');if(sp){const t=(load().brand||'').trim();
@@ -503,7 +511,7 @@ function onSwitch(kind,id,on){
   if(kind==='short'){const K=window.kcShortcuts,L=K.cfg().filter(x=>x!==id);if(on)L.push(id);K.set(L);}
   else if(kind==='nav'){const c=navCfg();c.hidden=c.hidden.filter(k=>k!==id);if(!on)c.hidden.push(id);setCfg('nav',c);KS().pin('nav',id,on);}
   else if(kind==='top'){const c=topCfg();if(!on)tbRemove(id);else if(!c.items.includes(id))tbAdd(id);KS().pin('top',id,on);applyTop();}
-  else if(kind==='els'){const o=load();o.show=Object.assign({},o.show||{},{[id]:on?1:0});if(id==='labels')o.lb215=1;save(o);applyAll();}
+  else if(kind==='els'){elSet(id,on);applyAll();}
 }
 function onInput(e){
   const sw=e.target.closest('[data-sw]');
@@ -569,8 +577,10 @@ function decorateNav(){
   nav.querySelectorAll('a[data-nav]').forEach(x=>{const k=x.dataset.nav,it=navItem(k);x.classList.add('kh-navdrag');x.hidden=!navOn(c,k);if(k!=='home')badge(x,'navrm','Enlever « '+(it?it.n:k)+' » du menu');else{x.classList.add('k214-j');}});
   nav.querySelectorAll('.kh-nav-label').forEach(l=>{if(l.querySelector('.k214-add'))return;const g=c.groups[+l.dataset.g]||{label:'',items:[]},n=g.label||'Sans titre';
     l.innerHTML=`<button type="button" class="k214-nm" data-e="navname" title="Renommer">${esc(n)}<span class="ms">edit</span></button>${g.items.some(k=>navOn(c,k))?'':`<button type="button" class="k214-add del" data-e="navdelg" title="Supprimer cette catégorie vide" aria-label="Supprimer la catégorie ${esc(n)}"><span class="ms">delete</span></button>`}<button type="button" class="k214-add" data-e="navadd" title="Ajouter dans ${esc(n)}" aria-label="Ajouter une page dans ${esc(n)}"><span class="ms">add</span></button>`;});
-  const lo=nav.querySelector('.k215-lo');if(showOn('labels')){if(lo)lo.remove();}
-  else if(!lo){const b=document.createElement('button');b.type='button';b.className='k215-lo';b.dataset.e='elput';b.dataset.id='labels';b.innerHTML='<span class="ms">visibility_off</span><span>Titres cachés</span><b>Afficher</b>';const l=nav.querySelector('.kh-nav-label');if(l)l.before(b);}
+  const L=document.querySelector('#desktop-left');
+  [['labels','Titres cachés',b=>{const l=nav.querySelector('.kh-nav-label');if(l)l.before(b);}],['prof','Profil caché',b=>L.querySelector('.dl-user-info').after(b)],['lvl','Niveau caché',b=>L.querySelector('.dl-xp').after(b)],['search','Recherche cachée',b=>nav.prepend(b)]].forEach(([k,t,put])=>{
+    const lo=L.querySelector(`.k215-lo[data-id="${k}"]`);if(showOn(k)){if(lo)lo.remove();return;}if(lo)return;
+    const b=document.createElement('button');b.type='button';b.className='k215-lo';b.dataset.e='elput';b.dataset.id=k;b.innerHTML=`<span class="ms">visibility_off</span><span>${t}</span><b>Afficher</b>`;put(b);});
   if(!nav.querySelector('.k214-ng')){const b=document.createElement('button');b.type='button';b.className='k214-ng';b.dataset.e='navnew';b.innerHTML='<span class="ms">add</span>Nouvelle catégorie';nav.appendChild(b);}
   [['search','.dl-nav>.kh-search','la recherche'],['prof','.dl-user-info','la carte de profil'],['lvl','.dl-xp','la barre de niveau']].forEach(([k,s,t])=>{const el=document.querySelector('#desktop-left '+s);if(el&&showOn(k))badge(el,'elrm','Enlever '+t,k);});
   badge(document.querySelector('.topbar .logo'),'elrm','Enlever le logo','logo');
@@ -869,7 +879,7 @@ document.addEventListener('click',e=>{
     else if(a==='modput'){const K=window.kcShortcuts;K.set(K.cfg().concat(b.dataset.id));decorateModes();closePop();if(K.cfg().length<K.MAX){const m=document.querySelector('#kh-grid .k214-ma');if(m)modPop(m);}}
     else if(/^nav/.test(a))navEdit(a,b);
     else if(a==='els'){if($('k214-ep'))closePop();else elsPop(b);}
-    else if(a==='elrm'||a==='elput'){const k=b.dataset.k||b.dataset.id,pop=!!b.closest('.kh-epop'),o=load();o.show=Object.assign({},o.show||{},{[k]:a==='elput'?1:0});if(k==='labels')o.lb215=1;save(o);applyShow();decorateNav();if(pop)elsPop(document.querySelector('#kh-etool [data-e="els"]'));else if(typeof showNotif==='function')showNotif('Enlevé. Pour le remettre : « Éléments » en bas','ok');}
+    else if(a==='elrm'||a==='elput'){const k=b.dataset.k||b.dataset.id,pop=!!b.closest('.kh-epop'),sh=a==='elput';elSet(k,sh);decorateNav();if(pop)elsPop(document.querySelector('#kh-etool [data-e="els"]'));else if(!sh&&typeof showNotif==='function')showNotif('Enlevé. Pour le remettre : « Afficher » dans le menu, ou « Éléments » en bas','ok');}
     else if(a==='done')kcHomeEdit(false);
     else if(a==='more'){kcHomeEdit(false);open(isPhone()?'bar':'nav');}
     else if(a==='reset'){const o=load();delete o.home;delete o.homeGap;delete o.homeMax;delete o.nav;delete o.top;delete o.show;delete o.brand;delete o.modes;save(o);document.body.classList.remove('kc-nav-right');if(window.kcShortcutsRender)window.kcShortcutsRender();applyAll();decorate();if(typeof showNotif==='function')showNotif('Mise en page d’origine remise. « Annuler » pour revenir','ok');}

@@ -1068,10 +1068,11 @@ function _renderExamFolderPicker(){
 
 function getAccent(){const a=localStorage.getItem('kp_accent');return a==='custom'||ACCENTS.some(x=>x.id===a)?a:'bleu';}
 // ── Personnalisation (15 nov. 2026) : fond, police, taille, cartes, animations, mode auto ──
-const LOOK_DEFAULTS={bg:'neutre',font:'geist',size:'100',cards:'filet',motion:'normal',glow:'petite'};
+const LOOK_DEFAULTS={bg:'neutre',font:'geist',size:'100',cards:'filet',motion:'normal',glow:'petite',contrast:'normal',keys:'normal'};
 const LOOK_FONTS={geist:['Geist',''],inter:['Inter',''],manrope:['Manrope',''],bricolage:['Bricolage Grotesque',''],
   lexend:['Lexend','Lexend:wght@400;500;600;700'],atkinson:['Atkinson Hyperlegible','Atkinson+Hyperlegible:wght@400;700'],
-  serif:['Source Serif 4','Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700'],system:['','']};
+  serif:['Source Serif 4','Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700'],system:['',''],
+  dys:['OpenDyslexic','']};
 function getLook(k){const v=localStorage.getItem('kp_look_'+k);return v||LOOK_DEFAULTS[k];}
 function _themeIsAuto(){return localStorage.getItem('kp_theme_auto')==='1';}
 function _sysDark(){return !!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);}
@@ -1082,6 +1083,7 @@ function applyLook(){
   const f=getLook('font'),fd=LOOK_FONTS[f]||LOOK_FONTS.geist;
   b.dataset.font=f;
   if(fd[1]&&!document.getElementById('kp-font-'+f)){const l=document.createElement('link');l.id='kp-font-'+f;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+fd[1]+'&display=swap';document.head.appendChild(l);}
+  b.classList.toggle('kc-hc',getLook('contrast')==='fort');b.classList.toggle('kc-kb',getLook('keys')==='fort');   /* v216 : kc-acces.js */
   b.classList.toggle('kc-calm',getLook('motion')==='reduit');
   b.classList.toggle('sp-on',spotifyEnabled());
   const z=parseInt(getLook('size'))||100;
@@ -1182,7 +1184,7 @@ function selectTheme(t){
   if(t==='auto'){localStorage.setItem('kp_theme_auto','1');t=_sysDark()?'cobalt-dark':'cobalt';}
   else localStorage.removeItem('kp_theme_auto');
   localStorage.setItem('kp_theme',t);
-  /* v214 : un seul fondu pour toute la page (kc-v214.js) */
+  /* v214 : un seul fondu pour toute la page (kc-transitions.js) */
   if(window.kcFade&&document.body.classList.contains('dark')!==(t==='cobalt-dark'))window.kcFade(()=>applyTheme(localStorage.getItem('kp_theme')||t));else applyTheme(t);   /* deux clics rapides : le dernier choix gagne */
 }
 function selectAccent(a,live){
@@ -1213,7 +1215,7 @@ function _themePickerHTML(full){
     </div>`;
   const accents=`<div class="kp-accents" role="radiogroup" aria-label="Couleur du site">${ACCENTS.map(x=>`<button type="button" class="kp-accent" data-kp-accent="${x.id}" onclick="selectAccent('${x.id}')" title="${x.name}" aria-label="${x.name}" style="--sw:${x.c}"><span class="ms">check</span></button>`).join('')}<label class="kp-accent kp-accent-custom" data-kp-accent="custom" title="Couleur perso" aria-label="Choisir ma couleur"><span class="ms">colorize</span><input type="color" oninput="selectAccentCustom(this.value)"></label></div>`;
   if(!full)return modes+accents+`<button type="button" class="kp-more" onclick="document.getElementById('theme-picker').style.display='none';openAppearanceSettings()"><span class="ms">tune</span>Plus de réglages</button>`;
-  const fonts=[['geist','Geist'],['inter','Inter'],['manrope','Manrope'],['bricolage','Bricolage'],['lexend','Lexend'],['atkinson','Atkinson'],['serif','Serif'],['system','Système']];
+  const fonts=[['geist','Geist'],['inter','Inter'],['manrope','Manrope'],['bricolage','Bricolage'],['lexend','Lexend'],['atkinson','Atkinson'],['dys','OpenDyslexic'],['serif','Serif'],['system','Système']];
   return `<div class="kp-row"><div class="kp-lbl">Mode</div>${modes}</div>
     <div class="kp-row"><div class="kp-lbl">Couleur du site<small>Boutons, liens et onglets, partout d’un coup</small></div>${accents}</div>
     <div class="kp-row kp-row-own"><div class="kp-lbl">Un onglet d’une autre couleur<small>Facultatif, le reste garde la couleur du site</small></div>${window.kcColorsInline?window.kcColorsInline('c'):''}</div>

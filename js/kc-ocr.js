@@ -73,7 +73,7 @@ async function readPage(pdf,p,k,logo){
   cv.width=cv.height=1;
   return group(out,v1.width/v1.height);
 }
-/* texte blanc sur fond foncé (cases des schémas) → noir sur blanc, zone par zone ; surligneur → blanc (window.kcOcrClean, kc-v91.js) */
+/* texte blanc sur fond foncé (cases des schémas) → noir sur blanc, zone par zone ; surligneur → blanc (window.kcOcrClean, kc-pdf-lecteur.js) */
 function prepare(c){
   const x=c.getContext('2d',{willReadFrequently:true}),W=c.width,H=c.height,I=x.getImageData(0,0,W,H),d=I.data,S=24,gw=Math.ceil(W/S),gh=Math.ceil(H/S),M=new Float32Array(gw*gh),N=new Float32Array(gw*gh),lum=i=>.3*d[i]+.59*d[i+1]+.11*d[i+2];
   for(let Y=0;Y<H;Y+=2)for(let X=0;X<W;X+=2){const g=(Y/S|0)*gw+(X/S|0),l=lum((Y*W+X)*4);M[g]+=l<150?1:0;N[g]++;}

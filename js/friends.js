@@ -114,7 +114,7 @@ function setMyName(name) {
 function exportMyProfile() {
   var mmCount = 0, conceptsCount = 0, dgCount = 0;
   try { mmCount = JSON.parse(localStorage.getItem('kcu_maps') || localStorage.getItem('kcu_mm') || '[]').length; } catch(e) {}
-  try { conceptsCount = JSON.parse((typeof lsRaw === 'function' ? lsRaw('kcu_concepts') : localStorage.getItem('kcu_concepts')) || '[]').length; } catch(e) {}
+  try { conceptsCount = (ls('kcu_concepts', []) || []).length; } catch(e) {}
   try { dgCount = JSON.parse(localStorage.getItem('kcu_dg') || '[]').length; } catch(e) {}
 
   var data = {

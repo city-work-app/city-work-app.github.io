@@ -349,6 +349,7 @@ function renderSocial(){
       <h1 class="soc-h1">Amis &amp; classement</h1>
       <div class="soc-top-actions">
         <button class="btn btn-sm btn-g kch-open" onclick="kcChatOpen()"><span class="ms" style="font-size:16px">chat</span> Messages<span class="kch-badge"${window.kcChatUnread&&kcChatUnread()?'':' hidden'}>${window.kcChatUnread?kcChatUnread()||'':''}</span></button>
+        <button class="btn btn-sm btn-g" onclick="kcDuel()"><span class="ms" style="font-size:16px">sports_kabaddi</span> Duel en direct</button>
         <button class="btn btn-sm btn-g" onclick="socialOpenShare()"><span class="ms" style="font-size:16px">share</span> Partager un cours</button>
         ${window.kcLienMine?'<button class="btn btn-sm btn-g" onclick="kcLienMine()"><span class="ms" style="font-size:16px">link</span> Mes liens</button>':''}
         <button class="btn btn-sm btn-p" onclick="socialOpenAdd()"><span class="ms" style="font-size:16px">person_add</span> Ajouter des amis</button>
@@ -532,6 +533,7 @@ function _socialRenderSide(){
           <span class="soc-friend-av">${gamAvatarSVG(p.avatar,38)}</span>
           <span class="soc-friend-txt"><b>${_socEsc(_socName(p))}</b><small>Niv. ${p.level} · ${(p.week&&p.week.xp||0).toLocaleString('fr-FR')} XP cette semaine</small></span>
           <span class="soc-city" role="button" tabindex="0" title="Lui écrire" aria-label="Lui écrire" onclick="event.stopPropagation();kcChatOpen('${p.id}')"><span class="ms">chat</span>${window.kcChatBadge?kcChatBadge(p.id):''}</span>
+          <span class="soc-city" role="button" tabindex="0" title="Défier en duel" aria-label="Défier en duel" onclick="event.stopPropagation();kcDuel({friend:'${p.id}'})"><span class="ms">sports_kabaddi</span></span>
           <span class="soc-city" role="button" tabindex="0" title="Voir sa ville" aria-label="Voir sa ville" onclick="event.stopPropagation();cityVisitFriend('${p.id}')"><span class="ms">location_city</span></span>
           <span class="ms soc-chev">chevron_right</span>
         </button>`).join(''):`<p class="soc-empty">Pas encore d’amis. Ajoute tes camarades pour les défier !</p><button class="btn btn-sm btn-g soc-wide" onclick="socialOpenAdd()"><span class="ms" style="font-size:16px">person_add</span> Ajouter des amis</button>`}
@@ -695,7 +697,7 @@ async function socialOpenFriend(id){
       <div class="fr" style="gap:8px;flex-wrap:wrap;margin-bottom:14px">
         ${p.is_friend&&Array.isArray(p.house)?`<button class="btn btn-sm btn-p" onclick="socialVisit('${p.id}')"><span class="ms" style="font-size:16px">work</span> Visiter son lieu de travail</button>`:''}
         ${p.is_friend?`<button class="btn btn-sm btn-p" onclick="closeModal('modal-soc-friend');cityVisitFriend('${p.id}')"><span class="ms" style="font-size:16px">location_city</span> Voir sa ville</button>`:''}
-        ${p.is_friend?`<button class="btn btn-sm btn-p" onclick="closeModal('modal-soc-friend');kcChatOpen('${p.id}')"><span class="ms" style="font-size:16px">chat</span> Message</button><button class="btn btn-sm btn-g" onclick="closeModal('modal-soc-friend');kcChatOpen('${p.id}',{course:1})"><span class="ms" style="font-size:16px">send</span> Envoyer un cours en privé</button>`
+        ${p.is_friend?`<button class="btn btn-sm btn-p" onclick="closeModal('modal-soc-friend');kcChatOpen('${p.id}')"><span class="ms" style="font-size:16px">chat</span> Message</button><button class="btn btn-sm btn-p" onclick="closeModal('modal-soc-friend');kcDuel({friend:'${p.id}'})"><span class="ms" style="font-size:16px">sports_kabaddi</span> Duel en direct</button><button class="btn btn-sm btn-g" onclick="closeModal('modal-soc-friend');kcChatOpen('${p.id}',{course:1})"><span class="ms" style="font-size:16px">send</span> Envoyer un cours en privé</button>`
           :`<button class="btn btn-sm btn-p" onclick="socialAdd('${p.id}',this)"><span class="ms" style="font-size:16px">person_add</span> Ajouter</button>`}
       </div>
       <div class="fl">Ses cours partagés</div>

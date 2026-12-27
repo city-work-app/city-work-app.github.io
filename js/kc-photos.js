@@ -6,7 +6,7 @@
    2. kcAnnPick(bouton) / kcCrsPick(bouton) : choisir une annale / un cours déjà sur le site → File.
       Annale faite seulement de questions (le PDF d'origine n'est pas gardé) : un PDF propre est fabriqué ;
       file.kcQ = les questions exactes, file.kcF = le dossier (relié après coup par kcAnnTie).
-   Utilise window._k98 (kc-v98.js : shell, wait, make…), window._k96.pdfLib.
+   Utilise window._k98 (kc-mes-pdf.js : shell, wait, make…), window._k96.pdfLib.
    ═══════════════════════════════════════════════════════════════════════════ */
 (function(){
 'use strict';
@@ -49,10 +49,11 @@ let N=0;
 window.kcPhotosOpen=async function(files,o){
   o=o||{};await KNeed('pdf');
   const L=[];let scan=true,typed=false;
-  const m=K().shell('kpd-ph',o.use?'Photos de l’annale':'Photos d’annale ou de cours',
+  const m=K().shell('kpd-ph',o.use?'Photos de l’annale':o.cours?'Photos de tes notes':'Photos d’annale ou de cours',
     `<div class="kph-bar"><button type="button" class="btn btn-g" data-k="add"><span class="ms">add_a_photo</span>Ajouter des photos</button><label class="kph-sc"><input type="checkbox" data-scan checked><i></i>Effet scanner</label></div><div class="kph-grid"></div>`,
     `<label>Nom<input type="text" class="fi" data-name maxlength="120" value="${esc(o.name||'Annale en photos')}"></label>`+(o.use?`<button type="button" class="btn btn-p" data-k="use" disabled>Utiliser cette annale</button>`
-      :`<button type="button" class="btn btn-g" data-k="prop" disabled title="Le sujet est retapé au propre, exercice par exercice"><span class="ms">auto_fix_high</span>Annale propre</button><button type="button" class="btn btn-g" data-k="pdf" disabled><span class="ms">picture_as_pdf</span>Garder en PDF</button><button type="button" class="btn btn-p" data-k="qcm" disabled><span class="ms">quiz</span>En faire des questions</button>`));
+      :o.cours?`<button type="button" class="btn btn-g" data-k="pdf" disabled><span class="ms">picture_as_pdf</span>Garder en PDF</button><button type="button" class="btn btn-p" data-k="cours" disabled><span class="ms">auto_fix_high</span>En faire un cours propre</button>`
+      :`<button type="button" class="btn btn-g" data-k="cours" disabled title="Des notes à la main deviennent un cours en ordre, avec des questions"><span class="ms">edit_note</span>Cours propre</button><button type="button" class="btn btn-g" data-k="prop" disabled title="Le sujet est retapé au propre, exercice par exercice"><span class="ms">auto_fix_high</span>Annale propre</button><button type="button" class="btn btn-g" data-k="pdf" disabled><span class="ms">picture_as_pdf</span>Garder en PDF</button><button type="button" class="btn btn-p" data-k="qcm" disabled><span class="ms">quiz</span>En faire des questions</button>`));
   const g=m.querySelector('.kph-grid'),nm=m.querySelector('[data-name]'),sub=m.querySelector('header small');
   const paint=(x,cv)=>requestAnimationFrame(()=>{const c=paper(x,520,scan);cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0);cv.classList.add('ok');});
   const ui=()=>{sub.textContent=L.length?pl(L.length,'page'):'';m.querySelectorAll('footer [data-k]').forEach(b=>b.disabled=!L.length);[...g.querySelectorAll('.kph-p')].forEach((e,i)=>{e.querySelector('em').textContent=i+1;});};
@@ -79,6 +80,7 @@ window.kcPhotosOpen=async function(files,o){
     if(k==='x')quit();else if(k==='add')choose(add);
     else if(k==='rot'&&x){x.rot+=90;paint(x,c.querySelector('canvas'));}
     else if(k==='rm'&&x){L.splice(L.indexOf(x),1);draw();}
+    else if(k==='cours'){const nom=typed||o.cours?nm.value.trim():'',I=L.map(x=>paper(x,1700,scan).toDataURL('image/jpeg',.86));m._close();window.kcNotesCours(I,nom);}   /* v216 */
     else if(k==='prop'){const nom=nm.value.trim()||'Annale en photos',I=L.map(x=>paper(x,1700,scan).toDataURL('image/jpeg',.86));m._close();window.kcPropre(I,nom);}   /* v212 */
     else if(k==='pdf'||k==='qcm'||k==='use'){
       const nom=nm.value.trim()||'Annale en photos',w=K().wait('Je prépare le PDF…');

@@ -953,7 +953,7 @@ function gamSaveCharacter(){
   closeModal('modal-gam-char');gamRefreshUI();
   if(_houseMod&&!_houseVisit)_houseMod.update({char:gam.char});
   if(typeof socialPushProfile==='function')socialPushProfile(true);
-  document.dispatchEvent(new CustomEvent('kc-char'));   /* v207 : redessiné partout (kc-v207.js) */
+  document.dispatchEvent(new CustomEvent('kc-char'));   /* v207 : redessiné partout (kc-personnage.js) */
   showNotif('Personnage enregistré !','ok');
 }
 
@@ -1036,7 +1036,7 @@ function _houseLoad(){
   if(!_houseLoading){
     _houseLoading=new Promise((res,rej)=>{
       if(window.KineHouseReady)return res(window.KineHouseReady);
-      const s=document.createElement('script');s.src='js/house.js?v=10';
+      const s=document.createElement('script');s.src='js/house.js?v=967a1c53';
       s.onload=()=>window.KineHouseReady?res(window.KineHouseReady):rej(new Error('house.js chargé mais vide'));
       s.onerror=()=>rej(new Error('fichier js/house.js introuvable'));
       document.head.appendChild(s);

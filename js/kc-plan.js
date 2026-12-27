@@ -12,7 +12,7 @@
    - Un QCM fait sur le site coche tout seul le thème (hook recordAnswer : 10 questions du cours dans la journée).
    - Autres fichiers : kcPlanToday, kcPlanLabel (accueil, cloche), kcDailySRS / kcLaunchDailySRS (questions du jour), kcRevisionWeek (Ma ville),
      kcPlanOpen(examen?) = ouvre la page, kcPlanDay(date) = séances prévues (agenda), kcPlanMini() = petit planning de « Mes partiels », kcPlanPage(groupe, %) = la page d'une matière (v215).
-   - v213 : Th = le mot de l'étudiant pour un thème (kcMot, kc-v213.js) : jamais « thème » en dur ; thème « Pas besoin » = kp_rp_st n:-1 (isSkip) : hors de x.T, gardé dans x.All ;
+   - v213 : Th = le mot de l'étudiant pour un thème (kcMot, kc-mots-compte.js) : jamais « thème » en dur ; thème « Pas besoin » = kp_rp_st n:-1 (isSkip) : hors de x.T, gardé dans x.All ;
      séances à soi (kc-seances.js, KSEA) : affichées ici (sRow, sChip, seaHTML), leur durée réduit le maximum du jour (S.f de KPLAN.sim).
    ========================================================= */
 (function(){
@@ -46,6 +46,11 @@ function guess(name){
     const full=a===A.length&&b===B.length;return {id:f.id,name:f.name,s:full?3:a===A.length||b===B.length?(na.length===nb.length?1.5:1.2):0};}).filter(x=>x&&x.s).sort((x,y)=>y.s-x.s);
   if(!L.length||L[1]&&L[1].s===L[0].s)return null;return {id:L[0].id,name:L[0].name,sure:L[0].s===3};
 }
+/* v216 : ce texte parle-t-il de cet examen ? (annales du planning, kc-plan-annales.js) : tous les mots de l'examen, et pas un autre numéro */
+window.kcPlanMatch=function(a,b){const A=toks(a),B=toks(b),w=x=>!isN(x)&&x.length>=3&&!/^(annales?|qcm|pdf|cours|corrige|corriges|reponses?|complet|propres?|sujets?|session)$/.test(x),n=L=>L.filter(x=>isN(x)&&x.length<3);
+  const X=A.filter(w);if(!X.length)return false;const near=(x,y)=>x===y||Math.min(x.length,y.length)>=4&&(x.startsWith(y)||y.startsWith(x));if(!X.every(x=>B.some(y=>near(x,y))))return false;const p=n(A),q=n(B);return !p.length||!q.length||p.some(x=>q.includes(x));};
+window.kcPlanExams=()=>exams();
+window.kcPlanSrc=ex=>{const A=(G('folders',[])||[]).concat(G('subFolders',[])||[]);return srcOf(ex).map(i=>(A.find(f=>f.id===i)||{}).name).filter(Boolean);};
 let XB=false;
 /* from : 'exam' (l'agenda vient de changer : il gagne), 'group' (« Mes partiels » vient de changer), rien (vérification) */
 window.kcExamSync=function(from){
@@ -234,7 +239,7 @@ window.kcPlanToday=function(){
   return {exam:x.ex,days:x.D,done:D.length,left:T.length,per:D.length+T.length,fin:T.some(i=>i.k==='f'),focus:T.map(i=>i.t.name),min:minOf(T,B.S)};
 };
 window.kcPlanLabel=function(){
-  const Z=sOn(TODAY()),zt=Z.filter(o=>!o.done),zs=zt.map(o=>o.x.n+(o.x.h?' à '+SEA.hT(o.x.h):'')).join(', '),zm=zt.reduce((a,o)=>a+(+o.x.min||0),0);
+  const Z=sOn(TODAY()),zt=Z.filter(o=>!o.done),zs=zt.map(o=>SEA.title(o)+(o.x.h?' à '+SEA.hT(o.x.h):'')).join(', '),zm=zt.reduce((a,o)=>a+(+o.x.min||0),0);
   const B=act();if(!B)return zt.length?{title:'Mon planning',sub:`${zs} · ≈ ${hm(zm)}`,n:zt.length,done:false}:null;const t=window.kcPlanToday(),T=B.days[0]?B.days[0].L:[],n=k=>T.filter(i=>i.k===k).length;
   const j=t.days===0?'aujourd’hui':t.days===1?'demain':'J-'+t.days,say=['v','r','q','f'].map(k=>n(k)?`${n(k)} ${KD[k][n(k)>1?3:2]}`:'').filter(Boolean).join(', ');
   if(!T.length&&!t.done&&!Z.length)return {title:`Planning · ${t.exam.name} (${j})`,sub:B.days[0]&&B.days[0].off?'Jour de repos':'Rien de prévu aujourd’hui',n:0,done:true};
@@ -284,14 +289,14 @@ const sCol=(B,o)=>{const x=o.x.ex&&B.X.find(z=>z.ex.id===o.x.ex||z.ex.gid===o.x.
 const sIn=o=>!V.f||o.x.ex===V.f;
 const sL=d=>sOn(d).filter(sIn);
 const sAt=(o,d)=>`data-id="${esc(o.x.id)}" data-d="${esc(d||o.date)}"`;
-function sRow(o,B,today){const x=o.x,e=x.ex&&B.X.find(z=>z.ex.id===x.ex),l=(x.li||[]).length,ok=(x.li||[]).filter(i=>i.ok).length,late=o.date<=B.day;
+function sRow(o,B,today){const x=o.x,an=x.ty==='ann',e=x.ex&&B.X.find(z=>z.ex.id===x.ex),l=(x.li||[]).length,ok=(x.li||[]).filter(i=>i.ok).length,late=o.date<=B.day;
   return `<li class="kp5-i k213-si${o.done?' ok':''}" style="--c:${esc(sCol(B,o))}"><button type="button" class="kp5-ck" ${late?`data-p5="${o.done?'sun':'sck'}" ${sAt(o)}`:'disabled'} role="checkbox" aria-checked="${!!o.done}" aria-label="${esc(x.n)}">${o.done?ic('check'):''}</button>
-    <button type="button" class="kp5-n k213-n" data-p5="sea" ${sAt(o)}><b translate="no">${esc(x.n)}</b><small>${e?`<em class="k212-m" translate="no">${esc(e.ex.name)}</em>`:''}${x.h?`<strong>${SEA.hT(x.h)}</strong> · `:''}${hm(+x.min)}${x.loc?` · <span translate="no">${esc(x.loc)}</span>`:''}${l?` · ${ok}/${l} préparé${ok>1?'s':''}`:''}</small></button>
-    ${!o.done?`<button type="button" class="k178-m" data-p5="slate" ${sAt(o)} title="Changer de jour" aria-label="Changer de jour">${ic('event_repeat')}</button>`:''}</li>`;}
-const sChip=(o,B)=>`<button type="button" class="kp5-c k213-sc${o.done?' ok':''}" style="--c:${esc(sCol(B,o))}" data-p5="sea" ${sAt(o)} title="${esc(o.x.n)}">${ic(o.done?'check':o.x.ic||'event')}<b translate="no">${o.x.h?esc(o.x.h)+' ':''}${esc(o.x.n)}</b></button>`;
+    <button type="button" class="kp5-n k213-n" data-p5="sea" ${sAt(o)}><b translate="no">${esc(SEA.title(o))}</b><small>${e?`<em class="k212-m" translate="no">${esc(e.ex.name)}</em>`:''}${an?'Annale · ':''}${x.h?`<strong>${SEA.hT(x.h)}</strong> · `:''}${hm(+x.min)}${x.loc?` · <span translate="no">${esc(x.loc)}</span>`:''}${l?` · ${ok}/${l} préparé${ok>1?'s':''}`:''}</small></button>
+    ${an&&!o.done&&late?`<button type="button" class="btn btn-g btn-sm" data-p5="ann" ${sAt(o)}>Faire l’annale</button>`:''}${!o.done?`<button type="button" class="k178-m" data-p5="slate" ${sAt(o)} title="Changer de jour" aria-label="Changer de jour">${ic('event_repeat')}</button>`:''}</li>`;}
+const sChip=(o,B)=>`<button type="button" class="kp5-c k213-sc${o.done?' ok':''}" style="--c:${esc(sCol(B,o))}" data-p5="sea" ${sAt(o)} title="${esc(SEA.title(o))}">${ic(o.done?'check':o.x.ic||'event')}<b translate="no">${o.x.h?esc(o.x.h)+' ':''}${esc(SEA.title(o))}</b></button>`;
 /* toutes les séances à soi, avec la prochaine date */
 function seaHTML(B){const L=SEA?SEA.all().map(x=>({x,o:SEA.next(x)})).filter(z=>z.o&&sIn(z)).sort((a,b)=>a.o.date<b.o.date?-1:1):[];
-  return L.length?`<div class="k176-sec">Séances à venir <small>${L.length}</small></div><ul class="k213-sl">${L.map(({x,o})=>`<li style="--c:${esc(sCol(B,{x}))}"><button type="button" data-p5="sedit" data-id="${esc(x.id)}" title="Modifier">${ic(x.ic||'event')}<span><b translate="no">${esc(x.n)}</b><small>${x.rep==='once'?SEA.dS(o.date):`${SEA.when(x)} · prochaine ${SEA.dS(o.date)}`}${x.h?' à '+SEA.hT(x.h):''} · ${hm(+x.min)}</small></span>${ic('edit')}</button></li>`).join('')}</ul>`:'';}
+  return L.length?`<div class="k176-sec">Séances à venir <small>${L.length}</small></div><ul class="k213-sl">${L.map(({x,o})=>`<li style="--c:${esc(sCol(B,{x}))}"><button type="button" data-p5="sedit" data-id="${esc(x.id)}" title="Modifier">${ic(x.ic||'event')}<span><b translate="no">${esc(x.rep==='once'?SEA.title({x,date:o.date}):x.n)}</b><small>${x.rep==='once'?SEA.dS(o.date):`${SEA.when(x)} · prochaine ${SEA.dS(o.date)}`}${x.h?' à '+SEA.hT(x.h):''} · ${hm(+x.min)}</small></span>${ic('edit')}</button></li>`).join('')}</ul>`:'';}
 /* v214 : « J'ai pris de l'avance » : les thèmes pas encore prévus aujourd'hui, à cocher (6 par matière, puis tout) */
 function avHTML(B,all){
   const now=new Set(all.map(i=>i.t.id)),G=B.X.filter(x=>x.c.on&&x.D>0&&(!V.f||x.ex.id===V.f)).map(x=>({x,L:x.T.filter(t=>!x.S.get(t.id).n&&!now.has(t.id))})).filter(g=>g.L.length);if(!G.length)return '';
@@ -308,12 +313,15 @@ function todayHTML(B){
 /* de quelle matière viennent les thèmes (cliquable : la changer) */
 function srcName(x){if(!x.All.length||x.All[0].p)return '';const S=srcOf(x.ex),A=(G('folders',[])||[]).concat(G('subFolders',[])||[]),n=S.map(i=>(A.find(f=>f.id===i)||{}).name).filter(Boolean).join(', ');
   return n?`<br>Matière : <button type="button" class="k212-nl" data-p5="themes" data-x="${esc(x.ex.id)}" title="Changer de matière" translate="no">${esc(n)}</button>`:'';}
+/* v216 : annales réparties jusqu'à l'examen (une séance « ann » par examen) */
+const anX=id=>SEA?SEA.all().find(x=>x.ty==='ann'&&x.ex===id&&x.rep==='auto')||null:null;
+const anT=id=>{const x=anX(id);return x?`Annales : ${x.pw||1} par semaine`:'Ajouter des annales';};
 function examHTML(B){
   return `<div class="k176-sec">Mes examens <small>${B.X.length}</small></div><div class="kp5-ex">${B.X.map(x=>{const N=x.T.length,r=x.r,no=x.All.length-N;
     const st=!N&&no?['','do_not_disturb_on','Rien à réviser : tout est en « Pas besoin »']:!N?['warn','help','À quelle matière du site correspond cet examen ?']:!x.c.on?['','pause','En pause']:x.D===0?['','school','C’est aujourd’hui. Bonne chance !']:r&&r.miss?['bad','warning',`${pl(r.miss,Th.s,Th.p)} ne ${r.miss>1?'rentrent':'rentre'} pas avant l’examen`]:r&&r.min<2&&x.D>4?['warn','bolt','Serré : certains '+Th.p+' ne seront vus qu’une fois']:['good','check_circle',`Dans les temps · chaque ${Th.s} vu ${r?Math.max(1,Math.round(r.avg)):0} fois`];
     return `<article class="kp5-x" style="--c:${esc(x.col)}"><header><b translate="no">${esc(x.ex.name)}</b><button type="button" class="k178-m" data-p5="menu" data-x="${esc(x.ex.id)}" aria-label="Options" title="Options">${ic('more_horiz')}</button></header>
       <p>${dLong(parseD(x.ex.date))} · <strong>${jx(x.D)}</strong>${srcName(x)}</p>
-      ${N?`<div class="kp5-b" role="img" aria-label="${x.solid} solides, ${x.seen-x.solid} en cours, ${N-x.seen} pas vus">${[['m',x.solid],['l',x.seen-x.solid],['n',N-x.seen]].map(([c,n])=>n?`<i class="${c}" style="flex:${n}"></i>`:'').join('')}</div><small>${x.seen} ${x.seen>1?Th.p:Th.s} vu${x.seen>1?'s':''} sur ${N}, ${x.solid} solide${x.solid>1?'s':''}${no?` · ${no} mis de côté`:''}</small>`:''}${N||no?`<div class="k212-xa"><button type="button" class="btn btn-g btn-sm" data-p5="read" data-x="${esc(x.ex.id)}">${ic('checklist')}Ce que j’ai déjà lu</button></div>`:''}
+      ${N?`<div class="kp5-b" role="img" aria-label="${x.solid} solides, ${x.seen-x.solid} en cours, ${N-x.seen} pas vus">${[['m',x.solid],['l',x.seen-x.solid],['n',N-x.seen]].map(([c,n])=>n?`<i class="${c}" style="flex:${n}"></i>`:'').join('')}</div><small>${x.seen} ${x.seen>1?Th.p:Th.s} vu${x.seen>1?'s':''} sur ${N}, ${x.solid} solide${x.solid>1?'s':''}${no?` · ${no} mis de côté`:''}</small>`:''}<div class="k212-xa">${N||no?`<button type="button" class="btn btn-g btn-sm" data-p5="read" data-x="${esc(x.ex.id)}">${ic('checklist')}Ce que j’ai déjà lu</button>`:''}${SEA&&x.D>0?`<button type="button" class="btn btn-g btn-sm" data-p5="anx" data-x="${esc(x.ex.id)}">${ic('history_edu')}${anT(x.ex.id)}</button>`:''}</div>
       <div class="kp5-s ${st[0]}">${ic(st[1])}<span>${st[2]}</span></div>
       ${!N&&!no?`<button type="button" class="btn btn-g btn-sm" data-p5="themes" data-x="${esc(x.ex.id)}">Choisir la matière ou les ${Th.p}</button>`:x.need&&x.need>B.S.n1?`<button type="button" class="btn btn-p btn-sm" data-p5="cap" data-v="${x.need}">Passer à ${x.need} nouveaux ${Th.p} par jour</button>`:r&&r.miss?'<small>Trop court pour tout voir : garde les '+Th.p+' les plus importants.</small>':''}</article>`;}).join('')}</div>`;
 }
@@ -358,7 +366,7 @@ function draw(){
   const R=$('kp5-root');if(!R)return;window.kcExamSync();let B;try{B=build(1);if(V.f&&!B.X.some(x=>x.ex.id===V.f))V.f='';}catch(e){console.error('[planning]',e);R.innerHTML='<p>Planning indisponible : recharge la page.</p>';return;}
   const S=B.S,y=scrollY;
   R.innerHTML=`<header class="hub-header kc-pagehead k176-h k178-head"><button class="hub-back" onclick="typeof navBack==='function'?navBack():switchTab('home')" aria-label="Retour">${ic('arrow_back')}</button><div class="k176-ht"><p class="hub-kicker">Organiser</p><h1 class="hub-title">Mon planning</h1></div>
-    <div class="k178-acts">${B.X.length?`<button type="button" class="btn btn-g" data-p5="set">${ic('tune')}Mon rythme</button>`:''}${SEA?`<button type="button" class="btn btn-g k213-hd" data-p5="sadd">${ic('add')}Ajouter une séance</button>`:''}<button type="button" class="btn btn-p" data-p5="add">${ic('add')}Ajouter un examen</button></div></header>
+    <div class="k178-acts">${B.X.length?`<button type="button" class="btn btn-g" data-p5="set">${ic('tune')}Mon rythme</button>`:''}${window.kcBilan?`<button type="button" class="btn btn-g" data-p5="bil">${ic('insights')}Bilan</button>`:''}${SEA?`<button type="button" class="btn btn-g k213-hd" data-p5="sadd">${ic('add')}Ajouter une séance</button>`:''}<button type="button" class="btn btn-p" data-p5="add">${ic('add')}Ajouter un examen</button></div></header>
   ${!B.X.length&&!(SEA&&SEA.all().length)?`<div class="kp5-0"><span class="k178-sq">${ic('event_upcoming')}</span><h2>Ton planning jusqu’à l’examen</h2><p>Donne la date de ton examen et tes ${Th.p}. Le site calcule, jour par jour, quoi découvrir, quoi revoir et quand t’entraîner, selon ce que tu peux faire dans une journée. Ajoute aussi tes pratiques, tes oraux et tes stages.</p><button type="button" class="btn btn-p" data-p5="add">${ic('add')}Ajouter mon premier examen</button></div>`
    :`${B.X.length?`<button type="button" class="kp5-rh" data-p5="set"><span>${ic('menu_book')}<b>${S.n1}</b> nouveau${S.n1>1?'x':''}</span><span>${ic('replay')}<b>${S.rev}</b> à revoir</span><span>${ic(KD.q[1])}<b>${S.qcm}</b> ${KD.q===KQ?'QCM':KD.q[S.qcm>1?3:2]}</span><small>au maximum par jour${S.off.length?` · repos : ${S.off.map(d=>WD[d]).join(' ')}`:''}</small><em>Changer</em></button>`:''}
     ${matHTML(B)}<div class="kp5-top">${todayHTML(B)}<div>${B.X.length?examHTML(B):''}${seaHTML(B)}${SEA?`<button type="button" class="btn btn-g k213-ad" data-p5="sadd">${ic('add')}Ajouter une séance</button>`:''}</div></div>${calHTML(B)}${whyHTML(B)}`}`;
@@ -485,16 +493,16 @@ function ics(){
   B.days.forEach(d=>{if(d.L.length)ev('p'+d.date,d.date,`Révisions : ${pl(d.L.length,'séance')} (${hm(minOf(d.L,B.S))})`,d.L.map(i=>`${KD[i.k][0]} : ${i.t.name} (${i.x.ex.name})`).join('\n'));});
   /* séances à soi : à l'heure, avec le rappel */
   if(SEA)SEA.all().forEach(x=>SEA.dates(x).filter(q=>!q.done&&q.date>=B.day).forEach(q=>{const d=[x.loc&&'Lieu : '+x.loc,x.who&&'Avec : '+x.who,(x.li||[]).length&&'À préparer : '+x.li.map(l=>l.t).join(', '),x.note].filter(Boolean).join('\n');
-    if(!x.h){ev('s'+x.id+q.date,q.date,x.n,d);if(x.rem==='eve')o.splice(o.length-1,0,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+z(x.n),'TRIGGER:-PT6H','END:VALARM');return;}
+    if(!x.h){ev('s'+x.id+q.date,q.date,SEA.title({x,date:q.date}),d);if(x.rem==='eve')o.splice(o.length-1,0,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+z(x.n),'TRIGGER:-PT6H','END:VALARM');return;}
     const a=parseD(q.date),[h,m]=x.h.split(':').map(Number);a.setHours(h,m);const e=new Date(a.getTime()+x.min*6e4),u=t=>f(dk(t))+'T'+pad(t.getHours())+pad(t.getMinutes())+'00';
-    o.push('BEGIN:VEVENT','UID:s'+x.id+q.date+'@city-work','DTSTAMP:'+f(B.day)+'T000000Z','DTSTART:'+u(a),'DTEND:'+u(e),'SUMMARY:'+z(x.n),'DESCRIPTION:'+z(d));if(x.loc)o.push('LOCATION:'+z(x.loc));
+    o.push('BEGIN:VEVENT','UID:s'+x.id+q.date+'@city-work','DTSTAMP:'+f(B.day)+'T000000Z','DTSTART:'+u(a),'DTEND:'+u(e),'SUMMARY:'+z(SEA.title({x,date:q.date})),'DESCRIPTION:'+z(d));if(x.loc)o.push('LOCATION:'+z(x.loc));
     if(x.rem!==''&&x.rem!=null)o.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+z(x.n),'TRIGGER:'+(x.rem==='eve'?'-P1D':'-PT'+(+x.rem||0)+'M'),'END:VALARM');o.push('END:VEVENT');}));
   B.X.forEach(x=>ev('e'+x.ex.id,x.ex.date,'Examen : '+x.ex.name));o.push('END:VCALENDAR');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.join('\r\n')],{type:'text/calendar'}));a.download='planning-city-work.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 function menu(b,id){
   const c=cfg(id);if(typeof window.kcAhMenu!=='function')return;
-  window.kcAhMenu(b,[['edit','Modifier',()=>editDlg(id)],['checklist','Ce que j’ai déjà lu',()=>readDlg(id)],['playlist_add','Changer la matière ou les '+Th.p,()=>themesDlg(id)],['palette','Changer la couleur',()=>{if(typeof window.kcDirColor==='function')window.kcDirColor((build().X.find(z=>z.ex.id===id)||{}).col||'',b,v=>{setCfg(id,v?{col:v,colU:1}:{col:'',colU:0});after();},'Couleur de la matière');}],[c.on?'pause':'play_arrow',c.on?'Mettre en pause':'Reprendre',()=>{setCfg(id,{on:!c.on});drop();draw();home();}],['event','Envoyer vers mon agenda (.ics)',ics],
+  window.kcAhMenu(b,[['edit','Modifier',()=>editDlg(id)],['checklist','Ce que j’ai déjà lu',()=>readDlg(id)],['history_edu',anT(id),()=>anDlg(id)],['playlist_add','Changer la matière ou les '+Th.p,()=>themesDlg(id)],['palette','Changer la couleur',()=>{if(typeof window.kcDirColor==='function')window.kcDirColor((build().X.find(z=>z.ex.id===id)||{}).col||'',b,v=>{setCfg(id,v?{col:v,colU:1}:{col:'',colU:0});after();},'Couleur de la matière');}],[c.on?'pause':'play_arrow',c.on?'Mettre en pause':'Reprendre',()=>{setCfg(id,{on:!c.on});drop();draw();home();}],['event','Envoyer vers mon agenda (.ics)',ics],
     ['delete','Supprimer du planning',async()=>{const ex=exams().find(e=>e.id===id);if(!ex||!(await kcConfirm(`Supprimer l’examen « ${ex.name} » ?\nIl disparaît du planning, de l’agenda et de « Mes partiels ». Tes cours et tes QCM restent.`,{danger:true,ok:'Supprimer'})))return;
       window.kcExamGone(ex);saveExamsV2(getExamsV2().filter(e=>e.id!==id),true);after();},'bad']]);
 }
@@ -503,8 +511,8 @@ document.addEventListener('click',e=>{
   const id=b.dataset.id,D=b.dataset.d;
   if(a==='sadd')return SEA.dlg(null,{date:D||'',ex:V.f});if(a==='sedit')return SEA.dlg(id);if(a==='sea')return SEA.view(id,D);
   if(a==='sck'||a==='sun'){SEA.tick(id,D,a==='sck'?1:0);window.kcPlanChanged();return;}
-  if(a==='slate'){return slate(b,id,D);}
-  if(a==='add')addDlg();else if(a==='set')setDlg();else if(a==='menu')menu(b,b.dataset.x);else if(a==='read')readDlg(b.dataset.x);else if(a==='flt'){V.f=v;draw();}else if(a==='unread'){const z=build().by.get(t);if(z){setSt(z.t,0);if(z.t.p)try{saveAll();}catch(e){}drop();draw();home();notify('Noté : il revient dans « '+KD.v[0]+' »');}}
+  if(a==='slate'){return slate(b,id,D);}if(a==='ann')return window.KANN.go(SEA.get(id),D);if(a==='anx')return anDlg(b.dataset.x);
+  if(a==='bil')return window.kcBilan();if(a==='add')addDlg();else if(a==='set')setDlg();else if(a==='menu')menu(b,b.dataset.x);else if(a==='read')readDlg(b.dataset.x);else if(a==='flt'){V.f=v;draw();}else if(a==='unread'){const z=build().by.get(t);if(z){setSt(z.t,0);if(z.t.p)try{saveAll();}catch(e){}drop();draw();home();notify('Noté : il revient dans « '+KD.v[0]+' »');}}
   else if(a==='exo'){const z=build().by.get(t);if(z&&typeof window.kcExo==='function')window.kcExo('',{topic:z.t.name+' ('+z.x.ex.name+')',cid:z.t.c?z.t.c.id:''});}else if(a==='themes')themesDlg(b.dataset.x);
   else if(a==='avt'){V.av=!V.av;draw();}else if(a==='ava'){V.avA=v;draw();}
   else if(a==='av'){const z=build().by.get(t);tick(t,b.dataset.k,0,1);draw();home();avOk(t,z?z.t.name:'');}
@@ -524,6 +532,7 @@ function avOk(t,n){let e=$('k214-tt');if(e)e.remove();e=document.createElement('
 function slate(b,id,D){const go=k=>{SEA.move(id,D,k);window.kcPlanChanged();notify('Déplacée au '+SEA.dS(k));},p=n=>{const x=parseD(D>TODAY()?D:TODAY());x.setDate(x.getDate()+n);return dk(x);},x=SEA.get(id);if(!x||typeof window.kcAhMenu!=='function')return;
   window.kcAhMenu(b,[1,2,7].map(n=>['event_repeat',SEA.dS(p(n)),()=>go(p(n))]).concat([['calendar_month','Choisir une date',()=>window.kcDlg({title:'Changer de jour',icon:'event_repeat',body:`<input class="fi" type="date" id="k213-dt" min="${TODAY()}" value="${D}">`,foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok>Déplacer</button>',onOk(bg){const v=bg.querySelector('#k213-dt').value;if(!v){notify('Choisis une date','err');return false;}go(v);}})],
     ['edit','Modifier',()=>SEA.dlg(id)],['delete','Enlever cette séance',()=>{if(x.rep==='once')SEA.del(id);else SEA.skip(id,D);window.kcPlanChanged();notify('Séance enlevée');},'bad']]));}
+const anDlg=ex=>{const x=anX(ex);if(x)SEA.dlg(x.id);else SEA.dlg(null,{ex,ty:'ann'});};
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(document.body.dataset.screen==='planning'&&!$('kc-dlg'))draw();},200);});
 function home(){drop();try{if(typeof renderHome==='function'&&document.body.dataset.screen==='home')renderHome();}catch(e){}}
 

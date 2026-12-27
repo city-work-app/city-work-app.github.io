@@ -292,8 +292,10 @@ function isNewUser(){
   return true;
 }
 function boot(){
+  /* v216 : on arrive d'une page « QCM gratuits » (/qcm/…) : la filière est déjà connue */
+  try{const f=/[?&]f=([a-z]+)/.exec(location.search);if(f&&PROFS()[f[1]]&&!prof()&&isNewUser())SS('kp_prof',f[1]);if(f)history.replaceState(history.state,'',location.pathname+location.hash);}catch(e){}
   applyFil();demoFit();
-  if(LS('kp_onb','')!=='1'&&isNewUser()&&!/[?&](notour|l=|c=)/.test(location.search)){
+  if(LS('kp_onb','')!=='1'&&isNewUser()&&!/[?&](notour|l=|c=|duel=)/.test(location.search)){
     setTimeout(async()=>{
       /* v204 : appli vide mais une sauvegarde existe (kc-safe.js) : on propose de la remettre AVANT la bienvenue */
       try{if(window.kcSafe&&await Promise.race([window.kcSafe.check(),new Promise(r=>setTimeout(r,2000,false))]))return;}catch(e){}

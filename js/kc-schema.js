@@ -250,7 +250,7 @@ W.kcSchemaPlay=async function(id,o){
     else if(k==='give'){Q.forEach(l=>{if(!R.has(l.id)){const x=as.querySelector(`[data-r="${l.id}"] input`),j=x.value.trim()?judge(x.value,l.t):0;set(l.id,j?1:0,x.value);R.get(l.id).g=!x.value.trim();row(l.id);}});b.textContent='Voir ma note';b.dataset.k='fin';}
     else if(k==='fin')finish();else if(k==='bad')W.kcSchemaPlay(s.id,Object.assign({},o,{only:new Set(as._bad.map(l=>l.id))}));else if(k==='again')W.kcSchemaPlay(s.id,Object.assign({},o,{only:null}));else if(k==='edit')W.kcSchemaEdit(s.id);};
 };
-/* une zone entourée dans le lecteur PDF → schéma (kc-v91.js, bouton « Schéma ») ; r = [x0,y0,x1,y1] */
+/* une zone entourée dans le lecteur PDF → schéma (kc-pdf-lecteur.js, bouton « Schéma ») ; r = [x0,y0,x1,y1] */
 W.kcSchemaZone=async function(pg,r){const cv=pg.querySelector('canvas:not(.k91-bdc)');if(!cv||!cv.width)return say('Trace le cadre sur une page du PDF','err');const w=(r[2]-r[0])*cv.width,h=(r[3]-r[1])*cv.height,c=D.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);c.getContext('2d').drawImage(cv,r[0]*cv.width,r[1]*cv.height,w,h,0,0,c.width,c.height);let words=null,course=null;
   try{const T=await W._k91.pageText(pg.dataset.doc,+pg.dataset.p);words=T.words.map(q=>({t:q.t,x:(q.x0-r[0])/(r[2]-r[0]),y:(q.y0-r[1])/(r[3]-r[1]),w:(q.x1-q.x0)/(r[2]-r[0]),h:(q.y1-q.y0)/(r[3]-r[1])})).filter(q=>q.x>-.01&&q.y>-.01&&q.x+q.w<1.01&&q.y+q.h<1.01);}catch(e){}
   try{course=typeof curC!=='undefined'&&courses.some(x=>x.id===curC)?curC:null;}catch(e){}FROM=course;W.kcSchemaNew({course,canvas:c,words});};

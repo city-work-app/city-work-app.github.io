@@ -102,6 +102,8 @@ W.kcPaperScan=async function(files){
   home();if(files&&files.length)go(files);
 };
 
+W._kcPrint=printBox;   /* v216 : aussi pour kc-cours-ia.js */
+
 /* ═════════ 3. Annale propre ═════════ */
 const MD=`Tu recopies un sujet d'examen photographié, pour en faire un document propre. Recopie TOUT le texte imprimé, mot pour mot, dans sa langue, sans rien résoudre, sans rien ajouter. Ignore l'écriture au stylo, les ratures, les coches, le nom de l'étudiant.
 Format Markdown simple :

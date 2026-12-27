@@ -1207,7 +1207,7 @@ function saveSoon(){clearTimeout(saveT);const P=V&&V.P;saveT=setTimeout(()=>{if(
 async function openViewer(id){
   const P=await dbGet(id).catch(()=>null);
   if(!P){notify('Ce cours relié est introuvable','err');return;}
-  P.qs=P.qs||[];P.segs=P.segs||[];P.links=P.links||{};   /* v98 : P.solo = un PDF seul (« Mes PDF », kc-v98.js) : même lecteur, sans annale */
+  P.qs=P.qs||[];P.segs=P.segs||[];P.links=P.links||{};   /* v98 : P.solo = un PDF seul (« Mes PDF », kc-mes-pdf.js) : même lecteur, sans annale */
   if(P.dupV!==1&&!P.solo){markDups(P.qs);P.dupV=1;save(P).catch(()=>{});}
   closeViewer(true);
   V={P,doc:'course',pdf:{},dims:{},zoom:1,zoomD:P.solo?{course:1,annale:1}:zoomLoad(),sel:null,filter:'in',placing:null,scrollPos:{},anchor:posLoad(P.id),rendered:new Map(),rq:[],io:{},lay:P.solo?'focus':getLay(),sort:(()=>{try{return localStorage.getItem('kp_ca_sort')||'annale';}catch(e){return 'annale';}})(),focusDoc:'course',dir:(()=>{try{return localStorage.getItem('kp_ca_dir')==='col'?'col':'row';}catch(e){return 'row';}})()};
@@ -2289,6 +2289,6 @@ window.coursAnnalesOpen=m=>{if(typeof m==='string'&&m){WZ.method=m;try{localStor
 window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
-window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-v90.js) */
+window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-pdf-sommaire.js) */
 window._caEngine={annOld,annGrow,hlMore,hlAdd,ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,warmAI,rrPairs,freeMatch,hasWebGPU,loadReranker,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,isHeading,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();

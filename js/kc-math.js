@@ -9,7 +9,7 @@ const D=document,V='0.16.11',U='https://cdn.jsdelivr.net/npm/katex@'+V+'/dist/';
 const RX=/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^\s$](?:[^$\n]*?[^\s$\\])?)\$(?!\d)/g;
 /* « 5 $ et 10 $ » n'est pas une formule */
 const real=s=>/[\\^_{}=<>+*\/|]|[a-zA-Zα-ω]\s*[-−]\s*\w|^(?:[a-zA-Zα-ω]|[A-Z]{2,4})'{0,3}(?:\([^()]{1,16}\))?$|^-?\d+(?:[.,]\d+)?$|^[a-zA-Z](?:\s*,\s*[a-zA-Z0-9])+$/.test(s)&&!/^[\d.,\s]+(?:et|ou|and|à|-)/.test(s);
-let P=null;
+let P=null;window._kcMathFiles=[U+'katex.min.css',U+'katex.min.js'];   /* v216 : gardés hors ligne (kc-hors-ligne.js) */
 function load(){return P||(P=new Promise((ok,ko)=>{if(window.katex)return ok(window.katex);
   const c=D.createElement('link');c.rel='stylesheet';c.href=U+'katex.min.css';D.head.appendChild(c);
   const s=D.createElement('script');s.src=U+'katex.min.js';s.onload=()=>window.katex?ok(window.katex):ko(new Error('katex'));s.onerror=()=>{P=null;ko(new Error('internet'));};D.head.appendChild(s);}));}

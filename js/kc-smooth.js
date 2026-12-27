@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    kc-smooth.js — v160 (17 déc. 2026) : PDF fluides quand on descend vite
    « quand je descends rapidement, il y a des freezes et ça bugge »
-   Utilisé par Cours ↔ Annales (cours-annales.js), le panneau du QCM (kc-study.js) et le lecteur d'annale (kc-v146.js).
+   Utilisé par Cours ↔ Annales (cours-annales.js), le panneau du QCM (kc-study.js) et le lecteur d'annale (kc-lecteur-annale.js).
    1. UNE page dessinée à la fois, la plus proche de l'écran d'abord (avant : toutes celles traversées, en même temps) ;
    2. pendant un défilement rapide, seulement un aperçu (petite image, très vite faite) des pages qui arrivent ; les autres aperçus se préparent quand rien ne bouge ;
    3. les pages loin de l'écran sont libérées (mémoire), leur aperçu reste ;

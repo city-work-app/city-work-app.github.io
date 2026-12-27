@@ -1,6 +1,6 @@
 /* ═════ v130 : « Expliquer » — une IA gratuite explique un mot / un passage du cours ═════
-   Où : barre de sélection du PDF (Cours ↔ Annales et panneau cours du QCM, kc-v91.js `selBar` → data-sa="ex")
-        + bouton dans la petite fenêtre de traduction (kc-v91.js `trPop` → data-tp="ex").
+   Où : barre de sélection du PDF (Cours ↔ Annales et panneau cours du QCM, kc-pdf-lecteur.js `selBar` → data-sa="ex")
+        + bouton dans la petite fenêtre de traduction (kc-pdf-lecteur.js `trPop` → data-tp="ex").
    API : window.kcExplain({term, ctx, course, question, rect}) — term = mots choisis, ctx = texte du cours autour,
          rect = {left,top,right,bottom} de la sélection (pour placer la fenêtre).
    IA (toujours gratuite), dans l'ordre :
