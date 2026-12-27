@@ -181,7 +181,7 @@ const NAV=[
   [/^(ville|ciudad|city)$/,'Ma ville',S('city')],[/^(cabinet|carriere|consulta)$/,'Mon cabinet',S('house')],
   [/^(atelier(?: i ?a)?|taller(?: ia)?)$/,'Atelier IA',S('atelier')],[/^(studio|prompts?)$/,'Studio',S('prompts')],[/^(ultra|apprentissage ultra)$/,'Apprentissage Ultra',S('ultra')],
   [/^(pdf|p d f|pdfs|documents?)$/,'Mes PDF',S('pdf-hub')],[/^(outils|plus d outils|herramientas|tools)$/,'Outils',S('outils')],[/^(aide|ayuda|help page|page d aide)$/,'Aide',S('aide')],
-  [/^(quiz|quizz|quiz et jeux|jeux|modes?|juegos|games)$/,'Quiz et jeux',S('modes-hub')],[/^(exercices?|s exercer|ejercicios)$/,'S’exercer',C('kcExo')],
+  [/^(quiz|quizz|quiz et jeux|jeux|modes|juegos|games)$/,'Quiz et jeux',S('modes-hub')],[/^(exercices?|s exercer|ejercicios)$/,'S’exercer',C('kcExo')],
   [/^(revision intelligente|repaso inteligente|smart review)$/,'Révision intelligente',C('kcSmart')],[/^(flash rapide|flash|quiz rapide|10 questions)$/,'Flash rapide',C('startFlash')],[/^(survie|mode survie|supervivencia|survival)$/,'Survie',C('startSurvival')],
   [/^(oral|oral avec l ia|examen oral)$/,'Oral avec l’IA',C('kcOralOpen')],[/^(schemas?|esquemas)$/,'Schémas',C('kcSchemas')],[/^(enregistrements?|audio|grabaciones)$/,'Enregistrements',S('audio')],
   [/^(musique|playlist|spotify|musica|music)$/,'Ma musique',C('kcMusicOpen')],[/^(raccourcis(?: clavier)?|atajos|shortcuts)$/,'Raccourcis clavier',C('kcKeysOpen')],
@@ -264,8 +264,8 @@ function run(raw){
     if((m=t.match(/^(?:(?:je (?:dis|choisis|reponds|prends|mets)|c est|ma reponse est|reponds|mets|choisis|coche|respuesta|respondo|answer|elijo|marca) )?(?:la |le |l |the )?(?:(?:reponse|lettre|proposition|option|opcion|respuesta|answer|letter) )?([a-z]{1,9}|\d)$/))){const w=m[1],strict=t===w;const k=strict?BARE[w]:HOM[w];if(k!=null&&(!strict||BARE[w]!=null))return answer(k);}
     if(/^(?:question )?(?:suivante?|apres|la suite|continue|passe(?: la question)?|siguiente|next)(?: question)?$/.test(t)){key('next');say('Question suivante');return true;}
     if(/^(?:question )?(?:precedente?|avant|d avant|anterior|previous)(?: question)?$/.test(t)){key('prev');say('Question précédente');return true;}
-    if(/^(?:lis|lire|repete|relis|lee|repite|read|repeat)(?: moi)?(?: (?:la|le|les|the))? ?(?:question|pregunta|reponses|tout)?$/.test(t)){readQ();return true;}
-    if(/^(?:mets? (?:la )?en favori|favori|ajoute aux favoris|favorito|favou?rite)$/.test(t)){key('fav');say('Favori');return true;}
+    if(/^(?:lis|lire|repete|relis|lee|repite|read|repeat)(?: moi)?(?: (?:la|le|les|the))? ?(?:question|pregunta|reponses|tout)?$|^la question$/.test(t)){readQ();return true;}
+    if(/^(?:mets? (?:la )?en favoris?|(?:les? )?favoris?|ajoute aux favoris|favorito|favou?rite)$/.test(t)){key('fav');say('Favori');return true;}
     if(/^(?:affiche|montre|ouvre|cache|ferme|voir|muestra|show|hide)? ?(?:le |el |the )?(?:cours|curso|course)$/.test(t)){key('crs');say('Cours à côté');return true;}
     if(/^(?:quitte(?:r)?|sors|sortir|salir|quit)(?: (?:le|du|el|the) (?:quiz|qcm))?$/.test(t)){say('Je quitte');W.navBack?W.navBack():W.showScreen('home');return true;}
   }
@@ -273,6 +273,7 @@ function run(raw){
   if(top()&&(m=t.match(/^(oui|ok|d accord|confirme|valide|valider|si|vale|yes)$|^(non|annule|annuler|no|cancel|cancela)$/))){const w=top();if(m[2]){closeTop(w);say('Annulé');return true;}
     const b=[...w.querySelectorAll('[data-ok],.btn-p,.btn-danger,button[type=submit]')].filter(z=>vis(z)&&!z.disabled).pop();if(b){const n=short(b);press(b);say(n||'D’accord');return true;}}
   /* bouger dans la page */
+  if(/^(?:montre|montres|mode|mont|montent|monde)$/.test(t)){by(-.75);say('Plus haut');return true;}   /* « monte », mal écrit */
   if(/^(?:descends?|descendre|plus bas|en bas|page suivante|vers le bas|baja|abajo|mas abajo|scroll down|down)(?: (?:un peu|encore|la page|dans la page|a bit))?$/.test(t)){by(/un peu|a bit/.test(t)?.3:.75);say('Plus bas');return true;}
   if(/^(?:monte|monter|remonte|plus haut|en haut|page precedente|vers le haut|sube|arriba|mas arriba|scroll up|up)(?: (?:un peu|encore|la page|dans la page|a bit))?$/.test(t)){by(/un peu|a bit/.test(t)?-.3:-.75);say('Plus haut');return true;}
   if(/^(?:va |descends |aller )?(?:tout en bas|a la fin|jusqu en bas|al final|bottom)$/.test(t)){autoOff();const s=scroller();s.scrollTo({top:s.scrollHeight,behavior:'smooth'});say('Tout en bas');return true;}
@@ -312,13 +313,14 @@ function run(raw){
   if(clic){const n=navOf(q);if(n){n[2]();say(n[1]);return true;}}
   if(clic&&E[0]&&E[0].v>=.75)return openBest(E,q);
   /* sans verbe : il faut le nom presque exact, et pas une longue phrase */
-  if(!clic&&!op&&E[0]&&E[0].v>=.9&&q.length>3&&q.split(' ').length<7)return openBest(E,q);
+  if(!clic&&!op&&E[0]&&E[0].v>=.9&&q.length>3&&q.split(' ').length<7){const X=E.filter(x=>{const n=' '+flat(x.e.n+' '+x.e.c)+' ';return q.split(' ').every(z=>n.includes(' '+z+' '));});if(X.length||q.split(' ').length>1)return openBest(X.length?X:E,q);}   /* un seul mot : écrit pareil (« salut » n'ouvre pas SALUD PUBLICA) */
   /* rien trouvé : peut-être mal entendu */
   if(!run.re){const h=hear(t);if(h&&h!==t){run.re=1;try{return run(h);}finally{run.re=0;}}
     if(op){const k=ouie(q),n=NAV.map(z=>[z,lev(k,ouie(flat(z[1]).replace(/^(mes|mon|ma) /,'')))]).sort((a,b)=>a[1]-b[1]);if(k.length>3&&n[0][1]<=1&&n[1][1]>n[0][1]){n[0][0][2]();say(n[0][0][1]);return true;}}}
   return miss(raw,clic||op?q:'');
 }
-function miss(raw,q){if(miss.off||miss.wait)return false;say(q?'Je ne trouve pas « '+q+' ». Dis « montre les numéros »':'« '+raw.slice(0,60)+' » : je n’ai pas compris',0,1);return false;}
+const REDIS='Je n’ai pas bien entendu la lettre. Dis « réponse B »';
+function miss(raw,q){if(miss.off||miss.wait)return false;if(miss.let){say(REDIS,0,1);return false;}say(q?'Je ne trouve pas « '+q+' ». Dis « montre les numéros »':'« '+raw.slice(0,60)+' » : je n’ai pas compris',0,1);return false;}
 
 /* ═════════════ La barre ═════════════ */
 let ON=false,ST='',ERR=0,MT=0;
@@ -346,7 +348,7 @@ async function got(t,alt,again){t=String(t||'').replace(/^\(rien\)\.?$/i,'').tri
     if(FD||!O.length&&!again){run(t);return;}
     const go=x=>{miss.wait=1;try{return run(x);}finally{miss.wait=0;}};
     if(go(t))return;for(const x of O)if(go(x)){heard(x,1);return;}
-    if(again){const x=await again(t);if(!ON)return;if(x&&x!==t&&W.KVN&&W.KVN.like(bare(t),bare(x))>=.42){if(go(x)){heard(x,1);return;}}}
+    if(again){const x=await again(t);if(!ON)return;if(x&&x!==t&&W.KVN&&W.KVN.like(bare(t),bare(x))>=.61){if(go(x)){heard(x,1);return;}}}
     run(t);}catch(e){console.warn('[voix]',e);say('Cet ordre n’a pas marché',0,1);}}
 
 /* ═════════════ L'oreille ═════════════ */
@@ -384,6 +386,28 @@ function ordres(local,q){if(FD)return '';const k=ORD[lg()]?lg():'',V=VERB[k]||VE
   if(q)return N.length?N.map(x=>V[0]+x+'. ').join(''):'';
   if(local&&!CH)try{n=[...new Set(items().map(x=>short(x.e)).filter(t=>/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ’' -]{3,24}$/.test(t)))].slice(0,6);}catch(e){}
   return n.map(t=>V[1]+t+'. ').join('')+(N.length?V[0]+N.join(', ')+'. ':'')+(k?(local?ORD:ORDC)[k]:'')+(CH?' '+V[2]:'');}
+/* v222 : LES ORDRES COURTS. « Suivante », « B », « retour » : trop court pour être bien écrit (« bé » → « Bien », « monte » → « Mode »).
+   Une phrase courte est d'abord comparée aux SEULS ordres possibles ici (kcMic.pick) ; prise seulement si l'oreille en est sûre, sinon on écoute normalement.
+   Une réponse fausse compte dans la note : une lettre est réécoutée SANS souffler d'ordres (l'oreille invente « Réponse B » quand on les lui souffle) et part
+   seulement si elle est confirmée ; sinon le site demande de la redire (REDIS), jamais de réponse au hasard. Seuils mesurés : docs/cobalt.md « v222 ». */
+const BREF={fr:{q:'Suivante. Question suivante. Précédente. Question précédente. Lis la question. Affiche le cours. Favori. Descends. Monte. Retour. Stop.',p:'Retour. Ferme. Descends. Monte. Tout en haut. Tout en bas. Montre les numéros. Cache les numéros. Lis la page. Stop.',d:'Oui. Non. Annule.',l:['Réponse ','La réponse ','La ','Je dis ',''],c:'Le premier. Le deuxième. Le troisième. L’autre. Annule.'},
+  es:{q:'Siguiente. Anterior. Lee la pregunta. Muestra el curso. Favorito. Baja. Sube. Volver. Para.',p:'Volver. Cierra. Baja. Sube. Al principio. Al final. Muestra los números. Quita los números. Lee la página. Para.',d:'Sí. No. Cancela.',l:['Respuesta ',''],c:'Cancela.'},
+  en:{q:'Next. Previous. Read the question. Show the course. Favourite. Scroll down. Scroll up. Go back. Stop.',p:'Go back. Close. Scroll down. Scroll up. Top. Bottom. Show numbers. Hide numbers. Read the page. Stop.',d:'Yes. No. Cancel.',l:['Answer ',''],c:'Cancel.'}};
+function brefs(){const B=BREF[lg()];if(!B)return null;const cut=s=>s.match(/[^.]+\./g).map(x=>x.trim()),num=n=>Array.from({length:Math.min(n,99)},(_,i)=>(i+1)+'.');
+  if(CH)return {w:B.c+' 1. 2. 3.',L:cut(B.c).concat(num(CH.L.length))};
+  let w=B.p,L=cut(B.p);if(top()){w+=' '+B.d;L=L.concat(cut(B.d));}
+  else if(inQuiz()){const n=Math.min(opts().length||4,8),A=LT.slice(0,n).split('');w=B.q+' '+A.map(a=>B.l[0]+a+'.').join(' ');L=cut(B.q).concat(...B.l.map(p=>A.map(a=>p+a+'.')));}
+  if(NB){w+=' 1. 12. 25.';L=L.concat(num(NB.L.length));}return {w,L};}
+const lettre=t=>{const m=/(?:^|\s)([A-H])\.?$/.exec(t||'');return m&&inQuiz()?m[1]:'';};
+const nue=t=>/^(?:r[ée]ponse |respuesta |answer )?[a-h]\W*$/i.test(t.trim());
+/* → {t, sur} : sur = à faire tout de suite ; sinon t = ce que ça pourrait être */
+let DL={l:'',t:0};   /* la lettre pas confirmée d'avant : redite et entendue pareil, elle est bonne */
+async function bref(f){if(FD||f.length>16000*3||!W.kcMic.pick)return null;const b=brefs();if(!b)return null;
+  try{const o=await W.kcMic.pick(f,{lang:lg(),words:b.w,list:b.L});if(!o||!o.t)return null;const l=lettre(o.t);let sur=o.reg<2&&o.mar>=.6,n=null;const A=/^A\.$/.test(o.t);   /* « A » tout seul = souvent « ah » */
+    if(l||sur&&o.mar<3.4){n=await W.kcMic.pick(f,{lang:lg(),words:'',list:b.L});
+      if(l)sur=!!n&&lettre(n.t)===l&&n.mar>=2&&n.reg<(A?3:6.4)||!A&&o.reg<.5&&o.mar>=2.8||/ /.test(o.t)&&o.reg<4.5&&o.mar>=4||o.reg<2&&DL.l===l&&Date.now()-DL.t<12000;
+      else sur=!!n&&n.t===o.t&&n.reg<8;}
+    DL=l&&!sur&&o.reg<2?{l,t:Date.now()}:{l:'',t:0};return {t:o.t,l,reg:o.reg,mar:o.mar,sur,n};}catch(e){console.warn('[voix] ordre court',e);return null;}}
 let NOP=0,VIDE=0;
 async function seg(){
   const M=W.kcMic,Q=[];let busy=false,mx=0,t0=Date.now(),seen=false,told=false;
@@ -391,9 +415,11 @@ async function seg(){
     try{return await M.text(f,o);}catch(e){console.warn('[voix] 2e essai',e);await new Promise(r=>setTimeout(r,500));return M.text(f,o);}};
   const work=async()=>{if(busy)return;busy=true;
     while(Q.length&&ON&&SEG===cb){const f=Q.shift();if(!speaking()&&!ST){ST='Je réfléchis…';draw();}
-      try{const t=String(await txt1(f)||'').trim();NOP=0;if(ST==='Je réfléchis…'||/oreille/.test(ST))ST='';if(!ON||SEG!==cb)break;
+      try{const b=await bref(f);if(!ON||SEG!==cb)break;const t=b&&b.sur?b.t:String(await txt1(f)||'').trim();NOP=0;if(ST==='Je réfléchis…'||/oreille/.test(ST))ST='';if(!ON||SEG!==cb)break;
         if(M.bad(t)||/^\(rien\)\.?$/i.test(t)){if(++VIDE===3)say('J’entends du bruit, mais pas de mots. Rapproche-toi du micro',0,1);else draw();}
-        else{VIDE=0;/* paroles d'une chanson : une longue phrase qui n'est pas un ordre ne déclenche pas de message */miss.off=!FD&&t.split(/\s+/).length>8;try{await got(t,null,miss.off||t.split(/\s+/).length<2?null:async q=>{const c=norm(q),z=c.replace(OPEN,'').replace(CLIC,'');return OPEN.test(c)||CLIC.test(c)||z.split(' ').length<6?txt1(f,z):'';});}finally{miss.off=false;}}}
+        /* une lettre pas confirmée : on ne répond pas au hasard (« la réponse B » n'est jamais soufflé : écrit ainsi, il a été dit) */
+        else if(b&&!b.sur&&lettre(t)&&nue(t)){VIDE=0;heard(t,1);say(REDIS,0,1);}
+        else{VIDE=0;miss.let=!!(b&&!b.sur&&b.l&&b.reg<2);/* paroles d'une chanson : une longue phrase qui n'est pas un ordre ne déclenche pas de message */miss.off=!FD&&t.split(/\s+/).length>8;try{await got(t,null,miss.off||t.split(/\s+/).length<2?null:async q=>{const c=norm(q),z=c.replace(OPEN,'').replace(CLIC,'');return OPEN.test(c)||CLIC.test(c)||z.split(' ').length<6?txt1(f,z):'';});}finally{miss.off=miss.let=false;}}}
       catch(e){console.warn('[voix]',e);if(!ON)break;ST='';NOP++;say(navigator.onLine===false?'Pas d’internet : je ne peux pas comprendre ta voix':NOP>2?'Je n’arrive pas à comprendre ta voix ici. Recharge la page':/fetch|network|import|load/i.test(e&&e.message)?'Internet a coupé pendant que tu parlais. Répète':'Je n’ai pas compris cette fois. Répète',0,1);}}
     busy=false;};
   /* trop de phrases en attente : on oublie la plus ancienne, jamais celle qu'on vient de dire */
@@ -462,7 +488,7 @@ D.addEventListener('change',async e=>{if(e.target.id!=='kvc-ms')return;if(!W.kcM
 D.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.kvcs;if(!k)return;SS('kp_vc_'+k,e.target.checked?'1':'0');if(k==='auto'&&e.target.checked&&!ON)on();if(k==='talk'&&e.target.checked)talk('Je te réponds à voix haute');});
 D.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-kvcl]');if(c&&CH){const y=CH.L[+c.dataset.kvcl];if(y)openE(y,CH.q,1);return;}const b=e.target.closest&&e.target.closest('[data-kvc]');if(!b)return;const a=b.dataset.kvc;
   if(a==='go')ON?off():on();else if(a==='off')off();else if(a==='help')help();else if(a==='num'){if(NB)numOff();else{numDraw();say(NB.L.length+' boutons. Dis un numéro',1);}}});
-W.kcVoiceCmd={start:on,stop:off,toggle:()=>ON?off():on(),help,run:t=>{HEARD='« '+t+' »';return run(t);},card,on:()=>ON,last:()=>LAST,_t:{ouie,hear,norm,sim,find,items}};
+W.kcVoiceCmd={start:on,stop:off,toggle:()=>ON?off():on(),help,run:t=>{HEARD='« '+t+' »';return run(t);},card,on:()=>ON,last:()=>LAST,_t:{ouie,hear,norm,sim,find,items,ordres,brefs,bref,nue}};
 /* écouter dès l'ouverture : seulement si le micro est déjà autorisé (sinon le navigateur poserait la question à chaque visite) */
 if(LS('kp_vc_auto','0')==='1'&&LS('kp_vc_ok','0')==='1')setTimeout(async()=>{let p='prompt';try{p=(await navigator.permissions.query({name:'microphone'})).state;}catch(e){}if(p==='granted')on();else if(W.showNotif)W.showNotif('Pour que j’écoute dès l’ouverture, clique une fois sur le micro en haut','ok');},1500);
 })();
