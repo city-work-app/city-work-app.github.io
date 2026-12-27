@@ -365,7 +365,7 @@ function off(quiet){
   if(SEG){const u=W.kcMic&&W.kcMic.cb?W.kcMic.cb():SEG;if(u===SEG)try{W.kcMic.off();}catch(e){}SEG=null;}
   D.body.classList.remove('kvc-on');draw();btn();if(!quiet&&W.showNotif)W.showNotif('Je n’écoute plus','ok');
 }
-function btn(){D.querySelectorAll('[data-tb="voice"]').forEach(b=>{b.classList.toggle('kvc-act',ON);b.setAttribute('aria-pressed',ON);});D.querySelectorAll('[data-kvc="go"]').forEach(b=>{b.querySelector('.ms').textContent=ON?'mic_off':'mic';b.querySelector('span:last-child').textContent=ON?'Arrêter d’écouter':'Commander à la voix';});}
+function btn(){D.querySelectorAll('[data-tb="voice"]').forEach(b=>{b.classList.toggle('kvc-act',ON);b.setAttribute('aria-pressed',ON);});D.querySelectorAll('[data-kvc="go"]').forEach(b=>{b.querySelector('.ms').textContent=ON?'mic_off':'mic';b.querySelector(':scope>span:not(.ms):not(.kc-rip)').textContent=ON?'Arrêter d’écouter':'Commander à la voix';});}
 
 /* ═════════════ Première fois, aide ═════════════ */
 const WHERE={web:'Ton navigateur écrit ce que tu dis : Chrome et Edge l’envoient à leur service de reconnaissance vocale.',groq:'Ta voix est envoyée à Groq, avec ta clé, pour être écrite.',gemini:'Ta voix est envoyée à Google Gemini, avec ta clé, pour être écrite.',local:'Ta voix reste dans ton appareil. La première fois, le site télécharge de quoi la comprendre (environ 80 Mo).'};

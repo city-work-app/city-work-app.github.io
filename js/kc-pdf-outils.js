@@ -240,7 +240,8 @@ async function build(doc,pages,prog){
   if(todo.length)font=await out.embedFont(L.StandardFonts.Helvetica);
   for(const [p,i] of todo){prog(`Tes modifications : page ${++k} / ${todo.length}`);await bake(L,out,out.getPage(i),doc,p,by.get(p),font);}
   prog('Création du fichier…');await new Promise(r=>setTimeout(r,20));
-  return out.save({useObjectStreams:true});
+  const res=await out.save({useObjectStreams:true});if(window._kcPS&&window._kcPS.printed)window._kcPS.printed(res,todo.flatMap(x=>by.get(x[0])));   /* v219 : rouvert ici, ce PDF ne montre pas ces modifications en double */
+  return res;
 }
 const prompts_=()=>{try{return (prompts||[]).filter(p=>p&&String(p.content||'').trim());}catch(e){return [];}};
 function parsePages(t,n){const s=new Set();String(t||'').replace(/(\d+)\s*(?:[-–—à]\s*(\d+))?/g,(m,a,b)=>{a=+a;b=b?+b:a;if(b<a)[a,b]=[b,a];for(let k=Math.max(1,a);k<=Math.min(n,b);k++)s.add(k);return m;});return [...s].sort((a,b)=>a-b);}

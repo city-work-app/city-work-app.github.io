@@ -89,6 +89,8 @@ Longueur : ${len}
 Pas d'introduction ni de formule de politesse. Markdown simple : **gras** pour les mots importants.
 N'invente rien : si le texte ne suffit pas pour savoir à quoi ça renvoie, dis-le et donne le sens le plus probable en médecine / santé.
 Pour les questions suivantes, reste sur ce passage du cours (la longueur peut changer si on te le demande).`;
+  /* v219 : mots choisis dans une question du QCM pas encore corrigée */
+  if(o.hint)s+=`\nIMPORTANT : le passage vient d'une question de QCM à laquelle l'étudiant n'a PAS ENCORE répondu. Explique le mot ou le passage, mais ne dis pas quelle proposition est la bonne, n'en élimine aucune et ne le laisse pas deviner. S'il demande la réponse, dis-lui de répondre d'abord.`;
   return s+perso;
 }
 function firstMsg(o){

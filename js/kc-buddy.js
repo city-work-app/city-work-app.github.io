@@ -4,8 +4,8 @@
      bonne réponse → saute de joie (yeux joyeux) ; erreur → déçu (_triste, petite larme) ;
      3, 5, 10, 15… bonnes réponses d'affilée → fait la fête (étoiles + confettis) ; longue réflexion → s'endort.
    Pas de réaction en mode Annales (pas de correction pendant l'épreuve).
-   Branché sur recordAnswer (comme gamification.js). Réglage : kp_buddy = '0' pour le cacher (QCM, bouton « Affichage »,
-   ou le × qui apparaît au survol). Position : kp_buddy_side = 'l' | 'r'.
+   Branché sur recordAnswer (comme gamification.js). Réglage : kp_buddy = '1' pour le montrer (v219 : caché au départ ; QCM, bouton « Affichage »),
+   '0' = caché (aussi avec le × qui apparaît au survol). Position : kp_buddy_side = 'l' | 'r'.
    ========================================================= */
 (function(){
 'use strict';
@@ -13,7 +13,7 @@ const $=id=>document.getElementById(id);
 const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}};
 const SS=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
 function G(n,d){try{const v=eval(n);return v===undefined?d:v;}catch(e){return d;}}
-const on=()=>LS('kp_buddy','1')!=='0';
+const on=()=>LS('kp_buddy','0')==='1';   /* v219 : absent au départ, seulement si on l'active */
 const OK=['Bravo !','Bien joué !','Exact !','Trop fort !','Oui !','Parfait !','Excellent !','Tu gères !','Impeccable !'];
 const KO=['Presque…','Pas grave !','On retient ça','La prochaine sera la bonne','Courage !','Ça viendra !','On apprend en se trompant'];
 const PARTY=n=>[`${n} d’affilée !`,'En feu !','Inarrêtable !','Quelle série !'][Math.floor(Math.random()*4)];

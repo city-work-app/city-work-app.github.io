@@ -4,6 +4,9 @@
    - Mêmes pages = même fichier, sinon même texte page par page (v3 / v4 du même cours, un Tema découpé, un PDF combiné…).
    - On FUSIONNE au lieu de recopier : chaque modification garde sa date (o.m) ; la plus récente gagne ;
      ce qui est supprimé est noté dans kp_pdf_del {id:date} pour ne pas revenir.
+   - v219 : un PDF téléchargé depuis le site (« … (modifié).pdf ») contient déjà ces modifications, imprimées dans ses pages : elles n'y sont plus
+     redessinées par-dessus (écriture doublée). kp_pdf_bk = { empreinte du PDF : [ids imprimés] }, rempli au téléchargement (printed, kc-pdf-outils.js)
+     et, pour les anciens fichiers, en retrouvant le texte ajouté dans la page à la même place (findPrinted). Propre à l'appareil (pas synchronisé).
    Utilisé par kc-pdf-lecteur.js (éditeur), cours-annales.js (ouverture, enregistrement), kc-study.js, kc-lecteur-annale.js. Voir docs/cours-annales.md § v158. */
 (function(){
 'use strict';
@@ -99,10 +102,32 @@ function stamp(V,doc){
   V._sn[doc]=N;return ch;
 }
 
+/* ── v219 : modifications déjà imprimées dans un PDF ── */
+const BK='kp_pdf_bk',NOP=new Set(),bkOf=h=>{const L=h&&(jget(BK,{})||{})[h];return Array.isArray(L)&&L.length?new Set(L):NOP;};
+function bkAdd(h,ids){if(!h||!ids.length)return;const o=jget(BK,{})||{},s=new Set((o[h]||[]).concat(ids));delete o[h];o[h]=[...s].slice(-4000);const k=Object.keys(o);k.slice(0,Math.max(0,k.length-60)).forEach(x=>delete o[x]);jset(BK,o);}
+/* textes ajoutés (pas ceux qui remplacent un texte du PDF : ils ont leur cache) qu'on retrouve écrits dans la page, au même endroit */
+const letters=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+const line1=o=>{const L=String(o.text||'').split('\n'),i=L.findIndex(l=>letters(l));return i<0?null:{i,t:letters(L[i])};};
+async function findPrinted(V,doc,A,L){
+  L=L.filter(o=>o.t==='tx'&&!o.g&&!o.bg&&line1(o));if(!L.length||typeof pdfjsLib==='undefined')return [];
+  const done=V._bkT=V._bkT||new Map(),N=L.filter(o=>done.get(doc+o.id)!==o.p+o.text+o.x+o.y);if(!N.length)return [];
+  let pdf=V.pdf&&V.pdf[doc],mine=null;const out=[],T=new Map();
+  try{
+    if(!pdf){const P=await one(A.k,A.id),b=P&&bytes(A.k==='ca'?P[A.doc]:P.buf);if(!b)return [];pdf=mine=await pdfjsLib.getDocument({data:b.slice(0)}).promise;}
+    for(const o of N){if(o.p>pdf.numPages)continue;let P=T.get(o.p);
+      if(!P){const pg=await pdf.getPage(o.p),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();P={H:vp.height,I:tc.items.filter(i=>i.str&&i.str.trim()).map(i=>{const q=vp.convertToViewportPoint(i.transform[4],i.transform[5]);return {t:letters(i.str),x:q[0]/vp.width,y:q[1]/vp.height};})};T.set(o.p,P);}
+      done.set(doc+o.id,o.p+o.text+o.x+o.y);
+      /* même calcul que txImg (kc-pdf-outils.js) : la ligne écrite en invisible sous l'image du texte */
+      const l=line1(o),lh=o.lh||o.fs*1.25,y=o.y+(o.lh?0:o.fs*.06)+(l.i+.5)*lh+o.fs*.34,z=P.I.filter(i=>Math.abs(i.y-y)<o.fs*.45&&i.x>o.x-.012&&i.x<o.x+o.w+.02).sort((a,b)=>a.x-b.x);
+      if(z.length&&Math.abs(z[0].x-o.x)<.02){const s=z.map(i=>i.t).join('');if(s&&(l.t.startsWith(s)||s.startsWith(l.t)))out.push(o.id);}}
+  }catch(e){console.warn('[pdfsync] déjà imprimé',e);}
+  if(mine)try{mine.destroy();}catch(e){}
+  return out;
+}
 /* ── fusion ──
    cur = liste de A (modifiée sur place : les objets en cours d'édition restent les mêmes) ; O = [{list,f,i,win,only}] */
-function merge(cur,O){
-  const T=tombs(),dead=o=>T[o.id]&&T[o.id]>=(o.m||1),M=new Map(),C=new Map(),GT=new Map(),pages=new Set();
+function merge(cur,O,bk){
+  bk=bk||NOP;const T=tombs(),dead=o=>bk.has(o.id)||T[o.id]&&T[o.id]>=(o.m||1),M=new Map(),C=new Map(),GT=new Map(),pages=new Set();
   const reg=o=>{M.set(o.id,o);C.set(o.p+same(o),o);if(o.g)GT.set(o.g+o.t+o.p,o);};
   for(let i=cur.length-1;i>=0;i--)if(dead(cur[i])){pages.add(cur[i].p);cur.splice(i,1);}
   cur.forEach(reg);
@@ -114,15 +139,16 @@ function merge(cur,O){
       if(t){if((o.m||0)>(t.m||0)||(o.m||0)===(t.m||0)&&B.win)repl(t,o,p);return;}
       if(B.only&&!B.only(o))return;
       const c=clone(o);c.p=p;if(c.g&&gm.has(c.g))c.g=gm.get(c.g);cur.push(c);reg(c);pages.add(p);});});
-  return {M,pages,dead};
+  return {M,pages,dead,gone:o=>T[o.id]&&T[o.id]>=(o.m||1)};
 }
 /* ce que doit contenir l'autre PDF (garde ses pages à lui telles quelles) ; null = déjà pareil */
 function spread(list,B,R,cur){
   const out=[],seen=new Set();let ch=false;
-  list.forEach(o=>{if(R.dead(o)){ch=true;return;}const id=B.as&&B.as.get(o.id)||o.id,t=B.i(o.p)&&R.M.get(id);
+  /* bk = déjà imprimées dans CE PDF ; R.bk = dans celui qui est ouvert (elles restent chez les autres) */
+  const bk=B.bk||NOP;list.forEach(o=>{if(bk.has(o.id)||R.gone(o)){ch=true;return;}const id=B.as&&B.as.get(o.id)||o.id,t=B.i(o.p)&&R.M.get(id);
     if(!t){out.push(o);return;}if(seen.has(id)){ch=true;return;}seen.add(id);const q=B.f(t.p);if(!q){ch=true;return;}
     const c=Object.assign(clone(t),{p:q});if(sig(c)!==sig(o)||(c.m||0)!==(o.m||0))ch=true;out.push(c);});
-  cur.forEach(t=>{if(seen.has(t.id))return;const q=B.f(t.p);if(!q||out.some(o=>o.id===t.id))return;out.push(Object.assign(clone(t),{p:q}));ch=true;});
+  cur.forEach(t=>{if(seen.has(t.id)||bk.has(t.id))return;const q=B.f(t.p);if(!q||out.some(o=>o.id===t.id))return;out.push(Object.assign(clone(t),{p:q}));ch=true;});
   return ch?out:null;
 }
 
@@ -136,9 +162,9 @@ async function others(A,self,first){
   const virt=(id,m)=>(G('courses',[])||[]).forEach(c=>{if(c.caId!==id||IX.has('st:'+c.id))return;const L=stList(c.id);if(L.length)O.push({cid:c.id,virt:1,f:m.f,i:m.i,list:L,up:-1,only:only(c.id)});});
   for(const B of [...IX.values()]){
     if(B.key===A.key&&!self)continue;const m=B.key===A.key?ID:mapOf(A,B);if(!m)continue;
-    if(B.k==='ca'){const P=await one('ca',B.id);if(!P)continue;O.push({B,f:m.f,i:m.i,list:(P.ed||{})[B.doc]||[],win:A.k==='st'||(P.updated||0)>(A.up||0)&&B.key!==A.key,up:P.updated||0});
+    if(B.k==='ca'){const P=await one('ca',B.id);if(!P)continue;O.push({B,bk:bkOf(B.h),f:m.f,i:m.i,list:(P.ed||{})[B.doc]||[],win:A.k==='st'||(P.updated||0)>(A.up||0)&&B.key!==A.key,up:P.updated||0});
       if(B.doc==='course')virt(B.id,m);}
-    else O.push({B,cid:B.id,f:m.f,i:m.i,list:stList(B.id),up:0,only:only(B.id)});
+    else O.push({B,bk:bkOf(B.h),cid:B.id,f:m.f,i:m.i,list:stList(B.id),up:0,only:only(B.id)});
   }
   if(A.k==='ca'&&A.doc==='course'&&!self)virt(A.id,ID);
   if(first&&A.k==='ca'&&!self){const P=await one('ca',A.id);if(P)O.push({ro:1,f:ID.f,i:ID.i,list:(P.ed||{})[A.doc]||[],up:1e15});}   /* modifié dans le QCM juste avant d'ouvrir ici */
@@ -148,8 +174,11 @@ async function others(A,self,first){
 async function run(V,doc,key,self,paint){
   await index();const A=IX.get(key);if(!A)return 0;
   const H=V._h=V._h||{},first=!H[doc];if(first)H[doc]=A.h;else if(H[doc]!==A.h)return 0;   /* pages réorganisées entre-temps : ce document n'est plus celui-là */
-  const O=await others(A,self,first);stamp(V,doc);if(!O.length)return 0;
-  const cur=listOf(V,doc),had=new Set(cur.map(o=>o.id)),R=merge(cur,O);snap(V,doc);
+  const O=await others(A,self,first);stamp(V,doc);
+  {const C=listOf(V,doc).slice();O.forEach(X=>(X.list||[]).forEach(o=>{const p=o&&o.id&&o.t==='tx'&&X.i(o.p);if(p)C.push(Object.assign({},o,{p}));}));bkAdd(A.h,await findPrinted(V,doc,A,C));}
+  const bk=bkOf(A.h);if(!O.length&&!listOf(V,doc).some(o=>bk.has(o.id)))return 0;
+  stamp(V,doc);   /* ce qui a bougé pendant la lecture de la page */
+  const cur=listOf(V,doc),had=new Set(cur.map(o=>o.id)),R=merge(cur,O,bk);snap(V,doc);
   if(R.pages.size&&paint)try{paint(R.pages,cur.filter(o=>!had.has(o.id)));}catch(e){console.warn('[pdfsync] affichage',e);}
   let n=0;
   for(const X of O){
@@ -167,6 +196,8 @@ const queue=fn=>{const p=Q.then(fn);Q=p.catch(e=>console.warn('[pdfsync]',e));re
 /* document fermé (lecteur d'annale…) : on met d'abord sa fiche à jour */
 const heal=(id,doc)=>queue(async()=>{await index();const key='ca:'+id+':'+(doc||'course'),A=IX.get(key);if(!A)return null;const P=await one('ca',id);if(!P)return null;
   const V={P:{id,ed:{[A.doc]:((P.ed||{})[A.doc]||[]).map(clone)}}};snap(V,A.doc);await run(V,A.doc,key,true,null);return V.P.ed[A.doc];});
-window._kcPS={snap,stamp,heal,touch,touchS,gone,run:(V,doc,key,self,paint)=>queue(()=>run(V,doc,key,self,paint)),
+/* PDF fabriqué par « Télécharger » : ce qui vient d'être imprimé dedans (les notes restent des notes) */
+const printed=(buf,L)=>{try{bkAdd(hash(buf),L.filter(o=>o&&o.id&&o.t!=='note').map(o=>o.id));}catch(e){}};
+window._kcPS={printed,snap,stamp,heal,touch,touchS,gone,run:(V,doc,key,self,paint)=>queue(()=>run(V,doc,key,self,paint)),
   links:async key=>{await index();const A=IX.get(key);return A?[...IX.values()].filter(B=>B!==A&&mapOf(A,B)):[];},_t:{index,get IX(){return IX;},mapOf,merge,spread}};
 })();

@@ -182,6 +182,7 @@ function trTargets(){
 }
 async function trApply(to,silent){
   const q=curQ();if(!q)return;
+  if(window.kcPhraseOff)window.kcPhraseOff();   /* v219 */
   const els=trTargets();if(!els.length)return;
   /* v87 : le texte d'origine est repris à chaque fois que l'élément a changé (avant : on gardait celui de la 1re question) */
   els.forEach(e=>{if(e._kstOrig==null||e.innerHTML!==e._kstTrH)e._kstOrig=e.innerHTML;});
@@ -249,17 +250,21 @@ let dbP=null;
 function db(){
   if(!dbP)dbP=new Promise((res,rej)=>{const r=indexedDB.open('kineplus-study',1);
     r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('pdfs'))r.result.createObjectStore('pdfs',{keyPath:'id'});};
-    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+    r.onsuccess=()=>res(r.result);r.onerror=()=>{dbP=null;rej(r.error);};});   /* v219 : une ouverture ratée est retentée la fois d'après */
   return dbP;
 }
 async function tx(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('pdfs',mode),s=t.objectStore('pdfs');let out;const r=fn(s);if(r)r.onsuccess=()=>{out=r.result;};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('mémoire pleine ?'));});}
-const recRaw=id=>tx('readonly',s=>s.get(id)).catch(()=>null);
+const recRaw=id=>tx('readonly',s=>s.get(id)).catch(()=>tx('readonly',s=>s.get(id))).catch(()=>null);
 /* v141 : cours venant d'une annale reliée (course.caId) → le PDF, ses passages et les liens du projet Cours ↔ Annales, sans recopier le PDF ;
    seuls les choix faits ici (liens à la main, IA) sont gardés, sous « cal:<cours> ». */
 async function recGet(id){
   const r=await recRaw(id);if(r)return r;
-  const c=courseOf(id);if(!c||!c.caId||!window._caEngine)return null;
-  const P=await window._caEngine.dbGet(c.caId).catch(()=>null);if(!P||!P.course)return null;
+  const c=courseOf(id);if(!c||!c.caId)return null;
+  /* v219 : juste après un rechargement, les outils PDF ne sont pas encore là (chargés 1 à 3 s plus tard) → on les attend.
+     Avant : « pas de cours », et le panneau demandait de rajouter le PDF alors qu'il était bien là. */
+  if(!window._caEngine)try{await KNeed('pdf',true);}catch(e){}
+  if(!window._caEngine)return null;
+  const P=await window._caEngine.dbGet(c.caId).catch(()=>window._caEngine.dbGet(c.caId)).catch(()=>null);if(!P||!P.course)return null;
   const o=await recRaw('cal:'+id)||{},links={},ai={},sure={},by={},sp=new Map((P.segs||[]).map(s=>[s.id,s.p]));   /* v150 : sure = page écrite dans l'annale ; by = pages reliées, thème par thème */
   (G('questions',[])||[]).forEach(q=>{const l=q.ca&&(P.links||{})[q.ca],k=l&&l.segs&&(courseOf(q.courseId)||{}).caId===c.caId?sp.get(l.segs[0]):0;if(k)(by[q.courseId]=by[q.courseId]||[]).push(k);});
   (G('questions',[])||[]).forEach(q=>{if(q.courseId!==id||!q.ca)return;const l=(P.links||{})[q.ca];if(!l||!l.segs||!l.segs.length)return;if(l.src==='main'||l.ok)links[q.id]=l.segs.slice();else if(!/^(ia|local|tema)$/.test(l.src))ai[q.id]=l.segs.slice();if(l.src==='page'||l.src==='hl')sure[q.id]=l.src==='hl'?2:1;});   /* v200 : passages devinés par l'ancienne recherche → refaits par kc-ref.js */
@@ -346,6 +351,7 @@ function onPanelClick(e){
   else if(a==='undopick')undoPick();
   else if(a==='llm')llmSet(true);
   else if(a==='addpdf')choosePdf(ST.cid);
+  else if(a==='retry')loadCourse(ST.cid,true);
   else if(a==='ca')useCA(+b.dataset.i);
   else if(a==='fiche')openFiche();
   else if(a==='pdfmode'){ST.mode='pdf';loadCourse(ST.cid,true);}
@@ -485,9 +491,11 @@ async function loadCourse(cid,force){
   const box=$('kst-pages');box.innerHTML='';$('kst-hits').innerHTML='';sub('');
   if(!cid){box.innerHTML=emptyHTML(null);return;}
   const my=ST.loading=Symbol();
+  sub('Ouverture du PDF…');
   const rec=await recGet(cid);
   if(ST.loading!==my||ST.cid!==cid)return;
-  if(!rec){ST.loading=null;box.innerHTML=emptyHTML(cid);fillCA();return;}
+  if(!rec&&c&&c.caId&&!window._caEngine){ST.loading=null;sub('');box.innerHTML='<div class="kst-empty"><span class="ms">wifi_off</span><b>Le cours n’a pas pu s’ouvrir</b><small>Il est bien enregistré, mais le lecteur de PDF ne s’est pas chargé. Vérifie ta connexion.</small><button type="button" class="btn btn-p btn-sm" data-st="retry"><span class="ms">refresh</span>Réessayer</button></div>';return;}
+  if(!rec){ST.loading=null;sub('');box.innerHTML=emptyHTML(cid);fillCA();return;}
   if(!KHas('pdf')){sub('Ouverture du PDF…');try{await KNeed('pdf');}catch(e){}if(ST.loading!==my||ST.cid!==cid)return;}   /* v182 */
   ST.rec=rec;
   try{

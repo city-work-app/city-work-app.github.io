@@ -382,7 +382,7 @@ function viewMenu(b){
   const cur=view();
   const s=sess(),w=when(),V=VIEWS.map(x=>[x[0]===cur?'radio_button_checked':x[1],x[2]+(x[0]===cur?' ✓':''),()=>setView(x[0])]);
   /* v217 : l'onglet QCM des Paramètres est parti, ses deux interrupteurs sont ici */
-  const X=['-'],bd=LSg('kp_buddy','1')!=='0',au=LSg('kp_study_auto','1')!=='0';
+  const X=['-'],bd=LSg('kp_buddy','0')==='1',au=LSg('kp_study_auto','1')!=='0';
   X.push([au?'toggle_on':'toggle_off','Le cours suit mes réponses',()=>{LSs('kp_study_auto',au?'0':'1');notif(au?'Le cours ne bouge plus tout seul':'Le cours suivra tes réponses','ok');}]);
   X.push([bd?'toggle_on':'toggle_off','Mon personnage réagit',()=>{if(window.kcBuddySet)window.kcBuddySet(!bd);}]);
   window.kcAhMenu(b,exam(s)?V.concat(X):V.concat('-',WHENS.map(x=>[x[0]===w?'radio_button_checked':x[1],'Corrigé '+x[2].charAt(0).toLowerCase()+x[2].slice(1)+(x[0]===w?' ✓':''),()=>setWhen(x[0])]),X));
