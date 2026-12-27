@@ -91,7 +91,7 @@ function enterList(v){
   S.done=s.answers.length>=s.qs.length;groups();pdfs();
   const k=kq();if(!k)return;k.classList.add('k137-lst');
   let box=$('k137-L');if(!box){box=document.createElement('div');box.id='k137-L';box.className='k137-L';const col=k.querySelector('.kq-col');col.appendChild(box);
-    box.addEventListener('click',onClick);}
+    box.addEventListener('click',onClick);if(RO)RO.observe(box);}
   renderList();
   if(!keep&&LSg('kp_tr_auto','0')==='1'&&LSg('kp_tr_lang',''))trAll(LSg('kp_tr_lang','fr'));   /* « Traduire toutes les questions » vaut aussi pour la liste */
   const first=S.order.findIndex(q=>!ansOf(q)&&S.pick[q.id]==null);if(window.kcTrWarm)window.kcTrWarm(S.order,Math.max(0,first));   /* v217 */
@@ -159,11 +159,11 @@ function cardHTML(q,i){
     return `<div role="button" class="k137-o ${c}${show?' lk':''}" data-o="${o}"${show?' aria-disabled="true"':' tabindex="0"'}><b>${L[o]||o+1}</b><span>${tr?esc(tr.a[o]):t}</span>${c==='ok'||c==='rev'?'<span class="ms k137-oi">check_circle</span>':c==='bad'?'<span class="ms k137-oi">cancel</span>':''}</div>`;}).join('');
   const st=show?(a.skipped?'skip':a.correct?'good':'wrong'):sheet&&pk!=null?'picked':'';
   return `<section class="k137-q ${st}${HP[q.courseId]&&!out(q)?' pdf':''}${S.focus===q?' foc':''}" data-i="${i}" id="k137-q-${i}">
-    <div class="k137-qh"><span class="k137-n">${i+1}</span><div class="k137-qt"><span translate="no">${esc(tr?tr.q:q.question)}</span>${out(q)?'<em class="k146-oc" title="D’après ton annale, la réponse n’est pas dans ton cours">Hors cours</em>':''}</div>
-      <button type="button" class="k137-fav k145-go" data-go="${i}" title="Voir dans le cours" aria-label="Voir dans le cours"><span class="ms">menu_book</span></button>
+    <div class="k137-qh"><span class="k137-n">${i+1}</span><div class="k221-qx"><div class="k221-ac"><button type="button" class="k137-fav k145-go" data-go="${i}" title="Voir dans le cours" aria-label="Voir dans le cours"><span class="ms">menu_book</span></button>
       <button type="button" class="k137-fav k210-tr${tr?' on':''}${tb?' busy':''}" data-tr="${i}" title="${tr?'Revenir à l’original':'Traduire la question (clic droit : autre langue)'}" aria-label="${tr?'Revenir à l’original':'Traduire la question'}"><span class="ms">${tb?'progress_activity':'translate'}</span></button>
       <button type="button" class="k137-fav" data-drop="${i}" title="Enlever cette question : elle ne compte plus dans la note" aria-label="Enlever cette question"><span class="ms">do_not_disturb_on</span></button>
       <button type="button" class="k137-fav${fav?' on':''}" data-fav="${i}" title="${fav?'Retirer des favoris':'Ajouter aux favoris'}" aria-label="Favori"><span class="ms${fav?' f':''}">star</span></button></div>
+      <div class="k137-qt"><span translate="no">${esc(tr?tr.q:q.question)}</span>${out(q)?'<em class="k146-oc" title="D’après ton annale, la réponse n’est pas dans ton cours">Hors cours</em>':''}</div></div></div>
     <div class="k137-os" translate="no">${opts}</div>
     ${gone.length?`<div class="k137-sk">${goneTxt(gone.length)}</div>`:''}
     ${show&&q.expl?`<div class="k137-ex"><span class="ms">lightbulb</span><span>${tr&&tr.e?esc(tr.e):q.expl}</span></div>`:''}
@@ -198,7 +198,31 @@ function prog(){
   const qn=$('qn');if(qn)qn.textContent=t+' / '+n;
   const sc=$('qsc');if(sc)sc.textContent=later&&!a?(when()==='theme'?'corrigé par thème':'correction à la fin'):s.correct+' bonne'+(s.correct>1?'s':'')+(later?' sur '+a:'');
 }
-function scrollToCard(i,smooth){const el=$('k137-q-'+i);if(el)el.scrollIntoView({block:'center',behavior:smooth===false?'auto':'smooth'});}
+/* v221 : la question voulue au milieu de la partie VISIBLE (sous l'en-tête, au-dessus de la barre « Terminer ») ; trop haute pour tenir : son titre en haut */
+function area(){
+  const k=kq(),m=k&&k.querySelector('.kq-main'),R=e=>{const r=e&&e.getBoundingClientRect();return r&&r.height?r:null;},own=m&&/auto|scroll/.test(getComputedStyle(m).overflowY)&&m.scrollHeight>m.clientHeight+4,mr=own?R(m):null;
+  let a=mr?Math.max(0,mr.top):0,b=mr?Math.min(innerHeight,mr.bottom):innerHeight;
+  k&&k.querySelectorAll('.kq-head,.kq-progress').forEach(e=>{const r=R(e);if(r&&/sticky|fixed/.test(getComputedStyle(e).position)&&r.top<innerHeight/3)a=Math.max(a,r.bottom);});
+  const f=R(document.querySelector('#k137-L .k137-foot')),c=R($('kst'));if(c&&c.width>innerWidth*.9&&c.top>innerHeight*.25)b=Math.min(b,c.top);if(f&&f.top>a+120)b=Math.min(b,f.top);
+  return {a:a+10,b:b-10,sc:own?m:document.scrollingElement};
+}
+/* y = où mettre le haut de la question. L'écran bouge d'un coup, ou doucement */
+function moveTo(i,want,smooth){
+  const el=$('k137-q-'+i);if(!el)return;const A=area();let d=el.getBoundingClientRect().top-want(el.getBoundingClientRect().height,A);
+  if(Math.abs(d)<3)return;if(smooth){A.sc.scrollBy({top:d,behavior:'smooth'});return;}
+  for(let k=0;k<3&&Math.abs(d)>1;k++){A.sc.scrollBy({top:d,behavior:'instant'});d=el.getBoundingClientRect().top-want(el.getBoundingClientRect().height,A);}
+}
+const middle=(h,A)=>h<=A.b-A.a?A.a+(A.b-A.a-h)/2:A.a;
+function scrollToCard(i,smooth){AT={i,mid:1,t:Date.now()};moveTo(i,middle,smooth!==false);}
+/* v221 : garder la question en cours quand la taille du texte ou la largeur change (A− / A+, cours ouvert à côté, fenêtre) :
+   on retient quelle question est au milieu et quel endroit de cette question, puis on la remet là. */
+let AT=null,RW=0,ATt=0;
+function where(){const i=mid(()=>true),el=i>=0&&$('k137-q-'+i);if(!el)return null;const A=area(),r=el.getBoundingClientRect();return {i,f:Math.max(0,Math.min(1,((A.a+A.b)/2-r.top)/r.height)),top:r.top>=A.a-14,t:Date.now()};}
+function again(p){if(!p||!S.on)return;moveTo(p.i,p.mid?middle:(h,A)=>{let y=(A.a+A.b)/2-p.f*h;if(p.top)y=h<=A.b-A.a?Math.max(A.a,Math.min(A.b-h,y)):Math.max(A.a,y);return y;},false);}
+/* plusieurs clics de suite sur A+ : le même repère, tant que l'étudiant n'a pas fait défiler la page */
+function keep(fn){if(!S.on||!inQuiz()){fn();return;}const y=()=>area().sc.scrollTop,p=AT&&(AT.mid?Date.now()-AT.t<900:AT.y!=null&&Math.abs(AT.y-y())<3)?AT:where();AT=p;fn();again(p);if(p)p.y=y();requestAnimationFrame(()=>{if(AT===p&&p){again(p);p.y=y();}});}
+document.addEventListener('scroll',()=>{if(!S.on)return;clearTimeout(ATt);ATt=setTimeout(()=>{if(S.on&&inQuiz())AT=where();},160);},{capture:true,passive:true});
+const RO=window.ResizeObserver?new ResizeObserver(E=>{const w=Math.round(E[E.length-1].contentRect.width);if(!w||!S.on||w===RW){if(w)RW=w;return;}const o=RW;RW=w;if(o&&AT){clearTimeout(ATt);again(AT);}}):null;
 /* enregistre une réponse exactement comme selAns (sans toucher à l'affichage « une par une ») */
 function record(q,oi,secs){
   const s=sess();if(!s)return null;
@@ -223,27 +247,28 @@ function onClick(e){
   const tb=e.target.closest('[data-tr]');if(tb){e.stopPropagation();trTog(S.order[+tb.dataset.tr],tb);return;}
   const act=e.target.closest('[data-k137]');
   if(act){const k=act.dataset.k137;if(k==='end')finish();else if(k==='fix')chooser();else if(k==='fixt'){const g=GR[+act.dataset.g];if(g)chooser(g);}else if(k==='err')nextErr();else if(k==='when'){e.stopPropagation();viewMenu(act);}return;}
-  const gb=e.target.closest('[data-go]');if(gb){goCourse(S.order[+gb.dataset.go]);return;}
+  const gb=e.target.closest('[data-go]');if(gb){scrollToCard(+gb.dataset.go);goCourse(S.order[+gb.dataset.go]);return;}
   const o=e.target.closest('.k137-o');
   if(!o||o.classList.contains('lk')){   /* la question (ou une réponse déjà corrigée) → sa place dans le cours */
-    const c=e.target.closest('.k137-q');if(!c||!c.classList.contains('pdf')||!(o||e.target.closest('.k137-qh,.k137-ex')))return;
-    if(window.kcQGo&&!window.kcQGo()||String(getSelection?getSelection():'').length>2)return;goCourse(S.order[+c.dataset.i],o?+o.dataset.o:null);return;}   /* v220 : la lettre cliquée → sa ligne */
+    const c=e.target.closest('.k137-q');if(!c||String(getSelection?getSelection():'').length>2)return;
+    const i=+c.dataset.i;focus(S.order[i]);scrollToCard(i);   /* v221 : la question cliquée devient la question principale, au milieu de l'écran */
+    if(!c.classList.contains('pdf')||!(o||e.target.closest('.k137-qh,.k137-ex'))||window.kcQGo&&!window.kcQGo())return;goCourse(S.order[i],o?+o.dataset.o:null);return;}   /* v220 : la lettre cliquée → sa ligne */
   const card=o.closest('.k137-q'),i=+card.dataset.i,q=S.order[i],oi=+o.dataset.o;
   if(ansOf(q))return;
   if(S.mode==='sheet'){if(S.pick[q.id]===oi)delete S.pick[q.id];else S.pick[q.id]=oi;focus(q);reCard(i);follow();try{saveResumeSession();}catch(e){}if(S.pick[q.id]==null)return;
     if(when()==='theme'&&!exam(s)){const T=S.order.filter(x=>x.courseId===q.courseId);if(T.every(x=>ansOf(x)||S.pick[x.id]!=null)){setTimeout(()=>{if(S.on&&S.pick[q.id]!=null&&!ansOf(q))fixSet(T,cname(q.courseId));},450);return;}}
-    nextOpen(i,true);return;}
+    if(!nextOpen(i,true))scrollToCard(i);return;}
   const secs=Math.max(1,Math.min(600,Math.round((Date.now()-S.t)/1000)));S.t=Date.now();
   if(!record(q,oi,secs))return;if(window.kcTrWarm)window.kcTrWarm(S.order,S.order.indexOf(q)+1);S.done=s.answers.length>=s.qs.length;
   persist();focus(q);reCard(i);follow();
-  nextOpen(i,false);
+  if(!nextOpen(i,false))scrollToCard(i);
 }
 function nextOpen(i,sheet){
   const free=q=>!ansOf(q)&&(!sheet||S.pick[q.id]==null);
   let j=-1;for(let x=i+1;x<S.order.length;x++)if(free(S.order[x])){j=x;break;}
   if(j<0)j=S.order.findIndex(free);
-  if(LSg('kp_qview_auto','1')==='0')return;
-  if(j>=0&&j!==i){S.nx={i:j,t:Date.now()};setTimeout(()=>scrollToCard(j),sheet?250:700);}
+  if(LSg('kp_qview_auto','1')==='0'||j<0||j===i)return false;
+  S.nx={i:j,t:Date.now()};setTimeout(()=>scrollToCard(j),sheet?250:700);return true;
 }
 /* question touchée : cadre + le cours la suit */
 function focus(q){if(S.focus&&S.focus!==q){const j=S.order.indexOf(S.focus),el=$('k137-q-'+j);if(el)el.classList.remove('foc');}S.focus=q;const el=$('k137-q-'+S.order.indexOf(q));if(el)el.classList.add('foc');}
@@ -314,7 +339,7 @@ async function finish(){
 /* clavier : 1–5 / Q S D F (ou les touches choisies, kc-shortcuts.js) = répondre à la question sans réponse au milieu de l'écran ; Entrée = descendre */
 const isFree=q=>!ansOf(q)&&!(S.mode==='sheet'&&S.pick[q.id]!=null);
 function mid(test){   /* la question la plus au milieu de l'écran */
-  const m=kq()&&kq().querySelector('.kq-main'),r=m&&m.getBoundingClientRect(),a=r?Math.max(0,r.top):0,b=r?Math.min(innerHeight,r.bottom):innerHeight,c=(a+b)/2;let k=-1,d=1e9;
+  const {a,b}=area(),c=(a+b)/2;let k=-1,d=1e9;
   S.order.forEach((q,i)=>{if(!test(q))return;const el=$('k137-q-'+i);if(!el)return;const x=el.getBoundingClientRect();if(x.bottom<a+30||x.top>b-30)return;const z=x.top<=c&&x.bottom>=c?0:Math.min(Math.abs(x.top-c),Math.abs(x.bottom-c));if(z<d){d=z;k=i;}});return k;}
 function target(){
   if(S.nx&&Date.now()-S.nx.t<1500&&S.order[S.nx.i]&&isFree(S.order[S.nx.i]))return S.nx.i;   /* la page est encore en train de descendre */
@@ -455,5 +480,5 @@ wrapFn('selAns',()=>{
 });
 wrapFn('endSession',null,()=>{if(S.on)leaveList();});
 new MutationObserver(()=>{if(!inQuiz()&&S.on)leaveList();else if(inQuiz())setTimeout(applyView,60);}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
-window.kcQView={keyDo,redo(){const s=sess();if(!S.on||!s)return;if(S.focus&&!S.order.includes(S.focus))S.focus=null;S.done=s.answers.length>=s.qs.length;groups();reList();follow();},get:view,set:setView,S,when,setWhen,whenHTML,focus:()=>S.on&&S.ses===sess()&&S.focus&&S.order.includes(S.focus)?S.focus:null};
+window.kcQView={keyDo,keep,redo(){const s=sess();if(!S.on||!s)return;if(S.focus&&!S.order.includes(S.focus))S.focus=null;S.done=s.answers.length>=s.qs.length;groups();reList();follow();},get:view,set:setView,S,when,setWhen,whenHTML,focus:()=>S.on&&S.ses===sess()&&S.focus&&S.order.includes(S.focus)?S.focus:null};
 })();

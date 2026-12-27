@@ -1,5 +1,5 @@
 /* =========================================================
-   kc-commande-voix.js — v217 (27 déc. 2026) : TOUT LE SITE À LA VOIX
+   kc-commande-voix.js — v217, v221 (27 déc. 2026) : TOUT LE SITE À LA VOIX
    Un clic sur le micro (barre du haut, page Aide, Paramètres › Accessibilité) ou la touche V, puis on parle librement.
    kcVoiceCmd.start() · .stop() · .toggle() · .help() · .run('phrase') (pour les tests) · .card() (réglages, kc-acces.js)
    1. L'oreille : kcMic (kc-oral.js, groupe « oral ») choisit comment écrire la voix :
@@ -7,6 +7,9 @@
       Un autre outil prend le micro (oral, dictée des notes) → on se met en pause, puis on reprend.
    2. Comprendre : norm() (sans accents, chiffres en chiffres) puis la table des ordres run() ; en dernier, le texte des boutons à l'écran (find()).
       Sans verbe (« clique sur… »), il faut le nom presque exact : une conversation dans la pièce ne déclenche rien.
+   2 bis. Un nom de matière, dossier, cours, annale, PDF : kc-voix-noms.js (KVN) compare le SON. Un seul nom proche → il s'ouvre ; plusieurs → liste
+      « Lequel ? » (choose(), #kvc-l), le choix est retenu (kp_vc_nom) ; « l'autre » = rouvre la liste. Phrase pas comprise → got() réécoute une fois le même
+      enregistrement avec les noms qui sonnent pareil soufflés à l'oreille.
    3. Les numéros (« montre les numéros ») : une pastille sur chaque bouton, on dit le chiffre. Sert aussi quand deux boutons ont le même nom.
    4. Écrire : « écris… » ou choisir un champ, puis parler ; « terminé » quitte le champ. Jamais dans un champ de mot de passe.
    Réglages : kp_vc_auto '1' = écoute dès l'ouverture · kp_vc_talk '1' = le site répond à voix haute · kp_vc_ok '1' = première explication vue.
@@ -99,8 +102,10 @@ const short=e=>{const a=e.getAttribute('aria-label')||e.title||e.dataset.tooltip
 function find(q,min){
   const go=all=>items(all).map(x=>({...x,s:Math.max(0,...names(x.e).map(n=>sim(q,n)))})).filter(x=>x.s>=min).sort((a,b)=>b.s-a.s);
   let L=go(false);if(!L.length||L[0].s<.9){const M=go(true);if(M.length&&(!L.length||M[0].s>L[0].s+.05))L=M;}
-  if(!L.length)return null;const b=L.filter(x=>x.s>=L[0].s-.02);
-  return b.length>1&&b.length<12&&b[0].s<1||b.length>1&&b.length<12&&new Set(b.map(x=>short(x.e))).size===1&&b.filter(x=>x.in).length>1?{many:b.filter(x=>x.in).length>1?b.filter(x=>x.in):b}:{one:(b.find(x=>x.in)||b[0]).e};
+  /* v221 : rien d'écrit pareil : un bouton dont le nom SONNE pareil (« commençais » pour « Commencer ») */
+  if(!L.length&&W.KVN&&q.length>3){L=items(false).filter(x=>x.in).map(x=>({...x,s:Math.max(0,...names(x.e).filter(n=>n.length<60).map(n=>W.KVN.near(q,n)))})).filter(x=>x.s>=Math.max(.74,min)).sort((a,b)=>b.s-a.s);}
+  if(!L.length)return null;const b=L.filter(x=>x.s>=L[0].s-.02),S0=L[0].s;
+  return b.length>1&&b.length<12&&b[0].s<1||b.length>1&&b.length<12&&new Set(b.map(x=>short(x.e))).size===1&&b.filter(x=>x.in).length>1?{s:S0,many:b.filter(x=>x.in).length>1?b.filter(x=>x.in):b}:{s:S0,one:(b.find(x=>x.in)||b[0]).e};
 }
 
 /* ═════════════ Numéros ═════════════ */
@@ -159,7 +164,7 @@ const NAV=[
   [/^(accueil|page d accueil|menu principal|maison|inicio|home|start page)$/,'Accueil',()=>W.switchTab?W.switchTab('home'):W.showScreen('home')],
   [/^(qcm|q c m|cuciem|kucm|qcms|questions|page qcm|preguntas)$/,'QCM',S('qcm-hub')],
   [/^(mode annales?|examen blanc|simulacro|mock exam)$/,'Mode Annales',S('annales')],
-  [/^(annales?|anales?|annal|anciens examens|examenes anteriores|past exams)$/,'Annales',S('annales-hub')],
+  [/^(annales?|anales?|annal|analyses?|anciens examens|examenes anteriores|past exams)$/,'Annales',S('annales-hub')],
   [/^(flash ?cards?|flash cartes?|cartes(?: memoire| de revision)?|tarjetas)$/,'Flashcards',()=>typeof W.openAllFlashcards==='function'?W.openAllFlashcards():W.showScreen('all-flashcards')],
   [/^(cartes? mentales?|mind ?maps?|mapas? mentales?|tableau blanc)$/,'Cartes mentales',S('mindmap')],
   [/^(matieres?|cours|asignaturas|materias|subjects|courses)$/,'Mes matières',S('matieres-hub')],
@@ -182,15 +187,22 @@ const NAV=[
   [/^(musique|playlist|spotify|musica|music)$/,'Ma musique',C('kcMusicOpen')],[/^(raccourcis(?: clavier)?|atajos|shortcuts)$/,'Raccourcis clavier',C('kcKeysOpen')],
   [/^(recherche|buscador|search)$/,'Recherche',C('openSearch')]
 ];
-const OPEN=/^(?:ouvre|ouvrir|ouvrez|va|aller|vas|allez|affiche|afficher|montre|montrer|lance|lancer|demarre|commence|commencer|retourne|retourner|reviens|revenir|emmene|abre|abrir|ve|ir|muestra|empieza|open|go|show|launch|start)(?: moi)?(?: (?:a|au|aux|dans|sur|vers|en|to|al))?(?: (?:la page|l onglet|le menu|la pagina|the page))?(?: (?:de|des|du|d))?(?: (?:l|le|la|les|mes|mon|ma|un|une|el|los|las|mis|mi|the|my))? /;
+const OPEN=/^(?:ouvre|ouvrir|ouvrez|ouvres|ouvrent|ouvert|ouverte?s?|ouvrait|ouvrira|ouvrera?|j ouvre|louvre|va|aller|vas|allez|affiche|afficher|montre|montrer|lance|lancer|demarre|commence|commencer|retourne|retourner|reviens|revenir|emmene|abre|abrir|ve|ir|muestra|empieza|open|go|show|launch|start)(?: moi)?(?: (?:a|au|aux|dans|sur|vers|en|to|al))?(?: (?:la page|l onglet|le menu|la pagina|the page))?(?: (?:de|des|du|d))?(?: (?:l|le|la|les|mes|mon|ma|un|une|el|los|las|mis|mi|the|my))? /;
 const CLIC=/^(?:clique|cliquer|clic|click|appuie|appuyer|appuies|choisis|choisir|selectionne|selectionner|coche|cocher|decoche|active|activer|desactive|touche|pulsa|haz clic|clica|elige|selecciona|marca|press|tap|select|choose|check)(?: (?:sur|en|on|a|dans))?(?: (?:le|la|les|l|el|the))?(?: (?:bouton|onglet|champ|case|boton|button))?(?: )/;
 const navOf=q=>{const k=q.replace(/^(?:l|le|la|les|mes|mon|ma|el|los|las|mis|mi|the|my) /,'');return NAV.find(n=>n[0].test(q)||n[0].test(k));};
-/* une matière, un dossier ou un cours par son nom */
-function lesson(q){
-  let b=null;const see=(o,s,f,n)=>{const v=sim(q,flat(o.name));if(v>=.8&&(!b||v>b.v))b={v,n:o.name,s,f};};
-  (G('folders',[])||[]).forEach(f=>see(f,'m',()=>W.openFolder(f.id)));(G('subFolders',[])||[]).forEach(f=>see(f,'d',()=>W.openSubFolder(f.id)));
-  const cf=G('curF',null);(G('courses',[])||[]).slice().sort((a,c)=>(c.folderId===cf)-(a.folderId===cf)).forEach(c=>see(c,'c',()=>W.openCourse(c.id)));return b;
-}
+/* v221 : une matière, un dossier, un cours, une annale, un PDF par son nom, même mal entendu (kc-voix-noms.js) */
+const KIND={m:'Matière',d:'Dossier',c:'Cours',a:'Annale',g:'Dossier d’annales',l:'Cours relié',p:'PDF'},MIN=.62;
+let CH=null;   /* plusieurs noms possibles : {q,L} affichés au-dessus de la barre, on dit « un », « deux »… ou on clique */
+const lesson=q=>{try{return W.KVN?W.KVN.find(q):[];}catch(e){console.warn('[voix] noms',e);return [];}};
+function openE(x,q,learn){chOff();if(learn&&q)W.KVN.learn(q,x.e.id);if(top())closeTop(top());LASTQ=q;x.e.go();say(x.e.n);return true;}
+let LASTQ='';
+/* le meilleur, sauf si un autre lui ressemble trop : alors on demande */
+function openBest(L,q){const T=L.filter(x=>x.v>=L[0].v-.045&&x.v>=MIN);if(T.length<2)return openE(L[0],q);choose(T.slice(0,5),q);return true;}
+function choose(L,q){CH={q,L,t:Date.now()};numOff();const b=ON?bar():null;if(!b){W.KVN&&openE(L[0],q);return;}
+  let l=$('kvc-l');if(!l){l=D.createElement('div');l.id='kvc-l';l.setAttribute('role','group');l.setAttribute('aria-label','Lequel ?');b.appendChild(l);}
+  l.innerHTML=L.map((x,i)=>`<button type="button" data-kvcl="${i}"><i>${i+1}</i><span><b translate="no">${esc(x.e.n)}</b><small>${KIND[x.e.k]}${x.e.c?' · <span translate="no">'+esc(x.e.c)+'</span>':''}</small></span></button>`).join('');
+  say('Lequel ? Dis « un », « deux »…',1);clearTimeout(choose.t);choose.t=setTimeout(chOff,25000);}
+function chOff(){CH=null;clearTimeout(choose.t);const l=$('kvc-l');if(l)l.remove();}
 function back(){const t=top();if(t){closeTop(t);return;}if(typeof W.navBack==='function')W.navBack();else history.back();}
 function closeTop(t){
   const so=$('search-overlay');if(so&&so.classList.contains('open')){W._searchClose&&W._searchClose();return true;}
@@ -236,9 +248,16 @@ function run(raw){
   if(FD)return dictate(raw,t);
   if(/^(stop|arrete|arrete toi|pause|para)$/.test(t)){if(autoOff()){say('Arrêté');return true;}hush();say('D’accord');return true;}
   if(/^(que puis je dire|qu est ce que je peux dire|quoi dire|aide(?: vocale| moi| a la voix)?|commandes?(?: vocales?)?|liste des commandes|que puedo decir|ayuda|what can i say|help)$/.test(t)){help();return true;}
+  /* v221 : on vient de demander « lequel ? » */
+  if(CH){if((m=t.match(/^(?:(?:le|la|numero|numeros|number|el|ouvre|ouvre le|c est|c est le) )*(\d|un|une|de|premiere?|deuxieme|seconde?|troisieme|quatrieme|cinquieme|uno|dos|tres|cuatro|one|two|three|four|dernier)$/))){const k={un:1,une:1,uno:1,one:1,premier:1,premiere:1,de:2,dos:2,two:2,deuxieme:2,second:2,seconde:2,tres:3,three:3,troisieme:3,cuatro:4,four:4,quatrieme:4,cinquieme:5,dernier:CH.L.length}[m[1]]||+m[1],y=CH.L[k-1];if(y)return openE(y,CH.q,1);say('Il y a '+CH.L.length+' choix');return true;}
+    if(/^(?:non|aucun|aucune|annule|annuler|ferme|rien|ninguno|cancela|none|cancel)$/.test(t)){chOff();say('D’accord');return true;}
+    const z=W.KVN.find(t.replace(OPEN,''),CH.L.map(y=>y.e));if(z[0]&&z[0].v>=MIN&&(!z[1]||z[0].v-z[1].v>.03))return openE(z[0],CH.q,1);chOff();}
+  if(LASTQ&&/^(?:non |pas (?:celui|celle) (?:la|ci) )?(?:l autre|une autre|un autre|pas (?:celui|celle) (?:la|ci)|el otro|the other one)$/.test(t)){const q=LASTQ;W.KVN.forget(q);const L=lesson(q).filter(y=>y.v>.45).slice(0,5);if(L.length>1){choose(L,q);return true;}}
   /* numéros */
   if(/^(?:montre|affiche|mets|voir|muestra|show)?(?: moi)?(?: les| los| the)? ?(?:numeros?|numbers?|chiffres)$/.test(t)&&!/^numero$/.test(t)){numDraw();say(NB.L.length+' boutons. Dis un numéro',1);return true;}
   if(/^(?:cache|enleve|retire|masque|quita|oculta|hide)(?: les| los| the)? (?:numeros?|numbers?|chiffres)$/.test(t)){numOff();say('Numéros cachés');return true;}
+  /* « montre » est souvent mal entendu (« mode sur les numéros », « mentre les numéros ») */
+  if(/^(?:m\w+)(?: \w{1,4})? les numeros$/.test(t)&&!/^masque/.test(t)){numDraw();say(NB.L.length+' boutons. Dis un numéro',1);return true;}
   if((m=t.match(/^(?:(?:clique|appuie|choisis|va|pulsa|elige|click|press|choose)(?: sur| en| on| a)? )?(?:(?:le |el |the )?(?:numero|number) )?(\d{1,3})$/))&&NB){x=NB.L[+m[1]-1];if(!x||!x.e.isConnected){say('Il n’y a pas de numéro '+m[1]);return true;}const n=short(x.e),o=NB.only;if(o)numOff();press(x.e);if(!isTxt(x.e))say(n||'Fait');return true;}
   /* pendant un QCM */
   if(inQuiz()&&!top()){
@@ -280,22 +299,26 @@ function run(raw){
   /* cartes */
   if(/^(?:retourne|tourne|montre la reponse|voir la reponse|la reponse|dale la vuelta|flip)(?: (?:la carte|la tarjeta|the card))?$/.test(t)){const c=[...D.querySelectorAll('.fc-card,[aria-label*="etourner"],[data-flip]')].find(vis);if(c){press(c);say('Carte retournée');return true;}}
   /* un bouton de l'écran, une page, une matière */
-  const clic=t.match(CLIC),op=t.match(OPEN),q=(clic?t.slice(clic[0].length):op?t.slice(op[0].length):t).trim();
+  /* « ouvrure logi » = « ouvre urologie » : le verbe et le nom ont été collés */
+  const clic=t.match(CLIC),op=t.match(OPEN)||t.match(/^l?ouvr(?=[aeiou]\w)/),q=(clic?t.slice(clic[0].length):op?t.slice(op[0].length):t).trim();
   if(!q)return miss(raw);
   const hit=r=>{if(!r)return false;if(r.many){numDraw(r.many);say(r.many.length+' boutons portent ce nom. Dis un numéro',1);return true;}const n=short(r.one);press(r.one);if(!isTxt(r.one))say(n||'Fait');return true;};
   if(top()&&hit(find(q,clic?.6:.85)))return true;
   if(!clic||!op){const n=navOf(q);if(n&&!clic){if(top())closeTop(top());n[2]();say(n[1]);return true;}}
   const r=find(q,clic||op?.6:.9);
-  if(op&&!clic){const l=lesson(q);if(l&&(!r||r.many||l.v>=.9)){if(top())closeTop(top());l.f();say(l.n);return true;}}
+  const E=q.length>1?lesson(q):[];
+  if(op&&!clic&&E[0]&&E[0].v>=MIN&&(!r||r.many||E[0].v>=(r.s||0)-.05))return openBest(E,q);
   if(hit(r))return true;
   if(clic){const n=navOf(q);if(n){n[2]();say(n[1]);return true;}}
-  if(!clic&&!op){const l=lesson(q);if(l&&l.v>=.97&&q.length>2){l.f();say(l.n);return true;}}
+  if(clic&&E[0]&&E[0].v>=.75)return openBest(E,q);
+  /* sans verbe : il faut le nom presque exact, et pas une longue phrase */
+  if(!clic&&!op&&E[0]&&E[0].v>=.9&&q.length>3&&q.split(' ').length<7)return openBest(E,q);
   /* rien trouvé : peut-être mal entendu */
   if(!run.re){const h=hear(t);if(h&&h!==t){run.re=1;try{return run(h);}finally{run.re=0;}}
     if(op){const k=ouie(q),n=NAV.map(z=>[z,lev(k,ouie(flat(z[1]).replace(/^(mes|mon|ma) /,'')))]).sort((a,b)=>a[1]-b[1]);if(k.length>3&&n[0][1]<=1&&n[1][1]>n[0][1]){n[0][0][2]();say(n[0][0][1]);return true;}}}
   return miss(raw,clic||op?q:'');
 }
-function miss(raw,q){if(miss.off)return false;say(q?'Je ne trouve pas « '+q+' ». Dis « montre les numéros »':'« '+raw.slice(0,60)+' » : je n’ai pas compris',0,1);return false;}
+function miss(raw,q){if(miss.off||miss.wait)return false;say(q?'Je ne trouve pas « '+q+' ». Dis « montre les numéros »':'« '+raw.slice(0,60)+' » : je n’ai pas compris',0,1);return false;}
 
 /* ═════════════ La barre ═════════════ */
 let ON=false,ST='',ERR=0,MT=0;
@@ -307,7 +330,7 @@ function bar(){
 function draw(){
   const b=$('kvc');if(b&&!ON){b.remove();return;}if(!ON)return;const B=bar(),t=B.querySelector('.kvc-t b');
   const s=ST||(TALK?'Je lis… Dis « stop »':PAUSED?'Micro pris par un autre outil':FD?'Parle, ça s’écrit':'J’écoute…');if(t.textContent!==s)t.textContent=s;B.classList.toggle('er',!!ERR);
-  const h=B.querySelector('small'),k=HEARD||(FD?'Dis « terminé » à la fin':'« Que puis-je dire ? »');if(h.textContent!==k)h.textContent=k;
+  const h=B.querySelector('.kvc-t small'),k=HEARD||(FD?'Dis « terminé » à la fin':'« Que puis-je dire ? »');if(h.textContent!==k)h.textContent=k;
 }
 let HEARD='',PAUSED=false;
 /* une barre de la page est déjà en bas (liste de QCM, ville, téléphone) : on se pose au-dessus */
@@ -316,7 +339,15 @@ setInterval(()=>{const b=ON&&$('kvc');if(!b)return;let y=0;for(const x of [.5,.3
 /* loud = le dire aussi à voix haute (toujours court) */
 function say(t,loud,err){LAST=t;ST=t;ERR=err||0;draw();if(!err||LS('kp_vc_talk','0')==='1')talk(t);clearTimeout(MT);MT=setTimeout(()=>{ST='';ERR=0;HEARD='';draw();},err?5200:3600);if(!ON&&typeof W.showNotif==='function')W.showNotif(t,'ok');}
 const heard=(t,fin)=>{HEARD=t?'« '+t.trim().slice(0,90)+' »':'';if(!fin){ST='';ERR=0;}draw();};
-function got(t){t=String(t||'').replace(/^\(rien\)\.?$/i,'').trim();if(!t)return;heard(t,1);try{run(t);}catch(e){console.warn('[voix]',e);say('Cet ordre n’a pas marché',0,1);}}
+/* alt : autres écritures possibles de la même phrase (reconnaissance du navigateur). again : réécoute, avec les noms qui sonnent pareil soufflés à l'oreille */
+const bare=x=>norm(x).replace(OPEN,'').replace(CLIC,'');
+async function got(t,alt,again){t=String(t||'').replace(/^\(rien\)\.?$/i,'').trim();if(!t)return;heard(t,1);
+  try{const O=FD?[]:(alt||[]).map(x=>String(x||'').trim()).filter(x=>x&&x!==t).slice(0,4);
+    if(FD||!O.length&&!again){run(t);return;}
+    const go=x=>{miss.wait=1;try{return run(x);}finally{miss.wait=0;}};
+    if(go(t))return;for(const x of O)if(go(x)){heard(x,1);return;}
+    if(again){const x=await again(t);if(!ON)return;if(x&&x!==t&&W.KVN&&W.KVN.like(bare(t),bare(x))>=.42){if(go(x)){heard(x,1);return;}}}
+    run(t);}catch(e){console.warn('[voix]',e);say('Cet ordre n’a pas marché',0,1);}}
 
 /* ═════════════ L'oreille ═════════════ */
 let R=null,SEG=null,OTHER=0;
@@ -326,10 +357,10 @@ if(SR&&SR.prototype&&SR.prototype.start)try{const s0=SR.prototype.start;SR.proto
 function pause(p){if(!ON||p===PAUSED)return;PAUSED=p;if(p){if(R){const r=R;R=null;try{r.abort();}catch(e){}}}else ear();draw();}
 let WS=null;const wsOff=()=>{if(WS)try{WS.getTracks().forEach(t=>t.stop());}catch(e){}WS=null;};
 function web(){
-  const r=R=new SR();r._kvc=1;r.lang=LOC[lg()];r.continuous=true;r.interimResults=true;let done=-1,tm=0,bad=0;
+  const r=R=new SR();r._kvc=1;r.lang=LOC[lg()];r.continuous=true;r.interimResults=true;r.maxAlternatives=5;let done=-1,tm=0,bad=0;
   r.onstart=()=>{done=-1;};
   r.onresult=e=>{if(R!==r)return;const i=e.results.length-1,x=e.results[i],t=x[0].transcript;if(i<=done)return;clearTimeout(tm);bad=0;
-    if(x.isFinal){done=i;got(t);return;}
+    if(x.isFinal){done=i;got(t,[...x].slice(1).map(a=>a.transcript));return;}
     if(!speaking())heard(t);
     /* un ordre court ne change plus depuis un moment : on n'attend pas que le navigateur décide que la phrase est finie */
     if(!FD)tm=setTimeout(()=>{if(R===r&&i>done){done=i;got(t);}},t.trim().split(/\s+/).length<4?650:1100);};
@@ -343,20 +374,26 @@ function web(){
 const ORD={fr:'Page 12. Douze. Lis la question. Lis la page. Cherche. Écris. Terminé. Oui. Non. Ferme. Monte. Tout en haut. Stop. Mode sombre. Ouvre QCM. Ouvre Annales. Ouvre Flashcards. Va dans Mes matières. Va dans Mon planning. Ouvre Agenda. Ouvre Paramètres. Clique sur Commencer. Montre les numéros. Descends. Affiche le cours. Retour. Suivante. Précédente. Question suivante. Réponse A. Réponse B. Réponse C. Réponse D.',
   es:'Página 12. Lee la pregunta. Busca. Escribe. Listo. Sí. No. Cierra. Sube. Al principio. Para. Modo oscuro. Abre QCM. Abre Annales. Abre Flashcards. Abre Planning. Pulsa Empezar. Muestra los números. Baja. Muestra el curso. Volver. Siguiente. Anterior. Respuesta A. Respuesta B. Respuesta C. Respuesta D.',
   en:'Page 12. Read the question. Search. Write. Done. Yes. No. Close. Scroll up. Top. Stop. Dark mode. Open QCM. Open Annales. Open Flashcards. Open Planning. Click Start. Show numbers. Scroll down. Show the course. Go back. Next. Previous. Answer A. Answer B. Answer C. Answer D.'};
-/* les noms des boutons visibles ne sont ajoutés que si l'oreille est sur l'appareil : ils ne partent jamais ailleurs */
-function ordres(local){if(FD)return '';const k=ORD[lg()]?lg():'';if(!k)return '';let n=[];
-  if(local)try{n=[...new Set(items().map(x=>short(x.e)).filter(t=>/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ’' -]{3,24}$/.test(t)))].slice(0,10);}catch(e){}
-  const c={fr:'Clique sur ',es:'Pulsa ',en:'Click '}[k];return n.map(t=>c+t+'. ').join('')+ORD[k];}
+/* Noms donnés à l'oreille : ceux de tes matières, dossiers, cours et annales (KVN.vocab) partout ; ceux des boutons affichés (un nom d'ami peut s'y trouver)
+   seulement si l'oreille est sur l'appareil : ils ne partent jamais ailleurs. Les noms sont mis AVANT les ordres : s'il n'y a pas la place, c'est le début qui est coupé. */
+const VERB={fr:['Ouvre ','Clique sur ','Un. Deux. Trois. '],es:['Abre ','Pulsa ','Uno. Dos. Tres. '],en:['Open ','Click ','One. Two. Three. ']};
+/* Groq et Gemini n'acceptent qu'un texte court : les ordres les plus dits seulement, pour garder la place des noms */
+const ORDC={fr:'Montre les numéros. Descends. Retour. Suivante. Réponse A. Réponse B.',es:'Muestra los números. Baja. Volver. Siguiente. Respuesta A.',en:'Show numbers. Scroll down. Go back. Next. Answer A.'};
+function ordres(local,q){if(FD)return '';const k=ORD[lg()]?lg():'',V=VERB[k]||VERB.fr;let N=[],n=[];
+  try{if(W.KVN)N=CH?CH.L.map(x=>x.e.n):W.KVN.vocab(q,q?8:24);}catch(e){}
+  if(q)return N.length?N.map(x=>V[0]+x+'. ').join(''):'';
+  if(local&&!CH)try{n=[...new Set(items().map(x=>short(x.e)).filter(t=>/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ’' -]{3,24}$/.test(t)))].slice(0,6);}catch(e){}
+  return n.map(t=>V[1]+t+'. ').join('')+(N.length?V[0]+N.join(', ')+'. ':'')+(k?(local?ORD:ORDC)[k]:'')+(CH?' '+V[2]:'');}
 let NOP=0,VIDE=0;
 async function seg(){
   const M=W.kcMic,Q=[];let busy=false,mx=0,t0=Date.now(),seen=false,told=false;
-  const txt1=async f=>{const o={lang:lg(),hint:'ordres à un site de révision',words:ordres(M.kind()==='local'),note:t=>{if(ON&&t){ST=t;draw();}}};
+  const txt1=async(f,q)=>{const w=ordres(M.kind()==='local',q);if(q&&!w)return '';const o={lang:lg(),hint:'ordres à un site de révision',words:w,best:1,note:t=>{if(ON&&t){ST=t;draw();}}};
     try{return await M.text(f,o);}catch(e){console.warn('[voix] 2e essai',e);await new Promise(r=>setTimeout(r,500));return M.text(f,o);}};
   const work=async()=>{if(busy)return;busy=true;
     while(Q.length&&ON&&SEG===cb){const f=Q.shift();if(!speaking()&&!ST){ST='Je réfléchis…';draw();}
       try{const t=String(await txt1(f)||'').trim();NOP=0;if(ST==='Je réfléchis…'||/oreille/.test(ST))ST='';if(!ON||SEG!==cb)break;
         if(M.bad(t)||/^\(rien\)\.?$/i.test(t)){if(++VIDE===3)say('J’entends du bruit, mais pas de mots. Rapproche-toi du micro',0,1);else draw();}
-        else{VIDE=0;/* paroles d'une chanson : une longue phrase qui n'est pas un ordre ne déclenche pas de message */miss.off=!FD&&t.split(/\s+/).length>8;try{got(t);}finally{miss.off=false;}}}
+        else{VIDE=0;/* paroles d'une chanson : une longue phrase qui n'est pas un ordre ne déclenche pas de message */miss.off=!FD&&t.split(/\s+/).length>8;try{await got(t,null,miss.off||t.split(/\s+/).length<2?null:async q=>{const c=norm(q),z=c.replace(OPEN,'').replace(CLIC,'');return OPEN.test(c)||CLIC.test(c)||z.split(' ').length<6?txt1(f,z):'';});}finally{miss.off=false;}}}
       catch(e){console.warn('[voix]',e);if(!ON)break;ST='';NOP++;say(navigator.onLine===false?'Pas d’internet : je ne peux pas comprendre ta voix':NOP>2?'Je n’arrive pas à comprendre ta voix ici. Recharge la page':/fetch|network|import|load/i.test(e&&e.message)?'Internet a coupé pendant que tu parlais. Répète':'Je n’ai pas compris cette fois. Répète',0,1);}}
     busy=false;};
   /* trop de phrases en attente : on oublie la plus ancienne, jamais celle qu'on vient de dire */
@@ -364,6 +401,7 @@ async function seg(){
   const cb=(f,lv)=>{if(!f||SEG!==cb)return;const b=$('kvc');if(b)b.style.setProperty('--lv',Math.min(1,lv*9).toFixed(2));mx=Math.max(mx,lv);V(f,lv);
     if(!told&&!seen&&mx<.0012&&Date.now()-t0>9000){told=true;const n=M.name();say('Je n’entends rien'+(n?' avec « '+n.replace(/ \(.*$/,'').replace(/^(Default|Par défaut) - /i,'')+' »':'')+'. Choisis un autre micro dans Paramètres',0,1);}};
   SEG=cb;await M.on(cb);if(SEG!==cb||!ON)return;if(M.swap())setTimeout(()=>{if(ON&&!HEARD)say('J’écoute avec le micro de l’ordinateur : il t’entend mieux que tes écouteurs');},1800);
+  if(W.KNeed)W.KNeed('pdf').catch(()=>{});   /* les noms des PDF et des cours reliés */
   M.warm(x=>{if(ON&&SEG===cb&&x<1){ST='Installation de l’oreille, une seule fois… '+Math.round(x*100)+' %';draw();}}).then(()=>{if(/^Installation/.test(ST)){ST='';draw();}});
   /* un autre outil a pris le micro, ou l'a rendu ; écouteurs débranchés = micro coupé → on le rouvre */
   clearInterval(seg.iv);seg.iv=setInterval(()=>{if(!ON||SEG!==cb){clearInterval(seg.iv);return;}const u=M.cb?M.cb():cb;if(u===cb){if(!M.alive()){clearInterval(seg.iv);M.off();ear();return;}if(PAUSED){PAUSED=false;draw();}return;}if(u||M.busy()){if(!PAUSED){PAUSED=true;draw();}return;}clearInterval(seg.iv);PAUSED=false;ear();},900);
@@ -388,13 +426,13 @@ function off(quiet){
 function btn(){D.querySelectorAll('[data-tb="voice"]').forEach(b=>{b.classList.toggle('kvc-act',ON);b.setAttribute('aria-pressed',ON);});D.querySelectorAll('[data-kvc="go"]').forEach(b=>{b.querySelector('.ms').textContent=ON?'mic_off':'mic';b.querySelector(':scope>span:not(.ms):not(.kc-rip)').textContent=ON?'Arrêter d’écouter':'Commander à la voix';});}
 
 /* ═════════════ Première fois, aide ═════════════ */
-const WHERE={web:'Ton navigateur écrit ce que tu dis : Chrome et Edge l’envoient à leur service de reconnaissance vocale.',groq:'Ta voix est envoyée à Groq, avec ta clé, pour être écrite.',gemini:'Ta voix est envoyée à Google Gemini, avec ta clé, pour être écrite.',local:'Ta voix reste dans ton appareil. La première fois, le site télécharge de quoi la comprendre (300 Mo sur ordinateur, 80 Mo sur téléphone).'};
+const WHERE={web:'Ton navigateur écrit ce que tu dis : Chrome et Edge l’envoient à leur service de reconnaissance vocale.',groq:'Ta voix est envoyée à Groq, avec ta clé, pour être écrite. Les noms de tes matières, dossiers et cours partent avec elle, pour être bien reconnus.',gemini:'Ta voix est envoyée à Google Gemini, avec ta clé, pour être écrite. Les noms de tes matières, dossiers et cours partent avec elle, pour être bien reconnus.',local:'Ta voix reste dans ton appareil. La première fois, le site télécharge de quoi la comprendre (300 Mo sur ordinateur, 80 Mo sur téléphone).'};
 async function where(){try{if(!W.kcMic)await W.KNeed('oral');return WHERE[W.kcMic.kind()==='web'&&!SR?'local':W.kcMic.kind()]||'';}catch(e){return '';}}
 function intro(){return new Promise(async res=>{const w=await where();let r=false;
   W.kcDlg({title:'Commander à la voix',icon:'mic',sub:'Tout le site, sans souris ni clavier',body:`<div class="kvc-in"><p>Clique sur « Commencer », autorise le micro, puis parle normalement.</p><ul><li><b>« Ouvre Annales »</b> pour changer de page</li><li><b>« Réponse B »</b>, <b>« suivante »</b> pendant un QCM</li><li><b>« Clique sur Commencer »</b> pour n’importe quel bouton</li><li><b>« Montre les numéros »</b> si un bouton n’a pas de nom</li><li><b>« Arrête d’écouter »</b> pour finir</li></ul><p class="kvc-w"><span class="ms">shield_lock</span><span>${esc(w)} City Work ne garde aucun enregistrement.</span></p></div>`,
     foot:'<button class="btn btn-g" data-x>Annuler</button><button class="btn btn-p" data-ok><span class="ms">mic</span>Commencer</button>',onOk(){r=true;res(true);},onClose(){if(!r)res(false);}});});}
 const HELP=[
-  ['Me déplacer','explore',{fr:['Ouvre Annales','Va dans Mon planning','Ouvre (le nom d’une matière ou d’un cours)','Retour','Ferme'],es:['Abre Annales','Abre Planning','Abre (el nombre de una asignatura)','Volver','Cierra'],en:['Open Annales','Open Planning','Open (the name of a subject)','Go back','Close']}],
+  ['Me déplacer','explore',{fr:['Ouvre Annales','Va dans Mon planning','Ouvre (le nom d’un dossier, d’un cours ou d’une annale)','L’autre (si ce n’était pas le bon)','Retour','Ferme'],es:['Abre Annales','Abre Planning','Abre (el nombre de una asignatura o de un curso)','El otro','Volver','Cierra'],en:['Open Annales','Open Planning','Open (the name of a subject or a course)','The other one','Go back','Close']}],
   ['Dans la page','swap_vert',{fr:['Descends','Monte','Tout en haut','Fais défiler','Stop','Page 12 (dans un PDF)'],es:['Baja','Sube','Al principio','Desplaza','Para','Página 12'],en:['Scroll down','Scroll up','Top','Keep scrolling','Stop','Page 12']}],
   ['Cliquer','ads_click',{fr:['Clique sur Commencer','Montre les numéros','Douze','Cache les numéros','Oui','Non'],es:['Pulsa Empezar','Muestra los números','Doce','Quita los números','Sí','No'],en:['Click Start','Show numbers','Twelve','Hide numbers','Yes','No']}],
   ['Pendant un QCM','quiz',{fr:['Réponse B','Suivante','Précédente','Lis la question','Affiche le cours','Favori'],es:['Respuesta B','Siguiente','Anterior','Lee la pregunta','Muestra el curso','Favorito'],en:['Answer B','Next','Previous','Read the question','Show the course','Favourite']}],
@@ -422,7 +460,7 @@ setInterval(()=>{const s=$('kvc-ms');if(s&&s.offsetParent&&!D.hidden&&!s.classLi
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',()=>mics());
 D.addEventListener('change',async e=>{if(e.target.id!=='kvc-ms')return;if(!W.kcMic)await W.KNeed('oral');const d=(await W.kcMic.list()).find(x=>x.deviceId===e.target.value);W.kcMic.setPref(d||null);if(ON){off(1);await on();}else if(W.showNotif)W.showNotif(d?'Micro choisi':'Micro automatique','ok');});
 D.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.kvcs;if(!k)return;SS('kp_vc_'+k,e.target.checked?'1':'0');if(k==='auto'&&e.target.checked&&!ON)on();if(k==='talk'&&e.target.checked)talk('Je te réponds à voix haute');});
-D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-kvc]');if(!b)return;const a=b.dataset.kvc;
+D.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-kvcl]');if(c&&CH){const y=CH.L[+c.dataset.kvcl];if(y)openE(y,CH.q,1);return;}const b=e.target.closest&&e.target.closest('[data-kvc]');if(!b)return;const a=b.dataset.kvc;
   if(a==='go')ON?off():on();else if(a==='off')off();else if(a==='help')help();else if(a==='num'){if(NB)numOff();else{numDraw();say(NB.L.length+' boutons. Dis un numéro',1);}}});
 W.kcVoiceCmd={start:on,stop:off,toggle:()=>ON?off():on(),help,run:t=>{HEARD='« '+t+' »';return run(t);},card,on:()=>ON,last:()=>LAST,_t:{ouie,hear,norm,sim,find,items}};
 /* écouter dès l'ouverture : seulement si le micro est déjà autorisé (sinon le navigateur poserait la question à chaque visite) */

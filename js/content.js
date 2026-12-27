@@ -2289,7 +2289,7 @@ function _applyQFS(){
 function setQuizFontScale(v){
   _qfs=Math.min(QFS_MAX,Math.max(QFS_MIN,Math.round(v*10)/10));
   try{localStorage.setItem(QFS_KEY(),String(_qfs));}catch(e){}
-  _applyQFS();
+  const V=window.kcQView;if(V&&V.keep)V.keep(_applyQFS);else _applyQFS();   /* v221 : on reste sur la même question */
 }
 function changeQuizZoom(delta){setQuizFontScale(_qfs+delta);}
 // Clic sur le pourcentage : petit menu de tailles toutes prêtes (60 % → 200 %)

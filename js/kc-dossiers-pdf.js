@@ -194,6 +194,7 @@ if(typeof _list==='function'){
     const free=all.filter(x=>!m[x.id]||!valid.has(m[x.id])),loose=free.filter(x=>hit(x.name)),k='l:'+t;
     if(loose.length||(!isQ&&(free.length||gs.length&&all.length))){const I=info(free);
       html+=K.fold({name:gs.length?'Sans dossier':t==='pdf'?'Mes PDF':t==='sujets'?'Mes sujets':'Mes cours reliés',icon:'inbox',sys:1,open:isQ||!K.shut(k),head:`data-ddrop="" onclick="k178.flip('${k}')"`,meta:I.meta,p:I.p,play:I.run?`onclick="event.stopPropagation();kcAhRunDir('${t}','')"`:'',battr:'data-ddrop=""',body:loose.length?cards('',loose):K.hollow('Tout est rangé.')});}
+    if(X.nodone)return html;   /* v221 : « Mes PDF » dessine lui-même « Déjà fait », documents et annales ensemble (cobalt-plus.js) */
     if(!all.length&&!isQ&&fin.length)html=K.hollow('Tout est terminé, bravo !')+html;
     /* terminés : par dossier entier quand il est fini, sinon à la suite */
     const finV=fin.filter(x=>hit(x.name)||(x.finG&&hit(x.finG)));
