@@ -180,6 +180,31 @@
     setTimeout(() => { try { pollNowPlaying(); } catch (e) {} }, 900);
     return true;
   }
+  /* v225 : une playlist choisie sur le site part dans le compte Spotify relié (appelé par start() de kc-music.js).
+     eid = « playlist/xxx », « track/xxx »… ; ids = titres d'une liste du site (titres aimés, sélection copiée).
+     → 'ok' = Spotify la joue · 'dev' = aucun appareil Spotify ouvert · '' = pas possible ici (pas de compte relié, compte gratuit, refus) */
+  window.spPlayItem = async function (eid, ids) {
+    if (!spToken) return '';
+    const m = /^(playlist|album|artist|show|track|episode)\/([A-Za-z0-9]+)$/.exec(eid || '');
+    let body = null, ctx = '';
+    if (ids && ids.length) body = { uris: ids.slice(0, 100).map(i => 'spotify:track:' + i) };
+    else if (m) { ctx = 'spotify:' + m[1] + ':' + m[2]; body = /^(track|episode)$/.test(m[1]) ? { uris: [ctx] } : { context_uri: ctx }; }
+    if (!body) return '';
+    const was = _currentTrackId; let ok = await spFetch('/me/player/play', 'PUT', body);
+    if (ok === null && _spErr === 404) {   /* rien d'actif : on réveille un appareil déjà ouvert */
+      const d = await spFetch('/me/player/devices'), L = ((d && d.devices) || []).filter(x => !x.is_restricted);
+      const dev = L.find(x => x.is_active) || L.find(x => /computer|smartphone/i.test(x.type || '')) || L[0];
+      if (!dev) return 'dev';
+      ok = await spFetch('/me/player/play?device_id=' + encodeURIComponent(dev.id), 'PUT', body);
+    }
+    if (ok === null) return '';
+    _isPlaying = true; _expectPlay = true; _expectPlayUntil = Date.now() + 3000; _expectNotId = was; _expectTrackUntil = Date.now() + 1300; _nextUpFor = null;
+    if (/^spotify:(playlist|album|show):/.test(ctx)) _ctxUri = ctx;
+    _currentTrackId = '…';   /* même titre qu'avant ? son nom est quand même réécrit */
+    spZero(false); spSetTrackLoading(); spSetPlayIcon(true); spResetProgressUI(); spFastResync();
+    return 'ok';
+  };
+  window.spCtxIs = eid => !!spToken && !!_currentTrackId && _isPlaying && !!_ctxUri && _ctxUri === 'spotify:' + String(eid || '').replace('/', ':');
   function spShowTrackNow(t) {
     const tEl = document.getElementById('sp-track'), aEl = document.getElementById('sp-artist');
     const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
@@ -739,17 +764,18 @@
   let _seekDragging = false;
   let _seekAbort    = null;
 
+  let _seekPct = 0;
   function spSeekFromEvent(e, trackEl) {
     const rect = trackEl.getBoundingClientRect();
     const pct  = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    _progressMs      = Math.round(pct * _durationMs);
+    _seekPct = pct; _progressMs = Math.round(pct * _durationMs);
     _seekFreezeUntil = Date.now() + 4000;
     spUpdateSeekUI();
   }
 
   function spSendSeek() {
     if (_seekAbort) _seekAbort.abort();
-    if (spSiteM()) { window.kcMusicSeek(_progressMs / 1000); return; }
+    if (spSiteM()) { if (_durationMs) window.kcMusicSeek(_progressMs / 1000); else if (window.kcMusicSeekF) window.kcMusicSeekF(_seekPct); return; }   /* v225 : durée pas encore connue → on garde la part visée */
     _seekAbort = new AbortController();
     if (!spToken) return;
     fetch(`https://api.spotify.com/v1/me/player/seek?position_ms=${_progressMs}`, {

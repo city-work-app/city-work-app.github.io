@@ -348,9 +348,12 @@ function feats(R,P,o,w,L){
       u.k==='h'?1:0,u.k==='r'?1:0,u.k==='st'?1:0,u.k==='th'?1:0,Math.log(1+d.W.size)/4,abi.size?b/abi.size:0,qbi.size?qb/qbi.size:0,full,rar,cp,ng,ulen?um/ulen:0,cl?cm/cl:0,
       sum(Q,z=>near.has(z)),sum(A,z=>near.has(z)),sum(A,inA)*sum(Q,ctx),sum(A,inA)*sum(Q,z=>pw.has(z)),sum(NG,z=>pw.has(z)),u.nc0?1:0,sum(A,c1),sum(Q,c1),sum(AQ,inA)];});
 }
+/* v225 : étiquette d'un schéma lue dans une image (« Amígdala », « Área de asociación ») : un ou deux mots seuls ne sont jamais LA phrase d'une réponse longue */
+const lab=(o,u)=>{if(u._lb==null)u._lb=u.at.length>0&&u.at.every(a=>/^O\d/.test(a.id))&&[...lexOf(o).D[u.n].W].filter(x=>!FILL6.has(x)).length<3;return u._lb;};
+const rich=t=>new Set(tk(t).filter(x=>!FILL6.has(x))).size>3;
 function rank(q,segs,opt){
-  const o=units(segs),L=lexOf(o),P=parts(q),w=words(P,o);let tot=0;w.W.forEach((g,x)=>{if(L.has(x)&&(w.A.has(x)||w.Q.has(x)))tot+=L.idf(x)*Math.min(1,g);});
-  const R=pool(o,opt).map(u=>{const s=scoreU(u,L.D[u.n],w,L);return {u,v:s.v,c:tot?s.c/tot:0};}).filter(x=>x.v>0);
+  const o=units(segs),L=lexOf(o),P=parts(q),w=words(P,o),lg=P.truths.length>0&&P.truths.every(rich);let tot=0;w.W.forEach((g,x)=>{if(L.has(x)&&(w.A.has(x)||w.Q.has(x)))tot+=L.idf(x)*Math.min(1,g);});
+  const R=pool(o,opt).filter(u=>!lg||!lab(o,u)).map(u=>{const s=scoreU(u,L.D[u.n],w,L);return {u,v:s.v,c:tot?s.c/tot:0};}).filter(x=>x.v>0);
   /* la page entière aide un peu (la bonne diapo parle du sujet) */
   const pg=new Map();o._pw=o._pw||new Map();
   R.forEach(x=>{if(pg.has(x.u.p))return;let S=o._pw.get(x.u.p);if(!S){S=new Set();o.U.forEach(u=>{if(u.p===x.u.p&&!u.rep)L.D[u.n].W.forEach(z=>S.add(z));});o._pw.set(x.u.p,S);}let a=0,t=0;w.W.forEach((g,z)=>{if(!L.has(z))return;const f=L.idf(z)*g;t+=f;if(S.has(z))a+=f;});pg.set(x.u.p,t?a/t:0);});
@@ -503,9 +506,9 @@ function byOption(o,P,opts,pages){
   const c0=P.ci,L=lexOf(o),M=con(),Qs=new Set(tk(P.text)),ix=x=>L.has(x)?L.idf(x):3.5,has=(x,W,K)=>W.has(x)||x.length<7&&x.length>4&&/[aoe]$/.test(x)&&['a','o','e',''].some(z=>W.has(x.slice(0,-1)+z))?1:(M.get(x)||[]).some(i=>K.has(i))?.75:0;   /* « diurnos » = « diurna » */
   const U=o.U.filter(u=>pages.has(u.p)&&!u.rep&&!u.nc0&&u.k!=='th'),Qk=[...Qs].filter(x=>!FILL6.has(x)),qt=Qk.reduce((a,x)=>a+ix(x),0)||1;
   return opts.map((op,i)=>{
-    if(!op||isMeta(op))return [];const B=[...new Set(tk(op).concat(abTk(op,o.ab)))].filter(x=>!FILL6.has(x)),own=B.filter(x=>!Qs.has(x));if(!own.length)return [];
+    if(!op||isMeta(op))return [];const B=[...new Set(tk(op).concat(abTk(op,o.ab)))].filter(x=>!FILL6.has(x)),own=B.filter(x=>!Qs.has(x));if(!own.length)return [];const lg=rich(op);
     const wt=x=>ix(x)*(Qs.has(x)?.35:1),tot=B.reduce((a,x)=>a+wt(x),0),key=own.slice().sort((a,b)=>ix(b)-ix(a))[0],num=own.every(x=>x[0]==='#'),no=NOX.test(fd(op)),R=[];
-    U.forEach(u=>{const d=L.D[u.n],k=conU(o,u.n);let c=0,ex=0;
+    U.forEach(u=>{if(lg&&lab(o,u))return;const d=L.D[u.n],k=conU(o,u.n);let c=0,ex=0;
       B.forEach(x=>{const h=has(x,d.W,k.W);if(h){c+=h*wt(x);if(!Qs.has(x))ex+=h;}else c+=has(x,d.C,k.C)*.45*wt(x);});c/=tot;if(!ex)return;
       const len=d.W.size,v=c-.012*Math.max(0,len-B.length)-(u.k==='h'?.2:u.k==='st'?.08:0);
       if(num&&Qk.reduce((a,x)=>a+(has(x,d.W,k.W)||has(x,d.C,k.C)*.6)*ix(x),0)/qt<.34)return;                       /* « 10 ml » : le nombre seul ne prouve rien */
@@ -533,12 +536,24 @@ function proofs(q,segs,opt){
    pages = pages déjà trouvées pour la question (on y regarde d'abord), ok(p) = pages permises (le thème).
    1. une ligne de ces pages reprend la réponse ; 2. sinon la recherche complète, comme si cette lettre était la bonne ; 3. sinon une ligne du thème qui la reprend presque mot pour mot. */
 const UNNEG=t=>strip(t).replace(/\b(?:falsa|falso|falsas|incorrecta|incorrecto|err[oó]nea|err[oó]neo|equivocada|excepto|salvo|fausse|faux|incorrecte|erron[ée]e|sauf|except|false|wrong|NO|no|ne|pas|not)\b/g,' ').replace(/\s+/g,' ');
+const GENQ=new Set('favor marca marque marcar elige elija elegir escoge escoja seleccione selecciona afirmaciones enunciados enunciado opcion opciones frase frases proposition propositions affirmations coche cochez statement statements continuacion indique pregunta'.split(' ').map(cut6));
+/* la ligne qui dit le plus de mots de la phrase a (les rares comptent plus) : pages de la question d'abord, puis leurs voisines ; plus loin, il faut presque toute la phrase */
+function whole1(o,a,near,ok,old){
+  const L=lexOf(o),M=con(),A=[...new Set(tk(a).concat(abTk(a,o.ab)))].filter(x=>!FILL6.has(x)),f=x=>L.has(x)?L.idf(x):4.5,T=A.reduce((n,x)=>n+f(x),0);if(!T)return null;let b=null,g=0;const N0=new Set(old.map(u=>u.n));
+  o.U.forEach(u=>{if(u.rep||u.nc0||u.k==='th'||!ok(u.p)||lab(o,u)||/^\W*(?:¿|pregunta)|se[ñn]ale la|respuesta (?:in)?correcta/i.test(u.t))return;const d=L.D[u.n],k=conU(o,u.n);let c=0,n=0;
+    A.forEach(x=>{if(d.W.has(x)){c+=f(x);n++;}else if((M.get(x)||[]).some(i=>k.W.has(i))){c+=f(x)*.6;n++;}else if(d.C.has(x)||d.T.has(x))c+=f(x)*.4;});c/=T;if(n<2)return;
+    const z=near.has(u.p)?2:near.has(u.p-1)||near.has(u.p+1)?1:0,v=c-.006*Math.max(0,d.W.size-A.length)-(u.k==='h'?.15:0)+z*.06;if(c>=(z===2?.24:z?.32:near.size?.62:.5)&&(!b||v>b.v))b={u,c,v,z};if(N0.has(u.n))g=Math.max(g,v);});
+  return !b?null:b.v>g+.08?b:{old:1};   /* la recherche complète avait trouvé presque aussi bien : on garde la sienne */
+}
 function option(q,segs,i,opt){
   const ans=(q.answers||[]).map(strip),a=ans[i];if(!a||isMeta(a))return null;opt=opt||{};
   const o=units(segs),P=parts(q),near=new Set(opt.pages||[]),ok=opt.ok||(()=>true),out=(u,v,sure)=>{const h=toHit([onlyCells(o,u,a,P)],v,sure)[0];return h?{p:h.p,ids:h.ids,cut:h.cut,sure,v}:null;};
   const here=near.size?(byOption(o,P,ans,near)[i]||[])[0]:null;if(here&&here.c>=.62)return out(here.u,here.v,true);
   const q2=Object.assign({},q,{question:P.mode==='un'?q.question:UNNEG(q.question),text:undefined,correct:i,expl:'',ex:''}),r=pick(q2,segs,{ok});
   const good=r&&r.hits.length&&(r.ev==null||r.ev>=.3)?r.hits[0]:null;
+  /* v225 : « De las siguientes afirmaciones, marca la incorrecta » : la question ne dit pas de quoi on parle, chaque réponse est une phrase entière → on cherche cette phrase toute seule,
+     d'abord sur les pages de la question, puis dans le thème */
+  if(rich(a)&&!tk(UNNEG(q.question)).some(x=>!FILL6.has(x)&&!GENQ.has(x))){const w=whole1(o,a,near,ok,good&&good.us||[]);if(w&&w.old)return {p:good.p,ids:good.ids,cut:good.cut,sure:good.sure,v:good.v};if(w)return out(w.u,w.v,w.c>=.6&&(w.z===2||!near.size));}
   if(good&&good.sure)return {p:good.p,ids:good.ids,cut:good.cut,sure:true,v:good.v};
   if(here&&here.c>=.4)return out(here.u,here.v,false);
   /* pas sûr : seulement une page qui parle du sujet de la question (son mot le plus rare y est), jamais un autre chapitre */

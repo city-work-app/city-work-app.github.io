@@ -307,7 +307,7 @@ window.addEventListener('message',e=>{
   if(m.event==='onReady'){ytCmd('addEventListener',['onStateChange']);ytCmd('addEventListener',['onError']);applyVol();ytLoop();}
   /* volume changé dans le lecteur YouTube lui-même → on suit */
   if(typeof i.volume==='number'&&!CT.volLock){const s=st();if(s.vol!==Math.round(i.volume)||!!s.muted!==!!i.muted){s.vol=Math.round(i.volume);s.muted=!!i.muted;save(s);volUI();}}
-  if(typeof i.currentTime==='number'){CT.raw=i.currentTime;if(!(CT.resume&&i.currentTime<CT.resume-3))CT.pos=i.currentTime;if(CT.dur>5&&i.currentTime>CT.dur-3)CT.near=Date.now();}
+  if(typeof i.currentTime==='number'){if(CT.raw!==i.currentTime)CT.mv=Date.now();CT.raw=i.currentTime;if(!(CT.resume&&i.currentTime<CT.resume-3))CT.pos=i.currentTime;if(CT.dur>5&&i.currentTime>CT.dur-3)CT.near=Date.now();}
   if(i.videoData&&i.videoData.video_id)CT.vid=i.videoData.video_id;
   /* v133 : vrai titre du morceau (avant : nom de la playlist) + titres suivant / précédent préparés à l'avance */
   if(i.videoData&&i.videoData.title){CT.vt=String(i.videoData.title);CT.va=String(i.videoData.author||'');if(CT.vid)TT.set(CT.vid,CT.vt);CT.wait=0;}
@@ -318,7 +318,7 @@ window.addEventListener('message',e=>{
   if(typeof ps==='number'){const was=CT.ps;if(ps===1&&was!==1)hushSp();if(ps===1){CT.go=0;
     /* « ce titre en boucle » dans une playlist : YouTube est parfois déjà passé au suivant tout seul → on revient au titre */
     if(ytRp()===2&&ytPl()&&typeof CT.li==='number'&&typeof CT.pidx==='number'&&CT.pidx!==CT.li&&Date.now()-(CT.near||0)<8000&&Date.now()-(CT.usr||0)>8000){CT.near=0;ytCmd('playVideoAt',[CT.li]);}else CT.li=CT.pidx;
-    if(was!==1)ytLoop();}CT.ps=ps;if(ps===0&&was!==0)ytAgain();CT.paused=ps!==1&&ps!==3;if(ps===1){clearTimeout(CT.wT);ytHelp(false);}}
+    if(was!==1)ytLoop();}if(ps!==was)CT.ps0=Date.now();CT.ps=ps;if(ps===0&&was!==0)ytAgain();CT.paused=ps!==1&&ps!==3;if(ps===1){clearTimeout(CT.wT);ytHelp(false);}}
   if(m.event==='onError'){clearTimeout(CT.wT);CT.paused=true;ytHelp(true,+m.info===100);if(CT.go){CT.go=0;setMin(false);}}
   /* v116 : YouTube ignore parfois « start= » (vidéo d'une playlist…) : au 1er lancement on va nous-mêmes à la bonne seconde, d'après le VRAI temps de YouTube (CT.raw) */
   if(CT.resume&&ps===1){const r=CT.resume;CT.resume=0;if(!(CT.raw>=r-3))ytCmd('seekTo',[r,true]);
@@ -356,11 +356,20 @@ function ctl(a,side){
   return false;
 }
 function seek(sec){
-  sec=Math.max(0,Math.min(CT.dur||sec,sec));CT.pos=sec;
+  sec=Math.max(0,Math.min(CT.dur||sec,sec));CT.pos=sec;if(CT.ctl)CT.sk={id:curId()||CT.uri,t:sec,at:Date.now(),l:Date.now(),n:0};
   if(CT.ctl)try{CT.ctl.seek(Math.max(1,Math.round(sec)));}catch(e){}   /* v210 : Spotify ignore « 0 » et les fractions de seconde */
   if(CT.yt)ytCmd('seekTo',[sec,true]);
   syncUI();
 }
+/* v225 : la position choisie reste, même juste après un changement de titre. Le lecteur officiel repart parfois à 0:00 (titre pas encore chargé) :
+   tant qu'il ne joue pas à l'endroit voulu, on le lui redemande (8 s au plus) et le temps affiché ne saute pas. f = part du morceau, quand sa durée n'est pas encore connue. */
+window.kcMusicSeekF=f=>{if(CT.dur){seek(f*CT.dur);return;}if(CT.ctl)CT.sk={id:curId()||CT.uri,f,at:Date.now(),l:0,n:0};};
+function skKeep(pos,dur){const k=CT.sk;if(!k)return pos;const now=Date.now();if(k.id!==(curId()||CT.uri)||now-k.at>8000){CT.sk=null;return pos;}
+  if(k.t==null){if(!dur)return 0;k.t=k.f*dur;}const go=k.ok?(now-k.ok)/1000:0;
+  if(pos>=k.t-3&&pos<=k.t+12){if(!k.ok)k.ok=now;return pos;}   /* on continue de vérifier : le retour à zéro arrive parfois une seconde après */
+  if(dur&&now-k.l>600&&k.n<7){k.l=now;k.n++;try{CT.ctl.seek(Math.max(1,Math.round(k.t+go)));}catch(e){}}return k.t+go;}
+/* relancer un titre arrêté : « play » le reprend à 0:00, « resume » le laisse où il est */
+function kick(){const c=CT.ctl;if(!c)return;try{if((CT.sk||CT.pos>.3)&&typeof c.resume==='function')c.resume();else if(CT.sk||CT.pos>.3)c.togglePlay();else c.play();}catch(e){}}
 window.kcMusicCanCtl=side=>side==='sp'&&!isSp(CT.it)?pkSp():!!(CT.ctl||CT.yt);
 window.kcMusicCtl=ctl;
 window.kcMusicDock=function(btn){const d=$('kmu-dock');if(d&&d.classList.contains('on')&&hid()){const x=$('sp-expand-btn');if(btn&&window.spSiteOpen&&document.body.classList.contains('sp-sm')&&!(x&&x.getBoundingClientRect().height))window.spSiteOpen(btn);else window.kcMusicOpen();return;}if(d&&d.classList.contains('on'))setMin(!d.classList.contains('min'));else window.kcMusicOpen();};
@@ -405,15 +414,17 @@ function findArtist(id,dur){const m=id&&TM.get(id);if(!m||!m.t||m.a||AF.has(id)|
 const curId=()=>SQ.on?SQ.ids[SQ.ord[SQ.k]]||null:(CT.uri||'').startsWith('spotify:track:')?CT.uri.slice(14):null;
 function mix(keep){const n=SQ.ids.length,c=SQ.ord[SQ.k]||0;SQ.ord=Array.from({length:n},(_,i)=>i);if(SQ.sh){for(let i=n-1;i>0;i--){const j=Math.random()*(i+1)|0;[SQ.ord[i],SQ.ord[j]]=[SQ.ord[j],SQ.ord[i]];}if(keep){const j=SQ.ord.indexOf(c);[SQ.ord[0],SQ.ord[j]]=[SQ.ord[j],SQ.ord[0]];}SQ.k=0;}else SQ.k=keep?c:0;}
 function sqTitle(){const id=curId();if(!id)return;const c=TM.get(id);CT.vt=c&&c.t||'';if(!CT.vt)meta(id,true).then(m=>{if(m&&curId()===id){CT.vt=m.t;syncUI();}});}
-function sqLoad(k,go){const n=SQ.ord.length;if(!n)return;SQ.k=(k+n)%n;SQ.lp=null;SQ.t0=Date.now();CT.pos=0;CT.dur=0;CT.paused=!go;const id=curId();sqTitle();
+function sqLoad(k,go){const n=SQ.ord.length;if(!n)return;SQ.k=(k+n)%n;SQ.lp=null;SQ.pz=true;SQ.t0=Date.now();CT.pos=0;CT.dur=0;CT.paused=!go;CT.sk=null;const id=curId();SQ.want=go?id:null;sqTitle();
   {const s=st();s.sq={e:CT.it&&CT.it.eid,id};save(s);}
-  try{CT.ctl.loadUri('spotify:track:'+id);if(go){CT.ctl.play();[500,1300,2600].forEach(ms=>setTimeout(()=>{if(curId()===id&&CT.ctl&&SQ.want===id&&CT.paused)try{CT.ctl.play();}catch(e){}},ms));}}catch(e){}
-  SQ.want=go?id:null;for(let j=1;j<4;j++){const q=SQ.ids[SQ.ord[(SQ.k+j)%n]];if(q)meta(q);}
+  try{CT.ctl.loadUri('spotify:track:'+id);if(go){CT.ctl.play();const me=SQ.t0,no=()=>SQ.t0===me&&curId()===id&&CT.ctl&&SQ.want===id;[700,1500,2800].forEach(ms=>setTimeout(()=>{if(no()&&SQ.pz!==false)kick();},ms));
+    /* v225 : titre jamais parti (0:00 / 0:00 alors que le bouton dit « pause ») : rechargé une fois, puis on montre le lecteur officiel */
+    setTimeout(()=>{if(no()&&!CT.dur)try{CT.ctl.loadUri('spotify:track:'+id);CT.ctl.play();[900,2200,3800].forEach(ms=>setTimeout(()=>{if(no()&&SQ.pz!==false)kick();},ms));}catch(e){}},5000);setTimeout(()=>{if(no()&&!(CT.pos>.05)){CT.paused=true;syncUI();if(!document.hidden)showOff(true);}},11000);}}catch(e){}
+  for(let j=1;j<4;j++){const q=SQ.ids[SQ.ord[(SQ.k+j)%n]];if(q)meta(q);}
   syncUI();}
 function sqNext(d,auto){const n=SQ.ord.length;if(auto&&SQ.rp===2)return sqLoad(SQ.k,true);if(d<0&&CT.pos>4){seek(0);return;}
   if(d>0&&SQ.k+1>=n){if(auto&&!SQ.rp){CT.paused=true;SQ.want=null;syncUI();return;}if(SQ.sh)mix();return sqLoad(0,true);}sqLoad(SQ.k+d,true);}
 /* une nouvelle du lecteur officiel : titre en cours, fin du morceau */
-function sqUpd(x){if(x.playingURI)CT.uri=x.playingURI;const pos=(x.position||0)/1000,dur=(x.duration||0)/1000,id=curId();
+function sqUpd(x){SQ.pz=!!x.isPaused&&!x.isBuffering;if(x.playingURI)CT.uri=x.playingURI;const pos=(x.position||0)/1000,dur=(x.duration||0)/1000,id=curId();
   if(SQ.on&&x.playingURI&&x.playingURI!=='spotify:track:'+id&&Date.now()-SQ.t0<4000)return true;   /* encore une nouvelle du morceau d'avant */
   if(SQ.on){const L=SQ.lp;if(!x.isPaused&&pos>.2)SQ.want=null;
     if(L&&!L.p&&L.id===id&&L.dur>5&&L.pos>L.dur-3.2&&x.isPaused&&(pos<.6||pos>=L.dur-1.2)&&Date.now()-SQ.t0>2500){SQ.lp=null;sqNext(1,true);return true;}
@@ -451,6 +462,25 @@ function loginPop(u,then){let w=null;try{w=window.open(u,'kcLogin','width=520,he
    Avant, le lecteur venait de youtube-nocookie.com : cette adresse ne lit jamais la connexion YouTube du navigateur, donc même connecté dans
    un autre onglet on restait un inconnu. Maintenant : www.youtube.com. Si YouTube ne démarre pas, on propose les vraies sorties. */
 function ytWatch(){clearTimeout(CT.wT);const f=CT.yt,r0=CT.raw||0;CT.wT=setTimeout(()=>{if(CT.yt!==f||CT.paused||CT.ps===1||(CT.raw||0)>r0+.5)return;CT.paused=true;ytHelp(true);syncUI();},8000);}
+/* v225 : la roue de chargement ne tourne plus sans fin. YouTube dit « je charge » (état 3) et rien n'avance :
+   4 s → on le relance au même endroit · 11 s → lecteur rechargé à la même seconde (une fois par titre) · 24 s → on propose les vraies sorties. */
+const YS={id:'',n:0,t:0};
+function ytStall(){
+  const d=$('kmu-dock'),now=Date.now(),busy=!!CT.yt&&!CT.paused&&CT.ps===3;if(d)d.classList.toggle('k225-ld',busy);const pl=$('kmu-pill');if(pl)pl.classList.toggle('k225-ld',busy);
+  if(!busy||CT.drag){if(CT.ps===1&&now-(CT.ps0||0)>6000)YS.n=0;return;}
+  const id=CT.vid||'',w=now-Math.max(CT.ps0||0,CT.mv||0);if(YS.id!==id){YS.id=id;YS.n=0;}
+  if(navigator.onLine===false){if(w>4000&&now-YS.t>30000){YS.t=now;notify('Connexion coupée : la musique repart dès qu’Internet revient','err');}return;}
+  if(YS.n===0&&w>4000){YS.n=1;if(CT.raw>.5)ytCmd('seekTo',[CT.raw,true]);ytCmd('playVideo');}
+  else if(YS.n===1&&w>11000){YS.n=2;ytReload();}
+  else if(YS.n===2&&now-(CT.ps0||now)>13000){YS.n=3;ytHelp(true);if(!hid())setMin(false);}
+}
+/* le même titre, à la même seconde, dans un lecteur tout neuf ; la fenêtre reste ouverte ou repliée comme elle était */
+function ytReload(){const it=CT.it,d=$('kmu-dock');if(!it||!CT.yt)return;const mn=!d||d.classList.contains('min'),t=Math.max(CT.raw||0,1.2),v=CT.vid,i=CT.pidx,vt=CT.vt;
+  CT.pos=t;savePos();const s=st();s.at={key:keyOf(it),t:t>2?Math.floor(t):1.2,v:v||null,i:typeof i==='number'?i:null,ts:Date.now()};save(s);
+  clearInterval(CT.ytTimer);CT.yt=null;play(it,true);CT.vt=vt;CT.ps0=Date.now();if(mn)setMin(true);syncUI();}
+addEventListener('online',()=>{if(CT.yt&&!CT.paused&&CT.ps===3){YS.n=1;ytReload();}});
+/* la liste s'ouvre → la connexion à YouTube se prépare, le premier titre part plus vite */
+let PRE=false;function ytPre(){if(PRE)return;PRE=true;['https://www.youtube.com','https://i.ytimg.com','https://www.google.com'].forEach(h=>{const l=document.createElement('link');l.rel='preconnect';l.href=h;document.head.appendChild(l);});}
 function ytHelp(on,gone){const d=$('kmu-dock');if(!d)return;let h=d.querySelector('.k207-yt');if(!on){if(h)h.remove();return;}if(h)return;
   h=document.createElement('div');h.className='k207-yt';h.innerHTML=gone?`<b>Cette vidéo n’est plus disponible</b><span>Passe au titre suivant ou choisis une autre playlist.</span>`:`<b>YouTube ne démarre pas ?</b><span>S’il demande de confirmer que tu n’es pas un robot, connecte-toi une fois : la musique reprend ici, au même endroit.</span><div><button type="button" class="btn btn-p btn-sm" data-y="log">Se connecter</button><button type="button" class="btn btn-g btn-sm" data-y="re">Réessayer</button><button type="button" class="btn btn-g btn-sm" data-y="open">Ouvrir dans YouTube</button></div><small>Ça revient ? Autorise les cookies de youtube.com dans ton navigateur.</small>`;
   h.addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(!b)return;e.stopPropagation();const y=b.dataset.y;
@@ -479,9 +509,9 @@ function play(it,fromUser){
       api.createController(host,{uri:SQ.on?'spotify:track:'+curId():'spotify:'+it.eid.replace('/',':'),width:'100%',height:e.h},c=>{
         done=true;if(CT.it!==it){try{c.destroy();}catch(_){}return;}
         CT.ctl=c;CT.kind='spotify';
-        c.addListener('playback_update',ev=>{const x=ev&&ev.data||{};if(CT.ctl!==c||sqUpd(x))return;CT.paused=!!x.isPaused&&!(SQ.want&&Date.now()-SQ.t0<3000);CT.pos=(x.position||0)/1000;CT.dur=(x.duration||0)/1000;if(CT.vis&&!x.isPaused&&CT.pos>.2)showOff(false);syncUI();});
+        c.addListener('playback_update',ev=>{const x=ev&&ev.data||{};if(CT.ctl!==c||sqUpd(x))return;CT.paused=!!x.isPaused&&!(SQ.want&&Date.now()-SQ.t0<3000);CT.dur=(x.duration||0)/1000;CT.pos=skKeep((x.position||0)/1000,CT.dur);if(CT.vis&&!x.isPaused&&CT.pos>.2)showOff(false);syncUI();});
         if(fromUser){const id=SQ.on?curId():null;SQ.want=id;SQ.t0=Date.now();const no=()=>CT.ctl===c&&!(CT.pos>.05)&&(SQ.on?SQ.want===id&&curId()===id:CT.paused);
-          [400,1200,2600].forEach(ms=>setTimeout(()=>{if(no())try{c.play();}catch(_){}},ms));
+          [400,1200,2600].forEach(ms=>setTimeout(()=>{if(no())kick();},ms));
           setTimeout(()=>{if(no()&&!document.hidden)showOff(true);},7500);}
         const ifr=fr.querySelector('iframe');if(ifr){ifr.setAttribute('allow',e.allow);ifr.style.height=e.h+'px';}
         syncUI();
@@ -493,7 +523,7 @@ function play(it,fromUser){
     const org=/^https?:/.test(location.protocol)?'&origin='+encodeURIComponent(location.origin):'';
     const at=st().at,rs=at&&at.key===keyOf(it)&&at.t>1?at:null;let src=e.src;
     if(rs){if(rs.v){const l=(it.eid.match(/l:(.+)$/)||[])[1];src='https://www.youtube.com/embed/'+encodeURIComponent(rs.v)+'?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&controls=0&fs=0'+(l?'&list='+encodeURIComponent(l)+(rs.i!=null&&rs.i>=0?'&index='+(rs.i+1):''):'');}
-      src+=(src.includes('?')?'&':'?')+'start='+rs.t;CT.pos=rs.t;CT.vid=rs.v;CT.pidx=rs.i;CT.resume=rs.t;CT.raw=null;}
+      src+=(src.includes('?')?'&':'?')+'start='+Math.floor(rs.t);CT.pos=rs.t;CT.vid=rs.v;CT.pidx=rs.i;CT.resume=rs.t;CT.raw=null;}
     const f=plain();
     /* v137 : les gros boutons de YouTube sont cachés (controls=0) : lecture / suivant sont sous la vidéo, ici seulement un petit bouton plein écran */
     {const ov=document.createElement('div');ov.className='kmu-ov';ov.innerHTML='<button type="button" data-m="fs" title="Vidéo en plein écran"><span class="ms">fullscreen</span></button>';fr.appendChild(ov);const cl=document.createElement('div');cl.className='kmu-cl';cl.dataset.m='pp';cl.title='Pause';fr.insertBefore(cl,ov);}
@@ -501,11 +531,20 @@ function play(it,fromUser){
     /* v224 : un clic dans la liste = la musique part (avant : la vidéo s'affichait et il fallait encore appuyer sur ▶). Si le navigateur bloque, on le dit au lieu d'attendre */
     if(fromUser){CT.go=Date.now();setTimeout(()=>{if(CT.yt===f&&CT.go&&CT.ps!==1&&CT.ps!==3){CT.go=0;ytHelp(true);setMin(false);}},11000);}
     f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'kmu',channel:'widget'}),'*');}catch(_){}ytCmd('addEventListener',['onStateChange']);applyVol();setTimeout(applyVol,1200);});
-    let tk=0;CT.ytTimer=setInterval(()=>{if(CT.yt&&!CT.paused&&!CT.drag){CT.pos+=1;syncUI();if(++tk%3===0)savePos();}},1000);
+    let tk=0;CT.ytTimer=setInterval(()=>{ytStall();if(CT.yt&&!CT.paused&&!CT.drag){if(CT.ps===1)CT.pos+=1;syncUI();if(++tk%3===0&&CT.ps===1)savePos();}},1000);   /* v225 : le compteur n'avance que si la musique avance vraiment */
   }else plain();
   const s=st();s.cur=it.id||it.eid;save(s);
   syncUI();volUI();setMin(false);if(fromUser&&hid()&&!SQ.on&&/^(playlist|album|artist)$/.test(it.kind)&&!(window.spGetState&&window.spGetState().on))setTimeout(()=>{if(CT.it===it&&!SQ.on)window.kcMusicShow();},900);
   if(fromUser&&e.yt&&location.protocol==='file:')notify('YouTube peut refuser de jouer quand le site est ouvert depuis un fichier : utilise l’adresse en ligne du site','ok');
+}
+/* v225 : UN SEUL Spotify. Avec un compte relié, une playlist choisie ici part dans TON Spotify (appli, téléphone…) : le même titre partout, et tous les boutons commandent le même lecteur.
+   Avant : elle jouait dans un 2e lecteur caché dans la page → le site et l'appli Spotify n'avaient pas le même titre.
+   Pas de compte relié, aucun appareil Spotify ouvert, ou compte gratuit → le lecteur du site, comme avant. */
+async function start(it){
+  if(isSp(it)&&window.spPlayItem){const L=/^(likes|liste)$/.test(it.kind)?listOf(it):null,m=await window.spPlayItem(it.eid,L);
+    if(m==='ok'){if(CT.it&&isSp(CT.it))stop();else if(PK&&isSp(PK.it))PK=null;if(window.kcMusicYield)window.kcMusicYield();syncUI();return;}
+    if(m==='dev')notify('Spotify n’est ouvert sur aucun appareil : la musique joue dans ce navigateur. Ouvre l’appli Spotify pour avoir le même titre partout.','ok');}
+  play(it,true);
 }
 function stop(){if(window.spCloseNow&&hid())window.spCloseNow();const sp=isSp(CT.it),w=PK;destroyCtl();CT.it=null;PK=null;if(!sp){const s0=st();delete s0.at;save(s0);}const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';d.classList.remove('on');d.classList.add('min');}const s=st();s.cur=null;save(s);const p=$('kmu-pill');if(p)p.remove();syncUI();syncBtn();
   if(w){play(w.it,false);setMin(true);if(CT.yt&&w.vt){CT.vt=w.vt;syncUI();}}}   /* v211 : l'autre lecteur, qui attendait, reste là (en pause) */
@@ -516,7 +555,7 @@ new MutationObserver(()=>{const d=$('kmu-dock');if(d&&!d.classList.contains('min
 let PANEL=null;
 /* v209 : une ligne = la pochette, le nom, une étoile ; toute la ligne lance la musique. Favoris en haut. */
 function rowHTML(it,mine){
-  const cur=st().cur===(it.id||it.eid)&&!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),c=coverOf(it),lk=it.kind==='likes',nm=it.title||((KIND[it.kind]||'Lien')+' '+SVC[it.svc].n),n=(it.svc==='spotify'&&listOf(it)||[]).length;
+  const rem=isSp(it)&&window.spCtxIs&&window.spCtxIs(it.eid),cur=rem||st().cur===(it.id||it.eid)&&!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),c=coverOf(it),lk=it.kind==='likes',nm=it.title||((KIND[it.kind]||'Lien')+' '+SVC[it.svc].n),n=(it.svc==='spotify'&&listOf(it)||[]).length;
   return `<div class="k209-r${cur?' on':''}" data-id="${esc(it.id||it.eid)}" data-def="${mine?'':'1'}" data-e="${esc(it.eid)}">
     <button type="button" class="k209-go" data-k="play" aria-label="${cur?'En cours':'Écouter'} ${esc(nm)}"><span class="k209-cv${lk?' lk':''}">${lk?'<span class="ms f">favorite</span>':c?`<img src="${esc(c)}" alt="" loading="lazy">`:logo(it.svc,24)}<i class="k209-pl"><span class="ms f">${cur?'graphic_eq':'play_arrow'}</span></i></span>
     <span class="k209-tx"><b translate="no">${esc(nm)}</b><small>${logo(it.svc,13)}<span>${cur?'En cours · ':''}${esc(lk?'Ta sélection':KIND[it.kind]||SVC[it.svc].n)}${n?' · '+n+(n>1?' titres':' titre'):''}</span></small></span></button>
@@ -542,18 +581,18 @@ function renderP(){if(PANEL){const sc=PANEL.querySelector('.kmu-p').scrollTop;PA
 function closeP(){if(!PANEL)return;const p=PANEL;PANEL=null;p.classList.remove('open');setTimeout(()=>p.remove(),180);document.removeEventListener('keydown',keyP,true);}
 function keyP(e){if(e.key==='Escape'&&PANEL){e.stopPropagation();closeP();}}
 async function add(raw){
-  {const T=parseTracks(raw);if(T.length>1){const s=st(),it={id:'m'+Date.now().toString(36),svc:'spotify',kind:'liste',eid:'liste/'+Date.now().toString(36),title:'Ma sélection ('+T.length+' titres)',url:''};setList(it.eid,T);s.list.unshift(it);save(s);closeP();setTimeout(()=>play(it,true),60);return;}}
+  {const T=parseTracks(raw);if(T.length>1){const s=st(),it={id:'m'+Date.now().toString(36),svc:'spotify',kind:'liste',eid:'liste/'+Date.now().toString(36),title:'Ma sélection ('+T.length+' titres)',url:''};setList(it.eid,T);s.list.unshift(it);save(s);closeP();setTimeout(()=>start(it),60);return;}}
   const r=parse(raw);
   if(!r){msg('Je ne reconnais pas ce lien. Colle un lien Spotify, Apple Music, Deezer, YouTube ou SoundCloud.',true);return;}
   if(r.err){msg(r.err,true);return;}
   const s=st();let it=s.list.find(x=>x.svc===r.svc&&x.eid===r.eid);
   if(!it){it=Object.assign({id:'m'+Date.now().toString(36),title:''},r);s.list.unshift(it);if(s.list.length>40)s.list.length=40;save(s);}
   msg('');const inp=$('kmu-in');if(inp)inp.value='';
-  closeP();setTimeout(()=>play(it,true),60);
+  closeP();setTimeout(()=>start(it),60);
   if(!it.title){const t=await fetchTitle(it);if(t){const s2=st(),x=s2.list.find(y=>y.id===it.id);if(x){x.title=t;save(s2);renderP();const dt=document.querySelector('#kmu-dock .kmu-dt');if(dt&&st().cur===x.id)dt.textContent=t;}}}
 }
 window.kcMusicOpen=function(ev){
-  if(PANEL){closeP();return;}
+  if(PANEL){closeP();return;}ytPre();
   const p=document.createElement('div');p.className='kmu-pbg';p.id='kmu-panel';
   p.innerHTML='<div class="kmu-p" role="dialog" aria-label="Musique"></div>';
   document.body.appendChild(p);PANEL=p;renderP();
@@ -570,14 +609,14 @@ window.kcMusicOpen=function(ev){
     const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
     if(k==='close'){closeP();return;}
     if(k==='spot'){closeP();if(typeof window.spotifyLogin==='function')window.spotifyLogin();return;}
-    if(k==='stop'){stop();renderP();return;}
+    if(k==='stop'){const rw=b.closest('.k209-r');if(rw&&window.spCtxIs&&window.spCtxIs(rw.dataset.e)){window.spotifyPlayPause();setTimeout(renderP,60);return;}stop();renderP();return;}
     if(k==='send'){const u=likes().map(x=>'https://open.spotify.com/track/'+x.id.slice(3)).join('\n');navigator.clipboard.writeText(u).then(()=>notify('Copié. Dans l’appli Spotify, ouvre une playlist et colle (Ctrl ou Cmd + V)','ok')).catch(()=>notify('Copie refusée par le navigateur','err'));return;}
     /* v224 : supprimer « Mes titres aimés » (la liste du site ; le compte Spotify n'est pas touché). nolk = avec un compte relié, elle ne revient pas au prochain J'aime */
     if(k==='dellk'){kcConfirm('Supprimer « Mes titres aimés » ? La liste disparaît du site. Dans ton compte Spotify, rien ne change.',{ok:'Supprimer',danger:true}).then(y=>{if(!y)return;const s2=st();s2.nolk=1;save(s2);wj('kp_music_l',[]);if(CT.it&&CT.it.kind==='likes')stop();renderP();syncUI();notify('« Mes titres aimés » supprimé','ok');});return;}
     const row=b.closest('.k209-r');if(!row)return;
     const id=row.dataset.id,def=row.dataset.def==='1',s=st();
     const it=id==='likes'?{svc:'spotify',kind:'likes',eid:'likes',title:'Mes titres aimés',url:''}:def?DEF.find(x=>x.eid===id):s.list.find(x=>x.id===id);if(!it)return;
-    if(k==='play'){closeP();setTimeout(()=>play(it,true),60);}
+    if(k==='play'){closeP();setTimeout(()=>start(it),60);}
     else if(k==='maj'){closeP();if(!CT.it||CT.it.eid!==it.eid)play(it,false);SQ.edit=true;setTimeout(()=>window.kcMusicShow(),80);}
     else if(k==='fav'){let x=s.list.find(y=>y.eid===it.eid);if(!x){x=Object.assign({id:'m'+Date.now().toString(36)},it);if(s.cur===it.eid)s.cur=x.id;s.list.unshift(x);}if(x.fav)delete x.fav;else x.fav=Date.now();save(s);renderP();}
     else if(k==='del'){s.list=s.list.filter(x=>x.id!==id);save(s);if(s.cur===id)stop();renderP();}
@@ -588,7 +627,7 @@ window.kcMusicOpen=function(ev){
 window.kcMusicParse=parse;
 /* v220 : mes playlists comme boutons du lecteur (kc-lecteur-raccourcis.js) */
 window.kcMusicLists=()=>st().list.map(x=>({id:x.id,title:x.title||((KIND[x.kind]||'Lien')+' '+SVC[x.svc].n)}));
-window.kcMusicPlayId=id=>{const it=st().list.find(x=>x.id===id);if(it)play(it,true);};
+window.kcMusicPlayId=id=>{const it=st().list.find(x=>x.id===id);if(it)start(it);};
 /* v115 : en revenant sur le site, la dernière vidéo YouTube écoutée revient (repliée, en pause) à l'endroit exact où on l'avait laissée ;
    il suffit d'appuyer sur lecture. (Fermer le lecteur avec ✕ = on oublie.) */
 setTimeout(function back(){try{

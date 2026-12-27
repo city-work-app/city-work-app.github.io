@@ -179,10 +179,10 @@ const goneTxt=n=>n>1?`${n} réponses manquent dans le PDF d’origine`:'1 répon
 function footHTML(){
   const s=sess(),n=S.order.length,A=s?s.answers.filter(Boolean):[],done=A.filter(a=>!a.skipped).length;
   if(S.mode==='sheet'&&!S.done){const p=openPicks().length,ok=A.filter(a=>a.correct).length,bad=A.length-ok;
-    return `<div class="k137-foot"><span>${A.length?`<b>${note20(A)} / 10</b> sur ${pl(A.length,'corrigée')}${p?` · ${pl(p,'cochée')} à corriger`:''}`:`${p} / ${n} réponse${p>1?'s':''} cochée${p>1?'s':''}`}</span>
+    return `<div class="k137-foot"><span>${A.length?`<i class="k225-sc"><b>${note20(A)} / 10</b> sur </i>${pl(A.length,'corrigée')}${p?` · ${pl(p,'cochée')} à corriger`:''}`:`${p} / ${n} réponse${p>1?'s':''} cochée${p>1?'s':''}`}</span>
       <span class="k145-fb">${bad?`<button type="button" class="btn btn-g" data-k137="err" title="Aller à mes erreurs, l’une après l’autre"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="fix"><span class="ms">fact_check</span>${exam(s)||p>=n-A.length?'Corriger ma copie':'Me corriger'}</button></span></div>`;}
   const all=s&&s.answers.length>=n,bad=A.filter(a=>!a.correct).length;
-  return `<div class="k137-foot${all?' all':''}"><span>${done} / ${n} répondue${done>1?'s':''}${s?' · '+s.correct+' juste'+(s.correct>1?'s':''):''}${all?` · <b>${note20(A,n)} / 10</b>`:''}</span><span class="k145-fb">${bad&&all?`<button type="button" class="btn btn-g" data-k137="err"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="end"><span class="ms">flag</span>${all?'Voir les résultats':'Terminer'}</button></span></div>`;
+  return `<div class="k137-foot${all?' all':''}"><span>${done} / ${n} répondue${done>1?'s':''}${s?'<i class="k225-sc"> · '+s.correct+' juste'+(s.correct>1?'s':'')+'</i>':''}${all?` · <b>${note20(A,n)} / 10</b>`:''}</span><span class="k145-fb">${bad&&all?`<button type="button" class="btn btn-g" data-k137="err"><span class="ms">cancel</span>Erreurs (${bad})</button>`:''}<button type="button" class="btn btn-p" data-k137="end"><span class="ms">flag</span>${all?'Voir les résultats':'Terminer'}</button></span></div>`;
 }
 const TOPT={now:'<b>Liste</b> · coche, la correction s’affiche, puis descends à la suivante',theme:'<b>Feuille d’examen</b> · corrigée à la fin de chaque thème, ou dès que tu cliques sur « Me corriger »',end:'<b>Feuille d’examen</b> · corrigée à la fin, ou dès que tu cliques sur « Me corriger »'};
 function renderList(){

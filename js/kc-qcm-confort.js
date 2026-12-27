@@ -195,13 +195,16 @@ function qeRm(k){const S=S3();if(S&&S.byKey('quiz',k))S.pinKey('quiz',k,false);i
   document.querySelectorAll('[data-qe="'+k+'"]').forEach(e=>{delete e.dataset.qe;const m=e.querySelector(':scope>.kc-tb-rm');if(m)m.remove();});qoApply();qeDeco();qePop(QE&&QE.pop);}
 function qeAdd(k){const S=S3();if(qbHidden().includes(k))qeSave(qbHidden().filter(x=>x!==k));if(S&&S.byKey('quiz',k))S.pinKey('quiz',k,true);
   const o=qoGet().filter(x=>x!==k),q=o.indexOf('quit');o.splice(q<0?o.length:q,0,k);SS(QOK,JSON.stringify(o));qoApply();qeDeco();qePop(true);}
+/* v225 : ce réglage a-t-il quelque chose à montrer ou à cacher sur la question affichée ? (chaque affichage a ses propres boutons) */
+const QS={title:'.kq-mode',prog:'.kq-pbar',count:'#qn,#k137-L .k137-n',score:'#qsc,#k137-L .k225-sc',badges:'.kq-badges>*,#k137-L .k146-oc,#k137-L .k145-th',mtr:'.kq-mini .k138-trw,#k137-L .k210-tr',mcr:'#kq-crs-btn,#k137-L .k145-go',mfav:'.kq-mini .kq-fav,#k137-L [data-fav]',mboy:'.kq-mini .kq-boy,#k137-L [data-drop]'};
+function qfHere(k){const b=document.body,c='kqh-'+k,h=b.classList.contains(c);if(h)b.classList.remove(c);const z=document.querySelector('#screen-quiz'),ok=!!z&&!!QS[k]&&[...z.querySelectorAll(QS[k])].some(e=>e.getClientRects().length&&e.offsetWidth>1);if(h)b.classList.add(c);return ok;}
 function qePop(on){
   let p=$('kq-qe-pop');if(QE)QE.pop=!!on;if(!on||!QE){if(p)p.remove();return;}
   const a=$('kq-qe-add'),h=qbHidden(),ph=S3()&&S3().phone(),free=qoGet().filter(k=>!inQb(k)&&!(ph&&!h.includes(k))&&(qeEl(k)||k==='voice'||k==='sp'));if(!p){p=document.createElement('div');p.id='kq-qe-pop';p.className='kh-epop kqe-pop';document.body.appendChild(p);}
   const rw=k=>{const d=QO.find(x=>x[0]===k);return `<button type="button" class="kh-epop-i" data-qadd="${k}"><span class="ms">${d[1]}</span><span>${esc(d[2])}</span><span class="ms kh-epop-p">add</span></button>`;};
   const top=p.scrollTop;
   p.innerHTML=`<div class="kh-epop-t">À ajouter dans la barre</div>${free.length?free.map(rw).join(''):'<p class="kh-epop-e">Tout est déjà dans la barre.</p>'}<div class="kh-epop-t">Autour de la question</div>`
-    +QF.map(d=>`<label class="kh-epop-i kqe-l"><span class="ms">${d[1]}</span><span>${esc(d[2])}</span><span class="kp-switch"><input type="checkbox" data-qf="${d[0]}"${h.includes(d[0])?'':' checked'}><span></span></span></label>`).join('');
+    +QF.map(d=>`<label class="kh-epop-i kqe-l"><span class="ms">${d[1]}</span><span>${esc(d[2])}<small class="k225-no"${qfHere(d[0])?' hidden':''}>pas sur cette question</small></span><span class="kp-switch"><input type="checkbox" data-qf="${d[0]}"${h.includes(d[0])?'':' checked'}><span></span></span></label>`).join('');
   p.style.maxHeight=(innerHeight-16)+'px';const r=a.getBoundingClientRect(),y=Math.max(8,Math.min(r.bottom+10,innerHeight-p.offsetHeight-8));
   p.style.top=Math.round(y)+'px';p.style.left=Math.round(Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left+r.width/2-p.offsetWidth/2)))+'px';p.scrollTop=top;
 }
@@ -235,7 +238,7 @@ document.addEventListener('click',e=>{if(!QE)return;const t=e.target;if(!t.close
   if(t.closest('[data-qe-r]')){SS(QBK,'[]');SS(QOK,'[]');const S=S3();if(S)['view','voice','amb','pal','edit','mus'].forEach(k=>S.pinKey('quiz',k,false));qbApply();qoApply();document.querySelectorAll('#screen-quiz [data-qe]').forEach(x=>{const m=x.querySelector(':scope>.kc-tb-rm');if(m)m.remove();});qeDeco();qePop(QE.pop);return;}
   const a=t.closest('[data-qadd]');if(a){qeAdd(a.dataset.qadd);return;}
   if(!t.closest('#kq-bar'))return;e.preventDefault();e.stopPropagation();const m=t.closest('[data-qrm]');if(m)qeRm(m.dataset.qrm);else if(t.closest('#kq-qe-add'))qePop(!QE.pop);},true);
-document.addEventListener('change',e=>{const i=QE&&e.target.closest&&e.target.closest('[data-qf]');if(!i)return;const h=qbHidden().filter(x=>x!==i.dataset.qf);if(!i.checked)h.push(i.dataset.qf);qeSave(h);},true);
+document.addEventListener('change',e=>{const i=QE&&e.target.closest&&e.target.closest('[data-qf]');if(!i)return;const h=qbHidden().filter(x=>x!==i.dataset.qf);if(!i.checked)h.push(i.dataset.qf);qeSave(h);const r=i.closest('.kqe-l'),o=r&&r.querySelector('.k225-no');if(o)o.hidden=qfHere(i.dataset.qf);},true);
 document.addEventListener('keydown',e=>{if(QE&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(QE.pop)qePop(false);else qeOn(false);}},true);
 window.kcQbarEdit=qeOn;
 qbApply();

@@ -1641,11 +1641,23 @@ body.kh-editing .topbar [data-tb="a:edit"]{background:var(--kc-primary)!importan
 .ah-menu{max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain}
 @media (max-width:640px){.k224-in{padding:0 0 10px 10px}}
 
-/* ▌ plein écran : la page grandit comme une fenêtre qui s'ouvre (kc-transitions.js, v224) */
-#kfs{position:fixed;inset:0;z-index:2147483000;overflow:hidden;pointer-events:none;contain:strict}
-#kfs>i{position:absolute;inset:0;background:var(--kc-bg);will-change:transform}
-#kfs.up>i{box-shadow:0 0 0 100vmax var(--kc-bg),0 0 0 1px var(--kc-border)}
+/* ▌ plein écran : un voile qui s'installe puis s'efface, rien ne bouge (kc-transitions.js, v225) */
+#kfs{position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:var(--kc-bg);will-change:opacity;contain:strict}
 
 /* ▌ question « hors cours » : les lettres restent cliquables (v224) */
 .k137-q.pdfo .k137-o.lk,.k137-q.pdfo .k137-o.lk>span:not(.ms){cursor:pointer}
 .k137-q.pdfo .k137-o.lk:hover{outline:1.5px solid color-mix(in srgb,var(--kc-ink) 38%,transparent);outline-offset:-1px}
+
+/* ▌ « Autour de la question » : chaque interrupteur agit aussi dans la liste et la feuille d'examen (v225) — boutons de cardHTML / footHTML, kc-affichage-qcm.js */
+.k225-sc{font-style:normal}
+body.kqh-mtr #k137-L .k210-tr,body.kqh-mcr #k137-L .k145-go,body.kqh-mfav #k137-L [data-fav],body.kqh-mboy #k137-L [data-drop],body.kqh-count #k137-L .k137-n,body.kqh-badges #k137-L :is(.k146-oc,.k145-th),body.kqh-score #k137-L .k225-sc{display:none!important}
+
+/* ▌ YouTube charge : un rond qui tourne sur ▶, plus jamais un temps qui avance dans le vide (v225, ytStall dans kc-music.js) */
+.k225-ld :is(.kmu-ppb,.kmu-pl-pp){position:relative}
+.k225-ld :is(.kmu-ppb,.kmu-pl-pp)::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2.5px solid transparent;border-top-color:var(--kc-primary);animation:k225r .9s linear infinite;pointer-events:none}
+@keyframes k225r{to{transform:rotate(1turn)}}
+
+/* ▌ surlignage sur un fond coloré : la ligne est peinte en entier dans .k142-sol, le surlignage d'origine s'efface mais reste cliquable (v225, litLine dans kc-pdf-lecteur.js) */
+.k225-lt{opacity:0!important}
+.k142-sol canvas{border-radius:3.5px}
+.kqe-l .k225-no{display:block;font-size:11.5px;line-height:1.2;font-weight:400;color:var(--kc-ink-2)}.kqe-l .k225-no[hidden]{display:none}

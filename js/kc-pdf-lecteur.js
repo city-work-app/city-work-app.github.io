@@ -96,7 +96,9 @@ function fixText(s){
   return String(s||'').replace(/([a-záéíóúüñ])([}])(?=[a-záéíóúüñ])/g,'$1tí')
     .replace(/([a-záéíóúüñ])M(?=[a-záéíóúüñ])/g,'$1tí')
     .replace(/([a-záéíóúüñ])([ECH])(?=[a-záéíóúüñ]{1,})/g,'$1ti')
-    .replace(/\b([EC])(empo|enen?|ene|po|pos)\b/g,(m,a,b)=>'ti'+b)
+    .replace(/\b([ECJZX])(empos?|enen?|pos?|enden?)\b/g,(m,a,b)=>'ti'+b)
+    /* v225 : autres codages de « ti » / « tí » : « sensiJvo », « audiZvo », « es\\mulos », « esXmulos » */
+    .replace(/([a-záéíóúüñ]*[a-záéíóúüñ]{2})[JZX\\](?=([a-záéíóúüñ]+))/g,(m,a,b)=>a+(/^(mulos?)$/.test(b)&&/es$/.test(a)||/^culos?$/.test(b)&&/ar$/.test(a)||/^as?$/.test(b)&&/(?:pa|garan)$/.test(a)?'tí':'ti'))
     .replace(/\s+/g,' ').trim();
 }
 const MC=D.createElement('canvas').getContext('2d');
@@ -1135,12 +1137,12 @@ function wordMark(el,T,x,y){
     if(d){const {K}=trToks(el,d),i=trTok(K,x,y,b.width/b.height),r=i>=0&&K[i].F.find(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]),lay=el.querySelector('.k91-ed');
       if(!r||!lay){if(WMK)WMK.style.display='none';return;}
       if(!WMK||WMK.parentNode!==lay){if(WMK)WMK.remove();WMK=D.createElement('div');WMK.className='k166-w';lay.appendChild(WMK);}
-      WMK.style.cssText=pos([r[0]-.001,r[1],r[2]+.001,r[3]])+';--c:'+(ED.tool==='hl'?ED.c:'#2f7bff');return;}}
+      WMK.style.cssText=pos([r[0]-.001,r[1],r[2]+.001,r[3]])+';--c:'+(ED.on&&ED.tool==='hl'?ED.c:'#2f7bff');return;}}
   let w=null;if(T&&!PD&&ED.on&&!ED.editId){const l=lineAim(T,x,y);if(l&&lineGap(T,l,x,y)<l.h*T.H*.12)w=l.w.find(q=>x>=q.x0&&x<=q.x1)||null;}
   if(!w){if(WMK)WMK.style.display='none';return;}
   const lay=el.querySelector('.k91-ed');if(!lay)return;
   if(!WMK||WMK.parentNode!==lay){if(WMK)WMK.remove();WMK=D.createElement('div');WMK.className='k166-w';lay.appendChild(WMK);}
-  const R=lineRects(T,[w])[0];WMK.style.cssText=pos(R)+';--c:'+(ED.tool==='hl'?ED.c:'#2f7bff');
+  const R=lineRects(T,[w])[0];WMK.style.cssText=pos(R)+';--c:'+(ED.on&&ED.tool==='hl'?ED.c:'#2f7bff');
 }
 /* v93 : un appui dans la marge, à hauteur d'une ligne de texte, part quand même de cette ligne (avant : cadre libre → mots oubliés) */
 function lineAt(T,y){let best=null,bd=1e9;T.lines.forEach(l=>{const d=y<l.y0?l.y0-y:y>l.y1?y-l.y1:0;if(d<bd){bd=d;best=l;}});return bd<.0035?best:null;}
@@ -1941,15 +1943,46 @@ function whiten(cv,r,IM){
   const o=D.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').putImageData(im,0,0);
   o.style.cssText=`left:${x0/W*100}%;top:${y0/H*100}%;width:${w/W*100}%;height:${h/H*100}%`;o._light=light;return o;
 }
+/* v225 : TEXTE CLAIR SUR FOND COLORÉ (case verte, bandeau foncé, page en image) → la ligne surlignée est peinte d'un seul coup : la couleur du surligneur, les lettres en noir,
+   sur toute leur hauteur. Le surlignage d'origine devient invisible (.k225-lt, il reste cliquable).
+   Avant : fond blanchi puis couleur par-dessus → haut des lettres coupé, bords blancs, et la ligne d'à côté restait vert foncé.
+   null = pas ce cas (fond blanc, texte foncé, photo…) → whiten() ou rien, comme avant. */
+function litLine(cv,r,col){
+  if(r[3]-r[1]>.11)return null;const W=cv.width,H=cv.height,h0=Math.round((r[3]-r[1])*H),ex=Math.round(Math.min(h0,70)*.42),px=Math.max(1,Math.round(h0*.05));
+  const x0=Math.max(0,Math.round(r[0]*W)-px),x1=Math.min(W,Math.round(r[2]*W)+px),ty=Math.round(r[1]*H),Y0=Math.max(0,ty-ex),Y1=Math.min(H,ty+h0+ex),w=x1-x0,h=Y1-Y0;if(w<10||h0<6||w*h>4e6)return null;
+  let im;try{im=cv.getContext('2d').getImageData(x0,Y0,w,h);}catch(e){return null;}
+  const A=im.data;if(A[3]<250||A[(w*h-1)*4+3]<250)return null;
+  const at=(x,y)=>{const i=(y*w+x)*4;return [A[i],A[i+1],A[i+2]];},a=ty-Y0,b=a+h0,sx=Math.max(1,Math.floor(w/220)),sy=Math.max(1,Math.floor(h0/24));
+  const smp=(xa,xb)=>{const o=[];for(let x=xa;x<xb;x+=sx)for(let y=a;y<b;y+=sy)o.push(at(x,y));return o;},all=smp(0,w),c=modeColor(all),L=lumi(c);if(L>=228||Math.min(c[0],c[1],c[2])>225)return null;
+  /* même fond du début à la fin, texte plus clair que lui */
+  for(let k=0;k<3;k++){const m=modeColor(smp(Math.floor(w*k/3),Math.floor(w*(k+1)/3)));if(m.share<.25||dst(m,c)>58)return null;}
+  let bg=0,li=0,da=0;const hs=[],T0=Math.max(16,(255-L)*.22);all.forEach(q=>{const l=lumi(q);if(l>L+T0){li++;hs.push(l);}else if(l<L-34)da++;else if(dst(q,c)<72)bg++;});const n=all.length;
+  if(bg/n<.42||li/n<.03||li/n>.52||da>li*.6)return null;
+  hs.sort((p,q)=>p-q);const hi=hs[Math.floor(hs.length*.9)];if(hi-L<24)return null;
+  /* hauteur des lettres : on monte / descend jusqu'à la première rangée sans lettre (au plus 40 % de la ligne) */
+  const row=y=>{let k=0;for(let x=0;x<w;x++)if(lumi(at(x,y))>L+Math.max(14,(hi-L)*.35))k++;return k/w;},same=y=>{let k=0,t=0;for(let x=0;x<w;x+=2){t++;const q=at(x,y);if(dst(q,c)<72||lumi(q)>L+10)k++;}return k/t>.9;};
+  const edge=(y,d,end)=>{let k=y;while(k!==end&&row(k)>.0025){if(!same(k))return y;k+=d;}return k===end?y:k;};
+  let ya=edge(a,-1,-1),yb=edge(b-1,1,h);if(ya>0&&ya<a&&same(ya-1))ya--;if(yb<h-1&&yb>b-1&&same(yb+1))yb++;const hh=yb-ya+1,D0=[24,24,28];
+  const o=D.createElement('canvas');o.width=w;o.height=hh;const g=o.getContext('2d'),out=g.createImageData(w,hh),Z=out.data,lo=L+(hi-L)*.12,sp=Math.max(12,(hi-L)*.72);
+  for(let y=0;y<hh;y++)for(let x=0;x<w;x++){const i=((y+ya)*w+x)*4,j=(y*w+x)*4,t=clamp((.299*A[i]+.587*A[i+1]+.114*A[i+2]-lo)/sp,0,1);for(let q=0;q<3;q++)Z[j+q]=col[q]+(D0[q]-col[q])*t;Z[j+3]=255;}
+  g.putImageData(out,0,0);o.className='k225-l';o.style.cssText=`left:${x0/W*100}%;top:${(Y0+ya)/H*100}%;width:${w/W*100}%;height:${hh/H*100}%`;return o;
+}
+/* couleur affichée d'un surlignage sur du blanc (couleur × transparences) */
+function hlSeen(x,el){if(x._hc)return x._hc;let o=1;for(let n=x;n&&n!==el;n=n.parentElement)o*=+getComputedStyle(n).opacity;const m=(getComputedStyle(x).backgroundColor.match(/[\d.]+/g)||[]).map(Number);if(m.length<3)return null;
+  const a=(m[3]==null?1:m[3])*o;if(a<.08)return null;return x._hc=m.slice(0,3).map(v=>Math.round(255+(v-255)*Math.min(1,a)));}
 const SOLT=new WeakMap(),SOLS='.k93-hlg>i,.kst-ov .kst-hl:not(.srch),.ca-ov .ca-mk:not(.ca-hit),.k140-an>i';
 function solid(el,IM){
   if(!el||!el.isConnected)return;const cv=el.querySelector('canvas');let lay=el.querySelector('.k142-sol');
   if(!cv||!cv.width||cv._busy||!(el.dataset.r||el.dataset.done)){if(lay)lay.remove();el._solK='';return;}
-  let seen=[];const R=[];const dim=el.closest('#kst.k202,.k96-hlhid'),hdn=el.closest('.k96-hlhid');[...el.querySelectorAll(SOLS)].forEach(x=>{if(hdn&&(hdn.id==='ca-viewer'||x.parentElement.classList.contains('k93-hlg'))||x._hm&&/^linear/.test(x._hm)||dim&&x.parentElement.classList.contains('k140-an'))return;const r=stR(x);if(!(r[2]-r[0]>.004&&r[3]-r[1]>.003))return;rSub([r],seen).forEach(q=>{if(q[2]-q[0]>.004&&q[3]-q[1]>.003)R.push(q);});seen.push(r);});
-  {const H=edList(el.dataset.doc||'study').filter(o=>o.p===+el.dataset.p&&(o.t==='wo'||o.t==='img'));if(H.length)for(let i=R.length-1;i>=0;i--){const x=(R[i][0]+R[i][2])/2,y=(R[i][1]+R[i][3])/2;if(H.some(o=>o.rects?o.rects.some(r=>inR(r,x,y)):inR([o.x,o.y,o.x+o.w,o.y+o.h],x,y)))R.splice(i,1);}}   /* v162 : la page dessous est cachée à cet endroit */
+  let seen=[];const R=[],XR=[];const dim=el.closest('#kst.k202,.k96-hlhid'),hdn=el.closest('.k96-hlhid');[...el.querySelectorAll(SOLS)].forEach(x=>{if(hdn&&(hdn.id==='ca-viewer'||x.parentElement.classList.contains('k93-hlg'))||x._hm&&/^linear/.test(x._hm)||dim&&x.parentElement.classList.contains('k140-an'))return;const r=stR(x);if(!(r[2]-r[0]>.004&&r[3]-r[1]>.003))return;XR.push({x,r,k:r.map(v=>v.toFixed(4)).join()});rSub([r],seen).forEach(q=>{if(q[2]-q[0]>.004&&q[3]-q[1]>.003)R.push(q);});seen.push(r);});
+  {const H=edList(el.dataset.doc||'study').filter(o=>o.p===+el.dataset.p&&(o.t==='wo'||o.t==='img'));if(H.length)for(let i=R.length-1;i>=0;i--){const x=(R[i][0]+R[i][2])/2,y=(R[i][1]+R[i][3])/2;if(H.some(o=>o.rects?o.rects.some(r=>inR(r,x,y)):inR([o.x,o.y,o.x+o.w,o.y+o.h],x,y)))R.splice(i,1);}if(H.length)for(let i=XR.length-1;i>=0;i--){const q=XR[i].r,x=(q[0]+q[2])/2,y=(q[1]+q[3])/2;if(H.some(o=>o.rects?o.rects.some(r=>inR(r,x,y)):inR([o.x,o.y,o.x+o.w,o.y+o.h],x,y)))XR.splice(i,1);}}   /* v162 : la page dessous est cachée à cet endroit */
+  const lt=()=>{const Z=el._lt||new Set(),on=new Set(XR.filter(q=>Z.has(q.k)).map(q=>q.x));el.querySelectorAll('.k225-lt').forEach(x=>{if(!on.has(x))x.classList.remove('k225-lt');});on.forEach(x=>{if(!x.classList.contains('k225-lt'))x.classList.add('k225-lt');});};
   const key=cv.width+'|'+R.map(r=>r.map(v=>v.toFixed(4)).join()).join(';');
-  if(el._solK===key&&el._solC===cv&&(lay||!el._solN))return;el._solK=key;el._solC=cv;
-  const O=R.slice(0,160).map(r=>whiten(cv,r,IM)).filter(Boolean);el._solN=O.length;
+  if(el._solK===key&&el._solC===cv&&(lay||!el._solN)){lt();return;}el._solK=key;el._solC=cv;
+  /* v225 : d'abord les lignes claires sur fond coloré, une par une ; ce qui est peint n'est plus blanchi */
+  const O=[],PT=[];el._lt=new Set();XR.slice(0,160).forEach(q=>{const own=q.x.classList.contains('k225-lt')?q.x._hc:null;if(PT.length&&rSub([q.r],PT).reduce((a,z)=>a+(z[2]-z[0])*(z[3]-z[1]),0)<(q.r[2]-q.r[0])*(q.r[3]-q.r[1])*.12){el._lt.add(q.k);return;}
+    const col=own||hlSeen(q.x,el);if(!col)return;const o=litLine(cv,q.r,col);if(o){O.push(o);PT.push(q.r);el._lt.add(q.k);}});
+  O.push(...(PT.length?rSub(R,PT).filter(q=>q[2]-q[0]>.004&&q[3]-q[1]>.003):R).slice(0,160).map(r=>whiten(cv,r,IM)).filter(Boolean));el._solN=O.length;lt();
   if(!O.length){if(lay)lay.remove();return;}
   if(!lay){lay=D.createElement('div');lay.className='k142-sol';}
   lay.replaceChildren(...O);if(lay.previousElementSibling!==cv)cv.after(lay);
@@ -2240,6 +2273,57 @@ function txTight(el,o,nl){
   go();const f=o.fam&&fontReady(o.fam);if(f&&!f.ok)f.p.then(go);
 }
 const TSBK=new Map();   /* v174 : traduction à remettre si rien n'a été changé */
+/* un paragraphe du PDF → ses morceaux (gras, couleurs, surlignages) et la couleur de base ; trd = sa traduction affichée */
+function ctRich(g,trd){
+  const hex=c=>'#'+c.map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('');
+  let base=hex(g.ink);const PT=trd?trd.map(x=>({t:x.t,st:(g.runs[Math.max(0,x.i)]||g.runs[0]).st})).filter(x=>x.t):null,rich=(PT||g.runs).map((r,i)=>{const st=r.st,o={t:(i&&!PT?' ':'')+r.t,b:!!(st.b||st.eb)};if(st.fg&&(!isDark(st.fg)||(st.bg&&lumi(st.bg)<110)))o.c=hex(st.fg);if(st.i)o.i=1;if(st.u)o.u=st.u;if(st.s)o.s=st.s;const h=hlOf(st,g.cover);if(h)o.h=hex(h);if(st.eh){o.h=ehMix(st.eh);o.hc=st.ec;}return o;});
+  if(rich.length&&rich[0].c&&rich.every(r=>r.c===rich[0].c)){base=rich[0].c;rich.forEach(r=>delete r.c);}
+  return {base,rich};
+}
+/* les surlignages posés sur ces mots passent dans le texte repris : ils quittent la page (all = mots repris, body = mots recopiés, R = leurs cadres) */
+function ctMarks(doc,p,T,all,body,R){
+  edList(doc).filter(m=>m.p===p&&['hl','ul','st','bd'].includes(m.t)&&m.rects&&body.some(w=>hitW(m,w))).forEach(m=>{const ar=q=>q.reduce((a,r)=>a+(r[2]-r[0])*(r[3]-r[1]),0),lf=m.zone?rSub(m.rects,R):null,keep=lf?(ar(lf)>ar(m.rects)*.5?lf:[]):lineRects(T,T.words.filter(w=>hitW(m,w)&&!all.includes(w)));if(keep.length)m.rects=keep;else m._del=1;});
+  VV().P.ed[doc]=edList(doc).filter(m=>!m._del);
+}
+/* v225 : un cadre tracé sur plusieurs textes (touche Option / Alt, ou cadre à côté du texte) → UN SEUL texte à écrire, avec ses lignes, ses lettres A B C D, son gras et ses couleurs.
+   Avant : le cadre devenait une photo. Une ligne à moitié dans le cadre est prise en entière. Un texte déjà modifié dans le cadre est repris aussi.
+   false = pas (assez) de texte : photo, dessin, schéma → l'appelant en fait une image comme avant. force = Option : dès qu'il y a du texte et pas une photo dessous. */
+async function ctJoin(el,r,force){
+  const B=await ctBlocks(el);if(!B)return false;const {T,X}=B,doc=el.dataset.doc,p=+el.dataset.p,PG=edList(doc).filter(o=>o.p===p),wo=PG.filter(o=>o.t==='wo');
+  const OLD=PG.filter(o=>o.t==='tx'&&o.text&&inR(r,o.x+Math.min(o.w,.3)/2,o.y+(o.h||.02)/2));
+  /* 1. les lignes prises, bloc par bloc */
+  let L=[];(await ctList(el)).filter(k=>k.t==='tx').forEach((k,bi)=>k.lines.forEach(l=>{const free=l.w.filter(w=>!wo.some(o=>hitW(o,w))),inn=free.filter(w=>inZone(r,w.x0,w.y0,w.x1,w.y1));
+    if(inn.length)L.push({l,bi,w:inn.length>=free.length*.45?free:inn,x1:Math.max(...k.lines.map(q=>q.x1)),x0:Math.min(...k.lines.map(q=>q.x0))});}));
+  const N=L.reduce((a,q)=>a+q.w.length,0);if(!N&&!OLD.length)return false;
+  /* 2. photo ou dessin ? */
+  const ar=q=>Math.max(0,q[2]-q[0])*Math.max(0,q[3]-q[1]),A=ar(r)||1,im=Math.max(0,...(await pageImgs(doc,p)).map(q=>ar([Math.max(q[0],r[0]),Math.max(q[1],r[1]),Math.min(q[2],r[2]),Math.min(q[3],r[3])])/A)),real=L.reduce((a,q)=>a+q.w.filter(w=>!w.ocr).length,0),ink=L.reduce((a,q)=>a+q.w.reduce((s,w)=>s+(w.x1-w.x0)*(w.y1-w.y0),0),0)/A;
+  if(!OLD.length&&(im>.5&&(real<3||!force&&ink<.12)||!force&&ink<.06))return false;
+  /* 3. « A) » seul dans sa colonne → au début de la ligne d'en face */
+  const cy=q=>(q.l.y0+q.l.y1)/2;L=L.filter(q=>{if(q.w.length!==1||!(BULT.test(q.w[0].t.trim())||/^[A-H][.)]?$/.test(q.w[0].t.trim())))return true;const f=L.filter(z=>z!==q&&z.w[0].x0>=q.w[0].x1-.002&&Math.abs(cy(z)-cy(q))<(q.l.y1-q.l.y0)*.7).sort((a,b)=>a.w[0].x0-b.w[0].x0)[0];if(!f)return true;f.w=q.w.concat(f.w);f.lab=1;return false;});
+  /* 4. paragraphes : une ligne qui continue la précédente reste dans la même phrase ; un A. / une puce / une fin de paragraphe → nouvelle ligne */
+  const G=[];L.forEach((q,i)=>{const a=L[i-1],t=q.w[0].t.trim(),flow=a&&/^\p{Ll}/u.test(t)&&!/^[a-h][.)]$/.test(t)&&!/[.:;!?]$/.test(a.w[a.w.length-1].t)&&Math.abs(a.l.x0-q.l.x0)<.012&&q.l.y0-a.l.y1<(q.l.y1-q.l.y0),nw=!a||a.bi!==q.bi&&!flow||q.lab||BUL.test(t)||BUL2.test(t)&&q.w.length>1||/^[A-Ha-h][.)]$/.test(t)||a.l.x1<a.x1-(a.x1-a.x0)*.2;if(nw)G.push([]);G[G.length-1].push(...q.w);});
+  const S=await wordStyles(el,doc,p,T),P=G.map(ws=>({g:prepGroup(T,ws,S,X),ws})).filter(q=>q.g);if(!P.length&&!OLD.length)return false;
+  const ids=new Set(P.flatMap(q=>q.g.wi)),TI=TS.filter(t=>t.doc===doc&&t.p===p&&!t.off&&t.idx.some(i=>ids.has(i))),tds=tdState(),lg=TI[0]?TI[0].lang:tds&&tds[doc]?tds.lang:null;
+  if(lg&&P.length){try{await translateGroups(P.map(q=>q.g),lg,null,TRS.eng);P.forEach(q=>{if(q.g.parts&&q.g.parts.some(x=>x.t.trim()))q.trd=q.g.parts;});}catch(e){}}
+  /* 5. un seul texte, dans l'ordre de lecture */
+  P.forEach(q=>{const c=ctRich(q.g,q.trd),b=q.g.bullet,t=b?fixText(b.t.trim()):'';q.base=c.base;q.rich=c.rich;q.y=q.g.r[1];q.x0=Math.min(...q.ws.map(w=>w.x0));q.n=q.ws.length;
+    if(b)q.rich.unshift({t:(/^[\w(]/.test(t)||/[-–—*→]/.test(t)?t:'•')+' ',b:!!(q.rich[0]||{}).b});});
+  OLD.forEach(o=>{const q={old:o,base:o.color,rich:(o.rich&&o.rich.length?o.rich:[{t:o.text,b:!!o.bold}]).map(x=>Object.assign({b:!!o.bold},x)),y:o.y,x0:o.x,n:o.text.split(/\s+/).length},i=P.findIndex(z=>z.y>o.y+.004);i<0?P.push(q):P.splice(i,0,q);});
+  const cnt=new Map();P.forEach(q=>cnt.set(q.base,(cnt.get(q.base)||0)+q.n));const base=[...cnt.entries()].sort((a,b)=>b[1]-a[1])[0][0];
+  P.forEach((q,i)=>{if(q.base!==base)q.rich.forEach(x=>{if(!x.c)x.c=q.base;});if(i<P.length-1&&q.rich.length)q.rich[q.rich.length-1].t+='\n';});
+  const rich=P.flatMap(q=>q.rich),text=rich.map(x=>x.t).join(''),main=P.slice().sort((a,b)=>b.n-a.n),mg=(main.find(q=>q.g)||{}).g,mo=main[0].old||main.find(q=>q.old)&&main.find(q=>q.old).old,id=uid();
+  /* 6. l'original est caché ligne par ligne, avec la couleur de fond de chaque paragraphe */
+  edPush(doc);ED.undo[ED.undo.length-1].g=id;
+  P.filter(q=>q.g).forEach(q=>{const body=q.ws.filter(w=>!(S[w.i]&&S[w.i].wo)),R=lineRects(T,body).map(z=>[z[0]-.002,z[1]-.0015,z[2]+.002,z[3]+.0015]);ctMarks(doc,p,T,body,body,R);edAdd(doc,{t:'wo',p,rects:R,bg:rgb(q.g.cover),g:id},true);});
+  const og=new Set(OLD.map(o=>o.g).filter(Boolean));VV().P.ed[doc]=edList(doc).filter(m=>!OLD.includes(m)&&!OLD.some(o=>o.id===m.id));edList(doc).forEach(m=>{if(m.t==='wo'&&og.has(m.g))m.g=id;});
+  TI.forEach(t=>tsRemove(t,true));if(TI.length)sgSync(el);
+  const bl=[...new Set(P.filter(q=>q.g).flatMap(q=>q.ws.map(w=>Math.round(((T.lines[w.li]||{}).bl||w.y1)*2000)/2000)))].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>.003);
+  const h=mg?mg.h:0,fs=mg?h*(famOf(mg.fnf||mg.font,mg.fn)?.995:.97):mo.fs,dif=bl.slice(1).map((v,i)=>v-bl[i]).sort((a,b)=>a-b),lh=clamp(dif.length&&!OLD.length?(bl[bl.length-1]-bl[0])/(bl.length-1)<dif[dif.length>>1]*1.6?(bl[bl.length-1]-bl[0])/(bl.length-1):dif[dif.length>>1]:fs*1.3,fs*1.05,fs*2.2);
+  const x0=Math.min(...P.map(q=>q.x0)),y0=Math.min(...P.map(q=>q.y)),x1=Math.max(...P.map(q=>q.g?q.g.r[2]:q.old.x+q.old.w)),nl=bl.length||text.split('\n').length;
+  const o=edAdd(doc,{t:'tx',p,x:x0,y:y0-(nl>1&&mg?Math.max(0,lh-h*1.1)*.5:0)*.9,w:Math.min(.985,x1+.01)-x0,h:lh*nl,text,rich,fs,lh,color:base,bold:rich.every(x=>x.b),ff:mg?'doc':mo.ff,fam:mg?famOf(mg.fnf||mg.font,mg.fn)||famCss(mg.font):mo.fam,g:id},true);o.wr=o.w;o.o0=[o.x,o.y];
+  webFonts();gFont(o.fam);edSave();edDraw(el);if(!lg&&!OLD.length)txTight(el,o,nl);txHugOn(el,o);edSelect(doc,o.id);
+  etoast(P.length>1?'Textes réunis en un seul : clique dedans pour écrire, glisse pour déplacer':'Texte prêt : clique dedans pour écrire, glisse pour déplacer',true);return true;
+}
 async function ctText(el,x,y,mv){
   const B=await ctBlocks(el);if(!B)return false;const {T,X}=B,doc=el.dataset.doc,p=+el.dataset.p;
   const b=ctHit(await ctList(el),x,y,'tx');
@@ -2250,14 +2334,11 @@ async function ctText(el,x,y,mv){
   let trd=null;const tsIt=TS.filter(t=>t.doc===doc&&t.p===p&&!t.off&&g.wi.some(i=>t.idx.includes(i)))[0],tds=tdState(),lgT=tsIt?tsIt.lang:tds&&tds[doc]?tds.lang:null;
   if(lgT){try{await translateGroups([g],lgT,null,TRS.eng);if(g.parts&&g.parts.some(x=>x.t.trim())){trd=g.parts;famOf(g.fnf||g.font,g.fn);}}catch(e){}}
   const body=ws.filter(w=>w!==g.bullet),bg=rgb(g.cover),id=uid();
-  const hex=c=>'#'+c.map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('');
-  let base=hex(g.ink);const PT=trd?trd.map(x=>({t:x.t,st:(g.runs[Math.max(0,x.i)]||g.runs[0]).st})).filter(x=>x.t):null,rich=(PT||g.runs).map((r,i)=>{const st=r.st,o={t:(i&&!PT?' ':'')+r.t,b:!!(st.b||st.eb)};if(st.fg&&(!isDark(st.fg)||(st.bg&&lumi(st.bg)<110)))o.c=hex(st.fg);if(st.i)o.i=1;if(st.u)o.u=st.u;if(st.s)o.s=st.s;const h=hlOf(st,g.cover);if(h)o.h=hex(h);if(st.eh){o.h=ehMix(st.eh);o.hc=st.ec;}return o;});
-  if(rich.length&&rich[0].c&&rich.every(r=>r.c===rich[0].c)){base=rich[0].c;rich.forEach(r=>delete r.c);}
+  const {base,rich}=ctRich(g,trd);
   const R=lineRects(T,body).map(r=>[r[0]-.002,r[1]-.0015,r[2]+.002,r[3]+.0015]);
   edPush(doc);ED.undo[ED.undo.length-1].g=id;
   /* v140 : surligné / souligné / barré / gras déjà posés sur ces mots → ils passent DANS le texte (et restent modifiables) */
-  edList(doc).filter(m=>m.p===p&&['hl','ul','st','bd'].includes(m.t)&&m.rects&&body.some(w=>hitW(m,w))).forEach(m=>{const ar=q=>q.reduce((a,r)=>a+(r[2]-r[0])*(r[3]-r[1]),0),lf=m.zone?rSub(m.rects,R):null,keep=lf?(ar(lf)>ar(m.rects)*.5?lf:[]):lineRects(T,T.words.filter(w=>hitW(m,w)&&!body.includes(w)&&w!==g.bullet));if(keep.length)m.rects=keep;else m._del=1;});
-  VV().P.ed[doc]=edList(doc).filter(m=>!m._del);
+  ctMarks(doc,p,T,g.bullet?body.concat([g.bullet]):body,body,R);
   edAdd(doc,{t:'wo',p,rects:R,bg,g:id},true);
   const room=g.nLines===1?Math.min(.97,Math.max(roomRight(X,T,g),g.r[2]+.004)):Math.min(.98,g.r[2]+.008);
   const t0=rich.map(r=>r.t).join('');
@@ -2334,7 +2415,7 @@ async function nightCut(el){
   if(!L.length)el.style.removeProperty('--k100-cut');
   else el.style.setProperty('--k100-cut',`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000' viewBox='0 0 1000 1000' preserveAspectRatio='none'><path fill-rule='evenodd' d='M0 0H1000V1000H0Z${L.map(r=>`M${c(r[0])} ${c(r[1])}H${c(r[2])}V${c(r[3])}H${c(r[0])}Z`).join('')}'/></svg>`).replace(/'/g,'%27')}")`);
 }
-const HLSEL='.k93-hlg>i:not(.k91-trx),.k140-an>i:not(.k91-trx),.kst-seg.kst-hl,.ca-mk';
+const HLSEL='.k93-hlg>i:not(.k91-trx),.k140-an>i:not(.k91-trx),.kst-seg.kst-hl,.ca-mk,.k142-sol .k225-l';
 function hlRects(el){
   const b=el.getBoundingClientRect();if(!b.width||!b.height)return [];const out=[];
   const seen=(x)=>{for(let n=x;n&&n!==el;n=n.parentElement){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<.05)return false;}return true;};
@@ -2379,7 +2460,7 @@ async function ctClick(el,x,y,quiet){
   const aq=aqAt(el,x,y);if(aq){if(!aq.del)kcAnnQ.edit(aq.q);return;}
   if(await ctText(el,x,y))return;
   const r=await ctImgAt(el,x,y);if(r){ctLift(el,r);return;}
-  if(!quiet)setTimeout(()=>{if(ctOn()&&!ED.editId)htoast('Clique sur un texte ou une photo encadrés. Pour un dessin : trace un cadre autour. Double-clic dans le vide : terminer.');},480);
+  if(!quiet)setTimeout(()=>{if(ctOn()&&!ED.editId)htoast('Clique sur un texte ou une photo encadrés. Plusieurs textes à la fois : Option (Alt) + glisser. Dessin : trace un cadre autour. Double-clic dans le vide : terminer.');},480);
 }
 /* v101 : une photo détachée puis laissée telle quelle = rien n'a changé dans le document */
 const LIFT=new Map();
@@ -2580,7 +2661,9 @@ function ffPop(btn,o,d){
 const TOOLS=[['sel','arrow_selector_tool','Sélectionner (texte, surlignages, notes…)'],['hl','ink_highlighter','Surligner'],['bd','format_bold','Gras'],['ul','format_underlined','Souligner'],['st','strikethrough_s','Barrer'],['ct','edit_square','Modifier le texte et les photos déjà dans le document (clique dessus)'],['wo','ink_eraser','Effacer des mots (cache blanc)'],['tx','title','Écrire du texte'],['pen','stylus','Stylo'],['note','sticky_note_2','Note'],['zoom','zoom_out_map','Agrandir une image / une zone'],['img','add_photo_alternate','Ajouter une image'],['er','delete_sweep','Gomme (clique ou glisse sur une modification)']];
 function edToolbar(){
   let tb=$('k91-edtb');ctFrames();if(window.kcRailUi)window.kcRailUi();
-  if(!ED.on){if(tb&&!tb.classList.contains('k91-out')){tb.classList.add('k91-out');setTimeout(()=>tb.remove(),220);}D.querySelectorAll('#ca-viewer,#kst').forEach(v=>{v.classList.remove('k91-ed-on');v.removeAttribute('data-k91tool');});D.querySelectorAll('.k93-ipop,.k94-pal').forEach(x=>x.remove());return;}
+  /* v225 : quitter « Modifier » (✓, bouton, double-clic, fermeture…) range toujours l'outil : souris normale. ED.last garde le dernier outil pour la prochaine fois */
+  if(!ED.on){ED.tool='sel';ED.back=null;if(WMK)WMK.style.display='none';
+    if(tb&&!tb.classList.contains('k91-out')){tb.classList.add('k91-out');setTimeout(()=>tb.remove(),220);}D.querySelectorAll('#ca-viewer,#kst').forEach(v=>{v.classList.remove('k91-ed-on');v.removeAttribute('data-k91tool');});D.querySelectorAll('.k93-ipop,.k94-pal').forEach(x=>x.remove());return;}
   const v=HOST();if(!v)return;v.classList.add('k91-ed-on');v.dataset.k91tool=ED.tool;
   if(tb&&tb.classList.contains('k91-out')){tb.remove();tb=null;}
   const fresh=!tb;
@@ -2673,7 +2756,7 @@ async function onDown(e){
   /* gomme : un clic ou un glissé sur une modification la supprime */
   if(ED.on&&ED.tool==='er'){e.preventDefault();eraseAt(el,e);PD={k:'er',el,doc,id:e.pointerId,moved:false,x0:pt.x,y0:pt.y};return;}
   /* objet (texte, image, note, trait) : sélectionner, déplacer, redimensionner */
-  const ob=e.target.closest('.k91-tx,.k91-img,.k91-note,.k91-pen');
+  const ob=ED.on&&ED.tool==='ct'&&e.altKey&&!e.target.closest('.k91-h')?null:e.target.closest('.k91-tx,.k91-img,.k91-note,.k91-pen');   /* v225 : Option = toujours un cadre */
   if(ob){
     const o=edList(doc).find(x=>x.id===ob.dataset.id);if(!o)return;
     /* double-clic (détecté à la main : l'objet est redessiné entre les deux clics) → écrire / voir en grand */
@@ -2700,7 +2783,7 @@ async function onDown(e){
     /* outil à usage unique : après avoir posé le texte / la note, on revient à « Sélectionner » (re-choisir T ou la note pour en poser une autre) */
     const t=ED.tool;ED.tool='sel';toolKeep();edToolbar();
     if(t==='tx')newText(el,pt.x,pt.y);else newNote(el,pt.x,pt.y);justObj=Date.now();return;}
-  if(ED.on&&ED.tool==='ct'){e.preventDefault();if(ED.selId)edSelect(null);if(wasBusy){justObj=Date.now();return;}const pd=PD={k:'ct',el,doc,id:e.pointerId,moved:false,x0:pt.x,y0:pt.y,T:null,fr:null};ctList(el).then(L=>{pd.fr=ctHit(L,pt.x,pt.y,'tx')||ctHit(L,pt.x,pt.y,'im');});return;}
+  if(ED.on&&ED.tool==='ct'){e.preventDefault();if(ED.selId)edSelect(null);if(wasBusy&&!e.altKey){justObj=Date.now();return;}const pd=PD={k:'ct',el,doc,id:e.pointerId,moved:false,x0:pt.x,y0:pt.y,T:null,fr:null,alt:e.altKey};if(!e.altKey)ctList(el).then(L=>{pd.fr=ctHit(L,pt.x,pt.y,'tx')||ctHit(L,pt.x,pt.y,'im');});return;}
   pageDown(e,el,doc,pt,seq);
 }
 async function pageDown(e,el,doc,pt,seq,onImg){
@@ -2853,7 +2936,9 @@ function onUp(e){
     /* glisser un texte ou une photo = le déplacer ; tracer à côté = détacher ce qui est dans le cadre */
     d.el.querySelectorAll('.k101-gh').forEach(x=>x.remove());
     if(d.fr){const mv=[d.x1-d.x0,d.y1-d.y0];if(d.fr.t==='tx')ctText(d.el,d.x0,d.y0,mv);else ctLift(d.el,d.fr.r,mv);return;}
-    ctImgAt(d.el,d.x0,d.y0).then(im=>{if(im)ctLift(d.el,im,[x1-d.x0,y1-d.y0]);else if(r&&r[2]-r[0]>.02&&r[3]-r[1]>.012)ctLift(d.el,r);});return;}
+    const big=r&&r[2]-r[0]>.02&&r[3]-r[1]>.012,frame=()=>ctJoin(d.el,r,d.alt).then(ok=>{if(!ok)ctLift(d.el,r);},e=>{console.warn('[v225] réunir',e);ctLift(d.el,r);});
+    if(d.alt){if(big)frame();return;}
+    ctImgAt(d.el,d.x0,d.y0).then(im=>{if(im)ctLift(d.el,im,[x1-d.x0,y1-d.y0]);else if(big)frame();});return;}
   if(d.k==='obj'){D.querySelectorAll('.k142-over').forEach(x=>x.classList.remove('k142-over'));
     if(d.o.t==='img'&&!d.h&&d.o.h<=1)d.o.y=clamp(d.o.y,0,1-d.o.h);   /* v142 : jamais coupée par le bas de la page */
     attMove(d.doc,d.o,d.att,d.b0);
@@ -3517,5 +3602,5 @@ new MutationObserver(()=>{
 
 /* v101 : barre d'onglets du lecteur (kc-page-qcm.js) : null = lire, 'ct' = modifier, 'hl' = surligner… */
 function edMode(t){edFinish();if(ED.selId)edSelect(null);if(SEL.el)selClear();ED.on=!!t;if(t){ED.tool=t;toolKeep();}edToolbar();edBtn();}
-window._k91={edFinish,newText,noHl,ownFills,natOff,natIn,rAnd,seenText,inZone,ctFrames,tsRemove,tdRects:selRects,pos,nearWord,lineAim,dragWords,ctHit,ctList,blockAim,caretTo,ctChar,liveT,groupsOf,refAt,attOn,zoneTr,clipCopy,clipPaste,whiten,solid,ocrWorker,rSub,boldRender,tdSave,tdPrefetch,get TRS(){return TRS;},edMode,gFont,VV,studyV,pageEl,pagesOf,scrollerOf,curP,edDraw,edDrawDoc,tdPage,tdUi,trMenu,place,outsideClose,htoast,topCfg,TOPX,ffCss,famCss,ctText,ctLift,ctImgAt,pageImgs,tkeyOf,LN,get SV(){return SV;},pageText,translate,fixText,ED,SEL,edList,tdState,tdRefresh,TS,NAV,topApply,fitQzNow,lineRects,applyMark,edSelect,selObj,marksAt,covers,fontOk,TXTR,boxSnap};
+window._k91={litLine,ctJoin,edFinish,newText,noHl,ownFills,natOff,natIn,rAnd,seenText,inZone,ctFrames,tsRemove,tdRects:selRects,pos,nearWord,lineAim,dragWords,ctHit,ctList,blockAim,caretTo,ctChar,liveT,groupsOf,refAt,attOn,zoneTr,clipCopy,clipPaste,whiten,solid,ocrWorker,rSub,boldRender,tdSave,tdPrefetch,get TRS(){return TRS;},edMode,gFont,VV,studyV,pageEl,pagesOf,scrollerOf,curP,edDraw,edDrawDoc,tdPage,tdUi,trMenu,place,outsideClose,htoast,topCfg,TOPX,ffCss,famCss,ctText,ctLift,ctImgAt,pageImgs,tkeyOf,LN,get SV(){return SV;},pageText,translate,fixText,ED,SEL,edList,tdState,tdRefresh,TS,NAV,topApply,fitQzNow,lineRects,applyMark,edSelect,selObj,marksAt,covers,fontOk,TXTR,boxSnap};
 })();
