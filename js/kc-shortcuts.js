@@ -132,6 +132,12 @@ const ACT=[
   {id:'sp_like',grp:'Musique',n:'Spotify : ajouter le titre à mes Titres likés',def:'y',soft:1,sp:1,spr:1},
   /* v171 : U = enlever le morceau en cours des Titres likés */
   {id:'sp_unlike',grp:'Musique',n:'Spotify : enlever le titre de mes Titres likés',def:'u',soft:1,sp:1,spr:1},
+  /* v220 : aussi proposés comme boutons du lecteur (kc-lecteur-raccourcis.js) */
+  {id:'sp_fwd',grp:'Musique',n:'Musique : avancer de 10 secondes',def:'',soft:1,sp:1},
+  {id:'sp_back',grp:'Musique',n:'Musique : reculer de 10 secondes',def:'',soft:1,sp:1},
+  {id:'sp_shuf',grp:'Musique',n:'Musique : lecture aléatoire',def:'',soft:1,sp:1},
+  {id:'sp_rep',grp:'Musique',n:'Musique : répéter',def:'',soft:1,sp:1},
+  {id:'mus',grp:'Musique',n:'Ouvrir mes playlists',def:''},
   {id:'amb',grp:'Musique',n:'Sons d’ambiance : lecture / pause',def:''},
   /* v76 (20 nov. 2026) : F = plein écran partout (pendant un quiz, F reste « Réponse D » ; Ma ville a déjà son propre F) */
   {id:'fs',grp:'Partout',n:'Plein écran',def:'f',soft:1,also:'Pendant un quiz'},   /* v134 : visible aussi dans l'onglet du quiz */
@@ -163,6 +169,9 @@ function spToast(ic,t){
   el.innerHTML=`<span class="ms">${ic}</span><span>${esc(t)}</span>`;el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
   clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1600);
 }
+/* v220 : lecteur du site (musique collée) au lieu du compte Spotify relié ; sq = playlist Spotify tenue par le site (aléatoire et répéter possibles) */
+function siteM(){try{const g=window.spGetState?window.spGetState():{},m=window.kcMusicState&&window.kcMusicState();if(!m||!m.on||g.on&&g.has)return null;m.sq=!!m.n;return m;}catch(e){return null;}}
+function jump(d){const g=window.spGetState?window.spGetState():{};if(g.on&&g.has&&g.dur){window.spSeekTo((g.pos+d*1000)/g.dur);}else if(!(window.kcMusicCtl&&window.kcMusicCtl(d>0?'fwd':'back')))return;spToast(d>0?'fast_forward':'fast_rewind',d>0?'+ 10 secondes':'− 10 secondes');}
 /* v207 : titre du lecteur du site (Spotify intégré) quand le compte relié ne joue rien */
 function siteSp(){try{const g=window.spGetState?window.spGetState():{},m=window.kcMusicState&&window.kcMusicState();return m&&m.on&&m.id&&!(g.on&&g.has)?m:null;}catch(e){return null;}}
 function siteLike(w){const m=siteSp();if(!m)return false;const r=window.kcMusicLike(w),t=m.vt?' « '+m.vt+' »':'';spToast(w?'favorite':'heart_minus',(w?(r==='deja'?'Déjà dans tes titres aimés':'Ajouté à tes titres aimés'):(r==='deja'?'Pas dans tes titres aimés':'Enlevé de tes titres aimés'))+t);return true;}
@@ -189,6 +198,9 @@ const RUN={
   sp_next:()=>{if(mus('next','skip_next','Suivant'))return;fn('spotifyNext');spToast('skip_next','Morceau suivant');},
   sp_prev:()=>{if(mus('prev','skip_previous','Précédent'))return;fn('spotifyPrev');spToast('skip_previous','Morceau précédent');},
   sp_up:()=>spVol(10),sp_down:()=>spVol(-10),
+  sp_fwd:()=>jump(10),sp_back:()=>jump(-10),mus:()=>{if(window.kcMusicOpen)window.kcMusicOpen();},
+  sp_shuf:()=>{const m=siteM();if(m&&!m.sq){spToast('info','Pas de lecture aléatoire avec ce lecteur');return;}window.spShuffle&&window.spShuffle();setTimeout(()=>{const n=siteM(),on=n?!!n.sh:!!window.spGetState().shuffle;spToast('shuffle',on?'Lecture aléatoire':'Dans l’ordre');},80);},
+  sp_rep:()=>{const m=siteM();if(m&&!m.sq){spToast('info','Pas de répétition avec ce lecteur');return;}window.spRepeat&&window.spRepeat();setTimeout(()=>{const n=siteM(),r=n?n.rp>1?'track':n.rp?'context':'off':window.spGetState().repeat;spToast(r==='track'?'repeat_one':'repeat',r==='track'?'Ce titre en boucle':r==='off'?'Sans répéter':'Playlist en boucle');},80);},
   sp_like:()=>{if(siteLike(true))return;if(!window.spLikeNow)return;spToast('favorite','J’aime…');window.spLikeNow().then(r=>{
     const st=window.spGetState?window.spGetState():{},t=st.track?' « '+st.track+' »':'';
     if(r==='ok')spToast('favorite','Ajouté à tes Titres likés'+t);
@@ -276,7 +288,12 @@ function setKey(id,k){
 }
 /* v73 : réglages compacts — un onglet par groupe (avant : toutes les touches l'une sous l'autre, « ça prend tout l'écran ») */
 const KTAB='kp_keys_tab';
+/* v220 : les mêmes touches dans une autre fenêtre (lecteur de musique) */
+let KCB=null;
+window.kcKeyUi={list:g=>{const cu=custom();return LST().filter(a=>a.grp===g).map(a=>({id:a.id,n:a.n,html:keyOf(a)?kbd(keyOf(a),'kq-kbd'):'',chg:Object.prototype.hasOwnProperty.call(cu,a.id)}));},
+  rec(id,cb){REC=id||null;KCB=id?cb:null;},reset(id){const a=ACT.find(x=>x.id===id);REC=null;KCB=null;if(a)setKey(id,a.def);}};
 function drawKeys(){
+  if(!REC&&KCB){const f=KCB;KCB=null;setTimeout(f,0);}
   const box=$('kp-keys-body');if(!box)return;
   const AL=LST(),grps=[...new Set(AL.map(a=>a.grp))],cu=custom();
   let tab=(()=>{try{return localStorage.getItem(KTAB)||grps[0];}catch(e){return grps[0];}})();
@@ -312,7 +329,7 @@ document.addEventListener('click',e=>{
   const r=e.target.closest('#kp-keys-body [data-kr]');
   if(r){const a=ACT.find(x=>x.id===r.dataset.kr);REC=null;if(a)setKey(a.id,a.def);drawKeys();return;}
   if(e.target.closest('#kp-keys-body [data-kall]')){try{localStorage.removeItem(KEYS);}catch(err){}REC=null;drawKeys();railKeys();notify('Touches d’origine remises','ok');return;}
-  if(REC&&!e.target.closest('#kp-keys-body')){REC=null;drawKeys();}
+  if(REC&&e.target.isConnected&&!e.target.closest('#kp-keys-body,.k89-spdlg')){REC=null;drawKeys();}
 });
 /* colonne « Raccourcis » du quiz : montre les vraies touches */
 function railKeys(){

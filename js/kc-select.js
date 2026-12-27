@@ -56,7 +56,7 @@ D.addEventListener('click',e=>{
   const t=e.target;if(!t.closest||!e.detail||!zone(t))return;
   if(moved&&picked()){e.stopPropagation();e.preventDefault();return;}
   /* clic qui ouvre le cours (question, réponse déjà corrigée) : attendre de savoir si c'est un double-clic */
-  if(t.closest('button,a,img')||!t.closest('#qq,.k137-qh,.k137-ex,.k137-o.lk'))return;
+  if(t.closest('button,a,img')||!t.closest('#qq,.k137-qh,.k137-ex,.k137-o.lk,.k220-go .ob.ob-off'))return;
   e.stopPropagation();clearTimeout(again);if(e.detail>1)return;
   again=setTimeout(()=>{if(!picked()&&t.isConnected)t.click();},260);
 },true);

@@ -250,7 +250,7 @@ D.addEventListener('click',async e=>{
   if(String(getSelection?getSelection():'').length>2)return;
   const s=G('session',null),q=s&&s.qs&&s.qs[s.cur];if(!q||!q.courseId||!window.kcStudyHas||!(await window.kcStudyHas(q.courseId)))return;window.kcFindInCourse();
 });
-const hasTxt=async()=>{const s=G('session',null),q=s&&s.qs&&s.qs[s.cur],e=$('qq');if(!e)return;let h=false;if(go()&&q&&q.courseId&&window.kcStudyHas)try{h=await window.kcStudyHas(q.courseId);}catch(x){}e.classList.toggle('k146-ql',h);if(h)e.title='Voir dans le cours';else if(e.title==='Voir dans le cours')e.removeAttribute('title');};
+const hasTxt=async()=>{const s=G('session',null),q=s&&s.qs&&s.qs[s.cur],e=$('qq');if(!e)return;let h=false;if(go()&&q&&q.courseId&&window.kcStudyHas)try{h=await window.kcStudyHas(q.courseId);}catch(x){}e.classList.toggle('k146-ql',h);{const c=$('qopts');if(c)c.classList.toggle('k220-go',h);}if(h)e.title='Voir dans le cours';else if(e.title==='Voir dans le cours')e.removeAttribute('title');};
 wrap('renderQ',()=>{hasTxt();});
 
 /* ═════════ 4. Hors cours ═════════ */

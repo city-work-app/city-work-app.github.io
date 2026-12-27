@@ -115,7 +115,7 @@ function merge(themes,sure){
 }
 
 function detect(segs,pages,numPages){
-  segs=segs||[];pages=pages||[];
+  segs=(segs||[]).filter(s=>!s.num);pages=pages||[];
   /* v186 : ordre des thèmes choisi par l'utilisateur (« Organiser les pages ») : écrit sur la 1re page de chaque thème */
   const own=[];pages.forEach((p,i)=>{if(p&&p.tm&&i<numPages)own.push(Object.assign({title:''},p.tm,{p:i+1}));});if(own.length>1)return parts(own,segs,pages,numPages);
   /* v167 : modèle entraîné d'abord (kc-tema.js) ; les règles d'avant ne servent que s'il ne trouve rien */

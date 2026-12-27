@@ -251,22 +251,46 @@ window.KBoot=function(list){
     if(document.readyState==='complete')fire();else wAdd.call(window,'load',fire);
     setTimeout(migrate,2500);
   }
-  function fatal(){
+  function fatal(t,m){
     unboot();
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#111;color:#fff;font:16px/1.5 system-ui,sans-serif;padding:24px;text-align:center';
-    d.innerHTML='<div style="max-width:420px"><b style="font-size:20px">Impossible de lire tes données</b><p style="opacity:.8">La mémoire du navigateur ne répond pas. Tes données ne sont pas perdues : ferme les autres onglets du site puis recharge la page.</p><button onclick="location.reload()" style="margin-top:8px;padding:10px 22px;border-radius:10px;border:0;font:inherit;font-weight:600;cursor:pointer">Recharger</button></div>';
+    d.innerHTML='<div style="max-width:420px"><b style="font-size:20px">'+(t||'Impossible de lire tes données')+'</b><p style="opacity:.8">'+(m||'La mémoire du navigateur ne répond pas. Tes données ne sont pas perdues : ferme les autres onglets du site puis recharge la page.')+'</p><button onclick="location.reload()" style="margin-top:8px;padding:10px 22px;border-radius:10px;border:0;font:inherit;font-weight:600;cursor:pointer">Recharger</button></div>';
     document.body.appendChild(d);
+  }
+  /* v220 : un fichier du site qui ne se télécharge pas (connexion coupée une seconde) est redemandé 3 fois. Avant : le site démarrait sans lui
+     (sans kc-layout.js, tous les cadres de l'accueil s'écrasaient en colonnes). Les 14 premiers (BASE) portent les données : sans eux, on attend qu'ils répondent puis on recharge ; sinon on le dit. */
+  var BASE=14,stop=false;
+  function lost(src){(window._kErr=window._kErr||[]).push('Fichier du site introuvable : '+src.split('?')[0].split('/').pop());}
+  function missBar(){
+    var d=document.createElement('div');d.id='kvn';d.className='kvn';d.setAttribute('role','status');
+    d.innerHTML='<span class="ms">wifi_off</span><span>Une partie du site n’a pas pu se charger</span><button type="button" class="btn btn-p btn-sm">Recharger</button>';
+    d.querySelector('button').onclick=function(){if(window.KStore&&window.KStore.reload)window.KStore.reload();else location.reload();};
+    document.body.appendChild(d);setTimeout(function(){d.classList.add('on');},50);
   }
   function load(){
     if(!ok&&hasMarkers()){fatal();return;}
-    var left=list.length;
+    var left=list.length,miss=0;
     if(!left){finish();return;}
-    list.forEach(function(src){
-      var s=document.createElement('script');s.src=src;s.async=false;
-      s.onload=function(){if(--left<=0)finish();};s.onerror=function(){(window._kErr=window._kErr||[]).push('Fichier du site introuvable : '+src.split('?')[0].split('/').pop());if(--left<=0)finish();};
+    function end(){if(--left<=0&&!stop){finish();if(miss)setTimeout(missBar,600);}}
+    function add(src,i,k){
+      var s=document.createElement('script');s.src=k?src+(src.indexOf('?')<0?'?':'&')+'r='+k:src;s.async=false;
+      s.onload=end;
+      s.onerror=function(){
+        if(stop)return;
+        if(i<BASE&&/^https?:$/.test(location.protocol)){
+          stop=true;lost(src);
+          var n=[];try{n=JSON.parse(sessionStorage.getItem('kp_reboot')||'[]').filter(function(t){return Date.now()-t<60000;});sessionStorage.setItem('kp_reboot',JSON.stringify(n.concat(Date.now())));}catch(e){n=[0,0,0];}
+          var no=function(){fatal('Le site n’a pas pu se charger','Vérifie ta connexion, puis recharge la page. Tes données ne sont pas perdues.');};
+          if(n.length>2){no();return;}
+          /* on attend que le fichier réponde de nouveau, puis on recharge */
+          (function again(j){fetch(src,{cache:'reload'}).then(function(r){if(!r.ok)throw 0;location.reload();}).catch(function(){if(j>=4)no();else setTimeout(function(){again(j+1);},700*(j+1));});})(0);
+          return;}
+        if(k<3){setTimeout(function(){add(src,i,k+1);},400*Math.pow(2,k));return;}
+        lost(src);miss++;end();};
       document.body.appendChild(s);
-    });
+    }
+    list.forEach(function(src,i){add(src,i,0);});
   }
   ready.then(load,load);
 };

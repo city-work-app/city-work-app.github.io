@@ -33,7 +33,7 @@ const DEF=[
   {svc:'spotify',kind:'playlist',eid:'playlist/37i9dQZF1DWXLeA8Omikj7',title:'Brain Food',url:'https://open.spotify.com/playlist/37i9dQZF1DWXLeA8Omikj7'}
 ];
 function st(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.list))return s;}catch(e){}return {v:1,list:[],cur:null,min:false};}
-function save(s){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
+function save(s){const n=s.list.map(x=>x.id+x.title).join();try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}if(save.n!==n){save.n=n;document.dispatchEvent(new CustomEvent('kc-playlists'));}}
 
 /* ───────── Reconnaître un lien ───────── */
 function parse(raw){
@@ -566,6 +566,9 @@ window.kcMusicOpen=function(ev){
   setTimeout(()=>{const i=$('kmu-in');if(i&&matchMedia('(pointer:fine)').matches)i.focus();},60);
 };
 window.kcMusicParse=parse;
+/* v220 : mes playlists comme boutons du lecteur (kc-lecteur-raccourcis.js) */
+window.kcMusicLists=()=>st().list.map(x=>({id:x.id,title:x.title||((KIND[x.kind]||'Lien')+' '+SVC[x.svc].n)}));
+window.kcMusicPlayId=id=>{const it=st().list.find(x=>x.id===id);if(it)play(it,true);};
 /* v115 : en revenant sur le site, la dernière vidéo YouTube écoutée revient (repliée, en pause) à l'endroit exact où on l'avait laissée ;
    il suffit d'appuyer sur lecture. (Fermer le lecteur avec ✕ = on oublie.) */
 setTimeout(function back(){try{

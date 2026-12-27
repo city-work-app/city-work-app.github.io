@@ -2525,6 +2525,7 @@ body.fcx-dragmode .fcx-dnd-hint{display:none}
 @media (min-width:1024px){
   /* v69 : 12 colonnes (Petit = 4, Large = 8, Plein = 12) pour régler la largeur à la souris (data-w = nombre de colonnes) */
   .kh-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:20px}
+  .kh-blk{grid-column:span 4}   /* v220 : jamais une seule colonne sur 12, même si la mise en page n'est pas encore appliquée */
   .kh-blk[data-size="S"]{grid-column:span 4}
   .kh-blk[data-size="L"]{grid-column:span 8}
   .kh-blk[data-size="F"]{grid-column:1/-1}

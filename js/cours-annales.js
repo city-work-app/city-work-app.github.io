@@ -48,9 +48,13 @@ const dbDel=id=>{if(window._kcPS)window._kcPS.gone('ca',id);return tx('readwrite
 
 /* ───────────────────────── 1. Le cours : découpage en passages ───────────────────────── */
 const RX_BULLET=/^(?:[•▪◦●○■□►▶✓✔➢➤→\-–—·*]\s*|\(?\d{1,2}[.)]\s+|[a-h]\)\s+)/;
+/* v220 : chiffre écrit seul (« 50-60% », « > 15 cmH », ou un très gros nombre d'une diapo) : avant il était jeté (moins de 4 lettres), donc jamais trouvé dans le cours.
+   Il devient un passage {num:1} ; kc-ref.js le rattache à son étiquette (« Institucionalizados »). Numéros de page et de liste : non. */
+const RX_NUM=/\d\s?[%‰°º]|[<>≥≤±~]\s?\d|\d\s*(?:-|–|—|a|à|\/|:)\s*\d|\d\s?(?:ml|cc|cm|mm|kg|mg|gr?|min|seg|s|h|hz|m|l|w)\b/i;
+function numPart(t,h,med,y){return /\d/.test(t)&&t.length<26&&y>.05&&y<.93&&!/^\(?\d{1,2}[°º]?[.)]*$/.test(t)&&RX_NUM.test(t)||/^[+~]?(?:\d{3,}|\d+(?:[.,]\d+)+)$/.test(t)&&h>med*1.7&&y>.08&&y<.92;}
 async function readCourse(bytes,prog){
   const pdf=await pdfjsLib.getDocument({data:bytes}).promise;
-  const pages=[],segs=[],hl=[];let hasHL=false,oldAnnales=false;
+  const pages=[],segs=[],hl=[],nums=[];let hasHL=false,oldAnnales=false;
   for(let p=1;p<=pdf.numPages;p++){
     if(prog)prog(`Lecture du cours : page ${p} sur ${pdf.numPages}…`,p/pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:1}),W=vp.width,H=vp.height;
@@ -63,9 +67,13 @@ async function readCourse(bytes,prog){
     let title='';
     { const top=lines.filter(l=>l.y<H*.4&&/[a-zA-ZÀ-ÿ]{3}/.test(l.t)).sort((a,b)=>b.h-a.h||a.y-b.y)[0]; if(top)title=top.t.slice(0,120); }
     pages.push({w:W,h:H,title});
+    const hh=lines.map(l=>l.h).sort((a,b)=>a-b),hm=hh[hh.length>>1]||10;let nn=0;
     for(const b of blocks){
       for(const part of splitSentences(b.lines)){
-        if(part.t.replace(/[^a-zA-ZÀ-ÿ]/g,'').length<4)continue;
+        if(part.t.replace(/[^a-zA-ZÀ-ÿ]/g,'').length<4){
+          if(part.r.length===1&&numPart(part.t,b.lines[0].h,hm,b.lines[0].y/H))nums.push({id:'D'+p+'_'+(++nn),p,t:part.t,num:1,sec:'',hd:false,title:false,
+            r:part.r.map(R=>[+(R[0]/W).toFixed(4),+((R[1]-R[3]*.86)/H).toFixed(4),+(R[2]/W).toFixed(4),+((R[1]+R[3]*.24)/H).toFixed(4)])});
+          continue;}
         segs.push({id:'S'+(segs.length+1),p,t:part.t,...(part.lt.length>1?{lt:part.lt}:{}),
           r:part.r.map(R=>[+(R[0]/W).toFixed(4),+((R[1]-R[3]*.86)/H).toFixed(4),+(R[2]/W).toFixed(4),+((R[1]+R[3]*.24)/H).toFixed(4)]),
           big:b.lines[0].h,x0:b.x0/W,y0:b.lines[0].y/H,
@@ -89,6 +97,7 @@ async function readCourse(bytes,prog){
   // diapos qui ne sont pas du cours : cas clinique à résoudre, questions, consignes, bibliographie, sommaire
   const RX_NOTCOURSE=/^(caso cl[ií]nico|cas clinique|clinical case|preguntas? a resolver|preguntas|ejercicios?|exercices?|questions?( à résoudre)?|instrucciones|consignes|bibliograf|r[ée]f[ée]rences|referencias|[ií]ndice|sommaire|table des mati|plan du cours)/i;
   segs.forEach(s=>{const pt=(pages[s.p-1]&&pages[s.p-1].title)||'';if(RX_NOTCOURSE.test(pt.trim())||RX_NOTCOURSE.test((s.sec||'').trim()))s.hd=true;});
+  numAdd(segs,nums);
   const n=pdf.numPages;pdf.destroy();
   return{pages,segs,hl,numPages:n,hasHL,oldAnnales};
 }
@@ -132,13 +141,21 @@ function hlImport(C,qs,min){   /* min : nombre de questions à reconnaître (3 p
   });
   return {segs,links,nHl:C.hl.length,nCodes:codes.size,nOk:ok};
 }
-/* v141 : met à jour les passages déjà enregistrés (exposants, texte ligne par ligne) sans toucher aux numéros ni aux liens */
-async function refreshLines(segs,bytes){
-  const C=await readCourse(bytes),by={};C.segs.forEach(s=>{(by[s.p]=by[s.p]||[]).push(s);});let n=0;
+/* les chiffres seuls prennent place après les autres passages de leur page (rend le nombre ajouté) */
+function numAdd(segs,nums){
+  const has=new Set(segs.map(s=>s.id)),N=nums.filter(s=>!has.has(s.id));if(!N.length)return 0;
+  const last=new Map();segs.forEach((s,i)=>last.set(s.p,i));const at=new Map();N.forEach(s=>{let i=last.get(s.p);if(i==null){i=-1;last.forEach((k,p)=>{if(p<s.p&&k>i)i=k;});}if(!at.has(i))at.set(i,[]);at.get(i).push(s);});
+  const out=(at.get(-1)||[]).slice();segs.forEach((s,i)=>{out.push(s);if(at.has(i))out.push(...at.get(i));});segs.length=0;out.forEach(s=>segs.push(s));return N.length;
+}
+/* v141 : met à jour les passages déjà enregistrés (exposants, texte ligne par ligne) sans toucher aux numéros ni aux liens.
+   v220 (lineV 2) : ajoute aussi les chiffres seuls. C0 = cours déjà relu (kc-study.js : le même pour le projet enregistré) */
+const LINEV=2;
+async function refreshLines(segs,bytes,C0){
+  const C=C0||await readCourse(bytes),by={};C.segs.forEach(s=>{(by[s.p]=by[s.p]||[]).push(s);});let n=0;
   segs.forEach(s=>{if(s.user||s.hl||s.wide||s.pg||!s.r||!s.r.length)return;
     const c=(by[s.p]||[]).find(x=>x.r.length===s.r.length&&Math.abs(x.r[0][0]-s.r[0][0])<.006&&Math.abs(x.r[0][1]-s.r[0][1])<.006);if(!c)return;
     s.t=c.t;s.r=c.r;if(c.lt)s.lt=c.lt;n++;});
-  return n;
+  const pg=new Set(segs.map(s=>s.p));return n+numAdd(segs,C.segs.filter(s=>s.num&&pg.has(s.p)).map(s=>Object.assign({},s)));
 }
 function pageLines(tc,vp){
   const its=[];
@@ -1213,7 +1230,7 @@ async function openViewer(id){
   V={P,doc:'course',pdf:{},dims:{},zoom:1,zoomD:P.solo?{course:1,annale:1}:zoomLoad(),sel:null,filter:'in',placing:null,scrollPos:{},anchor:posLoad(P.id),rendered:new Map(),rq:[],io:{},lay:P.solo?'focus':getLay(),sort:(()=>{try{return localStorage.getItem('kp_ca_sort')||'annale';}catch(e){return 'annale';}})(),focusDoc:'course',dir:(()=>{try{return localStorage.getItem('kp_ca_dir')==='col'?'col':'row';}catch(e){return 'row';}})()};
   if(window.kcPdfOpened)window.kcPdfOpened(V);
   if(!P.links0){P.links0=JSON.parse(JSON.stringify(P.links||{}));save(P).catch(()=>{});}
-  if(P.lineV!==1&&P.course&&P.segs.length)setTimeout(()=>refreshLines(P.segs,copyBuf(P.course)).then(n=>{P.lineV=1;save(P).catch(()=>{});if(n&&V&&V.P===P){V.cutC=V.tbC=V.pgS=V.pidf=null;drawOverlays();}}).catch(()=>{}),2500);
+  if(P.lineV!==LINEV&&P.course&&P.segs.length)setTimeout(()=>refreshLines(P.segs,copyBuf(P.course)).then(n=>{P.lineV=LINEV;save(P).catch(()=>{});if(n&&V&&V.P===P){V.segById=new Map(P.segs.map(s=>[s.id,s]));if(window.KREF)window.KREF.drop(P.segs);V.cutC=V.tbC=V.pgS=V.pidf=null;drawOverlays();}}).catch(()=>{}),2500);
   V.segById=new Map(P.segs.map(s=>[s.id,s]));V.qById=new Map(P.qs.map(q=>[q.id,q]));
   const el=document.createElement('div');el.id='ca-viewer';el.className='ca-v'+(P.solo?' ca-solo':'');
   el.innerHTML=`<header class="ca-top">
@@ -2290,5 +2307,5 @@ window.coursAnnalesRenderHub=renderHub;
 window.coursAnnalesView=openViewer;
 
 window._caView=()=>V;   /* v90 : boutons des thèmes du cours (kc-pdf-sommaire.js) */
-window._caEngine={annOld,annGrow,hlMore,hlAdd,ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,relayOpen,relayPrompt,rerankMatch,warmAI,rrPairs,freeMatch,hasWebGPU,loadReranker,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,isHeading,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
+window._caEngine={annOld,annGrow,hlMore,hlAdd,ansCut,ansFix,noteLine,annNotes,cleanNote,pageAlign,pageBags,annUpgrade,dbGet,dbPut,dbDel,delProject,isOpen:()=>V&&V.P,flush:()=>{clearTimeout(saveT);return V?save(V.P):Promise.resolve();},closeViewer,dbAll,exactRun,pinIn,pinIndex,lineCut,rectTexts,tableOf,rowPick,refreshLines,LINEV,relayOpen,relayPrompt,rerankMatch,warmAI,rrPairs,freeMatch,hasWebGPU,loadReranker,readCourse,parseAnnale,addContext,passageText,buildIndex,bm25,toks,queryParts,queryUnits,unitWeights,isHeading,localMatch,gemMatch,gemModels,gemPrompt,counts,stats,hlImport,markDups,pdfApply,pdfParseAll,locateCit,pdfPrompt,matchAQ};
 })();

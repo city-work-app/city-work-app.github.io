@@ -227,7 +227,7 @@ function onClick(e){
   const o=e.target.closest('.k137-o');
   if(!o||o.classList.contains('lk')){   /* la question (ou une réponse déjà corrigée) → sa place dans le cours */
     const c=e.target.closest('.k137-q');if(!c||!c.classList.contains('pdf')||!(o||e.target.closest('.k137-qh,.k137-ex')))return;
-    if(window.kcQGo&&!window.kcQGo()||String(getSelection?getSelection():'').length>2)return;goCourse(S.order[+c.dataset.i]);return;}
+    if(window.kcQGo&&!window.kcQGo()||String(getSelection?getSelection():'').length>2)return;goCourse(S.order[+c.dataset.i],o?+o.dataset.o:null);return;}   /* v220 : la lettre cliquée → sa ligne */
   const card=o.closest('.k137-q'),i=+card.dataset.i,q=S.order[i],oi=+o.dataset.o;
   if(ansOf(q))return;
   if(S.mode==='sheet'){if(S.pick[q.id]===oi)delete S.pick[q.id];else S.pick[q.id]=oi;focus(q);reCard(i);follow();try{saveResumeSession();}catch(e){}if(S.pick[q.id]==null)return;
@@ -247,7 +247,7 @@ function nextOpen(i,sheet){
 }
 /* question touchée : cadre + le cours la suit */
 function focus(q){if(S.focus&&S.focus!==q){const j=S.order.indexOf(S.focus),el=$('k137-q-'+j);if(el)el.classList.remove('foc');}S.focus=q;const el=$('k137-q-'+S.order.indexOf(q));if(el)el.classList.add('foc');}
-function goCourse(q){if(!q)return;focus(q);if(out(q)){follow();return;}if(typeof window.kcFindInCourse==='function')window.kcFindInCourse();}
+function goCourse(q,o){if(!q)return;focus(q);if(out(q)&&o==null){follow();return;}if(typeof window.kcFindInCourse==='function')window.kcFindInCourse(o);}
 function nextErr(){
   const B=S.order.map((q,i)=>i).filter(i=>{const a=ansOf(S.order[i]);return a&&!a.correct;});if(!B.length)return;
   const c=S.focus?S.order.indexOf(S.focus):-1,i=B.find(x=>x>c);const t=i==null?B[0]:i;focus(S.order[t]);scrollToCard(t);follow();

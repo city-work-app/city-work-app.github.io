@@ -32,7 +32,7 @@ const plain=t=>String(t||'').replace(BADGE,' ').replace(/\s+([.,;:])/g,'$1').rep
 
 /* ───────── 1. Lire une page : atomes (une ligne d'un passage) → bandes → tableaux et phrases ───────── */
 function atoms(list){
-  const A=[];list.forEach(s=>{if(s.user||s.hl||s.pg||s.wide||!s.r||!s.t)return;const T=E().rectTexts(s);s.r.forEach((r,i)=>{const t=String(T[i]||'').trim();if(t)A.push({s,i,t,x0:r[0],y0:r[1],x1:r[2],y1:r[3],h:r[3]-r[1]});});});
+  const A=[];list.forEach(s=>{if(s.user||s.hl||s.pg||s.wide||s.num||!s.r||!s.t)return;const T=E().rectTexts(s);s.r.forEach((r,i)=>{const t=String(T[i]||'').trim();if(t)A.push({s,i,t,x0:r[0],y0:r[1],x1:r[2],y1:r[3],h:r[3]-r[1]});});});
   return A;
 }
 function bandsOf(A,g){   /* bandes horizontales séparées par un blanc sur toute la largeur */
@@ -154,8 +154,25 @@ function pageUnits(p,list){
       const u=mk(p,r.a,cells.map(c=>c.t).join(' | '),sec,title,'r',r);u.rt=txt;u.hdr=Object.values(HD).join(' ');u.cells=cells;u.tb=p+'.'+n;u.nc=G.length;out.push(u);
     });
   });
+  numUnits(p,list,A,out,title,H);
   out.sort((a,b)=>a.y-b.y||a.x-b.x);
   return out;
+}
+/* v220 : un chiffre écrit seul (« 50-60% » en gros, s.num) + l'étiquette qu'il chiffre → une unité « 50-60% · Institucionalizados : En pacientes que residen… ».
+   Étiquette : sur la même ligne (« Tasa de éxitos   60-90 % »), sinon juste en dessous, sinon juste au-dessus. Surlignés : le chiffre et son étiquette. */
+function numUnits(p,list,A,out,title,H){
+  const N=list.filter(s=>s.num&&!s.user&&s.r&&s.r[0]).map(s=>({s,i:0,t:String(s.t).trim(),x0:s.r[0][0],y0:s.r[0][1],x1:s.r[0][2],y1:s.r[0][3],h:s.r[0][3]-s.r[0][1]}));
+  N.forEach(n=>{
+    const mid=(n.y0+n.y1)/2,big=n.h>H*1.25,free=l=>!N.some(o=>o!==n&&ov(o,l)>0&&(l.y0>n.y0?o.y0>n.y0+n.h*.4&&o.y0<l.y0:o.y0<n.y0-n.h*.4&&o.y0>l.y0));
+    const row=()=>{const L=A.filter(l=>Math.abs((l.y0+l.y1)/2-mid)<Math.min(l.h,n.h)*.55);const le=L.filter(l=>l.x1<=n.x0+.01).sort((a,b)=>b.x1-a.x1)[0],ri=L.filter(l=>l.x0>=n.x1-.01).sort((a,b)=>a.x0-b.x0)[0];return le&&n.x0-le.x1<.4?le:ri&&ri.x0-n.x1<.12?ri:null;};
+    const dn=()=>A.filter(l=>l.y0>=n.y0+n.h*.5&&l.y0-n.y1<Math.max(n.h,l.h)*1.7&&ov(l,n)>Math.min(l.x1-l.x0,n.x1-n.x0)*.35&&free(l)).sort((a,b)=>a.y0-b.y0)[0];
+    const up=()=>A.filter(l=>l.y1<=n.y1-n.h*.5&&n.y0-l.y1<Math.max(n.h,l.h)*1.7&&ov(l,n)>Math.min(l.x1-l.x0,n.x1-n.x0)*.35&&free(l)).sort((a,b)=>b.y0-a.y0)[0];
+    const l0=big?dn()||row()||up():row()||dn()||up();if(!l0)return;
+    const near=a=>a.y0>l0.y0,T=[l0],D=[];   /* étiquette sur 2 lignes, puis la petite phrase dessous (contexte) */
+    if(l0.y0>n.y0+n.h*.5){let e=l0;A.filter(l=>near(l)&&ov(l,l0)>0&&Math.abs((l.x0+l.x1)/2-(l0.x0+l0.x1)/2)<.05).sort((a,b)=>a.y0-b.y0).forEach(l=>{if(T.length+D.length>4||l.y0-e.y1>l.h*1.5||l.y0<e.y0||!free(l))return;if(!D.length&&T.length<3&&Math.abs(l.h-l0.h)<l0.h*.06&&l.y0-e.y1<l.h*.5)T.push(l);else D.push(l);e=l;});}
+    const lab=joinT(T.map(l=>l.t)),first=T[0].x1<=n.x0+.01||T[0].y0<n.y0-n.h*.4,u=mk(p,first?T.concat(n):[n].concat(T),(first?lab.replace(/:$/,'')+': '+n.t:n.t+' '+lab)+(D.length?' ('+joinT(D.map(l=>l.t))+')':''),'',title,'s',{y0:Math.min(n.y0,l0.y0),x0:Math.min(n.x0,l0.x0)});
+    u.num=1;out.push(u);
+  });
 }
 /* phrases d'un bloc : point suivi d'une majuscule, puce ; une phrase très courte reste avec sa voisine */
 const isO=l=>!!(l.a&&l.a[0].s.ocr);   /* v202 : ligne lue dans une image : la puce n'est pas lue → une majuscule = un nouveau point de la liste */
@@ -312,7 +329,7 @@ function rank(q,segs,opt){
   if(opt&&opt.pages&&opt.pages.length<=4&&E().pinIn){   /* page connue : l'avis de pinIn (cours-annales.js), très bon sur les diapos, compte aussi */
     const f=o._pi||(o._pi=E().pinIndex({pages:{length:o.np},segs})),eq={text:P.text,answers:(q.answers||[]).map(strip),correct:q.correct==null?-1:q.correct,free:q.free};
     const t0=R.reduce((a,x)=>!a||x.v>a.v?x:a,null);
-    if(!t0||t0.u.k!=='r')opt.pages.forEach(p=>{const pl=(o.by.get(p)||[]).filter(s=>!s.user&&!s.hl&&s.t),r=pl.length?E().pinIn(eq,pl,f,P.expl):null;if(!r)return;
+    if(!t0||t0.u.k!=='r')opt.pages.forEach(p=>{const pl=(o.by.get(p)||[]).filter(s=>!s.user&&!s.hl&&!s.num&&s.t),r=pl.length?E().pinIn(eq,pl,f,P.expl):null;if(!r)return;
       r.ids.forEach((id,k)=>{R.forEach(x=>{if(x.u.p!==p)return;const m=x.u.at.filter(a=>a.id===id&&(!r.cut[id]||r.cut[id].includes(a.i))).length;if(m)x.v+=(k?.6:1)*CFG.pin*m/x.u.at.length;});});});}
   R.sort((a,b)=>b.v-a.v);R.P=P;R.w=w;R.o=o;return R;
 }
@@ -400,21 +417,34 @@ function llmPrompt(qs,segs,opt){
   const L=[...set].sort((a,b)=>a.n-b.n);let p=0,sec='';const body=L.map(u=>{let h='';if(u.p!==p){p=u.p;sec='';h+='\n## Page '+p+(u.title?' : '+u.title:'')+'\n';}if(u.sec&&u.sec!==sec){sec=u.sec;h+='# '+sec+'\n';}return h+u.n+'| '+(u.rt||u.t).slice(0,420);}).join('\n');
   const Q=qs.map((q,i)=>{const P=parts(q);return `Q${i+1}. ${P.text}\n${(q.answers||[]).map((a,k)=>LET(k)+') '+strip(a)+(k===q.correct?'  [BONNE]':'')).join('\n')}${P.expl?'\nExplication : '+P.expl.slice(0,400):''}`;}).join('\n\n');
   return {sys:'Tu retrouves dans un cours les lignes exactes qui permettent de répondre à des questions. Tu réponds uniquement en JSON.',
-    text:`COURS (chaque ligne est numérotée « numéro| texte » ; une ligne de tableau contient les titres de ses colonnes) :\n${body}\n\nQUESTIONS (la bonne réponse est marquée [BONNE]) :\n${Q}\n\nPour chaque question :\n- "l" : le ou les numéros des lignes qui PROUVENT la bonne réponse. Elles contiennent l’information demandée, elles ne parlent pas seulement du même sujet. 1 ligne en général, 2 ou 3 si la réponse a plusieurs morceaux. Information dans un tableau : la ligne du tableau. Le sens compte, pas les mots : « reposo absoluto » est démenti par « movilización precoz ».\n- "o" : pour CHAQUE autre réponse dont le cours parle à propos de cette question, sa lettre et le numéro de la ligne qui montre qu’elle est vraie ou fausse. Rien si le cours n’en parle pas.\n- question à la négative (« cuál NO », « señale la falsa », « excepto ») : [BONNE] est l’intrus. "l" = la ligne qui montre que l’intrus est faux (liste vide si aucune ne le dit) ; "o" = les lignes qui montrent que les autres réponses sont vraies.\n- « todas son correctas », « A y B son correctas » : "o" = une ligne pour chaque réponse vraie.\n- le cours ne contient pas la réponse : "l" vide. N’invente jamais un numéro.\nRéponse : {"r":[{"q":1,"l":[12],"o":{"A":[15],"C":[15]}},{"q":2,"l":[],"o":{}}]}`,o};
+    text:`COURS (chaque ligne est numérotée « numéro| texte » ; une ligne de tableau contient les titres de ses colonnes) :\n${body}\n\nQUESTIONS (la bonne réponse est marquée [BONNE]) :\n${Q}\n\nPour chaque question :\n- "l" : le ou les numéros des lignes qui PROUVENT la bonne réponse. Elles contiennent l’information demandée, elles ne parlent pas seulement du même sujet. 1 ligne en général, 2 ou 3 si la réponse a plusieurs morceaux. Information dans un tableau : la ligne du tableau. Le sens compte, pas les mots : « reposo absoluto » est démenti par « movilización precoz ».\n- "o" : pour CHAQUE autre réponse dont le cours parle à propos de cette question, sa lettre et le numéro de la ligne qui montre qu’elle est vraie ou fausse. Rien si le cours n’en parle pas.\n- question à la négative (« cuál NO », « señale la falsa », « excepto ») : [BONNE] est l’intrus. "l" = la ligne qui montre que l’intrus est faux (liste vide si aucune ne le dit) ; "o" = les lignes qui montrent que les autres réponses sont vraies.\n- « todas son correctas », « A y B son correctas » : "o" = une ligne pour chaque réponse vraie.\n- le cours ne contient pas la réponse : "l" vide. N’invente jamais un numéro.\n- "t" : les 5 premiers mots de chaque ligne de "l", recopiés exactement (pour vérifier le numéro).\nRéponse : {"r":[{"q":1,"l":[12],"t":["cinq premiers mots de ligne"],"o":{"A":[15],"C":[15]}},{"q":2,"l":[],"t":[],"o":{}}]}`,o};
 }
 const LET=k=>String.fromCharCode(65+k);
 /* v207 : Gemini, sinon Groq (gratuits, clé de l'utilisateur) : Groq accepte des envois plus courts → moins de questions à la fois (kc-study.js).
    v218 : les deux prennent leur modèle le plus juste, pas le plus rapide. L'IA sans clé (KFAST.free) a été essayée : lignes inventées quand le cours ne répond pas → jamais utilisée ici. */
 async function llm(qs,segs,opt){
   const G=opt&&opt.engine==='groq',p=llmPrompt(qs,segs,Object.assign({small:G},opt));
-  if(!G)return llmRead(await window.KAI.ask({system:p.sys,contents:[{role:'user',parts:[{text:p.text}]}],json:true,temperature:0,think:'medium',signal:opt&&opt.signal}),qs,segs);
+  if(!G)return llmRead(await window.KAI.ask({system:p.sys,contents:[{role:'user',parts:[{text:p.text}]}],json:true,temperature:0,think:'medium',signal:opt&&opt.signal}),qs,segs,p.o);
   const t=await window.KFAST.groq({system:p.sys,msgs:[{role:'user',text:p.text}],strong:true,temperature:0,maxTokens:3000,signal:opt&&opt.signal}),m=String(t).match(/[\[{][\s\S]*[\]}]/);
-  if(!m)throw new Error('réponse illisible');return llmRead(JSON.parse(m[0]),qs,segs);
+  if(!m)throw new Error('réponse illisible');return llmRead(JSON.parse(m[0]),qs,segs,p.o);
+}
+/* v220 : la ligne donnée par l'IA ne dit pas un mot de la bonne réponse, alors qu'une autre ligne de la même page la dit en entier et parle au moins autant de la question → elle */
+function mend(q,segs,o,S){
+  if(!S.length||S.some(u=>o.U[u.n]!==u))return S;const r=pick(q,segs,{pages:[S[0].p]});if(!r||r.R.P.mode!=='un'||r.ev==null||r.ev<.8||!r.hits[0].sure)return S;
+  const e=proof(r.R,S);if(e==null||e>=.2)return S;
+  const L=lexOf(o),Q=[...r.R.w.Q].filter(x=>!FILL6.has(x)),cv=A=>Q.reduce((a,x)=>a+(A.some(u=>L.D[u.n].W.has(x))?L.idf(x):0),0),N=r.hits[0].us;
+  return cv(N)>=cv(S)?N.map(u=>o.U[u.n]):S;
 }
 /* → Map(id de question → {hits, opts:[{i, ok, p, ids, cut}]} ) ; none = l'IA n'a rien trouvé */
-function llmRead(j,qs,segs){
-  const o=units(segs),out=new Map(),A=Array.isArray(j)?j:(j&&(j.r||j.questions))||[],us=l=>[...new Set((Array.isArray(l)?l:l==null?[]:[l]).map(n=>o.U[+String(n).replace(/\D/g,'')]).filter(Boolean))];
-  A.forEach(x=>{const i=+String(x&&x.q).replace(/\D/g,'')-1,q=qs[i];if(!q)return;const P=parts(q),c=q.correct==null?-1:q.correct,many=P.mode==='neg'||P.mode==='multi',opts=[],S=us(x.l).slice(0,4),
+/* v220 : o0 = les lignes telles que l'IA les a vues. Pendant qu'elle réfléchit, la lecture des images ajoute des lignes au cours : les numéros glissent,
+   et sa réponse juste tombait une ligne trop haut (« Perturbación familiar » au lieu de « Continuar hasta 14 noches secas »). */
+function llmRead(j,qs,segs,o0){
+  const o=units(segs);o0=o0||o;const at0=u=>u.p+'|'+u.at.map(a=>a.id+':'+a.i).join(),now=o0===o?null:new Map(o.U.map(u=>[at0(u),u])),cur=u=>!now||!u?u:now.get(at0(u))||u;
+  const out=new Map(),A=Array.isArray(j)?j:(j&&(j.r||j.questions))||[],nz=t=>fd(String(t||'')).replace(/[^a-z0-9ñ]+/g,' ').trim(),arr=l=>Array.isArray(l)?l:l==null?[]:[l];
+  /* t = le début de la ligne recopié par l'IA : si le numéro ne tombe pas dessus, la ligne la plus proche qui commence ainsi */
+  const us=(l,t)=>{const T=arr(t);return [...new Set(arr(l).map((n,k)=>{const i=+String(n).replace(/\D/g,''),u=o0.U[i],z=nz(T[k]);if(z.length<8)return cur(u);const has=x=>x&&(nz(x.t).includes(z)||nz(x.rt).includes(z));if(has(u))return cur(u);
+    let b=null;o0.U.forEach(x=>{if(has(x)&&(!b||Math.abs(x.n-i)<Math.abs(b.n-i)))b=x;});return cur(b||u);}).filter(Boolean))];};
+  A.forEach(x=>{const i=+String(x&&x.q).replace(/\D/g,'')-1,q=qs[i];if(!q)return;const P=parts(q),c=q.correct==null?-1:q.correct,many=P.mode==='neg'||P.mode==='multi',opts=[],S=mend(q,segs,o,us(x.l,x.t).slice(0,4)),
       put=(k,u)=>toHit([onlyCells(o,u,P.all[k]||'',P)],1,true).forEach(h=>opts.push({i:k,ok:k===c,p:h.p,ids:h.ids,cut:h.cut}));
     if(!isMeta(P.all[c]||''))S.forEach(u=>put(c,u));
     Object.entries(x.o&&typeof x.o==='object'?x.o:{}).forEach(([k,l])=>{const n=String(k).trim().toUpperCase().charCodeAt(0)-65;if(n<0||n>=P.all.length||n===c)return;us(l).slice(0,2).forEach(u=>{put(n,u);if(many&&S.length<7&&!S.includes(u))S.push(u);});});
@@ -463,6 +493,34 @@ function proofs(q,segs,opt){
     S.forEach(x=>{const u=onlyCells(o,x.u,ans[i],P);toHit([u],x.v,true).forEach(h=>out.push({i,ok:i===c,un:x.un,c:x.c,v:x.v,u:x.u,p:h.p,ids:h.ids,cut:h.cut}));});});
   return {mode:P.mode,list:out};
 }
+/* v220 : KREF.option(q, segs, i, {pages, ok}) → la ligne qui parle de la réponse i, bonne ou fausse : {p, ids, cut, sure} ou null (le cours n'en parle pas).
+   pages = pages déjà trouvées pour la question (on y regarde d'abord), ok(p) = pages permises (le thème).
+   1. une ligne de ces pages reprend la réponse ; 2. sinon la recherche complète, comme si cette lettre était la bonne ; 3. sinon une ligne du thème qui la reprend presque mot pour mot. */
+const UNNEG=t=>strip(t).replace(/\b(?:falsa|falso|falsas|incorrecta|incorrecto|err[oó]nea|err[oó]neo|equivocada|excepto|salvo|fausse|faux|incorrecte|erron[ée]e|sauf|except|false|wrong|NO|no|ne|pas|not)\b/g,' ').replace(/\s+/g,' ');
+function option(q,segs,i,opt){
+  const ans=(q.answers||[]).map(strip),a=ans[i];if(!a||isMeta(a))return null;opt=opt||{};
+  const o=units(segs),P=parts(q),near=new Set(opt.pages||[]),ok=opt.ok||(()=>true),out=(u,v,sure)=>{const h=toHit([onlyCells(o,u,a,P)],v,sure)[0];return h?{p:h.p,ids:h.ids,cut:h.cut,sure,v}:null;};
+  const here=near.size?(byOption(o,P,ans,near)[i]||[])[0]:null;if(here&&here.c>=.62)return out(here.u,here.v,true);
+  const q2=Object.assign({},q,{question:P.mode==='un'?q.question:UNNEG(q.question),text:undefined,correct:i,expl:'',ex:''}),r=pick(q2,segs,{ok});
+  const good=r&&r.hits.length&&(r.ev==null||r.ev>=.3)?r.hits[0]:null;
+  if(good&&good.sure)return {p:good.p,ids:good.ids,cut:good.cut,sure:true,v:good.v};
+  if(here&&here.c>=.4)return out(here.u,here.v,false);
+  /* pas sûr : seulement une page qui parle du sujet de la question (son mot le plus rare y est), jamais un autre chapitre */
+  const L=lexOf(o),key=[...new Set(tk(UNNEG(q.question)))].filter(x=>!FILL6.has(x)&&L.has(x)).sort((x,y)=>L.idf(y)-L.idf(x))[0],on=p=>near.has(p)||!key||o.U.some(u=>u.p===p&&!u.rep&&L.D[u.n].W.has(key));
+  const far=new Set();o.U.forEach(u=>{if(!near.has(u.p)&&ok(u.p))far.add(u.p);});const w=(byOption(o,P,ans,far)[i]||[])[0];
+  if(w&&w.c>=.75&&on(w.u.p))return out(w.u,w.v,false);
+  return good&&on(good.p)&&(r.ev!=null?r.ev>=.4:r.c>=.4)?{p:good.p,ids:good.ids,cut:good.cut,sure:false,v:good.v}:null;
+}
+/* v220 : une réponse cliquée doit montrer SA ligne. Liste à puces « o » de Word lue comme un seul bloc → on garde seulement la puce qui contient les mots de la réponse.
+   h = {p, ids, cut} → le même, resserré (ou inchangé si on n'est pas sûr) */
+const PUCE=/^\s*(?:o|[•●○◦▪■►➢✓·*–—-]|\d{1,2}\s?[-.)]|[a-z]\))\s+\S/;
+function tight(segs,h,ans){
+  if(!h||!h.ids)return h;const o=units(segs),L=lexOf(o),IN=new Set(h.ids),A=atoms(segs.filter(s=>s.p===h.p&&IN.has(s.id))).filter(l=>!(h.cut&&h.cut[l.s.id])||h.cut[l.s.id].includes(l.i)).sort((a,b)=>a.y0-b.y0||a.x0-b.x0);
+  if(A.length<3)return h;const G=[];let y=-1;A.forEach(l=>{if(!G.length||PUCE.test(l.t)&&l.y0>y)G.push([]);G[G.length-1].push(l);y=(l.y0+l.y1)/2;});if(G.length<2)return h;
+  const W=[...new Set(tk(strip(ans)))].filter(x=>!FILL6.has(x)),f=x=>L.has(x)?L.idf(x):0,T=W.reduce((s,x)=>s+f(x),0);if(!T)return h;
+  const V=G.map(g=>{const s=new Set(tk(g.map(l=>l.t).join(' ')));return W.reduce((n,x)=>n+(s.has(x)?f(x):0),0)/T;}),m=Math.max(...V);if(m<.45)return h;
+  const cut={},ids=[];G.forEach((g,k)=>{if(V[k]<m-.01)return;g.forEach(l=>{if(!cut[l.s.id]){cut[l.s.id]=[];ids.push(l.s.id);}cut[l.s.id].push(l.i);});});Object.values(cut).forEach(a=>a.sort((x,y)=>x-y));return Object.assign({},h,{ids,cut});
+}
 /* question « ¿cuál NO…? » ou « todas son correctas » : la bonne page est celle qui parle du plus grand nombre de réponses */
 function pageByOpts(R,q){
   const P=R.P,pr=new Map();R.slice(0,60).forEach(x=>{if(!pr.has(x.u.p))pr.set(x.u.p,x.v);});if(pr.size<2)return null;
@@ -497,5 +555,5 @@ function pagesOk(qs,segs,pagesOf){
   let a=0,b=0,k=0;X.forEach((x,i)=>{a+=cov(x.w,x.p);[7,13,29].forEach(j=>{const y=X[(i*j+j)%X.length];if(y.p!==x.p){b+=cov(x.w,y.p);k++;}});});
   a/=X.length;b=k?b/k:0;return {ok:a>=.25&&a>=b*2.2||a>=.45,a,b,n:X.length};
 }
-window.KREF={proofs,byOption,proof,own,pagesOk,known,imgPages,feats,lexOf,drop:segs=>MEM.delete(segs),llm,llmPrompt,llmRead,units,rank,pick,prep,decide,utext,queries,parts,toHit,pageUnits,CFG,isC,textOf:h=>h.us.map(u=>u.t).join(' / ')};
+window.KREF={tight,mend,proofs,option,byOption,proof,own,pagesOk,known,imgPages,feats,lexOf,drop:segs=>MEM.delete(segs),llm,llmPrompt,llmRead,units,rank,pick,prep,decide,utext,queries,parts,toHit,pageUnits,CFG,isC,textOf:h=>h.us.map(u=>u.t).join(' / ')};
 })();

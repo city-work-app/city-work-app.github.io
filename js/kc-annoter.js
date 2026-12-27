@@ -333,11 +333,14 @@ function spApply(){
     ['t0','lk0','ca','cp','cn','s-ci','s-rd','s-sq','z-s','z-m','z-l'].forEach(s=>b.classList.remove(p+'-'+s));
     if(!x.title)b.classList.add(p+'-t0');
     if(!+x.like)b.classList.add(p+'-lk0');
-    b.classList.add(p+'-c'+(x.ctl==='none'?'n':x.ctl==='play'?'p':'a'));
+    b.classList.add(p+'-c'+(x.ctl==='none'?'n':x.ctl==='play'?'p':'a'));   /* « aucun » + mes boutons (body.sph-x, kc-lecteur-raccourcis.js) : seuls les miens restent */
     b.classList.add(p+'-s-'+(x.shape||'rd'));b.classList.add(p+'-z-'+(x.size||'m'));});
   /* titre demandé exprès pendant le QCM : visible même quand la place manque (avant : caché sous 1250 px ou avec le cours à droite) */
   const raw=J(SPK,{}).quiz||{};b.classList.toggle('spq-t1',!!(q.title&&(raw.same||'title' in raw)));
+  if(window.kcPR)window.kcPR.draw();
 }
+/* v220 : lu et écrit par kc-lecteur-raccourcis.js */
+window.kcSpUi={cfg:spCfg,set(tab,k,v){const o=J(SPK,{});o[tab]=Object.assign({},o[tab]||{},{[k]:v});if(tab==='quiz')o.quiz.same=0;JS(SPK,o);spApply();}};
 spApply();
 function spRow(lbl,k,key,opts,cur){return `<div class="k89-sr"><span>${lbl}</span><div class="k89-seg">${opts.map(([v,t,ic])=>`<button type="button" class="${String(cur)===String(v)?'on':''}" data-sp="${k}.${key}" data-v="${v}">${ic?`<span class="ms">${ic}</span>`:''}${t}</button>`).join('')}</div></div>`;}
 function spPrev(x){
@@ -345,7 +348,7 @@ function spPrev(x){
   return `<div class="k89-spp"><span class="k89-spp-c" style="width:${sz}px;height:${sz}px;border-radius:${shape}"><span class="ms">music_note</span></span>
     ${x.title?'<span class="k89-spp-t"><b>Titre du morceau</b><small>Artiste</small></span>':''}
     ${+x.like?'<span class="ms f k89-spp-lk">check_circle</span>':''}
-    ${x.ctl==='none'?'':`<span class="k89-spp-b">${x.ctl==='all'?'<span class="ms">skip_previous</span>':''}<span class="ms k89-pl">pause_circle</span>${x.ctl==='all'?'<span class="ms">skip_next</span>':''}<span class="ms">expand_more</span></span>`}</div>`;
+    ${x.ctl==='none'?'':`<span class="k89-spp-b">${x.ctl==='all'?'<span class="ms">skip_previous</span>':''}<span class="ms k89-pl">pause_circle</span>${x.ctl==='all'?'<span class="ms">skip_next</span>':''}${window.kcPR?window.kcPR.icons(x):''}<span class="ms">expand_more</span></span>`}${x.ctl==='none'&&window.kcPR&&window.kcPR.sel(x).length?`<span class="k89-spp-b">${window.kcPR.icons(x)}</span>`:''}</div>`;
 }
 function spBody(tab){
   const c=spCfg(),x=tab==='home'?c.home:c.quiz,dis=tab==='quiz'&&x.same;
@@ -360,14 +363,15 @@ function spBody(tab){
       ${spRow('Pochette','x','shape',[['ci','Ronde','circle'],['rd','Arrondie','rounded_corner'],['sq','Carrée','square']],x.shape)}
       ${spRow('Taille','x','size',[['s','Petite',''],['m','Moyenne',''],['l','Grande','']],x.size)}
     </div>
-    <p class="k89-sphint"><span class="ms">info</span>Sans les boutons, passe la souris sur la pochette pour ouvrir le lecteur (morceau suivant, volume, à suivre).</p>`;
+    <p class="k89-sphint"><span class="ms">info</span>Sans les boutons, passe la souris sur la pochette pour ouvrir le lecteur (morceau suivant, volume, à suivre).</p>${window.kcPR?window.kcPR.body(eff,dis):''}`;
 }
 window.kcMusicUiOpen=function(tab){
   tab=tab||(scr()==='quiz'?'quiz':'home');
-  const Dg=window.kcDlg({icon:'queue_music',title:'Lecteur de musique',sub:'Choisis ce que tu vois sur l’accueil et pendant les QCM',body:spBody(tab),foot:'<button class="btn btn-g" data-sprst>Par défaut</button><button class="btn btn-p" data-x>Terminé</button>'});
+  const Dg=window.kcDlg({icon:'queue_music',title:'Lecteur de musique',sub:'Choisis ce que tu vois sur l’accueil et pendant les QCM',body:spBody(tab),foot:'<button class="btn btn-g" data-sprst>Par défaut</button><button class="btn btn-p" data-x>Terminé</button>',onClose(){if(window.kcPR)window.kcPR.close();}});
   Dg.el.classList.add('k89-spdlg');let cur=tab;
-  const redraw=()=>{const b=Dg.el.querySelector('.kc-dlg-b');if(b)b.innerHTML=spBody(cur);};
+  const redraw=()=>{const b=Dg.el.querySelector('.kc-dlg-b');if(b){const y=b.scrollTop;b.innerHTML=spBody(cur);b.scrollTop=y;}};
   Dg.el.addEventListener('click',e=>{
+    if(window.kcPR){const c=spCfg();if(window.kcPR.click(e,cur,cur==='quiz'&&!c.quiz.same?c.quiz:c.home,redraw))return;}
     const t=e.target.closest('[data-sptab]');if(t){cur=t.dataset.sptab;redraw();return;}
     const r=e.target.closest('[data-sprst]');if(r){SS(SPK,null);spApply();redraw();return;}
     const b=e.target.closest('[data-sp]');if(!b)return;

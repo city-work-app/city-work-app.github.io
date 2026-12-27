@@ -295,7 +295,7 @@ function run(raw){
     if(op){const k=ouie(q),n=NAV.map(z=>[z,lev(k,ouie(flat(z[1]).replace(/^(mes|mon|ma) /,'')))]).sort((a,b)=>a[1]-b[1]);if(k.length>3&&n[0][1]<=1&&n[1][1]>n[0][1]){n[0][0][2]();say(n[0][0][1]);return true;}}}
   return miss(raw,clic||op?q:'');
 }
-function miss(raw,q){say(q?'Je ne trouve pas « '+q+' ». Dis « montre les numéros »':'« '+raw.slice(0,60)+' » : je n’ai pas compris',0,1);return false;}
+function miss(raw,q){if(miss.off)return false;say(q?'Je ne trouve pas « '+q+' ». Dis « montre les numéros »':'« '+raw.slice(0,60)+' » : je n’ai pas compris',0,1);return false;}
 
 /* ═════════════ La barre ═════════════ */
 let ON=false,ST='',ERR=0,MT=0;
@@ -324,6 +324,7 @@ const SR=W.SpeechRecognition||W.webkitSpeechRecognition;
 /* un autre outil du site lance sa propre dictée du navigateur : on lui laisse le micro */
 if(SR&&SR.prototype&&SR.prototype.start)try{const s0=SR.prototype.start;SR.prototype.start=function(){if(!this._kvc){OTHER=1;pause(true);this.addEventListener('end',()=>{const me=OTHER=Date.now();setTimeout(()=>{if(OTHER===me){OTHER=0;pause(false);}},900);});}return s0.apply(this,arguments);};}catch(e){}
 function pause(p){if(!ON||p===PAUSED)return;PAUSED=p;if(p){if(R){const r=R;R=null;try{r.abort();}catch(e){}}}else ear();draw();}
+let WS=null;const wsOff=()=>{if(WS)try{WS.getTracks().forEach(t=>t.stop());}catch(e){}WS=null;};
 function web(){
   const r=R=new SR();r._kvc=1;r.lang=LOC[lg()];r.continuous=true;r.interimResults=true;let done=-1,tm=0,bad=0;
   r.onstart=()=>{done=-1;};
@@ -332,26 +333,45 @@ function web(){
     if(!speaking())heard(t);
     /* un ordre court ne change plus depuis un moment : on n'attend pas que le navigateur décide que la phrase est finie */
     if(!FD)tm=setTimeout(()=>{if(R===r&&i>done){done=i;got(t);}},t.trim().split(/\s+/).length<4?650:1100);};
-  r.onerror=e=>{if(/network|service|language/.test(e.error)){R=null;W.kcMic.noWeb();ear();}else if(/not-allowed|audio-capture/.test(e.error)){R=null;fail('Le micro est bloqué. Clique sur le cadenas à gauche de l’adresse du site, autorise le micro, puis réessaie');}};
-  r.onend=()=>{if(R===r&&ON)setTimeout(()=>{if(R!==r||!ON)return;try{r.start();}catch(e){if(++bad<4)setTimeout(()=>{try{r.start();}catch(z){}},600);}},120);};
-  r.start();
+  const go=()=>{const t=WS&&WS.getAudioTracks()[0];if(t&&t.readyState==='live')try{r.start(t);return;}catch(e){if(e&&e.name==='InvalidStateError'&&/already/i.test(e.message))return;wsOff();}r.start();};
+  r.onerror=e=>{if(WS&&/audio-capture|service|language/.test(e.error)){wsOff();return;}if(/network|service|language/.test(e.error)){R=null;W.kcMic.noWeb();ear();}else if(/not-allowed|audio-capture/.test(e.error)){R=null;fail('Le micro est bloqué. Clique sur le cadenas à gauche de l’adresse du site, autorise le micro, puis réessaie');}};
+  r.onend=()=>{if(R===r&&ON)setTimeout(()=>{if(R!==r||!ON)return;try{go();}catch(e){if(++bad<4)setTimeout(()=>{try{go();}catch(z){}},600);}},120);};
+  go();
 }
-/* Opera, Firefox… : on écoute nous-mêmes, chaque phrase est écrite dès la pause */
+/* Opera, Firefox… : on écoute nous-mêmes, chaque phrase est écrite dès la pause.
+   v220 : la parole est repérée par un modèle (kcMic.vad) et plus par le volume ; les ordres possibles sont donnés à l'oreille (ordres()) ; une phrase ratée est réessayée. */
+const ORD={fr:'Page 12. Douze. Lis la question. Lis la page. Cherche. Écris. Terminé. Oui. Non. Ferme. Monte. Tout en haut. Stop. Mode sombre. Ouvre QCM. Ouvre Annales. Ouvre Flashcards. Va dans Mes matières. Va dans Mon planning. Ouvre Agenda. Ouvre Paramètres. Clique sur Commencer. Montre les numéros. Descends. Affiche le cours. Retour. Suivante. Précédente. Question suivante. Réponse A. Réponse B. Réponse C. Réponse D.',
+  es:'Página 12. Lee la pregunta. Busca. Escribe. Listo. Sí. No. Cierra. Sube. Al principio. Para. Modo oscuro. Abre QCM. Abre Annales. Abre Flashcards. Abre Planning. Pulsa Empezar. Muestra los números. Baja. Muestra el curso. Volver. Siguiente. Anterior. Respuesta A. Respuesta B. Respuesta C. Respuesta D.',
+  en:'Page 12. Read the question. Search. Write. Done. Yes. No. Close. Scroll up. Top. Stop. Dark mode. Open QCM. Open Annales. Open Flashcards. Open Planning. Click Start. Show numbers. Scroll down. Show the course. Go back. Next. Previous. Answer A. Answer B. Answer C. Answer D.'};
+/* les noms des boutons visibles ne sont ajoutés que si l'oreille est sur l'appareil : ils ne partent jamais ailleurs */
+function ordres(local){if(FD)return '';const k=ORD[lg()]?lg():'';if(!k)return '';let n=[];
+  if(local)try{n=[...new Set(items().map(x=>short(x.e)).filter(t=>/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ’' -]{3,24}$/.test(t)))].slice(0,10);}catch(e){}
+  const c={fr:'Clique sur ',es:'Pulsa ',en:'Click '}[k];return n.map(t=>c+t+'. ').join('')+ORD[k];}
+let NOP=0,VIDE=0;
 async function seg(){
-  const M=W.kcMic,V={on:false,b:[],pre:[],sil:0,voi:0,fl:.004,h:[],pk:0};let q=Promise.resolve(),todo=0;
-  const cut=()=>{const B=V.b;V.b=[];V.on=false;V.voi=0;V.pk=0;if(B.length<8||todo>2)return;const f=new Float32Array(B.reduce((s,x)=>s+x.length,0));let k=0;B.forEach(x=>{f.set(x,k);k+=x.length;});todo++;if(!speaking()&&!ST){ST='Je réfléchis…';draw();}
-    q=q.then(()=>M.text(f,{lang:lg(),hint:'ordres à un site de révision : ouvre Annales, réponse B, question suivante, descends, clique sur Commencer, montre les numéros',note:t=>{if(ON&&t){ST=t;draw();}}})).then(t=>{if(ST==='Je réfléchis…'||/oreille/.test(ST)){ST='';}t=String(t||'').trim();if(ON&&SEG===cb&&!M.bad(t))got(t);else draw();}).catch(e=>{console.warn('[voix]',e);if(ON)say('Je n’ai pas réussi à t’entendre. Vérifie ta connexion',0,1);}).then(()=>{todo--;});};
-  const cb=(f,lv)=>{if(!f||SEG!==cb)return;const b=$('kvc');if(b)b.style.setProperty('--lv',Math.min(1,lv*9).toFixed(2));V.h.push(lv);if(V.h.length>75)V.h.shift();if(V.h.length%5===0||V.h.length===75)V.fl=[...V.h].sort((p,z)=>p-z)[Math.floor(V.h.length*.2)];const th=V.fl+Math.max(.006,Math.min(V.fl*1.6,.03));
-    if(!V.on){V.pre.push(f);if(V.pre.length>12)V.pre.shift();V.voi=lv>th?V.voi+1:Math.max(0,V.voi-1);if(V.voi>=3){V.on=true;V.b=V.pre;V.pre=[];V.sil=0;}return;}
-    V.b.push(f);V.pk=Math.max(V.pk*.995,lv);const lw=Math.max(th*.8,V.fl+(V.pk-V.fl)*.18),ln=V.b.length*40;V.sil=lv<lw?V.sil+40:Math.max(0,V.sil-120);if(V.sil>=(ln>5000?480:620)||ln>12000)cut();};
-  SEG=cb;await M.on(cb);if(SEG!==cb||!ON)return;
-  /* un autre outil a pris le micro, ou l'a rendu */
-  clearInterval(seg.iv);seg.iv=setInterval(()=>{if(!ON||SEG!==cb){clearInterval(seg.iv);return;}const u=M.cb?M.cb():cb;if(u===cb){if(PAUSED){PAUSED=false;draw();}return;}if(u||M.busy()){if(!PAUSED){PAUSED=true;draw();}return;}clearInterval(seg.iv);PAUSED=false;ear();},900);
+  const M=W.kcMic,Q=[];let busy=false,mx=0,t0=Date.now(),seen=false,told=false;
+  const txt1=async f=>{const o={lang:lg(),hint:'ordres à un site de révision',words:ordres(M.kind()==='local'),note:t=>{if(ON&&t){ST=t;draw();}}};
+    try{return await M.text(f,o);}catch(e){console.warn('[voix] 2e essai',e);await new Promise(r=>setTimeout(r,500));return M.text(f,o);}};
+  const work=async()=>{if(busy)return;busy=true;
+    while(Q.length&&ON&&SEG===cb){const f=Q.shift();if(!speaking()&&!ST){ST='Je réfléchis…';draw();}
+      try{const t=String(await txt1(f)||'').trim();NOP=0;if(ST==='Je réfléchis…'||/oreille/.test(ST))ST='';if(!ON||SEG!==cb)break;
+        if(M.bad(t)||/^\(rien\)\.?$/i.test(t)){if(++VIDE===3)say('J’entends du bruit, mais pas de mots. Rapproche-toi du micro',0,1);else draw();}
+        else{VIDE=0;/* paroles d'une chanson : une longue phrase qui n'est pas un ordre ne déclenche pas de message */miss.off=!FD&&t.split(/\s+/).length>8;try{got(t);}finally{miss.off=false;}}}
+      catch(e){console.warn('[voix]',e);if(!ON)break;ST='';NOP++;say(navigator.onLine===false?'Pas d’internet : je ne peux pas comprendre ta voix':NOP>2?'Je n’arrive pas à comprendre ta voix ici. Recharge la page':/fetch|network|import|load/i.test(e&&e.message)?'Internet a coupé pendant que tu parlais. Répète':'Je n’ai pas compris cette fois. Répète',0,1);}}
+    busy=false;};
+  /* trop de phrases en attente : on oublie la plus ancienne, jamais celle qu'on vient de dire */
+  const V=M.vad(f=>{seen=true;Q.push(f);if(Q.length>2)Q.shift();work();},{end:()=>FD?900:480,max:()=>FD?14000:7000});
+  const cb=(f,lv)=>{if(!f||SEG!==cb)return;const b=$('kvc');if(b)b.style.setProperty('--lv',Math.min(1,lv*9).toFixed(2));mx=Math.max(mx,lv);V(f,lv);
+    if(!told&&!seen&&mx<.0012&&Date.now()-t0>9000){told=true;const n=M.name();say('Je n’entends rien'+(n?' avec « '+n.replace(/ \(.*$/,'').replace(/^(Default|Par défaut) - /i,'')+' »':'')+'. Choisis un autre micro dans Paramètres',0,1);}};
+  SEG=cb;await M.on(cb);if(SEG!==cb||!ON)return;if(M.swap())setTimeout(()=>{if(ON&&!HEARD)say('J’écoute avec le micro de l’ordinateur : il t’entend mieux que tes écouteurs');},1800);
+  M.warm(x=>{if(ON&&SEG===cb&&x<1){ST='Installation de l’oreille, une seule fois… '+Math.round(x*100)+' %';draw();}}).then(()=>{if(/^Installation/.test(ST)){ST='';draw();}});
+  /* un autre outil a pris le micro, ou l'a rendu ; écouteurs débranchés = micro coupé → on le rouvre */
+  clearInterval(seg.iv);seg.iv=setInterval(()=>{if(!ON||SEG!==cb){clearInterval(seg.iv);return;}const u=M.cb?M.cb():cb;if(u===cb){if(!M.alive()){clearInterval(seg.iv);M.off();ear();return;}if(PAUSED){PAUSED=false;draw();}return;}if(u||M.busy()){if(!PAUSED){PAUSED=true;draw();}return;}clearInterval(seg.iv);PAUSED=false;ear();},900);
 }
 async function ear(){
   if(!ON||PAUSED)return;
   try{if(!W.kcMic)await W.KNeed('oral');const M=W.kcMic;if(!ON)return;if(M.busy()){PAUSED=true;draw();const iv=setInterval(()=>{if(!ON){clearInterval(iv);return;}if(!M.busy()){clearInterval(iv);PAUSED=false;ear();}},1200);return;}
-    if(M.kind()==='web'&&SR)web();else await seg();draw();
+    if(M.kind()==='web'&&SR){wsOff();WS=await M.stream();if(!ON||PAUSED){wsOff();return;}web();}else await seg();draw();
   }catch(e){fail(String(e&&e.message||'Le micro ne marche pas').replace(/ (Tu peux|En attendant, tu peux) répondre au clavier\.?/,''));}
 }
 function fail(t){off(1);if(typeof W.kcAlert==='function')W.kcAlert(t);else if(W.showNotif)W.showNotif(t,'err');}
@@ -362,13 +382,13 @@ async function on(){
 }
 function off(quiet){
   if(!ON)return;ON=false;PAUSED=false;autoOff();hush();fieldOff();numOff();if(R){const r=R;R=null;try{r.abort();}catch(e){}}
-  if(SEG){const u=W.kcMic&&W.kcMic.cb?W.kcMic.cb():SEG;if(u===SEG)try{W.kcMic.off();}catch(e){}SEG=null;}
+  if(SEG){const u=W.kcMic&&W.kcMic.cb?W.kcMic.cb():SEG;if(u===SEG)try{W.kcMic.off();}catch(e){}SEG=null;}wsOff();
   D.body.classList.remove('kvc-on');draw();btn();if(!quiet&&W.showNotif)W.showNotif('Je n’écoute plus','ok');
 }
 function btn(){D.querySelectorAll('[data-tb="voice"]').forEach(b=>{b.classList.toggle('kvc-act',ON);b.setAttribute('aria-pressed',ON);});D.querySelectorAll('[data-kvc="go"]').forEach(b=>{b.querySelector('.ms').textContent=ON?'mic_off':'mic';b.querySelector(':scope>span:not(.ms):not(.kc-rip)').textContent=ON?'Arrêter d’écouter':'Commander à la voix';});}
 
 /* ═════════════ Première fois, aide ═════════════ */
-const WHERE={web:'Ton navigateur écrit ce que tu dis : Chrome et Edge l’envoient à leur service de reconnaissance vocale.',groq:'Ta voix est envoyée à Groq, avec ta clé, pour être écrite.',gemini:'Ta voix est envoyée à Google Gemini, avec ta clé, pour être écrite.',local:'Ta voix reste dans ton appareil. La première fois, le site télécharge de quoi la comprendre (environ 80 Mo).'};
+const WHERE={web:'Ton navigateur écrit ce que tu dis : Chrome et Edge l’envoient à leur service de reconnaissance vocale.',groq:'Ta voix est envoyée à Groq, avec ta clé, pour être écrite.',gemini:'Ta voix est envoyée à Google Gemini, avec ta clé, pour être écrite.',local:'Ta voix reste dans ton appareil. La première fois, le site télécharge de quoi la comprendre (300 Mo sur ordinateur, 80 Mo sur téléphone).'};
 async function where(){try{if(!W.kcMic)await W.KNeed('oral');return WHERE[W.kcMic.kind()==='web'&&!SR?'local':W.kcMic.kind()]||'';}catch(e){return '';}}
 function intro(){return new Promise(async res=>{const w=await where();let r=false;
   W.kcDlg({title:'Commander à la voix',icon:'mic',sub:'Tout le site, sans souris ni clavier',body:`<div class="kvc-in"><p>Clique sur « Commencer », autorise le micro, puis parle normalement.</p><ul><li><b>« Ouvre Annales »</b> pour changer de page</li><li><b>« Réponse B »</b>, <b>« suivante »</b> pendant un QCM</li><li><b>« Clique sur Commencer »</b> pour n’importe quel bouton</li><li><b>« Montre les numéros »</b> si un bouton n’a pas de nom</li><li><b>« Arrête d’écouter »</b> pour finir</li></ul><p class="kvc-w"><span class="ms">shield_lock</span><span>${esc(w)} City Work ne garde aucun enregistrement.</span></p></div>`,
@@ -389,10 +409,18 @@ async function help(){
 }
 /* réglages (Paramètres › Général › Accessibilité, dessinés par kc-acces.js) */
 const sw=(k,o,t,d)=>`<label class="k141-sw"><span><b>${t}</b><small>${d}</small></span><span class="kp-switch"><input type="checkbox" data-kvcs="${k}"${o?' checked':''}><span></span></span></label>`;
-const card=()=>`<div class="kvc-card"><div class="kvc-ct"><span class="kvc-ic"><span class="ms">mic</span></span><span><b>Commander à la voix</b><small>Ouvre les pages, réponds aux QCM, clique et écris en parlant. Touche V au clavier.</small></span></div>
+const card=()=>(setTimeout(mics,60),'')+`<div class="kvc-card"><div class="kvc-ct"><span class="kvc-ic"><span class="ms">mic</span></span><span><b>Commander à la voix</b><small>Ouvre les pages, réponds aux QCM, clique et écris en parlant. Touche V au clavier.</small></span></div>
   <div class="kvc-ca"><button type="button" class="btn btn-p btn-sm" data-kvc="go"><span class="ms">${ON?'mic_off':'mic'}</span><span>${ON?'Arrêter d’écouter':'Commander à la voix'}</span></button><button type="button" class="btn btn-g btn-sm" data-kvc="help"><span class="ms">help</span><span>Que puis-je dire ?</span></button></div></div>`
+  +`<label class="k141-sw kvc-mi"><span><b>Micro</b><small id="kvc-mn">Automatique : celui de l’ordinateur si tu as des écouteurs sans fil</small></span><select id="kvc-ms" translate="no" aria-label="Micro"><option value="">Automatique</option></select></label>`
   +sw('auto',LS('kp_vc_auto','0')==='1','Écouter dès l’ouverture du site','Pour ne jamais avoir à toucher la souris. Le micro doit déjà être autorisé')
   +sw('talk',LS('kp_vc_talk','0')==='1','Me répondre à voix haute','Le site dit ce qu’il vient de faire');
+/* le choix du micro : les noms ne sont connus qu'une fois le micro autorisé */
+async function mics(){const s=$('kvc-ms');if(!s||!navigator.mediaDevices)return;try{if(!W.kcMic)await W.KNeed('oral');const L=(await W.kcMic.list()).filter(d=>!/^(default|communications)$/.test(d.deviceId)),P=W.kcMic.pref();
+  const h='<option value="">Automatique</option>'+L.map(d=>`<option value="${esc(d.deviceId)}"${d.deviceId===P.id||d.label===P.n?' selected':''}>${esc(d.label.replace(/ \((Built-in|[0-9a-f]{4}:[0-9a-f]{4})\)$/i,''))}</option>`).join('');if(s._h!==h){s._h=h;s.innerHTML=h;}s.disabled=!L.length;
+  const mn=$('kvc-mn'),tx=L.length?'Automatique : celui de l’ordinateur si tu as des écouteurs sans fil':'Clique d’abord sur « Commander à la voix » : la liste des micros apparaît une fois le micro autorisé';if(mn.textContent!==tx)mn.textContent=tx;}catch(e){}}
+setInterval(()=>{const s=$('kvc-ms');if(s&&s.offsetParent&&!D.hidden&&!s.classList.contains('k212-op'))mics();},2500);
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',()=>mics());
+D.addEventListener('change',async e=>{if(e.target.id!=='kvc-ms')return;if(!W.kcMic)await W.KNeed('oral');const d=(await W.kcMic.list()).find(x=>x.deviceId===e.target.value);W.kcMic.setPref(d||null);if(ON){off(1);await on();}else if(W.showNotif)W.showNotif(d?'Micro choisi':'Micro automatique','ok');});
 D.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.kvcs;if(!k)return;SS('kp_vc_'+k,e.target.checked?'1':'0');if(k==='auto'&&e.target.checked&&!ON)on();if(k==='talk'&&e.target.checked)talk('Je te réponds à voix haute');});
 D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-kvc]');if(!b)return;const a=b.dataset.kvc;
   if(a==='go')ON?off():on();else if(a==='off')off();else if(a==='help')help();else if(a==='num'){if(NB)numOff();else{numDraw();say(NB.L.length+' boutons. Dis un numéro',1);}}});

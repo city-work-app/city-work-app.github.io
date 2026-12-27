@@ -1432,3 +1432,36 @@ button.ktr-b{display:inline-grid;place-items:center;width:1.25em;height:1.25em;m
 button.ktr-b::before{content:'undo';font-family:'Material Symbols Rounded','Material Symbols Outlined';font-weight:400;letter-spacing:0;text-transform:none;font-feature-settings:'liga';white-space:nowrap}
 button.ktr-b:hover,button.ktr-b:focus-visible{background:var(--kc-surface-2);color:var(--kc-primary)}
 #ksel button.busy{pointer-events:none}#ksel button.busy .ms{animation:ktrT .8s linear infinite}@keyframes ktrT{to{transform:rotate(1turn)}}
+
+/* ▌ v220 : clic sur A, B, C ou D → sa ligne dans le cours (kc-study.js, « ST.fo ») */
+.k220-go .ob.ob-off,.k220-go .ob.ob-off .otxt,.k137-q.pdf .k137-o.lk>span:not(.ms){cursor:pointer}
+.k220-go .ob.ob-off:hover,.k137-q.pdf .k137-o.lk:hover{outline:1.5px solid color-mix(in srgb,var(--kc-primary) 60%,transparent);outline-offset:-1px}
+.k137-q.pdf .k137-o.lk:not(.ok):not(.rev):not(.bad):hover{opacity:.9}
+.k220-l{display:grid;place-items:center;min-width:22px;height:22px;border-radius:7px;background:#475569;color:#fff;font:700 12.5px/1 var(--kc-font)}.k220-l.ok{background:#15803d}
+.kst-lt.k220 i{min-width:20px;height:20px;border-radius:6px;font-size:12.5px}
+
+/* ▌ v220 : Raccourcis du lecteur (kc-lecteur-raccourcis.js) */
+.k220-pb{display:none;align-items:center}
+#sp-topbar:not(.kq-in) .k220-pb[data-w=home],#sp-topbar.kq-in .k220-pb[data-w=quiz]{display:inline-flex}
+.k220-pb button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;color:var(--kc-ink-2);cursor:pointer}
+.k220-pb button:hover{background:var(--kc-surface-2);color:var(--kc-ink)}.k220-pb button.on{color:#1DB954}.k220-pb .ms{font-size:19px}
+.k220-pb button:focus-visible{outline:2px solid var(--kc-primary);outline-offset:-1px}
+#screen-quiz #sp-topbar.kq-in .sp-topbar-player{max-width:calc(320px + 30px*var(--k220q,0))}
+/* « Boutons : aucun » mais mes boutons choisis : seuls les miens restent */
+body.sph-cn.sph-x #sp-topbar:not(.kq-in) .sp-controls,body.spq-cn.spq-x #screen-quiz #sp-topbar.kq-in .sp-controls{display:flex!important}
+body.sph-cn.sph-x #sp-topbar:not(.kq-in) .sp-btn,body.spq-cn.spq-x #screen-quiz #sp-topbar.kq-in .sp-btn{display:none!important}
+@media(max-width:1100px){#sp-topbar .k220-pb button:nth-of-type(n+4){display:none}}@media(max-width:760px){#sp-topbar .k220-pb{display:none!important}}
+.k89-spp{flex-wrap:wrap;border-radius:26px}
+.k220-s{margin-top:18px;padding-top:16px;border-top:1px solid var(--kc-border)}.k220-s.dis{opacity:.45;pointer-events:none}
+.k220-s h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin:0 0 10px;font:650 14.5px var(--kc-font);color:var(--kc-ink)}.k220-s h3 small{font:500 12.5px var(--kc-font);color:var(--kc-ink-2)}
+.k220-lst,.k220-pk{display:flex;flex-wrap:wrap;gap:7px}.k220-pk{margin-top:10px;padding:10px;border-radius:12px;background:var(--kc-surface-2)}
+.k220-on,.k220-c,.k220-ad{display:inline-flex;align-items:center;gap:7px;min-height:34px;max-width:100%;padding:0 12px;border-radius:10px;border:1px solid var(--kc-border);background:var(--kc-surface);color:var(--kc-ink);font:600 13px var(--kc-font)}
+.k220-c,.k220-ad{cursor:pointer}.k220-c:hover,.k220-ad:hover{border-color:var(--kc-primary)}.k220-ad{border-style:dashed;color:var(--kc-primary-text)}
+.k220-on{padding-right:4px;border-color:color-mix(in srgb,var(--kc-primary) 55%,var(--kc-border))}
+:is(.k220-on,.k220-c)>span:not(.ms){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}:is(.k220-on,.k220-c,.k220-ad) .ms{font-size:18px}
+.k220-on button{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:8px;background:none;color:var(--kc-ink-2);cursor:pointer}.k220-on button:hover{background:var(--kc-surface-2);color:var(--kc-ink)}.k220-on button .ms{font-size:16px}
+.k220-keys>div{display:grid;grid-template-columns:minmax(0,1fr) auto 30px;align-items:center;gap:8px;min-height:40px;border-bottom:1px solid color-mix(in srgb,var(--kc-border) 60%,transparent);font:500 13px var(--kc-font);color:var(--kc-ink)}.k220-keys>div:last-child{border-bottom:0}
+/* choix du micro (Paramètres › Commander à la voix) */
+.kvc-mi{cursor:default}.kvc-mi select{flex:none;width:210px;max-width:46%;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--kc-border);background:var(--kc-surface);color:var(--kc-ink);font:600 13.5px var(--kc-font);text-overflow:ellipsis;cursor:pointer}.kvc-mi select:disabled{opacity:.55;cursor:default}
+/* téléphone : pas la place dans le lecteur, pas de clavier → réglages cachés */
+@media(max-width:760px){.k89-spdlg .k220-s{display:none}}
