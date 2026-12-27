@@ -814,8 +814,14 @@ function renderMatiere(){
   }
   el.innerHTML=html;
 }
-function openSubFolder(sfid){curSF=sfid;showScreen('subfolder');}
-function openCourse(cid){curC=cid;showScreen('course');}
+/* v215 : la matière et le dossier suivent toujours ce qu'on ouvre (un cours ouvert depuis la matière ou le planning laissait un dossier vide derrière la flèche) */
+function openSubFolder(sfid){curSF=sfid;const s=subFolders.find(x=>x.id===sfid);if(s&&s.folderId)curF=s.folderId;showScreen('subfolder');}
+function openCourse(cid){curC=cid;const c=courses.find(x=>x.id===cid);if(c){if(c.folderId)curF=c.folderId;curSF=c.subFolderId||null;}showScreen('course');}
+/* v215 : « ← » = la page d'avant ; chaque nom à côté ouvre sa matière / son dossier */
+function _crumbs(f,sf){
+  const e=x=>escapeHTML(String(x||''));
+  return `<div class="k215-cr"><button type="button" class="k215-bk" onclick="navBack()" title="Page précédente" aria-label="Retour à la page précédente"><span class="ms">arrow_back</span></button>${f?`<button type="button" class="kf-crumb" onclick="openFolder('${f.id}')" title="Ouvrir ${e(f.name)}" translate="no">${e(f.name)}</button>`:''}${sf?`<span class="ms" aria-hidden="true">chevron_right</span><button type="button" class="kf-crumb" onclick="openSubFolder('${sf.id}')" title="Ouvrir ${e(sf.name)}" translate="no">${e(sf.name)}</button>`:''}</div>`;
+}
 function startMatiere(){
   const fc=courses.filter(c=>c.folderId===curF);
   const qs=questions.filter(q=>fc.some(c=>c.id===q.courseId)&&!isBoycotted(q.id));
@@ -852,7 +858,7 @@ function startMatiereSequential(){
 // SOUS-DOSSIER
 // ════════════════════════════════════════════
 function renderSubFolder(){
-  const sf=subFolders.find(x=>x.id===curSF);if(!sf)return;
+  const sf=subFolders.find(x=>x.id===curSF);if(!sf){if(document.body.dataset.screen==='subfolder')setTimeout(navBack,0);return;}   /* dossier disparu : jamais une page vide */
   const f=folders.find(x=>x.id===sf.folderId);
   const sfCourses=courses.filter(c=>c.subFolderId===curSF);
   const sfQs=questions.filter(q=>sfCourses.some(c=>c.id===q.courseId));
@@ -860,7 +866,7 @@ function renderSubFolder(){
   const _sfMastPct=sfQs.length?Math.round((_sfMasteredCount/_sfSt.length)*100):0;
   const _sfMastColor=(_sfMastPct>=70?'#22c55e':_sfMastPct>=40?'#f59e0b':'#ef4444');
   document.getElementById('subfolder-hdr').innerHTML=`
-    <button class="kf-crumb" onclick="showScreen('matiere')"><span class="ms">arrow_back</span>${f?f.name:'Retour'}</button>
+    ${_crumbs(f,null)}
     <div class="kf-title-row"><span class="kf-ic" style="--c:${f&&f.color?f.color:'var(--primary)'}"><span class="ms">folder</span></span><h1 class="kf-title">${sf.name}</h1><button class="bico" onclick="openRenameSubFolder('${sf.id}')" title="Renommer"><span class="ms" style="font-size:18px">edit</span></button></div>
     <div class="kf-meta"><span>${sfCourses.length} cours</span><span>${sfQs.length} question${sfQs.length!==1?'s':''}</span>${sfQs.length>0?`<span class="kf-mast"><i><b style="width:${_sfMastPct}%;background:${_sfMastColor}"></b></i><strong style="color:${_sfMastColor}">${_sfMastPct} %</strong> maîtrisé</span>`:''}</div>`;
   const el=document.getElementById('subfolder-list');
@@ -919,12 +925,11 @@ function renderCourse(){
   const c=courses.find(x=>x.id===curC);const f=c?folders.find(x=>x.id===c.folderId):null;if(!c)return;
   const sf=c.subFolderId?subFolders.find(x=>x.id===c.subFolderId):null;
   const cq=questions.filter(q=>q.courseId===curC);
-  const breadcrumb=`${f?f.name:''}${sf?' › '+sf.name:''}`;
   // 15 nov. 2026 : même en-tête que les pages Matière / Dossier (fil d'Ariane cliquable, icône, titre, méta + maîtrise, partager)
   const _cMast=cq.filter(q=>{const d=getDiff(q.id);return d==='easy'||d==='acquired'||d==='medium';}).length,_cPct=cq.length?Math.round(_cMast/cq.length*100):0,_cCol=(_cPct>=70?'#22c55e':_cPct>=40?'#f59e0b':'#ef4444');
   const _cFc=getFlashcardsForCourse(curC).length,_cName=String(c.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
   document.getElementById('course-hdr').innerHTML=`
-    <button class="kf-crumb" onclick="goBackFromCourse()"><span class="ms">arrow_back</span>${breadcrumb||'Retour'}</button>
+    ${_crumbs(f,sf)}
     <div class="kf-title-row"><span class="kf-ic" style="--c:${f&&f.color?f.color:'var(--primary)'}"><span class="ms">menu_book</span></span><h1 class="kf-title">${c.name}</h1>
       <button class="bico" onclick="openRenameCourse('${c.id}','${_cName}')" title="Renommer"><span class="ms" style="font-size:18px">edit</span></button>
       <span style="flex:1"></span>
@@ -1029,7 +1034,7 @@ window._annaleRename=async function(fid){
 };
 function goBackFromCourse(){
   const c=courses.find(x=>x.id===curC);
-  if(c&&c.subFolderId){showScreen('subfolder');}else{showScreen('matiere');}
+  if(c&&c.subFolderId)openSubFolder(c.subFolderId);else{if(c&&c.folderId)curF=c.folderId;showScreen('matiere');}
 }
 function toggleQFav(){
   const q=session.qs[session.cur];if(!q)return;

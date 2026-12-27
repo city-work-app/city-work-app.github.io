@@ -1778,6 +1778,8 @@ function renderPartiels() {
   try { _renderPartielsInner(); } catch(e) { console.error('renderPartiels CRASH:', e); document.getElementById('pg-matieres-grid').innerHTML = `<div style="padding:20px;color:red;font-size:12px">Erreur: ${e.message}</div>`; }
 }
 function _renderPartielsInner() {
+  /* v215 : retour depuis un cours ouvert ici → la matière d'où on vient, pas la liste */
+  if (window._navGoingBack && _pgDetailId && partielGroups.some(g => g.id === _pgDetailId)) { openPGDetail(_pgDetailId); return; }
   if (window.kcExamSync) window.kcExamSync();   /* v212 : les examens de l'agenda */
   // Toujours montrer la vue liste
   const listView = document.getElementById('pg-list-view');
@@ -2081,188 +2083,19 @@ function renderPGDetail() {
   if (!g) { renderPartiels(); return; }
 
   const themes = partiels.filter(p => p.groupId === _pgDetailId);
-  const need  = themes.filter(_pNeed);
-  const done  = need.filter(p => p.status === 'done');
-  const seen  = need.filter(p => p.status === 'seen');
-  const todo  = need.filter(p => p.status === 'todo');
   const px = !themes.length && window.kcPlanExam ? window.kcPlanExam(_pgDetailId) : null;   /* v212 : thèmes de la matière du site */
-  const gpct  = px ? px.pct : _groupScore(_pgDetailId), gn = px ? px.N : need.length, gd = px ? px.solid : done.length, gs = px ? px.seen - px.solid : seen.length, gt = px ? px.N - px.seen : todo.length;
-  const daysLeft   = _pgDaysLeft(g);
-  const barColor   = gpct >= 75 ? '#22c55e' : gpct >= 40 ? '#f59e0b' : gpct > 0 ? '#ef4444' : 'var(--surf-highest)';
-  const dColor     = daysLeft === null ? 'var(--on-sv)' : daysLeft <= 3 ? '#ef4444' : daysLeft <= 7 ? '#f59e0b' : '#22c55e';
-  const feelEmoji  = g.feel === 'good' ? '<span class="ms" style="font-size:18px;color:#12A35E;vertical-align:-3px">sentiment_satisfied</span>' : g.feel === 'bad' ? '<span class="ms" style="font-size:18px;color:var(--error);vertical-align:-3px">sentiment_stressed</span>' : '<span class="ms" style="font-size:18px;color:var(--gold);vertical-align:-3px">sentiment_neutral</span>';
+  const gpct = px ? px.pct : _groupScore(_pgDetailId);
 
-  // ── Couleurs des phases (nouvel algo) ──
-  function _phaseInfo(phase) {
-    if (phase.startsWith('Voir + Réviser')) return { label: 'Voir + Réviser', color: '#8b5cf6', bg: '#8b5cf615' };
-    if (phase.startsWith('Voir'))           return { label: 'Voir',           color: '#6366f1', bg: '#6366f115' };
-    if (phase.startsWith('Réviser'))        return { label: 'Réviser',        color: '#f59e0b', bg: '#f59e0b15' };
-    return                                         { label: 'Re-réviser',      color: '#22c55e', bg: '#22c55e15' };
-  }
-
-  // ── Générer le calendrier (nouvel algo) ──
-  const feelMap = { good: 'Bien', medium: 'Moyen', bad: 'Pas bien' };
-  const todayStr = getLocalDateString(new Date());
-  const matieresPourAlgo = [{
-    id: g.id,
-    nom_matiere: g.name,
-    date_examen: g.examDate,
-    nombre_themes: themes.length,
-    niveau_confiance: feelMap[g.feel] || 'Moyen',
-  }];
-  const calendrier = (daysLeft !== null && daysLeft > 0 && themes.length > 0 && g.examDate)
-    ? genererCalendrier(todayStr, matieresPourAlgo)
-    : {};
-
-  // Compter le total de tâches planifiées
-  const totalTaches = Object.values(calendrier).flat().length;
-
-  // ── Construire l'agenda HTML ──
-  let agendaHTML = '';
-  if (daysLeft !== null && daysLeft > 0) {
-    const today = new Date(); today.setHours(0,0,0,0);
-    const ed = g.examDate ? new Date(g.examDate + 'T00:00:00') : null;
-
-    const rows = [];
-    for (let i = 0; i < daysLeft; i++) {
-      const d = new Date(today); d.setDate(today.getDate() + i);
-      const dateStr = getLocalDateString(d);
-      const isToday = i === 0;
-      const taches = calendrier[dateStr] || [];
-
-      // Regrouper par phase normalisée → numéros de thèmes
-      const byPhase = {};
-      taches.forEach(t => {
-        const pi = _phaseInfo(t.phase);
-        const key = pi.label;
-        if (!byPhase[key]) byPhase[key] = { pi, nums: [] };
-        const m = t.theme.match(/\d+/);
-        if (m) byPhase[key].nums.push(parseInt(m[0]));
-      });
-
-      let content = '';
-      if (!taches.length) {
-        content = `<span style="font-size:11px;color:var(--on-sv);font-style:italic">Repos</span>`;
-      } else {
-        content = Object.values(byPhase).map(({ pi, nums }) => {
-          nums.sort((a, b) => a - b);
-          // Grouper les numéros en plages lisibles : [1,2,3,5] → "1-3, 5"
-          const ranges = [];
-          let start = nums[0], end = nums[0];
-          for (let k = 1; k < nums.length; k++) {
-            if (nums[k] === end + 1) { end = nums[k]; }
-            else { ranges.push(start === end ? `${start}` : `${start}-${end}`); start = end = nums[k]; }
-          }
-          ranges.push(start === end ? `${start}` : `${start}-${end}`);
-          return `<div style="background:${pi.bg};border-left:2px solid ${pi.color};border-radius:0 6px 6px 0;padding:3px 7px;margin-bottom:2px">
-            <div style="font-size:10px;font-weight:700;color:${pi.color}">${pi.label}</div>
-            <div style="font-size:12px;font-weight:600;color:var(--on-surface)">${nums.length>1?_pMot().P:_pMot().S} ${ranges.join(', ')} <span style="color:var(--on-sv);font-weight:400">(${nums.length})</span></div>
-          </div>`;
-        }).join('');
-      }
-
-      rows.push(`<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border-subtle);${isToday?'background:var(--primary)08;margin:0 -4px;padding:7px 4px;border-radius:6px':''}">
-        <div style="min-width:42px;text-align:center;flex-shrink:0">
-          <div style="font-size:15px;font-weight:900;color:${isToday?'var(--primary)':'var(--on-surface)'}">${d.getDate()}</div>
-          <div style="font-size:9px;color:var(--on-sv);text-transform:uppercase;font-weight:700">${d.toLocaleDateString('fr-FR',{weekday:'short'})}</div>
-          ${isToday?`<div style="font-size:8px;color:var(--primary);font-weight:800">Auj.</div>`:''}
-        </div>
-        <div style="flex:1;min-width:0">${content}</div>
-      </div>`);
-    }
-
-    // Ligne exam
-    if (ed) rows.push(`<div style="display:flex;gap:10px;padding:10px 4px;background:#ef444418;border-radius:8px;margin-top:4px">
-      <div style="min-width:42px;text-align:center;flex-shrink:0">
-        <div style="font-size:15px;font-weight:900;color:#ef4444">${ed.getDate()}</div>
-        <div style="font-size:9px;color:#ef4444;text-transform:uppercase;font-weight:700">${ed.toLocaleDateString('fr-FR',{weekday:'short'})}</div>
-      </div>
-      <div style="font-size:13px;font-weight:800;color:#ef4444;line-height:1.8">Examen<br>
-        <span style="font-size:11px;font-weight:400;color:var(--on-sv)">${ed.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}</span>
-      </div>
-    </div>`);
-
-    agendaHTML = `<div class="pg-detail-agenda">
-      <div style="font-size:13px;font-weight:800;color:var(--on-surface);margin-bottom:2px">Calendrier de révision</div>
-      <div style="font-size:11px;color:var(--on-sv);margin-bottom:10px">${daysLeft<0?'Passé':'J−'+daysLeft} · ${totalTaches} tâches planifiées · ${themes.length} ${themes.length>1?_pMot().p:_pMot().s}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-        ${['Voir','Réviser','Re-réviser','Voir + Réviser'].map(p=>{ const pi=_phaseInfo(p); return `<span style="font-size:10px;font-weight:700;color:${pi.color};background:${pi.bg};padding:2px 7px;border-radius:99px">${pi.label}</span>`; }).join('')}
-      </div>
-      ${rows.join('')}
-    </div>`;
-  } else if (daysLeft === null) {
-    agendaHTML = `<div class="pg-detail-agenda" style="text-align:center;padding:24px 16px">
-      <div style="margin-bottom:10px"><span class="ms" style="font-size:32px;color:var(--on-sv)">calendar_month</span></div>
-      <div style="font-size:14px;font-weight:700;margin-bottom:6px">Pas de date d'exam</div>
-      <div style="font-size:12px;color:var(--on-sv);margin-bottom:14px">Ajoute une date pour générer ton calendrier automatiquement</div>
-      <button class="btn btn-p btn-sm" onclick="openPartielGroupModal('${g.id}')">Ajouter une date</button>
-    </div>`;
-  } else {
-    agendaHTML = `<div class="pg-detail-agenda" style="text-align:center;padding:24px 16px;color:var(--on-sv)">Examen passé.</div>`;
-  }
-
-  // ── Carte thème (liste gauche) ──
-  const siMap = {
-    todo: { label: 'Non commencé', color: 'var(--error)',    icon: 'radio_button_unchecked' },
-    seen: { label: 'En cours',     color: 'var(--gold)',     icon: 'timelapse' },
-    done: { label: 'Maîtrisé',     color: 'var(--kc-success)', icon: 'check_circle' },
-  };
-
-  function themeCard(p, idx) {
-    const si = _pNeed(p) ? siMap[p.status] || siMap.todo : { label: 'Pas besoin', color: 'var(--on-sv)' };
-    // Trouver la date à laquelle ce thème est "à voir" dans le calendrier
-    const themeLabel = `Thème ${idx + 1}`;
-    let dateVoir = null;
-    for (const [dateStr, taches] of Object.entries(calendrier)) {
-      if (taches.some(t => t.theme === themeLabel && t.phase.startsWith('Voir'))) { dateVoir = dateStr; break; }
-    }
-    let dateLabel = '';
-    if (dateVoir !== null) {
-      const isToday2 = dateVoir === todayStr;
-      const d = new Date(dateVoir + 'T00:00:00');
-      dateLabel = isToday2
-        ? `<span style="background:#ef444415;color:#ef4444;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:6px">Aujourd'hui</span>`
-        : `<span style="color:var(--on-sv);font-size:10px;margin-left:6px">${d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span>`;
-    }
-    return `<div class="pg-theme-card" onclick="openPartielModal('${p.id}','${_pgDetailId}')">
-      <div style="display:flex;align-items:center;gap:10px">
-        <div style="min-width:28px;height:28px;border-radius:50%;background:var(--surf-low);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--on-sv);flex-shrink:0">${idx+1}</div>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:700;color:var(--on-surface)" translate="no">${escapeHTML(p.name)}${dateLabel}</div>
-          <div style="font-size:11px;color:${si.color};font-weight:600">${si.label}</div>
-        </div>
-        <span class="ms" style="font-size:16px;color:var(--on-sv)">chevron_right</span>
-      </div>
-    </div>`;
-  }
-
-  if (window.kcPlanMini) agendaHTML = window.kcPlanMini(g.id);
-
+  /* v215 : résumé + liste cochable sur place (kc-plan.js) */
   el.innerHTML = `<div class="wrap">
     <div class="hub-header kc-pagehead k176-h">
       <button class="hub-back" onclick="renderPartiels()" aria-label="Retour aux partiels"><span class="ms">arrow_back</span></button>
       <div class="k176-ht"><p class="hub-kicker">Mes partiels</p><h1 class="hub-title" translate="no">${escapeHTML(g.name)}</h1></div>
       <button class="btn btn-sm btn-g" onclick="openPartielGroupModal('${g.id}')"><span class="ms">edit</span> Modifier</button>
-      <button class="btn btn-sm btn-p" onclick="openPartielModal(null,'${g.id}')"><span class="ms">add</span> Ajouter un ${_pMot().s}</button>
+      ${px ? `<button class="btn btn-sm btn-p" onclick="kcPlanPick('${g.id}')"><span class="ms">playlist_add</span> Changer les ${_pMot().p}</button>` : `<button class="btn btn-sm btn-p" onclick="openPartielModal(null,'${g.id}')"><span class="ms">add</span> Ajouter un ${_pMot().s}</button>`}
     </div>
 
-    <section class="fcx-today"><div class="fcx-today-t"><b>${gpct} % prêt${daysLeft === null ? '' : daysLeft < 0 ? ' · examen passé' : daysLeft === 0 ? ' · examen aujourd’hui' : ` · examen dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`}</b><small>${gn} ${gn>1?_pMot().p:_pMot().s}</small></div>
-      <div class="fcx-prog"><i class="m" style="flex:${gd}"></i><i class="l" style="flex:${gs}"></i><i class="n" style="flex:${gt}"></i></div>
-      <div class="fcx-leg"><span><i class="m"></i>${gd} maîtrisé${gd>1?'s':''}</span><span><i class="l"></i>${gs} en cours</span><span><i class="n"></i>${gt} à faire</span></div></section>
-
-    <div class="pg-detail-grid">
-      <div class="pg-detail-left">
-        <div class="k176-sec">${_pMot().P} <small>${gn}</small>${gn && window.kcPlanRead ? `<button type="button" class="btn btn-g btn-sm k212-rd" onclick="kcPlanRead('${g.id}')"><span class="ms">checklist</span> Ce que j’ai déjà lu</button>` : ''}</div>
-        ${themes.length ? themes.map((p, i) => themeCard(p, i)).join('') : window.kcPlanList && window.kcPlanList(g.id) || `<div style="text-align:center;padding:32px;color:var(--on-sv)">
-          <div style="margin-bottom:10px"><span class="ms" style="font-size:32px;color:var(--on-sv)">edit_note</span></div>
-          <div style="font-size:14px;font-weight:600;margin-bottom:6px">Aucun ${_pMot().s}</div>
-          <button class="btn btn-p btn-sm" onclick="openPartielModal(null,'${g.id}')">+ Ajouter un ${_pMot().s}</button>${window.kcPlanPick ? ` <button class="btn btn-g btn-sm" onclick="kcPlanPick('${g.id}')">Choisir une matière du site</button>` : ''}
-        </div>`}
-      </div>
-      <div class="pg-detail-right">
-        ${agendaHTML}
-      </div>
-    </div>
+    ${window.kcPlanPage ? window.kcPlanPage(g, gpct) : ''}
     <div style="height:80px"></div>
   </div>`;
 }

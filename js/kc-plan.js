@@ -11,7 +11,7 @@
      rythme et mots selon la filière (FIL, mix) ; une couleur par matière (colorsOf, kp_plans[examen].col), filtre par matière (V.f).
    - Un QCM fait sur le site coche tout seul le thème (hook recordAnswer : 10 questions du cours dans la journée).
    - Autres fichiers : kcPlanToday, kcPlanLabel (accueil, cloche), kcDailySRS / kcLaunchDailySRS (questions du jour), kcRevisionWeek (Ma ville),
-     kcPlanOpen(examen?) = ouvre la page, kcPlanDay(date) = séances prévues (agenda), kcPlanMini(groupe?) = petit planning de « Mes partiels ».
+     kcPlanOpen(examen?) = ouvre la page, kcPlanDay(date) = séances prévues (agenda), kcPlanMini() = petit planning de « Mes partiels », kcPlanPage(groupe, %) = la page d'une matière (v215).
    - v213 : Th = le mot de l'étudiant pour un thème (kcMot, kc-v213.js) : jamais « thème » en dur ; thème « Pas besoin » = kp_rp_st n:-1 (isSkip) : hors de x.T, gardé dans x.All ;
      séances à soi (kc-seances.js, KSEA) : affichées ici (sRow, sChip, seaHTML), leur durée réduit le maximum du jour (S.f de KPLAN.sim).
    ========================================================= */
@@ -468,8 +468,6 @@ window.kcPlanSkip=pid=>isSkip({id:'p:'+pid});   /* v213 : thème de « Mes parti
 window.kcPlanUnskip=pid=>{const M=J('kp_rp_st',{}),k='p:'+pid;if(M[k]&&M[k].n===-1){delete M[k];JS('kp_rp_st',M);drop();}};
 if(SEA){SEA.wire(exams,d=>{const S=caps();return S.off.includes(parseD(d).getDay())||S.offD.includes(d);});window.kcPlanChanged=()=>{drop();draw();home();if(document.body.dataset.screen==='agenda'&&typeof renderAgenda==='function')renderAgenda();};}
 window.kcPlanColor=function(g){const x=Xof(g);return x?x.col:'';};
-window.kcPlanList=function(g){const x=Xof(g);if(!x||!x.All.length)return '';
-  return `<ol class="k212-rl ro">${x.All.map(t=>{const v=isSkip(t)?4:lvOf(x.S.get(t.id));return `<li data-l="${v}"><b translate="no">${esc(t.name)}</b><em>${ic(LV[v][1])}${LV[v][0]}</em></li>`;}).join('')}</ol>`;};
 document.addEventListener('kc-prof',()=>{drop();if(document.body.dataset.screen==='planning')draw();});
 setTimeout(()=>window.kcExamSync(),1500);
 function editDlg(id){
@@ -529,10 +527,57 @@ function slate(b,id,D){const go=k=>{SEA.move(id,D,k);window.kcPlanChanged();noti
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(document.body.dataset.screen==='planning'&&!$('kc-dlg'))draw();},200);});
 function home(){drop();try{if(typeof renderHome==='function'&&document.body.dataset.screen==='home')renderHome();}catch(e){}}
 
-/* ───────── « Mes partiels » : la semaine à venir (gid = une seule matière) ───────── */
-window.kcPlanMini=function(gid){
-  let B;try{B=build();}catch(e){return '';}const X=B.X.filter(x=>x.r&&(!gid||x.g&&x.g.id===gid)),ok=o=>!o.done&&(!gid||X.some(x=>x.ex.id===o.x.ex));
-  const D=Array.from({length:gid?21:10},(_,k)=>{const d=B.days[k]||{k,date:dk(dateAt(k)),L:[]};return {d,L:d.L.filter(i=>X.includes(i.x)),Z:sOn(d.date).filter(ok)};}).filter(z=>z.L.length||z.Z.length);if(!X.length&&!D.length)return '';
-  return `<section class="kp5-mini"><header><b>Les prochains jours</b><button type="button" class="ul-link" data-p5="go">Ouvrir mon planning</button></header>${D.length?D.map(({d,L,Z})=>`<div><span><b>${d.k===0?'Auj.':WD[parseD(d.date).getDay()]}</b>${parseD(d.date).getDate()} ${MO[parseD(d.date).getMonth()]}</span><p>${Z.map(o=>sChip(o,B)).join('')}${byX(B,L)}</p></div>`).join(''):'<p class="kp5-no">Rien de prévu.</p>'}</section>`;
+/* ───────── « Mes partiels » : les 5 prochains jours. v215 : un jour = un bloc qui s'ouvre, une matière sous l'autre (surtout pas de <div> dans un <p> : le navigateur le sort du <p> et les matières s'écrasent) ───────── */
+const dSay=d=>d.k===0?'Aujourd’hui':d.k===1?'Demain':dLong(parseD(d.date)).replace(/^./,c=>c.toUpperCase());
+window.kcPlanMini=function(){
+  let B;try{B=build();}catch(e){return '';}const X=B.X.filter(x=>x.r);
+  const D=Array.from({length:12},(_,k)=>{const d=B.days[k]||{k,date:dk(dateAt(k)),L:[]};return {d,L:d.L.filter(i=>X.includes(i.x)),Z:sOn(d.date).filter(o=>!o.done)};}).filter(z=>z.L.length||z.Z.length).slice(0,5);if(!X.length&&!D.length)return '';
+  return `<section class="kp5-mini k215-mi"><header><b>Les prochains jours</b><button type="button" class="ul-link" data-p5="go">Ouvrir mon planning</button></header>${D.length?D.map(({d,L,Z},i)=>`<details${i<2?' open':''}><summary><b>${dSay(d)}</b><span class="k215-n">${B.X.map(x=>{const n=L.filter(q=>q.x===x).length;return n?`<i style="--c:${esc(x.col)}" title="${esc(x.ex.name)} : ${n}">${n}</i>`:'';}).join('')}</span>${ic('expand_more')}</summary><div class="k215-d">${Z.map(o=>sChip(o,B)).join('')}${byX(B,L)}</div></details>`).join(''):'<p class="kp5-no">Rien de prévu.</p>'}</section>`;
 };
+
+/* ───────── v215 : la page d'une matière dans « Mes partiels » : résumé en haut, puis une ligne par thème, cochable sur place ───────── */
+const PF={g:'',f:''};
+/* la matière, même sans date ou examen passé (absente du planning) */
+function pgOf(gid){
+  const x=Xof(gid);if(x)return {x,All:x.All,z:t=>x.S.get(t.id)||state(t,LOG(),0)};
+  const g=(G('partielGroups',[])||[]).find(q=>q.id===gid);if(!g)return null;const e=exams().find(q=>q.gid===gid),L=LOG();
+  return {x:null,All:themesOf(e||{gid,name:g.name}),z:t=>state(t,L,0)};
+}
+window.kcPlanPage=function(g,pct){
+  const P=pgOf(g.id);if(!P)return '';const {x,All}=P,B=x?build():null,dl=g.examDate?idx(g.examDate):null,ex=g.examDate?parseD(g.examDate):null;
+  if(PF.g!==g.id){PF.g=g.id;PF.f='';}
+  const R=All.map(t=>({t,v:isSkip(t)?4:lvOf(P.z(t))})),in_=(r,f)=>!f||(f==='0'?r.v===0:f==='1'?r.v===1||r.v===2:f==='3'?r.v===3:r.v===4),cn=f=>R.filter(r=>in_(r,f)).length,N=All.length-cn('4');
+  /* prochaine séance de chaque thème, ce qui est prévu et déjà coché aujourd'hui */
+  const nx=new Map(),dn=new Set();if(B){B.days.forEach(d=>d.L.forEach(i=>{if(i.x===x&&!nx.has(i.t.id))nx.set(i.t.id,{d,i});}));doneOn(B,B.day).forEach(i=>{if(i.x===x)dn.add(i.t.id);});}
+  const T=R.filter(r=>nx.has(r.t.id)&&nx.get(r.t.id).d.k===0&&!dn.has(r.t.id)),fst=[...nx.values()][0];
+  const now=dl===null?['Pas de date','Ajoute la date de l’examen pour avoir ton planning']:dl<0?['Examen passé','']:!N?['Rien à réviser','']:T.length?[`Aujourd’hui : ${T.length} ${T.length>1?Th.p:Th.s}`,T.slice(0,4).map(r=>r.t.name).join(', ')+(T.length>4?` et ${T.length-4} de plus`:'')]
+    :[dn.size?'C’est fait pour aujourd’hui':'Rien aujourd’hui',fst?`Prochaine séance : ${dSay(fst.d).toLowerCase()}, ${fst.i.t.name}`:''];
+  const seg=[['g',cn('3')],['o',cn('1')],['n',cn('0')]],F=[['','Tous'],['0','Pas lu'],['1','En cours'],['3','Su'],['4','Pas besoin']];if(PF.f&&!cn(PF.f))PF.f='';
+  const when=r=>{if(r.v===4)return '';if(dn.has(r.t.id))return '<em class="ok">Fait aujourd’hui</em>';const n=nx.get(r.t.id);if(!n)return '';return `<em${n.d.k===0?' class="now"':''}>${esc(KD[n.i.k][0])} · ${n.d.k===0?'aujourd’hui':n.d.k===1?'demain':WD[parseD(n.d.date).getDay()]+' '+parseD(n.d.date).getDate()+' '+MO[parseD(n.d.date).getMonth()]}</em>`;};
+  return `<section class="k215-top"${x?` style="--c:${esc(x.col)}"`:''}><div class="k215-j"><b>${dl===null?ic('event'):dl<0?ic('event_available'):dl===0?'Jour J':'J−'+dl}</b><span>${ex?ex.getDate()+' '+ex.toLocaleDateString('fr-FR',{month:'long'}):`<button type="button" class="ul-link" data-pg="date">Mettre une date</button>`}</span></div>
+    <div class="k215-s"><h2>${now[0]}</h2>${now[1]?`<p translate="no">${esc(now[1])}</p>`:''}
+      <div class="k215-b" role="img" aria-label="${pct} % prêt">${N?seg.map(([c,n])=>n?`<i class="${c}" style="flex:${n}"></i>`:'').join(''):'<i class="n" style="flex:1"></i>'}</div><small><strong>${pct} % prêt</strong><span><i class="g"></i>${cn('3')} su${cn('3')>1?'s':''}</span><span><i class="o"></i>${cn('1')} en cours</span><span><i class="n"></i>${cn('0')} pas lu${cn('0')>1?'s':''}</span></small></div>
+    ${x?`<button type="button" class="btn btn-g" data-pg="plan">${ic('event_upcoming')}Mon planning</button>`:''}</section>
+  ${All.length?`<div class="k215-bar"><div class="k212-ms" role="group" aria-label="Afficher">${F.filter(([k])=>!k||cn(k)).map(([k,l])=>`<button type="button" data-pg="f" data-v="${k}" aria-pressed="${PF.f===k}">${l} <small>${cn(k)}</small></button>`).join('')}</div>${x?`<button type="button" class="btn btn-g btn-sm" data-pg="read">${ic('checklist')}Tout cocher d’un coup</button>`:''}</div>
+  <ol class="k215-l">${R.filter(r=>in_(r,PF.f)).map(r=>{const t=r.t,du=T.includes(r),o=r.v>0&&r.v<4&&!du;return `<li data-l="${r.v}"${du&&r.v?' class="du"':''} data-t="${esc(t.id)}"><button type="button" class="k215-ck" data-pg="ck" role="checkbox" aria-checked="${o}" aria-label="${esc(t.name)} : ${o?'lu':du&&r.v?'à revoir aujourd’hui':'pas lu'}"${r.v===4?' disabled':''}>${o?ic('check'):''}</button>
+    <button type="button" class="k215-t" data-pg="open" title="${t.c?'Ouvrir le cours':'Modifier'}"><b translate="no">${esc(t.name)}</b>${when(r)}</button>
+    <button type="button" class="k215-v" data-pg="lv" aria-haspopup="menu" aria-label="État de ${esc(t.name)} : ${LV[r.v][0]}">${LV[r.v][0]}${ic('expand_more')}</button></li>`;}).join('')}</ol>`
+  :`<div class="k176-empty"><span class="ms">edit_note</span><b>Aucun ${Th.s}</b><p>Ajoute les ${Th.p} à réviser, ou choisis une matière du site : ses ${Th.p} arrivent ici.</p>${dl!==null&&dl>=0?`<button type="button" class="btn btn-p" data-pg="pick">Choisir une matière du site</button>`:''}</div>`}`;
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('#pg-detail-content [data-pg]');if(!b)return;const gid=PF.g,a=b.dataset.pg,P=pgOf(gid),li=b.closest('li'),t=li&&P&&P.All.find(q=>q.id===li.dataset.t);
+  const upd=()=>{const y=scrollY,id=t&&t.id;after();window.scrollTo(0,y);const n=id&&document.querySelector(`#pg-detail-content li[data-t="${CSS.escape(id)}"] [data-pg="${a}"]`);if(n)n.focus({preventScroll:true});};
+  const put=v=>{setSt(t,v);if(t.p)try{saveAll();}catch(x){}upd();};
+  if(a==='f'){PF.f=b.dataset.v;renderPGDetail();}
+  else if(a==='plan')window.kcPlanOpen();else if(a==='read')readDlg(gid);else if(a==='pick')window.kcPlanPick(gid);else if(a==='date')openPartielGroupModal(gid);
+  else if(!t)return;
+  else if(a==='open'){if(t.c)openCourse(t.c.id);else if(t.p)openPartielModal(t.p.id,gid);}
+  else if(a==='ck'){
+    /* comme dans le planning : cocher = une séance faite aujourd'hui (en avance si elle n'était pas prévue), décocher l'enlève */
+    const v=lvOf(P.z(t)),B=P.x&&P.x.c.on?build():null,i=B&&B.days[0]?B.days[0].L.find(q=>q.t.id===t.id):null,h=(LOG()[t.id]||[]).some(q=>q.d===TODAY());
+    if(i&&!h){tick(t.id,i.k);upd();}else if(h){untick(t.id);upd();}else if(!v){if(P.x){tick(t.id,'v',0,1);upd();}else put(1);}else if(v===1)put(0);else li.querySelector('[data-pg="lv"]').click();
+  }
+  else if(a==='lv'&&typeof window.kcAhMenu==='function'){const cur=isSkip(t)?4:lvOf(P.z(t));
+    window.kcAhMenu(b,LV.map(([l,c],v)=>[c,l,()=>put(v),v===cur?'k215-on':'']).concat(t.c||t.p?['-']:[],t.c?[['menu_book','Ouvrir le cours',()=>openCourse(t.c.id)]]:[],t.c&&(qBy()[t.c.id]||[]).length?[['quiz','Faire le QCM',()=>{runQcm(t);try{rBack='partiels';}catch(x){}}]]:[],t.p?[['edit','Modifier',()=>openPartielModal(t.p.id,gid)]]:[]));}
+});
 })();
