@@ -36,12 +36,12 @@ async function groq(o){
   const k=getKey();if(!k)throw Err('Pas de clé Groq','nokey');
   const vis=(o.msgs||[]).some(m=>m.img),ML=vis?VMODELS:MODELS,SK=vis?GV:GM;
   let saved='';try{saved=localStorage.getItem(SK)||'';}catch(e){}
-  const list=saved&&ML.includes(saved)?[saved].concat(ML.filter(m=>m!==saved)):ML.slice();
+  const best=['openai/gpt-oss-120b','llama-3.3-70b-versatile'],list=o.strong&&!vis?best.concat(ML.filter(m=>!best.includes(m))):saved&&ML.includes(saved)?[saved].concat(ML.filter(m=>m!==saved)):ML.slice();   /* v218 : strong = le plus juste avant le plus rapide */
   let last=null;
   for(const m of list){
-    const b={model:m,messages:msgs(o),stream:true,temperature:.4,max_completion_tokens:o.maxTokens||900};
+    const b={model:m,messages:msgs(o),stream:true,temperature:o.temperature==null?.4:o.temperature,max_completion_tokens:o.maxTokens||900};
     const oss=/gpt-oss/.test(m),qw=/^qwen/.test(m);
-    if(oss&&!noReasonParams){b.reasoning_effort='low';b.include_reasoning=false;}
+    if(oss&&!noReasonParams){b.reasoning_effort=o.strong?'medium':'low';b.include_reasoning=false;}
     if(qw&&!noReasonParams)b.reasoning_effort='none';   /* réponse tout de suite, sans « réflexion » */
     let r;
     try{r=await fetch(URL_G+'chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+k,'Content-Type':'application/json'},body:JSON.stringify(b),signal:o.signal});}
@@ -56,7 +56,7 @@ async function groq(o){
     }
     const full=await sse(r,o);
     if(!full.trim()){last=Err('L’IA n’a rien répondu','busy');continue;}
-    try{localStorage.setItem(SK,m);}catch(e){}
+    if(!o.strong)try{localStorage.setItem(SK,m);}catch(e){}
     return full;
   }
   throw last||Err('Groq indisponible','busy');

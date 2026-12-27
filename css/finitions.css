@@ -1418,3 +1418,10 @@ body.cobalt .topbar .ib.kvc-act{background:var(--kc-primary)!important;color:#ff
 body.kvc-on .kc-dlg-bg{padding-bottom:92px}body.kvc-on .kc-dlg{max-height:calc(100dvh - 116px)}body.kvc-on .mdbg.open{padding-bottom:92px}
 @media(max-width:700px){#kvc{bottom:calc(74px + env(safe-area-inset-bottom));width:calc(100vw - 24px)}.kvc-t{min-width:0}.kvc-h{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){#kvc{animation:none}.kvc-m i{transition:none}}
+
+/* ▌ Cours à côté du QCM : une ligne par réponse (v218) */
+.kst-ol{position:absolute;inset:0;pointer-events:none;z-index:1}
+.kst-oth{position:absolute;display:block;box-sizing:border-box;border-bottom:1.5px dashed #64748b;transform:translateY(1px)}
+.kst-lt{position:absolute;display:flex;gap:2px;transform:translate(calc(-100% - 4px),-50%);pointer-events:auto;cursor:default}
+.kst-lt i{display:grid;place-items:center;min-width:14px;height:14px;padding:0 2px;box-sizing:border-box;border-radius:4px;background:#475569;color:#fff;font:700 9.5px/1 var(--kc-font);font-style:normal}
+.kst-lt i.ok{background:#15803d}
