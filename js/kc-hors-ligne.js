@@ -3,7 +3,10 @@
    Un cours gardé s'ouvre sans internet : ses questions, sa fiche, son PDF et ses images, et le site lui-même.
      kcOffline(id | [ids])   garder (ou, si tout l'est déjà, proposer d'arrêter)
      kcOffHas(id)            ce cours est gardé ?
-     kcOffItem(ids)          ligne de menu ⋯
+     kcOffItem(ids)          ligne de menu ⋯ « Télécharger hors ligne »
+     kcOffTag(ids)           petite icône « téléchargé » (carte ou dossier, si tout son contenu l'est)
+   v227 : dossiers entiers (matière, dossier d'une matière, dossier d'annales, de cours reliés, de PDF) et documents seuls.
+   Un document de « Mes PDF » / « Cours reliés » = « p:idProjet » (rangé dans l'appareil, IndexedDB « kineplus-cours-annales »), sa valeur = son nom.
    Les questions, fiches et PDF sont déjà rangés dans l'appareil (KStore, IndexedDB « kineplus-study »). Ce qui manquait :
    les fichiers du site (scripts, styles, police, lecteur de PDF) et les images prises sur internet. Ils vont dans le cache
    « kc-hors-ligne », que service-worker.js ne vide jamais et où il cherche dès que le réseau manque.
@@ -18,7 +21,9 @@ const SS=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,t)=>{if(typeof showNotif==='function')showNotif(m,t||'ok');};
 const G=n=>{try{return (0,eval)(n);}catch(e){return null;}};   /* listes « let » de data.js */
-const all=()=>G('courses')||[],kept=()=>J('kp_hl',{}),has=id=>!!kept()[id];
+const all=()=>G('courses')||[],kept=()=>J('kp_hl',{}),has=id=>!!kept()[id],isP=id=>/^p:/.test(id);
+const pName=id=>{const A=W.kcAhData?W.kcAhData():null,x=A&&[].concat(A.pdf||[],A.cours||[]).find(y=>'p:'+y.id===id);return x?x.name:'Document';};
+const hasPdf=id=>new Promise(res=>{const r=indexedDB.open('kineplus-cours-annales');r.onerror=()=>res(false);r.onsuccess=()=>{const d=r.result;if(!d.objectStoreNames.contains('projets')){d.close();res(false);return;}const q=d.transaction('projets','readonly').objectStore('projets').get(id);q.onsuccess=()=>{const P=q.result;d.close();res(!!(P&&P.course&&(P.course.byteLength||P.course.size)));};q.onerror=()=>{d.close();res(false);};};});
 const can=()=>'caches' in W&&'serviceWorker' in navigator&&/^https?:$/.test(location.protocol);
 const abs=u=>new URL(u,D.baseURI).href;
 const mo=b=>b>=1e6?(b/1e6).toFixed(b>=1e7?0:1).replace('.',',')+' Mo':Math.max(1,Math.round(b/1e3))+' Ko';
@@ -92,10 +97,10 @@ function hash(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>
 
 /* ───── le bouton ───── */
 async function keep(ids){
-  if(!can()){say(location.protocol==='file:'?'Ouvert depuis ton ordinateur, le site marche déjà sans internet':'Ce navigateur ne permet pas de garder un cours hors ligne','err');return;}
-  if(navigator.onLine===false){say('Il faut internet pour préparer un cours hors ligne','err');return;}
+  if(!can()){say(location.protocol==='file:'?'Ouvert depuis ton ordinateur, le site marche déjà sans internet':'Ce navigateur ne permet pas de télécharger hors ligne','err');return;}
+  if(navigator.onLine===false){say('Il faut internet pour télécharger. Fais-le avant de partir.','err');return;}
   if(RUN)return RUN;
-  const o=kept();ids.forEach(id=>o[id]=Date.now());SS('kp_hl',JSON.stringify(o));
+  const o=kept();ids.forEach(id=>o[id]=isP(id)?pName(id):Date.now());SS('kp_hl',JSON.stringify(o));
   PCT=0;paint();
   RUN=(async()=>{
     try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
@@ -104,33 +109,38 @@ async function keep(ids){
     catch(e){console.warn('[hors ligne]',e);const plein=/quota/i.test((e&&e.name)+' '+(e&&e.message));
       const k=kept();ids.forEach(id=>delete k[id]);SS('kp_hl',JSON.stringify(k));say(plein?'Plus assez de place sur cet appareil':'La préparation n’a pas pu se finir : réessaie','err');return;}
     finally{PCT=-1;}
-    if(R.miss.length){const k=kept();ids.forEach(id=>delete k[id]);SS('kp_hl',JSON.stringify(k));say('Connexion trop faible : le cours n’est pas encore gardé. Réessaie.','err');return;}
+    if(R.miss.length){const k=kept();ids.forEach(id=>delete k[id]);SS('kp_hl',JSON.stringify(k));say('Connexion trop faible : le téléchargement n’est pas fini. Réessaie.','err');return;}
     /* le PDF est-il bien arrivé sur CET appareil ? */
     const names=J('kp_study_names',{}),no=[];
-    for(const id of ids){let ok=true;try{if(W.kcStudyHas&&await W.kcStudyHas(id)){const r=await W.kcStudyRec(id);ok=!!(r&&r.buf&&(r.buf.byteLength||r.buf.size));}else ok=!names[id];}catch(e){ok=false;}if(!ok)no.push(id);}
-    const c=all().find(x=>x.id===ids[0]);
-    if(no.length)say(no.length===1?'Cours gardé, mais son PDF n’est pas encore sur cet appareil : ouvre-le une fois avec internet':no.length+' PDF ne sont pas encore sur cet appareil : ouvre-les une fois avec internet','err');
-    else say(ids.length>1?ids.length+' cours gardés hors ligne':'« '+(c?c.name:'Cours')+' » s’ouvrira sans internet');
+    for(const id of ids){let ok=true;try{if(isP(id))ok=await hasPdf(id.slice(2));else if(W.kcStudyHas&&await W.kcStudyHas(id)){const r=await W.kcStudyRec(id);ok=!!(r&&r.buf&&(r.buf.byteLength||r.buf.size));}else ok=!names[id];}catch(e){ok=false;}if(!ok)no.push(id);}
+    const c=all().find(x=>x.id===ids[0]),nm=isP(ids[0])?kept()[ids[0]]:c?c.name:'Cours';
+    if(no.length)say(no.length===1?'Téléchargé, mais un PDF n’est pas encore sur cet appareil : ouvre-le une fois avec internet':no.length+' PDF ne sont pas encore sur cet appareil : ouvre-les une fois avec internet','err');
+    else say(ids.length>1?'Tout est téléchargé : ça marche sans internet':'« '+nm+' » s’ouvrira sans internet');
   })().finally(()=>{RUN=null;paint();redraw();});
   return RUN;
 }
 async function drop(ids,quiet){
   const o=kept();ids.forEach(id=>delete o[id]);
   if(Object.keys(o).length)SS('kp_hl',JSON.stringify(o));else{SS('kp_hl',null);SS('kp_hl_sig',null);try{await caches.delete(BOX);}catch(e){}}
-  paint();redraw();if(!quiet)say('Ce n’est plus gardé hors ligne');
+  paint();redraw();if(!quiet)say('Téléchargement supprimé');
 }
-function redraw(){if(D.body.dataset.screen==='qcm-hub'&&W.kcQcmRender){const y=scrollY;W.kcQcmRender();scrollTo(0,y);}}
+function redraw(){if(/^(annales|pdf)-hub$/.test(D.body.dataset.screen)&&W.renderAnnalesHub){const y=scrollY;W.renderAnnalesHub();scrollTo(0,y);}else if(D.body.dataset.screen==='qcm-hub'&&W.kcQcmRender){const y=scrollY;W.kcQcmRender();scrollTo(0,y);}}
 W.kcOffHas=has;
 W.kcOffline=async function(x){
   const ids=(Array.isArray(x)?x:[x]).filter(Boolean);if(!ids.length)return;
-  if(RUN){say('Préparation en cours : '+Math.max(0,PCT)+' %');return;}
-  if(!ids.every(has))return keep(ids);
-  if(await W.kcConfirm(ids.length>1?'Ne plus garder ces cours hors ligne ? Ils restent dans tes matières.':'Ne plus garder ce cours hors ligne ? Il reste dans tes matières.',{ok:'Ne plus garder',icon:'offline_pin'}))drop(ids);
+  if(RUN){say('Téléchargement en cours : '+Math.max(0,PCT)+' %');return;}
+  if(!ids.every(has)){say('Téléchargement…');return keep(ids);}
+  if(await W.kcConfirm(ids.length>1?'Supprimer le téléchargement ? Tout reste à sa place dans City Work, il faudra juste internet.':'Supprimer le téléchargement ? Il reste à sa place dans City Work, il faudra juste internet.',{ok:'Supprimer le téléchargement',icon:'offline_pin'}))drop(ids);
 };
-W.kcOffItem=x=>{const ids=[].concat(x),on=ids.length&&ids.every(has);return ['offline_pin',on?'Ne plus garder hors ligne':'Garder hors ligne',()=>W.kcOffline(ids)];};
+W.kcOffItem=x=>{const ids=[].concat(x).filter(Boolean),on=ids.length&&ids.every(has),k=ids.filter(has).length;return [on?'offline_pin':'download_for_offline',PCT>=0?'Téléchargement… '+PCT+' %':on?'Supprimer le téléchargement':k?'Télécharger le reste hors ligne':'Télécharger hors ligne',()=>ids.length?W.kcOffline(ids):say('Ce dossier est vide','err')];};
+W.kcOffTag=x=>{const ids=[].concat(x).filter(Boolean);return ids.length&&ids.every(has)?'<span class="ms khl-i" role="img" aria-label="Téléchargé" title="Téléchargé : marche sans internet">offline_pin</span>':'';};
+/* tout ce que contient un dossier de matière, sous-dossiers compris */
+W.kcOffSub=id=>{const S=new Set(typeof sfDeep==='function'?sfDeep(id):[id]);return all().filter(c=>S.has(c.subFolderId)).map(c=>c.id);};
+/* annales : une annale en questions = ses cours ; une annale reliée = son document */
+W.kcOffAnn=L=>[].concat(L).flatMap(id=>/^ca:/.test(id)?['p:'+id.slice(3)]:all().filter(c=>c.folderId===id).map(c=>c.id));
 
 /* ───── affichage : page d'un cours + Paramètres ───── */
-const btn=id=>{const on=has(id),b=PCT>=0;return `<span class="ms">offline_pin</span><span>${b&&on?'Préparation… '+PCT+' %':on?'Gardé hors ligne':'Garder hors ligne'}</span>`;};
+const btn=id=>{const on=has(id),b=PCT>=0;return `<span class="ms">${on?'offline_pin':'download_for_offline'}</span><span>${b&&on?'Téléchargement… '+PCT+' %':on?'Téléchargé':'Télécharger hors ligne'}</span>`;};
 function paint(){
   D.querySelectorAll('[data-khl]').forEach(b=>{b.innerHTML=btn(b.dataset.khl);b.classList.toggle('on',has(b.dataset.khl)&&PCT<0);b.disabled=PCT>=0;});
   const c=D.getElementById('khl-card');if(c)card(c);
@@ -144,10 +154,10 @@ function head(){
 async function used(){let n=0;try{const b=await caches.open(BOX);for(const k of await b.keys()){const r=await b.match(k),h=r&&r.headers.get('content-length');n+=h?+h:r&&r.type!=='opaque'?(await r.clone().blob()).size:0;}}catch(e){}return n;}
 let SZ=null;
 function card(c){
-  const o=kept(),L=all().filter(x=>o[x.id]),F=G('folders')||[],rest=all().filter(x=>!x.demo&&!o[x.id]),ok=can();
+  const o=kept(),L=all().filter(x=>o[x.id]).concat(Object.keys(o).filter(isP).map(id=>({id,name:o[id],doc:1}))),F=G('folders')||[],rest=all().filter(x=>!x.demo&&!o[x.id]),ok=can();
   c.querySelector('.khl-body').innerHTML=!ok?'<p class="khl-0">Disponible sur le site en ligne, avec un navigateur récent.</p>':
-    `${L.length?`<ul class="khl-l">${L.map(x=>{const f=F.find(y=>y.id===x.folderId);return `<li><span class="ms">offline_pin</span><span><b translate="no">${esc(x.name)}</b>${f?`<small translate="no">${esc(f.name)}</small>`:''}</span><button type="button" class="btn btn-g btn-sm" data-khlx="${esc(x.id)}">Retirer</button></li>`;}).join('')}</ul>`:''}
-     ${rest.length||!L.length?`<ul><li class="kmd-r"><span class="ms" aria-hidden="true">offline_pin</span><span class="kmd-t"><b>${L.length?'Garder aussi les autres':'Garder tous mes cours'}</b><small>${PCT>=0?'Préparation… '+PCT+' %':L.length?rest.length+' cours en plus':'Ou un seul : ouvre un cours, puis « Garder hors ligne »'}</small></span><button type="button" class="btn btn-g btn-sm" data-khla="all"${PCT>=0||!rest.length?' disabled':''}>${PCT>=0?PCT+' %':'Tout garder'}</button></li></ul>`:''}${L.length&&SZ?`<p class="khl-sz">${mo(SZ)} pour le site, en plus de tes PDF</p>`:''}`;
+    `${L.length?`<ul class="khl-l">${L.map(x=>{const f=F.find(y=>y.id===x.folderId);return `<li><span class="ms">offline_pin</span><span><b translate="no">${esc(x.name)}</b>${f?`<small translate="no">${esc(f.name)}</small>`:x.doc?'<small>Document</small>':''}</span><button type="button" class="btn btn-g btn-sm" data-khlx="${esc(x.id)}">Retirer</button></li>`;}).join('')}</ul>`:''}
+     ${rest.length||!L.length?`<ul><li class="kmd-r"><span class="ms" aria-hidden="true">offline_pin</span><span class="kmd-t"><b>${L.length?'Télécharger aussi les autres cours':'Télécharger tous mes cours'}</b><small>${PCT>=0?'Téléchargement… '+PCT+' %':L.length?rest.length+' cours en plus':'Ou un seul cours, dossier ou document : son menu « … », puis « Télécharger hors ligne »'}</small></span><button type="button" class="btn btn-g btn-sm" data-khla="all"${PCT>=0||!rest.length?' disabled':''}>${PCT>=0?PCT+' %':'Tout télécharger'}</button></li></ul>`:''}${L.length&&SZ?`<p class="khl-sz">${mo(SZ)} pour le site, en plus de tes PDF</p>`:''}`;
 }
 function build(){   /* v217 : la rubrique est dessinée par kc-mes-donnees.js */
   const c=D.getElementById('khl-card');if(!c||c._khl)return;c._khl=1;
@@ -160,13 +170,13 @@ const later=()=>{if(D.body.dataset.screen==='manage'){build();const c=D.getEleme
 
 /* ───── réseau perdu / revenu, copie remise à jour après une nouvelle version ───── */
 let off=false;
-addEventListener('offline',()=>{off=true;D.documentElement.classList.add('kc-off');say(Object.keys(kept()).length?'Hors connexion : tes cours gardés marchent, tes réponses seront envoyées plus tard':'Hors connexion : tes réponses sont gardées ici');});
+addEventListener('offline',()=>{off=true;D.documentElement.classList.add('kc-off');say(Object.keys(kept()).length?'Hors connexion : tout ce que tu as téléchargé marche, tes réponses seront envoyées plus tard':'Hors connexion : tes réponses sont gardées ici');});
 addEventListener('online',()=>{D.documentElement.classList.remove('kc-off');if(off)say('Connexion revenue');off=false;});
 if(navigator.onLine===false)D.documentElement.classList.add('kc-off');
 setTimeout(()=>{
   if(!can()||navigator.onLine===false||RUN)return;
   const k=kept(),ids=Object.keys(k),C=all();if(!ids.length)return;
-  const gone=ids.filter(id=>C.length&&!C.some(c=>c.id===id));if(gone.length){drop(gone,1);if(gone.length===ids.length)return;}
+  const gone=ids.filter(id=>!isP(id)&&C.length&&!C.some(c=>c.id===id));if(gone.length){drop(gone,1);if(gone.length===ids.length)return;}
   if(localStorage.getItem('kp_hl_sig')!==hash([...siteFiles()].join('|')))fill().catch(()=>{});
 },25000);
 W._kcOff={build,siteFiles,cssFiles,courseImages,fill,kept,BOX};

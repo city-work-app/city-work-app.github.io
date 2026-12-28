@@ -81,16 +81,47 @@ window.kcAhList=function(tab,X,hit,empty){
   if(!L.length)return empty('search_off','Rien trouvé','Essaie un autre mot.');
   return window.k178.grid(tab,window.kcAhCards(tab,L),!hit('\u0000'));
 };
+/* ═════ v227 : aperçu de la première page sur la carte d'un PDF ═════
+   Petite image JPEG faite une fois, gardée sur l'appareil (IndexedDB « kine-apercus », clé = id | poids | pages : un PDF modifié est refait).
+   Seulement les cartes visibles, une à la fois ; jamais pendant qu'un PDF est ouvert. PDF illisible : l'icône reste. */
+const AP=new Map(),APQ=[];let APB=null,APR=false,APO=null,APT=0;
+const apKey=x=>x.id+'|'+x.size+'|'+x.n;
+const apHtml=x=>{const k=apKey(x),u=AP.get(k);if(!u&&!APT)APT=setTimeout(apScan,30);return `<span class="k227-pv${u?' ok':''}" data-ap="${esc(k)}" aria-hidden="true">${u?`<img src="${u}" alt="" draggable="false">`:'<span class="ms">picture_as_pdf</span>'}</span>`;};
+window.kcAhPvAnn=x=>apHtml({id:'a:'+x.id,size:String(x.ak).split('|').pop(),n:1});   /* l'annale d'un cours relié */
+const apDb=()=>APB||(APB=new Promise((res,rej)=>{const r=indexedDB.open('kine-apercus',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(r.result);r.onerror=()=>{APB=null;rej(r.error);};}));
+const apRun=(m,fn)=>apDb().then(d=>new Promise((res,rej)=>{const q=fn(d.transaction('img',m).objectStore('img'));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);}));
+function apScan(){
+  APT=0;if(!APO)APO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){APO.unobserve(e.target);if(!AP.has(e.target.dataset.ap)&&!APQ.includes(e.target.dataset.ap))APQ.push(e.target.dataset.ap);apNext();}}),{rootMargin:'250px'});
+  D.querySelectorAll('.k227-pv:not(.ok)').forEach(e=>{if(AP.get(e.dataset.ap)!==null)APO.observe(e);});
+}
+function apShow(k,u){D.querySelectorAll('.k227-pv:not(.ok)').forEach(e=>{if(e.dataset.ap!==k)return;const i=new Image();i.alt='';i.draggable=false;i.onload=()=>{e.replaceChildren(i);e.classList.add('ok');};i.src=u;});}
+async function apMake(id){
+  const an=id.startsWith('a:'),P=await E().dbGet(an?id.slice(2):id),B=P&&(an?P.annale:P.course);if(!B)return null;let pdf=null;
+  try{pdf=await pdfjsLib.getDocument({data:new Uint8Array(B.slice(0))}).promise;const g=await pdf.getPage(1),v=g.getViewport({scale:1}),vp=g.getViewport({scale:520/v.width}),c=D.createElement('canvas');
+    c.width=Math.round(vp.width);c.height=Math.round(Math.min(vp.height,vp.width*1.5));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await g.render({canvasContext:x,viewport:vp}).promise;return await new Promise(r=>c.toBlob(r,'image/jpeg',.82));}
+  finally{if(pdf)pdf.destroy();}
+}
+async function apNext(){
+  if(APR)return;APR=true;
+  try{while(APQ.length){
+    const k=APQ.shift(),id=k.split('|')[0];if(AP.has(k)||![...D.querySelectorAll('.k227-pv')].some(e=>e.dataset.ap===k))continue;
+    let b=null;try{b=await apRun('readonly',s=>s.get(k));}catch(e){}
+    if(!b){for(let i=0;i<600&&($('ca-viewer')||D.hidden);i++)await new Promise(r=>setTimeout(r,500));
+      try{b=await apMake(id);}catch(e){console.warn('[aperçu]',e&&e.message);}
+      if(b)try{const old=(await apRun('readonly',s=>s.getAllKeys())).filter(q=>q.startsWith(id+'|')||AH.ready&&AH.pdf.length&&!AH.pdf.concat(AH.cours).some(p=>p.id===q.split('|')[0].replace(/^a:/,'')));for(const q of old)await apRun('readwrite',s=>s.delete(q));await apRun('readwrite',s=>s.put(b,k));}catch(e){}}
+    const u=b?URL.createObjectURL(b):null;AP.set(k,u);if(u)apShow(k,u);
+  }}finally{APR=false;}
+}
 /* v178 : les tuiles seules (kc-dossiers-pdf.js les range dans les dossiers) */
 window.kcAhCards=(tab,L)=>tab==='sujets'?(window.KSUJ?window.KSUJ.hub.cards(L):[]):L.map(x=>{const s=x.st;
     const meta=tab==='cours'?`${s.inC} question${s.inC>1?'s':''}${s.pend?` · ${s.pend} en attente`:''}`:[npg(x.n),size(x.size),x.ed?'modifié':'',when(x.at)].filter(Boolean).join(' · ');
-    return window.kcAhTile({id:x.id,ic:tab==='cours'?'menu_book':'picture_as_pdf',name:x.name,k:tab,fin:x.fin,uns:tab==='cours'?s.uns:0,meta:`${x.fin&&x.finG?`<span translate="no">${esc(x.finG)}</span> · `:''}${meta}`});});
+    return window.kcAhTile({pv:tab==='pdf'?apHtml(x):'',id:x.id,ic:tab==='cours'?'menu_book':'picture_as_pdf',name:x.name,k:tab,fin:x.fin,uns:tab==='cours'?s.uns:0,meta:`${x.fin&&x.finG?`<span translate="no">${esc(x.finG)}</span> · `:''}${meta}${window.kcOffTag?window.kcOffTag('p:'+x.id):''}`});});
 window.kcAhMenuX=function(k,id,b){
   if(k==='sujets'){if(window.KSUJ)window.KSUJ.hub.menu(id,b);return;}
   const x=AH[k]&&AH[k].find(y=>y.id===id);if(!x)return;
   const ren=async()=>{const n=await kcPrompt('Nouveau nom',x.name);if(!n||!n.trim())return;const P=await E().dbGet(id);if(!P)return;P.name=n.trim();await E().dbPut(P);refresh();};
   const del=()=>E().delProject(id,x.name,false,x.solo);
-  window.kcAhMenu(b,[['open_in_full','Ouvrir',()=>coursAnnalesView(id)]].concat(k==='cours'&&x.ann?[['quiz','Me tester sur l’annale',()=>window.kcAnnTest(id)],['history_edu','Lire l’annale',()=>window.kcAnnRead(id)]]:[],k==='pdf'?[['view_module','Organiser les pages',()=>pagesOpen(id)],['merge','Combiner avec un autre PDF',()=>combine([id])],window.kcPdfKind?(window.kcPdfKind(x)==='ann'?['description','Ce n’est pas une annale',()=>window.kcPdfKindSet(id,'doc')]:['history_edu','Ranger avec les annales',()=>window.kcPdfKindSet(id,'ann')]):null].filter(Boolean):[],[...(window.kcLienItem?[window.kcLienItem(k==='pdf'?'pdf':'linked',id)]:[]),['edit','Renommer',ren],'-',['delete','Supprimer',del,'bad']]));
+  window.kcAhMenu(b,[['open_in_full','Ouvrir',()=>coursAnnalesView(id)]].concat(k==='cours'&&x.ann?[['quiz','Me tester sur l’annale',()=>window.kcAnnTest(id)],['history_edu','Lire l’annale',()=>window.kcAnnRead(id)]]:[],k==='pdf'?[['view_module','Organiser les pages',()=>pagesOpen(id)],['merge','Combiner avec un autre PDF',()=>combine([id])],window.kcPdfKind?(window.kcPdfKind(x)==='ann'?['description','Ce n’est pas une annale',()=>window.kcPdfKindSet(id,'doc')]:['history_edu','Ranger avec les annales',()=>window.kcPdfKindSet(id,'ann')]):null].filter(Boolean):[],[...(window.kcLienItem?[window.kcLienItem(k==='pdf'?'pdf':'linked',id)]:[]),...(window.kcOffItem?[window.kcOffItem('p:'+id)]:[]),['edit','Renommer',ren],'-',['delete','Supprimer',del,'bad']]));
 };
 window.kcPdfHub=function(){if(typeof showScreen==='function')showScreen('pdf-hub');};   /* v211 : une page à part */
 
@@ -338,14 +369,25 @@ function moveMenu(btn,o){
    v191 : corbeille sur chaque ligne ; le thème reste affiché, barré, tant qu'on n'a pas validé */
 function orderMenu(btn,B,go){
   let O=B.slice();const X=new Set(),num=B.filter(b=>b.t&&b.t.n!=null).length>1;
-  const m=pop(btn,'kpd-pick kpd-ord',`<h4>Ordre des thèmes</h4><p>Glisse un thème, ou utilise les flèches. Toutes ses pages suivent. La corbeille supprime le thème et ses pages.</p><div class="kpd-list" translate="no"></div><footer>${num?'<button type="button" class="btn btn-g" data-go="num">Trier par numéro</button>':''}<button type="button" class="btn btn-p" data-go="ok" disabled>Appliquer</button></footer>`);
+  const m=pop(btn,'kpd-pick kpd-ord',`<h4>Ordre des thèmes</h4><p>Glisse un thème, ou utilise les flèches. Toutes ses pages suivent. La corbeille supprime le thème et ses pages : pour en choisir plusieurs, garde le clic appuyé et glisse sur les corbeilles.</p><div class="kpd-list" translate="no"></div><footer>${num?'<button type="button" class="btn btn-g" data-go="num">Trier par numéro</button>':''}<button type="button" class="btn btn-p" data-go="ok" disabled>Appliquer</button></footer>`);
   const box=m.querySelector('.kpd-list'),ok=m.querySelector('[data-go="ok"]');
   box.innerHTML=B.map((b,i)=>`<div class="kpd-r" data-i="${i}"><span class="ms kpd-g">drag_indicator</span><span class="kpd-n"><b>${esc(b.label)}</b>${b.title?`<small>${esc(b.title)}</small>`:''}</span><small class="kpd-np" title="${npg(b.x.length)}">p. ${b.at+1}${b.x.length>1?'–'+(b.at+b.x.length):''}</small><button type="button" data-mv="-1" aria-label="Monter" title="Monter"><span class="ms">arrow_upward</span></button><button type="button" data-mv="1" aria-label="Descendre" title="Descendre"><span class="ms">arrow_downward</span></button><button type="button" data-rm><span class="ms">delete</span></button></div>`).join('');
-  const rows=[...box.children],ui=()=>{const k=X.size;ok.disabled=!k&&O.every((b,i)=>b===B[i]);ok.textContent=k?`Supprimer ${k} thème${k>1?'s':''}`:'Appliquer';O.forEach((b,i)=>{const r=rows[B.indexOf(b)],x=X.has(b),d=r.querySelector('[data-rm]'),t=x?'Garder ce thème':`Supprimer ce thème (${npg(b.x.length)})`;r.classList.toggle('rm',x);d.title=t;d.setAttribute('aria-label',t);d.firstElementChild.textContent=x?'undo':'delete';d.disabled=!x&&k>=B.length-1;r.querySelector('[data-mv="-1"]').disabled=!i;r.querySelector('[data-mv="1"]').disabled=i===O.length-1;});},put=()=>{O.forEach(b=>box.appendChild(rows[B.indexOf(b)]));ui();};
+  const rows=[...box.children],ui=()=>{const k=X.size;ok.disabled=!k&&O.every((b,i)=>b===B[i]);ok.textContent=k?`Supprimer ${k} thème${k>1?'s':''} (${npg([...X].reduce((s,b)=>s+b.x.length,0))})`:'Appliquer';O.forEach((b,i)=>{const r=rows[B.indexOf(b)],x=X.has(b),d=r.querySelector('[data-rm]'),t=x?'Garder ce thème':`Supprimer ce thème (${npg(b.x.length)})`;r.classList.toggle('rm',x);d.title=t;d.setAttribute('aria-label',t);d.firstElementChild.textContent=x?'undo':'delete';d.disabled=!x&&k>=B.length-1;r.querySelector('[data-mv="-1"]').disabled=!i;r.querySelector('[data-mv="1"]').disabled=i===O.length-1;});},put=()=>{O.forEach(b=>box.appendChild(rows[B.indexOf(b)]));ui();};
   ui();m._place();
   box.addEventListener('pointerdown',e=>{const r=e.target.closest('.kpd-r');if(!r||e.target.closest('button'))return;window.kcSortRow(r,e,{axis:'y',done:L=>{O=L.map(x=>B[+x.dataset.i]);ui();}});});
-  m.addEventListener('click',e=>{const a=e.target.closest('[data-mv]'),d=e.target.closest('[data-rm]');
-    if(d){const b=B[+d.closest('.kpd-r').dataset.i];X.has(b)?X.delete(b):X.add(b);ui();return;}
+  /* v227 : choisir plusieurs thèmes à supprimer : glisser sur les corbeilles (la liste défile toute seule au bord, la molette marche aussi pendant le geste), ou Maj + clic */
+  let last=-1,eat=0;const row=b=>rows[B.indexOf(b)];
+  const range=(a,j,want,was)=>{X.clear();was.forEach(b=>X.add(b));const s=j<a?-1:1;for(let i=a;;i+=s){const b=O[i];if(!want)X.delete(b);else if(X.size<B.length-1)X.add(b);if(i===j)break;}ui();};
+  box.addEventListener('pointerdown',e=>{const d=e.target.closest('[data-rm]');if(!d||e.button||e.pointerType==='touch'||e.shiftKey)return;e.preventDefault();
+    const b0=B[+d.closest('.kpd-r').dataset.i],a=O.indexOf(b0),was=new Set(X),want=!X.has(b0),y0=e.clientY;let y=y0,on=false,raf=0,cur=a;
+    const at=()=>{const r=box.getBoundingClientRect(),q=clamp(y,r.top+3,r.bottom-3),j=O.findIndex(b=>q<row(b).getBoundingClientRect().bottom);return j<0?O.length-1:j;};
+    const go=()=>{const j=at();if(j!==cur){cur=j;last=j;range(a,j,want,was);}};
+    const edge=()=>{raf=0;if(!on||!box.isConnected)return;const r=box.getBoundingClientRect(),v=y<r.top+30?y-r.top-30:y>r.bottom-30?y-r.bottom+30:0;if(!v)return;const t=box.scrollTop;box.scrollTop=t+clamp(v/3,-13,13);if(box.scrollTop!==t){go();raf=requestAnimationFrame(edge);}};
+    const mv=ev=>{if(!(ev.buttons&1)){end();return;}y=ev.clientY;if(!on){if(Math.abs(y-y0)<6)return;on=true;m.classList.add('k227-sw');range(a,a,want,was);}go();if(!raf)raf=requestAnimationFrame(edge);};
+    const sc=()=>{if(on)go();},end=()=>{window.removeEventListener('pointermove',mv,true);window.removeEventListener('pointerup',end,true);window.removeEventListener('pointercancel',end,true);box.removeEventListener('scroll',sc);cancelAnimationFrame(raf);m.classList.remove('k227-sw');if(on)eat=Date.now();on=false;};
+    window.addEventListener('pointermove',mv,true);window.addEventListener('pointerup',end,true);window.addEventListener('pointercancel',end,true);box.addEventListener('scroll',sc);});
+  m.addEventListener('click',e=>{if(eat&&Date.now()-eat<350){eat=0;return;}const a=e.target.closest('[data-mv]'),d=e.target.closest('[data-rm]');
+    if(d){const b=B[+d.closest('.kpd-r').dataset.i],j=O.indexOf(b);if(e.shiftKey&&last>=0&&last!==j)range(last,j,!X.has(b),new Set(X));else X.has(b)?X.delete(b):X.add(b);last=j;ui();return;}
     if(a){const b=B[+a.closest('.kpd-r').dataset.i],i=O.indexOf(b),j=i+ +a.dataset.mv;if(j<0||j>=O.length)return;O.splice(i,1);O.splice(j,0,b);put();const r=a.closest('.kpd-r');r.scrollIntoView({block:'nearest'});(a.disabled?r.querySelector('[data-mv]:not([disabled])'):a).focus();return;}
     const k=(e.target.closest('[data-go]')||{dataset:{}}).dataset.go;
     if(k==='num'){const v=b=>b.head?[-1,0]:b.t&&b.t.n!=null?[b.t.part||1,b.t.n]:[1e6,0];O=O.map((b,i)=>({b,i,v:v(b)})).sort((a,c)=>a.v[0]-c.v[0]||a.v[1]-c.v[1]||a.i-c.i).map(x=>x.b);put();}

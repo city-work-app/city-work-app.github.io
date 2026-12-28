@@ -50,7 +50,7 @@ const st=D.createElement('style');st.textContent=`
 .knt-f button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--kc-ink-2);font:500 13px inherit;font-family:inherit;cursor:pointer}.knt-f button:hover{background:var(--kc-surface-2);color:var(--kc-ink)}.knt-f .ms{font-size:19px}.knt-f button.sure{background:#d6383d;color:#fff}
 .knt-pv{display:flex;align-items:center;gap:7px;margin:0;font-size:13px;color:var(--kc-ink-2)}.knt-pv .ms{font-size:17px}
 .knt-dn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--kc-surface-2);font-size:14px}.knt-dn>.ms{font-size:20px;color:#2fa36b}.knt-dn>span:nth-child(2){flex:1;min-width:0}
-.knt-ia{align-self:flex-start}.knt-mic{position:relative}.knt-mic.on{border-color:#d6383d;color:var(--kc-ink);box-shadow:0 0 0 calc(var(--lv,0)*5px) rgba(214,56,61,.3);transition:box-shadow .08s}.knt-mic.on .ms{color:#e5484d}
+.knt-ia{align-self:flex-start}.knt-ia.run .ms{animation:knaw 1.2s ease-in-out infinite alternate}.knt-mic{position:relative}.knt-mic.on{border-color:#d6383d;color:var(--kc-ink);box-shadow:0 0 0 calc(var(--lv,0)*5px) rgba(214,56,61,.3);transition:box-shadow .08s}.knt-mic.on .ms{color:#e5484d}
 .knt-all{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--kc-border);border-radius:14px;background:none;color:var(--kc-ink);text-align:left;font-family:inherit;cursor:pointer}.knt-all:hover{border-color:var(--kc-primary);background:var(--kc-surface-2)}.knt-all>span:nth-child(2){flex:1;min-width:0}.knt-all b{display:block;font-size:15px;font-weight:600}.knt-all small{font-size:13px;color:var(--kc-ink-2)}.knt-all>.ms{font-size:21px;color:var(--kc-ink-2)}.knt-all>.ms:first-child{color:var(--kc-primary)}
 .knt-pb{height:6px;border-radius:9px;background:var(--kc-surface-2);overflow:hidden}.knt-pb i{display:block;height:100%;width:0;border-radius:9px;background:var(--kc-primary);transition:width .4s}
 .knt-al{display:flex;flex-direction:column}.knt-al label{display:flex;align-items:center;gap:11px;min-height:44px;border-top:1px solid var(--kc-border);cursor:pointer}.knt-al label:first-child{border-top:0}.knt-al label.off .knt-at{opacity:.5}.knt-at{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}.knt-as{display:flex;align-items:center;gap:6px;flex:none;font-size:13px;color:var(--kc-ink-2)}.knt-as .ms{font-size:18px}.knt-as .ok{color:#2fa36b}.knt-as .ko{color:#d97706}.knt-as .run{animation:kntr 1s linear infinite}@keyframes kntr{to{transform:rotate(360deg)}}.knt-ia .ms{color:var(--kc-primary)}
@@ -61,7 +61,7 @@ const st=D.createElement('style');st.textContent=`
 .kna h3{margin:0;font-size:15px;font-weight:600}.kna-s{margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--kc-ink-2)}.kna-q{display:flex;flex-direction:column;gap:12px}.kna-w{display:flex;align-items:center;gap:10px;margin:0;font-size:14.5px;color:var(--kc-ink-2)}.kna-w .ms{font-size:20px;color:var(--kc-primary);animation:knaw 1.2s ease-in-out infinite alternate}@keyframes knaw{from{opacity:.35}}
 .kna-f{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px;border-top:1px solid var(--kc-border)}.kna-f .btn-p{margin-left:auto}.kna-d{display:flex;gap:10px;padding:12px 13px;border-radius:12px;background:var(--kc-surface-2)}.kna-d>.ms{font-size:20px;color:var(--kc-primary)}.kna-d p{margin:5px 0 0;font-size:14px;line-height:1.45}.kna-i{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:11px 13px;border-radius:12px;background:var(--kc-surface-2);font-size:14px;line-height:1.45}.kna-i span{flex:1;min-width:190px}
 #knt-v .klg-w{width:auto;max-width:calc(100vw - 40px)}#knt-v .klg-body{padding:0;overflow:auto;background:var(--kc-surface-2)}#knt-v img{display:block;max-width:100%;max-height:calc(100dvh - 110px);margin:auto}
-@media(prefers-reduced-motion:reduce){.kna-w .ms{animation:none}}@media(max-width:640px){.kna-t{font-size:16px}.kna-f{padding-bottom:calc(12px + env(safe-area-inset-bottom))}.kna-f .btn{flex:1;justify-content:center;min-height:46px}.knt-f button,.knt-ck{min-width:42px;height:42px}.knt-rm{width:34px;height:34px}#knt-v .klg-w{max-width:none;width:100%}}`;D.head.appendChild(st);
+@media(prefers-reduced-motion:reduce){.kna-w .ms,.knt-ia.run .ms{animation:none}}@media(max-width:640px){.kna-t{font-size:16px}.kna-f{padding-bottom:calc(12px + env(safe-area-inset-bottom))}.kna-f .btn{flex:1;justify-content:center;min-height:46px}.knt-f button,.knt-ck{min-width:42px;height:42px}.knt-rm{width:34px;height:34px}#knt-v .klg-w{max-width:none;width:100%}}`;D.head.appendChild(st);
 
 let L=[],DR={id:'br',t:'',p:[]},TAB='0',ED=null;
 const byId=id=>id==='br'?DR:L.find(n=>n.id===id);
@@ -70,12 +70,12 @@ const editor=n=>{const br=n.id==='br';return `<div class="knt-e" data-nid="${n.i
   <div class="knt-b"><button type="button" class="btn btn-g btn-sm" data-na="photo"><span class="ms">add_photo_alternate</span>Ajouter des photos</button><button type="button" class="btn btn-g btn-sm knt-mic" data-na="mic"><span class="ms">mic</span><span data-ml>Dicter</span></button><button type="button" class="btn btn-p btn-sm" data-na="${br?'add':'ok'}"${br&&!n.t.trim()&&!n.p.length?' disabled':''}>${br?'Ajouter la note':'Terminé'}</button></div></div>`;};
 const day=t=>new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:new Date(t).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
 const card=n=>ED===n.id?editor(n):`<article class="knt-n${n.done?' done':''}" data-nid="${n.id}"><button type="button" class="knt-ck" data-na="done" title="${n.done?'Remettre à faire':'C’est fait'}" aria-label="${n.done?'Remettre à faire':'C’est fait'}"><span class="ms">${n.done?'check_circle':'radio_button_unchecked'}</span></button>
-  <div class="knt-m">${n.t.trim()?`<p class="knt-t" translate="no">${esc(n.t.trim())}</p>`:''}${phs(n)}${n.done?'':`<button type="button" class="btn btn-g btn-sm knt-ia" data-na="ia"><span class="ms">auto_awesome</span><span data-ml>${n.pr&&n.pr.t?'Voir le prompt pour Claude':'Prompt pour Claude'}</span></button>`}<div class="knt-f"><time>${n.done?'Fait le '+day(n.done):day(n.at)}</time><button type="button" data-na="edit" title="Modifier" aria-label="Modifier"><span class="ms">edit</span></button>${n.t.trim()?'<button type="button" data-na="copy" title="Copier le texte" aria-label="Copier le texte"><span class="ms">content_copy</span></button>':''}<button type="button" data-na="del" title="Supprimer" aria-label="Supprimer"><span class="ms">delete</span></button></div></div></article>`;
+  <div class="knt-m">${n.t.trim()?`<p class="knt-t" translate="no">${esc(n.t.trim())}</p>`:''}${phs(n)}${n.done?'':`<button type="button" class="btn btn-g btn-sm knt-ia${JOBS.has(n.id)||AUTO.includes(n)?' run':''}" data-na="ia"><span class="ms">auto_awesome</span><span data-ml>${iaL(n)}</span></button>`}<div class="knt-f"><time>${n.done?'Fait le '+day(n.done):day(n.at)}</time><button type="button" data-na="edit" title="Modifier" aria-label="Modifier"><span class="ms">edit</span></button>${n.t.trim()?'<button type="button" data-na="copy" title="Copier le texte" aria-label="Copier le texte"><span class="ms">content_copy</span></button>':''}<button type="button" data-na="del" title="Supprimer" aria-label="Supprimer"><span class="ms">delete</span></button></div></div></article>`;
 const grow=t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px';};
 function draw(){
   const b=$('knt-w');if(!b)return;const A=L.filter(n=>!n.done).sort((x,y)=>y.at-x.at),F=L.filter(n=>n.done).sort((x,y)=>y.done-x.done),R=TAB==='1'?F:A;
   b.querySelector('.klg-tabs').innerHTML=[['0','À faire',A],['1','Fait',F]].map(([k,n,x])=>`<button type="button" role="tab" data-nt="${k}" class="${k===TAB?'on':''}" aria-selected="${k===TAB}">${n}${x.length?' ('+x.length+')':''}</button>`).join('');
-  b.querySelector('.klg-body').innerHTML=`<div class="knt">${TAB==='0'?editor(DR):''}${TAB==='0'&&A.length>1?`<button type="button" class="knt-all" data-all><span class="ms">auto_awesome</span><span><b>Un seul prompt pour mes ${A.length} notes</b><small>Tout est réécrit et copié en une fois, photos comprises</small></span><span class="ms">chevron_right</span></button>`:''}<div>${R.map(card).join('')||(TAB==='1'?'<div class="klg-ok"><span class="ms">check_circle</span><b>Rien de terminé pour l’instant</b></div>':'')}</div><p class="knt-pv"><span class="ms">lock</span><span>Toi seul peux voir ces notes. « Prompt pour Claude » envoie la note à l’IA quand tu cliques.</span></p></div>`;
+  b.querySelector('.klg-body').innerHTML=`<div class="knt">${TAB==='0'?editor(DR):''}${TAB==='0'&&A.length>1?`<button type="button" class="knt-all" data-all><span class="ms">auto_awesome</span><span><b>Un seul prompt pour mes ${A.length} notes</b><small>Tout est réécrit et copié en une fois, photos comprises</small></span><span class="ms">chevron_right</span></button>`:''}<div>${R.map(card).join('')||(TAB==='1'?'<div class="klg-ok"><span class="ms">check_circle</span><b>Rien de terminé pour l’instant</b></div>':'')}</div><p class="knt-pv"><span class="ms">lock</span><span>Toi seul peux voir ces notes. Chaque note ajoutée part à l’IA, qui prépare son prompt toute seule.</span></p></div>`;
   b.querySelectorAll('textarea').forEach(grow);
 }
 /* seulement les photos et le bouton d'un éditeur : le curseur reste dans le texte */
@@ -103,8 +103,8 @@ async function act(a,n,btn){
   if(a==='ia'){aiOpen(n);return;}
   if(a==='add'){if(!n.t.trim()&&!n.p.length)return;const now=Date.now(),x={id:nid(),t:n.t.trim(),p:n.p,at:now,up:now,done:0,s:n.s||'',dv:n.dv||dev()};
     try{await run(BASE,'readwrite',s=>s.put(x));}catch(e){bad(e);return;}      /* le brouillon n'est vidé que si la note est bien rangée */
-    L.push(x);DR={id:'br',t:'',p:[]};drop('br');put(DR);draw();focus();return;}
-  if(a==='ok'){drop(n.id);n.t=n.t.trim();ED=null;if(!n.t&&!n.p.length)del(n);else{put(n);draw();}return;}
+    L.push(x);DR={id:'br',t:'',p:[]};drop('br');put(DR);auto([x]);draw();focus();return;}
+  if(a==='ok'){drop(n.id);n.t=n.t.trim();ED=null;if(!n.t&&!n.p.length)del(n);else{put(n);auto([n]);draw();}return;}
   if(a==='edit'){ED=n.id;draw();const t=D.querySelector(`#knt-w [data-nid="${n.id}"] textarea`);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length);}return;}
   if(a==='done'){n.done=n.done?0:Date.now();n.up=Date.now();put(n);draw();return;}
   if(a==='copy'){try{await navigator.clipboard.writeText(n.t.trim());if(n.done)btn.innerHTML='<span class="ms">check</span>Copié';else sent([n]);}catch(e){said('Le navigateur a refusé la copie','err');}return;}
@@ -211,6 +211,17 @@ async function small(p){const bm=await createImageBitmap(new Blob([p.b],{type:p.
 const gem=()=>!!(W.KAI&&W.KAI.hasKey()),groq=()=>!!(W.KFAST&&W.KFAST.hasKey());
 const JOBS=new Map();                                  /* une demande en cours par note : fermer la fenêtre ne l'arrête pas */
 function aiRun(n){if(JOBS.has(n.id))return JOBS.get(n.id).p;const p=aiRun0(n),J=JOBS.get(n.id);if(J)J.p=p;return p;}
+/* v227 : le prompt s'écrit tout seul dès que la note est ajoutée ou modifiée (et, à l'ouverture, pour celles qui n'en ont pas). En silence, fenêtre fermée ou pas ;
+   2 à la fois avec une clé, 1 sans. Un échec n'est pas répété : le bouton de la note le relance. */
+const AUTO=[],TRY=new Set();let AN=0;
+const iaL=n=>JOBS.has(n.id)||AUTO.includes(n)?'L’IA écrit le prompt…':n.pr&&n.pr.t?'Voir le prompt pour Claude':'Prompt pour Claude';
+const iaP=n=>{const b=D.querySelector(`#knt-w .knt-n[data-nid="${n.id}"] .knt-ia`);if(!b)return;const l=b.querySelector('[data-ml]');l.textContent=iaL(n);b.classList.toggle('run',JOBS.has(n.id)||AUTO.includes(n));};
+function auto(N){
+  N.forEach(n=>{if(n.done||fresh(n)||AUTO.includes(n)||TRY.has(n.id+keyN(n))||!(n.t.trim()||(n.p.length&&(gem()||groq()))))return;AUTO.push(n);iaP(n);});
+  while(AUTO.length&&AN<(gem()||groq()?2:1)){const n=AUTO.shift();AN++;
+    (async()=>{if(JOBS.has(n.id))try{await JOBS.get(n.id).p;}catch(e){}if(!L.includes(n)||n.done||fresh(n)||ED===n.id)return;TRY.add(n.id+keyN(n));const p=aiRun(n);iaP(n);await p;})()
+      .catch(e=>console.warn('[notes] prompt automatique',e)).finally(()=>{AN--;iaP(n);auto([]);});}
+}
 /* ce que l'IA reçoit pour une note */
 function noteMsg(n){const old=n.pr||{},qa=(old.qa||[]).concat((old.q||[]).filter(x=>(x.a||'').trim())).slice(-9);
   return {qa,txt:`Note du propriétaire :\n« ${n.t.trim()||'(pas de texte : tout est dans les photos)'} »\n`+(n.p.length?`\nPhotos jointes : ${n.p.length}.`:'\nAucune photo.')+(PG[n.s]?`\nPage ouverte quand il a commencé la note : ${PG[n.s]} (un indice, peut-être sans rapport).`:'')+(n.dv==='tel'?'\nIl écrivait depuis son téléphone (un indice).':'')
@@ -261,7 +272,7 @@ async function aiRun0(n){
     if(!await keep(n,out,qa,k0,sm,plan(n,true)))throw last||new Error('L’IA n’a rien répondu.');
     JOBS.delete(n.id);
   }catch(e){J.err=e;JOBS.delete(n.id);aiDraw(n,e);return;}
-  aiDraw(n);const bt=D.querySelector(`#knt-w .knt-n[data-nid="${n.id}"] .knt-ia`);if(bt)bt.querySelector('[data-ml]').textContent='Voir le prompt pour Claude';   /* jamais lastChild : l'effet de clic ajoute un élément à la fin */
+  aiDraw(n);iaP(n);   /* jamais lastChild : l'effet de clic ajoute un élément à la fin */
 }
 function aiLive(n){const b=$('knt-ai');if(!b||b._n!==n.id)return;const J=JOBS.get(n.id),t=b.querySelector('.kna-t');if(!J||!J.t)return;if(!t){aiDraw(n);return;}t.value=J.t;grow(t);t.scrollTop=t.scrollHeight;}
 /* v213 : « où regarder » vient du site (table F de kc-site-plan.js, vérifiée à chaque mise en ligne), jamais de l'IA */
@@ -452,7 +463,7 @@ W.kcNotesOpen=async function(){
   try{const [a,d]=await Promise.all([run(BASE,'readonly',s=>s.getAll()),run(BR,'readonly',s=>s.get('br'))]);L=(a||[]).filter(n=>n&&n.id);if(d)DR=d;
     /* v210 : les notes déjà envoyées à Claude avant cette version (dernier envoi le 26 déc. 2026 à 20 h 30 min 31 s) sont rangées dans « Fait », une seule fois par appareil */
     if(!localStorage.getItem('kp_nt_210')&&L.length){const c=+new Date(2026,11,26,20,30,31),u=+new Date(2026,11,27);L.filter(n=>!n.done&&n.at<=c&&(n.up||n.at)<=u).forEach((n,i)=>{n.done=c-i;n.up=Date.now();put(n);});localStorage.setItem('kp_nt_210','1');}
-    draw();focus();}
+    draw();focus();auto(todo().reverse());}
   catch(e){b.querySelector('.klg-body').innerHTML=`<p class="klg-err">Impossible de lire tes notes : ${esc((e&&e.message)||e)}</p>`;}
 };
 /* Cmd / Ctrl + V : une capture d'écran copiée va dans la note en cours */

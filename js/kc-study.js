@@ -1530,6 +1530,7 @@ document.addEventListener('click',e=>{
   if(a==='copy'){let t=(($('imp2-ptxt')||{}).value||'').trim()||impPrompt();
     if(LS('kp_imp_prompt','').trim()&&LS('kp_imp_fmt','1')!=='0'&&!/R[ée]ponse correcte\s*:/i.test(t))t+=IMP_FMT;
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>notify('Consigne copiée : colle-la dans l’IA avec ton cours','ok')).catch(()=>{const ta=$('imp2-ptxt');if(ta){ta.closest('details').open=true;ta.select();document.execCommand('copy');notify('Consigne copiée','ok');}});}
+  else if(a==='paste'){const ta=$('import-txt');(async()=>{let t='';try{t=await navigator.clipboard.readText();}catch(_){}if(t.trim()){ta.value=t;window.previewParse();impCol();}else{ta.focus();notify('Appuie sur Ctrl / ⌘ + V pour coller','ok');}})();}
   else if(a==='reset'){try{localStorage.removeItem('kp_imp_prompt');localStorage.removeItem('kp_imp_psrc');}catch(_){}impRenderPrompt();}
   else if(a==='edit'){const m=document.querySelector('.imp3');m.classList.remove('col');const ta=$('import-txt');ta.focus();ta.scrollTop=0;}
 });
@@ -1541,7 +1542,8 @@ window.genQCMImportPrompt=function(){window.impSwitchTab('ai');};
 const IMPT={tab:'text',n:{text:0,ia:0}};
 const nqs=n=>n+' question'+(n>1?'s':'');
 function impFoot(){
-  const b=$('imp2-go');if(!b)return;const t=IMPT.tab,n=IMPT.n[t]||0;
+  const b=$('imp2-go');if(!b)return;const t=IMPT.tab,n=IMPT.n[t]||0,s=$('imp2-st');
+  if(s){const tx=t==='text'&&(($('import-txt')||{}).value||'').trim();s.textContent=t==='ai'?'Quand l’IA a répondu, copie sa réponse':n?(n>1?n+' questions prêtes':'1 question prête'):t==='text'?(tx?'Aucune question reconnue':'Aucune question collée'):'Aucun PDF choisi';s.classList.toggle('ok',n>0&&t!=='ai');}
   if(t==='ai'){b.disabled=false;b.innerHTML='<span class="ms">content_paste</span>Coller la réponse';return;}
   b.disabled=!n;b.textContent=n?'Importer '+nqs(n):'Importer';
 }
@@ -1563,13 +1565,19 @@ function impList(p){
     <div class="imp3-list">${p.slice(0,200).map((q,i)=>`<details class="${bad(q)?'bad':''}"><summary><em>${i+1}</em><span><b>${esc(q.question)}</b><small>${bad(q)?'Bonne réponse non trouvée : à choisir après l’import (A par défaut)':`<span class="ms">check</span>${esc(q.answers[q.correct])}`}</small></span><span class="ms">expand_more</span></summary>
       <ol>${q.answers.map((a,k)=>`<li class="${k===q.correct&&!bad(q)?'ok':''}"><b>${L[k]||''}</b>${esc(a)}</li>`).join('')}</ol>${q.expl?`<p>${esc(q.expl)}</p>`:''}</details>`).join('')}${p.length>200?`<div class="imp3-more">… et ${p.length-200} autres</div>`:''}</div>`;
 }
+/* v227 : à quoi doit ressembler le texte : un exemple dessiné, chaque repère expliqué à côté */
+const IMP_EX=`<div class="k227-ex"><h3>Le site reconnaît tes questions si elles sont écrites comme ça</h3><dl>
+  <div><dt><i>1.</i> Où se trouvent les chimiorécepteurs périphériques ?</dt><dd>Un numéro devant la question</dd></div>
+  <div><dt><i>A.</i> Dans le bulbe rachidien<br><i>B.</i> Dans les corps aortiques et carotidiens</dt><dd>Une lettre devant chaque réponse</dd></div>
+  <div><dt><i>Réponse correcte :</i> B</dt><dd>La bonne réponse, juste après</dd></div>
+  <div><dt><i>Feedback :</i> ils mesurent l’oxygène du sang</dt><dd>L’explication, si tu en as une</dd></div></dl></div>`;
 window.previewParse=function(){
   const ta=$('import-txt'),out=$('iprev');if(!ta||!out)return;
   const text=ta.value,m=document.querySelector('.imp3'),er=$('ierr');if(er)er.style.display='none';
   const p=text.trim()&&typeof parseQCM==='function'?parseQCM(text):[];IMPT.n.text=p.length;
   if(m&&!p.length)m.classList.remove('col');
   out.innerHTML=p.length?impList(p):text.trim().length>30?`<div class="imp3-warn"><b>Aucune question reconnue</b><span>Il faut un numéro devant chaque question (« 1. »), une lettre devant chaque proposition (« A. ») et « Réponse correcte : B ».</span></div>`
-    :text.trim()?'':`<button type="button" class="imp3-hint" onclick="impSwitchTab('ai')"><span class="ms">auto_awesome</span><span><b>Tu n’as pas encore de QCM ?</b>Fais-les écrire par une IA à partir de ton cours</span><span class="ms">chevron_right</span></button>`;
+    :text.trim()?'':IMP_EX;
   impFoot();
 };
 window.impPdfPreview=function(){
