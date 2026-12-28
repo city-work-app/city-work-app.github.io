@@ -48,7 +48,7 @@ function zoneAsk(){
 }
 /* v229 : le voile commence sous la barre du haut. Avant, il la couvrait : le bouton du cadre ne recevait plus le clic, donc re-cliquer n'arrêtait rien */
 const ZB=['k133-zca','k133-zst'];
-function zPlace(){const r=Z.h.getBoundingClientRect(),b=Z.h.querySelector('.ca-body,#kst-sc'),t=b?Math.max(r.top,b.getBoundingClientRect().top):r.top;Z.o.style.cssText=`left:${r.left}px;top:${t}px;width:${r.width}px;height:${Math.max(0,r.bottom-t)}px`;}
+function zPlace(){const r=Z.h.getBoundingClientRect(),b=Z.h.querySelector('.ca-body,#kst-sc'),t=[b].concat(Z.h.classList.contains('k230-demi')?[...Z.h.querySelectorAll('.ca-scroll')]:[]).reduce((m,e)=>e?Math.max(m,e.getBoundingClientRect().top):m,r.top);Z.o.style.cssText=`left:${r.left}px;top:${t}px;width:${r.width}px;height:${Math.max(0,r.bottom-t)}px`;}
 /* un autre bouton de la barre a servi : lecteur fermé → fin, sinon le voile suit la nouvelle taille */
 function zSee(){setTimeout(()=>{if(!Z)return;if(host()!==Z.h||!Z.h.isConnected)zoneEnd();else if(!Z.st)zPlace();},60);}
 function zKey(e){if(e.key==='Escape'&&Z){e.preventDefault();e.stopPropagation();zoneEnd();}}

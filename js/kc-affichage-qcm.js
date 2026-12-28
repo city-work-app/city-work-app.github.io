@@ -213,7 +213,7 @@ function area(){
 /* y = où mettre le haut de la question. L'écran bouge d'un coup, ou doucement */
 function moveTo(i,want,smooth){
   const el=$('k137-q-'+i);if(!el)return;const A=area();let d=el.getBoundingClientRect().top-want(el.getBoundingClientRect().height,A);
-  if(Math.abs(d)<3)return;if(smooth){if(window.kcGlide)window.kcGlide(A.sc,()=>A.sc.scrollTop+el.getBoundingClientRect().top-want(el.getBoundingClientRect().height,A));else A.sc.scrollBy({top:d,behavior:'smooth'});return;}   /* v229 : même défilement doux que dans Cours ↔ Annales */
+  if(Math.abs(d)<3)return;if(smooth){if(window.kcGlide)window.kcGlide(A.sc,()=>A.sc.scrollTop+el.getBoundingClientRect().top-want(el.getBoundingClientRect().height,A),{items:document.querySelectorAll('#k137-L>:not(.k137-foot)')});else A.sc.scrollBy({top:d,behavior:'smooth'});return;}   /* v229 : même défilement doux que dans Cours ↔ Annales */
   for(let k=0;k<3&&Math.abs(d)>1;k++){A.sc.scrollBy({top:d,behavior:'instant'});d=el.getBoundingClientRect().top-want(el.getBoundingClientRect().height,A);}
 }
 const middle=(h,A)=>h<=A.b-A.a?A.a+(A.b-A.a-h)/2:A.a;

@@ -76,7 +76,7 @@ async function pics(el,q){
 /* ── barre et liste ── */
 function build(){
   const S=A().sc('annale'),v=$('ca-viewer');if(!S||!v)return false;
-  if(!X.bar){const b=X.bar=D.createElement('div');b.className='k228-bar';b.setAttribute('role','radiogroup');b.setAttribute('aria-label','Questions montrées à droite');
+  if(!X.bar){const b=X.bar=D.createElement('div');b.className='k228-bar';b.setAttribute('role','radiogroup');b.setAttribute('aria-label','Questions montrées');
     b.innerHTML=[['passage','ads_click','Passage cliqué','Clique sur une couleur du cours : seulement ses questions'],['cours','format_list_numbered','Ordre du cours','Toutes les questions, rangées comme le cours'],['pdf','picture_as_pdf','PDF entier','Le PDF de l’annale, comme avant']].map(([k,ic,t,h])=>`<button type="button" role="radio" data-vue="${k}" title="${h}"><span class="ms">${ic}</span>${t}</button>`).join('')+'<span class="k228-h"></span>';
     S.querySelector('.ca-dh').after(b);b.addEventListener('click',e=>{const x=e.target.closest('[data-vue]');if(!x)return;e.stopPropagation();pick(x.dataset.vue);});}
   if(!X.box){const b=X.box=D.createElement('div');b.className='k228-v';b.dataset.doc='annale';b.hidden=true;b.innerHTML='<div class="k228-t"></div><div class="k228-l" translate="no"></div>';v.appendChild(b);
@@ -100,10 +100,12 @@ function size(w){
   const V=VV(),S=A().sc('annale'),z=V.zoomD.annale||1;let f=.0109;const o=D.querySelector('#ca-pages-annale .ca-qz.k93-fit');if(o&&o._fs)f=o._fs;const d=(V.dims.annale||[])[0]||{w:595,h:842},W=Math.max(220,Math.min(1400,(S&&S.clientWidth||640)-28));
   return Math.max(10.5,Math.min(46,Math.max(w==='zoom'?12:13.5,Math.min(17,W*d.h/d.w*f))*z));
 }
+/* v230 : la phrase du cours, en petit rappel : même couleur que dans le cours (1, 2, 3 questions) sur le bord, plus de grand bandeau jaune ni de carré barré */
+function quote(t,n){t=A().noPua(t).replace(/^[•·▪■●○◦➢➤►✓✔–\-\s]+/,'').replace(/\s+[•▪■●○◦➢➤►]\s+/g,' · ');return t?`<blockquote class="n${A().eng.lvl(n||1)}" translate="no" title="${esc(t.slice(0,600))}">${esc(t)}</blockquote>`:'';}
 function head(w,Q){
   const V=VV(),E=A().eng;
   if(w==='passage'){const s=V.segById.get(X.id),p=X.page||s&&s.p,all=s?V.P.qs.filter(q=>{const l=E.linkOf(V.P,q.id);return l&&l.segs.some(i=>(V.segById.get(i)||{}).p===s.p);}).length:0,n=Q.length;
-    return `<div class="k228-c"><b>${plur(n,'question')}</b><span>${X.page?`toute la page ${p} du cours`:`sur ce passage · p. ${p}`}</span>${X.page?'<button type="button" data-v="seg">Seulement le passage</button>':all>n?`<button type="button" data-v="page">Toute la page (${all})</button>`:''}<button type="button" class="k228-x" data-v="off" title="Revoir le PDF jusqu’au prochain clic"><span class="ms">close</span></button></div>${!X.page&&s&&s.t&&!s.pg&&!s.wide&&!/^(Zone surlignée|Image \/ schéma|Page \d+ du cours)/.test(s.t)?`<blockquote translate="no">${esc((s.t.length>220?s.t.slice(0,218)+'…':s.t).replace(/^[•·▪–\-\s]+/,''))}</blockquote>`:''}`;}
+    return `<div class="k228-c"><b>${plur(n,'question')}</b><span>${X.page?`toute la page ${p} du cours`:`sur ce passage · p. ${p}`}</span>${X.page?'<button type="button" data-v="seg">Seulement le passage</button>':all>n?`<button type="button" data-v="page">Toute la page (${all})</button>`:''}<button type="button" class="k228-x" data-v="off" title="Revoir le PDF jusqu’au prochain clic"><span class="ms">close</span></button></div>${!X.page&&s&&s.t&&!s.pg&&!s.wide&&!/^(Zone surlignée|Image \/ schéma|Page \d+ du cours)/.test(s.t)?quote(s.t,n):''}`;}
   if(w==='zoom')return `<div class="k228-c"><b>Questions en grand</b><span>le texte passe à la ligne</span><button type="button" data-v="z0">Revoir le PDF</button></div>`;
   return '';
 }
@@ -128,7 +130,7 @@ function sync(){
   /* titres : pages du cours, ou thèmes de l'annale */
   const S=[];let last=null;
   Q.forEach(q=>{let k='',t='';
-    if(w==='cours'||X.page&&0){const l=E.linkOf(V.P,q.id),p=l?Math.min(...l.segs.map(s=>(V.segById.get(s)||{p:1e9}).p)):0;k='p'+p;t=l?`<button type="button" data-v="pg" data-p="${p}" title="Ouvrir cette page du cours"><b>p. ${p}</b>${esc((V.P.pages[p-1]||{}).title||'')}</button>`:'<span><b>Pas dans ce cours</b></span>';}
+    if(w==='cours'||X.page&&0){const l=E.linkOf(V.P,q.id),p=l?Math.min(...l.segs.map(s=>(V.segById.get(s)||{p:1e9}).p)):0;k='p'+p;t=l?`<button type="button" data-v="pg" data-p="${p}" title="Ouvrir cette page du cours"><b>p. ${p}</b>${esc(A().noPua((V.P.pages[p-1]||{}).title))}</button>`:'<span><b>Pas dans ce cours</b></span>';}
     else if(w==='zoom'){const s=E.secOf(V.P,q);k=s?'s'+s.i:'';t=s?`<span><b>${esc(E.secShort(s).replace(/\s*\([^)]*$/,''))}</b></span>`:'';}
     if(k!==last){last=k;if(t)S.push(['h',k,t]);}S.push(['q',q.id,q]);});
   const sig=S.map(s=>s[1]).join(),fresh=Lb._sig!==sig;
@@ -140,35 +142,54 @@ function sync(){
   S.forEach((s,i)=>{const e=Lb.children[i];if(s[0]==='h'){patch(e,s[2]);return;}
     const l=E.linkOf(V.P,s[1]),c=cls(s[2],cnt)+(s[1]===cur?' cur':w!=='passage'&&l&&l.segs.some(x=>segs.has(x))?' on':'');if(e.className!==c)e.className=c;
     if(patch(e,card(s[2],cnt)))e._im=0;if(!e._ob){e._ob=1;X.io.observe(e);}});
-  if(top)toCard(typeof top==='string'?top:top.id);else if(X.keep)toCard(X.keep);else if(X.go&&w!=='passage'&&segs.size){const q=Q.find(q=>{const l=E.linkOf(V.P,q.id);return l&&l.segs.some(x=>segs.has(x));});if(q)mid(V.selCur||q.id);}
-  else if(X.go&&w==='passage'&&V.selCur)mid(V.selCur);
+  if(top)toCard(typeof top==='string'?top:top.id);else if(X.keep)toCard(X.keep);else if(X.go&&w!=='passage'&&segs.size){const q=Q.find(q=>{const l=E.linkOf(V.P,q.id);return l&&l.segs.some(x=>segs.has(x));});if(q){mid(V.selCur||q.id);nudge(Q.filter(q=>{const l=E.linkOf(V.P,q.id);return l&&l.segs.some(x=>segs.has(x));}).map(q=>q.id));}}
+  else if(X.go&&w==='passage'&&V.selCur)mid(V.selCur,fresh||was!==w);
   if(X.go&&w==='passage'&&(fresh||was!==w))enter(Lb);
   X.keep=null;X.go=0;trNear();
 }
 const cardOf=id=>X&&X.box&&X.box.querySelector(`[data-k="q${id}"]`);
 function toCard(id,soft){const e=cardOf(id),b=X.box;if(!e)return;const t=b.querySelector('.k228-t'),y=e.getBoundingClientRect().top-b.getBoundingClientRect().top+b.scrollTop-(t.offsetHeight||0)-40;if(soft){const r=e.getBoundingClientRect(),q=b.getBoundingClientRect();if(r.top>q.top+(t.offsetHeight||0)&&r.bottom<q.bottom)return;}b.scrollTop=Math.max(0,y);
   requestAnimationFrame(()=>{if(!X||!e.isConnected)return;const d=e.getBoundingClientRect().top-b.getBoundingClientRect().top-(t.offsetHeight||0)-40;if(Math.abs(d)>6)b.scrollTop+=d;});}   /* hauteurs des cartes pas encore dessinées : corrigé à l'image suivante */
-/* v229 : la question au milieu de la liste, avec un défilement doux ; trop haute pour tenir : son titre en haut. offsetTop : l'animation d'arrivée ne le change pas.
+/* v229 : la question au milieu de la liste, avec un défilement doux (now : d'un coup, la liste vient d'arriver) ; trop haute pour tenir : son titre en haut. offsetTop : l'animation d'arrivée ne le change pas.
    Dernières questions : la place qui manque est ajoutée sous la liste, sinon elles ne pourraient pas monter jusqu'au milieu. */
-function mid(id){
+function mid(id,now){
   const e=cardOf(id),b=X.box;if(!e||b.hidden)return;const t=b.querySelector('.k228-t'),Lb=b.querySelector('.k228-l');
+  /* v230 : hauteurs vraies autour du départ et de l'arrivée (content-visibility les estimait : la liste se décalait en route) */
+  {const C=[...Lb.children],i=C.indexOf(e),c=topCard(),j=c?C.indexOf(cardOf(c)):0;C.forEach((x,k)=>{const v=Math.abs(k-i)<8||Math.abs(k-j)<8?'visible':'';if(x.style.contentVisibility!==v)x.style.contentVisibility=v;});}
   const want=()=>{const h=t.offsetHeight||0;return e.offsetTop-h-Math.max(10,(b.clientHeight-h-e.offsetHeight)/2);};
   const lack=want()-(b.scrollHeight-b.clientHeight);if(lack>0)Lb.style.paddingBottom=Math.ceil((parseFloat(getComputedStyle(Lb).paddingBottom)||0)+lack+2)+'px';
   X.mute=performance.now()+1500;clearTimeout(X.st);
-  if(window.kcGlide)window.kcGlide(b,want);else b.scrollTop=want();
+  if(window.kcGlide&&!now)window.kcGlide(b,want);else b.scrollTop=want();
 }
-/* v229 : autre passage cliqué → ses questions arrivent d'en bas (passage plus loin dans le cours) ou d'en haut (passage d'avant), l'une après l'autre */
-const calm=()=>D.body.classList.contains('kc-calm')||matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* v230 : autre passage cliqué → ses questions arrivent du côté du cours, l'une après l'autre (avant : d'en bas, pendant que la liste défilait aussi) */
+const calm=()=>D.body.classList.contains('kc-calm')||matchMedia('(prefers-reduced-motion:reduce)').matches,EASE='cubic-bezier(.32,.72,0,1)';
+const side=()=>{const v=$('ca-viewer');return v&&v.dataset.ord==='ac'?1:-1;};   /* 1 = le cours est à droite */
 function enter(Lb){
-  const s=VV().segById.get(X.id),at=s?s.p+(s.r&&s.r[0]?s.r[0][1]:0):0,up=X.at!=null&&at<X.at;X.at=at;if(calm()||!Lb.animate)return;
-  [...Lb.children].slice(0,7).forEach((e,i)=>e.animate([{opacity:0,transform:`translateY(${up?-44:44}px)`},{opacity:1,transform:'none'}],{duration:420,delay:i*45,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
+  if(calm()||!Lb.animate)return;const v=X.box.getBoundingClientRect();let i=0;
+  [...Lb.children].forEach(e=>{if(i>7)return;const r=e.getBoundingClientRect();if(r.bottom<v.top||r.top>v.bottom)return;e.animate([{opacity:0,transform:`translate3d(${side()*36}px,0,0)`},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:480,delay:i++*40,easing:EASE,fill:'backwards'});});
+}
+/* v230 : « cette question vient de là » : elle se décale un peu vers le cours, puis revient. Carte : la carte elle-même (la question choisie, elle, reste décalée : CSS .cur).
+   PDF : une copie de la case, prise dans l'image de la page, glisse avec son cadre ; un fond de la couleur de la page la remplace dessous. */
+const NK=()=>{const x=side()*12;return [{translate:'0 0',easing:EASE},{translate:x+'px 0',offset:.42,easing:'cubic-bezier(.45,0,.2,1)'},{translate:'0 0'}];},NT={duration:1050};
+function nudge(ids){
+  if(calm()||!X||D.hidden)return;const S=A().sc('annale');if(!S||S.hidden)return;
+  if(X.w){const v=X.box.getBoundingClientRect();ids.forEach(id=>{const e=cardOf(id);if(!e||e.classList.contains('cur')||!e.animate)return;const r=e.getBoundingClientRect();if(r.bottom>v.top&&r.top<v.bottom)e.animate(NK(),NT);});return;}
+  const v=S.getBoundingClientRect();
+  ids.forEach(id=>D.querySelectorAll(`#ca-pages-annale .ca-qz[data-q="${id}"]:not(.del)`).forEach(z=>{const r=z.getBoundingClientRect();if(!r.height||r.bottom<v.top||r.top>v.bottom||z._nd)return;z._nd=1;lift(z);const a=z.animate(NK(),NT),f=()=>{z._nd=0;};a.finished.then(f,f);}));
+}
+function lift(z){
+  const pg=z.closest('.ca-page'),cv=pg.querySelector('canvas:not(.k91-bdc)'),q=k=>{const e=pg.querySelector(k);return e&&e.childElementCount;};if(!cv||!cv.width||!cv._k93ok||!z.classList.contains('k93-fit')||q('.k91-tr')||q('.k91-ed'))return;   /* page traduite ou modifiée : seul le cadre bouge */
+  try{const W=pg.clientWidth,k=cv.width/W,x=z.offsetLeft,y=z.offsetTop,w=z.offsetWidth,h=z.offsetHeight,c=D.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const g=c.getContext('2d');
+    g.drawImage(cv,Math.round(Math.max(0,x-6)*k),Math.round((y+h/2)*k),1,1,0,0,1,1);const bg=[...g.getImageData(0,0,1,1).data].slice(0,3).join();g.drawImage(cv,Math.round(x*k),Math.round(y*k),c.width,c.height,0,0,c.width,c.height);
+    const b=D.createElement('div');b.className='k230-l';b.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:rgb(${bg})`;b.appendChild(c);cv.after(b);const a=c.animate(NK(),NT),f=()=>b.remove();a.finished.then(f,f);}
+  catch(e){console.warn('[questions-annale] décalage',e);}
 }
 function topCard(){if(!X||!X.box||X.box.hidden)return null;const b=X.box.getBoundingClientRect().top+(X.box.querySelector('.k228-t').offsetHeight||0)+44,C=[...X.box.querySelectorAll('.k228-q')];let lo=0,hi=C.length-1;if(hi<0)return null;while(lo<hi){const m=(lo+hi)>>1;if(C[m].getBoundingClientRect().bottom>b)hi=m;else lo=m+1;}return C[lo].dataset.q;}
 function topOfPdf(){const V=VV(),S=A().sc('annale'),a=A().anchorAt('annale',(S.querySelector('.ca-dh').offsetHeight||0)+(X.bar?X.bar.offsetHeight:0));if(!a)return null;const y=a.p+a.f;return V.P.qs.reduce((b,q)=>{const v=(q.pageLast||q.page)+(Math.max(q.yLast||0,q.yEnd||0)||q.y);return v>=y+.01&&(!b||q.page+q.y<b.page+b.y)?q:b;},null);}
 function toPdf(q){if(!q)return;const S=A().sc('annale'),el=D.querySelector(`#ca-pages-annale .ca-page[data-p="${q.page}"]`);if(!el||!S)return;A().prime('annale',q.page);S.scrollTop=Math.max(0,A().pTop(el,S)+(q.y-.03)*el.clientHeight-S.querySelector('.ca-dh').offsetHeight-X.bar.offsetHeight-6);}
 
 function pick(m){
-  if(m===mode()&&!(m==='passage'&&X&&X.off)){if(m==='passage'&&!X.ids)A().toast('Clique sur une couleur du cours, à gauche',null,2200);return;}
+  if(m===mode()&&!(m==='passage'&&X&&X.off)){if(m==='passage'&&!X.ids)A().toast('Clique sur une couleur du cours',null,2200);return;}
   SS('kp_ca_vue',m);const V=VV();if(X)X.off=false;
   /* « PDF entier » avec un grand zoom : on revient à la page, sinon ce choix ne changerait rien */
   if(m==='pdf'&&V&&cadre()&&(V.zoomD.annale||1)>(X.fit||fit())+.012)A().zoomBy(0,'annale');
@@ -186,5 +207,5 @@ function click(e){
 function drop(){if(!X)return;const S=A()&&A().sc('annale');if(S&&X.sc)S.removeEventListener('scroll',X.sc);if(X.io)X.io.disconnect();if(X.ro)X.ro.disconnect();if(X.box)X.box.remove();if(X.bar)X.bar.remove();X=null;}
 /* outils du PDF pris ou rendus : le vrai PDF revient pendant une modification */
 let ed0=false;
-window.kcAnnVue={sync,mid:id=>{if(X&&X.w)mid(id);},drop,pdfZoom,center,place,cadre,setCadre(on){SS('kp_ca_zcadre',on?'1':'0');if(X)X.fit=0;A().relayout();sync();center();},on:()=>!!(X&&X.w),edit(){const e=editing(),V=VV();if(e===ed0)return;ed0=e;if(V&&X&&(V.zoomD.annale||1)>1.01){A().relayout();sync();center();}},get X(){return X;}};
+window.kcAnnVue={sync,nudge,mid:id=>{if(X&&X.w)mid(id);},drop,pdfZoom,center,place,cadre,setCadre(on){SS('kp_ca_zcadre',on?'1':'0');if(X)X.fit=0;A().relayout();sync();center();},on:()=>!!(X&&X.w),edit(){const e=editing(),V=VV();if(e===ed0)return;ed0=e;if(V&&X&&(V.zoomD.annale||1)>1.01){A().relayout();sync();center();}},get X(){return X;}};
 })();

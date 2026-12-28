@@ -1286,7 +1286,7 @@ async function openViewer(id){
         <button class="ca-ib" data-a="lay" data-l="split" title="Cours et annale côte à côte + questions"><span class="ms">view_column</span></button>
         <button class="ca-ib" data-a="lay" data-l="split2" title="Cours et annale côte à côte (sans la liste)"><span class="ms">splitscreen_left</span></button>
         <button class="ca-ib" data-a="lay" data-l="focus" title="Document seul, plein écran"><span class="ms">fullscreen</span></button>
-        <span class="ca-laysep"></span><button class="ca-ib ca-dirb" data-a="dir" title="Cours en haut, annale en bas"><span class="ms">view_agenda</span></button>
+        <span class="ca-laysep"></span><button class="ca-ib ca-swb" data-a="swap"><span class="ms">swap_horiz</span></button><button class="ca-ib ca-dirb" data-a="dir" title="Cours en haut, annale en bas"><span class="ms">view_agenda</span></button>
       </div>
       <div class="ca-legend" title="Nombre de fois où le passage est tombé"><span><i class="ca-c1"></i>1×</span><span><i class="ca-c2"></i>2×</span><span><i class="ca-c3"></i>3×+</span></div>
       <div class="ca-zoom"><button class="ca-ib" data-a="zoom" data-z="-1" title="Dézoomer (Ctrl + molette, ou pincer le pavé tactile)"><span class="ms">zoom_out</span></button><button class="ca-zpct" data-a="zoom0" id="ca-zpct" title="Revenir à 100 %">100%</button><button class="ca-ib" data-a="zoom" data-z="1" title="Zoomer (Ctrl + molette, ou écarter deux doigts)"><span class="ms">zoom_in</span></button></div>
@@ -1523,7 +1523,7 @@ function drawOverlays(lite){
 function pgCount(d){return d==='course'?((V.P.pages||[]).length||$('ca-pages-course').children.length):$('ca-pages-annale').children.length;}
 function pgInd(d){
   if(!V)return;const b=$('ca-pgi');if(!b)return;
-  if(d)V.pgDoc=d;
+  if(d)V.pgDoc=d;if(window.kcDispo&&window.kcDispo.page())return;
   let doc=V.pgDoc||V.doc;if(!isSplit()&&doc!==V.doc)doc=V.doc;
   const vis=d=>{const x=sc(d);return !!(x&&!x.hidden&&x.clientWidth);};
   if(!vis(doc))doc=vis(V.doc)?V.doc:(doc==='course'?'annale':'course');
@@ -1532,8 +1532,8 @@ function pgInd(d){
   const t=two?`${doc==='course'?'Cours':'Annale'} p. ${p} / ${n}`:`Page ${p} / ${n}`;
   if(b.textContent!==t)b.textContent=t;b.hidden=false;b.dataset.d=doc;
 }
-async function goPagePrompt(){
-  const doc=($('ca-pgi')&&$('ca-pgi').dataset.d)||V.doc,n=pgCount(doc);
+async function goPagePrompt(d){
+  const doc=d||($('ca-pgi')&&$('ca-pgi').dataset.d)||V.doc,n=pgCount(doc);
   const v=await kcPrompt(`Aller à quelle page ? (1 à ${n})`,'',{ok:'Aller',icon:'menu_book'});
   const p=parseInt(v,10);if(!V||!p)return;const q=Math.max(1,Math.min(n,p));
   if(doc==='annale'){if(V.doc!=='annale'&&!isSplit())await showDoc('annale');const el=document.querySelector(`#ca-pages-annale .ca-page[data-p="${q}"]`),S=sc('annale');if(el){prime('annale',q);S.scrollTo({top:Math.max(0,pTop(el,S)-10),behavior:'auto'});}}
@@ -1590,7 +1590,7 @@ function renderPanel(){
   if(V.sel&&V.sel.type==='seg'){
     const s=V.segById.get(V.sel.id),qs=[...new Map((V.sel.ids||[V.sel.id]).flatMap(sid=>qsOfSeg(P,sid)).map(q=>[q.id,q])).values()].sort(qOrder);
     pn.innerHTML=`<div class="ca-ph"><button class="ca-ib" data-a="back" title="Toutes les questions"><span class="ms">arrow_back</span></button><div><b>${qs.length?`Tombé ${nDistinct(qs)} fois`:'Passage'}</b><small>page ${s?s.p:'?'}</small></div></div>
-      <blockquote class="ca-quote ca-c${lvl(nDistinct(qs)||1)}">${s&&s.user?'<span class="ms" style="font-size:16px;vertical-align:-3px;margin-right:4px">crop_free</span>':''}${esc(s?s.t:'')}</blockquote>
+      <blockquote class="ca-quote ca-c${lvl(nDistinct(qs)||1)}">${s&&s.user?'<span class="ms" style="font-size:16px;vertical-align:-3px;margin-right:4px">crop_free</span>':''}${esc(s?noPua(s.t):'')}</blockquote>
       ${qs.length?`<div class="ca-segbar"><button class="btn btn-g btn-sm ca-danger" data-a="rmSeg" data-s="${V.sel.id}"><span class="ms">ink_eraser</span>Retirer ce surlignage</button></div>`:''}
       <div class="ca-list">${qs.map(q=>qCard(q,{seg:(V.sel.ids||[V.sel.id]).find(sid=>{const l=linkOf(P,q.id);return l&&l.segs.includes(sid);})||V.sel.id,cur:q.id===V.selCur})).join('')||'<p class="ca-empty">Aucune question reliée à ce passage.</p>'}</div>`;
     return;
@@ -1626,9 +1626,8 @@ async function goToSeg(sid,flash){
   const s=V.segById.get(sid);if(!s)return;
   if(V.doc!=='course'&&!isSplit())await showDoc('course');
   const el=document.querySelector(`#ca-pages-course .ca-page[data-p="${s.p}"]`),S=sc('course');if(!el)return;
-  const y=pTop(el,S)+s.r[0][1]*el.clientHeight-S.clientHeight*.28;
   prime('course',s.p);
-  glide(S,()=>y);
+  glide(S,()=>pTop(el,S)+s.r[0][1]*el.clientHeight-S.clientHeight*.28);
   if(flash)setTimeout(()=>document.querySelectorAll(`#ca-pages-course .ca-mk[data-s="${sid}"]`).forEach(m=>{m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash');}),450);
 }
 /* v229 : défilement doux (kc-anim.js) */
@@ -1636,8 +1635,11 @@ function glide(S,want){if(window.kcGlide)window.kcGlide(S,want);else S.scrollTo(
 /* v229 : la question au milieu de la partie visible du PDF de l'annale (sous l'en-tête et la barre) ; trop haute pour tenir : son titre en haut */
 function midQ(qid){
   const q=V.qById.get(qid),S=sc('annale'),el=q&&document.querySelector(`#ca-pages-annale .ca-page[data-p="${q.page}"]`);if(!el||!S||S.hidden)return false;prime('annale',q.page);
-  const z=el.querySelector(`.ca-qz[data-q="${qid}"]`),hd=[...S.querySelectorAll(':scope>.ca-dh,:scope>.k228-bar')].reduce((n,e)=>n+e.offsetHeight,0),vis=S.clientHeight-hd,h=z?z.offsetHeight:0,y=pTop(el,S)+(z?z.offsetTop:q.y*el.clientHeight)-hd-Math.max(10,(vis-h)/2);
-  glide(S,()=>y);return true;
+  const zq=()=>el.querySelector(`.ca-qz[data-q="${qid}"]`),hd=[...S.querySelectorAll(':scope>.ca-dh,:scope>.k228-bar')].reduce((n,e)=>n+e.offsetHeight,0),
+    y=()=>{const z=zq(),h=z?z.offsetHeight:0;return pTop(el,S)+(z?z.offsetTop:q.y*el.clientHeight)-hd-Math.max(10,(S.clientHeight-hd-h)/2);};
+  /* v230 : le cadre se recale sur la case quand le texte de la page est lu ; on l'attend un instant, sinon la question bougerait une 2e fois */
+  const n=V._mid=(V._mid||0)+1,t0=performance.now(),go=()=>{if(!V||V._mid!==n)return;const z=zq();if(z&&!z.classList.contains('k93-fit')&&performance.now()-t0<220&&!document.hidden){setTimeout(go,25);return;}glide(S,y);};
+  go();return true;
 }
 async function goToQ(qid,keep){
   const q=V.qById.get(qid);if(!q)return;
@@ -1651,7 +1653,8 @@ async function goToQ(qid,keep){
 }
 /* questions qui partagent un passage du cours avec celle-ci (elle comprise) */
 function sibQs(qid){const l=linkOf(V.P,qid),s=new Set([qid]);if(l)(l.segs||[]).forEach(sid=>qsOfSeg(V.P,sid).forEach(q=>s.add(q.id)));return [...s];}
-function flashQs(ids,ms){setTimeout(()=>{ids.forEach(id=>document.querySelectorAll(`#ca-pages-annale .ca-qz[data-q="${id}"]`).forEach(m=>{m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash');}));},ms==null?450:ms);}
+/* v230 : la question se décale un peu vers le cours, puis revient (kc-questions-annale.js, nudge). Avant : elle clignotait deux fois. */
+function flashQs(ids,ms){setTimeout(()=>{if(window.kcAnnVue&&window.kcAnnVue.nudge)window.kcAnnVue.nudge(ids);},ms==null?260:ms);}
 /* Tracer un cadre libre (image, schéma…) en mode « Ajouter un passage » — 16 nov. 2026 */
 let DR=null;
 function vDown(e){
@@ -1698,7 +1701,7 @@ function rmSeg(sid){
 }
 /* clic sur une question de l'annale (PDF ou liste de kc-questions-annale.js) → son passage du cours */
 function qClick(id){const l=linkOf(V.P,id),sib=sibQs(id),A=window.kcAnnVue;V.sel={type:'q',id};V.selCur=null;if(A&&A.on())A.mid(id);else if(isSplit()||V.doc==='annale')midQ(id);   /* v229 : la question cliquée va au milieu, dans les trois vues */
-  if(l){goToSeg(l.segs[0],true).then(()=>{if(V){renderAll();if(sib.length>1)flashQs(sib,120);}});}else renderAll();openSheet(true);}
+  if(l){goToSeg(l.segs[0],true).then(()=>{if(V){renderAll();flashQs(sib);}});}else renderAll();openSheet(true);}
 function vClick(e){
   if(!V)return;
   if(V.justDrew&&Date.now()-V.justDrew<400){V.justDrew=0;return;}
@@ -1730,7 +1733,10 @@ function vClick(e){
   if(qz){qClick(qz.dataset.q);return;}
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,P=V.P,qid=b.dataset.q;
-  if(a==='gopage'){goPagePrompt();return;}
+  if(a==='gopage'){goPagePrompt(b.dataset.d);return;}
+  if(a==='swap'){menu.hidden=true;window.kcDispo.swap();return;}
+  if(a==='hideside'){maxDoc(window.kcDispo.left());return;}
+  if(a==='demi'){menu.hidden=true;window.kcDispo.setTop(window.kcDispo.half());return;}
   if(a==='close')closeViewer();
   else if(a==='doc'){if(isSplit()){V.doc=b.dataset.d;document.querySelectorAll('#ca-viewer .ca-seg-doc button').forEach(x=>x.classList.toggle('on',x.dataset.d===V.doc));}else showDoc(b.dataset.d).then(drawOverlays);}
   else if(a==='lay')setLay(b.dataset.l);
@@ -1774,6 +1780,8 @@ function vClick(e){
       <button data-a="resetAll"${nCh?'':' disabled'}><span class="ms">restart_alt</span>Tout remettre par défaut</button>
       <hr>
       <button data-a="k91top"><span class="ms">tune</span>Personnaliser la barre du haut</button>
+      <button data-a="swap"><span class="ms">swap_horiz</span>${window.kcDispo?window.kcDispo.say():'Inverser cours et annale'}</button>
+      <button data-a="demi"><span class="ms">${window.kcDispo&&window.kcDispo.half()?'check_box_outline_blank':'check_box'}</span>Barre du haut sur toute la largeur</button>
       <button data-a="orig"><span class="ms">${P.showOrig?'check_box':'check_box_outline_blank'}</span>Afficher les surlignages d’origine du PDF</button>
       <button data-a="bars"><span class="ms">${window.kcBarsHid&&window.kcBarsHid()?'check_box':'check_box_outline_blank'}</span>Cacher les barres de couleur du bord</button>
       <button data-a="zcadre"><span class="ms">${window.kcAnnVue&&window.kcAnnVue.cadre()?'check_box':'check_box_outline_blank'}</span>Zoom de l’annale : garder les questions dans le cadre</button>${window.kcHlRow?window.kcHlRow():''}
@@ -1858,15 +1866,17 @@ function setDir(d){
 function splitApply(){
   const el=$('ca-viewer');if(!el||!V)return;
   const c=sc('course'),a=sc('annale'),col=getComputedStyle($('ca-docs')).flexDirection==='column'&&V.dir!=='col';
+  if(window.kcDispo)window.kcDispo.apply();
   if(isSplit()&&!V.max&&!col){c.style.flex=`0 0 calc(${(splitRatio()*100).toFixed(2)}% - 5px)`;a.style.flex='1 1 0';}
   else{c.style.flex='';a.style.flex='';}
   el.querySelectorAll('.ca-dmax').forEach(b=>{const on=V.max===b.dataset.d;b.innerHTML=`<span class="ms">${on?'close_fullscreen':'open_in_full'}</span>`;b.title=on?'Revenir aux deux documents':(b.dataset.d==='course'?'Agrandir le cours (cacher l’annale)':'Agrandir l’annale (cacher le cours)');});
 }
 function splitInit(){
   const h=$('ca-split');if(!h)return;let D=null;
-  const pct=r=>{h.dataset.pct=`Cours ${Math.round(r*100)} % · Annale ${100-Math.round(r*100)} %`;};
+  const first=()=>!!(window.kcDispo&&window.kcDispo.first()),   /* v230 : l'annale est la première ; r reste la part du cours */
+    pct=r=>{const c=Math.round(r*100);h.dataset.pct=first()?`Annale ${100-c} % · Cours ${c} %`:`Cours ${c} % · Annale ${100-c} %`;};
   h.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();const r=$('ca-docs').getBoundingClientRect();D={r,id:e.pointerId,col:V&&V.dir==='col'};h.setPointerCapture(e.pointerId);h.classList.add('drag');document.body.classList.add('ca-resizing');document.body.classList.toggle('ca-resizing-v',D.col);pct(splitRatio());});
-  h.addEventListener('pointermove',e=>{if(!D)return;const x=D.col?(e.clientY-D.r.top)/D.r.height:(e.clientX-D.r.left)/D.r.width,r=Math.max(.12,Math.min(.88,x));try{localStorage.setItem(splitKey(),r.toFixed(4));}catch(_){}pct(r);splitApply();});
+  h.addEventListener('pointermove',e=>{if(!D)return;const x=D.col?(e.clientY-D.r.top)/D.r.height:(e.clientX-D.r.left)/D.r.width,r=Math.max(.12,Math.min(.88,first()?1-x:x));try{localStorage.setItem(splitKey(),r.toFixed(4));}catch(_){}pct(r);splitApply();});
   const up=()=>{if(!D)return;D=null;h.classList.remove('drag');document.body.classList.remove('ca-resizing','ca-resizing-v');onResize();};
   h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
   h.addEventListener('dblclick',()=>{try{localStorage.setItem(splitKey(),'0.5');}catch(_){}splitApply();onResize();});
@@ -1896,6 +1906,8 @@ function toast(msg,undo,ms){
   t.innerHTML=`<span class="ms">${canUndo?'check_circle':'info'}</span><span>${esc(msg)}</span>${canUndo?'<button data-t="undo"><span class="ms">undo</span>Annuler</button>':''}<button data-t="x" class="ca-toast-x" aria-label="Fermer"><span class="ms">close</span></button>`;
   t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),ms||6000);
 }
+/* v230 : puces dessinées avec une police spéciale (Wingdings…) : illisibles hors du PDF, elles donnaient un carré barré */
+const noPua=t=>String(t||'').replace(/[\uE000-\uF8FF\uFFFD\u25A1\u25AF\u2B1A]+/g,' ').replace(/\s{2,}/g,' ').trim();
 const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
 function histPush(qids,label,segs){
   const P=V.P;P.hist=P.hist||[];
@@ -2386,7 +2398,7 @@ function secPick(btn,qid){
     const k=temaFix(P,[q],true);saveSoon();renderAll();toast(k?'Thème changé : question replacée dans ce thème (à vérifier)':'Thème changé');});
   setTimeout(()=>document.addEventListener('pointerdown',function f(ev){if(!o.contains(ev.target)){o.remove();document.removeEventListener('pointerdown',f,true);}},true),0);
 }
-window._caApi={eng:{linkOf,isUnsure,counts,lvl,secOf,secShort,qOrder,coursePos},anchorAt,qClick:id=>V&&qClick(id),get V(){return V;},saveSoon:()=>saveSoon(),renderAll:()=>renderAll(),drawOverlays:()=>drawOverlays(),prime,anchorsGet:()=>V&&anchorsGet(),anchorRestore:(d,a)=>V&&anchorRestore(d,a),relayout:()=>V&&relayout(),zoomBy,toast:(m,u,ms)=>toast(m,u,ms),pTop,sc,isSplit:()=>V&&isSplit(),goToQ:id=>V&&goToQ(id),goToSeg:id=>V&&goToSeg(id,true),goToPage:p=>V&&goToPage(p),qsOfSeg:id=>V?qsOfSeg(V.P,id):[]};
+window._caApi={noPua,eng:{linkOf,isUnsure,counts,lvl,secOf,secShort,qOrder,coursePos},anchorAt,qClick:id=>V&&qClick(id),get V(){return V;},saveSoon:()=>saveSoon(),renderAll:()=>renderAll(),drawOverlays:()=>drawOverlays(),prime,anchorsGet:()=>V&&anchorsGet(),anchorRestore:(d,a)=>V&&anchorRestore(d,a),relayout:()=>V&&relayout(),relayoutAt:a=>{if(V){clearTimeout(rT);V.aHold=null;relayout(a);}},resplit:()=>splitApply(),zoomBy,toast:(m,u,ms)=>toast(m,u,ms),pTop,sc,isSplit:()=>V&&isSplit(),goToQ:id=>V&&goToQ(id),goToSeg:id=>V&&goToSeg(id,true),goToPage:p=>V&&goToPage(p),qsOfSeg:id=>V?qsOfSeg(V.P,id):[]};
 
 function delProject(id,name,fromViewer,solo){
   const go=async()=>{await dbDel(id).catch(()=>{});if(fromViewer)closeViewer(true);renderHub();notify(solo?'PDF supprimé':'Cours relié supprimé','ok');};

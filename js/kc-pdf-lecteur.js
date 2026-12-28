@@ -3355,7 +3355,8 @@ function header(){
     <button class="ca-ib" id="k96-cadl" title="Télécharger le document modifié, ou extraire un Tema"><span class="ms">download</span></button>
     <button class="ca-ib" id="k93-tune" title="Personnaliser cette barre : enlever la musique, le minuteur…"><span class="ms">tune</span></button>`;
   const ref=top.querySelector('.ca-legend')||top.querySelector('.ca-zoom');top.insertBefore(g,ref);
-  g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+  /* v230 : le même clic sert quand ces boutons sont dans l'en-tête du document de droite (kc-disposition.js) */
+  g.addEventListener('click',window.kcTopAct=e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
     if(b.id==='k91-back'||b.id==='k91-fwd'){navGo(b.id==='k91-back'?-1:1);return;}
     if(b.id==='k93-tune'){topCustomize(b);return;}
     if(/^k96-ca/.test(b.id)){if(window.kc96)window.kc96(b.id.slice(6),b);return;}
@@ -3456,7 +3457,8 @@ function topApply(x){
   const X=TX(x),top=D.querySelector(X.sel);if(!top)return;const c=topCfg(x);
   (X.extra||[]).forEach(t=>D.body.classList.toggle('k140h-'+t[0],c.hide.includes('x-'+t[0])));
   top.classList.add('k91-topc');
-  X.items.forEach(t=>{const el=top.querySelector(t[3]);if(!el)return;el.dataset.tk=t[0];el.style.order=String(10+c.order.indexOf(t[0]));el.classList.toggle('k91-hid',c.hide.includes(t[0]));});
+  const all=X===TOPX.ca?$('ca-viewer'):top;if(all!==top&&window.kcDispo)window.kcDispo.apply();   /* v230 : une partie des boutons peut être dans l'en-tête du document de droite (kc-disposition.js) */
+  X.items.forEach(t=>{const el=all.querySelector(t[3]);if(!el)return;el.dataset.tk=t[0];el.style.order=String(10+c.order.indexOf(t[0]));el.classList.toggle('k91-hid',c.hide.includes(t[0]));});
 }
 function topCustomize(anchor,x){
   const X=TX(x);
@@ -3481,7 +3483,7 @@ function topCustomize(anchor,x){
   outsideClose(m,anchor&&anchor.nodeType?anchor:null);
 }
 window.kcTopCustomize=topCustomize;
-D.addEventListener('contextmenu',e=>{const top=e.target.closest&&e.target.closest('#ca-viewer .ca-top');if(!top||e.target.closest('input'))return;e.preventDefault();topCustomize({getBoundingClientRect:()=>({right:e.clientX+150,bottom:e.clientY})});},true);
+D.addEventListener('contextmenu',e=>{const top=e.target.closest&&e.target.closest('#ca-viewer :is(.ca-top,.ca-side)');if(!top||e.target.closest('input'))return;e.preventDefault();topCustomize({getBoundingClientRect:()=>({right:e.clientX+150,bottom:e.clientY})});},true);
 D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#ca-menu [data-a="k91top"]');if(!b)return;e.stopPropagation();const menu=$('ca-menu');if(menu)menu.hidden=true;topCustomize(D.querySelector('#ca-viewer [data-a="menu"]'));},true);
 
 /* ═════════════════════ 8. v92-v93 : bandeau des thèmes (Tema 0, 1, 2…) qu'on fait défiler en glissant ═════════════════════ */

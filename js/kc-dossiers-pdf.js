@@ -25,7 +25,7 @@ const openPops=()=>[...D.querySelectorAll(POPS)].filter(vis);
 const OWN=new WeakMap();let PD=null;
 const btnOf=t=>t&&t.closest&&t.closest('button,[role="button"]');
 /* les boutons concernés : barres du haut (pas les boutons à l'intérieur des fenêtres, ni les cartes) */
-const inBar=b=>!!(b&&b.closest('#ca-viewer .ca-top,#kst .kst-bar,#kst .kst-head,#kst .kst-top,#kst .k96-top,#kst .kst-hd,#kst header,#screen-quiz .kq-tools,#screen-quiz .kq-top,.topbar,.k91-hg'))&&!b.closest(POPS);
+const inBar=b=>!!(b&&b.closest('#ca-viewer .ca-top,#ca-viewer .ca-side,#kst .kst-bar,#kst .kst-head,#kst .kst-top,#kst .k96-top,#kst .kst-hd,#kst header,#screen-quiz .kq-tools,#screen-quiz .kq-top,.topbar,.k91-hg'))&&!b.closest(POPS);
 function closePop(el){
   if(el.id==='kc-amb'&&window.kcAmbClose){window.kcAmbClose();return;}
   if(el.id==='k96-fb'){const x=el.querySelector('[data-f="x"]');if(x){x.click();return;}}
@@ -175,7 +175,7 @@ window.kcAhDoneToggle=function(){SS('kp_ah_done_open',LS('kp_ah_done_open','0')=
 window.kcAhRunDir=(t,gid)=>{const A=window.kcAhData(),m=dmap(),F=finMap(),g=dirs(t).find(x=>x.id===gid),S=new Set(gid?window.k178.tree(dirs(t)).deep(gid):[]),ps=(A[t]||[]).filter(x=>(gid?S.has(m[x.id]):!m[x.id])&&!F[x.id]);window.kcAhRunQs(window.kcAhLinkedQs(ps),g?g.name:'Cours reliés');};
 if(typeof _list==='function'){
   window.kcAhList=function(t,X,hit,empty){
-    if(t==='annales'||!X||!X[t]||!X[t].length&&!dirs(t).length)return _list.apply(this,arguments);
+    if(t==='annales'||!X||!X[t]||!X[t].length&&(!dirs(t).length||(t==='sujets'?!window.KSUJ:!X.ready&&!X.mem)))return _list.apply(this,arguments);   /* v230 : pas encore lu → « Chargement… », jamais des dossiers vides */
     const K=window.k178,gs=dirs(t),W=t==='pdf'?['PDF','PDF']:t==='sujets'?['sujet','sujets']:['cours','cours'],isQ=!hit('\u0000'),SA=isQ||!!(window.kcAhSel&&window.kcAhSel());   /* recherche ou sélection : toutes les tuiles */
     const F=finMap(),m=dmap(),valid=new Set(gs.map(g=>g.id)),all=X[t].filter(x=>!F[x.id]);
     const fin=X[t].filter(x=>F[x.id]).sort((a,b)=>F[a.id]<F[b.id]?1:-1).map(x=>{const g=gs.find(g=>g.id===m[x.id]);return Object.assign({},x,{fin:1,finG:g?g.name:''});});

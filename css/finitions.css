@@ -1774,3 +1774,54 @@ body.kqh-mtr #k137-L .k210-tr,body.kqh-mcr #k137-L .k145-go,body.kqh-mfav #k137-
 #ca-viewer.k96-hlhid .ca-qz.k93-fit.sel,#ca-viewer.k96-hlhid .ca-qz.k93-fit.sel.cur{background:transparent}
 /* ▌ v229 : cadre en cours : son bouton reste allumé, un second clic l'arrête */
 #k133-zca.on,#k133-zst.on{background:color-mix(in srgb,var(--kc-primary,#6366f1) 28%,transparent);color:var(--kc-ink,inherit)}
+/* ▌ v230 : Cours ↔ Annales rangé comme un QCM avec le cours à côté (kc-disposition.js) : annale à gauche, cours à droite, la barre du haut seulement à gauche */
+#ca-viewer[data-ord="ac"] #ca-scroll-annale{order:1}#ca-viewer[data-ord="ac"] #ca-split{order:2}#ca-viewer[data-ord="ac"] #ca-scroll-course{order:3}
+#ca-viewer[data-ord="ac"] .ca-scroll{border-left:0!important}
+.ca-side{display:none}
+#ca-viewer:not([data-lay^="split"]) .ca-swb{display:none}
+#ca-viewer.k230-demi .ca-docs{position:relative}
+#ca-viewer.k230-demi .ca-top{position:absolute;left:0;z-index:6}
+#ca-viewer.k230-demi .ca-top>.ca-ttl{min-width:min(190px,34%)}
+#ca-viewer.k230-demi :is(.ca-swb,.ca-top.k230-et .ca-legend){display:none}
+#ca-viewer.k230-demi .ca-side{display:block;position:absolute;top:0;right:0;z-index:6;background:var(--surface);color:var(--kc-ink,var(--on-surface))}
+#ca-viewer.k230-demi[data-ord="ac"] #ca-scroll-annale,#ca-viewer.k230-demi:not([data-ord="ac"]) #ca-scroll-course{margin-top:var(--ca-th,56px)}
+#ca-viewer.k230-demi[data-ord="ac"] #ca-scroll-course,#ca-viewer.k230-demi:not([data-ord="ac"]) #ca-scroll-annale{margin-top:var(--ca-sh,98px)}
+.ca-sh{display:flex;align-items:center;gap:6px;height:56px;padding:0 10px 0 14px}
+.ca-shi{flex:none;width:34px;height:34px;margin-right:6px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--kc-primary,#6366f1) 16%,transparent);color:var(--kc-primary-text,var(--kc-primary,#6366f1))}.ca-shi .ms{font-size:19px}
+.ca-sht{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.ca-sht b{max-width:100%;font:700 14.5px/1.3 var(--kc-font,'Manrope',sans-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ca-sht button{all:unset;cursor:pointer;font:500 12px/1.35 var(--kc-font,'Manrope',sans-serif);color:var(--kc-ink-2,var(--on-sv));border-radius:4px;font-variant-numeric:tabular-nums}.ca-sht button:hover{color:var(--kc-ink,inherit);text-decoration:underline;text-underline-offset:3px}
+.ca-sht button:focus-visible{outline:2px solid var(--kc-primary,#6366f1);outline-offset:2px}
+.ca-shm{display:contents}
+.ca-st{display:flex;align-items:center;gap:2px;height:42px;padding:0 10px;border-top:1px solid var(--border-subtle);border-bottom:1px solid var(--border-subtle);overflow-x:auto;scrollbar-width:none}.ca-st::-webkit-scrollbar{display:none}
+.ca-st{padding:0 6px 0 8px}.ca-st .ca-ib{width:32px;height:34px;border-radius:10px}.ca-st #k91-nav{padding:0;background:none}.ca-st .ca-zpct{padding:0 2px;min-width:0}.ca-st .ca-ib .ms{font-size:20px}
+.ca-st .ca-ib.on{background:color-mix(in srgb,var(--kc-primary,#6366f1) 26%,transparent)}
+.ca-st .k91-hid{display:none!important}
+.ca-st #k91-trchip,.ca-st #k177-ca{order:89}.ca-st #k93-tune{order:99;margin-left:auto}
+.ca-st .kx-rail{order:0;width:auto;flex-direction:row;align-items:center;gap:2px;padding:0 8px 0 0;margin-right:6px;border-right:1px solid var(--border-subtle);background:none;overflow:visible}
+.ca-st .kx-rail hr{display:none}
+.ca-st .kx-rail button{flex-direction:row;gap:6px;height:34px;min-width:34px;padding:0 8px;justify-content:center;border-radius:10px;font-size:0}
+.ca-st .kx-rail button .ms{font-size:20px}
+.ca-st .kx-rail button.on{font-size:12.5px;padding:0 11px 0 9px}
+#ca-viewer.k230-demi .k96-fb{top:calc(var(--ca-sh,98px) + 50px)}
+.k230-se .ca-st{gap:1px}.k230-se .ca-st .ca-ib{width:29px}.k230-se .kx-rail button,.k230-se .kx-rail button.on{min-width:31px;padding:0;font-size:0}
+@media(max-width:820px){.ca-lay .ca-swb{display:none!important}}
+#ca-viewer.k230-demi .ca-dh{font-size:0}#ca-viewer.k230-demi .ca-dh>.ms{display:none}#ca-viewer.k230-demi .ca-dh .k90-toc-ca{margin-left:0;padding-left:0;border-left:0}
+@media (max-width:760px){.ca-side{display:none!important}}
+/* ▌ v230 : question décalée vers le cours : la carte choisie reste un peu avancée ; dans le PDF, une copie de la case glisse */
+#ca-viewer .k228-l .k228-q{transition:translate .52s cubic-bezier(.32,.72,0,1),box-shadow .3s!important}
+#ca-viewer .k228-q.cur{translate:-8px 0}#ca-viewer[data-ord="ac"] .k228-q.cur{translate:8px 0}
+.k230-l{position:absolute;pointer-events:none}.k230-l canvas{position:absolute;inset:0;width:100%!important;height:100%!important;will-change:translate}
+#ca-viewer .ca-mk.flash{animation:k230m 1.2s cubic-bezier(.32,.72,0,1)}
+@keyframes k230m{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--kc-primary,#6366f1) 0%,transparent)}30%{box-shadow:0 0 0 4px color-mix(in srgb,var(--kc-primary,#6366f1) 75%,transparent)}100%{box-shadow:0 0 0 9px color-mix(in srgb,var(--kc-primary,#6366f1) 0%,transparent)}}
+@media (prefers-reduced-motion:reduce){#ca-viewer .k228-l .k228-q{transition:none!important}}body.kc-calm #ca-viewer .k228-l .k228-q{transition:none!important}
+/* ▌ v230 : phrase du cours au-dessus des questions : discrète, barre de la couleur du passage ; titres « p. 67 … » plus grands */
+.k228-t blockquote{margin:0 16px 10px 20px;padding:1px 0 1px 12px;border:0;border-left:4px solid var(--k227-1);border-radius:2px;background:none;color:var(--kc-ink,inherit);font:600 15px/1.42 var(--kc-font,'Manrope',sans-serif);max-height:none;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.k228-t blockquote.n2{border-left-color:var(--k227-2)}.k228-t blockquote.n3{border-left-color:var(--k227-3)}
+.k228-t:not(:empty){display:flow-root}
+.k228-t::after{content:"";position:absolute;left:0;right:0;top:100%;height:10px;background:linear-gradient(var(--surf-mid,#2b2b4c),transparent);pointer-events:none}
+.k228-t:empty::after{display:none}
+.k228-c{font-size:14px}
+.k228-l{padding-right:24px}
+.k228-l h4{font-size:max(19px,1.25em);line-height:1.35;margin:22px 0 10px -4px}
+.k228-l h4 :is(button,span){color:color-mix(in srgb,var(--kc-ink,#fff) 82%,transparent);font-weight:600}.k228-l h4 b{font-weight:800;margin-right:10px}

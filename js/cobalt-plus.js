@@ -149,7 +149,7 @@ function pdfHub(list,tb,act){
   /* v221 : « Déjà fait » ici aussi. Une annale reliée est faite si elle l'est dans « Annales », ou si son cours relié est terminé */
   const LF=L.filter(x=>pannFin(x.id)),LV=L.filter(x=>!LF.includes(x)),dn=x=>!!(window.kcAhFin&&window.kcAhFin.is(x.id));
   const annCards=(P,all)=>window.kcAhCards('pdf',P).concat((all||[]).map(pann));
-  if(!X.pdf.length&&!L.length||!X.ready){list.innerHTML=window.kcAhList('pdf',X,hit,empty);bind(list);return;}
+  if(!X.pdf.length&&!L.length||!X.ready&&!X.mem){list.innerHTML=window.kcAhList('pdf',X,hit,empty);bind(list);return;}
   let h='';
   if(PT!=='ann'){const P=PT==='doc'?DO:DO.concat(A.filter(x=>map[x.id]));if(P.length||(window.kcAhDirs&&window.kcAhDirs.list('pdf').length)){h+=window.kcAhList('pdf',Object.assign({},X,{pdf:P,nodone:1}),hit,()=>'');}}
   if(PT!=='doc'){const P=(PT==='ann'?A:A.filter(x=>!map[x.id])).filter(x=>!dn(x)&&hit(x.name)),R=LV.filter(x=>hit(x.an)||hit(x.name)),C=annCards(P,R),op=!!Q||SA||PT==='ann'||!K.shut('pdfann');
@@ -184,6 +184,8 @@ window.renderAnnalesHub=function(){
   /* v212 : ce qu'on peut faire autour des annales */
   if(top&&TAB!=='cours')top.insertAdjacentHTML('beforeend',`<nav class="k212-an" aria-label="Autour des annales">${[['groups','Annale de la promo','Chacun note 3 questions, le site rassemble','kcPromo()'],['auto_awesome','Examen inédit','Un sujet neuf, dans le style de tes annales','kcInedit()'],['assignment_turned_in','Ma copie rendue','Vois où partent tes points','kcCopie()'],['document_scanner','Corriger une feuille','Le QCM que tu as fait au stylo','kcPaperScan()']].map(([i,t,s,f])=>`<button type="button" onclick="${f}"><span class="ms">${i}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}</nav>`);
   if(TAB!=='annales'){list.innerHTML=window.kcAhList?window.kcAhList(TAB,X,hit,empty):'';bind(list);return;}
+  /* v230 : première ouverture sur cet appareil, cours reliés pas encore lus : on attend, au lieu de montrer leurs dossiers vides */
+  if(!X.ready&&!X.mem){let n=0;try{n=Object.keys(JSON.parse(localStorage.getItem(LKK)||'{}')).length;}catch(e){}if(n){list.innerHTML='<div class="ah-empty"><small>Chargement…</small></div>';return;}}
   /* v143 : les annales reliées à un cours se rangent comme les autres ; d'office dans le dossier de leur cours */
   const MR=mirror(X,all,LK),gs=groups(),valid=new Set(gs.map(g=>g.id));
   /* rangée d'après son titre : on retient la place (renommer le dossier ensuite ne la fait pas ressortir) */

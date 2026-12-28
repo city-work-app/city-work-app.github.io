@@ -53,7 +53,11 @@ window.kcSortRow=function(row,e,o){
 };
 
 /* ═════════ 2. Bibliothèque : cours reliés + PDF seuls ═════════ */
-const AH={cours:[],pdf:[],sujets:[],ready:false,busy:false,again:false};
+const AH={cours:[],pdf:[],sujets:[],ready:false,busy:false,again:false,mem:false};
+/* v230 : lire tous les projets prend quelques secondes (les PDF sont lourds). En attendant, la page montrait les dossiers vides, même ceux déjà terminés.
+   La dernière liste lue (noms, nombres : pas les fichiers) est gardée sur l'appareil (kp_ah_lst_m, jamais synchronisée) et montrée tout de suite ; ready reste faux jusqu'à la vraie lecture. */
+const MK='kp_ah_lst_m',light=L=>JSON.stringify(L.map(({tq,tx,...x})=>x));
+try{const m=JSON.parse(localStorage.getItem(MK)||'null');if(m&&Array.isArray(m)){AH.cours=m.filter(x=>x&&x.id&&!x.solo);AH.pdf=m.filter(x=>x&&x.id&&x.solo);AH.mem=true;}}catch(e){}
 /* un PDF à la fois (les fichiers sont lourds) ; on ne garde que le nom, le nombre de pages… */
 function readAll(){return new Promise(res=>{let r;try{r=indexedDB.open('kineplus-cours-annales');}catch(e){res([]);return;}
   r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){}};r.onerror=()=>res([]);
@@ -61,9 +65,9 @@ function readAll(){return new Promise(res=>{let r;try{r=indexedDB.open('kineplus
     const q=d.transaction('projets','readonly').objectStore('projets').openCursor();q.onerror=()=>{d.close();res(out);};
     q.onsuccess=()=>{const c=q.result;if(!c){d.close();res(out);return;}const P=c.value;try{let st=null;if(!P.solo)st=E().stats(P);out.push({id:P.id,solo:!!P.solo,name:P.name||'Sans nom',n:(P.pages||[]).length,size:P.course?P.course.byteLength:0,at:P.updated||P.created||0,ann:!!P.annale,...(P.solo||!P.annale?{}:{ak:(P.annaleName||'')+'|'+P.annale.byteLength,an:(P.annaleName||P.name||'Annale').replace(/\.pdf$/i,'').replace(/_+/g,' ').trim(),nq:(P.qs||[]).filter(q=>!q.dup).length,nk:(P.qs||[]).filter(q=>!q.dup&&q.correct>=0&&(q.answers||[]).length>1).length,tq:(P.qs||[]).filter(q=>!q.dup).map(q=>[String(q.text||'').toLowerCase().replace(/[^a-zà-ÿ0-9]/g,'').slice(0,50),q.id]),tx:(P.qs||[]).slice(0,60).map(q=>String(q.text||'').toLowerCase().replace(/[^a-zà-ÿ0-9]/g,'').slice(0,50))}),ed:((P.ed||{}).course||[]).length,st});}catch(e){}c.continue();};};});}
 async function refresh(){
-  if(AH.busy){AH.again=true;return;}AH.busy=true;const sig=JSON.stringify([AH.cours,AH.pdf]);
-  const L=(await readAll()).sort((a,b)=>b.at-a.at);AH.cours=L.filter(x=>!x.solo);AH.pdf=L.filter(x=>x.solo);const was=AH.ready;AH.ready=true;AH.busy=false;
-  const ch=AH.dirty||!was||JSON.stringify([AH.cours,AH.pdf])!==sig;
+  if(AH.busy){AH.again=true;return;}AH.busy=true;const full=AH.ready,sig=full?JSON.stringify([AH.cours,AH.pdf]):light(AH.cours.concat(AH.pdf));
+  const L=(await readAll()).sort((a,b)=>b.at-a.at);AH.cours=L.filter(x=>!x.solo);AH.pdf=L.filter(x=>x.solo);AH.ready=true;AH.busy=false;const lt=light(AH.cours.concat(AH.pdf));try{if(localStorage.getItem(MK)!==lt)localStorage.setItem(MK,lt);}catch(e){}
+  const ch=AH.dirty||!full&&!AH.mem||(full?JSON.stringify([AH.cours,AH.pdf]):lt)!==sig;
   if(AH.again){AH.again=false;AH.dirty=ch;refresh();return;}AH.dirty=false;   /* v141 : lecture relancée pendant la première → la page n'était jamais redessinée */
   if(ch&&/^(annales|pdf)-hub$/.test(D.body.dataset.screen))window.renderAnnalesHub();
 }
@@ -76,7 +80,7 @@ const when=t=>{if(!t)return '';const d=new Date(t),n=new Date(),k=Math.round((ne
 window.kcAhList=function(tab,X,hit,empty){
   if(tab==='sujets')return window.KSUJ?window.KSUJ.hub.empty(empty):'<div class="ah-empty"><small>Chargement…</small></div>';
   const L=X[tab].filter(x=>hit(x.name));
-  if(!X[tab].length)return !X.ready?'<div class="ah-empty"><small>Chargement…</small></div>':tab==='cours'?empty('link','Aucun cours relié','Choisis un cours et une annale en PDF : les passages déjà tombés à l’examen sont colorés dans ton cours.','<button class="btn btn-p" onclick="coursAnnalesOpen()">Relier un cours</button>')
+  if(!X[tab].length)return !X.ready&&!X.mem?'<div class="ah-empty"><small>Chargement…</small></div>':tab==='cours'?empty('link','Aucun cours relié','Choisis un cours et une annale en PDF : les passages déjà tombés à l’examen sont colorés dans ton cours.','<button class="btn btn-p" onclick="coursAnnalesOpen()">Relier un cours</button>')
     :empty('picture_as_pdf','Aucun PDF pour l’instant','Ouvre un PDF pour le lire, le surligner, le modifier ou le traduire. Tu peux aussi en combiner plusieurs en un seul.','<button class="btn btn-p" onclick="kcPdfPick()">Ouvrir un PDF</button> <button class="btn btn-g" onclick="kcPhotosOpen()"><span class="ms">add_a_photo</span>Photos en PDF</button>');
   if(!L.length)return empty('search_off','Rien trouvé','Essaie un autre mot.');
   return window.k178.grid(tab,window.kcAhCards(tab,L),!hit('\u0000'));
@@ -436,7 +440,7 @@ async function pagesOpen(id,o){
   const m=shell('kpd-p'+(here?' kpd-in':''),'Organiser les pages',`<div class="kpd-bar"><button type="button" class="btn btn-p" data-k="ins"><span class="ms">add</span>Insérer</button><button type="button" class="btn btn-g" data-k="mv" title="Mettre des pages au début, à la fin, après une page ou avant un thème"><span class="ms">drive_file_move</span>Déplacer</button><button type="button" class="btn btn-g" data-k="pick" title="De telle page à telle page, ou de tel thème à tel thème"><span class="ms">checklist</span>Choisir des pages ou des thèmes</button><button type="button" class="btn btn-g" data-k="ord" title="Changer l’ordre des thèmes du PDF, ou en supprimer"><span class="ms">swap_vert</span>Ordre des thèmes</button><span class="kpd-sp"></span><button type="button" class="btn btn-g" data-k="undo" disabled><span class="ms">undo</span>Annuler</button><button type="button" class="btn btn-g" data-k="rot" disabled><span class="ms">rotate_right</span>Tourner</button><button type="button" class="btn btn-g" data-k="ext" disabled title="Faire un nouveau PDF avec les pages choisies"><span class="ms">file_copy</span>Extraire</button><button type="button" class="btn btn-g" data-k="del" disabled><span class="ms">delete</span>Supprimer</button></div><div class="kpd-grid"></div>`,
     `<span class="kpd-i">Clic : choisir une page. ${MAC?'⌘, ⌥ ou Ctrl':'Ctrl ou Alt'} + glisser : en choisir plusieurs. Double-clic : ouvrir. Glisser : déplacer (toutes les pages choisies suivent).</span><button type="button" class="btn btn-g" data-k="x">${here?'Retour à la lecture':'Fermer'}</button><button type="button" class="btn btn-p" data-k="go" disabled>Enregistrer</button>`);
   const g=m.querySelector('.kpd-grid'),io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);const x=L.find(y=>y.id===e.target.dataset.id);if(x)thumb(e.target.querySelector('canvas'),x.s,x.p,190);}}),{root:g,rootMargin:'400px'});
-  const fit=()=>{if(!m.isConnected){removeEventListener('resize',fit);return;}const b=D.querySelector('#ca-viewer .ca-docs');if(!here||!b)return;const r=b.getBoundingClientRect();m.style.left=r.left+'px';m.style.top=r.top+'px';m.style.right='0';m.style.bottom='0';};
+  const fit=()=>{if(!m.isConnected){removeEventListener('resize',fit);return;}const b=D.querySelector('#ca-viewer .ca-docs');if(!here||!b)return;const r=b.getBoundingClientRect();m.style.left=r.left+'px';const sd=D.querySelector('#ca-viewer.k230-demi .ca-side');m.style.top=(sd?sd.getBoundingClientRect().bottom:r.top)+'px';m.style.right='0';m.style.bottom='0';};
   if(here){fit();addEventListener('resize',fit);}
   const rail=()=>{if(window.kcRailUi)window.kcRailUi();};
   /* v186 : le bouton « retour » du lecteur ramène à la lecture ; et si le lecteur se ferme quand même, cette fenêtre ne reste jamais seule à l'écran */
