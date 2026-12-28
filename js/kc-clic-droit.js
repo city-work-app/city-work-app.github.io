@@ -22,12 +22,10 @@ function zoneAsk(){
   if(Z){zoneEnd();return;}
   const h=host();
   if(!h||!h.querySelector(PGSEL)){notify('Ouvre d’abord un PDF (Cours ↔ Annales, Mes PDF ou le cours à côté du QCM)','err');return;}
-  const r=h.getBoundingClientRect();
   const o=D.createElement('div');o.id='k133-zone';o.className='k133-zone';
-  o.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
   o.innerHTML='<div class="k133-zhint"><span class="ms">crop_free</span><span>Trace un cadre autour du tableau, du schéma ou de l’image à expliquer</span><button type="button" data-z="x">Annuler <small>Échap</small></button></div><div class="k133-zbox" hidden></div>';
   D.body.appendChild(o);
-  Z={o,h,st:null};
+  Z={o,h,st:null};zPlace();ZB.forEach(id=>{const b=$(id);if(b){b.classList.add('on');b.setAttribute('aria-pressed','true');}});
   const box=o.querySelector('.k133-zbox');
   o.addEventListener('pointerdown',e=>{
     if(e.target.closest('[data-z]')){zoneEnd();return;}
@@ -46,10 +44,15 @@ function zoneAsk(){
   });
   /* la molette fait toujours défiler le document dessous */
   o.addEventListener('wheel',e=>{const sc=Z&&Z.h.querySelector('#kst-sc,.ca-scroll:not([hidden]),[id^="ca-scroll-"]');const el=D.elementsFromPoint(e.clientX,e.clientY).find(x=>x!==o&&!o.contains(x)&&x.scrollHeight>x.clientHeight+4&&/auto|scroll/.test(getComputedStyle(x).overflowY));(el||sc)&&((el||sc).scrollTop+=e.deltaY);},{passive:true});
-  D.addEventListener('keydown',zKey,true);
+  D.addEventListener('keydown',zKey,true);D.addEventListener('click',zSee);window.addEventListener('resize',zSee);
 }
+/* v229 : le voile commence sous la barre du haut. Avant, il la couvrait : le bouton du cadre ne recevait plus le clic, donc re-cliquer n'arrêtait rien */
+const ZB=['k133-zca','k133-zst'];
+function zPlace(){const r=Z.h.getBoundingClientRect(),b=Z.h.querySelector('.ca-body,#kst-sc'),t=b?Math.max(r.top,b.getBoundingClientRect().top):r.top;Z.o.style.cssText=`left:${r.left}px;top:${t}px;width:${r.width}px;height:${Math.max(0,r.bottom-t)}px`;}
+/* un autre bouton de la barre a servi : lecteur fermé → fin, sinon le voile suit la nouvelle taille */
+function zSee(){setTimeout(()=>{if(!Z)return;if(host()!==Z.h||!Z.h.isConnected)zoneEnd();else if(!Z.st)zPlace();},60);}
 function zKey(e){if(e.key==='Escape'&&Z){e.preventDefault();e.stopPropagation();zoneEnd();}}
-function zoneEnd(){if(!Z)return;Z.o.remove();Z=null;D.removeEventListener('keydown',zKey,true);}
+function zoneEnd(){if(!Z)return;Z.o.remove();Z=null;D.removeEventListener('keydown',zKey,true);D.removeEventListener('click',zSee);window.removeEventListener('resize',zSee);ZB.forEach(id=>{const b=$(id);if(b){b.classList.remove('on');b.setAttribute('aria-pressed','false');}});}
 
 /* une partie de la page (fractions) en image, assez nette pour lire un tableau, sans être énorme */
 function shot(cv,r){

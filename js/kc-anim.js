@@ -4,12 +4,34 @@
    2. Chiffres de l'accueil qui montent de l'ancienne valeur à la nouvelle (après un QCM, on voit ses XP monter).
    2 bis. v206 : à l'ouverture de l'accueil, « À renforcer » (barre et %), le niveau et les barres d'activité montent depuis zéro (bars).
    3. Question suivante / précédente : le texte arrive du bon côté.
+   4. v229 : window.kcGlide = défilement doux jusqu'à un endroit (Cours ↔ Annales, liste d'un QCM).
    Rien si « animations réduites » (body.kc-calm ou réglage de l'appareil). Jamais de lecture de taille après une écriture dans la même image.
    ========================================================= */
 (function(){
 'use strict';
 const D=document,B=D.body,$=id=>D.getElementById(id);
 const calm=()=>B.classList.contains('kc-calm')||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
+/* ── 4. v229 (28 déc. 2026) : défilement doux ──
+   kcGlide(S, want, ms) : S = élément qui défile, want() = position voulue, relue à chaque image (des hauteurs peuvent changer en route).
+   Démarre et s'arrête en douceur. Très loin : on part à deux écrans de l'arrivée, sinon des pages vides défilent à toute vitesse.
+   La molette, le doigt, un clic ou une touche arrêtent tout de suite. Rend une promesse (true = arrivé). */
+const GL=new WeakMap(),inOut=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,out=t=>1-Math.pow(1-t,4);
+window.kcGlide=function(S,want,ms){
+  const was=GL.get(S);if(was)was(false);
+  const to=()=>Math.max(0,Math.min(want(),S.scrollHeight-S.clientHeight)),put=v=>S.scrollTo({top:v,behavior:'instant'});
+  let b=to(),a=S.scrollTop,d=b-a;if(Math.abs(d)<2)return Promise.resolve(true);
+  if(calm()||D.hidden){put(b);put(to());return Promise.resolve(true);}
+  const far=S.clientHeight*2,cut=Math.abs(d)>far;if(cut){put(b-Math.sign(d)*far);b=to();d=b-S.scrollTop;}
+  const T=ms||Math.round(Math.min(780,380+Math.abs(d)*.32)),ease=cut?out:inOut;
+  return new Promise(ok=>{
+    let was0=0,run=0,raf=0;const EV=['wheel','touchstart','pointerdown'],end=v=>{if(GL.get(S)!==end)return;GL.delete(S);cancelAnimationFrame(raf);clearTimeout(tm);EV.forEach(k=>S.removeEventListener(k,no));D.removeEventListener('keydown',no,true);ok(v);},no=()=>end(false);
+    const tm=setTimeout(()=>{if(S.isConnected)put(to());end(true);},T*2+400);   /* fenêtre cachée pendant le trajet : on arrive quand même */
+    GL.set(S,end);EV.forEach(k=>S.addEventListener(k,no,{passive:true}));D.addEventListener('keydown',no,true);
+    const step=()=>{let n;if(!S.isConnected){end(false);return;}n=performance.now();run+=was0?Math.min(34,n-was0):0;was0=n;const p=Math.min(1,run/T);   /* une image en retard ralentit le trajet au lieu de le faire sauter */
+      put(to()-d*(1-ease(p)));if(p<1)raf=requestAnimationFrame(step);else end(true);};
+    raf=requestAnimationFrame(step);
+  });
+};
 /* ── 1. pastille glissante ── */
 const SL=[['#desktop-left .dl-nav','a.dl-active'],['.k141-l','button.on'],['.kad-seg','button.on']];
 const seen=new WeakSet();

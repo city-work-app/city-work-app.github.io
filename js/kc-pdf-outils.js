@@ -69,7 +69,7 @@ window.kc96=function(a,btn){
   else if(a==='hl')caHl();
   else if(a==='nav')stNav(+btn.dataset.n);
 };
-function caHl(){const v=$('ca-viewer');if(!v)return;const on=!v.classList.contains('k96-hlhid');v.classList.toggle('k96-hlhid',on);SS('kp_k96_cahl',on?'0':'1');caHlUi();if(window._caReAnn)window._caReAnn();if(window.kcNatAll)window.kcNatAll();window._caApi.toast(on?'Surlignages cachés':'Surlignages affichés',null,1800);}
+function caHl(){const v=$('ca-viewer');if(!v)return;const on=!v.classList.contains('k96-hlhid');v.querySelectorAll('.ca-mk.flash').forEach(m=>m.classList.remove('flash'));v.classList.toggle('k96-hlhid',on);SS('kp_k96_cahl',on?'0':'1');caHlUi();if(window._caReAnn)window._caReAnn();if(window.kcNatAll)window.kcNatAll();window._caApi.toast(on?'Surlignages cachés':'Surlignages affichés',null,1800);}
 function caHlUi(){const v=$('ca-viewer'),b=$('k96-cahl');if(!v||!b)return;const hid=v.classList.contains('k96-hlhid');b.classList.toggle('on',hid);b.title=hid?'Montrer les surlignages':'Cacher les surlignages';}
 new MutationObserver(ms=>{for(const m of ms){m.addedNodes.forEach(n=>{if(n.id==='ca-viewer'){if(LS('kp_k96_cahl','1')==='0')n.classList.add('k96-hlhid');setTimeout(caHlUi,120);}});m.removedNodes.forEach(n=>{if(n.id==='ca-viewer')findClose();});}}).observe(D.body,{childList:true});
 /* QCM : « Surlignages cachés » cache aussi ceux faits avec « Modifier le PDF » */

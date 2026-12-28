@@ -1628,17 +1628,23 @@ async function goToSeg(sid,flash){
   const el=document.querySelector(`#ca-pages-course .ca-page[data-p="${s.p}"]`),S=sc('course');if(!el)return;
   const y=pTop(el,S)+s.r[0][1]*el.clientHeight-S.clientHeight*.28;
   prime('course',s.p);
-  S.scrollTo({top:Math.max(0,y),behavior:Math.abs(S.scrollTop-y)>S.clientHeight*4?'auto':'smooth'});
+  glide(S,()=>y);
   if(flash)setTimeout(()=>document.querySelectorAll(`#ca-pages-course .ca-mk[data-s="${sid}"]`).forEach(m=>{m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash');}),450);
+}
+/* v229 : défilement doux (kc-anim.js) */
+function glide(S,want){if(window.kcGlide)window.kcGlide(S,want);else S.scrollTo({top:Math.max(0,want()),behavior:'smooth'});}
+/* v229 : la question au milieu de la partie visible du PDF de l'annale (sous l'en-tête et la barre) ; trop haute pour tenir : son titre en haut */
+function midQ(qid){
+  const q=V.qById.get(qid),S=sc('annale'),el=q&&document.querySelector(`#ca-pages-annale .ca-page[data-p="${q.page}"]`);if(!el||!S||S.hidden)return false;prime('annale',q.page);
+  const z=el.querySelector(`.ca-qz[data-q="${qid}"]`),hd=[...S.querySelectorAll(':scope>.ca-dh,:scope>.k228-bar')].reduce((n,e)=>n+e.offsetHeight,0),vis=S.clientHeight-hd,h=z?z.offsetHeight:0,y=pTop(el,S)+(z?z.offsetTop:q.y*el.clientHeight)-hd-Math.max(10,(vis-h)/2);
+  glide(S,()=>y);return true;
 }
 async function goToQ(qid,keep){
   const q=V.qById.get(qid);if(!q)return;
   if(V.doc!=='annale'&&!isSplit())await showDoc('annale');
   if(!keep)V.sel={type:'q',id:qid};else V.selCur=qid;
   renderAll();
-  const el=document.querySelector(`#ca-pages-annale .ca-page[data-p="${q.page}"]`),S=sc('annale');if(!el)return;
-  const y=pTop(el,S)+q.y*el.clientHeight-S.clientHeight*.2;prime('annale',q.page);
-  S.scrollTo({top:Math.max(0,y),behavior:Math.abs(S.scrollTop-y)>S.clientHeight*4?'auto':'smooth'});
+  if(!midQ(qid))return;
   /* v93 : toutes les questions du même passage du cours clignotent (avant : une seule) */
   const ids=keep&&V.sel&&V.sel.type==='seg'?[...new Set((V.sel.ids||[V.sel.id]).flatMap(sid=>qsOfSeg(V.P,sid).map(x=>x.id)))]:sibQs(qid);
   flashQs(ids.length?ids:[qid]);
@@ -1691,7 +1697,8 @@ function rmSeg(sid){
   V.sel=null;saveSoon();renderAll();toast('Surlignage retiré');
 }
 /* clic sur une question de l'annale (PDF ou liste de kc-questions-annale.js) → son passage du cours */
-function qClick(id){const l=linkOf(V.P,id),sib=sibQs(id);V.sel={type:'q',id};V.selCur=null;if(l){goToSeg(l.segs[0],true).then(()=>{if(V){renderAll();if(sib.length>1)flashQs(sib,120);}});}else renderAll();openSheet(true);}
+function qClick(id){const l=linkOf(V.P,id),sib=sibQs(id),A=window.kcAnnVue;V.sel={type:'q',id};V.selCur=null;if(A&&A.on())A.mid(id);else if(isSplit()||V.doc==='annale')midQ(id);   /* v229 : la question cliquée va au milieu, dans les trois vues */
+  if(l){goToSeg(l.segs[0],true).then(()=>{if(V){renderAll();if(sib.length>1)flashQs(sib,120);}});}else renderAll();openSheet(true);}
 function vClick(e){
   if(!V)return;
   if(V.justDrew&&Date.now()-V.justDrew<400){V.justDrew=0;return;}

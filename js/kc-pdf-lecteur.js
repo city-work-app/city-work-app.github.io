@@ -3080,8 +3080,8 @@ D.addEventListener('dblclick',e=>{
   const quit=()=>{edFinish();if(ED.selId)edSelect(null);selClear();ED.on=false;ED.tool='sel';edToolbar();edBtn();D.querySelectorAll('.k96-hov').forEach(x=>x.remove());etoast('Modification terminée',true);};
   if(!el){if(ED.on&&!(VV()||{}).placing&&e.target.closest&&e.target.closest('#ca-viewer .ca-scroll,#kst-sc')&&!e.target.closest('button,input,.k91-edtb'))quit();return;}
   if((VV()||{}).placing||e.target.closest('.ca-mkx,.k166-b,.ca-qdl button'))return;
-  /* v227 : mode « Lire » → un double-clic choisit le mot (petite barre), il n'ouvre plus la modification */
-  if(!ED.on){dblWord(el,e);return;}
+  /* v229 : mode « Lire » → le double-clic modifie de nouveau le texte ou la photo visés ; le texte fini, on revient en lecture tout seul (un clic ou un glissé en lecture ne change toujours rien) */
+  if(!ED.on){lireEd(el,e);return;}
   if(e.target.closest('.k91-tx,.k91-img,.k91-note,.k91-pen'))return;
   {const b=$('k91-tsbar');if(b)b.remove();}
   let pt=pagePt(el,e);
@@ -3095,16 +3095,14 @@ D.addEventListener('dblclick',e=>{
   e.preventDefault();e.stopPropagation();selClear();D.querySelectorAll('#k91-trpop,.k91-hvb').forEach(x=>x.remove());
   if(ED.selId)edSelect(null);ED.on=true;ED.tool='ct';ED.back=bk;edToolbar();edBtn();ctClick(el,pt.x,pt.y,true);}
 },true);
-async function dblWord(el,e){
-  if(e.target.closest('.k91-img,.k91-note,.k91-pen'))return;const q=pagePt(el,e),at={x:q.x,y:q.y},cx=e.clientX,cy=e.clientY,x=e.target.closest('.k91-tx');
-  if(x){const o=edList(el.dataset.doc).find(k=>k.id===x.dataset.id);if(!roObj(o))return;e.preventDefault();e.stopPropagation();const K=txToks(x),i=K.length?txTok(K,cx,cy):-1;if(i>=0)twSel(el,o,K,i,i,at);return;}
-  e.preventDefault();e.stopPropagation();
-  const T=liveT(el,await pageText(el.dataset.doc,+el.dataset.p));if(!T||!T.words.length||ED.on||PD)return;
-  let ws=[],tt=null;const d=trBox(el,cx,cy);
-  if(d){const b=el.getBoundingClientRect(),i=trTok(trToks(el,d).K,at.x,at.y,b.width/b.height);if(i<0)return;const k=trPick(el,d,T,i,i);ws=k.ws;tt=k.tt;}
-  else{const i=nearWord(T,at.x,at.y,true);if(i<0)return;ws=[T.words[i]];}
-  if(!ws.length)return;if(ED.selId)edSelect(null);D.querySelectorAll('#k91-trpop,.k91-hvb').forEach(x=>x.remove());
-  selClear();SEL.el=el;SEL.T=T;SEL.words=ws;SEL.tt=tt;SEL.at=at;selDraw();selBar();
+async function lireEd(el,e){
+  if(e.target.closest('.k91-img,.k91-note,.k91-pen'))return;   /* photo ajoutée = en grand, note = écrire : déjà fait au clic */
+  e.preventDefault();e.stopPropagation();const q=pagePt(el,e),doc=el.dataset.doc,x=e.target.closest('.k91-tx'),aq=x?null:aqAt(el,q.x,q.y);
+  if(aq){if(!aq.del)kcAnnQ.edit(aq.q);return;}
+  const go=()=>{PD=null;selClear();D.querySelectorAll('#k91-trpop,.k91-hvb').forEach(k=>k.remove());{const b=$('k91-tsbar');if(b)b.remove();}if(ED.selId)edSelect(null);ED.on=true;ED.tool='ct';ED.back='lire';edToolbar();edBtn();};
+  if(x){const o=edList(doc).find(k=>k.id===x.dataset.id);if(!roObj(o)||o.t!=='tx')return;go();txEdit(el,o);ctCaret(el,o,q.x,q.y);obarShow();return;}
+  const L=await ctList(el);if(ED.on||!el.isConnected||!ctHit(L,q.x,q.y,'tx')&&!ctHit(L,q.x,q.y,'im'))return;   /* dans le vide : rien */
+  go();ctClick(el,q.x,q.y,true);
 }
 function undoClk(c){if(!c||!c.u||ED.undo.length!==c.u)return;const h=ED.undo.pop();VV().P.ed[h.doc]=unsnap(h.list);edSave();edDrawDoc(h.doc);edTbState();const t=HOST()&&HOST().querySelector('.k93-toast');if(t)t.classList.remove('on');}
 /* traduction au survol (option) */
@@ -3142,7 +3140,7 @@ function txEdit(el,o){
   if(!o.wm&&!o.wr&&!o.np){const st=d.style,w0=st.width;st.whiteSpace='pre';st.width='max-content';const n=d.getBoundingClientRect().width/el.getBoundingClientRect().width;st.width=w0;st.whiteSpace='';if(n>o.w+.012&&o.w>.05)o.wr=o.w;}
   txHugOn(el,o);d.addEventListener('input',()=>txHug(el,o,d));
   const done=()=>{if(ED.editId!==o.id)return;ED.editId=null;d.querySelectorAll('.k91-h').forEach(x=>x.remove());
-    if(ED.back){const b=ED.back;ED.back=null;if(ED.on&&ED.tool==='ct'){ED.tool=b;setTimeout(edToolbar,0);}}   /* v162 : après la correction, on retrouve le surligneur */
+    if(ED.back){const b=ED.back;ED.back=null;if(b==='lire'){ED.on=false;setTimeout(()=>{edToolbar();edBtn();},0);}else if(ED.on&&ED.tool==='ct'){ED.tool=b;setTimeout(edToolbar,0);}}   /* v162 : après la correction, on retrouve le surligneur */
     const t=d.innerText.replace(/ /g,' ').replace(/\n$/,'');d.contentEditable='false';
     if(o.rich&&d)o.rich=richRead(d).map(r=>{delete r.k;return r;});
     if(t!==o.text){if(ED.obPush!==o.id){edPush(el.dataset.doc);ED.obPush=o.id;}o.text=t;if(o.rich)o.rich=richRead(d);}
