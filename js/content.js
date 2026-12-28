@@ -265,7 +265,7 @@ function saveResumeSession(){
     const folderName=folder?folder.name:'';
     localStorage.setItem('kcu_resume',JSON.stringify({
       courseId:curC,label,folderName,savedAt:Date.now(),
-      qids:session.qs.map(q=>q.id),cur:session.cur,correct:session.correct,
+      qids:session.qs.map(q=>q.id),ao:session.ao||{},cur:session.cur,correct:session.correct,
       mode:session.mode,isFlash:session.isFlash,isRetry:session.isRetry,
       isHard:session.isHard,isSurvival:session.isSurvival,isAnnales:session.isAnnales,pen:session.pen,
       lives:session.lives,survivalStreak:session.survivalStreak||0,sessionStart,elapsed:Math.max(0,Math.floor((Date.now()-sessionStart)/1000)),rBack,
@@ -336,7 +336,7 @@ function resumeSession(){
   // S'assurer que restoredAnswers.length === cur
   while(restoredAnswers.length<(data.cur||0)) restoredAnswers.push(null);
   session={
-    qs,cur:data.cur||0,correct:data.correct||0,
+    qs,ao:Object.assign({},data.ao),cur:data.cur||0,correct:data.correct||0,
     answers:restoredAnswers,mode:data.mode,
     isFlash:data.isFlash,isRetry:data.isRetry,isHard:data.isHard,
     isSurvival:data.isSurvival,isAnnales:data.isAnnales,pen:data.pen,
@@ -2449,6 +2449,16 @@ function showSurvivalGameOver(){
 /* v145 : réponses que le PDF d'origine n'a pas (« (opción no conservada) », « (texte non conservé) ») → cachées, sauf si c'est la bonne ou s'il ne resterait plus de choix */
 const RX_GONE=/^\W*(?:opci[oó]n|respuesta|texto|option|r[ée]ponse|texte|proposition)\b.*\b(?:no|non)\s+(?:conservad[ao]|conserv[ée]e?|recordad[ao]|recuperad[ao]|disponible|retrouv[ée]e?)\W*$/i;
 window.kcGone=function(q){const g=[];((q&&q.answers)||[]).forEach((a,i)=>{const t=String(a||'').trim();if(i!==q.correct&&t.length<90&&RX_GONE.test(t))g.push(i);});return (q&&q.answers||[]).length-g.length<2?[]:g;};
+/* v226 : l'ordre des réponses est choisi UNE fois par question, puis ne bouge plus (« Me corriger », retour en arrière, QCM repris, changement d'affichage).
+   Avant : mélangé à chaque dessin, puis remis dans l'ordre du PDF une fois répondu → la réponse C devenait la A.
+   session.ao = {id : '2,0,1,3'} (numéros d'origine, réponses cachées comprises), gardé avec le QCM en pause (`ao`).
+   kcAnsOrder(q, mix) = numéros d'origine dans l'ordre affiché, la lettre = la place dans cette liste. mix = 1 : jamais montrée → on mélange ; 0 : l'ordre du PDF ; null : juste regarder, sans rien décider. */
+window.kcAnsOrder=function(q,mix,pick){
+  const n=((q&&q.answers)||[]).length;if(!n)return [];const s=session,M=s?s.ao||(s.ao={}):{};
+  let o=M[q.id]?String(M[q.id]).split(',').map(Number):null;
+  if(!o||o.length!==n||new Set(o).size!==n||o.some(i=>!(i>=0&&i<n))){o=q.answers.map((a,i)=>i);if(mix)o=shuffle(o);if(mix!=null)M[q.id]=o.join();}
+  const g=kcGone(q);return o.filter(i=>!g.includes(i)||i===pick);
+};
 function renderQ(){
   questionStartTime=Date.now();
   const q=session.qs[session.cur];const total=session.qs.length;
@@ -2492,12 +2502,12 @@ function renderQ(){
   const prevAns=session.answers[session.cur];
   if(prevAns){
     // Lecture seule — question déjà répondue (navigation arrière)
-    const gone=kcGone(q);
-    q.answers.forEach((a,origIdx)=>{
-      if(gone.includes(origIdx)&&origIdx!==prevAns.chosenIdx)return;
-      const btn=document.createElement('div');btn.className='ob';btn.setAttribute('role','button');btn.dataset.o=origIdx;btn.style.animationDelay=(0.03+origIdx*0.05)+'s';
+    con._map=window.kcAnsOrder(q,0,prevAns.chosenIdx);
+    con._map.forEach((origIdx,j)=>{
+      const a=q.answers[origIdx];
+      const btn=document.createElement('div');btn.className='ob';btn.setAttribute('role','button');btn.dataset.o=origIdx;btn.style.animationDelay=(0.03+j*0.05)+'s';
       btn.classList.add('ob-off');btn.setAttribute('aria-disabled','true');
-      btn.innerHTML=`<div class="oltr">${L[origIdx]}</div><div class="otxt">${a}</div>`;
+      btn.innerHTML=`<div class="oltr">${L[j]}</div><div class="otxt">${a}</div>`;
       if(!prevAns.skipped){
         if(origIdx===q.correct&&origIdx===prevAns.chosenIdx)btn.classList.add('correct');
         else if(origIdx===q.correct)btn.classList.add('reveal');
@@ -2512,7 +2522,7 @@ function renderQ(){
     document.getElementById('qnbtn').textContent=session.cur+1>=session.qs.length?'Voir les résultats →':'Suivante →';
   } else {
     // Question fraîche — affichage normal avec mélange
-    const gone=kcGone(q),shuf=shuffle(q.answers.map((a,i)=>({a,i})).filter(o=>!gone.includes(o.i)));
+    const V=window.kcQView,shuf=window.kcAnsOrder(q,!(V&&V.lst&&V.lst())).map(i=>({a:q.answers[i],i}));
     con._map=shuf.map(o=>o.i);
     shuf.forEach((obj,j)=>{
       const btn=document.createElement('div');btn.className='ob';btn.setAttribute('role','button');btn.style.animationDelay=(0.03+j*0.05)+'s';

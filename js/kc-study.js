@@ -829,8 +829,8 @@ function optHTML(p){
   T.forEach(t=>{t.i.sort((a,b)=>LTR(a)<LTR(b)?-1:1);h+=`<b class="kst-lt" translate="no" style="left:${(t.x*100).toFixed(2)}%;top:${((t.y+t.b)*50).toFixed(2)}%" title="${esc(t.i.map(i=>LTR(i)+(i===q.correct?' (bonne réponse)':'')+' : '+plain((q.answers||[])[i])).join('\n'))}">${t.i.map(i=>`<i class="${i===q.correct?'ok':''}">${LTR(i)}</i>`).join('')}</b>`;});
   return h;
 }
-/* la lettre AFFICHÉE : question par question, les réponses sont mélangées (#qopts._map, content.js) ; en liste ou en relecture, l'ordre de l'annale */
-const LTR=i=>{if(!focQ()){const c=$('qopts'),b=c&&c.querySelector('.ob');if(b&&b.dataset.o==null&&c._map){const j=c._map.indexOf(i);return j<0?'':String.fromCharCode(65+j);}}return String.fromCharCode(65+i);};
+/* la lettre AFFICHÉE = la place de la réponse à l'écran (kcAnsOrder, content.js : le même ordre partout, v226) */
+const LTR=i=>{const q=curQ(),a=curA(),j=q&&window.kcAnsOrder?window.kcAnsOrder(q,null,a?a.chosenIdx:null).indexOf(i):i;return j<0?'':String.fromCharCode(65+j);};
 /* v150 : plusieurs pages indiquées par l'annale → d'abord celle qui parle le plus de la bonne réponse */
 function pgScore(q,p){
   const e=E(),f=pIdf();if(!e||!f)return 0;const st=t=>new Set(e.toks(t||'').map(w=>w.slice(0,5))),A=st((q.answers||[])[q.correct]),Q=st(q.question),W=st(ST.rec.segs.filter(s=>s.p===p&&!s.user&&!s.hl).map(s=>s.t).join(' '));
@@ -1207,7 +1207,7 @@ function resSave(){
   const first=s.qs[0],c=courseOf(first&&first.courseId),f=c?(G('folders',[])||[]).find(x=>x.id===c.folderId):null;
   const o=resAll();
   o[CURKEY]={key:CURKEY,label:CURKEY.startsWith('c:')&&c?c.name:String(s.mode||'Quiz'),folderName:f?f.name:'',courseId:CURKEY.startsWith('c:')?CURKEY.slice(2):null,savedAt:Date.now(),
-    qids:s.qs.map(q=>q.id),cur,correct:s.correct,mode:s.mode,isFlash:s.isFlash,isRetry:s.isRetry,isHard:s.isHard,isSurvival:false,isAnnales:s.isAnnales,pen:s.pen,
+    qids:s.qs.map(q=>q.id),ao:s.ao||{},cur,correct:s.correct,mode:s.mode,isFlash:s.isFlash,isRetry:s.isRetry,isHard:s.isHard,isSurvival:false,isAnnales:s.isAnnales,pen:s.pen,
     lives:s.lives,survivalStreak:0,sessionStart:G('sessionStart',Date.now()),elapsed:Math.max(0,Math.floor((Date.now()-G('sessionStart',Date.now()))/1000)),rBack:G('rBack','home'),
     answers:answers.filter(a=>a&&a.q).map(a=>({qid:a.q.id,chosenIdx:a.chosenIdx,correct:a.correct,skipped:a.skipped,timeSpent:a.timeSpent,cnt:a._cnt?1:0,sh:a._shown?1:0})),
     picks,v:155,blocks:window._blocks?{i:window._currentBlock,n:window._blocks.length}:null};

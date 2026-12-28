@@ -97,7 +97,7 @@ function copy(t){
 const PH=new Map(),TXT='#qq,#qopts .otxt,#qexpl .kq-note-body,#k137-L .k137-qt>span,#k137-L .k137-o>span:not(.ms),#k137-L .k137-ex>span:not(.ms)';
 const trTo=()=>{let l='';try{l=localStorage.getItem('kp_tr_lang')||'';}catch(e){}return l||(window.kcLang&&window.kcLang.get&&window.kcLang.get())||'fr';};
 const wh=e=>{const c=e.closest('.k137-q'),V=window.kcQView,s=typeof session!=='undefined'?session:null,q=c?V&&V.S.order[+c.dataset.i]:s&&s.qs&&s.qs[s.cur];if(!q)return null;
-  const o=e.closest('.k137-o,#qopts .ob');return {e,id:q.id,k:o?'o'+(c?o.dataset.o:[...D.querySelectorAll('#qopts .ob')].indexOf(o)):e.closest('.k137-ex,#qexpl')?'e':'q'};};
+  const o=e.closest('.k137-o,#qopts .ob');return {e,id:q.id,k:o?'o'+(o.dataset.o!=null?o.dataset.o:(D.getElementById('qopts')._map||[])[[...D.querySelectorAll('#qopts .ob')].indexOf(o)]):e.closest('.k137-ex,#qexpl')?'e':'q'};};
 const got=w=>(PH.get(w.id)||{})[w.k]||[];
 /* place d'un point dans le texte d'origine du bloc (un passage déjà traduit compte pour sa longueur d'origine) */
 function off(w,n,o,end){

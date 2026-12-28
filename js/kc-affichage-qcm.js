@@ -155,12 +155,12 @@ const out=q=>!!(window.kcIsOut&&window.kcIsOut(q));
 function cardHTML(q,i){
   const a=ansOf(q),sheet=S.mode==='sheet',fav=typeof isFavorite==='function'&&isFavorite(q.id);
   const tr=TX.get(q.id),tb=TB.has(q.id);
-  const pk=S.pick[q.id],show=a,gone=typeof kcGone==='function'?kcGone(q):[];
-  const opts=(q.answers||[]).map((t,o)=>{let c='';if(gone.includes(o)&&!(a&&a.chosenIdx===o)&&pk!==o)return '';
+  const pk=S.pick[q.id],show=a,gone=typeof kcGone==='function'?kcGone(q):[],ord=window.kcAnsOrder(q,0,a?a.chosenIdx:pk);   /* v226 : même ordre que « une par une » */
+  const opts=ord.map((o,j)=>{const t=q.answers[o];let c='';
     if(show&&!a.skipped){if(o===q.correct)c=o===a.chosenIdx?'ok':'rev';else if(o===a.chosenIdx)c='bad';}
     else if(show&&a.skipped&&o===q.correct)c='rev';
     else if(sheet&&pk===o)c='sel';
-    return `<div role="button" class="k137-o ${c}${show?' lk':''}" data-o="${o}"${show?' aria-disabled="true"':' tabindex="0"'}><b>${L[o]||o+1}</b><span>${tr?esc(tr.a[o]):t}</span>${c==='ok'||c==='rev'?'<span class="ms k137-oi">check_circle</span>':c==='bad'?'<span class="ms k137-oi">cancel</span>':''}</div>`;}).join('');
+    return `<div role="button" class="k137-o ${c}${show?' lk':''}" data-o="${o}"${show?' aria-disabled="true"':' tabindex="0"'}><b>${L[j]||j+1}</b><span>${tr?esc(tr.a[o]):t}</span>${c==='ok'||c==='rev'?'<span class="ms k137-oi">check_circle</span>':c==='bad'?'<span class="ms k137-oi">cancel</span>':''}</div>`;}).join('');
   const st=show?(a.skipped?'skip':a.correct?'good':'wrong'):sheet&&pk!=null?'picked':'';
   return `<section class="k137-q ${st}${HP[q.courseId]?out(q)?' pdfo':' pdf':''}${S.focus===q?' foc':''}" data-i="${i}" id="k137-q-${i}">
     <div class="k137-qh"><span class="k137-n">${i+1}</span><div class="k221-qx"><div class="k221-ac"><button type="button" class="k137-fav k145-go" data-go="${i}" title="Voir dans le cours" aria-label="Voir dans le cours"><span class="ms">menu_book</span></button>
@@ -484,5 +484,5 @@ wrapFn('selAns',()=>{
 });
 wrapFn('endSession',null,()=>{if(S.on)leaveList();});
 new MutationObserver(()=>{if(!inQuiz()&&S.on)leaveList();else if(inQuiz())setTimeout(applyView,60);}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
-window.kcQView={keyDo,keep,redo(){const s=sess();if(!S.on||!s)return;if(S.focus&&!S.order.includes(S.focus))S.focus=null;S.done=s.answers.length>=s.qs.length;groups();reList();follow();},get:view,set:setView,S,when,setWhen,whenHTML,focus:()=>S.on&&S.ses===sess()&&S.focus&&S.order.includes(S.focus)?S.focus:null};
+window.kcQView={lst:()=>{const v=view();return (v==='list'||v==='sheet')&&listable(sess());},keyDo,keep,redo(){const s=sess();if(!S.on||!s)return;if(S.focus&&!S.order.includes(S.focus))S.focus=null;S.done=s.answers.length>=s.qs.length;groups();reList();follow();},get:view,set:setView,S,when,setWhen,whenHTML,focus:()=>S.on&&S.ses===sess()&&S.focus&&S.order.includes(S.focus)?S.focus:null};
 })();
