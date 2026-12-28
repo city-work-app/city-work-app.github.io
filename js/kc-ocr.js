@@ -57,7 +57,7 @@ async function readPage(pdf,p,k,logo){
   const v1=page.getViewport({scale:1}),sc=clamp(1900/v1.width,1,3.2),vp=page.getViewport({scale:sc});
   const cv=D.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
   const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
-  await page.render({canvasContext:ctx,viewport:vp,intent:'print'}).promise;
+  await page.render({canvasContext:ctx,viewport:vp,intent:'print',annotationMode:0}).promise;   /* v228 : sans les surlignages et cadres posés sur le PDF (ils gênaient la lecture) */
   T.forEach(o=>{const x=Math.floor(o.r[0]*cv.width),y=Math.floor(o.r[1]*cv.height),d=ctx.getImageData(clamp(x-2,0,cv.width-1),clamp(y,0,cv.height-1),1,1).data;ctx.fillStyle=`rgb(${d[0]},${d[1]},${d[2]})`;ctx.fillRect(x,y,Math.ceil((o.r[2]-o.r[0])*cv.width),Math.ceil((o.r[3]-o.r[1])*cv.height));});
   const wk=await worker(k),out=[];
   for(const r of Z){
@@ -75,6 +75,7 @@ async function readPage(pdf,p,k,logo){
 }
 /* texte blanc sur fond foncé (cases des schémas) → noir sur blanc, zone par zone ; surligneur → blanc (window.kcOcrClean, kc-pdf-lecteur.js) */
 function prepare(c){
+  if(window.kcOcrFlat)window.kcOcrFlat(c);   /* v228 : cases de couleur (tableaux) → noir sur blanc */
   const x=c.getContext('2d',{willReadFrequently:true}),W=c.width,H=c.height,I=x.getImageData(0,0,W,H),d=I.data,S=24,gw=Math.ceil(W/S),gh=Math.ceil(H/S),M=new Float32Array(gw*gh),N=new Float32Array(gw*gh),lum=i=>.3*d[i]+.59*d[i+1]+.11*d[i+2];
   for(let Y=0;Y<H;Y+=2)for(let X=0;X<W;X+=2){const g=(Y/S|0)*gw+(X/S|0),l=lum((Y*W+X)*4);M[g]+=l<150?1:0;N[g]++;}
   const dark=new Uint8Array(gw*gh);for(let g=0;g<dark.length;g++)dark[g]=M[g]/N[g]>.6?1:0;

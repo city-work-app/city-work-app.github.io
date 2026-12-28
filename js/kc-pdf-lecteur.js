@@ -272,6 +272,33 @@ function ocrBase(ws){
   const md=a=>a.slice().sort((p,q)=>p-q)[a.length>>1],m=md(E.map(e=>e.b)),em=md(E.map(e=>e.em));
   return E.map(e=>Math.abs(e.b-m)<em*.3?m:e.b);
 }
+/* v228 : tableau aux cases de couleur → chaque case est remise en « noir sur blanc » avant la lecture. Avant : seule la colonne grise était lue ;
+   le texte blanc sur bleu ou violet, à droite, n'était pas vu (donc pas surlignable). Une case = une zone d'une seule couleur, à peu près rectangulaire. */
+function ocrFlat(c){
+  const x=c.getContext('2d'),W=c.width,H=c.height,I=x.getImageData(0,0,W,H),d=I.data,T=8,gw=Math.floor(W/T),gh=Math.floor(H/T);if(gw<6||gh<3)return 0;
+  const C=new Int32Array(gw*gh).fill(-1);
+  for(let v=0;v<gh;v++)for(let u=0;u<gw;u++){const m=new Map();let bk=-1,bn=0;for(let y=1;y<T;y+=2)for(let z=1;z<T;z+=2){const i=((v*T+y)*W+u*T+z)*4,k=(d[i]>>4)<<8|(d[i+1]>>4)<<4|d[i+2]>>4,n=(m.get(k)||0)+1;m.set(k,n);if(n>bn){bn=n;bk=k;}}if(bn>=9)C[v*gw+u]=bk;}
+  const near=(a,b)=>Math.abs((a>>8)-(b>>8))<=1&&Math.abs((a>>4&15)-(b>>4&15))<=1&&Math.abs((a&15)-(b&15))<=1,L=new Uint8Array(gw*gh);let n=0;
+  for(let s=0;s<C.length;s++){if(L[s]||C[s]<0)continue;const k0=C[s];L[s]=1;const q=[s];let u0=gw,u1=0,v0=gh,v1=0;
+    for(let i=0;i<q.length;i++){const t=q[i],u=t%gw,v=(t-u)/gw;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;
+      [[u-1,v],[u+1,v],[u,v-1],[u,v+1]].forEach(([a,b])=>{if(a<0||b<0||a>=gw||b>=gh)return;const j=b*gw+a;if(!L[j]&&C[j]>=0&&near(C[j],k0)){L[j]=1;q.push(j);}});}
+    const w=u1-u0+1,h=v1-v0+1;if(w<5||h<2||q.length<w*h*.5)continue;
+    /* couleur exacte du fond ; blanc ou presque = rien à faire */
+    const S=[[],[],[]];for(let i=0;i<q.length;i+=Math.max(1,q.length>>7)){const u=q[i]%gw,v=(q[i]-u)/gw,j=((v*T+1)*W+u*T+1)*4;for(let z=0;z<3;z++)S[z].push(d[j+z]);}
+    const bg=S.map(a=>a.sort((p,r)=>p-r)[a.length>>1]);if(.3*bg[0]+.59*bg[1]+.11*bg[2]>225)continue;
+    const X0=u0*T,X1=Math.min(W,(u1+1)*T),Y0=v0*T,Y1=Math.min(H,(v1+1)*T),D=new Uint16Array((X1-X0)*(Y1-Y0)),hs=new Uint32Array(766);let on=0,o=0;
+    for(let y=Y0;y<Y1;y++)for(let z=X0;z<X1;z++){const i=(y*W+z)*4,e=Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]);D[o++]=e;if(e>60){on++;hs[e]++;}}
+    if(on<D.length*.004||on>D.length*.45)continue;let a=on*.2,top=765;while(top>60&&(a-=hs[top])>0)top--;   /* vide, ou photo / dessin : on n'y touche pas */
+    o=0;for(let y=Y0;y<Y1;y++)for(let z=X0;z<X1;z++){const i=(y*W+z)*4,g=Math.round(255*(1-clamp((D[o++]-24)/(top*.85-24),0,1)));d[i]=d[i+1]=d[i+2]=g;}
+    /* bords de la case : trait, ombre ou filet blanc devenus noirs, et reste de couleur juste dehors → blanc (sinon lus « ls », « | ») */
+    const w0=X1-X0,h0=Y1-Y0,wc=z=>{for(let y=Y0;y<Y1;y++){const i=(y*W+z)*4;d[i]=d[i+1]=d[i+2]=255;}},wr=y=>{for(let z=X0;z<X1;z++){const i=(y*W+z)*4;d[i]=d[i+1]=d[i+2]=255;}};
+    const fc=z=>{let k=0;for(let y=0;y<h0;y++)if(D[y*w0+z]>60)k++;return k>h0*.4;},fr=y=>{let k=0;for(let z=0;z<w0;z++)if(D[y*w0+z]>60)k++;return k>w0*.4;};
+    for(let k=0;k<T+2;k++){if(fc(k))wc(X0+k);if(fc(w0-1-k))wc(X1-1-k);if(fr(k))wr(Y0+k);if(fr(h0-1-k))wr(Y1-1-k);}
+    for(let y=Math.max(0,Y0-T);y<Math.min(H,Y1+T);y++)for(let z=Math.max(0,X0-T);z<Math.min(W,X1+T);z++){if(y>=Y0&&y<Y1&&z>=X0&&z<X1){z=X1-1;continue;}const i=(y*W+z)*4;if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2])<=60)d[i]=d[i+1]=d[i+2]=255;}
+    n++;}
+  if(n)x.putImageData(I,0,0);return n;
+}
+window.kcOcrFlat=ocrFlat;
 window.kcOcrClean=ocrClean;   /* v207 : aussi utilisé par kc-ocr.js */
 async function ocrPage1(el,Z,V,doc,p,key){
   el.classList.add('k136-ocr');
@@ -279,7 +306,7 @@ async function ocrPage1(el,Z,V,doc,p,key){
     const page=await V.pdf[doc].getPage(p),vp1=page.getViewport({scale:1}),sc=Math.min(3.2,Math.max(1.6,2200/vp1.width)),vp=page.getViewport({scale:sc});
     const cv=D.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
     const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
-    await page.render({canvasContext:ctx,viewport:vp,intent:'print'}).promise;
+    await page.render({canvasContext:ctx,viewport:vp,intent:'print',annotationMode:0}).promise;   /* v228 : sans les surlignages et cadres posés sur le PDF (ils gênaient la lecture) */
     const wk=await ocrWorker(),items=[];
     /* v190 : les vrais mots posés sur l'image sont effacés avant la lecture (« reflejo.De » lu d'un bloc) */
     {const T0=await pageText(doc,p),w=cv.width,h=cv.height;(T0?T0.words:[]).forEach(o=>{if(o.ocr)return;const x=Math.floor(o.x0*w),y=Math.floor(o.y0*h),d=ctx.getImageData(clamp(x,0,w-1),clamp(y,0,h-1),1,1).data;ctx.fillStyle=`rgb(${d[0]},${d[1]},${d[2]})`;ctx.fillRect(x,y,Math.ceil((o.x1-o.x0)*w),Math.ceil((o.y1-o.y0)*h));});}
@@ -290,7 +317,7 @@ async function ocrPage1(el,Z,V,doc,p,key){
       /* v190 : deux lectures — image nettoyée, mots dispersés (phrases soulignées, surlignées) ; puis image d'origine (petites légendes d'un schéma). Page scannée : une seule, comme un texte. */
       const full=cw*ch>cv.width*cv.height*.9,read=async m=>{await wk.setParameters({tessedit_pageseg_mode:m});const {data}=await wk.recognize(c2,{},{blocks:true,text:true});return data.lines||(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(g=>g.lines||[]));};
       const okW=o=>{const t=(o.text||'').trim();return t&&/[\p{L}\d]/u.test(t)&&o.confidence>(full?(t.length<3?78:52):t.length<3?88:t.length<5?80:52);};
-      const B=full?null:await read('3');ocrClean(c2);let L=await read(full?'3':'11');
+      ocrFlat(c2);const B=full?null:await read('3');ocrClean(c2);let L=await read(full?'3':'11');
       if(B){const hit=(a,b)=>{const x=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),y=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);return x>1&&y>Math.min(a.y1-a.y0,b.y1-b.y0)*.4;};
         const A=L.flatMap(l=>(l.words||[]).filter(okW)),off=new Set(),add=new Set();
         B.forEach(l=>(l.words||[]).filter(okW).forEach(o=>{const h=A.filter(a=>hit(a.bbox,o.bbox)),w=h.reduce((n,a)=>n+a.bbox.x1-a.bbox.x0,0);if(!h.length)add.add(o);else if(o.confidence>70&&w<(o.bbox.x1-o.bbox.x0)*.75){h.forEach(a=>off.add(a));add.add(o);}}));
@@ -319,7 +346,7 @@ async function pageText(doc,p){
   const key=tkeyOf(V,doc,p);
   if(TXT.has(key)){const R0=TXTR.get(key);if(!(R0&&R0.miss&&R0.miss.some(fontOk)))return TXT.get(key);TXT.delete(key);TXTR.delete(key);}   /* v93 : police du PDF arrivée depuis → mots remesurés */
   const prom=(async()=>{
-    const page=await pdf.getPage(p),vp=page.getViewport({scale:1}),tc=await page.getTextContent();
+    const page=await pdf.getPage(p),vp=page.getViewport({scale:1}),tc=await page.getTextContent();if(window._caEngine&&window._caEngine.invFix)await window._caEngine.invFix(page,tc,vp);   /* v228 */
     const W=vp.width,H=vp.height,items=[];let sp=null;   /* v96 : vraie espace écrite dans le PDF → les deux mots ne sont jamais recollés */
     for(const it of tc.items){
       if(it.str&&!it.str.trim()){sp=(it.width||0)>.8?it.transform[5]:null;continue;}
@@ -940,7 +967,7 @@ new MutationObserver(ms=>{
   const pages=new Set();ms.forEach(m=>{const t=m.target;if(selMut(m))return;if(t.classList&&(t.classList.contains('ca-ov')||t.classList.contains('k91-ed'))){const el=pageOf(t);if(el)pages.add(el);}});
   if(!pages.size)return;clearTimeout(SGT);SGT=setTimeout(()=>pages.forEach(el=>{if(!el.isConnected)return;sgSync(el);const S=tdState();if(S&&S[el.dataset.doc||'study'])tdPage(el);}),60);
 }).observe(D.body,{childList:true,subtree:true});
-function tdRefresh(doc){pagesOf(doc).forEach(el=>{const lay=el.querySelector('.k91-tr');if(lay)lay.dataset.k='';if(el.dataset.r||el.dataset.done)tdPage(el);});tdUi();}
+function tdRefresh(doc){if(window.kcAnnVue)setTimeout(window.kcAnnVue.sync,0);pagesOf(doc).forEach(el=>{const lay=el.querySelector('.k91-tr');if(lay)lay.dataset.k='';if(el.dataset.r||el.dataset.done)tdPage(el);});tdUi();}
 /* v96 : pages préparées d'avance — d'abord celles autour de ce que tu lis (les suivantes en priorité), par paquets, plusieurs à la fois.
    Les textes sont coupés exactement comme à l'affichage : la page arrive déjà traduite. */
 let PRE=null,PREQ=false;const PREDONE=new Set();
@@ -1747,6 +1774,7 @@ function edDraw(el){
   lay.innerHTML=wo+(mk?`<div class="k93-mk">${mk}</div>`:'')+(svg?`<svg class="k91-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">${svg}</svg>`:'')+h+(mkT?`<div class="k93-mk k162-top">${mkT}</div>`:'')+(mkD?`<div class="k93-mk k162-top k162-nd">${mkD}</div>`:'')+sb;
   if(keepSel)lay.appendChild(keepSel);
   if((el._anN||0)!==L.filter(o=>o.t==='nh').flatMap(o=>o.rects).length&&el._anh)window.kcAnn.paint(el,{list:el._anh});   /* v209 */
+  anSoon(el);
   if(L.some(o=>o.t==='nh')||el.querySelector('.k209-nh'))natSoon(el);
   boldPaint(el,L.filter(o=>o.t==='bd'));hlCut(el);
   if(so&&$('k93-obar'))requestAnimationFrame(obarPlace);
@@ -2144,9 +2172,37 @@ window.kcAnn={
     if(!l){l=D.createElement('div');l.className='k140-an';const cv=el.querySelector('canvas');cv.after(l);}
     const nh=nhOf(el.dataset.doc||'study',+el.dataset.p);el._anN=nh.length;   /* v209 : enlevés à la main */
     let seen=nh.slice();l.innerHTML=el._anh.map(a=>{const R=rSub(a.r,seen);seen=seen.concat(a.r);return R.map(r=>`<i style="${pos(r)};background:${a.c}"></i>`).join('');}).join('');
-    hlCut(el);
+    hlCut(el);anSoon(el);
   }
 };
+/* ═════ v228 : phrase du PDF surlignée puis réécrite ═════
+   Le cache blanc de l'ancien texte couvrait sa couleur : il n'en restait que des bouts (derrière la puce, en haut des lignes). La couleur est reposée sur le
+   nouveau texte, à sa longueur (calque .k228-ae, au-dessus des textes) ; phrase déplacée ou qui a déjà sa propre couleur : plus aucun reste. */
+const ANT=new WeakMap();
+function anSoon(el){if(!el||!(el._anh||el.querySelector('.k228-ae')))return;cancelAnimationFrame(ANT.get(el)||0);ANT.set(el,requestAnimationFrame(()=>{try{anEd(el);}catch(e){console.warn('[v228] surlignage réécrit',e);}}));}
+function anEd(el){
+  if(!el.isConnected)return;const a1=el.querySelector('.k140-an:not(.k228-ae)');let l2=el.querySelector('.k228-ae');
+  const L=el._anh&&a1?edList(el.dataset.doc||'study').filter(o=>o.p===+el.dataset.p&&(o.t==='wo'||o.t==='tx')):[],G=L.filter(o=>o.t==='tx'&&o.g&&(o.text||'').trim()).map(t=>({t,wo:L.filter(o=>o.t==='wo'&&o.g===t.g).flatMap(o=>o.rects)})).filter(g=>g.wo.length);
+  if(!G.length){if(a1&&a1._cut){a1._cut=0;[...a1.children].forEach(i=>{i.style.display='';});}if(l2){l2.remove();hlCut(el);}return;}
+  /* lectures */
+  const P=el.getBoundingClientRect(),out=[],off=new Set();
+  G.forEach(({t,wo})=>{
+    const inW=r=>{const c=(r[1]+r[3])/2,w=wo.filter(q=>c>=q[1]&&c<=q[3]).reduce((s,q)=>s+Math.max(0,Math.min(r[2],q[2])-Math.max(r[0],q[0])),0);return w/(r[2]-r[0])>.5;};
+    const H=[];el._anh.forEach(a=>{const R=a.r.filter(inW);if(R.length)H.push({c:a.c,R});});if(!H.length)return;
+    H.forEach(h=>h.R.forEach(r=>off.add(r)));
+    const x0=Math.min(...wo.map(r=>r[0])),y0=Math.min(...wo.map(r=>r[1])),q=t.o0||[x0+.002,y0+.0015];if(Math.abs(t.x-q[0])>.006||Math.abs(t.y-q[1])>.006||(t.rich||[]).some(r=>r.h))return;
+    const d=el.querySelector(`.k91-ed .k91-tx[data-id="${CSS.escape(t.id)}"]`),ln=[];
+    if(d){const g=D.createRange();g.selectNodeContents(d);[...g.getClientRects()].forEach(r=>{if(r.width<1)return;const z=[(r.left-P.left)/P.width,(r.top-P.top)/P.height,(r.right-P.left)/P.width,(r.bottom-P.top)/P.height],k=ln.find(k=>Math.min(k[3],z[3])-Math.max(k[1],z[1])>(z[3]-z[1])*.5);if(k){k[0]=Math.min(k[0],z[0]);k[2]=Math.max(k[2],z[2]);}else ln.push(z);});ln.sort((a,b)=>a[1]-b[1]);}
+    const W=wo.reduce((s,r)=>s+r[2]-r[0],0);
+    H.forEach(h=>{if(!ln.length||h.R.reduce((s,r)=>s+r[2]-r[0],0)<W*.85){h.R.forEach(r=>out.push([r,h.c]));return;}   /* une partie seulement était colorée : elle garde sa place */
+      const F=h.R.reduce((a,b)=>b[1]<a[1]?b:a),hh=F[3]-F[1],up=ln[0][1]-F[1];ln.forEach((k,n)=>{const y=n?k[1]-up:F[1];out.push([[n?k[0]:Math.min(F[0],k[0]),y,k[2],y+hh],h.c]);});});
+  });
+  /* écritures */
+  a1._cut=off.size;const bad=[...off].map(r=>[r[0]-.0006,r[1]-.0006,r[2]+.0006,r[3]+.0006]);[...a1.children].forEach(i=>{const r=stR(i),n=bad.some(b=>r[0]>=b[0]&&r[1]>=b[1]&&r[2]<=b[2]&&r[3]<=b[3])?'none':'';if(i.style.display!==n)i.style.display=n;});
+  const h=out.map(([r,c])=>`<i style="${pos(r)};background:${c}"></i>`).join('');
+  if(!h){if(l2)l2.remove();}else{if(!l2){l2=D.createElement('div');l2.className='k140-an k228-ae';const e=el.querySelector('.k91-ed');if(e)e.after(l2);else el.appendChild(l2);}if(l2._h!==h){l2._h=h;l2.innerHTML=h;}}
+  hlCut(el);
+}
 /* mélange d'une couleur de surligneur avec le blanc = ce qu'on voit à l'écran */
 function ehMix(v){const m=String(v).match(/([\d.]+)\D+([\d.]+)\D+([\d.]+)\D+([\d.]+)/);if(!m)return v;const o=Math.min(1,+m[4]*1.8);return '#'+[1,2,3].map(i=>Math.round(255-(255-+m[i])*o).toString(16).padStart(2,'0')).join('');}
 /* v140 : vrai gras. La page est redessinée une fois en épaississant le contour des lettres (tracé net, vraie couleur du texte),
@@ -2680,8 +2736,8 @@ function edToolbar(){
   let tb=$('k91-edtb');ctFrames();if(window.kcRailUi)window.kcRailUi();
   /* v225 : quitter « Modifier » (✓, bouton, double-clic, fermeture…) range toujours l'outil : souris normale. ED.last garde le dernier outil pour la prochaine fois */
   if(!ED.on){ED.tool='sel';ED.back=null;if(WMK)WMK.style.display='none';
-    if(tb&&!tb.classList.contains('k91-out')){tb.classList.add('k91-out');setTimeout(()=>tb.remove(),220);}D.querySelectorAll('#ca-viewer,#kst').forEach(v=>{v.classList.remove('k91-ed-on');v.removeAttribute('data-k91tool');});D.querySelectorAll('.k93-ipop,.k94-pal').forEach(x=>x.remove());return;}
-  const v=HOST();if(!v)return;v.classList.add('k91-ed-on');v.dataset.k91tool=ED.tool;
+    if(tb&&!tb.classList.contains('k91-out')){tb.classList.add('k91-out');setTimeout(()=>tb.remove(),220);}D.querySelectorAll('#ca-viewer,#kst').forEach(v=>{v.classList.remove('k91-ed-on');v.removeAttribute('data-k91tool');});if(window.kcAnnVue)window.kcAnnVue.edit();D.querySelectorAll('.k93-ipop,.k94-pal').forEach(x=>x.remove());return;}
+  const v=HOST();if(!v)return;v.classList.add('k91-ed-on');v.dataset.k91tool=ED.tool;if(window.kcAnnVue)window.kcAnnVue.edit();
   if(tb&&tb.classList.contains('k91-out')){tb.remove();tb=null;}
   const fresh=!tb;
   if(!tb){tb=D.createElement('div');tb.id='k91-edtb';tb.className='k91-edtb';(v.id==='kst'?v:v.querySelector('.ca-body')).appendChild(tb);
@@ -3537,7 +3593,9 @@ function fitQzNow(el,T){
         if(col.length>2){const cr=Math.max(...col.map(l=>l.x1)),cl=Math.min(...col.map(l=>l.x0));bb[2]=Math.max(bb[2],cr);bb[0]=Math.min(bb[0],cl);}
         /* v199 : une case plus large que le texte : le cadre va jusqu'à son bord droit (sauf s'il y a une autre colonne à droite) */
         if(X&&!L.some(l=>l.x0>bb[2]-.01&&l.y1>bb[1]&&l.y0<bb[3])){const R=vRules(X,bb[1],bb[3],bb[2]+.002,.985,bg);if(R.length)bb[2]=R[R.length-1][1];}
-        o.box=[bb[0]-.014,bb[1]-.008,bb[2]+.014,bb[3]+.009];}
+        /* v228 : même chose à gauche : le cadre part du bord de la case (avant : un vide entre la barre de couleur et la question) */
+        let gl=.014;const tx=Math.min(...ls.map(l=>l.x0));if(X&&!L.some(l=>l.x1<tx&&l.x1>tx-.08&&l.y1>bb[1]&&l.y0<bb[3])){const R=vRules(X,bb[1],bb[3],Math.max(.004,tx-.06),tx-.002,bg);if(R.length){bb[0]=R[R.length-1][0];gl=.004;}}
+        o.box=[bb[0]-gl,bb[1]-.008,bb[2]+.014,bb[3]+.009];}
     });
     /* v199 : même bord droit pour toutes les questions d'une colonne → étiquettes alignées */
     zs.forEach(o=>{if(!o.box||o.snap)return;const S=zs.filter(n=>n.box&&!n.snap&&Math.abs(n.box[0]-o.box[0])<.03),m=Math.max(...S.map(n=>n.box[2]));
@@ -3550,10 +3608,21 @@ function fitQzNow(el,T){
       const rt=X?ruleAt(X,rows,b,bg):0;   /* v199 : le trait de la case, à droite, n'est pas du texte : on part juste à sa gauche */
       if(X)rows.forEach(r=>{const x0=b[2]-(rt?rt+.003:.012);let x=x0;const lo=Math.max(b[0],b[2]-r[1]+.004);while(x>lo){const px=boxPx(X,Math.max(lo,x-.012),r[0]-r[2]*.35,x,r[0]+r[2]*.35,40);if(px.some(c=>dst(c,bg)>70))break;x-=.012;}if(x>lo||x0<=lo)r[1]=Math.max(0,b[2]-x);});   /* image ou texte à droite de la ligne : pas libre */
       res.set(o.id+':'+o.t.toFixed(3),{b,snap:o.snap,fs:o.fs,rows,rt});});
+    /* v228 : les barres de couleur d'une même colonne sont sur une seule ligne verticale, quel que soit le cadre de chaque question (case dessinée, texte en retrait…) */
+    const CO=[];[...res.values()].forEach(r=>{let c=CO.find(c=>Math.min(c.r,r.b[2])-Math.max(c.l,r.b[0])>Math.min(c.r-c.l,r.b[2]-r.b[0])*.6);if(!c)CO.push(c={l:r.b[0],r:r.b[2]});c.l=Math.min(c.l,r.b[0]);c.r=Math.max(c.r,r.b[2]);r.co=c;});
+    [...res.values()].forEach(r=>{r.x=r.co.l;});
     if(ready)el._k93fit={sig,res};
   }
   zs.forEach(o=>{const r=res.get(o.id+':'+o.t.toFixed(3));if(!r)return;const b=r.b;
-    o.z.style.top=(b[1]*100).toFixed(2)+'%';o.z.style.height=((b[3]-b[1])*100).toFixed(2)+'%';o.z.style.left=(b[0]*100).toFixed(2)+'%';o.z.style.width=((b[2]-b[0])*100).toFixed(2)+'%';o.z.style.right='auto';o.z.classList.add('k93-fit');o.z.classList.toggle('k93-snap',!!r.snap);if(r.fs)o.z._fs=r.fs;tagPlace(el,o.z,r);});
+    o.z.style.top=(b[1]*100).toFixed(2)+'%';o.z.style.height=((b[3]-b[1])*100).toFixed(2)+'%';o.z.style.left=(b[0]*100).toFixed(2)+'%';o.z.style.width=((b[2]-b[0])*100).toFixed(2)+'%';o.z.style.right='auto';o.z.classList.add('k93-fit');o.z.classList.toggle('k93-snap',!!r.snap);o.z.dataset.bx=r.x!=null?r.x.toFixed(4):'';if(r.fs)o.z._fs=r.fs;tagPlace(el,o.z,r);});
+  barAlign(el,zs,ready);
+}
+/* v228 : même ligne aussi d'une page à l'autre : la position la plus à gauche vue dans ce document, par colonne (à 7 % près) */
+function barAlign(el,zs,ready){   /* ready : page dessinée, position sûre ; sinon on suit les autres pages */
+  const V=VV();if(!V)return;const M=V._qbx||(V._qbx=[]);let ch=false;
+  zs.forEach(o=>{const x=parseFloat(o.z.dataset.bx);if(isNaN(x)||!ready)return;const c=M.find(m=>Math.abs(m.x-x)<.07);if(!c){M.push({x});ch=true;}else if(x<c.x-.0004){c.x=x;ch=true;}});
+  const put=z=>{const x=parseFloat(z.dataset.bx);if(isNaN(x))return;const c=M.find(m=>Math.abs(m.x-x)<.07),l=parseFloat(z.style.left)/100,w=parseFloat(z.style.width)/100;z.style.setProperty('--qx',c&&w?((c.x-l)/w*100).toFixed(2)+'%':'0%');};
+  (ch?[...D.querySelectorAll('#ca-pages-annale .ca-qz.k93-fit')]:zs.map(o=>o.z)).forEach(put);
 }
 /* v199 : traits verticaux continus (bord d'une case) entre xa et xb, sur toute la hauteur ya–yb → [gauche, droite] de chacun.
    Vus sur presque toutes les hauteurs : une lettre, une coche ou une large zone colorée ne comptent pas. */
@@ -3643,5 +3712,5 @@ new MutationObserver(()=>{
 
 /* v101 : barre d'onglets du lecteur (kc-page-qcm.js) : null = lire, 'ct' = modifier, 'hl' = surligner… */
 function edMode(t){edFinish();if(ED.selId)edSelect(null);if(SEL.el)selClear();ED.on=!!t;if(t){ED.tool=t;toolKeep();}edToolbar();edBtn();}
-window._k91={litLine,ctJoin,edFinish,newText,noHl,ownFills,natOff,natIn,rAnd,seenText,inZone,ctFrames,tsRemove,tdRects:selRects,pos,nearWord,lineAim,dragWords,ctHit,ctList,blockAim,caretTo,ctChar,liveT,groupsOf,refAt,attOn,zoneTr,clipCopy,clipPaste,whiten,solid,ocrWorker,rSub,boldRender,tdSave,tdPrefetch,get TRS(){return TRS;},edMode,gFont,VV,studyV,pageEl,pagesOf,scrollerOf,curP,edDraw,edDrawDoc,tdPage,tdUi,trMenu,place,outsideClose,htoast,topCfg,TOPX,ffCss,famCss,ctText,ctLift,ctImgAt,pageImgs,tkeyOf,LN,get SV(){return SV;},pageText,translate,fixText,ED,SEL,edList,tdState,tdRefresh,TS,NAV,topApply,fitQzNow,lineRects,applyMark,edSelect,selObj,marksAt,covers,fontOk,TXTR,boxSnap};
+window._k91={pageImgs,litLine,ctJoin,edFinish,newText,noHl,ownFills,natOff,natIn,rAnd,seenText,inZone,ctFrames,tsRemove,tdRects:selRects,pos,nearWord,lineAim,dragWords,ctHit,ctList,blockAim,caretTo,ctChar,liveT,groupsOf,refAt,attOn,zoneTr,clipCopy,clipPaste,whiten,solid,ocrWorker,rSub,boldRender,tdSave,tdPrefetch,get TRS(){return TRS;},edMode,gFont,VV,studyV,pageEl,pagesOf,scrollerOf,curP,edDraw,edDrawDoc,tdPage,tdUi,trMenu,place,outsideClose,htoast,topCfg,TOPX,ffCss,famCss,ctText,ctLift,ctImgAt,pageImgs,tkeyOf,LN,get SV(){return SV;},pageText,translate,fixText,ED,SEL,edList,tdState,tdRefresh,TS,NAV,topApply,fitQzNow,lineRects,applyMark,edSelect,selObj,marksAt,covers,fontOk,TXTR,boxSnap};
 })();

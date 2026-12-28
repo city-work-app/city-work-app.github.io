@@ -364,6 +364,7 @@ function menu(btn){
   if(ST.rec)items.push(['delpdf','delete','Retirer le PDF de ce cours']);
   if(typeof getFiche==='function'&&ST.cid&&getFiche(ST.cid)&&getFiche(ST.cid).content)items.push(['fiche','description','Voir la fiche du cours']);
   items.push(['auto',LS('kp_study_auto','1')!=='0'?'toggle_on':'toggle_off','Aller au passage après chaque réponse']);
+  if(ST.rec&&window.kcBarsHid)items.push(['bars',window.kcBarsHid()?'toggle_on':'toggle_off','Cacher les barres de couleur du bord']);
   if(ST.rec&&window.KREF)items.push(['oth',othOn()?'toggle_on':'toggle_off','Montrer où sont les autres réponses (A, B, C, D)']);
   if(ST.rec&&window.KAI&&window.KREF)items.push(['llm',llmOn()?'toggle_on':'toggle_off','Vérifier les passages avec l’IA']);
   if(ST.rec&&ST.rec.llm&&Object.keys(ST.rec.llm).length)items.push(['aireset','refresh','Refaire la vérification de l’IA']);
@@ -374,6 +375,7 @@ function menu(btn){
   m.addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b)return;m.remove();const k=b.dataset.m;
     if(k==='out'){const q=curQ();if(!q)return;const v=!window.kcIsOut(q);window.kcSetOut(q,v);if(v&&ST.rec&&ST.rec.links&&ST.rec.links[q.id]){delete ST.rec.links[q.id];recPut(ST.rec).catch(()=>{});}computeHits(q);ST.hi=0;renderHits();redrawAll();if(window.kcQView&&window.kcQView.S.on)window.kcQView.redo();notify(v?'Notée « hors cours » : tu peux l’enlever avec le filtre':'Remise dans le cours','ok');return;}
     if(k==='pick')setPick(!ST.pick);else if(k==='addpdf')choosePdf(ST.cid);else if(k==='fiche')openFiche();
+    else if(k==='bars')window.kcBarsSet(!window.kcBarsHid());
     else if(k==='llm')llmSet(!llmOn());
     else if(k==='oth'){SS('kp_study_oth',othOn()?'0':'1');redrawAll();}
     else if(k==='aireset'){if(ST.rec){ST.rec.llm={};recPut(ST.rec).catch(()=>{});}LLM.off=false;const q=curQ();if(q)goTo(q,true);if(!llmOn())notify('Passages recalculés','ok');}
@@ -609,7 +611,7 @@ async function buildPages(){
   box.innerHTML=h;
   ST.pages=[...box.querySelectorAll('.kst-pg')];
   /* v160 : une page à la fois, aperçus pendant un défilement rapide, pages lointaines libérées (avant : toutes gardées en mémoire → tout ralentissait) */
-  const PDF=ST.pdf,LP=ST.pages,G0=ST.pgr=window.kcSm.pager({sc:()=>ST.pages===LP?$('kst-sc'):null,pages:()=>LP,no:el=>+el.dataset.p,done:el=>!!el.dataset.done&&!el._task,render:renderPage,release:freePage,keep:12,
+  const PDF=ST.pdf,LP=ST.pages,G0=ST.pgr=window.kcSm.pager({sc:()=>ST.pages===LP?$('kst-sc'):null,pages:()=>LP,no:el=>+el.dataset.p,done:el=>!!el.dataset.done&&!el._task,render:renderPage,release:freePage,keep:12,bars:true,
     doc:()=>({pdf:PDF,key:'st|'+(ST.rec&&ST.rec.name)+'|'+(ST.rec&&ST.rec.buf&&ST.rec.buf.byteLength)+'|'+n}),pvOk:el=>el.dataset.ann==='0'||!!el._anL,put:(el,u)=>{if(u){el.style.backgroundImage=`url(${u})`;el.style.backgroundSize='100% 100%';}}});
   ST.io=new IntersectionObserver(es=>es.forEach(e=>G0.see(e.target,e.isIntersecting)),{root:$('kst-sc'),rootMargin:'700px 0px'});
   ST.pages.forEach(p=>ST.io.observe(p));
@@ -678,6 +680,7 @@ async function renderPage(el){
     if(AN)ro.annotationMode=AN.mode;if(!ok())return;
     el._task=task=page.render(ro);window.kcSm.pace(task,$('kst-sc'));await task.promise;if(el._task!==task)return;el._task=null;
     el._anL=AN;
+    if(window.kcBars)window.kcBars(cv,pdf,n);   /* v228 : barres de couleur du bord */
     const old=el.querySelector('canvas:not(.k91-bdc)');if(old)old.replaceWith(cv);else el.prepend(cv);
     if(window.kcAnn)window.kcAnn.paint(el,AN);
     el.dispatchEvent(new CustomEvent('kst-rendered',{bubbles:true}));   /* v94 : l'éditeur du PDF (kc-pdf-lecteur.js) redessine mes modifications */
@@ -710,6 +713,7 @@ function drawOverlay(el){
 }
 /* v202 : la réponse ressort, les surlignages du PDF lui-même deviennent pâles */
 function dimSync(){const p=$('kst');if(!p)return;const on=!!((ST.shown||curA())&&(foHit()||ST.hits.some(h=>h.ids.length&&!h.none)));if(p.classList.contains('k202')===on)return;p.classList.toggle('k202',on);if(window.kcNatAll)window.kcNatAll();}
+window._kstReBars=()=>{if(!ST.pages||!ST.pdf)return;ST.pages.forEach(p=>{if(p.dataset.done)p.dataset.done='';});relayout();ST.pages.forEach(p=>{if(p.dataset.done)drawOverlay(p);});};
 function redrawAll(){
   dimSync();
   /* v88 : si l'affichage des annotations du PDF doit changer, on redessine les pages */

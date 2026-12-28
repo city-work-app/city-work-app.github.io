@@ -86,7 +86,7 @@ function pager(o){
   async function mini(el,s){
     const n=o.no(el),d=o.doc();if(!d||!d.pdf)return;let tk=null;
     try{const pg=await d.pdf.getPage(n);if(dead||cur)return;const v=pg.getViewport({scale:1}),vp=pg.getViewport({scale:PVW/v.width}),c=D.createElement('canvas');c.width=PVW;c.height=Math.round(vp.height);
-      tk=pvTask=pg.render({canvasContext:c.getContext('2d',{alpha:false}),viewport:vp,annotationMode:0});if(s)pace(tk,s);await tk.promise;if(pvTask===tk)pvTask=null;keepPv(n,c);if(!o.done(el)&&cur!==el)pg.cleanup();
+      tk=pvTask=pg.render({canvasContext:c.getContext('2d',{alpha:false}),viewport:vp,annotationMode:0});if(s)pace(tk,s);await tk.promise;if(pvTask===tk)pvTask=null;if(o.bars&&window.kcBars)window.kcBars(c,d.pdf,n);keepPv(n,c);if(!o.done(el)&&cur!==el)pg.cleanup();
     }catch(e){if(pvTask===tk)pvTask=null;if(!(e&&e.name==='RenderingCancelledException')&&!dead)box.set(n,'');}
   }
   async function pvNext(){   /* rien ne bouge, rien à dessiner → aperçus des pages suivantes, de proche en proche */

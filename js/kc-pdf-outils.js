@@ -20,6 +20,48 @@ const inCA=()=>!!$('ca-viewer');
 const inST=()=>!inCA()&&D.body.classList.contains('kst-on')&&!!(K()&&K().studyV());
 const curDoc=()=>{if(!inCA())return 'study';const V=K().VV(),a=window._caApi;return a.isSplit()?(V.focusDoc||'course'):V.doc;};
 
+/* ═════════ v228 : barres de couleur dessinées dans la marge gauche du cours (petite barre orange d'un titre, bande au bord de la page) ═════════
+   Elles font partie du PDF (décor des diapos). Elles sont repeintes avec la couleur juste à côté, sur l'image de la page seulement : le fichier n'est pas changé.
+   Une lettre, une case de tableau ou une photo n'est jamais touchée : il faut une couleur unie, étroite, haute, avec un fond uni de chaque côté.
+   Menu ⋮ → « Cacher les barres de couleur du bord » (kp_pdf_bars : '0' = montrées). */
+const BARM=new Map();let BARN=0;
+const barsHid=()=>LS('kp_pdf_bars','1')!=='0';
+function barsFind(cv){
+  const w=72,W=720,H=Math.max(8,Math.round(W*cv.height/cv.width)),c=D.createElement('canvas');c.width=w;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(cv,0,0,cv.width*.1,cv.height,0,0,w,H);
+  const A=x.getImageData(0,0,w,H).data,at=(u,v)=>(v*w+u)*4,df=(i,c)=>Math.abs(A[i]-c[0])+Math.abs(A[i+1]-c[1])+Math.abs(A[i+2]-c[2]),n=new Map();
+  for(let i=0;i<A.length;i+=20){const k=(A[i]>>3)<<10|(A[i+1]>>3)<<5|A[i+2]>>3;n.set(k,(n.get(k)||0)+1);}
+  let bk=0,bn=0;n.forEach((v,k)=>{if(v>bn){bn=v;bk=k;}});const bg=[(bk>>10)*8+4,(bk>>5&31)*8+4,(bk&31)*8+4],L=new Uint8Array(w*H),B=[];
+  const solid=(u,v0,v1)=>{if(u<0||u>=w)return true;const c=[0,0,0];let k=0;for(let v=v0;v<=v1;v++){const i=at(u,v);for(let z=0;z<3;z++)c[z]+=A[i+z];k++;}for(let z=0;z<3;z++)c[z]/=k;let ok=0;for(let v=v0;v<=v1;v++)if(df(at(u,v),c)<36)ok++;return ok>=k*.86;};
+  /* bande du bord, même très pâle : de haut en bas, la couleur change toujours au même endroit */
+  {const N=new Map();let k=0;for(let v=2;v<H-2;v+=2){k++;const i=at(0,v),c=[A[i],A[i+1],A[i+2]];let u=1;while(u<22&&df(at(u,v),c)<10)u++;if(u<22)N.set(u,(N.get(u)||0)+1);}
+    let bu=0,m=0;N.forEach((_,u)=>{const t=(N.get(u-1)||0)+(N.get(u)||0)+(N.get(u+1)||0);if(t>m){m=t;bu=u;}});
+    if(m>=k*.7&&solid(0,2,H-3)){let e=bu;while(e<24&&!solid(e,2,H-3))e++;B.push({r:[0,0,Math.min(24,e+1),H],edge:true});for(let v=0;v<H;v++)for(let u=0;u<=e;u++)L[v*w+u]=1;}}
+  for(let s=0;s<L.length;s++){if(L[s])continue;L[s]=1;const i0=s*4;if(df(i0,bg)<22)continue;const c=[A[i0],A[i0+1],A[i0+2]],u=s%w;
+    if(u>1&&Math.max(...c)-Math.min(...c)<22)continue;   /* gris ou noir au milieu : trait de cadre ou lettre */
+    const Q=[s];let u0=u,u1=u,v0=(s-u)/w,v1=v0;
+    for(let k=0;k<Q.length;k++){const t=Q[k],a=t%w,b=(t-a)/w;if(a<u0)u0=a;if(a>u1)u1=a;if(b<v0)v0=b;if(b>v1)v1=b;
+      if(a>0&&!L[t-1]&&df((t-1)*4,c)<46){L[t-1]=1;Q.push(t-1);}if(a<w-1&&!L[t+1]&&df((t+1)*4,c)<46){L[t+1]=1;Q.push(t+1);}if(b>0&&!L[t-w]&&df((t-w)*4,c)<46){L[t-w]=1;Q.push(t-w);}if(b<H-1&&!L[t+w]&&df((t+w)*4,c)<46){L[t+w]=1;Q.push(t+w);}}
+    const bw=u1-u0+1,bh=v1-v0+1,edge=u0<=1&&bh>=H*.6&&bw<=W*.03;
+    if(!edge&&(bw<3||bw>W*.021||bh<H*.045||bh<bw*2.5||bh<H*.2&&(v0+v1)/2>H*.6))continue;   /* petite barre en bas de page : une case parmi d'autres, pas un titre */if(Q.length<bw*bh*.8)continue;
+    if(!edge&&(!solid(u0-3,v0+2,v1-2)||!solid(u1+3,v0+2,v1-2)))continue;if(edge&&!solid(u1+3,v0+2,v1-2)&&bw>6)continue;
+    B.push({r:[u0,v0,u1+1,v1+1],edge});}
+  /* trois petites barres côte à côte = une seule zone */
+  for(let ch=true;ch;){ch=false;for(let i=0;i<B.length&&!ch;i++)for(let j=i+1;j<B.length;j++){const a=B[i].r,b=B[j].r;if(B[i].edge||B[j].edge||Math.abs(a[1]-b[1])>4||Math.abs(a[3]-b[3])>4||Math.max(a[0],b[0])-Math.min(a[2],b[2])>9)continue;B[i].r=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];B.splice(j,1);ch=true;break;}}
+  return B.map(b=>({edge:b.edge,r:[b.r[0]/W,b.r[1]/H,b.r[2]/W,b.r[3]/H]}));
+}
+/* cv = page qui vient d'être dessinée, pas encore affichée */
+window.kcBars=(cv,pdf,p)=>{
+  if(!cv||!cv.width||!barsHid())return 0;
+  try{const k=(pdf?pdf._k228||(pdf._k228='b'+(++BARN)):'x')+':'+p;let B=pdf?BARM.get(k):null;if(!B){B=barsFind(cv);BARM.set(k,B);if(BARM.size>3000)BARM.delete(BARM.keys().next().value);}
+    if(!B.length)return 0;const x=cv.getContext('2d'),W=cv.width,H=cv.height,m=Math.max(1,Math.round(W*.0016));x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.imageSmoothingEnabled=false;
+    B.filter(b=>b.edge).forEach(b=>{const e=Math.ceil(b.r[2]*W)+m;x.drawImage(cv,Math.min(W-1,e+1),0,1,H,0,0,e+1,H);});   /* bande du bord : la colonne juste à droite, étirée */
+    B.filter(b=>!b.edge).forEach(b=>{const a=Math.max(0,Math.floor(b.r[0]*W)-m),c=Math.ceil(b.r[2]*W)+m,t=Math.max(0,Math.floor(b.r[1]*H)-m),d=Math.min(H,Math.ceil(b.r[3]*H)+m);   /* petite barre : la ligne juste au-dessus, étirée (un cadre fin derrière reste entier) */
+      const y=t>2?t-2:Math.min(H-1,d+2);x.drawImage(cv,a,y,c-a,1,a,t,c-a,d-t);});
+    x.restore();return B.length;}catch(e){console.warn('[kc-pdf-outils] barres du bord',e);return 0;}
+};
+window.kcBarsHid=barsHid;
+window.kcBarsSet=on=>{SS('kp_pdf_bars',on?'1':'0');if(window._caReBars)window._caReBars();if(window._kstReBars)window._kstReBars();notify(on?'Barres de couleur du bord cachées':'Barres de couleur du bord affichées');};
+
 /* ═════════ 1. Barre du panneau ═════════ */
 window.kc96=function(a,btn){
   if(a==='find')findOpen();
@@ -172,10 +214,30 @@ function txImg(o,W,H){
   const h=Math.max(o.h*H,lines.length*lh+pt0*2),wd=o.w*W+tol*1.5;c.width=Math.ceil(wd*S);c.height=Math.ceil(h*S);
   if(o.bg){x.fillStyle=o.bg;x.fillRect(0,0,o.w*W*S,c.height);}
   x.textBaseline='alphabetic';const text=[];
-  lines.forEach((L,i)=>{let px=pad;const top=pt0+i*lh,y=top+lh/2+fs*.34;text.push({y,t:L.map(k=>k.t).join('')});L.forEach(k=>{x.font=font(k.r);if(k.r.h){x.fillStyle=k.r.h;x.fillRect(px*S,top*S,k.w*S,lh*S);}x.fillStyle=k.r.c||o.color||'#222';x.fillText(k.t,px*S,y*S);if(k.r.u){if(typeof k.r.u==='string')x.fillStyle=k.r.u;x.fillRect(px*S,(y+fs*.12)*S,k.w*S,Math.max(1,fs*.08*S));}if(k.r.s){x.fillStyle=typeof k.r.s==='string'?k.r.s:k.r.c||o.color||'#222';x.fillRect(px*S,(y-fs*.28)*S,k.w*S,Math.max(1,fs*.08*S));}px+=k.w;});});
+  lines.forEach((L,i)=>{let px=pad;const top=pt0+i*lh,y=top+lh/2+fs*.34;text.push({y,px,t:L.map(k=>k.t).join(''),g:L.reduce((a,k)=>{const z=a[a.length-1];if(z&&z.r===k.r){z.t+=k.t;z.w+=k.w;}else a.push({r:k.r,t:k.t,w:k.w,x:a.reduce((n,q)=>n+q.w,pad)});return a;},[])});L.forEach(k=>{x.font=font(k.r);if(k.r.h){x.fillStyle=k.r.h;x.fillRect(px*S,top*S,k.w*S,lh*S);}x.fillStyle=k.r.c||o.color||'#222';x.fillText(k.t,px*S,y*S);if(k.r.u){if(typeof k.r.u==='string')x.fillStyle=k.r.u;x.fillRect(px*S,(y+fs*.12)*S,k.w*S,Math.max(1,fs*.08*S));}if(k.r.s){x.fillStyle=typeof k.r.s==='string'?k.r.s:k.r.c||o.color||'#222';x.fillRect(px*S,(y-fs*.28)*S,k.w*S,Math.max(1,fs*.08*S));}px+=k.w;});});
   return {src:c.toDataURL('image/png'),h,w:wd,text,fs};
 }
-async function pageCanvas(pdf,p,w){const pg=await pdf.getPage(p),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/v1.width}),c=D.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c;}
+async function pageCanvas(pdf,p,w,bare){const pg=await pdf.getPage(p),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/v1.width}),c=D.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);await pg.render(Object.assign({canvasContext:c.getContext('2d'),viewport:vp},bare?{annotationMode:0}:{})).promise;return c;}
+/* v228 : page refaite en image → les surlignages du PDF (avec leurs numéros « Q369 ») restent de vraies annotations. Avant : fondus dans l'image,
+   il en restait des bouts derrière la puce et autour du texte modifié. Ceux d'un texte enlevé, déplacé ou déjà coloré partent avec lui. */
+function keepAn(L,page,vp,W,H,list,T){
+  const N=L.PDFName.of.bind(L.PDFName),as=page.node.Annots();if(!as)return;const wo=list.filter(o=>o.t==='wo');
+  const gone=(x,y)=>wo.some(o=>{if(!o.rects.some(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]))return false;const t=o.g&&list.find(z=>z.t==='tx'&&z.g===o.g);if(!t||(t.rich||[]).some(r=>r.h))return true;
+    const x0=Math.min(...o.rects.map(r=>r[0])),y0=Math.min(...o.rects.map(r=>r[1])),q=t.o0||[x0+.002,y0+.0015];return Math.abs(t.x-q[0])>.006||Math.abs(t.y-q[1])>.006;});
+  const mid=n=>{const P=[];for(let k=0;k+1<n.length;k+=2)P.push(vp.convertToViewportPoint(n[k],n[k+1]));const X=P.map(a=>a[0]/W),Y=P.map(a=>a[1]/H);return [(Math.min(...X)+Math.max(...X))/2,(Math.min(...Y)+Math.max(...Y))/2];},num=a=>a&&a.asArray?a.asArray().map(v=>v.asNumber()):[];
+  const bx=n=>{const P=[];for(let k=0;k+1<n.length;k+=2)P.push(vp.convertToViewportPoint(n[k],n[k+1]));const X=P.map(a=>a[0]/W),Y=P.map(a=>a[1]/H);return [Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)];},nz=t=>String(t).replace(/\s+/g,'');
+  /* textes réécrits sur place : leurs lignes [début, ligne de base, fin] */
+  const ed=list.filter(t=>t.t==='tx'&&t.g&&(t.text||'').trim()).map(t=>{const R=wo.filter(o=>o.g===t.g).flatMap(o=>o.rects);if(!R.length)return null;const old=T?T.words.filter(w=>{const x=(w.x0+w.x1)/2,y=(w.y0+w.y1)/2;return R.some(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]);}).map(w=>w.t).join(''):'';if(nz(old)===nz(t.text))return null;
+    const z=txImg(t,W,H);return {wo:R,ln:z.text.filter(l=>l.t.trim()).map(l=>{const e=l.g[l.g.length-1];return [t.x+l.px/W,t.y+l.y/H,t.x+(e.x+e.w)/W];})};}).filter(Boolean);
+  for(let i=as.size()-1;i>=0;i--){try{const a=as.lookup(i);if(!a||!a.get){as.remove(i);continue;}const q=num(a.lookup(N('QuadPoints')));
+    if(q.length>=8){const k=[],ch=new Map();let mv=0;for(let j=0;j+7<q.length;j+=8){const z=q.slice(j,j+8),m=mid(z);if(gone(...m))continue;const g=ed.find(g=>g.wo.some(r=>m[0]>=r[0]&&m[0]<=r[2]&&m[1]>=r[1]&&m[1]<=r[3]));if(g){if(!ch.has(g))ch.set(g,[]);ch.get(g).push(z);}else k.push(...z);}
+      ch.forEach((Z,g)=>{   /* phrase réécrite et colorée en entier : la couleur prend la longueur du nouveau texte, comme à l'écran */
+        const B=Z.map(bx),a=g.wo.reduce((s,r)=>s+r[2]-r[0],0),c=B.reduce((s,b)=>s+b[2]-b[0],0);if(c<a*.85||!g.ln.length){Z.forEach(z=>k.push(...z));return;}
+        const x0=Math.min(...B.map(b=>b[0])),hh=B[0][3]-B[0][1],up=g.ln[0][1]-B[0][1];mv=1;
+        g.ln.forEach((l,n)=>{const X0=n?l[0]:Math.min(x0,l[0]),Y0=l[1]-up;[[X0,Y0],[l[2],Y0],[X0,Y0+hh],[l[2],Y0+hh]].forEach(t=>k.push(...vp.convertToPdfPoint(t[0]*W,t[1]*H)));});});
+      if(!k.length)as.remove(i);else if(mv||k.length<q.length){a.set(N('QuadPoints'),page.doc.context.obj(k));a.delete(N('AP'));const X=k.filter((v,j)=>j%2===0),Y=k.filter((v,j)=>j%2);a.set(N('Rect'),page.doc.context.obj([Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]));}}
+    else{const r=num(a.lookup(N('Rect')));if(r.length===4&&gone(...mid(r)))as.remove(i);}}catch(e){}}
+}
 /* une page du PDF de sortie + mes modifications de cette page */
 async function bake(L,out,page,doc,p,list,font){
   const V=K().VV(),pdf=V.pdf[doc],pg=await pdf.getPage(p),vp=pg.getViewport({scale:1}),W=vp.width,H=vp.height;
@@ -186,16 +248,16 @@ async function bake(L,out,page,doc,p,list,font){
   const img=async(src,r,opt)=>{const b=b64(src),im=/^data:image\/png/.test(src)?await out.embedPng(b):await out.embedJpg(b);const B=box(r);
     if(!rot)page.drawImage(im,Object.assign({},B,opt));
     else{const a=pt(r[0],r[3]),w=(r[2]-r[0])*W,h=(r[3]-r[1])*H;page.drawImage(im,Object.assign({x:a[0],y:a[1],width:w,height:h,rotate:L.degrees(rot)},opt));}};
-  const inv=(t,x,y,fs,wTo)=>{const s=wa(t);if(!s.trim())return;const a=pt(x,y);let z=fs;if(wTo){const w0=font.widthOfTextAtSize(s,fs);if(w0>0)z=Math.max(1,Math.min(fs*1.6,fs*wTo/w0));}
-    page.pushOperators(L.pushGraphicsState(),L.setTextRenderingMode(L.TextRenderingMode.Invisible));try{page.drawText(s,{x:a[0],y:a[1],size:z,font,rotate:L.degrees(rot)});}catch(e){}page.pushOperators(L.popGraphicsState());};
+  const inv=(t,x,y,fs,wTo,sq)=>{const s=wa(t);if(!s.trim())return;const a=pt(x,y);let z=fs,tz=0;if(wTo&&sq){const w0=font.widthOfTextAtSize(s,fs);if(w0>0)tz=Math.max(40,Math.min(250,wTo/w0*100));}else if(wTo){const w0=font.widthOfTextAtSize(s,fs);if(w0>0)z=Math.max(1,Math.min(fs*1.6,fs*wTo/w0));}
+    page.pushOperators(L.pushGraphicsState(),L.setTextRenderingMode(L.TextRenderingMode.Invisible),...(tz?[L.setCharacterSqueeze(tz)]:[]));try{page.drawText(s,{x:a[0],y:a[1],size:z,font,rotate:L.degrees(rot)});}catch(e){}page.pushOperators(L.popGraphicsState());};
   const wo=list.filter(o=>o.t==='wo');
   if(wo.length){
     const T=await K().pageText(doc,p),hid=w=>{const cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;return wo.some(o=>o.rects.some(r=>cx>=r[0]&&cx<=r[2]&&cy>=r[1]&&cy<=r[3]));};
     if(T&&T.words.some(hid)){
       /* des mots ont été supprimés : la page est refaite en image nette + texte caché SANS ces mots (sinon l'IA les lirait encore dessous) */
-      const c=await pageCanvas(pdf,p,Math.min(2400,Math.max(1600,W*2))),x=c.getContext('2d');
+      const c=await pageCanvas(pdf,p,Math.min(2400,Math.max(1600,W*2)),true),x=c.getContext('2d');
       wo.forEach(o=>{x.fillStyle=o.bg||'#fff';o.rects.forEach(r=>x.fillRect(r[0]*c.width,r[1]*c.height,(r[2]-r[0])*c.width,(r[3]-r[1])*c.height));});
-      try{page.node.delete(L.PDFName.of('Contents'));page.node.delete(L.PDFName.of('Annots'));page.node.set(L.PDFName.of('Resources'),out.context.obj({}));page.contentStream=undefined;page.contentStreamRef=undefined;page.fontKey=undefined;}catch(e){}
+      try{page.node.delete(L.PDFName.of('Contents'));keepAn(L,page,vp,W,H,list,T);page.node.set(L.PDFName.of('Resources'),out.context.obj({}));page.contentStream=undefined;page.contentStreamRef=undefined;page.fontKey=undefined;}catch(e){}
       await img(c.toDataURL('image/jpeg',.88),[0,0,1,1]);
       T.lines.forEach(l=>{let cur=[];const fl=()=>{if(cur.length)inv(cur.map(w=>K().fixText(w.t)).join(' '),cur[0].x0,l.bl,l.h*H*.9,(cur[cur.length-1].x1-cur[0].x0)*W);cur=[];};l.w.forEach(w=>{if(hid(w))fl();else cur.push(w);});fl();});
     }else wo.forEach(o=>o.rects.forEach(r=>page.drawRectangle(Object.assign(box(r),{color:col(o.bg)}))));
@@ -219,12 +281,17 @@ async function bake(L,out,page,doc,p,list,font){
   if(nh.length&&K().ownFills){const F=(await K().ownFills(doc,p)).flatMap(f=>nh.map(n=>K().rAnd(f,n)).filter(Boolean));
     if(F.length){const v2=pg.getViewport({scale:Math.min(4,2400/W)}),c=D.createElement('canvas');c.width=Math.round(v2.width);c.height=Math.round(v2.height);await pg.render({canvasContext:c.getContext('2d'),viewport:v2,annotationMode:0}).promise;
       for(const r of F){const z=K().noHl(c,r);if(z)await img(z.toDataURL('image/png'),[parseFloat(z.style.left)/100,parseFloat(z.style.top)/100,(parseFloat(z.style.left)+parseFloat(z.style.width))/100,(parseFloat(z.style.top)+parseFloat(z.style.height))/100]);}}}
+  let LC=null;
   for(const o of list.filter(o=>!o.on).concat(list.filter(o=>o.on))){   /* v162 : surlignages d'une image après elle */
-    if(o.t==='hl')(HR.get(o)||o.rects).forEach(r=>page.drawRectangle(Object.assign(box(r),{color:col(o.c),opacity:Math.min(1,(o.o||.45)*(o.dk?1:1.8)),blendMode:o.dk?L.BlendMode.Normal:L.BlendMode.Multiply})));
+    if(o.t==='hl')for(const r of HR.get(o)||o.rects){
+      /* v228 : texte clair sur case foncée → couleur vive et lettres sombres, comme à l'écran (avant : couleur sombre, texte peu lisible) */
+      if(!o.on&&K().litLine&&!wo.some(w=>w.rects.some(q=>K().rAnd(q,r)))){if(!LC)LC=await pageCanvas(pdf,p,Math.min(2600,W*2.5),true);const op=Math.min(1,(o.o||.45)*(o.dk?1:1.8)),m=col(o.c),z=K().litLine(LC,r,[m.red,m.green,m.blue].map(v=>Math.round(255+(v*255-255)*op)));
+        if(z){const a=['left','top','width','height'].map(n=>parseFloat(z.style[n])/100);await img(z.toDataURL('image/png'),[a[0],a[1],a[0]+a[2],a[1]+a[3]]);continue;}}
+      page.drawRectangle(Object.assign(box(r),{color:col(o.c),opacity:Math.min(1,(o.o||.45)*(o.dk?1:1.8)),blendMode:o.dk?L.BlendMode.Normal:L.BlendMode.Multiply}));}
     else if(o.t==='ul'||o.t==='st')o.rects.forEach(r=>{const y=o.t==='ul'?r[3]-.001:(r[1]+r[3])/2,a=pt(r[0],y),b=pt(r[2],y);page.drawLine({start:{x:a[0],y:a[1]},end:{x:b[0],y:b[1]},thickness:Math.max(.8,W*.0016),color:col(o.c||'#e03131')});});
     else if(o.t==='pen'){for(let i=1;i<o.pts.length;i++){const a=pt(...o.pts[i-1]),b=pt(...o.pts[i]);page.drawLine({start:{x:a[0],y:a[1]},end:{x:b[0],y:b[1]},thickness:Math.max(.6,(o.w||.0035)*W),color:col(o.c),opacity:o.o||1,lineCap:L.LineCapStyle.Round});}}
     else if(o.t==='img')await img(o.src,[o.x,o.y,o.x+o.w,o.y+o.h]);
-    else if(o.t==='tx'&&(o.text||'').trim()){if(o.fam&&K().gFont)await K().gFont(o.fam);const z=txImg(o,W,H);await img(z.src,[o.x,o.y,o.x+z.w/W,o.y+z.h/H]);z.text.forEach(t=>inv(t.t,o.x,o.y+t.y/H,z.fs*.95));}
+    else if(o.t==='tx'&&(o.text||'').trim()){if(o.fam&&K().gFont)await K().gFont(o.fam);const z=txImg(o,W,H);await img(z.src,[o.x,o.y,o.x+z.w/W,o.y+z.h/H]);z.text.forEach(t=>t.g.forEach(g=>inv(g.t,o.x+g.x/W,o.y+t.y/H,z.fs*.95,g.w,1)));}   /* v228 : chaque morceau (gras, italique…) à sa vraie place et à sa vraie largeur */
     else if(o.t==='note'&&(o.text||'').trim()){const a=pt(o.x,o.y),ref=out.context.register(out.context.obj({Type:'Annot',Subtype:'Text',Rect:[a[0],a[1]-18,a[0]+18,a[1]],Contents:L.PDFHexString.fromText(o.text),Name:'Note',C:[1,.83,.23],F:4}));page.node.addAnnot(ref);}
   }
 }
