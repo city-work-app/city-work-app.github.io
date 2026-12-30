@@ -280,6 +280,7 @@ const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links|
 const recDel=id=>{if(window._kcPS)window._kcPS.gone('st',id);return tx('readwrite',s=>s.delete(id));};
 const recKeys=()=>tx('readonly',s=>s.getAllKeys()).catch(()=>[]);
 let KEYS=null;
+document.addEventListener('kc-docs',()=>{KEYS=null;});   /* v231 : un PDF vient d'arriver du compte (kc-sync.js) */
 async function hasPdf(cid){if(!KEYS)KEYS=new Set(await recKeys());const c=KEYS.has(cid)?null:courseOf(cid);return KEYS.has(cid)||!!(c&&c.caId);}
 window.kcStudyHas=hasPdf;
 /* v88 : nom du PDF de chaque cours (pour voir QUEL cours on a ajouté) — kp_study_names {cid:{n,s,at}} */
@@ -572,8 +573,8 @@ async function fillCA(){
 async function useCA(i){const p=CA[i];if(!p||!ST.cid)return;await savePdf(ST.cid,(p.name||'Cours')+'.pdf',p.course.slice?p.course.slice(0):p.course);}
 function choosePdf(cid){
   if(!cid){notify('Cette question n’est rangée dans aucun cours','err');return;}
-  const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,.pdf';
-  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
+  const inp=document.createElement('input');inp.type='file';inp.accept=window.kcDoc?kcDoc.accept:'application/pdf,.pdf';
+  inp.onchange=async()=>{let f=inp.files&&inp.files[0];if(!f)return;if(window.kcDoc)f=(await kcDoc.pdf([f]))[0];if(!f)return;
     if(f.size>150e6){notify('PDF trop lourd (150 Mo max)','err');return;}
     const buf=await f.arrayBuffer();await savePdf(cid,f.name,buf);};
   inp.click();
@@ -799,9 +800,10 @@ function foFind(q,i){
   const K=window.KREF;if(!K||!K.option||!ST.rec||!ST.rec.segs)return null;const c=i===q.correct,H=ST.hits.filter(h=>!h.alt&&h.ids.length&&!h.none),L=(ST.opt||[]).filter(x=>x.i===i);
   if(c&&H.length&&H[0].manual)return {p:H[0].p,ids:H[0].ids,cut:{},weak:false};   /* choisi à la main */
   if(L.length){const p=L[0].p,S=L.filter(x=>x.p===p),cut={},ids=[];S.forEach(x=>x.ids.forEach(id=>{if(!ids.includes(id))ids.push(id);if((x.cut||{})[id])cut[id]=[...new Set((cut[id]||[]).concat(x.cut[id]))].sort((a,b)=>a-b);}));return {p,ids,cut,weak:false};}
-  if(c&&H.length&&!ST.weak&&!ST.abs)return {p:H[0].p,ids:H[0].ids,cut:ST.cut,weak:false};
+  const neg=c&&K.parts(q).mode==='neg';   /* v231 : « laquelle est FAUSSE » : la bonne réponse est l'intruse, on cherche sa ligne à elle */
+  if(c&&!neg&&H.length&&!ST.weak&&!ST.abs)return {p:H[0].p,ids:H[0].ids,cut:ST.cut,weak:false};
   const r=K.option(q,ST.rec.segs,i,{pages:[...new Set(ST.hits.filter(h=>!h.alt).map(h=>h.p))].slice(0,4),ok:p=>ownOk(q,p)});
-  if(r)return {p:r.p,ids:r.ids,cut:r.cut,weak:!r.sure};
+  if(r&&(!neg||r.sure||!H.length||ST.abs))return {p:r.p,ids:r.ids,cut:r.cut,weak:!r.sure};
   /* rien de précis : la bonne réponse garde le passage de la question ; pour une autre lettre, on montre où le cours parle du sujet, en le disant */
   return H.length&&!ST.abs?{p:H[0].p,ids:H[0].ids,cut:ST.cut,weak:true,subj:!c}:null;
 }
@@ -1332,9 +1334,9 @@ async function crsAdd(btn,ids){
     if(!o.segs&&ids.length>1)try{notify('Lecture du PDF…','ok');await KNeed('pdf');const C=await E().readCourse(buf.slice(0),()=>{});E().addContext(C.segs,C.pages);o={segs:C.segs,pages:C.pages};}catch(e){notify('PDF illisible : '+(e&&e.message||e),'err');return;}
     for(const c of ids)await savePdf(c,name,buf.slice(0),Object.assign({quiet:ids.length>1},o));
     if(ids.length>1)notify(`PDF « ${name} » ajouté à ${ids.length} thèmes`,'ok');SS('kp_study_pref','1');blocksStudyRow();};
-  const file=()=>{const i=document.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.onchange=async()=>{const f=i.files&&i.files[0];if(!f)return;if(f.size>150e6){notify('PDF trop lourd (150 Mo max)','err');return;}save(f.name,await f.arrayBuffer(),{});};i.click();};
+  const file=()=>{const i=document.createElement('input');i.type='file';i.accept=window.kcDoc?kcDoc.accept:'application/pdf,.pdf';i.onchange=async()=>{let f=i.files&&i.files[0];if(!f)return;if(window.kcDoc)f=(await kcDoc.pdf([f]))[0];if(!f)return;if(f.size>150e6){notify('PDF trop lourd (150 Mo max)','err');return;}save(f.name,await f.arrayBuffer(),{});};i.click();};
   if(!L.length||typeof window.kcAhMenu!=='function'){file();return;}
-  window.kcAhMenu(btn,[['upload_file','Choisir un PDF',file],'-'].concat(L.slice(0,8).map(p=>['link',p.courseName||p.name||'Cours relié',()=>save(p.courseName||(p.name||'Cours')+'.pdf',p.course,{})])));
+  window.kcAhMenu(btn,[['upload_file','Choisir un document',file],'-'].concat(L.slice(0,8).map(p=>['link',p.courseName||p.name||'Cours relié',()=>save(p.courseName||(p.name||'Cours')+'.pdf',p.course,{})])));
 }
 function wantStudy(){const r=$('mb2-study');ST.want=!!(r&&!r.hidden&&r.dataset.on);if(r&&!r.hidden&&!r.dataset.on)(r._ids||[]).forEach(c=>openMark(c,false));}   /* « Sans le cours » : le panneau resté ouvert la dernière fois ne revient pas */
 /* v217 : même choix dans « Révision intelligente » (kcSmart, kc-page-qcm.js) */

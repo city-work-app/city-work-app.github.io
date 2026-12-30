@@ -289,7 +289,7 @@ const strip=t=>String(t||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
 /* question à la négative : « señale la FALSA », « ¿cuál NO es… », « excepto ». « micción no coordinada » n'en est pas une. */
 /* v218 : « la INCORRECTA » en majuscules aussi */
 const NEG3=/\b(?:falsa|falso|falsas|incorrect[ao]s?|err[oó]ne[ao]s?|excepto|fausses?|incorrectes?|erron[ée]es?|except)(?![a-zà-ÿ])/i;
-const NEG=/\bNO\b|\b(?:falsa|falso|falsas|incorrecta|incorrecto|err[oó]nea|err[oó]neo|equivocada|excepto|salvo|fausse|faux|incorrecte|erron[ée]e|sauf|except|false|wrong)\b/,NEG2=/(?:cu[aá]l(?:es)?|qu[eé]|quel(?:le)?s?|which)\b[^?]{0,70}?\s(?:no|ne|n['’]|not)\s?(?:es|son|se|pertenece|corresponde|forma|est[aá]|suele|produce|causa|puede|hay|aparece|presenta|influye|tiene|debe|est|sont|fait|a|is|are)\b/i;
+const NEG=/\bNO\b|\b(?:falsa|falso|falsas|incorrecta|incorrecto|err[oó]nea|err[oó]neo|equivocada|excepto|salvo|fausse|faux|incorrecte|erron[ée]e|sauf|except|false|wrong)\b/,NEG2=/(?:cu[aá]l(?:es)?|qu[eé]|quel(?:le)?s?|which)(?![a-zà-ÿ])[^?]{0,70}?\s(?:no|ne|n['’]|not)\s?(?:es|son|ser[ií]an?|se|pertenecen?|corresponden?|forman?|hacen?|est[aá]n?|suelen?|producen?|causan?|pueden?|hay|aparecer?n?|presentan?|influyen?|tienen?|deben?|deber[ií]an?|est|sont|fait|a|is|are)(?![a-zà-ÿ])/i;   /* v231 : « ¿Qué no es… » aussi (é n'est pas une lettre pour \b) */
 function parts(q){
   const ans=(q.answers||[]).map(strip),c=q.correct==null?-1:q.correct,text=strip(q.text!=null?q.text:q.question),ca=c>=0?ans[c]||'':'',wrong=ans.filter((a,i)=>i!==c&&a);
   const m=ca.match(/^\(?([a-h])\)?\s*(?:,|y|e|et|and)\s*\(?([a-h])\)?(?:\s*(?:,|y|e|et|and)\s*\(?([a-h])\)?)?\b(?=\s*(?:$|son|sont|are|\)|\.))/i);

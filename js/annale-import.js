@@ -701,6 +701,7 @@ function save(mode){
   const created=keep.map(q=>({id:uid(),courseId:cof.get(q.sec)||cid,question:q.text,answers:q.answers.map(a=>a.text),correct:q.correct,expl:q.expl||''}));
   questions.push(...created);
   if(typeof saveAll==='function')saveAll();
+  if(window.kcAhPvKeep){const F0=FILE;(window.kcDoc&&kcDoc.is(F0)?kcDoc.quiet(F0):Promise.resolve(F0)).then(f=>{if(f)window.kcAhPvKeep(fid,f);});}   /* v231 : première page montrée sur la carte */
   close();
   if(typeof renderAnnalesHub==='function')renderAnnalesHub();
   notify(`Annale « ${name} » créée : ${created.length} question${created.length>1?'s':''}${T.length>1?', '+T.length+' thèmes':''}`,'ok');

@@ -191,7 +191,11 @@ function pill(){
   p.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;e.stopPropagation();
     if(b.dataset.p==='x'){if(pkYt()&&isSp(CT.it)){PK=null;const s=st();delete s.at;save(s);syncUI();}else stop();return;}
     if(pkYt()&&isSp(CT.it)){swap();return;}
-    if(b.dataset.p==='pp')ctl('play');else if(b.dataset.p==='next')ctl('next');else if(hid())window.kcMusicOpen();else{const d=$('kmu-dock');setMin(!(d&&d.classList.contains('min'))?true:false);}});
+    if(b.dataset.p==='pp')ctl('play');else if(b.dataset.p==='next')ctl('next');else if(hid())window.kcMusicOpen();else window.kcMusicShow('click');});
+  /* v231 : la souris qui passe dessus ouvre le lecteur (comme Spotify) ; elle s'en va = il se referme ; un clic le garde ouvert */
+  let ov=0;p.addEventListener('pointerover',e=>{if(e.pointerType==='touch')return;const b=e.target.closest('[data-p="open"]');clearTimeout(ov);if(!b||(pkYt()&&isSp(CT.it))||hid())return;
+    ov=setTimeout(()=>{const d=$('kmu-dock');if(!p.isConnected||!d||!d.classList.contains('min')||document.body.classList.contains('kqe'))return;if(window.spCloseNow)window.spCloseNow();window.kcMusicShow('hover');},b.classList.contains('k211-ch')?60:300);});
+  p.addEventListener('pointerleave',()=>clearTimeout(ov));
   sp.after(p);if(sp.classList.contains('kq-in'))document.dispatchEvent(new CustomEvent('kc-pill'));return p;
 }
 function anchorEl(){
@@ -216,7 +220,7 @@ let HOV=false,hovT=0;
 window.kcMusicShow=how=>{const d=$('kmu-dock');if(!d||!d.classList.contains('on')){window.kcMusicOpen();return;}if(hid()&&window.spSiteOpen){window.spSiteOpen();return;}clearTimeout(hovT);
   if(how==='hover'){if(d.classList.contains('min')){setMin(false);HOV=true;}return;}
   if(d.classList.contains('min')){setMin(false);HOV=false;}else if(HOV)HOV=false;else setMin(true);};
-document.addEventListener('pointerover',e=>{if(!HOV||e.pointerType==='touch')return;const i=e.target.closest&&e.target.closest('#kmu-dock,#sp-player,#kc-dlg');clearTimeout(hovT);if(!i)hovT=setTimeout(()=>{if(HOV)setMin(true);},260);});
+document.addEventListener('pointerover',e=>{if(!HOV||e.pointerType==='touch')return;const i=e.target.closest&&e.target.closest('#kmu-dock,#kmu-pill,#sp-player,#kc-dlg');clearTimeout(hovT);if(!i)hovT=setTimeout(()=>{if(HOV)setMin(true);},260);});
 document.addEventListener('pointerdown',e=>{if(HOV&&e.target.closest&&e.target.closest('#kmu-dock'))HOV=false;},true);
 /* v210 : Spotify → le lecteur officiel joue caché, tout s'affiche dans #sp-panel (spotify.js), le même que pour un compte relié.
    CT.vis = il doit se montrer (Spotify attend un clic chez lui, ou son API n'a pas répondu). */
@@ -399,7 +403,7 @@ function mPump(){while(mRun<4&&mWait.length){const w=mWait.shift();mRun++;mFly.s
 const parseTracks=t=>{const o=[],S=new Set();for(const m of String(t||'').matchAll(/track[\/:]([A-Za-z0-9]{22})/g))if(!S.has(m[1])){S.add(m[1]);o.push(m[1]);}return o;};
 const likes=()=>{const l=rj('kp_music_l',[]);return Array.isArray(l)?l:[];};
 /* v214 : compte Spotify relié → c'est Spotify qui dit si le titre est aimé (spLikedOf), sinon la liste du site */
-const liked=id=>{const m=TM.get(id)||{},v=window.spLikedOf?window.spLikedOf(id,m.t,m.a,id===curId()&&CT.dur?CT.dur*1000:0):null;return v==null?likes().some(x=>x.id==='sp:'+id):v;};
+const liked=id=>{const m=TM.get(id)||{},v=window.spLikedOf?window.spLikedOf(id,m.t,m.a,id===curId()&&CT.dur?CT.dur*1000:0):null;return v===undefined?likes().some(x=>x.id==='sp:'+id):!!v;};
 document.addEventListener('kc-sp-liked',()=>{try{syncUI();}catch(e){}});
 function listOf(it){if(it.kind==='likes')return likes().map(x=>x.id.slice(3));const p=rj('kp_music_pl',{})[it.eid];return p&&Array.isArray(p.ids)&&p.ids.length?p.ids:null;}
 function setList(eid,ids){const p=rj('kp_music_pl',{});p[eid]={ids:ids.slice(0,5000),at:Date.now()};const K=Object.keys(p);if(K.length>30)K.sort((a,b)=>p[a].at-p[b].at).slice(0,K.length-30).forEach(k=>delete p[k]);wj('kp_music_pl',p);}

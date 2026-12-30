@@ -97,8 +97,8 @@
     pl.classList.toggle('sp-zero', on); pl.title = on ? 'Rien en lecture · clique pour relancer Spotify' : '';
     if (on) { pl.setAttribute('role', 'button'); pl.setAttribute('aria-label', 'Relancer Spotify'); pl.tabIndex = 0; } else { pl.removeAttribute('role'); pl.removeAttribute('aria-label'); pl.removeAttribute('tabindex'); }
   }
-  document.addEventListener('click', e => { const z = e.target.closest && e.target.closest('#sp-player.sp-zero'); if (z) { e.stopPropagation(); e.preventDefault(); window.spotifyPlayPause(); } }, true);
-  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'sp-player' && e.target.classList.contains('sp-zero')) { e.preventDefault(); window.spotifyPlayPause(); } });
+  document.addEventListener('click', e => { const z = e.target.closest && e.target.closest('#sp-player.sp-zero'); if (z) { e.stopPropagation(); e.preventDefault(); spWake(); } }, true);
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'sp-player' && e.target.classList.contains('sp-zero')) { e.preventDefault(); spWake(); } });
   /* v209 : la musique du site (compte Spotify relié ou non) s'affiche dans CE lecteur, exactement comme un Spotify relié.
      Rend true si c'est lui qui la montre (kc-music.js n'a alors pas besoin de sa petite pastille). */
   window.spSiteUi = function () {
@@ -165,21 +165,51 @@
     img.addEventListener('error', () => { img.style.display = 'none'; const ph = document.querySelector('.sp-cover-placeholder'); if (ph) ph.style.display = 'flex'; });
     img.addEventListener('load', () => { if (img.naturalWidth) { const ph = document.querySelector('.sp-cover-placeholder'); if (ph && img.style.display !== 'none') ph.style.display = 'none'; } });
   })();
-  /* aucun appareil actif → on relance la lecture sur un appareil Spotify ouvert (téléphone, ordi…) */
-  async function spWakeDevice() {
-    const d = await spFetch('/me/player/devices');
-    const list = (d && d.devices) || [];
-    const dev = list.find(x => x.is_active) || list.find(x => /computer|smartphone/i.test(x.type || '')) || list[0];
-    if (!dev) {
-      if (typeof showNotif === 'function') showNotif('Ouvre l’appli Spotify (téléphone ou ordinateur), lance un morceau une fois, puis réappuie sur ▶', 'err');
-      return false;
-    }
-    const r = await spFetch('/me/player', 'PUT', { device_ids: [dev.id], play: true });
-    if (r === null) { if (typeof showNotif === 'function') showNotif('Spotify ne répond pas sur « ' + dev.name + ' » : ouvre l’appli puis réessaie', 'err'); return false; }
-    if (typeof showNotif === 'function') showNotif('Lecture lancée sur « ' + dev.name + ' »', 'ok');
-    setTimeout(() => { try { pollNowPlaying(); } catch (e) {} }, 900);
-    return true;
+  /* aucun appareil actif → on relance la lecture sur un appareil Spotify ouvert (téléphone, ordi…)
+     v231 : l'appli peut être ouverte et ne pas être dans la liste (elle s'endort après quelques minutes sans musique) → on la réveille (lien spotify:), on attend qu'elle
+     réponde, on lance, puis on VÉRIFIE que ça joue ; rien à reprendre = dernier titre écouté ici (sp_last), sinon tes Titres likés. */
+  const spDevs = async () => { const d = await spFetch('/me/player/devices'); return ((d && d.devices) || []).filter(x => x.id && !x.is_restricted); };
+  const spPick = L => { const me = matchMedia('(pointer:coarse)').matches ? /smartphone|tablet/i : /computer/i; return L.find(x => x.is_active) || L.find(x => me.test(x.type || '')) || L.find(x => /computer|smartphone/i.test(x.type || '')) || L[0]; };
+  const spWaitMs = ms => new Promise(ok => setTimeout(ok, ms));
+  const spPlays = async L => { for (const ms of L) { await spWaitMs(ms); const p = await spFetch('/me/player'); if (p && p.is_playing) return true; } return false; };
+  const spLast = () => { try { return JSON.parse(localStorage.getItem('sp_last') || 'null') || {}; } catch (e) { return {}; } };
+  const spPrem = () => _spErr === 403 && /PREMIUM/i.test(_spWhy);
+  async function spStartOn(dev) {
+    const u = '/me/player/play?device_id=' + encodeURIComponent(dev.id), go = b => spFetch(u, 'PUT', b);
+    let ok = await go(null); if (spPrem()) return 'premium';
+    if (ok === null) ok = await spFetch('/me/player', 'PUT', { device_ids: [dev.id], play: true });
+    if (ok !== null && await spPlays([350, 600, 900])) return 'ok';
+    const l = spLast(), T = [];
+    if (l.ctx && l.uri) T.push({ context_uri: l.ctx, offset: { uri: l.uri } }); if (l.uri) T.push({ uris: [l.uri] });
+    for (const b of T) { ok = await go(b); if (spPrem()) return 'premium'; if (ok !== null) return (await spPlays([400, 800, 1200])) ? 'ok' : 'muet'; }
+    const k = await spFetch('/me/tracks?limit=50'), U = ((k && k.items) || []).map(x => x.track && x.track.uri).filter(Boolean);
+    if (!U.length) return 'vide'; ok = await go({ uris: U }); if (spPrem()) return 'premium';
+    return ok !== null && await spPlays([400, 800, 1200]) ? 'ok' : 'muet';
   }
+  window.spOpenApp = u => { location.href = u; };
+  let _waking = false, _lastS = '';
+  async function spWake() {
+    if (_waking || !spToken) return false; _waking = true;
+    const say = (t, k) => { if (typeof showNotif === 'function') showNotif(t, k || 'ok'); }, pl = document.getElementById('sp-player'); if (pl) pl.classList.add('sp-wake');
+    try {
+      let p = await spFetch('/me/player?additional_types=track,episode'); if (p && p.is_playing) { _spErr = 0; return true; }   /* ça jouait déjà : on l'affiche */
+      if (!spToken) return false;
+      let dev = spPick(await spDevs());
+      if (!dev) {
+        if (_spErr === -1) { say('Pas de connexion internet', 'err'); return false; }
+        say('J’ouvre Spotify, la musique part dès qu’il répond'); window.spOpenApp(spLast().uri || 'spotify:');
+        for (let i = 0; i < 15 && !dev && spToken; i++) { await spWaitMs(1000); dev = spPick(await spDevs()); }
+      }
+      if (!dev) { say('Spotify ne répond pas. Lance un titre dans l’appli (avec le même compte qu’ici), il s’affichera tout seul', 'err'); return false; }
+      const how = await spStartOn(dev);
+      if (how === 'ok') { say('Lecture sur « ' + dev.name + ' »'); return true; }
+      say(how === 'premium' ? 'Spotify réserve la commande à distance aux comptes Premium. Lance la musique dans l’appli, elle s’affichera ici'
+        : how === 'vide' ? 'Rien à reprendre : choisis un titre dans Spotify, il s’affichera ici'
+        : '« ' + dev.name + ' » ne démarre pas. Lance un titre dans l’appli Spotify, il s’affichera ici', 'err');
+      return false;
+    } finally { _waking = false; if (pl) pl.classList.remove('sp-wake'); _pollSuspendUntil = 0; _expectPlayUntil = 0; if (spToken) spLoop(0); }
+  }
+  window.spWake = spWake;
   /* v225 : une playlist choisie sur le site part dans le compte Spotify relié (appelé par start() de kc-music.js).
      eid = « playlist/xxx », « track/xxx »… ; ids = titres d'une liste du site (titres aimés, sélection copiée).
      → 'ok' = Spotify la joue · 'dev' = aucun appareil Spotify ouvert · '' = pas possible ici (pas de compte relié, compte gratuit, refus) */
@@ -192,8 +222,7 @@
     if (!body) return '';
     const was = _currentTrackId; let ok = await spFetch('/me/player/play', 'PUT', body);
     if (ok === null && _spErr === 404) {   /* rien d'actif : on réveille un appareil déjà ouvert */
-      const d = await spFetch('/me/player/devices'), L = ((d && d.devices) || []).filter(x => !x.is_restricted);
-      const dev = L.find(x => x.is_active) || L.find(x => /computer|smartphone/i.test(x.type || '')) || L[0];
+      const dev = spPick(await spDevs());
       if (!dev) return 'dev';
       ok = await spFetch('/me/player/play?device_id=' + encodeURIComponent(dev.id), 'PUT', body);
     }
@@ -264,28 +293,22 @@
     return { id, uri: 'spotify:track:' + id };
   }
   const spHas = async ids => { const h = await spFetch('/me/library/contains?uris=' + encodeURIComponent(ids.map(i => 'spotify:track:' + i).join(','))) || await spFetch('/me/tracks/contains?ids=' + ids.join(',')); return Array.isArray(h) ? h : null; };
-  /* v214 : « pas liké » alors qu'il l'est dans Spotify : le même enregistrement existe sous plusieurs numéros (album, single, réédition, morceau remplacé selon le pays).
-     On regarde donc aussi le numéro d'origine (linked_from) et les autres sorties du même titre : même nom, mêmes artistes, même durée à 2 s près. _twin = le numéro liké. */
+  /* v231 : vert = CE titre est dans tes Titres likés, exactement comme dans l'appli. Un même morceau a plusieurs numéros (album, compilation, réédition) et chacun a son propre « j'aime » :
+     avant (v214), le site cherchait les autres sorties et mettait du vert dès que l'une d'elles était likée (« Over & Over » likée sur l'album, pas sur la compilation).
+     Seule exception : le morceau remplacé par Spotify selon le pays (linked_from, demandé avec market) — là c'est bien le même titre. _from = son autre numéro, _twin = le numéro liké. */
   const _twin = {}, _from = {};
-  const spNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   async function spIsLiked(t) {
     const ids = [t.id].concat(_from[t.id] && _from[t.id] !== t.id ? [_from[t.id]] : []), has = await spHas(ids);
     if (!has) return null;
-    const k = has.indexOf(true); if (k >= 0) { _twin[t.id] = ids[k]; return true; }
-    let nm = t.name, ar = t.artist, du = t.dur;
-    if (!nm && _curInfo && _curInfo.id === t.id) { nm = _curInfo.name; ar = _curInfo.artist; du = _durationMs; }
-    if (!nm || !ar) return false;
-    const a0 = ar.split(', ')[0], r = await spFetch('/search?type=track&limit=10&q=' + encodeURIComponent(`track:${nm} artist:${a0}`));
-    const S = ((r && r.tracks && r.tracks.items) || []).filter(x => x && x.id && !ids.includes(x.id) && spNorm(x.name) === spNorm(nm) && spNorm((x.artists || []).map(y => y.name).join(', ')) === spNorm(ar) && (!du || Math.abs(x.duration_ms - du) < 2000)).map(x => x.id);
-    if (!S.length) return false;
-    const h2 = await spHas(S), j = h2 ? h2.indexOf(true) : -1; if (j >= 0) { _twin[t.id] = S[j]; return true; }
-    return false;
+    const k = has.indexOf(true); if (k < 0) { delete _twin[t.id]; return false; }
+    _twin[t.id] = ids[k]; return true;
   }
+  const LIKE_AGE = 20000;   /* on redemande souvent : on a pu liker ou enlever depuis l'appli */
   /* « Ce navigateur » avec un compte relié : l'état vient de Spotify, pas seulement de la liste du site (null = pas encore su) */
   const _askS = new Set();
   window.spLikedOf = (id, name, artist, dur) => {
-    if (!spToken || !id) return null; const c = _liked[id];
-    if ((!c || Date.now() - c.at > 60000) && !_askS.has(id)) { _askS.add(id);
+    if (!spToken) return undefined; if (!id) return null; const c = _liked[id];   /* undefined = pas de compte relié, null = pas encore su */
+    if ((!c || Date.now() - c.at > LIKE_AGE) && !_askS.has(id)) { _askS.add(id);
       spIsLiked({ id, uri: 'spotify:track:' + id, name, artist, dur }).then(v => { _askS.delete(id); if (v !== null) _liked[id] = { v, at: Date.now() }; else if (c) c.at = Date.now(); else setTimeout(() => _askS.delete(id), 15000), _askS.add(id);
         if (v !== null && (!c || c.v !== v)) try { document.dispatchEvent(new CustomEvent('kc-sp-liked', { detail: id })); } catch (e) {} spLikeUi(); }); }
     return c ? c.v : null;
@@ -293,7 +316,8 @@
   function spLikeUi() {
     const b = document.getElementById('sp-like-btn'); if (!b) return;
     const t = spToken && spLikeTarget(), pl = document.getElementById('sp-player');
-    if (_siteMus) { const M = window.kcMusicState && window.kcMusicState('sp'); b.hidden = !(M && M.id); if (!b.hidden) { b.classList.toggle('on', M.liked); b.classList.remove('unk'); b.querySelector('.ms').textContent = M.liked ? 'check_circle' : 'add_circle'; b.title = M.liked ? 'Dans tes titres aimés · clic pour l’enlever' : 'Ajouter à tes titres aimés'; } return; }
+    if (_siteMus) { const M = window.kcMusicState && window.kcMusicState('sp'); b.hidden = !(M && M.id); if (!b.hidden) { b.classList.toggle('on', M.liked); b.classList.toggle('loc', !spToken); b.classList.remove('unk'); b.querySelector('.ms').textContent = spToken ? (M.liked ? 'check_circle' : 'add_circle') : 'favorite'; b.title = M.liked ? (spToken ? 'Dans tes Titres likés · clic pour l’enlever' : 'Dans « Mes titres aimés » du site (pas dans ton compte Spotify) · clic pour l’enlever') : spToken ? 'Ajouter à tes Titres likés' : 'Ajouter à « Mes titres aimés » du site'; b.setAttribute('aria-label', b.title); } return; }
+    b.classList.remove('loc');
     if (!t || (pl && pl.classList.contains('sp-idle'))) { b.hidden = true; return; }
     b.hidden = false;
     const c = _liked[t.id], on = !!(c && c.v);
@@ -301,13 +325,17 @@
     b.querySelector('.ms').textContent = on ? 'check_circle' : 'add_circle';
     b.title = on ? 'Dans tes Titres likés · clic pour l’enlever' : 'Ajouter à tes Titres likés';
     b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    /* état inconnu ou vieux d'une minute (on a pu liker depuis l'appli Spotify) → on redemande */
-    if ((!c || Date.now() - c.at > 60000) && _likeAsk !== t.id) {
+    /* état inconnu ou vieux de 20 s (on a pu liker depuis l'appli Spotify) → on redemande */
+    if ((!c || Date.now() - c.at > LIKE_AGE) && _likeAsk !== t.id) {
       _likeAsk = t.id;
-      spIsLiked(t).then(v => { _likeAsk = null; if (v !== null) { _liked[t.id] = { v, at: Date.now() }; } else if (_liked[t.id]) _liked[t.id].at = Date.now(); if (_currentTrackId === t.id && v !== null) spLikeUi(); });
+      spIsLiked(t).then(v => { if (_likeAsk === t.id) _likeAsk = null; if (_liked[t.id] !== c) return;   /* cliqué entre-temps : c'est le clic qui compte */
+        if (v !== null) { _liked[t.id] = { v, at: Date.now() }; } else if (_liked[t.id]) _liked[t.id].at = Date.now(); if (_currentTrackId === t.id && v !== null) spLikeUi(); });
     }
   }
   document.addEventListener('kc-sp-change', () => setTimeout(spLikeUi, 0));
+  /* retour sur le site (on vient peut-être de liker dans l'appli) : on redemande tout de suite */
+  const spLikeOld = () => { if (document.hidden) return; const c = _liked[_currentTrackId]; if (c && Date.now() - c.at > 1500) c.at = 0; spLikeUi(); };
+  window.addEventListener('focus', spLikeOld); document.addEventListener('visibilitychange', spLikeOld);
   window.spLikeUi = spLikeUi;
   /* enlever : l'autre numéro du même morceau aussi, sinon il resterait liké */
   const spTwinOut = (t, want) => { const w = _twin[t.id]; if (!want && w && w !== t.id) { spFetch('/me/library?uris=' + encodeURIComponent('spotify:track:' + w), 'DELETE'); } delete _twin[t.id]; };
@@ -464,7 +492,7 @@
      API WRAPPER
   ═══════════════════════════════════════════════════════════════ */
 
-  let _spErr = 0, _spWait = 0, _spSlow = 0;   /* dernier code d'erreur, pause demandée par Spotify (429) */
+  let _spWhy = '', _spErr = 0, _spWait = 0, _spSlow = 0;   /* dernier code d'erreur, pause demandée par Spotify (429) */
   async function spFetch(path, method = 'GET', body = null, again) {
     if (!spToken) return null;
     if (method === 'GET' && Date.now() < _spWait) { _spErr = 429; return null; }
@@ -493,7 +521,7 @@
     }
     _spErr = r.ok ? 0 : r.status; if (r.ok) _spSlow = 0;
     if (r.status === 204 || r.status === 202) return {};
-    if (!r.ok) return null;
+    if (!r.ok) { _spWhy = ''; try { _spWhy = ((await r.json()).error || {}).reason || ''; } catch (e) {} return null; }
     return r.json().catch(() => ({}));
   }
 
@@ -513,11 +541,12 @@
      POLLING — /me/player
   ═══════════════════════════════════════════════════════════════ */
 
-  let _bad = 0, _idleN = 0;
+  let _bad = 0, _idleN = 0, _mkt = true;
   async function pollNowPlaying() {
     // Respect suspension window set by user actions
     if (typeof _pollSuspendUntil !== 'undefined' && Date.now() < _pollSuspendUntil) return;
-    let data   = await spFetch('/me/player?additional_types=track,episode');
+    let data   = await spFetch('/me/player?additional_types=track,episode' + (_mkt ? '&market=from_token' : ''));
+    if (!data && _mkt && _spErr === 400) { _mkt = false; data = await spFetch('/me/player?additional_types=track,episode'); }   /* v231 : market = Spotify dit si le titre en remplace un autre (linked_from) */
     const player = document.getElementById('sp-player');
     if (!player) return;
     if (!data) {   /* erreur passagère → on garde le morceau affiché */
@@ -545,7 +574,8 @@
     player.classList.remove('sp-idle');
 
     const track = data.item;
-    const newId = track.id;
+    const lk = track.linked_from && track.linked_from.id, newId = lk || track.id;   /* le numéro d'origine : celui de ta playlist, de tes likes et de la file d'attente */
+    if (lk && lk !== track.id) _from[newId] = track.id;
     /* v88 : réponse encore « d'avant le clic » → on garde l'affichage immédiat */
     if (Date.now() < _expectTrackUntil && newId === _expectNotId) return;
     if (Date.now() < _expectPlayUntil && _expectPlay !== null && !!data.is_playing !== _expectPlay) return;
@@ -611,7 +641,7 @@
       _currentTrackId = newId;
       if (_spPanelOpen) spLoadQueue();
     }
-    if (track.linked_from && track.linked_from.id) _from[newId] = track.linked_from.id;
+    try { const l = JSON.stringify({ uri: track.uri || '', ctx: _ctxUri }); if (track.uri && l !== _lastS) { _lastS = l; localStorage.setItem('sp_last', l); } } catch (e) {}   /* v231 : pour relancer plus tard */
     _curInfo = { id: newId, name: track.name, artist: (track.artists || []).map(a => a.name).join(', ') || (track.show && track.show.name) || 'Podcast', cover: coverUrl };
     spPrefetchNext(newId);
     try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
@@ -925,7 +955,7 @@
           if (_isPlaying) spStartProgressTimer();
           else            clearInterval(_spProgressTimer);
           /* v91b : « aucun appareil actif » → on réveille un appareil Spotify */
-          if (!wasPlaying) spWakeDevice();
+          if (!wasPlaying) spWake();
         }
       });
 
@@ -1045,7 +1075,7 @@
       const cut = await spFetch('/me/player/volume?volume_percent=0', 'PUT');
       for (let k = 0; k <= i && me === _jump; k++) if (await spFetch('/me/player/next', 'POST') === null) break;
       if (cut !== null) await spFetch('/me/player/volume?volume_percent=' + vol, 'PUT');
-    } else if (ok === null) { _expectTrackUntil = 0; spWakeDevice(); return; }
+    } else if (ok === null) { _expectTrackUntil = 0; spWake(); return; }
     if (me !== _jump) return;
     spFastResync(); setTimeout(() => { if (me === _jump && _spPanelOpen) spLoadQueue(); }, 1400);
   }

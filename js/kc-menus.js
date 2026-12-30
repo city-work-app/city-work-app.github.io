@@ -73,14 +73,18 @@ window.kcPromptTiles=function(sel,o){
   if(!sel)return;o=o||{};const P=(function(){try{return typeof prompts!=='undefined'&&Array.isArray(prompts)?prompts:[];}catch(e){return [];}})();
   const old=sel._k212;if(old)old.remove();
   const L=[...sel.options].map(op=>{const p=P.find(x=>String(x.id||x.name)===op.value),cw=!p,t=nrm(op.textContent),k=cw?['','verified','var(--kc-primary)']:KW.find(x=>x[0].test(t))||['','edit_note','#7687A3'];
-    return {v:op.value,n:op.textContent.trim(),ic:k[1],c:k[2],d:cw?'Prête à l’emploi':p.k2?'Faite dans le Studio':'Ma consigne',cw};});
-  const cur=()=>sel.value,box=D.createElement('div');box.className='k212-pw';let all=L.length<=6;
-  const draw=()=>{const S=all?L:L.filter((x,i)=>i<5||x.v===cur());
-    box.innerHTML=`${o.title===false?'':`<div class="k212-pl"><span>${esc(o.title||'Ma consigne')}</span><button type="button" class="k212-nl" data-st>Gérer mes consignes</button></div>`}<div class="k212-pp" role="radiogroup" aria-label="Consigne">${S.map(x=>`<button type="button" role="radio" aria-checked="${x.v===cur()}" data-v="${esc(x.v)}" style="--c:${x.c}"><span class="ms" aria-hidden="true">${x.ic}</span><b${x.cw?'':' translate="no"'}>${esc(x.n)}</b><small>${x.d}</small></button>`).join('')}</div>${all?'':`<button type="button" class="k212-nl" data-all>Voir les ${L.length-S.length} autres</button>`}`;};
+    return {v:op.value,n:cw?'Consigne de City Work':op.textContent.trim(),ic:k[1],c:k[2],cw,d:cw?'Prête à l’emploi, et tu peux la régler':p.k2?'Faite au Studio':'Écrite par toi'};});
+  /* v231 : deux groupes séparés, « Mes consignes » (les miennes) et « Consigne du site » (réglable) */
+  const cur=()=>sel.value,mine=L.filter(x=>!x.cw),site=L.filter(x=>x.cw),box=D.createElement('div');box.className='k212-pw k231-pw';let all=mine.length<=6;
+  const tile=x=>`<button type="button" role="radio" aria-checked="${x.v===cur()}" data-v="${esc(x.v)}" style="--c:${x.c}"><span class="ms" aria-hidden="true">${x.ic}</span><b${x.cw?'':' translate="no"'}>${esc(x.n)}</b><small>${x.d}</small></button>`;
+  const draw=()=>{const S=all?mine:mine.filter((x,i)=>i<5||x.v===cur()),on=site.some(x=>x.v===cur());
+    box.innerHTML=`<section><div class="k212-pl"><span><i class="ms" aria-hidden="true">person</i>Mes consignes</span><button type="button" class="k212-nl" data-st>${mine.length?'Gérer':'Ouvrir le Studio'}</button></div>${mine.length?`<div class="k212-pp" role="radiogroup" aria-label="Mes consignes">${S.map(tile).join('')}</div>${all?'':`<button type="button" class="k212-nl" data-all>Voir les ${mine.length-S.length} autres</button>`}`:'<p class="k231-p0">Aucune pour l’instant. Écris les tiennes dans le Studio de consignes.</p>'}</section>
+      <section><div class="k212-pl"><span><i class="ms" aria-hidden="true">public</i>Consigne du site</span></div><div class="k212-pp k231-ps" role="radiogroup" aria-label="Consigne du site">${site.map(tile).join('')}</div>${on&&window.kcSiteCw?'<div></div>':''}</section>`;
+    const pn=box.querySelector('section:last-child>div:last-child');if(on&&window.kcSiteCw)window.kcSiteCw.panel(pn);};
   draw();
   box.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(e.target.closest('[data-all]')){all=true;draw();return;}
     if(e.target.closest('[data-st]')){const x=box.closest('.kc-dlg-bg,.k96-bg,[role=dialog]'),c=x&&x.querySelector('[data-x],.kc-dlg-x,[aria-label="Fermer"]');if(c)c.click();setTimeout(()=>{if(typeof showScreen==='function')showScreen('prompts');},220);return;}
-    if(!b||b.dataset.v===cur())return;sel.value=b.dataset.v;draw();sel.dispatchEvent(new Event('change',{bubbles:true}));const f=box.querySelector('[aria-checked=true]');if(f&&box.isConnected)f.focus({preventScroll:true});});
+    if(!b||b.dataset.v===cur())return;sel.value=b.dataset.v;draw();sel.dispatchEvent(new Event('change',{bubbles:true}));const f=box.querySelector('.k212-pp [aria-checked=true]');if(f&&box.isConnected)f.focus({preventScroll:true});});
   box.addEventListener('keydown',e=>{if(!/^Arrow/.test(e.key))return;const B=[...box.querySelectorAll('[data-v]')],i=B.indexOf(D.activeElement);if(i<0)return;e.preventDefault();e.stopPropagation();B[(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:-1)+B.length)%B.length].focus();});
   const row=o.row||sel;row.style.display='none';row.insertAdjacentElement('afterend',box);sel._k212=box;return box;
 };

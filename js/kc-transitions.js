@@ -3,8 +3,8 @@
    1. kcBloom(x,y) : des ronds de couleur partent du bouton touché et remplissent l'écran, puis la page s'ouvre (« Mon année en 60 s ») ;
       kcBloomOut(el) : l'inverse à la fermeture.
    2. kcFade(fn) : changement clair / sombre ou couleur en un seul fondu (View Transitions), rien ne change chacun de son côté.
-   3. Plein écran (v225) : un voile s'installe, tout change dessous, puis il s'efface lentement. On accompagne requestFullscreen / exitFullscreen et toggleFocusMode.
-   Styles : kc-v214.css, `▌ plein écran` dans finitions.css.
+   3. Plein écran (v231) : la page grandit, puis la fenêtre ; aucun voile, rien de noir.
+   Styles : `▌ v231 : plein écran` dans finitions.css.
    ========================================================= */
 (function(){
 'use strict';
@@ -45,53 +45,46 @@ W.kcFade=function(fn){
   H.classList.add('k214-vt');
   try{const t=T=D.startViewTransition(run);t.ready.catch(()=>{});t.updateCallbackDone.catch(()=>{});t.finished.catch(()=>{}).then(()=>{if(T===t){T=null;off();}});setTimeout(()=>{if(T===t||!T)off();},900);}catch(e){run();off();}
 };
-/* ── 3. plein écran (v225) ──
-   Un seul geste, tout en douceur : la page s'éteint (130 ms), TOUT change pendant ce temps (menus cachés, taille du navigateur, mise en page), puis elle se rallume lentement.
-   Rien ne grandit et rien ne se déplace : seule la transparence d'un voile bouge, c'est la carte graphique qui le fait → fluide même quand la page est lourde (PDF, QCM long).
-   Avant (v224) : les menus disparaissaient avant le voile, la page « grandissait » sur une ombre géante, et les menus revenaient 0,35 s après la fin → saccadé. */
-let V=null,VT=0,VA=null,CUT=null,TG=0;
-const IN=130,OUT=460,EASE='cubic-bezier(.33,0,.2,1)';
+/* ── 3. plein écran (v231) ──
+   Plus aucun voile, plus rien de noir. Entrer : la page grandit d'abord dans la fenêtre pendant que les menus s'effacent (une seule image animée par la carte graphique, View Transitions),
+   puis la fenêtre grandit à son tour sur l'écran (animation de l'ordinateur) : un seul mouvement, dans le même sens. Sortir : l'inverse.
+   La demande de plein écran attend la fin du premier mouvement (≈ 0,26 s : un changement de taille au milieu le couperait net) ; le navigateur accepte ce délai après un clic.
+   Pendant que la fenêtre change de taille, rien d'autre ne s'anime (html.k231-fs) : la page suit sans à-coups. */
+const EASE='cubic-bezier(.32,.72,0,1)',H=D.documentElement;
 const fsNow=()=>D.fullscreenElement||D.webkitFullscreenElement||null,MEDIA=/^(VIDEO|IFRAME|CANVAS|IMG)$/;
-const host=()=>{const f=fsNow();return f&&f!==D.documentElement&&!MEDIA.test(f.tagName)?f:D.body;};
-const alpha=()=>V?+getComputedStyle(V).opacity:0;
-function veil(ms){
-  if(CUT){CUT();CUT=null;}
-  const from=alpha();if(!V){V=D.createElement('div');V.id='kfs';V.setAttribute('aria-hidden','true');host().appendChild(V);}
-  if(VA)VA.cancel();VA=V.animate([{opacity:from},{opacity:1}],{duration:Math.max(1,ms*(1-from)),easing:'ease-out',fill:'both'});
-  clearTimeout(VT);VT=setTimeout(lift,1800);   /* le navigateur n'a pas répondu : on rend la page */
+let GR=null,FT=0,TG=0;
+/* la page grandit (up) ou rétrécit, en même temps que fn change la mise en page */
+function grow(fn,up){
+  if(T){try{T.skipTransition();}catch(e){}T=null;}
+  if(calm()||D.hidden||typeof D.startViewTransition!=='function'){fn();return Promise.resolve();}
+  const c=up?'k231-gr':'k231-sh',off=()=>H.classList.remove('k214-vt',c);H.classList.add('k214-vt',c);
+  let t;try{t=T=D.startViewTransition(()=>{fn();void D.body.offsetWidth;});}catch(e){off();fn();return Promise.resolve();}
+  t.ready.catch(()=>{});t.updateCallbackDone.catch(()=>{});
+  const end=Promise.race([t.finished.catch(()=>{}),new Promise(r=>setTimeout(r,900))]).then(()=>{if(T===t)T=null;off();if(GR===end)GR=null;});return GR=end;
 }
-function lift(){
-  clearTimeout(VT);const v=V;if(!v)return;const h=host(),from=alpha();if(v.parentNode!==h)h.appendChild(v);
-  if(VA)VA.cancel();const a=VA=v.animate([{opacity:from},{opacity:0}],{duration:OUT,easing:EASE,fill:'both'}),z=()=>{if(V===v&&VA===a){V=null;VA=null;v.remove();}};a.onfinish=z;VT=setTimeout(z,OUT+400);
+/* la fenêtre change de taille : tout le reste est immobile jusqu'à ce qu'elle ne bouge plus (120 ms sans changement, 1,2 s au plus) */
+function hold(then){
+  clearTimeout(FT);H.classList.add('k231-fs');let t=0;const m=setTimeout(()=>go(),1200),on=()=>{clearTimeout(t);t=setTimeout(go,120);},go=()=>{clearTimeout(t);clearTimeout(m);removeEventListener('resize',on);requestAnimationFrame(()=>requestAnimationFrame(()=>{H.classList.remove('k231-fs');if(then)then();}));};
+  FT=t;addEventListener('resize',on);on();
 }
-/* la taille de l'écran ne bouge plus depuis 120 ms (900 ms au plus) et la nouvelle mise en page est dessinée */
-function still(fn){
-  if(CUT)CUT();let t=0,m=0,dead=false;const off=()=>{clearTimeout(t);clearTimeout(m);removeEventListener('resize',on);},go=()=>{off();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!dead){CUT=null;fn();}}));},on=()=>{clearTimeout(t);t=setTimeout(go,120);};
-  m=setTimeout(go,900);addEventListener('resize',on);on();CUT=()=>{dead=true;off();};
-}
-function wrap(o,k,pre){const f=o&&o[k];if(typeof f!=='function')return;o[k]=function(){
-  const go=!calm()&&!D.hidden&&pre(this);if(go)veil(IN);let p;try{p=f.apply(this,arguments);}catch(e){if(go)lift();throw e;}
-  if(go&&p&&p.catch)p.catch(()=>lift());return p;};}
-const EP=Element.prototype,DP=Document.prototype;
-['requestFullscreen','webkitRequestFullscreen'].forEach(k=>wrap(EP,k,el=>!fsNow()&&!MEDIA.test(el.tagName)));
-['exitFullscreen','webkitExitFullscreen'].forEach(k=>wrap(DP,k,()=>{const f=fsNow();return !!f&&!MEDIA.test(f.tagName);}));
+const EP=Element.prototype;
+['requestFullscreen','webkitRequestFullscreen'].forEach(k=>{const f=EP[k];if(typeof f!=='function')return;EP[k]=function(){
+  const a=arguments,el=this;if(MEDIA.test(el.tagName)||fsNow()||!GR)return f.apply(el,a);
+  return new Promise((ok,ko)=>{GR.then(()=>{try{const p=f.apply(el,a);p&&p.then?p.then(ok,ko):ok();}catch(e){ko(e);}});});};});
 let was=null;
+const leave=()=>{if(fsNow()||!D.body.classList.contains('focus-mode')||W.kcFsSoft&&W.kcFsSoft())return;grow(()=>{D.body.classList.remove('focus-mode');if(typeof W._fmPaint==='function')W._fmPaint();},false);};
 ['fullscreenchange','webkitfullscreenchange'].forEach(n=>D.addEventListener(n,()=>{
-  const f=fsNow(),o=was;was=f;if(!!f===!!o||calm()||MEDIA.test((f||o).tagName))return;   /* d'un élément à l'autre, ou une vidéo : rien */
-  veil(V?IN:60);if(V.parentNode!==host())host().appendChild(V);   /* sorti avec Échap : pas prévenu avant */
-  still(()=>{
-    /* sorti avec Échap pendant un QCM : les menus reviennent sous le voile (sinon toggleFocusMode les remet 0,35 s plus tard, à la vue de tous) */
-    if(!fsNow()&&D.body.classList.contains('focus-mode')&&!(W.kcFsSoft&&W.kcFsSoft())){D.body.classList.remove('focus-mode');if(typeof W._fmPaint==='function')W._fmPaint();requestAnimationFrame(()=>requestAnimationFrame(lift));}
-    else lift();
-  });
+  const f=fsNow(),o=was;was=f;if(!!f===!!o||MEDIA.test((f||o).tagName))return;   /* d'un élément à l'autre, ou une vidéo : rien */
+  hold(f?null:leave);   /* sorti (bouton ou Échap) : les menus reviennent quand la fenêtre a fini de rétrécir */
 }));
-/* touche F et bouton du QCM : « sans message » = les menus partent en un seul fondu ; vrai plein écran = le voile d'abord, le reste dessous */
+/* content.js : c'est ici que les menus reviennent, plus de minuterie de 0,35 s */
+W.kcFsBack=leave;
+/* touche F et bouton du QCM */
 const tf=W.toggleFocusMode;
 if(typeof tf==='function')W.toggleFocusMode=function(e){
-  if(calm()||D.hidden)return tf.call(this,e);if(Date.now()-TG<IN+40)return;TG=Date.now();
+  if(D.hidden)return tf.call(this,e);if(Date.now()-TG<320)return;TG=Date.now();
   const on=D.body.classList.contains('focus-mode');
-  if(!fsNow()&&(on||W.kcFsSoft&&W.kcFsSoft())){W.kcFade(()=>tf.call(this,e));return;}
-  if(fsNow()&&!on){W.kcFade(()=>tf.call(this,e));return;}
-  veil(IN);setTimeout(()=>{tf.call(this,e);setTimeout(()=>{if(V&&!!fsNow()===on&&!CUT)lift();},700);},IN);
+  if(on&&fsNow()&&(e||!calm())){const x=D.exitFullscreen||D.webkitExitFullscreen;try{const p=x.call(D);if(p&&p.catch)p.catch(()=>{});}catch(err){tf.call(this,e);}return;}
+  grow(()=>tf.call(this,e),!on);
 };
 })();

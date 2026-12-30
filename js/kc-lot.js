@@ -59,6 +59,48 @@ Règles :
 - Mauvaises réponses plausibles (confusions classiques), jamais « toutes les réponses » ni « aucune ».
 - Seulement les notions importantes du cours ; place la bonne réponse au hasard (pas toujours B).
 - Après chaque question, une explication courte qui justifie la bonne réponse, avec la page entre parenthèses.`;
+/* ═════ v231 : la consigne du site se règle ═════
+   window.kcSiteCw : {set, cfg, text, panel}. Choix gardés : kp_cw {hl, dif, gen, opt, exp, lang, plus}. Panneau posé sous la tuile « Consigne du site » (kcPromptTiles, kc-menus.js), dans
+   « Télécharger / extraire » et dans « QCM de plusieurs documents ». Sans réglage, le texte est celui d'avant (DEF). */
+const SW=[
+  ['hl','Quoi cibler',[['','Tout le cours'],['plus','Surtout mes surlignages'],['only','Seulement mes surlignages'],['no','Ignorer les surlignages']]],
+  ['gen','Genre',[['','Un peu de tout'],['def','Connaissances'],['cas','Cas cliniques'],['mix','Moitié cas, moitié cours'],['num','Chiffres et valeurs']]],
+  ['dif','Difficulté',[['','Normale'],['fac','Facile'],['dif','Difficile, avec pièges'],['exa','Comme à l’examen']]],
+  ['opt','Réponses proposées',[['3','3'],['','4'],['5','5']]],
+  ['exp','Explication',[['','Courte'],['long','Détaillée'],['src','Phrase du cours']]],
+  ['lang','Langue',[['','Celle du cours'],['français','Français'],['espagnol','Espagnol'],['anglais','Anglais']]]
+];
+const cw=()=>{const o=J('kp_cw',{}),r={plus:String(o.plus||'')};SW.forEach(([k,,V])=>{r[k]=V.some(v=>v[0]===o[k])?o[k]:'';});return r;},cwN=()=>{const c=cw();return SW.filter(([k])=>c[k]).length+(c.plus.trim()?1:0);};
+const HLT={plus:'- Les passages surlignés ou annotés dans les documents sont les plus importants : au moins les trois quarts des questions portent dessus. Le reste vient des autres notions importantes.',
+  only:'- Fais des questions seulement sur les passages surlignés ou annotés (toutes les couleurs). Le texte autour sert à comprendre, jamais à poser une question. S’il y a trop peu de surlignages pour le nombre demandé, dis-le en une ligne et arrête-toi : n’invente rien.',
+  no:'- Ne tiens aucun compte des surlignages, des couleurs ni des notes écrites sur les pages : choisis les questions d’après le contenu du cours seulement.'};
+const DFT={fac:'- Niveau facile : une seule notion par question, les idées de base du cours.',dif:'- Niveau difficile : joue sur les confusions classiques et les détails qui changent la réponse, sans jamais être ambigu.',exa:'- Écris comme à l’examen : les notions les plus susceptibles de tomber, avec le style et la précision d’un vrai sujet.'};
+function siteText(){
+  const c=cw(),n=+c.opt||4,LT='ABCDE'.slice(0,n).split('').join(', ').replace(/, (.)$/,' et $1'),gen=c.gen&&(KIND.find(k=>k[0]===c.gen)||[])[2];if(!cwN())return DEF;
+  return `Tu es un professeur expert. À partir des documents joints, écris des questions de QCM, ${c.lang?'en '+c.lang+' (même si le document est dans une autre langue ; garde entre parenthèses les termes techniques du document)':'dans la même langue que chaque document'}.
+
+Règles :
+- Une seule bonne réponse par question, ${n} propositions ${LT} de longueur proche.
+- Mauvaises réponses plausibles (confusions classiques), jamais « toutes les réponses » ni « aucune ».
+- ${c.hl==='only'?'Place':'Seulement les notions importantes du cours ; place'} la bonne réponse au hasard (pas toujours B).
+${[HLT[c.hl],gen&&'- Genre de questions : '+gen+'.',DFT[c.dif]].filter(Boolean).map(x=>x+'\n').join('')}- Après chaque question, ${c.exp==='long'?'une explication détaillée (3 à 5 phrases) : pourquoi la bonne réponse est juste et pourquoi chacune des autres est fausse, avec la page entre parenthèses.':c.exp==='src'?'une explication : la phrase exacte du cours qui donne la réponse, entre guillemets, avec la page entre parenthèses.':'une explication courte qui justifie la bonne réponse, avec la page entre parenthèses.'}${c.plus.trim()?'\n- '+c.plus.trim().replace(/\s*\n+\s*/g,'\n- '):''}`;
+}
+const fmtN=()=>{const n=+cw().opt||4;return n===4?FMT:n===3?FMT.replace('\nD. Proposition',''):FMT.replace('D. Proposition','D. Proposition\nE. Proposition');};
+let CWM=0;   /* « Plus de réglages » ouvert */
+function cwPanel(box){
+  const c=cw(),more=CWM||SW.slice(3).some(([k])=>c[k]);box.className='k231-cw';box.innerHTML=(more?SW:SW.slice(0,3)).map(([k,t,V])=>`<div class="k231-cr"><span id="k231-${k}">${t}</span><div role="radiogroup" aria-labelledby="k231-${k}">${V.map(v=>`<button type="button" role="radio" aria-checked="${c[k]===v[0]}" data-cw="${k}" data-cv="${esc(v[0])}">${v[1]}</button>`).join('')}</div></div>`).join('')
+    +(more?'':'<p class="k231-cf"><button type="button" class="k212-nl" data-cwm>Plus de réglages</button></p>')+`<label class="k231-ct"><span>Ajouter une demande</span><input type="text" data-cwp maxlength="400" autocomplete="off" placeholder="Ex. : insiste sur les innervations" value="${esc(c.plus)}"></label><p class="k231-cf"><button type="button" class="k212-nl" data-cws>Voir la consigne</button>${cwN()?'<button type="button" class="k212-nl" data-cwr>Remettre comme au départ</button>':''}</p><textarea class="k231-cv" readonly spellcheck="false" hidden aria-label="Texte de la consigne du site"></textarea>`;
+  const put=o=>{JS('kp_cw',Object.assign(J('kp_cw',{}),o));const t=box.querySelector('.k231-cv');if(!t.hidden)t.value=siteText();box.dispatchEvent(new CustomEvent('kc-cw',{bubbles:true}));};
+  if(box._cw)return;box._cw=1;
+  box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+    if(b.dataset.cw){const k=b.dataset.cw;put({[k]:b.dataset.cv});const v=!box.querySelector('.k231-cv').hidden;cwPanel(box);if(v){const t=box.querySelector('.k231-cv');t.hidden=false;t.value=siteText();}const f=box.querySelector(`[data-cw="${k}"][aria-checked=true]`);if(f)f.focus({preventScroll:true});}
+    else if(b.dataset.cwm!=null){CWM=1;cwPanel(box);const f=box.querySelector('[data-cw=opt]');if(f)f.focus({preventScroll:true});}
+    else if(b.dataset.cwr!=null){JS('kp_cw',null);CWM=0;cwPanel(box);put({});}
+    else if(b.dataset.cws!=null){const t=box.querySelector('.k231-cv');t.hidden=!t.hidden;t.value=siteText();b.textContent=t.hidden?'Voir la consigne':'Cacher la consigne';}});
+  box.addEventListener('input',e=>{if(e.target.dataset.cwp!=null)put({plus:e.target.value});});
+  box.addEventListener('keydown',e=>{if(!/^Arrow/.test(e.key)||!e.target.dataset.cw)return;const B=[...e.target.parentElement.children],i=B.indexOf(e.target);e.preventDefault();e.stopPropagation();B[(i+(/Right|Down/.test(e.key)?1:-1)+B.length)%B.length].click();});
+}
+window.kcSiteCw={cfg:cw,text:siteText,panel:cwPanel,n:cwN};
 const FMT=`Écris le résultat en texte brut dans un bloc de code, exactement sous cette forme (une ligne vide entre deux questions) :
 1. Texte de la question ?
 A. Proposition
@@ -67,9 +109,9 @@ C. Proposition
 D. Proposition
 Réponse correcte : B
 Feedback : Explication courte`;
-function base(){const p=L.src&&studio().find(x=>String(x.id||x.name)===String(L.src));let t=p?String(p.content):DEF;
+function base(){const p=L.src&&studio().find(x=>String(x.id||x.name)===String(L.src));let t=p?String(p.content):siteText();
   t=t.replace(/\s*\[\s*(?:COLLEZ?|INS[ÉE]REZ?|METS?|METTEZ)\b[^\]]*\]\s*$/i,'').trim();
-  return /r[ée]ponse\s*correcte\s*:/i.test(t)?t:t+'\n\n'+FMT;}
+  return /r[ée]ponse\s*correcte\s*:/i.test(t)?t:t+'\n\n'+(p?FMT:fmtN());}
 function kindOf(d){if(d.kind==='own')return (d.note||'').trim();const k=KIND.find(x=>x[0]===d.kind);return k?k[2]:'';}
 const head=(d,i)=>`=== DOC ${i+1} : ${d.name} ===`;
 function where(d){return (d.file?`fichier « ${d.file} »`:'')+(d.a?`${d.file?', ':''}seulement les pages ${d.a} à ${d.b} du fichier`:d.pages?`${d.file?' ':''}(${pl(d.pages,'page')})`:'');}
@@ -258,7 +300,7 @@ const coefT=()=>String(+cfg().coef.toFixed(2)).replace('.',',');
 function example(){const c=cfg();return [25,60,100].map(p=>`${p} pages → <b>${auto({pages:p})}</b>`).join(' · ')+(c.max&&c.min>c.max?' (« au plus » l’emporte)':'');}
 function v1(){
   const P=studio(),c=cfg(),n=L.docs.length;
-  return `<div class="klt-row"><label for="klt-src">Ma consigne</label><select id="klt-src" class="fi" translate="no">${P.map(p=>`<option value="${esc(p.id)}"${p.id===L.src?' selected':''}>${esc(p.name||'Sans titre')}</option>`).join('')}<option value=""${L.src?'':' selected'}>Consigne conseillée par City Work</option></select></div>
+  return `<div class="klt-row"><label for="klt-src">Ma consigne</label><select id="klt-src" class="fi" translate="no">${P.map(p=>`<option value="${esc(p.id)}"${p.id===L.src?' selected':''}>${esc(p.name||'Sans titre')}</option>`).join('')}<option value=""${L.src?'':' selected'}>Consigne du site</option></select></div>
     <section class="klt-auto" aria-label="Nombre de questions automatique">
       <div class="klt-c"><label for="klt-coef">Questions par page</label><input id="klt-coef" type="range" class="kc-range" min="0.1" max="2" step="0.05" value="${c.coef}" data-no-step><output>× ${coefT()}</output></div>
       <div class="klt-m"><label>Au moins ${num('min',c.min,'Au moins, par document','0')}</label><label>Au plus ${num('max',c.max,'Au plus, par document','∞')}</label><span>questions par document</span></div>

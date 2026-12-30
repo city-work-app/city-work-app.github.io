@@ -670,14 +670,15 @@ async function wordStyles(el,doc,p,T,skip){
   const shown=new Set([...el.querySelectorAll('.ca-ov .ca-mk[data-s]')].map(m=>m.dataset.s));
   const segs=doc==='course'?(V.P.segs||[]).filter(s=>s.p===p&&shown.has(String(s.id))&&s.r):[];
   /* v94 : gras « dessiné » (PowerPoint épaissit les lettres sans police grasse) → lu sur l'image : traits nettement plus épais que la moyenne de la page */
-  const SW=T.words.map(w=>/[\p{L}]{3}/u.test(w.t)?strokeW(X,w):0),sws=SW.filter(v=>v>0).sort((a,b)=>a-b),swMed=sws.length>=8?sws[sws.length>>1]:0;
+  const SW=T.words.map(w=>/[\p{L}]{3}/u.test(w.t)?strokeW(X,w):0),sws=SW.filter(v=>v>0).sort((a,b)=>a-b),swMed=sws.length>=8?sws[sws.length>>1]:0,FB=fontBold(page,T,SW);
   return T.words.map((w,wi)=>{
     const hh=w.y1-w.y0,px=boxPx(X,w.x0-.001,w.y0+hh*.04,w.x1+.001,w.y1-hh*.04,280);
     /* fond du mot : une couleur sombre n'est un vrai fond (pastille « Q008 », titre en bandeau) que si elle occupe plus de la moitié du mot ; sinon c'est l'encre d'un petit mot */
     let bg=modeColor(px);if((isDark(bg)||lumi(bg)<110)&&bg.share<.5)bg=null;
     const fg=bg?inkColor(px,bg):null,f=fontInfo(page,w.fn);
     const st={bg,fg,b:!!(f&&f.bold),i:!!(f&&f.it),f};
-    if(!st.b&&swMed&&SW[wi]>swMed*1.36){st.b=true;st.pb=true;}
+    if(FB.has(w.fn))st.b=st.b||FB.get(w.fn);
+    else if(!st.b&&swMed&&SW[wi]>swMed*1.36){st.b=true;st.pb=true;}
     const cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;
     ed.forEach(o=>{if(!o.rects.some(r=>inR(r,cx,cy)))return;
       if(o.t==='hl'){st.eh=hexA(o.c,Math.min(1,(o.o||.45)*1.8));st.ec=o.c;}else if(o.t==='bd'){st.b=true;st.eb=true;}else if(o.t==='ul')st.u=o.c||'#d32f2f';else if(o.t==='st')st.s=o.c||'#d32f2f';else if(o.t==='wo')st.wo=1;});
@@ -686,6 +687,19 @@ async function wordStyles(el,doc,p,T,skip){
     return st;
   });
 }
+/* v231 : police « variable » (DM Sans, Inter…) imprimée depuis un site : le gras, le moyen et le normal portent le MÊME nom dans le PDF → « Études de kinésithérapie » perdait son gras un mot sur deux.
+   Chaque police est jugée en entier : ses traits sont-ils plus épais que ceux de la police la plus utilisée du même nom ? */
+function fontBold(page,T,SW){
+  const G=new Map(),out=new Map();T.words.forEach((w,i)=>{const f=w.fn&&fontInfo(page,w.fn);if(!f||!f.fam)return;const k=f.fam+(f.it?'|i':'');if(!G.has(k))G.set(k,new Map());const m=G.get(k);if(!m.has(w.fn))m.set(w.fn,{n:0,s:[],b:f.bold});const z=m.get(w.fn);z.n+=w.t.length;if(SW[i]>0)z.s.push(SW[i]);});
+  G.forEach(m=>{const A=[...m.entries()].map(([fn,z])=>({fn,n:z.n,b:z.b,v:z.s.sort((a,b)=>a-b)[z.s.length>>1]||0})).filter(z=>z.v);if(A.length<2||A.some(z=>z.b))return;const r=A.reduce((a,b)=>b.n>a.n?b:a);A.forEach(z=>out.set(z.fn,z.v>r.v*1.2));});
+  return out;
+}
+/* v231 : « 3ᵉ », « m² » : la petite lettre en haut est un mot à part dans le PDF → elle disparaissait quand on modifiait la phrase */
+const SUPC={0:'⁰',1:'¹',2:'²',3:'³',4:'⁴',5:'⁵',6:'⁶',7:'⁷',8:'⁸',9:'⁹',e:'ᵉ',r:'ʳ',o:'º',a:'ª',s:'ˢ',t:'ᵗ',h:'ʰ',n:'ⁿ',d:'ᵈ',m:'ᵐ','+':'⁺','-':'⁻','−':'⁻'};
+/* v231 : lettres écartées d'un titre (« F O R M A T I O N ») : l'écart est gardé quand on modifie le titre (o.ls, en em) */
+function spOf(T,ws){const w=ws.reduce((a,b)=>b.t.length>a.t.length?b:a,ws[0]);if(!w||w.t.length<4||w.ocr||!w.fn||!fontOk(w.fn))return 0;
+  MC.font=`100px "${w.fn}"`;const n=MC.measureText(w.t).width/100,r=(w.x1-w.x0)*T.W/(w.h*T.H),v=(r-n)/w.t.length;return v>.02&&v<.5?+v.toFixed(3):0;}
+function supsOf(T,ws){const S=new Set(ws),k0=T.H/T.W;return T.words.filter(w=>!S.has(w)&&w.t.trim().length<=3&&[...w.t.trim()].every(c=>SUPC[c])).map(w=>({w,k:ws.find(k=>w.h<k.h*.8&&Math.abs(w.x0-k.x1)<k.h*k0*.3&&w.bl<k.bl-k.h*.12&&w.bl>k.y0)})).filter(z=>z.k);}
 function strokeW(X,w){
   if(!X||!X.d)return 0;
   const W=X.w,H=X.h,hh=w.y1-w.y0,a=Math.max(0,Math.floor(w.x0*W)),b=Math.min(W-1,Math.ceil(w.x1*W)),y0=Math.floor((w.y0+hh*.4)*H),y1=Math.min(H-1,Math.ceil((w.y0+hh*.72)*H));
@@ -921,6 +935,29 @@ function sgSync(el){
   el.querySelectorAll('.ca-ov .ca-mk, .k140-an>i, .k91-ed .k93-hlg>i, .k91-ed .k91-ul, .k91-ed .k91-st, .k91-ed .k91-bdh').forEach(m=>{
     const r=m.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
     m.classList.toggle('k91-trx',boxes.some(b=>cx>=b.left-2&&cx<=b.right+2&&cy>=b.top-2&&cy<=b.bottom+2));});
+  inkFix(el);
+}
+/* v231 : L'ÉCRITURE D'UN TEXTE TRADUIT SE LIT TOUJOURS. La couleur vient du PDF (blanc, orange…), mais le fond a pu changer : passage colorié, surlignage de l'étudiant, question choisie
+   (blanc sur jaune, orange sur rouge → on ne voyait plus rien). On mesure le vrai contraste de chaque morceau avec ce qu'il a derrière lui ; trop faible ET moins bon que dans le PDF → même
+   teinte, foncée ou éclaircie jusqu'à ce qu'elle se lise. Le blanc d'une case de couleur sans surlignage reste blanc. */
+const cNum=c=>(String(c||'').match(/[\d.]+/g)||[]).map(Number),lin=v=>(v/=255)<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4),rlum=c=>.2126*lin(c[0])+.7152*lin(c[1])+.0722*lin(c[2]);
+const contrast=(a,b)=>{const x=rlum(a),y=rlum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+function readInk(ink,bg,min){
+  if(contrast(ink,bg)>=min)return ink;const D0=[20,21,26],to=contrast(D0,bg)>=contrast([255,255,255],bg)?D0:[255,255,255];if(Math.max(...ink)-Math.min(...ink)<24)return to;   /* blanc, gris, noir : franchement noir ou blanc */
+  for(let k=.15;k<1;k+=.1){const c=ink.map((v,i)=>Math.round(v+(to[i]-v)*k));if(contrast(c,bg)>=min)return c;}return to;
+}
+function inkFix(el){
+  const S=[...el.querySelectorAll('.k91-tr .k91-r,.k91-ts .k91-r')];if(!S.length)return;
+  S.forEach(s=>{if(s._ink){s.style.removeProperty('color');if(s._ink!=='-')s.style.color=s._ink;s._ink='';}});
+  /* couleurs posées PAR-DESSUS la traduction (surligneur qui dépasse du cadre) : elles se multiplient avec ce qu'il y a dessous */
+  const O=[...el.querySelectorAll('.k91-ed .k93-hlg>i:not(.k91-trx),.k140-an>i:not(.k91-trx),.ca-ov .ca-mk:not(.k91-trx):not(.k225-lt)')].map(x=>{const c=hlSeen(x,el);return c&&{c,r:x.getBoundingClientRect()};}).filter(Boolean),W=[];
+  S.forEach(s=>{const d=s.closest('.k91-tb-b,.k91-ts-b');if(!d||d.classList.contains('k93-off')||d.closest('.k91-off'))return;
+    const base=cNum(d.style.background||d.style.backgroundColor).slice(0,3);if(base.length<3)return;const cs=getComputedStyle(s),ink=cNum(cs.color).slice(0,3);if(ink.length<3)return;
+    const b=cNum(cs.backgroundColor),al=b.length>3?b[3]:b.length?1:0;let bg=base.map((v,i)=>al?v+(b[i]-v)*al:v),k2=ink;
+    const r=s.getBoundingClientRect(),ar=r.width*r.height;if(!ar)return;
+    O.forEach(o=>{const w=Math.min(r.right,o.r.right)-Math.max(r.left,o.r.left),h=Math.min(r.bottom,o.r.bottom)-Math.max(r.top,o.r.top);if(w>0&&h>0&&w*h>ar*.25){bg=bg.map((v,i)=>v*o.c[i]/255);k2=k2.map((v,i)=>v*o.c[i]/255);}});
+    const now=contrast(k2,bg),was=contrast(ink,base);if(now>=3.2||now>=was*.85&&now>1.6)return;W.push([s,readInk(ink,bg,4.6)]);});
+  W.forEach(([s,c])=>{s._ink=s.style.color||'-';s.style.setProperty('color',rgb(c),'important');});
 }
 function segSig(el){return [...el.querySelectorAll('.ca-ov .ca-mk[data-s]')].map(m=>m.dataset.s).filter((v,i,a)=>a.indexOf(v)===i).join(',');}
 function edSig(doc,p){return edList(doc).filter(o=>o.p===p&&o.rects).map(o=>o.id).join(',');}
@@ -1347,7 +1384,7 @@ function selBar(){
   D.body.appendChild(b);
   {const exb=b.querySelector('[data-sa="ex"]');if(exb){const go=()=>{try{if(SEL.el&&SEL.words.length)exWords(SEL.el,SEL.T||TXTR.get(tkey(SEL.el)),SEL.words,true);}catch(e){}};exb.addEventListener('pointerenter',go,{once:true});exb.addEventListener('pointerdown',go,{once:true});}}   /* v137 : l'IA démarre dès le survol */
   /* v209 : mots déjà surlignés DANS le PDF → on peut enlever cette couleur aussi */
-  if(txt&&!st.hl&&!SEL.tx){const el0=SEL.el,R0=selRects(SEL.words);natIn(doc,+el0.dataset.p,R0).then(F=>{const c=b.querySelector('.k173-cs');if(!F.length||!b.isConnected||!c||b.querySelector('[data-sa="hlx"]')||natAll(el0))return;c.insertAdjacentHTML('beforebegin',bt('hlx','format_color_reset','Enlever le surlignage'));selPlace();}).catch(()=>{});}
+  if(txt&&!st.hl&&!SEL.tx){const el0=SEL.el,R0=selRects(SEL.words);natIn(doc,+el0.dataset.p,R0).then(F=>{const c=b.querySelector('.k173-cs');if(!F.length&&!refIn(el0,R0).length||!b.isConnected||!c||b.querySelector('[data-sa="hlx"]')||natAll(el0))return;c.insertAdjacentHTML('beforebegin',bt('hlx','format_color_reset','Enlever le surlignage'));selPlace();}).catch(()=>{});}
   if(txt&&!orig&&!SEL.tt&&!SEL.tx)trWarm(SEL.el,SEL.words.map(w=>w.i));
   if(window.KAI&&KAI.warm&&KAI.hasKey&&KAI.hasKey())KAI.warm();if(window.KFAST)KFAST.warm();   /* v132 : connexion à l'IA préparée → « Expliquer » répond plus vite */
   selPlace();
@@ -1401,6 +1438,7 @@ function applyMark(el,type,ws,c,o){
   if(!off){made={id:uid(),t:type,p,rects:type==='hl'&&!SEL.tt?trFix(el,lineRects(T,ws)):lineRects(T,ws),tw:1};if(type==='hl'){made.c=c||ED.c;made.o=o||ED.o;}else if(type!=='bd')made.c=c||ED.cl;attOn(doc,made);edList(doc).push(made);if(SEL.tt&&SEL.tt.g!=null){const bx=SEL.tt.d.closest('.k91-tsg'),it=bx&&TS.find(t=>t.id===bx.dataset.ts);if(it)(it.mk=it.mk||[]).push({id:made.id,g:SEL.tt.g,a:SEL.tt.a,b:SEL.tt.b});}ED.lastMk={doc,id:made.id,t:Date.now()};}
   edSave();edDrawPage(doc,p);
   if(off&&type==='hl')natOff(doc,p,lineRects(T,ws));   /* v209 */
+  if(off&&type==='hl'){refTell(el,lineRects(T,ws),refOff(el,lineRects(T,ws),over[0]&&over[0].c));return made;}
   if(off)etoast(type==='hl'?'Surlignage enlevé':type==='bd'?'Gras enlevé':type==='ul'?'Soulignement enlevé':'Texte plus barré');
   return made;
 }
@@ -1421,7 +1459,7 @@ async function selAct(a,c){
   if(a==='tsx'){tsAt(el,ws).forEach(it=>tsRemove(it));selClear();return;}
   if(a==='tdo'){tdOrig(el,ws);selClear();return;}
   if(a==='hl'){if(ws.length)applyMark(el,'hl',ws,c||ED.c,ED.o);else{const z=edAdd(doc,{t:'hl',p,rects:R,c:c||ED.c,o:ED.o,zone:1});attOn(doc,z);if(z.on){edSave();edDraw(el);}ED.lastMk={doc,id:z.id,t:Date.now()};}}
-  else if(a==='hlx'){const S2=covState(el,ws);if(S2.hl)applyMark(el,'hl',ws,null);else{const R2=R.slice();selClear();if(await natOff(doc,p,R2,true))etoast('Surlignage enlevé');return;}}
+  else if(a==='hlx'){const S2=covState(el,ws);if(S2.hl)applyMark(el,'hl',ws,null);else{const R2=R.slice();selClear();const n=await natOff(doc,p,R2,true),f=refIn(el,R2).length;if(f&&!n)edPush(doc);if(f)refOff(el,R2);if(n||f)refTell(el,R2,f?1:0);return;}}
   else if(a==='bd'||a==='ul'||a==='st'){if(ws.length)applyMark(el,a,ws,a==='bd'?null:ED.cl);if(a!=='st'&&!SEL.tt&&SEL.el===el&&el.isConnected){selDraw();selBar();return;}}   /* v227 : la barre reste, pour mettre en gras ET souligner */
   else if(a==='wo'){edAdd(doc,{t:'wo',p,rects:R.map(r=>[r[0]-.002,r[1]-.002,r[2]+.002,r[3]+.002]),bg:bgOf(el,R)});}
   else if(a==='rp'){
@@ -1557,7 +1595,7 @@ function tsBar(it){
   b=D.createElement('div');b.id='k91-tsbar';b.className='k91-selbar k91-tsbar k174-ts';b.dataset.ts=it.id;
   const talking=SPK.it===it,L=tsLinks(it,el,box);
   b.innerHTML=`<button data-tb="x" class="k174-t" title="Enlever la traduction : le texte d’origine revient"><span class="ms">undo</span>Original</button><button data-tb="orig" class="k174-t${it.off?' on':''}" title="${it.off?'Revoir la traduction':'Voir le texte d’origine sans enlever la traduction'}"><span class="ms">${it.off?'translate':'compare'}</span>${it.off?'Traduction':'Comparer'}</button>${L?`<button data-tb="go" class="k174-t k174-go" title="${L.t}"><span class="ms">${L.ic}</span>${esc(L.n)}</button>`:''}
-    <span class="k91-sep"></span><button class="k91-trl" data-tb="lang" title="Changer de langue">${esc(LN(it.lang).replace(/\s*\(.*\)/,''))}<span class="ms">expand_more</span></button><button data-tb="copy" title="Copier la traduction"><span class="ms">content_copy</span></button><button data-tb="say" class="${talking?'k93-spk':''}" title="${talking?'Arrêter la lecture':'Écouter la traduction'}"><span class="ms">${talking?'stop_circle':'volume_up'}</span></button><button data-tb="voice" class="k101-vc" title="Choisir la voix"><span class="ms">expand_more</span></button>`;
+    <span class="k91-sep"></span><button class="k91-trl" data-tb="lang" title="Changer de langue">${esc(LN(it.lang).replace(/\s*\(.*\)/,''))}<span class="ms">expand_more</span></button><button data-tb="copy" title="Copier la traduction"><span class="ms">content_copy</span></button><button data-tb="say" class="${talking?'k93-spk':''}" title="${talking?'Arrêter la lecture':'Écouter la traduction'}"><span class="ms">${talking?'stop_circle':'volume_up'}</span></button>${spkRate('tb')}<button data-tb="voice" class="k101-vc" title="Choisir la voix"><span class="ms">expand_more</span></button>`;if(window.kcSay&&window.kcSay.warm)window.kcSay.warm(it.lang);
   D.body.appendChild(b);
   box.classList.add('k174-on');tsPlace();
   b.addEventListener('pointerdown',e=>e.stopPropagation());
@@ -1567,6 +1605,7 @@ function tsBar(it){
     if(a==='orig'){it.off=!it.off;box.classList.toggle('k91-off',it.off);sgSync(el);tsBar(it);return;}
     if(a==='copy'){navigator.clipboard&&navigator.clipboard.writeText(it.text||'').then(()=>notify('Traduction copiée','ok')).catch(()=>{});return;}
     if(a==='say'){spkToggle(x,it.text||'',it.lang,it);return;}
+    if(a==='rate'){spkNext();return;}
     if(a==='voice'){spkStop();window.kcSay&&window.kcSay.menu(x,it.lang);return;}
     if(a==='lang')langPick(x,c=>{TRS.lang=c;SS('kp_k91_lang',c);it.lang=c;x.firstChild.textContent=LN(c).replace(/\s*\(.*\)/,'');tsDraw(it,true);});
   });
@@ -1603,20 +1642,23 @@ function trBox(el,cx,cy){
   return [...el.querySelectorAll('.k91-ts-b,.k91-trd .k91-tb-b,.k91-tb-b')].find(d=>{if(d.classList.contains('k93-off')||d.closest('.k91-off'))return false;const r=d.getBoundingClientRect();return r.width&&cx>=r.left-1&&cx<=r.right+1&&cy>=r.top-1&&cy<=r.bottom+1;})||null;
 }
 /* ── lecture à voix haute : le même bouton lance et arrête ── */
-const SPK={btn:null,it:null,key:null};
+const SPK={btn:null,it:null,key:null,load:0};
+/* v231 : vitesse à côté du bouton d'écoute : un clic = la vitesse suivante, même pendant la lecture */
+const rTxt=r=>String(r).replace('.',',')+'×',spkRate=k=>window.kcSay&&window.kcSay.rate?`<button data-${k}="rate" class="k231-rt" title="Vitesse de lecture">${rTxt(window.kcSay.rate())}</button>`:'';
+function spkNext(){const R=window.kcSay.RATES,c=window.kcSay.rate(),i=R.findIndex(r=>r>c+.01);window.kcSay.rate(R[i<0?0:i]);D.querySelectorAll('.k231-rt').forEach(b=>{b.textContent=rTxt(window.kcSay.rate());});}
 function spkUi(on){
-  D.querySelectorAll('[data-tb="say"],[data-tp="say"]').forEach(b=>{const me=on&&((SPK.it&&b.closest('#k91-tsbar')&&b.closest('#k91-tsbar').dataset.ts===SPK.it.id)||(!SPK.it&&b.closest('#k91-trpop')));b.classList.toggle('k93-spk',!!me);const i=b.querySelector('.ms');if(i)i.textContent=me?'stop_circle':'volume_up';b.title=me?'Arrêter la lecture':'Écouter';});
+  D.querySelectorAll('[data-tb="say"],[data-tp="say"]').forEach(b=>{const me=on&&((SPK.it&&b.closest('#k91-tsbar')&&b.closest('#k91-tsbar').dataset.ts===SPK.it.id)||(!SPK.it&&b.closest('#k91-trpop')));b.classList.toggle('k93-spk',!!me);const i=b.querySelector('.ms');if(i){i.textContent=me?(SPK.load?'progress_activity':'stop_circle'):'volume_up';i.classList.toggle('ksy-spin',!!(me&&SPK.load));}b.title=me?'Arrêter la lecture':'Écouter';});
   let pill=$('k93-spkpill');
   if(on&&!D.querySelector('.k93-spk')){if(!pill){pill=D.createElement('button');pill.id='k93-spkpill';pill.type='button';pill.innerHTML='<span class="ms">stop_circle</span>Arrêter la lecture';pill.addEventListener('click',()=>spkStop());D.body.appendChild(pill);}}
   else if(pill)pill.remove();
 }
-function spkStop(){SPK.btn=SPK.it=SPK.key=null;if(window.kcSay)window.kcSay.stop();spkUi(false);}
+function spkStop(){SPK.btn=SPK.it=SPK.key=null;SPK.load=0;if(window.kcSay)window.kcSay.stop();spkUi(false);}
 /* v101 : voix HD (js/kc-say.js) */
 function spkToggle(btn,text,lang,it){
   const key=(it?it.id:'pop')+':'+text.length,same=SPK.key===key;spkStop();
   if(same||!text.trim()||!window.kcSay)return;
-  SPK.btn=btn;SPK.it=it||null;SPK.key=key;spkUi(true);
-  window.kcSay(text,{lang,onEnd:()=>{if(SPK.key===key){SPK.btn=SPK.it=SPK.key=null;spkUi(false);}}});
+  SPK.btn=btn;SPK.it=it||null;SPK.key=key;SPK.load=1;spkUi(true);
+  window.kcSay(text,{lang,onStart:()=>{if(SPK.key===key&&SPK.load){SPK.load=0;spkUi(true);}},onEnd:()=>{if(SPK.key===key){SPK.btn=SPK.it=SPK.key=null;spkUi(false);}}});
   setTimeout(()=>window.kcSay.offer(lang),900);
 }
 D.addEventListener('keydown',e=>{if(e.key==='Escape'&&SPK.key)spkStop();},true);
@@ -1659,7 +1701,7 @@ D.addEventListener('click',e=>{
 async function trPop(text,anchor,word){
   let p=$('k91-trpop');if(p)p.remove();
   p=D.createElement('div');p.id='k91-trpop';p.className='k91-trpop k91-pop';
-  p.innerHTML=`<div class="k91-trh"><span class="ms">translate</span><button class="k91-trl" title="Changer de langue">${esc(LN(TRS.lang).replace(/\s*\(.*\)/,''))}<span class="ms">expand_more</span></button><span style="flex:1"></span><button class="k91-x k130-tpx" data-tp="ex" title="L’IA t’explique ce passage (gratuit)"><span class="ms">psychology_alt</span></button><button class="k91-x" data-tp="copy" title="Copier la traduction"><span class="ms">content_copy</span></button><button class="k91-x" data-tp="say" title="Écouter"><span class="ms">volume_up</span></button><button class="k91-x k101-vc" data-tp="voice" title="Choisir la voix"><span class="ms">expand_more</span></button><button class="k91-x" data-tp="x" title="Fermer"><span class="ms">close</span></button></div>
+  p.innerHTML=`<div class="k91-trh"><span class="ms">translate</span><button class="k91-trl" title="Changer de langue">${esc(LN(TRS.lang).replace(/\s*\(.*\)/,''))}<span class="ms">expand_more</span></button><span style="flex:1"></span><button class="k91-x k130-tpx" data-tp="ex" title="L’IA t’explique ce passage (gratuit)"><span class="ms">psychology_alt</span></button><button class="k91-x" data-tp="copy" title="Copier la traduction"><span class="ms">content_copy</span></button><button class="k91-x" data-tp="say" title="Écouter"><span class="ms">volume_up</span></button>${spkRate('tp')}<button class="k91-x k101-vc" data-tp="voice" title="Choisir la voix"><span class="ms">expand_more</span></button><button class="k91-x" data-tp="x" title="Fermer"><span class="ms">close</span></button></div>
     <div class="k91-tro">${esc(text.length>600?text.slice(0,600)+'…':text)}</div><div class="k91-trt"><span class="k91-load"></span></div><div class="k91-tra"></div>`;
   D.body.appendChild(p);
   const pos=()=>{const r=anchor&&anchor.getBoundingClientRect?anchor.getBoundingClientRect():{left:innerWidth/2,right:innerWidth/2,top:innerHeight/2,bottom:innerHeight/2};
@@ -1687,6 +1729,7 @@ async function trPop(text,anchor,word){
       const t=p.querySelector('.k91-trt').textContent;
       if(a==='copy'){navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>notify('Traduction copiée','ok')).catch(()=>{});}
       if(a==='say')spkToggle(b,t,TRS.lang,null);
+      if(a==='rate')spkNext();
       if(a==='voice'){spkStop();window.kcSay&&window.kcSay.menu(b,TRS.lang);}
       return;}
     if(e.target.closest('.k91-trl'))langPick(e.target.closest('.k91-trl'),c=>{TRS.lang=c;SS('kp_k91_lang',c);p.querySelector('.k91-trl').firstChild.textContent=LN(c).replace(/\s*\(.*\)/,'');run();});
@@ -1720,6 +1763,7 @@ function edPush(doc){ED.undo.push({doc,list:snap(edList(doc))});if(ED.undo.lengt
 function edAdd(doc,o,noPush){if(!noPush)edPush(doc);o.id=o.id||uid();edList(doc).push(o);edSave();edDrawPage(doc,o.p);return o;}
 function edDel(doc,id,quiet){const o=edList(doc).find(x=>x.id===id);if(!o)return;edPush(doc);VV().P.ed[doc]=edList(doc).filter(x=>x.id!==id&&!(o.t==='img'&&x.on===id)&&!(o.t==='wo'&&o.g&&x.g===o.g));if(ED.selId===id){ED.selId=null;obarClose();}edSave();edDrawPage(doc,o.p);
   if(o.t==='hl'&&!o.on)natOff(doc,o.p,o.rects);   /* v209 : celui du PDF, caché dessous, ne réapparaît pas */
+  if(o.t==='hl'&&!o.on&&!quiet){const el=pageEl(doc,o.p);if(el){refTell(el,o.rects,refOff(el,o.rects,o.c));return;}}
   if(!quiet)etoast(o.g&&o.t==='img'?'Photo supprimée du document':o.g&&o.t==='tx'?'Texte supprimé du document':{hl:'Surlignage enlevé',bd:'Gras enlevé',ul:'Soulignement enlevé',st:'Texte plus barré',wo:'Texte remis',tx:'Texte supprimé',note:'Note supprimée',pen:'Trait supprimé',img:'Image supprimée'}[o.t]||'Supprimé');}
 function edUndo(redo){
   const from=redo?ED.redo:ED.undo,to=redo?ED.undo:ED.redo;const h=from.pop();if(!h)return false;
@@ -1728,6 +1772,25 @@ function edUndo(redo){
   etoast(redo?'Modification rétablie':'Modification annulée',true);return true;
 }
 function edTbState(){const tb=$('k91-edtb');if(!tb)return;const u=tb.querySelector('[data-ea="undo"]'),r=tb.querySelector('[data-ea="redo"]');if(u)u.disabled=!ED.undo.length;if(r)r.disabled=!ED.redo.length;}
+/* ═════ v231 : « Surlignage enlevé » … et il était encore là ═════
+   La couleur d'un passage relié à une question (.ca-mk, ou .kst-hl à côté du QCM) n'est pas un surlignage du PDF : elle restait. Elle s'enlève maintenant aussi, à cet endroit seulement
+   ({t:'nh',rf:'ca'|'st'}), annulable ; la question reste reliée et le passage reste cliquable. Si ma couleur était différente de celle du passage : on enlève la mienne, et on propose l'autre. */
+const refCtx=el=>el.closest('#kst')?'st':'ca',rfOf=el=>edList(el.dataset.doc||'study').filter(o=>o.t==='nh'&&o.p===+el.dataset.p&&o.rf===refCtx(el)).flatMap(o=>o.rects);
+function refIn(el,R){const nh=rfOf(el);return [...el.querySelectorAll('.kst-ov .kst-hl:not(.srch),.ca-ov .ca-mk:not(.ca-hit)')].filter(x=>{const f=stR(x);return R.some(r=>{const q=rAnd(f,r);return q&&(q[3]-q[1])>(Math.min(f[3]-f[1],r[3]-r[1]))*.35&&rSub([q],nh).some(z=>(z[2]-z[0])*(z[3]-z[1])>(q[2]-q[0])*(q[3]-q[1])*.1);});});}
+const hueOf=c=>{const [r,g,b]=rgbA(c),M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m;if(d<18)return -1;return (M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4)*60;};
+function rgbA(c){const m=String(c).match(/^#([0-9a-f]{6})/i);if(m)return [0,2,4].map(i=>parseInt(m[1].substr(i,2),16));const k=String(c).match(/[\d.]+/g);return k?k.slice(0,3).map(Number):[255,255,255];}
+/* c = ma couleur qu'on vient d'enlever : même teinte que le passage (ou pas de couleur donnée) → les deux partent ; renvoie 1 = enlevée, 2 = il en reste une autre, 0 = rien dessous */
+function refOff(el,R,c,all){
+  const M=refIn(el,R);if(!M.length)return 0;
+  if(c&&!all){const a=hueOf(c),b=hueOf(getComputedStyle(M[0]).backgroundColor),d=Math.abs(a-b);if(a<0||b<0||Math.min(d,360-d)>34)return 2;}
+  const doc=el.dataset.doc||'study',p=+el.dataset.p,out=[];M.forEach(x=>{const f=stR(x);R.forEach(r=>{const q=rAnd(f,r);if(!q)return;const w=f[2]-f[0];out.push([q[0]-f[0]<w*.12?f[0]-.002:q[0],f[1]-.002,f[2]-q[2]<w*.12?f[2]+.002:q[2],f[3]+.002]);});});
+  edList(doc).push({id:uid(),t:'nh',p,rects:out,rf:refCtx(el)});edSave();edDrawPage(doc,p);return 1;
+}
+function refTell(el,R,k){
+  if(k!==2){etoast(k?'Surlignage enlevé (la question reste reliée)':'Surlignage enlevé');return;}
+  etoast('Ta couleur est enlevée. Dessous : celle d’une question tombée');const t=HOST()&&HOST().querySelector('.k93-toast');if(!t)return;
+  const b=D.createElement('button');b.innerHTML='<span class="ms">format_color_reset</span>L’enlever aussi';b.addEventListener('click',e=>{e.stopPropagation();refOff(el,R,null,true);refTell(el,R,1);});t.insertBefore(b,t.querySelector('[data-et]'));
+}
 /* petit message en bas avec « Annuler » (modifications du PDF) */
 function etoast(msg,noUndo){
   const v=HOST();if(!v)return;let t=v.querySelector('.k93-toast');
@@ -1747,7 +1810,7 @@ const penD=o=>o.pts.map((q,i)=>(i?'L':'M')+(q[0]*1000).toFixed(1)+' '+(q[1]*1000
 const tsSig=L=>L.filter(o=>o.rects&&o.t!=='wo').map(o=>o.id+(o.c||'')+(o.o||'')+o.rects.length).join();
 function edDraw(el){
   const lay=el.querySelector('.k91-ed');if(!lay)return;
-  const doc=el.dataset.doc,p=+el.dataset.p,hid=doc==='annale'&&window.kcAnnQ&&VV()?kcAnnQ.hidden(VV().P):null,L=edList(doc).filter(o=>o.p===p&&!(hid&&hid.has(o.id)));
+  const doc=el.dataset.doc,p=+el.dataset.p,hid=doc==='annale'&&window.kcAnnQ&&VV()?kcAnnQ.hidden(VV().P):null,L=edList(doc).filter(o=>o.p===p&&!(hid&&hid.has(o.id))&&!(o.t==='tx'&&ED.editId!==o.id&&ED.selId!==o.id&&!(o.rich||[]).length&&!String(o.text||'').trim()));   /* v231 : zone vide oubliée (page fermée pendant l'écriture) : plus de « Texte » fantôme */
   const keepSel=lay.querySelector('.k91-sel');
   /* v174 : un surlignage, un soulignement… posé sur un passage traduit se voit tout de suite SUR la traduction (elle est réécrite avec) */
   if(TS.length){const T1=TS.filter(t=>t.doc===doc&&t.p===p),sg=tsSig(L);if(T1.length&&el._tsSg!=null&&el._tsSg!==sg)setTimeout(()=>T1.forEach(t=>{if(TS.includes(t))tsDraw(t);}),0);el._tsSg=sg;}else el._tsSg=null;
@@ -1763,8 +1826,8 @@ function edDraw(el){
     else if(o.t==='st')mk+=o.rects.map(r=>`<i class="k91-st" data-id="${o.id}" style="${pos(r)};--c:${o.c||'#e03131'}"></i>`).join('');
     else if(o.t==='wo')wo+=o.rects.map(r=>`<i class="k91-o k91-wo" data-id="${o.id}" style="${pos(r)};background:${o.bg||'#fff'}"></i>`).join('');
     else if(o.t==='bd')h+=o.rects.map(r=>`<i class="k91-o k91-bdh" data-id="${o.id}" style="${pos(r)}"></i>`).join('');
-    else if(o.t==='tx'){if(o.ff==='hand'||o.ff==='mono')handFont();if(o.fam)gFont(o.fam);h+=`<div class="k91-o k91-tx${s}${ed}${o.g?' k101-src':''}" data-id="${o.id}" style="left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;min-height:${o.h*100}%;font-size:${(o.fs*el.clientHeight).toFixed(2)}px;${o.np?'white-space:pre;':''}color:${o.color||'#222'};font-family:${(o.fam||ffCss(o.ff)).replace(/"/g,"'")};${o.lh?`line-height:${(o.lh*el.clientHeight).toFixed(1)}px;padding:0;`:''}${o.bold?`font-weight:${o.g?700:800};`:''}${o.bg?`background:${o.bg};`:''}">${o.rich?richHtml(o.rich):o.text?esc(o.text).replace(/\n/g,'<br>'):(ed?'':'<span class="k93-ph">Texte</span>')}${s&&!ed?hand('tx'):''}</div>`;}
-    else if(o.t==='img')h+=`<div class="k91-o k91-img${s}${o.zoom?' zoomed':''}" data-id="${o.id}" style="left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;height:${o.h*100}%"><img src="${o.src}" alt="" draggable="false">${s?hand('img'):''}</div>`;
+    else if(o.t==='tx'){if(o.ff==='hand'||o.ff==='mono')handFont();if(o.fam)gFont(o.fam);h+=`<div class="k91-o k91-tx${s}${ed}${o.g?' k101-src':''}${o.x*el.clientWidth<44?' k231-r':''}" data-id="${o.id}" style="left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;min-height:${o.h*100}%;font-size:${(o.fs*el.clientHeight).toFixed(2)}px;${o.ls?`letter-spacing:${o.ls}em;`:''}${o.np?'white-space:pre;':''}color:${o.color||'#222'};font-family:${(o.fam||ffCss(o.ff)).replace(/"/g,"'")};${o.lh?`line-height:${(o.lh*el.clientHeight).toFixed(1)}px;padding:0;`:''}${o.bold?`font-weight:${o.g?700:800};`:''}${o.bg?`background:${o.bg};`:''}">${o.rich?richHtml(o.rich):o.text?esc(o.text).replace(/\n/g,'<br>'):(ed?'':'<span class="k93-ph">Texte</span>')}${s&&!ed?hand('tx'):''}</div>`;}
+    else if(o.t==='img')h+=`<div class="k91-o k91-img${s}${o.zoom?' zoomed':''}${o.dr?' k231-dr':''}" data-id="${o.id}" style="left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;height:${o.h*100}%"><img src="${o.src}" alt="" draggable="false">${s?hand('img'):''}</div>`;
     else if(o.t==='note')h+=`<div class="k91-o k91-note${s}${ed}${o.x>.6?' k93-left':''}" data-id="${o.id}" style="left:${o.x*100}%;top:${o.y*100}%;--nc:${o.c||NOTEC[0]}"><span class="ms">sticky_note_2</span><div class="k91-note-t">${esc(o.text||'').replace(/\n/g,'<br>')}</div></div>`;
     else if(o.t==='pen'){const d=penD(o);svg+=`<g class="k93-peng${s}"><path class="k91-o k91-pen" data-id="${o.id}" d="${d}" stroke="rgba(0,0,0,0)" stroke-width="${Math.max(16,(o.w||.0035)*3000).toFixed(1)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path class="k93-penv" d="${d}" stroke="${o.c}" stroke-width="${((o.w||.0035)*1000).toFixed(2)}" fill="none" stroke-linecap="round" stroke-linejoin="round" style="opacity:${o.o||1}"/></g>`;}
   });
@@ -1787,12 +1850,12 @@ window.kcEdHtml=L=>{let wo='',mk='',h='',svg='';L=L||[];L.filter(o=>!o.on).conca
   else if(o.t==='wo')wo+=o.rects.map(r=>`<i class="f" style="${pos(r)};background:${esc(o.bg||'#fff')}"></i>`).join('');
   else if(o.t==='ul'||o.t==='st')mk+=o.rects.map(r=>`<i style="${pos(o.t==='ul'?[r[0],r[3]-.0015,r[2],r[3]]:[r[0],(r[1]+r[3])/2,r[2],(r[1]+r[3])/2+.0015])};background:${esc(o.c||'#e03131')}"></i>`).join('');
   else if(o.t==='img')h+=`<img src="${esc(o.src)}" alt="" style="left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;height:${o.h*100}%">`;
-  else if(o.t==='tx'&&(o.text||o.rich)){if(o.ff==='hand'||o.ff==='mono')handFont();if(o.fam)gFont(o.fam);h+=`<div class="f" style="left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;font-size:${(o.fs*100).toFixed(3)}cqh;${o.np?'white-space:pre;':''}line-height:${o.lh?(o.lh*100).toFixed(3)+'cqh':1.3};color:${esc(o.color||'#222')};font-family:${esc((o.fam||ffCss(o.ff)).replace(/"/g,"'"))};${o.bold?'font-weight:700;':''}${o.bg?`background:${esc(o.bg)};`:''}">${o.rich?richHtml(o.rich):esc(o.text).replace(/\n/g,'<br>')}</div>`;}
+  else if(o.t==='tx'&&(o.text||o.rich)){if(o.ff==='hand'||o.ff==='mono')handFont();if(o.fam)gFont(o.fam);h+=`<div class="f" style="left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;font-size:${(o.fs*100).toFixed(3)}cqh;${o.ls?`letter-spacing:${+o.ls}em;`:''}${o.np?'white-space:pre;':''}line-height:${o.lh?(o.lh*100).toFixed(3)+'cqh':1.3};color:${esc(o.color||'#222')};font-family:${esc((o.fam||ffCss(o.ff)).replace(/"/g,"'"))};${o.bold?'font-weight:700;':''}${o.bg?`background:${esc(o.bg)};`:''}">${o.rich?richHtml(o.rich):esc(o.text).replace(/\n/g,'<br>')}</div>`;}
   else if(o.t==='note'&&o.text)h+=`<div class="nt" title="${esc(o.text)}" style="left:${o.x*100}%;top:${o.y*100}%;background:${esc(o.c||NOTEC[0])}">${esc(o.text).replace(/\n/g,'<br>')}</div>`;
   else if(o.t==='pen')svg+=`<path d="${penD(o)}" stroke="${esc(o.c)}" stroke-width="${((o.w||.0035)*1000).toFixed(2)}" fill="none" stroke-linecap="round" stroke-linejoin="round" style="opacity:${o.o||1}"/>`;
 });return wo+mk+(svg?`<svg viewBox="0 0 1000 1000" preserveAspectRatio="none">${svg}</svg>`:'')+h;};
 const pos=r=>`left:${(r[0]*100).toFixed(3)}%;top:${(r[1]*100).toFixed(3)}%;width:${((r[2]-r[0])*100).toFixed(3)}%;height:${((r[3]-r[1])*100).toFixed(3)}%`;
-const hand=t=>t==='img'?'<b class="k91-h" data-h="se"></b><b class="k91-h" data-h="nw"></b><b class="k91-h" data-h="ne"></b><b class="k91-h" data-h="sw"></b>':'<b class="k91-h k93-hw" data-h="e" aria-label="Élargir ou rétrécir"></b><b class="k91-h k93-hw" data-h="w" aria-label="Élargir ou rétrécir"></b><b class="k91-h k121-mv" data-h="mv"><span class="ms">open_with</span><em>Déplacer</em></b>';
+const hand=t=>t==='img'?'<b class="k91-h" data-h="se"></b><b class="k91-h" data-h="nw"></b><b class="k91-h" data-h="ne"></b><b class="k91-h" data-h="sw"></b>':'<b class="k91-h k93-hw" data-h="e" aria-label="Élargir ou rétrécir"></b><b class="k91-h k93-hw" data-h="w" aria-label="Élargir ou rétrécir"></b><b class="k91-h k121-mv" data-h="mv" aria-label="Déplacer"><span class="ms">open_with</span><em>Déplacer</em></b>';
 /* ═════ v140 (12 déc. 2026) : une seule couleur à la fois ═════
    Trois surlignages pouvaient se superposer : celui du PDF d'origine (annotation dessinée dans l'image de la page), celui de la question, et le mien
    → jaune sur jaune = orange, bleu sur jaune = encore jaune. Maintenant : le mien d'abord, puis celui de la question, puis celui du PDF ; ce qui est dessous est découpé. */
@@ -1940,9 +2003,9 @@ function txTool(doc,o,d,rg,tool){
   edSave();if(ED.editId!==o.id)edDrawPage(doc,o.p);
 }
 function hlCut0(el){
-  const mine=el._hlR||[],an=el.querySelectorAll('.k140-an>i'),ref=el.querySelectorAll('.kst-ov .kst-hl:not(.srch),.ca-ov .ca-mk:not(.ca-hit)');
-  if(!mine.length&&!an.length&&!el._hcut)return;el._hcut=mine.length||an.length;
-  ref.forEach(x=>hlMask(x,mine));
+  const mine=el._hlR||[],an=el.querySelectorAll('.k140-an>i'),ref=el.querySelectorAll('.kst-ov .kst-hl:not(.srch),.ca-ov .ca-mk:not(.ca-hit)'),rf=el.dataset.p?rfOf(el):[];
+  if(!mine.length&&!an.length&&!rf.length&&!el._hcut)return;el._hcut=mine.length||an.length||rf.length;const cu=rf.length?mine.concat(rf):mine;
+  ref.forEach(x=>hlMask(x,cu));
   if(an.length){const C=mine.concat([...ref].filter(x=>!x.classList.contains('user')).map(stR));an.forEach(x=>hlMask(x,C));}
 }
 /* ═════ v142 (12 déc. 2026) : surligneur bien visible dans les tableaux ═════
@@ -2127,6 +2190,7 @@ function natBox(el,R){
   el.querySelectorAll('.k91-ts-b,.k91-tb-b').forEach(d=>{if(d._bg0!=null){d.style.background=d._bg0;d._bg0=null;}
     if(!R.length)return;const b=d.getBoundingClientRect(),q=el.getBoundingClientRect(),r=[(b.left-q.left)/q.width,(b.top-q.top)/q.height,(b.right-q.left)/q.width,(b.bottom-q.top)/q.height],m=R.map(x=>rAnd(x,r)).filter(Boolean).reduce((s,x)=>s+(x[2]-x[0])*(x[3]-x[1]),0);
     if(m>(r[2]-r[0])*(r[3]-r[1])*.45){d._bg0=d.style.background;d.style.background=getComputedStyle(D.body).getPropertyValue('--k209-paper')||'#fff';}});
+  inkFix(el);
 }
 const NTT=new WeakMap(),natSoon=el=>{if(!el)return;clearTimeout(NTT.get(el));NTT.set(el,setTimeout(()=>natPaint(el).catch(e=>console.warn('[v209]',e)),30));};
 /* tous les surlignages (QCM : #kst, lecteur : #ca-viewer) viennent d'être cachés ou montrés */
@@ -2307,7 +2371,7 @@ const richHtml=R=>R.map(x=>{let c='';if(x.c)c+=`color:${x.c};`;if(x.b!=null)c+=`
 function richRead(d){const out=[];let st={};
   const add=(t,s)=>{const z=out[out.length-1],k=JSON.stringify(s);if(z&&z.k===k)z.t+=t;else out.push({k,t,s});};
   (function walk(n,s){n.childNodes.forEach((c,i)=>{if(c.nodeType===1&&c.classList&&c.classList.contains('k91-h'))return;   /* v140 : les poignées (Déplacer…) ne sont pas du texte */
-    if(c.nodeType===3){if(c.data)add(c.data.replace(/\u00a0/g,' '),s);}else if(c.nodeName==='BR'){if(c.nextSibling||c.parentNode!==d)add('\n',s);}else if(c.nodeType===1){let z=s;if(c.dataset&&c.dataset.r)try{z=JSON.parse(c.dataset.r);}catch(e){}if(/^(DIV|P)$/.test(c.nodeName)&&out.length)add('\n',z);walk(c,z);}});})(d,st);
+    if(c.nodeType===3){const t=c.data.replace(/\u200b/g,'');if(t)add(t.replace(/\u00a0/g,' '),s);}else if(c.nodeName==='BR'){if(c.nextSibling||c.parentNode!==d)add('\n',s);}else if(c.nodeType===1){let z=s;if(c.dataset&&c.dataset.r)try{z=JSON.parse(c.dataset.r);}catch(e){}if(/^(DIV|P)$/.test(c.nodeName)&&out.length)add('\n',z);walk(c,z);}});})(d,st);
   return out.map(x=>Object.assign({t:x.t},x.s));}
 async function ctBlocks(el){const T=await pageText(el.dataset.doc,+el.dataset.p);if(!T)return null;const cv=el.querySelector('canvas:not(.k91-bdc)');if(!cv||!cv.width)return null;return {T,X:pxData(cv)};}
 /* v101 : tout ce qu'on peut modifier dans une page — un cadre par texte, un cadre par photo (les mêmes pour l'affichage, le survol et le clic) */
@@ -2402,23 +2466,24 @@ async function ctText(el,x,y,mv){
   const b=ctHit(await ctList(el),x,y,'tx');
   if(!b)return edList(doc).some(o=>o.p===p&&o.t==='wo'&&o.rects.some(r=>inR(r,x,y)));
   const ws=b.lines.flatMap(l=>l.w);if(ws.some(w=>edList(doc).some(o=>o.p===p&&o.t==='wo'&&hitW(o,w))))return true;
-  const S=await wordStyles(el,doc,p,T),g=prepGroup(T,ws,S,X);if(!g)return false;
+  const S=await wordStyles(el,doc,p,T),SP=supsOf(T,ws),t9=SP.map(z=>z.k.t);SP.forEach(z=>{z.k.t+=[...z.w.t.trim()].map(c=>SUPC[c]).join('');});
+  const g=prepGroup(T,ws,S,X);SP.forEach((z,i)=>{z.k.t=t9[i];});if(!g)return false;
   /* v174 : ce texte est affiché traduit → c'est la traduction qu'on modifie (avant : retour brutal au texte d'origine) */
   let trd=null;const tsIt=TS.filter(t=>t.doc===doc&&t.p===p&&!t.off&&g.wi.some(i=>t.idx.includes(i)))[0],tds=tdState(),lgT=tsIt?tsIt.lang:tds&&tds[doc]?tds.lang:null;
   if(lgT){try{await translateGroups([g],lgT,null,TRS.eng);if(g.parts&&g.parts.some(x=>x.t.trim())){trd=g.parts;famOf(g.fnf||g.font,g.fn);}}catch(e){}}
   const body=ws.filter(w=>w!==g.bullet),bg=rgb(g.cover),id=uid();
   const {base,rich}=ctRich(g,trd);
-  const R=lineRects(T,body).map(r=>[r[0]-.002,r[1]-.0015,r[2]+.002,r[3]+.0015]);
+  const R=lineRects(T,body).concat(SP.map(z=>[z.w.x0,z.w.y0,z.w.x1,z.w.y1])).map(r=>[r[0]-.002,r[1]-.0015,r[2]+.002,r[3]+.0015]);
   edPush(doc);ED.undo[ED.undo.length-1].g=id;
   /* v140 : surligné / souligné / barré / gras déjà posés sur ces mots → ils passent DANS le texte (et restent modifiables) */
   ctMarks(doc,p,T,g.bullet?body.concat([g.bullet]):body,body,R);
   edAdd(doc,{t:'wo',p,rects:R,bg,g:id},true);
   const room=g.nLines===1?Math.min(.97,Math.max(roomRight(X,T,g),g.r[2]+.004)):Math.min(.98,g.r[2]+.008);
   const t0=rich.map(r=>r.t).join('');
-  const o=edAdd(doc,{t:'tx',p,x:g.r[0],y:g.r[1]-(g.pitch-g.h*1.1)*(g.nLines>1?.5:0)*.6,w:room-g.r[0],h:Math.max(g.h*1.15,g.r[3]-g.r[1]),text:t0,rich,fs:g.h*(famOf(g.fnf||g.font,g.fn)?.995:.97),lh:g.nLines>1?g.pitch:g.h*1.2,color:base,bold:rich.every(r=>r.b),ff:'doc',fam:famOf(g.fnf||g.font,g.fn)||famCss(g.font),g:id},true);o.o0=[o.x,o.y];if(g.nLines>1)o.wr=o.w;
+  const o=edAdd(doc,{t:'tx',p,x:g.r[0],y:g.r[1]-(g.pitch-g.h*1.1)*(g.nLines>1?.5:0)*.6,w:room-g.r[0],h:Math.max(g.h*1.15,g.r[3]-g.r[1]),text:t0,rich,fs:g.h*(famOf(g.fnf||g.font,g.fn)?.995:.97),lh:g.nLines>1?g.pitch:g.h*1.2,color:base,bold:rich.every(r=>r.b),ff:'doc',fam:famOf(g.fnf||g.font,g.fn)||famCss(g.font),g:id},true);o.o0=[o.x,o.y];if(g.nLines>1)o.wr=o.w;{const v=trd?0:spOf(T,body);if(v)o.ls=v;}
   if(tsIt){tsRemove(tsIt,true);sgSync(el);}
   webFonts();gFont(o.fam);
-  if(mv){if(g.nLines===1)o.w=Math.min(o.w,g.r[2]-g.r[0]+.014);o.x+=mv[0];o.y+=mv[1];edSave();edDraw(el);txTight(el,o,g.nLines);txHugOn(el,o);edSelect(doc,o.id);etoast('Texte déplacé');return true;}
+  if(mv){if(g.nLines===1)o.w=Math.min(o.w,g.r[2]-g.r[0]+.014);o.x+=mv[0];o.y+=mv[1];edSave();edDraw(el);txTight(el,o,g.nLines);txHugOn(el,o);if(mv[2])return true;edSelect(doc,o.id);etoast('Texte déplacé');return true;}
   o._t0=t0;ED.selId=o.id;ED.obPush=o.id;if(tsIt)TSBK.set(id,tsIt);edDraw(el);if(!trd)txTight(el,o,g.nLines);
   const at=trd?-1:ctChar(T,body,t0,x,y);
   setTimeout(()=>{txEdit(el,o);if(!caretTo(el,o,at))ctCaret(el,o,x,y);obarShow();},10);return true;
@@ -2523,13 +2588,15 @@ async function ctLift(el,r,mv){
     await page.render(ro).promise;
     const cv=el.querySelector('canvas:not(.k91-bdc)'),bg=rgb(ringBg(pxData(cv),r)),g=uid();
     edPush(doc);ED.undo[ED.undo.length-1].g=g;const M0=edList(doc).filter(m=>m.p===p&&!m.on&&['hl','ul','st'].includes(m.t)&&m.rects&&m.rects.every(q=>{const c=mid(q);return inR(r,c[0],c[1]);}));edAdd(doc,{t:'wo',p,rects:[[r[0]-.001,r[1]-.001,r[2]+.001,r[3]+.001]],bg,g,im:1},true);
-    const o=edAdd(doc,{t:'img',p,x:clamp(r[0]+(mv?mv[0]:0),-.1,.95),y:clamp(r[1]+(mv?mv[1]:0),-.1,.95),w:r[2]-r[0],h:r[3]-r[1],src:c.toDataURL('image/jpeg',.9),g},true);
+    const o=edAdd(doc,{t:'img',p,x:clamp(r[0]+(mv?mv[0]:0),-.1,.95),y:clamp(r[1]+(mv?mv[1]:0),-.1,.95),w:r[2]-r[0],h:r[3]-r[1],src:c.toDataURL('image/jpeg',.9),g,...(mv&&mv[2]?{dr:1}:{})},true);
     if(M0.length){const f=boxMap(r,obox(o));M0.forEach(m=>{m.rects=m.rects.map(f);m.on=o.id;});edSave();edDraw(el);}   /* v162 : ses surlignages partent avec elle */
+    if(mv&&mv[2])return;
     if(!mv)LIFT.set(o.id,[o.x,o.y,o.w,o.h]);
     edSelect(doc,o.id);etoast('Photo prête : glisse-la, tire un coin pour la taille, Suppr pour l’enlever',true);
   }catch(e){console.warn('[v96] photo',e);notify('Impossible de détacher cette photo','err');}
 }
 async function ctClick(el,x,y,quiet){
+  if(PUSH)await PUSH;
   const aq=aqAt(el,x,y);if(aq){if(!aq.del)kcAnnQ.edit(aq.q);return;}
   if(await ctText(el,x,y))return;
   const r=await ctImgAt(el,x,y);if(r){ctLift(el,r);return;}
@@ -3074,14 +3141,17 @@ D.addEventListener('pointerdown',e=>{if(SEL.el&&e.button===0&&!e.target.closest(
 /* clic hors de la page (et hors de la barre) → plus rien de sélectionné */
 D.addEventListener('pointerdown',e=>{if(!ED.selId||e.button!==0)return;if(e.target.closest&&e.target.closest('#k93-obar,.k91-pop,.k93-fpop,#ca-viewer .ca-page,#kst .kst-pg,.k94-pal,#k91-edtb,input[type=color]'))return;if(ED.editId)edFinish();edSelect(null);},true);
 /* v101 : double-clic = modifier le PDF (avant : traduction du mot). Tous les textes et toutes les photos sont encadrés, et celui qu'on a visé est déjà prêt */
+/* v231 : la page peut glisser entre les deux clics (un passage relié ouvre sa question) → on retient l'endroit visé au PREMIER appui */
+let PR1=null,PR2=null,EDAT=0;
+D.addEventListener('pointerdown',e=>{if(e.button!==0)return;const el=pageOf(e.target);PR1=PR2;PR2=Object.assign({el,tg:e.target,t:Date.now()},el?pagePt(el,e):{});},true);
 D.addEventListener('dblclick',e=>{
-  const el=pageOf(e.target);
+  const F=PR1&&PR1.el&&PR1.el.isConnected&&Date.now()-PR1.t<1100?PR1:null,el=!ED.on&&F?F.el:pageOf(e.target);
   /* v140 : double-clic dans le vide pendant qu'on modifie → retour à la lecture normale */
-  const quit=()=>{edFinish();if(ED.selId)edSelect(null);selClear();ED.on=false;ED.tool='sel';edToolbar();edBtn();D.querySelectorAll('.k96-hov').forEach(x=>x.remove());etoast('Modification terminée',true);};
+  const quit=()=>{if(Date.now()-EDAT<900)return;edFinish();if(ED.selId)edSelect(null);selClear();ED.on=false;ED.tool='sel';edToolbar();edBtn();D.querySelectorAll('.k96-hov').forEach(x=>x.remove());etoast('Modification terminée',true);};
   if(!el){if(ED.on&&!(VV()||{}).placing&&e.target.closest&&e.target.closest('#ca-viewer .ca-scroll,#kst-sc')&&!e.target.closest('button,input,.k91-edtb'))quit();return;}
   if((VV()||{}).placing||e.target.closest('.ca-mkx,.k166-b,.ca-qdl button'))return;
-  /* v229 : mode « Lire » → le double-clic modifie de nouveau le texte ou la photo visés ; le texte fini, on revient en lecture tout seul (un clic ou un glissé en lecture ne change toujours rien) */
-  if(!ED.on){lireEd(el,e);return;}
+  /* v231 : mode « Lire » → le double-clic ouvre « Modifier » et on y RESTE, même dans le vide (v229 : revenait en lecture tout seul, et rien dans le vide). Double-clic dans le vide ou ✓ : terminer */
+  if(!ED.on){lireEd(el,e,F);return;}
   if(e.target.closest('.k91-tx,.k91-img,.k91-note,.k91-pen'))return;
   {const b=$('k91-tsbar');if(b)b.remove();}
   let pt=pagePt(el,e);
@@ -3095,14 +3165,16 @@ D.addEventListener('dblclick',e=>{
   e.preventDefault();e.stopPropagation();selClear();D.querySelectorAll('#k91-trpop,.k91-hvb').forEach(x=>x.remove());
   if(ED.selId)edSelect(null);ED.on=true;ED.tool='ct';ED.back=bk;edToolbar();edBtn();ctClick(el,pt.x,pt.y,true);}
 },true);
-async function lireEd(el,e){
-  if(e.target.closest('.k91-img,.k91-note,.k91-pen'))return;   /* photo ajoutée = en grand, note = écrire : déjà fait au clic */
-  e.preventDefault();e.stopPropagation();const q=pagePt(el,e),doc=el.dataset.doc,x=e.target.closest('.k91-tx'),aq=x?null:aqAt(el,q.x,q.y);
+async function lireEd(el,e,F){
+  const tg=F&&F.tg.isConnected?F.tg:e.target;if(tg.closest('.k91-img,.k91-note,.k91-pen'))return;   /* photo ajoutée = en grand, note = écrire : déjà fait au clic */
+  e.preventDefault();e.stopPropagation();const q=F&&F.x!=null?F:pagePt(el,e),doc=el.dataset.doc,x=tg.closest('.k91-tx'),aq=x?null:aqAt(el,q.x,q.y);
   if(aq){if(!aq.del)kcAnnQ.edit(aq.q);return;}
-  const go=()=>{PD=null;selClear();D.querySelectorAll('#k91-trpop,.k91-hvb').forEach(k=>k.remove());{const b=$('k91-tsbar');if(b)b.remove();}if(ED.selId)edSelect(null);ED.on=true;ED.tool='ct';ED.back='lire';edToolbar();edBtn();};
-  if(x){const o=edList(doc).find(k=>k.id===x.dataset.id);if(!roObj(o)||o.t!=='tx')return;go();txEdit(el,o);ctCaret(el,o,q.x,q.y);obarShow();return;}
-  const L=await ctList(el);if(ED.on||!el.isConnected||!ctHit(L,q.x,q.y,'tx')&&!ctHit(L,q.x,q.y,'im'))return;   /* dans le vide : rien */
-  go();ctClick(el,q.x,q.y,true);
+  PD=null;selClear();D.querySelectorAll('#k91-trpop,.k91-hvb').forEach(k=>k.remove());{const b=$('k91-tsbar');if(b)b.remove();}if(ED.selId)edSelect(null);
+  ED.on=true;ED.tool='ct';ED.back=null;EDAT=Date.now();edToolbar();edBtn();
+  if(x){const o=edList(doc).find(k=>k.id===x.dataset.id);if(o&&o.t==='tx'){txEdit(el,o);ctCaret(el,o,q.x,q.y);obarShow();}return;}
+  const L=await ctList(el);if(!ED.on||!el.isConnected)return;
+  if(ctHit(L,q.x,q.y,'tx')||ctHit(L,q.x,q.y,'im'))ctClick(el,q.x,q.y,true);
+  else etoast('Tu peux modifier : clique sur un texte ou une photo. Double-clic à côté pour finir',true);
 }
 function undoClk(c){if(!c||!c.u||ED.undo.length!==c.u)return;const h=ED.undo.pop();VV().P.ed[h.doc]=unsnap(h.list);edSave();edDrawDoc(h.doc);edTbState();const t=HOST()&&HOST().querySelector('.k93-toast');if(t)t.classList.remove('on');}
 /* traduction au survol (option) */
@@ -3125,30 +3197,74 @@ function hoverTr(e){
 }
 
 /* écrire dans un texte ajouté (double-clic, ou tout de suite après l'avoir posé) */
-let EDF=null;
+let EDF=null,PUSH=null;
+/* ═════ v231 : un texte devenu plus long ne passe plus sur la suite ═════
+   Ce qui est dessous dans la même colonne (textes, traits, photos) descend de ce qu'il faut. Les blancs entre les paragraphes absorbent le décalage, tous un peu, et on s'arrête dès que c'est gagné ;
+   sinon la marge du bas sert aussi. Pas la place, ou case de couleur derrière les textes (tableau) → on le dit, rien ne bouge.
+   Tout tient dans la même étape d'annulation que le texte. b0 = bas du texte avant qu'on écrive. */
+async function pushDown(el,o,b0,H0){
+  const doc=el.dataset.doc,p=+el.dataset.p,B=await ctBlocks(el);if(!B||!B.X.d)return;const {T,X}=B,b1=o.y+o.h,lh=o.lh||o.fs*1.25;b0=Math.max(b0,o.y+H0);const sh=b1-b0;if(sh<.003)return;
+  const base=(await ctList(el)).map(k=>({k,x0:k.x0,y0:k.y0,x1:k.x1,y1:k.y1})).concat(edList(doc).filter(k=>k.p===p&&k.id!==o.id&&(k.t==='tx'&&String(k.text||'').trim()||k.t==='img')).map(k=>{const q=k.t==='tx'?txBox(doc,k):obox(k);return {o:k,x0:q[0],y0:q[1],x1:q[2],y1:q[3]};})).filter(k=>k.y0>b0-.006&&k.y1>b0);
+  const col=L=>{let x0=o.x,x1=o.x+o.w;const out=[];L.slice().sort((a,c)=>a.y0-c.y0).forEach(k=>{if(k.x0>x1-.003||k.x1<x0+.003)return;x0=Math.min(x0,k.x0);x1=Math.max(x1,k.x1);out.push(k);});return {out,x0,x1};};
+  let C=col(base);if(!C.out.length||C.out[0].y0-b1>=Math.min(C.out[0].y0-b0,lh*.8))return;
+  /* traits et petits dessins de la colonne, en dehors des textes */
+  const tb=T.lines.map(l=>[l.x0-.003,l.y0-.002,l.x1+.003,l.y1+.002]).concat(base.map(k=>[k.x0-.002,k.y0-.002,k.x1+.002,k.y1+.002])),bg=modeColor(boxPx(X,C.x0,b0+.0005,C.x1,b0+Math.max(.003,lh*.2),200)),hold=edList(doc).filter(k=>k.p===p&&k.t==='wo').flatMap(k=>k.rects),
+    lowE=Math.min(.99,Math.max(...C.out.map(k=>k.y1))+.004);let bad=false;const dr=[];{let cur=null;const W=X.w,H=X.h;
+    for(let y=Math.floor(b0*H);y<=lowE*H;y++){let a=-1,z=-1;const fy=y/H,S=tb.filter(r=>fy>=r[1]&&fy<=r[3]),HD=hold.filter(r=>fy>=r[1]&&fy<=r[3]);
+      for(let x=Math.floor(C.x0*W);x<=Math.min(W-1,Math.ceil(C.x1*W));x++){const i=(y*W+x)*4;if(Math.abs(X.d[i]-bg[0])+Math.abs(X.d[i+1]-bg[1])+Math.abs(X.d[i+2]-bg[2])<36)continue;const fx=x/W;if(S.some(r=>fx>=r[0]&&fx<=r[2])||HD.some(r=>fx>=r[0]&&fx<=r[2]))continue;if(a<0)a=x;z=x;}
+      if(a>=0&&z>=0){while(z<W-1){const i=(y*W+z+1)*4;if(Math.abs(X.d[i]-bg[0])+Math.abs(X.d[i+1]-bg[1])+Math.abs(X.d[i+2]-bg[2])<36)break;z++;}
+        if(cur&&y-cur[3]<4){cur[0]=Math.min(cur[0],a);cur[2]=Math.max(cur[2],z);cur[3]=y;}else dr.push(cur=[a,y,z,y]);}}
+    dr.forEach(r=>{r[0]=(r[0]-1)/W;r[1]=(r[1]-1)/H;r[2]=(r[2]+2)/W;r[3]=(r[3]+2)/H;if(r[3]-r[1]>.09||tb.some(t=>t[0]<r[2]-.004&&t[2]>r[0]+.004&&t[1]<r[3]-.002&&t[3]>r[1]+.002&&(r[3]-r[1])>.006))bad=true;});}
+  if(!bad){C=col(base.concat(dr.map(r=>({r,x0:r[0],y0:r[1],x1:r[2],y1:r[3]}))));
+    /* e = ce que chaque blanc peut perdre */
+    let low=b0,E=0;const A=C.out.map(k=>{const g=Math.max(0,k.y0-low),e=Math.max(0,g-lh*.42);low=Math.max(low,k.y1);return {k,e};});let n=A.length,q=0,ok=false;
+    for(let i=0;i<A.length;i++){E+=A[i].e;if(E*.42>=sh){n=i;q=sh/E;ok=true;break;}}
+    if(!ok){const room=Math.max(0,.975-low);q=room>=sh?0:E>0?(sh-room)/E:9;if(q>.85)bad=true;}
+    if(n>60)bad=true;
+    if(!bad){const u=ED.undo.length;let d=sh;
+      for(let i=0;i<n;i++){d-=A[i].e*q;const k=A[i].k;if(d<.0008)break;
+        if(k.o){const L=attList(doc,k.o),b=obox(k.o);k.o.y+=d;attMove(doc,k.o,L,b);}
+        else if(k.r)await ctLift(el,k.r,[0,d,1]);
+        else if(k.k.t==='im')await ctLift(el,k.k.r,[0,d,1]);
+        else{const l=k.k.lines[0];await ctText(el,(l.x0+Math.min(l.x1,l.x0+.04))/2,(l.y0+l.y1)/2,[0,d,1]);}}
+      ED.undo.length=Math.min(ED.undo.length,u);edSave();if(!ED.editId)edDraw(el);edTbState();etoast('Le texte du dessous est descendu pour laisser la place');return;}}
+  etoast('Ton texte est plus long que la place : élargis-le avec les poignées des côtés, ou déplace le texte du dessous');
+}
 function edFinish(){if(EDF){const f=EDF;EDF=null;f();}}
 function txEdit(el,o){
-  if(ED.editId===o.id)return;edFinish();
+  if(ED.editId===o.id)return;edFinish();if(PUSH){PUSH.then(()=>{if(edList(el.dataset.doc).includes(o)&&!ED.editId){txEdit(el,o);obarShow();}});return;}
   ED.editId=o.id;ED.selId=o.id;edDraw(el);
   const d=el.querySelector(`.k91-tx[data-id="${o.id}"]`);if(!d){ED.editId=null;return;}
   d.querySelectorAll('.k91-h,.k93-ph').forEach(x=>x.remove());
-  d.contentEditable='true';d.spellcheck=false;d.focus({preventScroll:true});caretEnd(d);
+  /* v231 : zone encore vide = « Écris ici » en gris ; le caractère invisible \u200b garde le curseur dans la zone (enlevé dès la première lettre) */
+  const bare=()=>{let t='';(function w(x){for(const c of x.childNodes){if(c.nodeType===3)t+=c.data;else if(c.nodeName==='BR')t+='\n';else if(c.nodeType===1&&!c.classList.contains('k91-h'))w(c);}})(d);return t.replace(/\u200b/g,'');};
+  const empty=()=>{const t=bare();if(!t.replace(/\n/g,'')){d.classList.add('k231-nv');d.dataset.ph='Écris ici';if(!d.textContent.includes('\u200b')){[...d.childNodes].forEach(c=>{if(!(c.classList&&c.classList.contains('k91-h')))c.remove();});const z=D.createTextNode('\u200b');d.insertBefore(z,d.firstChild);const r=D.createRange();r.setStart(z,1);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);}return;}
+    d.classList.remove('k231-nv');const W=D.createTreeWalker(d,NodeFilter.SHOW_TEXT),A=[];while(W.nextNode())if(W.currentNode.data.includes('\u200b'))A.push(W.currentNode);
+    A.forEach(n=>{const s=getSelection(),k=s.anchorNode===n?s.anchorOffset-(n.data.slice(0,s.anchorOffset).split('\u200b').length-1):-1;n.data=n.data.replace(/\u200b/g,'');if(k>=0){const r=D.createRange();r.setStart(n,Math.min(k,n.data.length));r.collapse(true);s.removeAllRanges();s.addRange(r);}});};
+  const cov=o.g&&edList(el.dataset.doc).find(k=>k.t==='wo'&&k.g===o.g),H0=o.h;d.style.setProperty('--k231-bg',o.bg||cov&&cov.bg||'rgba(255,255,255,.96)');
+  d.contentEditable='true';d.spellcheck=false;d.focus({preventScroll:true});caretEnd(d);if(!o.text)empty();
   /* v114 : poignées de largeur aussi pendant qu'on écrit, et la case s'élargit toute seule tant que le texte tenait sur ses lignes */
   d.insertAdjacentHTML('beforeend',hand('tx').replace(/<b /g,'<b contenteditable="false" '));
-  {const n=+(localStorage.getItem('kp_k121_hint')||0);if(n<3){try{localStorage.setItem('kp_k121_hint',String(n+1));}catch(_){}etoast('Écris directement · poignée ✥ en haut = déplacer · côtés = élargir',true);}}
+  {const n=+(localStorage.getItem('kp_k121_hint')||0);if(n<3){try{localStorage.setItem('kp_k121_hint',String(n+1));}catch(_){}etoast('Écris directement · rond bleu à côté = déplacer · côtés = élargir',true);}}
   /* v209 : le cadre suit chaque lettre. Un vieux texte déjà coupé en lignes garde sa largeur de coupe. */
   if(!o.wm&&!o.wr&&!o.np){const st=d.style,w0=st.width;st.whiteSpace='pre';st.width='max-content';const n=d.getBoundingClientRect().width/el.getBoundingClientRect().width;st.width=w0;st.whiteSpace='';if(n>o.w+.012&&o.w>.05)o.wr=o.w;}
-  txHugOn(el,o);d.addEventListener('input',()=>txHug(el,o,d));
+  txHugOn(el,o);let hugT=0;d.addEventListener('input',ev=>{d.classList.add('k231-ty');if(!ev.isComposing)empty();txHug(el,o,d);});
+  d.addEventListener('compositionstart',()=>d.classList.remove('k231-nv'));d.addEventListener('compositionend',()=>{empty();txHug(el,o,d);});
+  d.addEventListener('pointermove',()=>d.classList.remove('k231-ty'));
+  /* v231 : virgule tapée juste avant un mot (« et |je ») → « et, je » au lieu de « et ,je » */
+  d.addEventListener('beforeinput',ev=>{if(ev.inputType!=='insertText'||ev.data!==',')return;const s=getSelection(),n=s&&s.isCollapsed&&s.anchorNode;if(!n||n.nodeType!==3)return;
+    const k=s.anchorOffset;if(/[\p{L}\p{N})»”"’']$/u.test(n.data.slice(0,k).replace(/[ \u00a0]$/,''))&&/[ \u00a0]$/.test(n.data.slice(0,k))&&/^[\p{L}\p{N}(«“"]/u.test(n.data.slice(k))){ev.preventDefault();const r=D.createRange();r.setStart(n,k-1);r.setEnd(n,k);s.removeAllRanges();s.addRange(r);D.execCommand('insertText',false,', ');}});
   const done=()=>{if(ED.editId!==o.id)return;ED.editId=null;d.querySelectorAll('.k91-h').forEach(x=>x.remove());
-    if(ED.back){const b=ED.back;ED.back=null;if(b==='lire'){ED.on=false;setTimeout(()=>{edToolbar();edBtn();},0);}else if(ED.on&&ED.tool==='ct'){ED.tool=b;setTimeout(edToolbar,0);}}   /* v162 : après la correction, on retrouve le surligneur */
-    const t=d.innerText.replace(/ /g,' ').replace(/\n$/,'');d.contentEditable='false';
+    if(ED.back){const b=ED.back;ED.back=null;if(ED.on&&ED.tool==='ct'){ED.tool=b;setTimeout(edToolbar,0);}}   /* v162 : après la correction, on retrouve le surligneur */
+    const t=d.innerText.replace(/\u200b/g,'').replace(/\u00a0/g,' ').replace(/\n$/,'');d.contentEditable='false';d.classList.remove('k231-nv','k231-ty');
     if(o.rich&&d)o.rich=richRead(d).map(r=>{delete r.k;return r;});
     if(t!==o.text){if(ED.obPush!==o.id){edPush(el.dataset.doc);ED.obPush=o.id;}o.text=t;if(o.rich)o.rich=richRead(d);}
     if(o.g&&o._t0!=null&&t.replace(/\s+/g,' ').trim()===o._t0.replace(/\s+/g,' ').trim()){   /* rien changé : on remet le texte d'origine du PDF */
       const g=o.g,u=ED.undo[ED.undo.length-1],mine=u&&u.g===g;VV().P.ed[el.dataset.doc]=mine?unsnap(u.list):edList(el.dataset.doc).filter(x=>x.g!==g);ED.selId=null;obarClose();edSave();edDraw(el);if(mine)ED.undo.pop();edTbState();const bk=TSBK.get(g);TSBK.delete(g);if(bk&&!TS.includes(bk)){TS.push(bk);tsDraw(bk);}return;}
     delete o._t0;
     if(!o.text.trim()){VV().P.ed[el.dataset.doc]=edList(el.dataset.doc).filter(x=>x.id!==o.id);if(ED.selId===o.id){ED.selId=null;obarClose();}}
-    edDraw(el);if(edList(el.dataset.doc).includes(o))txHug(el,o);edSave();if(ED.selId===o.id)obarShow();};
+    edDraw(el);const kept=edList(el.dataset.doc).includes(o);if(kept)txHug(el,o);edSave();if(ED.selId===o.id)obarShow();
+    if(kept&&o.g&&o.h>H0+.003)PUSH=pushDown(el,o,cov?Math.max(...cov.rects.map(r=>r[3])):o.y+H0,H0).catch(e=>console.warn('[v231] textes du dessous',e)).finally(()=>{PUSH=null;});};
   EDF=done;
   d.addEventListener('focusout',ev=>{const to=ev.relatedTarget;if(to&&to.closest&&to.closest('#k93-obar,.k93-fpop'))return;setTimeout(()=>{const a=D.activeElement;if(a===d||(a&&a.closest&&a.closest('#k93-obar,.k93-fpop'))||D.querySelector('.k93-fpop'))return;if(EDF===done)edFinish();},80);});
   d.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape'||(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey))){ev.preventDefault();d.blur();if(EDF===done)edFinish();}});
@@ -3196,7 +3312,7 @@ function pngBlob(src){return new Promise((ok,ko)=>{const im=new Image();im.onloa
 function clipCopy(s,cut){
   const o=JSON.parse(JSON.stringify(s.o));delete o.g;delete o._t0;delete o.zoom;CLIP={o,doc:s.doc,cut:!!cut,n:0};
   try{if(o.t==='img'&&window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write)navigator.clipboard.write([new ClipboardItem({'image/png':pngBlob(o.src)})]).catch(()=>{});
-    else if(o.t!=='pen'&&o.text&&navigator.clipboard)navigator.clipboard.writeText(o.text).catch(()=>{});}catch(e){}
+    else if(navigator.clipboard){const C=CLIP;navigator.clipboard.writeText(o.t!=='pen'&&o.text||'\u200b').catch(()=>{C.nc=1;});}}catch(e){CLIP.nc=1;}   /* v231 : nc = le presse-papiers de l'ordinateur n'a pas pu être changé */
   if(o.t==='img'&&!CLIP.dim)pngBlob(o.src).catch(()=>{});
   const f=o.t==='note'||o.t==='img'?'e':'';
   if(cut){LIFT.delete(s.o.id);edDel(s.doc,s.o.id,true);obarClose();etoast(`${CLN[o.t]} coupé${f} : va où tu veux, puis ⌘/Ctrl + V`);}
@@ -3213,6 +3329,33 @@ function clipPaste(el,fx,fy){
     else{const sc=scrollerOf(doc),b=el.getBoundingClientRect(),my=sc?(sc.getBoundingClientRect().top+sc.clientHeight/2-b.top)/b.height:.3;o.x=clamp(o.x,0,Math.max(0,1-o.w));o.y=clamp(my-h/2,0,Math.max(0,1-h));}}
   const n=edAdd(doc,o);edSelect(doc,n.id);etoast(`${CLN[o.t]} collé${o.t==='note'||o.t==='img'?'e':''} page ${p}`);
 }
+/* ═════ v231 : coller du texte sur une page ═════
+   Écrit comme le texte du document le plus proche (taille, police, couleur), à la largeur qui reste ; jamais posé sur un texte ou une image : la place libre la plus proche. */
+const cleanTxt=t=>String(t).replace(/\r\n?/g,'\n').replace(/[\u200b\ufeff]/g,'').replace(/\u00a0/g,' ').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+function mouseAt(){const m=MENU_AT;MENU_AT=null;if(m&&m.el.isConnected)return m;if(!MKP)return null;const t=D.elementFromPoint(MKP[0],MKP[1]),pg=t&&pageOf(t);if(!pg)return null;const b=pg.getBoundingClientRect();return {el:pg,x:(MKP[0]-b.left)/b.width,y:(MKP[1]-b.top)/b.height};}
+async function pasteText(t,at){
+  const V=VV(),el=at&&at.el||curPage();if(!V||!el)return;if(t.length>12000)t=t.slice(0,12000);
+  const doc=el.dataset.doc,p=+el.dataset.p,sc=scrollerOf(doc),b=el.getBoundingClientRect(),x=clamp(at?at.x:.12,.02,.9),y=clamp(at?at.y:sc?(sc.getBoundingClientRect().top+sc.clientHeight*.4-b.top)/b.height:.3,.01,.96);
+  let st={fs:ED.tx.fs,color:'#222',fam:'',lh:0},T=null,g=null;
+  try{T=await pageText(doc,p);const near=T&&T.lines.filter(l=>l.w.length&&String(l.t||'').trim().length>3).sort((a,c)=>{const d=l=>Math.max(0,l.x0-x,x-l.x1)*.7+Math.abs((l.y0+l.y1)/2-y);return d(a)-d(c);})[0];
+    if(near){const B=await ctBlocks(el);g=B&&prepGroup(T,near.w,await wordStyles(el,doc,p,T),B.X);
+      if(g){const r=ctRich(g,null);st={fs:g.h*(famOf(g.fnf||g.font,g.fn)?.995:.97),color:r.base,fam:famOf(g.fnf||g.font,g.fn)||famCss(g.font),lh:g.h*1.28};{const q=rgbA(r.base);if(q[0]*.3+q[1]*.59+q[2]*.11>200)st.color='#222222';}}}}catch(e){console.warn('[v231] style du texte collé',e);}
+  /* largeur : jusqu'au bord droit du texte de la page */
+  const xs=T?T.lines.map(l=>l.x1).sort((a,c)=>a-c):[],right=clamp(xs.length?xs[Math.floor(xs.length*.95)]:.94,Math.min(.97,x+.22),.97);
+  edPush(doc);const o=edAdd(doc,{t:'tx',p,x:Math.min(x,.8),y,w:.1,h:st.fs*1.3,text:t,fs:st.fs,color:st.color,ff:'doc',fam:st.fam||undefined,lh:st.lh||undefined,bold:false},true);
+  if(!o.fam)delete o.fam;if(!o.lh)delete o.lh;o.wr=Math.max(.12,right-o.x);if(o.fam){webFonts();gFont(o.fam);}
+  edDraw(el);txHugOn(el,o);
+  /* place libre */
+  const OC=(T?T.lines.map(l=>[l.x0,l.y0,l.x1,l.y1]):[]).concat(edList(doc).filter(k=>k.p===p&&k.id!==o.id&&(k.t==='tx'||k.t==='img')).map(obox),await pageImgs(doc,p).then(I=>I.filter(r=>(r[2]-r[0])*(r[3]-r[1])<.7)).catch(()=>[]));
+  /* un trait ou un cadre dessiné occupe aussi la place */
+  const X=pxData(el.querySelector('canvas:not(.k91-bdc)')),RK=new Map(),rule=y=>{const k=Math.round(y*X.h);if(RK.has(k))return RK.get(k);let v=false;if(X.d&&k>=0&&k<X.h){const a=Math.floor(o.x*X.w),b=Math.min(X.w-1,Math.floor((o.x+o.w)*X.w)),n=[];for(let x=a;x<=b;x+=3){const i=(k*X.w+x)*4;n.push([X.d[i],X.d[i+1],X.d[i+2]]);}const m0=modeColor(boxPx(X,o.x,Math.max(0,y-.01),o.x+o.w,Math.min(1,y+.01),200));v=n.filter(c=>dst(c,m0)>30).length>n.length*.25;}RK.set(k,v);return v;};
+  const free=q=>{if(!(q>=.005&&q+o.h<=.99)||OC.some(r=>r[0]<o.x+o.w-.002&&r[2]>o.x+.002&&r[1]<q+o.h+.002&&r[3]>q-.002))return false;if(X&&X.d)for(let y=q;y<=q+o.h;y+=1/X.h)if(rule(y))return false;return true;};let y0=null;
+  if(edList(doc).includes(o)){for(let k=0;k<1&&y0==null;k+=.004){if(free(o.y+k))y0=o.y+k;else if(free(o.y-k))y0=o.y-k;}
+    if(y0!=null)o.y=y0;else{o.y=clamp(o.y,.005,Math.max(.005,.99-o.h));o.bg='#ffffff';}
+    ED.selId=null;edDraw(el);txHug(el,o);edSave();edSelect(doc,o.id);
+    const d=el.querySelector(`.k91-tx[data-id="${o.id}"]`),S=sc&&sc.getBoundingClientRect(),r=d&&d.getBoundingClientRect();if(r&&S&&(r.top<S.top+60||r.bottom>S.bottom-20))try{d.scrollIntoView({block:'center',behavior:'smooth'});}catch(_){}
+    etoast('Texte collé : glisse-le où tu veux, double-clic pour l’écrire');}
+}
 /* coller une capture d'écran */
 D.addEventListener('paste',async e=>{
   if(!HOST()||e.defaultPrevented)return;
@@ -3222,7 +3365,12 @@ D.addEventListener('paste',async e=>{
   if([...D.querySelectorAll('.kc-dlg,.mbg.open,.modal.open,#knt-w')].some(x=>x.getClientRects().length))return;   /* une fenêtre est ouverte par-dessus : c'est elle qui reçoit l'image */
   if(!$('ca-viewer')&&!ED.on&&!CLIP&&!it)return;
   clearTimeout(PASTET);
-  if(!it){if(CLIP){e.preventDefault();clipPaste();}return;}
+  if(!it){
+    /* v231 : du texte copié ailleurs (site, Word, autre page) se colle aussi : nouvelle zone de texte sous la souris */
+    const t=cleanTxt(e.clipboardData&&e.clipboardData.getData('text/plain')||'');
+    if(CLIP&&(!t||CLIP.nc||t===cleanTxt(CLIP.o.text||''))){e.preventDefault();clipPaste();}
+    else if(t){const at=mouseAt();if(at||ED.on||$('ca-viewer')){e.preventDefault();pasteText(t,at);}}
+    return;}
   e.preventDefault();const f=it.getAsFile();if(!f){if(CLIP)clipPaste();return;}
   const src=await readImg(f);
   /* l'image du presse-papiers est celle qu'on vient de copier ici → on colle l'objet (même taille) ; sinon c'est une nouvelle capture */

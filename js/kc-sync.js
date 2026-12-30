@@ -86,7 +86,7 @@ function mMaps(a,b,mine){
    Toute liste d'objets avec un `id` (ou `ts`) est réunie élément par élément, en comparant avec la dernière version commune (kp_sync_b_<clé> = {id: empreinte}) :
    ajouté d'un côté → gardé ; supprimé d'un côté et pas touché de l'autre → supprimé ; supprimé ici mais modifié là-bas → gardé ;
    modifié des deux côtés → le plus récent. Sans version commune (1re connexion) : on garde tout. Marche aussi pour toute nouvelle liste ajoutée au site. */
-const OBJ=/^(kcu_diff|kcu_qstats|kcu_fc_spaced|kcu_fav|kcu_boycott|kcu_archived|kcu_kc|kcu_img_prog|kp_plans|kp_rp_log|kp_rp_st|kp_rp_x|kp_rp_xt|kp_pdf_kind|kp_resumes|kp_ah_done|kp_favs|kp_ann_lk|kp_exo_lv|kp_exo_h|kp_exo_cit|kp_exo_cits|kp_copies|kp_papiers|kp_palais)$/;
+const OBJ=/^(kcu_diff|kcu_qstats|kcu_fc_spaced|kcu_fav|kcu_boycott|kcu_archived|kcu_kc|kcu_img_prog|kp_plans|kp_rp_log|kp_rp_st|kp_rp_x|kp_rp_xt|kp_pdf_kind|kp_resumes|kp_ah_done|kp_favs|kp_ann_lk|kp_exo_lv|kp_exo_h|kp_exo_cit|kp_exo_cits|kp_copies|kp_papiers|kp_palais|kcu_qhl)$/;
 const NOLIST=/^(kcu_city$|kcu_resume$|kcu_maps$|kcu_maps_trash$|kcu_map_|kimg_)/;
 const isO=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const idOf=x=>isO(x)?(x.id!=null?String(x.id):x.ts!=null?'t'+x.ts:null):null;
@@ -173,7 +173,9 @@ async function fpOf(buf){const u=new Uint8Array(buf),n=u.length;if(n<=262144)ret
   const s=new Uint8Array(196608);s.set(u.subarray(0,65536),0);s.set(u.subarray((n>>1)-32768,(n>>1)+32768),65536);s.set(u.subarray(n-65536),131072);return n+':'+(await sha(s)).slice(0,16);}
 async function gz(str){if(!W.CompressionStream)return {b:new Blob([str],{type:'text/plain'}),z:0};
   return {b:await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob(),z:1};}
-async function ungz(blob,z){if(!z)return blob.text();return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();}
+async function ungz(blob,z){if(!z)return blob.text();
+  if(!W.DecompressionStream){const F=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm');return new TextDecoder().decode(F.gunzipSync(new Uint8Array(await blob.arrayBuffer())));}   /* v231 : iPhone avant iOS 16.4 */
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();}
 const isBin=v=>v instanceof ArrayBuffer||ArrayBuffer.isView(v)||(typeof Blob!=='undefined'&&v instanceof Blob);
 const isPlain=v=>v&&typeof v==='object'&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
 function open(db,create){return new Promise((res,rej)=>{const S=SDB[db];let r;try{r=create?indexedDB.open(db,S.v):indexedDB.open(db);}catch(e){rej(e);return;}
@@ -261,14 +263,14 @@ async function catchUp(part){
 let late0=0,softOnce=false;const CLR={};
 async function push(){
   const c=sb(),u=me();if(!c||!u||!linked()||M.uid!==u.id)return false;
-  const keys=Object.keys(DIRTY).filter(k=>pulledOnce||!(BOOT[k]||(MERGE[k]&&!softOnce)));if(!keys.length)return true;
+  const keys=Object.keys(DIRTY).filter(k=>pulledOnce||!(BOOT[k]||(MERGE[k]&&!softOnce)));const BAD=M.bad||(M.bad={});if(!keys.length)return true;
   const big=keys.filter(k=>k.startsWith('idb|')),small=keys.filter(k=>!k.startsWith('idb|'));
   let n=0,bad=null,row=0;                /* v204 : un fichier impossible à envoyer (PDF trop gros…) ne bloque plus tout le reste ; il est retenté la fois suivante */
   for(const grp of [small,big]){
     for(let i=0;i<grp.length;i+=(grp===big?1:25)){
       let part=grp.slice(i,i+(grp===big?1:25));const built=[];
       if(grp===small){const wait=await catchUp(part);part=part.filter(k=>!wait.has(k)&&DIRTY[k]);if(!part.length)continue;}
-      for(const k of part){const ts=DIRTY[k];try{const r=await buildRow(k,u.id);built.push({k,ts,r});row=0;}catch(e){console.warn('[sync] envoi',k,e);bad=bad||e;if(++row>=3&&!tooBig(e)){i=1e9;break;}}}
+      for(const k of part){const ts=DIRTY[k];try{const r=await buildRow(k,u.id);built.push({k,ts,r});row=0;delete BAD[k];}catch(e){console.warn('[sync] envoi',k,e);bad=bad||e;if(k.startsWith('idb|'))BAD[k]={big:tooBig(e)?1:0,at:Date.now(),nm:await docName(k)};if(++row>=3&&!tooBig(e)){i=1e9;break;}}}
       const rows=built.filter(x=>x.r&&!x.r.skip).map(x=>({user_id:u.id,k:x.k,v:x.r.v,sha:x.r.sha,size:x.r.size||0,deleted:!!x.r.deleted,dev:DEV}));
       if(rows.length){const {data,error}=await c.from(TABLE).upsert(rows,{onConflict:'user_id,k'}).select('k,updated_at');if(error)throw error;
         (data||[]).forEach(d=>{M.seen[d.k]=d.updated_at;});}
@@ -282,6 +284,7 @@ async function push(){
       if(stopped)return false;
     }
   }
+  Object.keys(BAD).forEach(k=>{if(!DIRTY[k])delete BAD[k];});tellBad();
   if(bad)throw tooBig(bad)?new Error('l’espace en ligne est plein ou un fichier est trop gros, mais le reste est bien envoyé'):bad;
   return true;
 }
@@ -330,6 +333,70 @@ function mapLeave(id,lost){
   const ix=J('kcu_maps',[]);if(!Array.isArray(ix))return;const i=ix.findIndex(m=>m&&m.id===id);if(i<0)return;
   const m=ix[i],d=J('kcu_map_'+id,null);if(d&&!mapGone(m,J('kcu_maps_del',{})||{}))lost.push({m,d,at:Date.now()});
   ix.splice(i,1);putKeep('kcu_maps',ix);DIRTY.kcu_maps=Date.now();saveDirty();mapsLive();
+}
+/* ── v231 : les documents (PDF, annales, sujets, sons) arrivent À PART ──
+   Avant : tout arrivait à la suite, par date. Sur un téléphone, un gros PDF interrompu (écran éteint, page quittée, mémoire pleine) bloquait tout ce qui venait après :
+   les matières « faites », les dossiers et les autres annales n'arrivaient jamais. Maintenant : d'abord tout le reste (quelques secondes), puis les documents
+   un par un, du plus petit au plus gros, pendant qu'on se sert du site. M.want = {clé: {at, n: essais, s: poids, nm: nom}} est gardé : on reprend où on en était.
+   Un document qui échoue 3 fois est mis de côté (bouton « Réessayer ») et ne bloque plus les autres. */
+const wantN=()=>M&&M.want?Object.keys(M.want).length:0;
+const KIND={'kineplus-cours-annales':'un PDF','kineplus-study':'le PDF d’un cours','kineplus_audio':'un enregistrement','kine-sujets':'un sujet','kine-schemas':'un schéma','kine-notes':'une note'};
+function nameIn(k,v){let n='';try{const f=JSON.parse(v).f||{};n=f.name&&f.name.i||f.title&&f.title.i||f.nm&&f.nm.i||'';}catch(e){}if(!n)try{const I=idbParse(k),c=(J('kcu_c',[])||[]).find(x=>x&&x.id===I.key);n=c?c.name:KIND[I.db]||'';}catch(e){}return String(n||'un document').slice(0,60);}
+async function docName(k){try{const I=idbParse(k),r=await idbDo(I.db,'readonly',s=>s.get(I.key)),c=(J('kcu_c',[])||[]).find(x=>x&&x.id===I.key);return String(r&&(r.name||r.title)||c&&c.name||KIND[I.db]||'un document').slice(0,60);}catch(e){return 'un document';}}
+function want(k,r,nm){const W0=M.want||(M.want={}),o=W0[k];if(!o||o.at!==r.updated_at)W0[k]={at:r.updated_at,n:0,s:+r.size||0,nm:nm||o&&o.nm||nameIn(k,r.v)};}
+/* true = document noté pour plus tard */
+function later(r,X){
+  const k=r.k;if(!k.startsWith('idb|'))return false;
+  if(r.deleted||M.seen[k]===r.updated_at||(r.dev===DEV&&!X.all)||(r.sha&&M.sh[k]===r.sha)){if(M.want)delete M.want[k];return false;}
+  if(!SDB[idbParse(k).db])return false;
+  if(DIRTY[k]){if(!BOOT[k])return false;delete DIRTY[k];delete BOOT[k];saveDirty();}
+  want(k,r);if(tms(r.updated_at)>tms(X.max))X.max=r.updated_at;return true;
+}
+let docB=false,docT=0,docHid=false,touchT=0,wake=null;
+const docTouch=ms=>{clearTimeout(touchT);touchT=setTimeout(()=>{try{D.dispatchEvent(new CustomEvent('kc-docs'));if(W.kcAhTouch)W.kcAhTouch();}catch(e){}},ms);};
+const netErr=e=>navigator.onLine===false||/fetch|network|Load failed|timeout|aborted/i.test(String(e&&(e.message||e.name)||e));
+async function docs(){
+  if(docB||stopped||setupMissing||freeze||!linked())return;const u=me();if(!u||M.uid!==u.id||!wantN())return;
+  const wait=new Set(),next=()=>Object.keys(M.want).filter(k=>M.want[k].n<3&&!wait.has(k)).sort((a,b)=>M.want[a].n-M.want[b].n||M.want[a].s-M.want[b].s)[0];
+  if(!next()){docUI();return;}
+  docB=true;docT=Math.max(docT,wantN());let k,upd=0;
+  try{if(navigator.wakeLock&&!wake&&matchMedia('(pointer:coarse)').matches)wake=await navigator.wakeLock.request('screen');}catch(e){}   /* le téléphone ne s'éteint pas pendant la réception */
+  try{while((k=next())){
+    if(stopped||freeze||!linked()||M.uid!==u.id)break;
+    if(DIRTY[k]&&!BOOT[k]){delete M.want[k];saveMeta();continue;}            /* modifié ici entre-temps : celui d'ici gagne, comme avant */
+    const I=idbParse(k),w=M.want[k];let had=false;try{had=(await idbDo(I.db,'readonly',s=>s.count(I.key)))>0;}catch(e){}
+    if(had&&busyScreen()){wait.add(k);continue;}                             /* peut-être ouvert en ce moment */
+    w.n++;clearTimeout(mT);wr('kp_sync_meta',M);docUI(w.nm);                 /* noté AVANT : si le téléphone ferme la page au milieu, l'essai compte */
+    try{
+      const {data,error}=await sb().from(TABLE).select('k,v,sha,size,deleted,dev,updated_at').in('k',[k]);if(error)throw error;
+      const r=data&&data[0];if(r&&(await applyRow(r))){M.seen[k]=r.updated_at;M.sh[k]=r.sha;delete DIRTY[k];delete BOOT[k];saveDirty();if(had)upd++;}
+      delete M.want[k];saveMeta();docTouch(wantN()?4000:300);
+    }catch(e){console.warn('[sync] document',w.nm,e);if(netErr(e)){w.n=Math.max(0,w.n-1);saveMeta();setTimeout(docs,30000);break;}w.e=String(e&&e.message||e).slice(0,90);saveMeta();}
+  }}finally{docB=false;try{if(wake){wake.release();wake=null;}}catch(e){}docUI();if(ST.s==='busy')status('ok');}
+  if(upd&&D.getElementById('kst'))banner();
+}
+function docUI(nm){
+  const n=wantN(),dead=n?Object.keys(M.want).filter(k=>M.want[k].n>=3):[];let el=D.getElementById('ksy-doc');
+  if(!n){docHid=false;if(el){el.remove();notify(docT>1?`Tes ${docT} documents sont arrivés`:'Ton document est arrivé','ok');}docT=0;return;}
+  if(!docB&&dead.length<n||docHid)return;
+  if(!el){el=D.createElement('div');el.id='ksy-doc';el.className='ksy-ban ksy-doc';el.setAttribute('role','status');D.body.appendChild(el);
+    el.addEventListener('click',e=>{const b=e.target.closest('[data-kd]');if(!b)return;if(b.dataset.kd==='x'){docHid=true;el.remove();}else{Object.values(M.want).forEach(w=>{w.n=0;});saveMeta();docs();}});}
+  const T=Math.max(docT,n);
+  el.innerHTML=docB?`<span class="ms ksy-spin">sync</span><span class="ksy-dt"><b>Tes documents arrivent · ${Math.min(T,T-n+1)} sur ${T}</b><small translate="no">${esc(nm||'')}</small><i><u style="width:${Math.round((T-n)/T*100)}%"></u></i></span><button type="button" class="ksy-dx" data-kd="x" aria-label="Cacher"><span class="ms">close</span></button>`
+    :`<span class="ms">sync_problem</span><span class="ksy-dt"><b>${n>1?n+' documents ne sont pas arrivés':'Un document n’est pas arrivé'}</b><small translate="no">${esc(dead.map(k=>M.want[k].nm).join(', ').slice(0,90))}</small></span><button type="button" class="btn btn-p btn-sm" data-kd="r">Réessayer</button><button type="button" class="ksy-dx" data-kd="x" aria-label="Cacher"><span class="ms">close</span></button>`;
+}
+/* un document d'ici que le compte n'a pas pu prendre : on le dit (une fois par jour), au lieu de le cacher dans une fenêtre */
+function tellBad(){const L=Object.values(M.bad||{});if(!L.length)return;const d=new Date().toDateString();if(rd('kp_sync_bad',{}).d===d)return;wr('kp_sync_bad',{d});
+  notify(`Pas encore dans ton compte : ${L.map(x=>x.nm).slice(0,3).join(', ')}${L.length>3?'…':''}${L.some(x=>x.big)?' (trop lourd ou espace en ligne plein)':''}`,'err');}
+/* une fois par jour et par appareil (et avec « Synchroniser maintenant ») : on compare la liste d'ici et celle du compte.
+   Jamais envoyé → envoyé ; document du compte absent d'ici → demandé. Une donnée supprimée exprès a une ligne « supprimée » : on n'y touche pas. */
+async function audit(){
+  const c=sb(),all=new Map();let from=0;
+  for(;;){const {data,error}=await c.from(TABLE).select('k,deleted,size,updated_at').order('k',{ascending:true}).range(from,from+999);if(error)throw error;(data||[]).forEach(r=>all.set(r.k,r));if(!data||data.length<1000)break;from+=1000;}
+  const ids=new Set();for(const db of Object.keys(SDB))((await idbDo(db,'readonly',s=>s.getAllKeys()))||[]).forEach(k=>ids.add(idbName(db,SDB[db].s,k)));
+  let n=0;[...ids].concat(allLocalKeys()).forEach(k=>{if(!all.has(k)&&!DIRTY[k]){DIRTY[k]=Date.now();n++;}});
+  all.forEach((r,k)=>{if(!k.startsWith('idb|')||r.deleted||ids.has(k)||DIRTY[k]||M.want&&M.want[k]||!SDB[idbParse(k).db])return;delete M.seen[k];delete M.sh[k];want(k,r);});
+  if(n)saveDirty();M.aud=Date.now();saveMeta();return n;
 }
 let pulling=0;
 /* soft = l'appli est occupée (QCM, lecteur…) ou vient d'être rechargée : on ne reçoit que ce qui peut se mettre à jour sans recharger la page */
@@ -409,7 +476,7 @@ async function pull(all,soft,other){
     for(let page=0;page<200;page++){
       const {data,error}=await c.from(TABLE).select('k,v,sha,size,deleted,dev,updated_at').gt('updated_at',since).order('updated_at',{ascending:true}).limit(200);
       if(error)throw error;const L=data||[];
-      for(const r of L){since=r.updated_at;await rowIn(r,X);}
+      for(const r of L){since=r.updated_at;if(!later(r,X))await rowIn(r,X);}
       saveMeta();
       if(L.length<200)break;
     }
@@ -436,6 +503,7 @@ async function run(opt){
       if(!pulledOnce&&!pull.wait){pulledOnce=true;for(const k in BOOT)delete BOOT[k];}
     }
     const go=n&&!soft&&!busyScreen();if(go)freeze=true;               /* la page va se recharger : rien d'ancien ne doit être réécrit */
+    if(!go&&pulledOnce&&(opt.audit||Date.now()-(M.aud||0)>864e5))try{await audit();}catch(e){console.warn('[sync] vérification',e);}
     if(Object.keys(DIRTY).length){status('busy','Envoi de tes changements…');await push();}
     if(go){try{sessionStorage.setItem('kp_sync_rl',Date.now());}catch(e){}reloadWith('Tes données ont été mises à jour depuis ton autre appareil…');return;}
     if(n||late0||pull.wait)banner();
@@ -446,6 +514,7 @@ async function run(opt){
     else status('err',/fetch|network|Load failed/i.test(String(e&&e.message))?'Pas de connexion : ça repartira tout seul':'Erreur : '+((e&&e.message)||e));
     schedule(30000);}
   finally{busy=false;}
+  if(!freeze)docs();
   if(Object.keys(DIRTY).length)schedule(6000);
 }
 function banner(){if(D.getElementById('ksy-ban'))return;const b=D.createElement('div');b.id='ksy-ban';b.className='ksy-ban';
@@ -506,7 +575,7 @@ function dropDemo(){
 async function takeAccount(u,keep,other){
   await safe('compte');
   if(!keep&&hasLocal()&&!(W.kcSafe&&(await W.kcSafe.has())))throw new Error('la sauvegarde de cet appareil n’a pas pu être faite, rien n’a été changé');
-  const ov=D.createElement('div');ov.className='ksy-over';ov.innerHTML='<div><span class="ms">cloud_download</span><b>Je récupère les données de ton compte…</b><small>Les PDF peuvent prendre un peu de temps.</small></div>';D.body.appendChild(ov);
+  const ov=D.createElement('div');ov.className='ksy-over';ov.innerHTML='<div><span class="ms">cloud_download</span><b>Je récupère les données de ton compte…</b><small>Tes PDF arriveront juste après, pendant que tu te sers du site.</small></div>';D.body.appendChild(ov);
   let wiped=false;
   try{
     status('busy','Réception de tes données…');
@@ -518,6 +587,7 @@ async function takeAccount(u,keep,other){
       if(other&&old&&old.rec)for(const k of Object.keys(old.rec)){if(!R.has(k))try{const I=idbParse(k);await idbDo(I.db,'readwrite',s=>_del.call(s,I.key));}catch(e){}}}   /* PDF déjà rangés dans l'autre compte */
     saveDirty();saveMeta();
     await pull(true,false,other);pulledOnce=true;
+    clearTimeout(mT);wr('kp_sync_meta',M);
     if(Object.keys(DIRTY).length)try{await push();}catch(e){console.warn('[sync] envoi',e);}
   }catch(e){
     /* déjà vidé puis coupure : on recharge tout de suite (la page a encore les anciens cours en mémoire) et la réception reprend toute seule */
@@ -556,10 +626,14 @@ function status(s,m){ST={s,m:m||''};try{D.dispatchEvent(new CustomEvent('kc-sync
   const dl=D.getElementById('ksy-dlg-st');if(dl)dl.innerHTML=stHTML();}
 const ago=t=>{if(!t)return 'jamais';const s=Math.round((Date.now()-t)/1000);if(s<60)return 'à l’instant';const m=Math.round(s/60);if(m<60)return 'il y a '+m+' min';const h=Math.round(m/60);if(h<24)return 'il y a '+h+' h';return new Date(t).toLocaleDateString('fr-FR');};
 function label(){if(ST.s==='busy')return ST.m||'Synchronisation…';if(ST.s==='setup')return 'À activer (une étape dans Supabase)';if(ST.s==='err')return ST.m||'Erreur';if(!me())return 'Connecte-toi pour l’activer';
+  const w=wantN();if(w)return w+' document'+(w>1?'s':'')+' à recevoir';
   const n=Object.keys(DIRTY).length;return n?n+' changement'+(n>1?'s':'')+' à envoyer':'À jour · '+ago(M&&M.last);}
 const icon=()=>ST.s==='busy'?'sync':ST.s==='err'||ST.s==='setup'?'sync_problem':me()?'cloud_done':'cloud_off';
 function stHTML(){return `<span class="ms ${ST.s==='busy'?'ksy-spin':''}">${icon()}</span><span>${esc(label())}</span>`;}
 W.kcSyncRow=()=>`<button onclick="_gamCloseMenu&&_gamCloseMenu();kcSyncOpen()"><span class="ms" id="ksy-row-ic">${icon()}</span><span><b>Synchronisation</b><small id="ksy-row-sub">${esc(label())}</small></span></button>`;
+/* les documents qui manquent, dans un sens ou dans l'autre */
+function docList(){const A=M&&M.want?Object.values(M.want):[],B=M&&M.bad?Object.values(M.bad):[],li=(L,t,i)=>L.length?`<div class="ksy-warn"><span class="ms">${i}</span><span><b>${t}</b><br><span translate="no">${esc(L.map(x=>x.nm).slice(0,8).join(' · '))}${L.length>8?'…':''}</span></span></div>`:'';
+  return `<div class="ksy-dls">${li(A,A.length>1?A.length+' documents pas encore reçus ici':'1 document pas encore reçu ici','cloud_download')}${li(B,B.length>1?B.length+' documents pas encore dans ton compte':'1 document pas encore dans ton compte','cloud_off')}</div>`;}
 W.kcSyncOpen=function(){
   if(!W.kcDlg)return;
   const u=me();
@@ -567,13 +641,13 @@ W.kcSyncOpen=function(){
     body:u?`<div class="ksy-st" id="ksy-dlg-st">${stHTML()}</div>
       <p class="ksy-p">Tout ce que tu fais ici (cours, dossiers, questions, statistiques, flashcards, PDF, ville…) est rangé dans ton compte. Connecte-toi avec le même compte sur ton téléphone ou un autre ordinateur : tu retrouves tout. Les changements arrivent en quelques secondes, et quand tu reviens sur l’appli.</p>
       ${setupMissing?'<p class="ksy-warn"><span class="ms">info</span>Il reste une étape à faire une seule fois dans Supabase (fichier <b>supabase/sync.sql</b>).</p>':''}
-      <p class="ksy-p ksy-s">Tes données ne sont visibles que par toi. Les PDF très lourds peuvent mettre un moment à arriver sur un nouvel appareil.</p>`
+      <p class="ksy-p ksy-s">Tes données ne sont visibles que par toi. Sur un nouvel appareil, tes cours et tes matières arrivent en premier, puis tes PDF un par un.</p>${docList()}`
       :`<p class="ksy-p">Connecte-toi (ou crée un compte) : tes données seront rangées dans ton compte et pareilles sur ton téléphone et tous tes ordinateurs.</p>`,
     foot:(W.kcSafeOpen?'<button class="btn btn-g" data-safe><span class="ms">history</span>Sauvegardes</button>':'')+(u?'<button class="btn btn-g" data-x>Fermer</button><button class="btn btn-p" data-now><span class="ms">sync</span>Synchroniser maintenant</button>':'<button class="btn btn-g" data-x>Fermer</button><button class="btn btn-p" data-in>Se connecter</button>'),
     onOpen:bg=>bg.addEventListener('click',e=>{
       if(e.target.closest('[data-safe]')){W.kcSafeOpen();return;}
-      if(e.target.closest('[data-now]')){setupMissing=false;if(!linked()||M.uid!==u.id)link(u);else run({pull:true});}
+      if(e.target.closest('[data-now]')){setupMissing=false;if(!linked()||M.uid!==u.id)link(u);else{if(M.want)Object.values(M.want).forEach(w=>{w.n=0;});docHid=false;run({pull:true,audit:true});}}
       if(e.target.closest('[data-in]')&&typeof W.socialOpenAuth==='function'){bg.querySelector('[data-x]').click();W.socialOpenAuth('login');}})});
 };
-W._kcSync={get M(){return M;},get DIRTY(){return DIRTY;},run,push,pull,link,DEV,get pulling(){return pulling>0;},mark(k){if(!linked()||freeze||(M.sh&&M.sh[k]))return;DIRTY[k]=Date.now();saveDirty();schedule(6000);},_mMaps:mMaps,_merge3:merge3,hasLocal,get last(){return M&&M.last;},status:()=>ST,label:()=>label()};
+W._kcSync={docs,audit,get M(){return M;},get DIRTY(){return DIRTY;},run,push,pull,link,DEV,get pulling(){return pulling>0;},mark(k){if(!linked()||freeze||(M.sh&&M.sh[k]))return;DIRTY[k]=Date.now();saveDirty();schedule(6000);},_mMaps:mMaps,_merge3:merge3,hasLocal,get last(){return M&&M.last;},status:()=>ST,label:()=>label()};
 })();

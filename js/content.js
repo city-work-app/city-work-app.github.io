@@ -179,8 +179,8 @@ function showScreen(id){
     sessionStart=Date.now()-elapsed*1000;
     timerInterval=setInterval(()=>{
       const e=Math.floor((Date.now()-sessionStart)/1000);
-      const tStr=formatTime(e);
-      const te=document.getElementById('quiz-timer');if(te){te.textContent=tStr;te.className='quiz-timer-live'+(e>1800?' warn':'');}
+      const tStr=window.kcTm?kcTm(document.getElementById('quiz-timer'),e):formatTime(e);
+      
       const tb=document.getElementById('topbar-timer');if(tb){tb.style.display='block';tb.innerHTML=`<span style="font-size:12px;font-weight:700;color:var(--on-sv);padding:3px 9px;background:var(--surf-low);border-radius:var(--r-full)"><span class="ms" style="font-size:12px;vertical-align:middle">timer</span> ${tStr}</span>`;}
     },1000);
   }
@@ -268,7 +268,7 @@ function saveResumeSession(){
       qids:session.qs.map(q=>q.id),ao:session.ao||{},cur:session.cur,correct:session.correct,
       mode:session.mode,isFlash:session.isFlash,isRetry:session.isRetry,
       isHard:session.isHard,isSurvival:session.isSurvival,isAnnales:session.isAnnales,pen:session.pen,
-      lives:session.lives,survivalStreak:session.survivalStreak||0,sessionStart,elapsed:Math.max(0,Math.floor((Date.now()-sessionStart)/1000)),rBack,
+      lives:session.lives,survivalStreak:session.survivalStreak||0,tm:session.tm||null,sessionStart,elapsed:Math.max(0,Math.floor((Date.now()-sessionStart)/1000)),rBack,
       key:window.kcResKey?window.kcResKey():null,picks:window.kcResPicks?window.kcResPicks():null,v:155,
       answers:safeAnswers
     }));
@@ -340,7 +340,7 @@ function resumeSession(){
     answers:restoredAnswers,mode:data.mode,
     isFlash:data.isFlash,isRetry:data.isRetry,isHard:data.isHard,
     isSurvival:data.isSurvival,isAnnales:data.isAnnales,pen:data.pen,
-    lives:data.lives||3,survivalStreak:data.survivalStreak||0,wrongQuestions:[]
+    lives:data.lives||3,survivalStreak:data.survivalStreak||0,wrongQuestions:[],...(data.tm?{tm:data.tm}:{})
   };
   rBack=data.rBack||'home';
   /* v87 : on reprend le temps déjà passé (et pas l'heure de départ d'il y a plusieurs jours) */
@@ -350,8 +350,7 @@ function resumeSession(){
   clearResumeSession();
   clearInterval(timerInterval);
   timerInterval=setInterval(()=>{
-    const elapsed=Math.floor((Date.now()-sessionStart)/1000);const tStr=formatTime(elapsed);
-    const te=document.getElementById('quiz-timer');if(te){te.textContent=tStr;te.className='quiz-timer-live'+(elapsed>1800?' warn':'');}
+    const elapsed=Math.floor((Date.now()-sessionStart)/1000);const tStr=window.kcTm?kcTm(document.getElementById('quiz-timer'),elapsed):formatTime(elapsed);
     const tb=document.getElementById('topbar-timer');if(tb){tb.style.display='block';tb.innerHTML=`<span style="font-size:12px;font-weight:700;color:var(--on-sv);padding:3px 9px;background:var(--surf-low);border-radius:var(--r-full)"><span class="ms" style="font-size:12px;vertical-align:middle">timer</span> ${tStr}</span>`;}
   },1000);
   showScreen('quiz');renderQ();
@@ -2266,9 +2265,9 @@ function toggleFocusMode(e){
     if(!_fsNow()&&window.kcFsSoft&&window.kcFsSoft()){if(byHand&&window.kcFsSoftTip)window.kcFsSoftTip();}
     else if(!_fsNow()){
       const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;
-      let said=false;const no=()=>{said=true;if(typeof showNotif==='function')showNotif('Ton navigateur refuse le plein écran : j’ai quand même caché les menus','info');};
+      let said=false;const no=()=>{if(said)return;said=true;if(typeof showNotif==='function')showNotif('Ton navigateur refuse le plein écran : j’ai quand même caché les menus','info');};
       if(!f)no();
-      else try{const p=f.call(el);if(p&&p.then)p.then(()=>{_fmFs=true;if(!document.body.classList.contains('focus-mode'))_fmExitFs();},no);else _fmFs=true;setTimeout(()=>{if(!_fmFs&&!_fsNow()&&document.body.classList.contains('focus-mode')&&!said)no();},2500);}catch(err){no();}
+      else try{const p=f.call(el);if(p&&p.then)p.then(()=>{_fmFs=said=true;if(!document.body.classList.contains('focus-mode'))_fmExitFs();},no);else _fmFs=true;setTimeout(()=>{if(!_fmFs&&!_fsNow()&&document.body.classList.contains('focus-mode')&&!said)no();},2500);}catch(err){no();}
     }
   }else{if(byHand||_fmFs)_fmExitFs();_fmFs=false;}
   _fmPaint();
@@ -2276,7 +2275,7 @@ function toggleFocusMode(e){
 ['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>{   /* Échap : on ressort aussi du mode focus */
   if(!_fsNow()&&!_fmSoft())_fmKeep=false;
   if(_fsNow()||!document.body.classList.contains('focus-mode'))return;
-  setTimeout(()=>{if(!_fsNow()&&document.body.classList.contains('focus-mode')){document.body.classList.remove('focus-mode');_fmFs=false;_fmPaint();}},350);
+  _fmFs=false;setTimeout(()=>{if(!_fsNow()&&document.body.classList.contains('focus-mode')){document.body.classList.remove('focus-mode');_fmPaint();}},window.kcFsBack?2600:350);   /* v231 : les menus reviennent en douceur (kc-transitions.js, kcFsBack) ; ceci n'est qu'une sécurité */
 }));
 
 // ── Taille du texte du quiz (A− / A+ dans l'en-tête, touches + et −) ──
@@ -2380,9 +2379,7 @@ function launchS(qs,mode,isFlash,isRetry,isHard,isSurvival,isAnnales){
   clearInterval(timerInterval);
   timerInterval=setInterval(()=>{
     const elapsed=Math.floor((Date.now()-sessionStart)/1000);
-    const tStr=formatTime(elapsed);
-    const te=document.getElementById('quiz-timer');
-    if(te){te.textContent=tStr;te.className='quiz-timer-live'+(elapsed>1800?' warn':'');}
+    const tStr=window.kcTm?kcTm(document.getElementById('quiz-timer'),elapsed):formatTime(elapsed);   /* v231 : kc-minuteur.js */
     // Also update topbar timer
     const tb=document.getElementById('topbar-timer');
     if(tb){tb.style.display='block';tb.innerHTML=`<span style="font-size:12px;font-weight:700;color:var(--on-sv);padding:3px 9px;background:var(--surf-low);border-radius:var(--r-full)"><span class="ms" style="font-size:12px;vertical-align:middle">timer</span> ${tStr}</span>`;}

@@ -11,7 +11,7 @@
 (function(){
 'use strict';
 const D=document,ORT='https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/',HF='https://huggingface.co/Supertone/supertonic-2/resolve/main/',CACHE='kc-tts-v1';
-const HDL=['fr','es','en','pt','ko'],MB=265,STEPS=6;
+const HDL=['fr','es','en','pt','ko'],MB=265,STEPS=6,RATES=[.75,1,1.25,1.5,1.75];
 const MOD=[['duration_predictor',1.6],['text_encoder',27.4],['vector_estimator',132.5],['vocoder',101.4]];
 const VN={F1:'Femme 1',F2:'Femme 2',F3:'Femme 3',F4:'Femme 4',F5:'Femme 5',M1:'Homme 1',M2:'Homme 2',M3:'Homme 3',M4:'Homme 4',M5:'Homme 5'};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -52,9 +52,9 @@ function engine(prog){
   if(ENG)return Promise.resolve(ENG);
   if(ENGP)return ENGP;
   return ENGP=(async()=>{try{
-    const ort=await ortLoad();ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=window.crossOriginIsolated?Math.min(4,navigator.hardwareConcurrency||2):1;
+    const ort=await ortLoad();ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=window.crossOriginIsolated?Math.min(4,navigator.hardwareConcurrency||2):1;try{ort.env.wasm.proxy=true;}catch(e){}   /* v231 : le calcul de la voix se fait à côté de la page (avant : la page se figeait pendant chaque phrase) */
     const S={},tot=MOD.reduce((a,m)=>a+m[1],0);let base=0;
-    for(const [n,mb] of MOD){const b=await get(HF+'onnx/'+n+'.onnx',prog?k=>prog(Math.min(.995,(base+Math.min(mb,k/1e6))/tot)):null);base+=mb;S[n]=await ort.InferenceSession.create(b,{executionProviders:['wasm']});}
+    for(const [n,mb] of MOD){const b=await get(HF+'onnx/'+n+'.onnx',prog?k=>prog(Math.min(.995,(base+Math.min(mb,k/1e6))/tot)):null);base+=mb;S[n]=await ort.InferenceSession.create(MEM[HF+'onnx/'+n+'.onnx']?b.slice(0):b,{executionProviders:['wasm']});}
     const [c,ix]=await Promise.all([json(HF+'onnx/tts.json'),json(HF+'onnx/unicode_indexer.json')]);
     HAS=true;return ENG={S,c,ix};
   }finally{ENGP=null;}})();
@@ -70,20 +70,20 @@ function prep(t,lang){
   return `<${lang}>${t}</${lang}>`;
 }
 async function synth(text,lang,v,rate){
-  const E=await engine(),{S,c,ix}=E,st=await style(v),ort=window.ort,F=(a,d)=>new ort.Tensor('float32',a,d);
+  const E=await engine(),{S,c,ix}=E,st=await style(v),ort=window.ort,F=(a,d)=>new ort.Tensor('float32',a,d),K=t=>new ort.Tensor(t.type,t.data.slice(),t.dims);rate=Math.min(1.6,rate||1);   /* K : copie, le calcul à côté de la page garde ce qu'on lui donne */
   const ids=[...prep(text,lang)].map(ch=>{const k=ch.codePointAt(0);return k<ix.length?ix[k]:-1;}),n=ids.length;
   const ti=new ort.Tensor('int64',BigInt64Array.from(ids,x=>BigInt(x)),[1,n]),tm=F(new Float32Array(n).fill(1),[1,1,n]);
-  const sec=(await S.duration_predictor.run({text_ids:ti,style_dp:st.dp,text_mask:tm})).duration.data[0]/(1.02*(rate||1));
-  const te=(await S.text_encoder.run({text_ids:ti,style_ttl:st.ttl,text_mask:tm})).text_emb;
+  const sec=(await S.duration_predictor.run({text_ids:K(ti),style_dp:K(st.dp),text_mask:K(tm)})).duration.data[0]/(1.02*(rate||1));
+  const te=(await S.text_encoder.run({text_ids:K(ti),style_ttl:K(st.ttl),text_mask:K(tm)})).text_emb;
   const sr=c.ae.sample_rate,cs=c.ae.base_chunk_size*c.ttl.chunk_compress_factor,dim=c.ttl.latent_dim*c.ttl.chunk_compress_factor,L=Math.max(1,Math.floor((Math.floor(sec*sr)+cs-1)/cs));
   let x=new Float32Array(dim*L);for(let i=0;i<x.length;i++)x[i]=Math.sqrt(-2*Math.log(Math.max(1e-4,Math.random())))*Math.cos(2*Math.PI*Math.random());
   const lm=F(new Float32Array(L).fill(1),[1,1,L]),ts=F(Float32Array.of(STEPS),[1]);
-  for(let s=0;s<STEPS;s++)x=(await S.vector_estimator.run({noisy_latent:F(x,[1,dim,L]),text_emb:te,style_ttl:st.ttl,latent_mask:lm,text_mask:tm,current_step:F(Float32Array.of(s),[1]),total_step:ts})).denoised_latent.data;
+  for(let s=0;s<STEPS;s++)x=(await S.vector_estimator.run({noisy_latent:F(x,[1,dim,L]),text_emb:K(te),style_ttl:K(st.ttl),latent_mask:K(lm),text_mask:K(tm),current_step:F(Float32Array.of(s),[1]),total_step:K(ts)})).denoised_latent.data;
   const w=(await S.vocoder.run({latent:F(x,[1,dim,L])})).wav_tts.data;
   return {pcm:w.subarray(0,Math.min(w.length,Math.floor(sec*sr))),sr};
 }
 /* ───────── lecture ───────── */
-let AC=null,SRC=null,TOK=0,ON=false;
+let AC=null,SRC=null,TOK=0,ON=false,NOW=null;
 function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended'&&!(window.kcVo&&window.kcVo.paused))AC.resume().catch(()=>{});return AC;}
 function play(a,tok){return new Promise((res,rej)=>{
   if(tok!==TOK){rej('stop');return;}
@@ -93,6 +93,10 @@ function play(a,tok){return new Promise((res,rej)=>{
   const src=C.createBufferSource(),g=C.createGain();src.buffer=b;g.gain.value=mx>.01?Math.min(6,.8/mx):1;src.connect(g);g.connect(window.kcVo?window.kcVo.out(C):C.destination);
   SRC=src;src.onended=()=>{if(SRC===src)SRC=null;tok===TOK?res():rej('stop');};src.start();});}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+/* v231 : une phrase coupée par la fin de ligne du PDF est lue d'un trait (avant : une pause à chaque ligne) */
+const flow=t=>String(t||'').replace(/\r/g,'').replace(/(\p{L})-\n(\p{Ll})/gu,'$1$2').replace(/([^\n.!?…:;])[ \t]*\n[ \t]*(?=[\p{Ll}\d(«"'’,;])/gu,'$1 ').replace(/[ \t]+/g,' ');
+/* première phrase courte : le son part tout de suite, la suite se calcule pendant ce temps */
+function quick(P){const s=P[0]||'';if(s.length<96)return P;let k=-1;for(const c of [', ','; ',': ',' ('])  {const i=s.lastIndexOf(c,84);if(i>28&&i>k)k=i+(c===' ('?0:1);}if(k<0)k=s.lastIndexOf(' ',70);return k>20?[s.slice(0,k).trim(),s.slice(k).trim(),...P.slice(1)]:P;}
 function cut(text,max){
   const out=[];String(text).split(/\n+/).forEach(par=>{par=par.trim();if(!par)return;
     let cur='';par.split(/(?<=[.!?…])\s+(?=\S)/).forEach(s=>{
@@ -102,33 +106,51 @@ function cut(text,max){
   return out.filter(s=>/[\p{L}\p{N}]/u.test(s));
 }
 async function hd(text,lang,o,tok){
-  ac();const v=VN[o.v]?o.v:(VN[cfg().v]?cfg().v:'F1'),rate=o.rate||cfg().rate,P=cut(text,190),J=[];if(!P.length)return;
+  ac();const v=VN[o.v]?o.v:(VN[cfg().v]?cfg().v:'F1'),rate=o.rate||cfg().rate,P=quick(cut(text,190)),J=[];if(!P.length)return;NOW={P,i:0,o,lang,tok};
   const job=i=>J[i]||(J[i]=synth(P[i],lang,v,rate).catch(e=>{console.warn('[kc-say]',e);return null;}));
-  for(let i=0;i<P.length;i++){const a=await job(i);if(tok!==TOK)throw 'stop';if(i+1<P.length)setTimeout(()=>{if(tok===TOK)job(i+1);},30);if(a)await play(a,tok);else if(!i)throw new Error('calcul impossible');if(i+1<P.length)await wait(/[.!?…]$/.test(P[i])?210:90);}
+  for(let i=0;i<P.length;i++){const a=await job(i);if(tok!==TOK)throw 'stop';if(i+1<P.length)setTimeout(()=>{if(tok===TOK)job(i+1).then(()=>{if(i+2<P.length&&tok===TOK)job(i+2);});},0);NOW.i=i;if(a){if(o.onStart&&!i)o.onStart();await play(a,tok);}else if(!i)throw new Error('calcul impossible');if(i+1<P.length)await wait(/[.!?…]$/.test(P[i])?170:/[,;:]$/.test(P[i])?70:0);}
 }
 /* la meilleure voix du navigateur : Natural (Edge), Premium / Améliorée / Siri (Mac), Google (Chrome) */
 const BAD=/albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|fred|good news|jester|organ|superstar|trinoids|whisper|zarvox|eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|junior|ralph|kathy|compact/i;
 function sysVoice(lang){try{const L=L2(lang),vs=speechSynthesis.getVoices().filter(v=>v.lang&&L2(v.lang)===L&&!BAD.test(v.name));
   const sc=v=>(/natural|neural/i.test(v.name)?9:/premium/i.test(v.name+v.voiceURI)?8:/siri/i.test(v.name+v.voiceURI)?7:/enhanced|am[ée]lior|mejorada/i.test(v.name+v.voiceURI)?6:/google/i.test(v.name)?4:/audrey|thomas|am[ée]lie|aurelie|m[óo]nica|marisol|paulina|samantha|daniel|luciana|alice|anna/i.test(v.name)?2:1)+(/^(fr-FR|es-ES|en-US|pt-PT)$/i.test(v.lang)?.5:0);
   return vs.sort((a,b)=>sc(b)-sc(a))[0]||speechSynthesis.getVoices().find(v=>v.lang&&L2(v.lang)===L)||null;}catch(e){return null;}}
-function sys(text,lang,o,tok){return new Promise((res,rej)=>{
-  if(!window.speechSynthesis){rej(new Error('pas de voix'));return;}
-  const P=cut(text,200),v=sysVoice(lang);let i=0;
-  const next=()=>{if(tok!==TOK){rej('stop');return;}if(i>=P.length){res();return;}const u=new SpeechSynthesisUtterance(P[i++]);u.lang=v?v.lang:lang;if(v)u.voice=v;u.rate=(o.rate||cfg().rate)*.96;u.onend=()=>setTimeout(next,90);u.onerror=e=>{if(tok!==TOK||/interrupt|cancel/.test(e.error||''))rej('stop');else setTimeout(next,50);};speechSynthesis.speak(u);};
-  next();});}
+/* v231 : la liste des voix arrive parfois après coup ; une phrase lancée juste après un arrêt est parfois avalée ; une voix en ligne peut rester muette ou ne jamais dire « fini » : tout est surveillé, la lecture ne reste plus bloquée. */
+const voices=()=>new Promise(r=>{const S=window.speechSynthesis;if(!S||S.getVoices().length)return r();let k=0;const f=()=>{if(k)return;k=1;S.removeEventListener('voiceschanged',f);r();};S.addEventListener('voiceschanged',f);setTimeout(f,450);});
+let UT=null;
+async function sys(text,lang,o,tok){
+  const S=window.speechSynthesis;if(!S)throw new Error('pas de voix');await voices();if(tok!==TOK)throw 'stop';
+  const P=cut(text,170);let v=sysVoice(lang),mute=0;NOW={P,i:0,o,lang,tok};
+  if(S.speaking||S.pending||S.paused){S.cancel();try{S.resume();}catch(e){}await wait(70);}
+  const one=t=>new Promise((res,rej)=>{
+    if(tok!==TOK){rej('stop');return;}const u=UT=new SpeechSynthesisUtterance(t),r=(o.rate||cfg().rate)*.98;u.lang=v?v.lang:lang;if(v)u.voice=v;u.rate=r;
+    let live=0,done=0;const t0=performance.now(),fin=x=>{if(done)return;done=1;clearTimeout(w1);clearTimeout(w2);if(tok!==TOK)rej('stop');else res(x);};
+    u.onstart=()=>{live=1;clearTimeout(w1);if(o.onStart&&!NOW._s){NOW._s=1;o.onStart();}};u.onend=()=>fin(live||performance.now()-t0>300?1:0);u.onerror=e=>{if(tok!==TOK)rej('stop');else fin(/interrupt|cancel/.test(e.error||'')?1:0);};
+    const w1=setTimeout(()=>{if(!live&&!S.paused&&!(window.kcVo&&window.kcVo.paused))fin(0);},v&&v.localService===false?1500:2600);
+    let w2=0;const watch=()=>{w2=setTimeout(()=>{if(done)return;if(S.paused||window.kcVo&&window.kcVo.paused){watch();return;}fin(1);S.cancel();},(t.length/11/r+5)*1000);};watch();
+    S.speak(u);});
+  for(let i=0;i<P.length;i++){NOW.i=i;const ok=await one(P[i]);if(tok!==TOK)throw 'stop';
+    if(!ok){if(mute++>1)throw new Error('voix muette');S.cancel();await wait(80);/* cette voix ne répond pas : une autre, sur l'ordinateur */const L=L2(lang);v=S.getVoices().find(x=>x!==v&&x.localService&&L2(x.lang)===L&&!BAD.test(x.name))||null;i--;}}
+}
 function say(text,o){
-  o=o||{};stop();const tok=++TOK;text=String(text||'').trim();if(!text)return Promise.resolve();
+  o=o||{};stop();const tok=++TOK;text=flow(text).trim();if(!text)return Promise.resolve();
   ON=true;const lang=o.lang||'fr',l=L2(lang);
   const end=()=>{if(tok===TOK){ON=false;if(o.onEnd)o.onEnd();}};
   const useHd=HDL.includes(l)&&(o.v?!!VN[o.v]:cfg().v!=='sys');if(useHd)ac();
   const p=(async()=>{
-    if(useHd&&await has()){if(tok!==TOK)throw 'stop';try{await hd(text,l,o,tok);return;}catch(e){if(e==='stop'||tok!==TOK)throw 'stop';console.warn('[kc-say]',e);}}
+    /* voix HD pas encore chargée (≈ 3 s la première fois) : la voix de l'ordinateur lit tout de suite, la HD sera prête pour la suite */
+    let hdOk=useHd&&await has();if(hdOk&&!ENG){const p=engine().then(()=>1,()=>0);hdOk=await Promise.race([p,wait(sysVoice(lang)?900:20000).then(()=>0)]);}
+    if(hdOk){if(tok!==TOK)throw 'stop';try{await hd(text,l,o,tok);return;}catch(e){if(e==='stop'||tok!==TOK)throw 'stop';console.warn('[kc-say]',e);}}
     if(tok!==TOK)throw 'stop';await sys(text,lang,o,tok);
   })();
   return p.then(end,e=>{if(e!=='stop'){console.warn('[kc-say]',e);notify('Lecture impossible avec ce navigateur','err');}end();});
 }
-function stop(){TOK++;ON=false;try{if(SRC){SRC.onended=null;SRC.stop();}}catch(e){}SRC=null;try{speechSynthesis.cancel();}catch(e){}}
+function stop(){TOK++;ON=false;NOW=null;try{if(SRC){SRC.onended=null;SRC.stop();}}catch(e){}SRC=null;try{speechSynthesis.cancel();}catch(e){}}
 
+/* v231 : vitesse changée pendant la lecture : elle reprend à la phrase en cours */
+function rate(r){if(r==null)return cfg().rate;setCfg({rate:r});const n=NOW;if(ON&&n&&n.tok===TOK){const t=n.P.slice(n.i).join('\n');say(t,Object.assign({lang:n.lang},n.o,{rate:0}));}}
+/* préparée d'avance dès qu'une traduction s'ouvre : le clic sur « Écouter » ne fait plus attendre */
+let WM=0;function warm(lang){if(WM||!HDL.includes(L2(lang))||cfg().v==='sys')return;WM=1;has().then(h=>{if(!h){WM=0;return;}const go=()=>engine().then(()=>style(VN[cfg().v]?cfg().v:'F1')).then(()=>synth('Oui.',L2(lang),VN[cfg().v]?cfg().v:'F1',1)).catch(()=>{WM=0;});window.requestIdleCallback?requestIdleCallback(go,{timeout:1500}):setTimeout(go,400);});}
 /* ───────── installer la voix HD ───────── */
 let DL=null;
 function download(){
@@ -159,7 +181,7 @@ async function menu(btn,lang){
       +(ok?`<div class="ksy-v">${Object.entries(VN).map(([k,n])=>`<button type="button" data-v="${k}" class="${c.v===k?'on':''}">${n}</button>`).join('')}</div>`
         :`<p>Elle parle comme une vraie personne. ${MB} Mo à télécharger une seule fois.</p><button type="button" class="ksy-go" data-y="dl"${DL?' disabled':''}><span class="ms">download</span>${DL?'Téléchargement en cours…':'Installer la voix HD'}</button>`)
       +`<h4>Voix de l’ordinateur</h4><button type="button" data-v="sys" class="ksy-s${c.v==='sys'||!ok?' on':''}"><span class="ms">computer</span>${esc((sysVoice(lang)||{}).name||'Aucune voix trouvée')}</button>
-      <h4>Vitesse</h4><div class="ksy-r">${[[.8,'Lente'],[1,'Normale'],[1.2,'Rapide']].map(([v,n])=>`<button type="button" data-r="${v}" class="${Math.abs(c.rate-v)<.05?'on':''}">${n}</button>`).join('')}</div>`;place();};
+      <h4>Vitesse</h4><div class="ksy-r">${RATES.map(v=>`<button type="button" data-r="${v}" class="${Math.abs(c.rate-v)<.06?'on':''}">${String(v).replace('.',',')}×</button>`).join('')}</div>`;place();};
   const place=()=>{const r=btn.getBoundingClientRect();m.style.left=Math.round(Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth)))+'px';let y=r.bottom+8;if(y+m.offsetHeight>innerHeight-8)y=Math.max(8,r.top-m.offsetHeight-8);m.style.top=Math.round(y)+'px';};
   await draw();
   const out=e=>{if(!m.isConnected){D.removeEventListener('pointerdown',out,true);return;}if(m.contains(e.target)||btn.contains(e.target))return;m.remove();D.removeEventListener('pointerdown',out,true);};
@@ -169,5 +191,5 @@ async function menu(btn,lang){
     if(b.dataset.r)setCfg({rate:+b.dataset.r});else if(b.dataset.v)setCfg({v:b.dataset.v});
     draw();const l=HDL.includes(L2(lang))?L2(lang):lang;say(DEMO[l]||DEMO.en,{lang:DEMO[l]?l:'en'});});
 }
-window.kcSay=Object.assign(say,{stop,on:()=>ON,has,ready:l=>!!ENG&&(!l||HDL.includes(L2(l))),langs:HDL,cfg,menu,offer,download,synth,busy:()=>!!DL});
+window.kcSay=Object.assign(say,{stop,on:()=>ON,has,ready:l=>!!ENG&&(!l||HDL.includes(L2(l))),langs:HDL,cfg,menu,offer,download,synth,rate,warm,RATES,busy:()=>!!DL});
 })();

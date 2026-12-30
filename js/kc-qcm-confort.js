@@ -104,6 +104,7 @@ const QB=[
   ['sp','music_note','Spotify (pochette, lecture, à suivre)'],
   ['voice','volume_up','Lecture à voix haute'],
   ['timer','timer','Minuteur'],
+  ['pomo','nest_clock_farsight_analog','Pomodoro'],
   ['ts','format_size','Taille du texte (A− / A+)'],
   ['mus','queue_music','Musique (colle ta playlist)'],
   ['amb','graphic_eq','Sons d’ambiance'],
@@ -112,7 +113,9 @@ const QB=[
   ['focus','fullscreen','Mode focus'],
 ];
 const QBK='kp_qbar_hide';
-function qbHidden(){const a=J(QBK,[]);return Array.isArray(a)?a:[];}
+/* v231 : le Pomodoro est enlevé au départ ; « +pomo » dans la liste = ajouté par toi */
+function qbHidden(){const a=J(QBK,[]),h=Array.isArray(a)?a:[];return h.includes('+pomo')?h.filter(k=>k!=='+pomo'&&k!=='pomo'):h.concat(h.includes('pomo')?[]:'pomo');}
+const qbSave=h=>SS(QBK,JSON.stringify(h.includes('pomo')?h.filter(k=>k!=='pomo'):h.concat('+pomo')));
 function qbApply(){const h=qbHidden(),b=document.body;QB.concat([['view'],['title'],['prog'],['count'],['score'],['badges'],['mtr'],['mcr'],['mfav'],['mboy']]).forEach(([k])=>b.classList.toggle('kqh-'+k,h.includes(k)));}
 function qbButton(){
   const t=document.querySelector('#screen-quiz .kq-tools');if(!t||$('kq-edit-btn'))return;
@@ -123,7 +126,7 @@ function qbButton(){
   qoApply();
 }
 /* v94 (2 déc. 2026) : on choisit aussi l'ORDRE des éléments (glisser la poignée ⋮⋮), Spotify compris — kp_qbar_order */
-const QO=[['view','crop_portrait','Affichage des questions',':scope>#k137-vb'],['sp','music_note','Spotify',':scope>#sp-topbar'],['voice','volume_up','Lecture à voix haute',':scope>#kv-qbtn'],['timer','timer','Minuteur',':scope>.kq-chip'],['ts','format_size','Taille du texte (A− / A+)',':scope>#quiz-zoom-ctrl'],['mus','queue_music','Musique (ma playlist)','#kq-mus-btn'],['amb','graphic_eq','Sons d’ambiance','#kq-amb-btn'],['crs','menu_book','Cours à côté','#kq-study-btn'],['pal','palette','Couleurs du QCM',':scope>[onclick*="kcColorsOpen"]'],['focus','fullscreen','Mode focus',':scope>#focus-btn'],['quit','close','Quitter',':scope>.kq-quit']];
+const QO=[['view','crop_portrait','Affichage des questions',':scope>#k137-vb'],['sp','music_note','Spotify',':scope>#sp-topbar'],['voice','volume_up','Lecture à voix haute',':scope>#kv-qbtn'],['timer','timer','Minuteur',':scope>.kq-chip'],['pomo','nest_clock_farsight_analog','Pomodoro',':scope>#kq-pomo-btn'],['ts','format_size','Taille du texte (A− / A+)',':scope>#quiz-zoom-ctrl'],['mus','queue_music','Musique (ma playlist)','#kq-mus-btn'],['amb','graphic_eq','Sons d’ambiance','#kq-amb-btn'],['crs','menu_book','Cours à côté','#kq-study-btn'],['pal','palette','Couleurs du QCM',':scope>[onclick*="kcColorsOpen"]'],['focus','fullscreen','Mode focus',':scope>#focus-btn'],['quit','close','Quitter',':scope>.kq-quit']];
 /* v140 : éléments hors des boutons (pas déplaçables) : on choisit seulement de les montrer ou non */
 const QF=[['title','title','Nom du cours'],['prog','linear_scale','Barre de progression'],['count','tag','Numéro de la question'],['score','check_circle','Bonnes réponses'],['badges','label','Étiquettes (Révision, difficulté, thème)'],['mtr','translate','Traduire la question'],['mcr','my_location','Voir dans le cours'],['mfav','star','Favori'],['mboy','do_not_disturb_on','Boycotter']];
 const QLOCK=['quit'];
@@ -168,7 +171,7 @@ function qbMenu(btn){
   draw();document.body.appendChild(m);
   /* v223 : la hauteur est fixée AVANT de placer la fenêtre (elle dépassait en bas de l'écran : les dernières lignes étaient coupées) */
   m.style.maxHeight=(innerHeight-16)+'px';m.style.overflowY='auto';const r=btn.getBoundingClientRect(),mh=m.offsetHeight;m.style.top=Math.round(Math.max(8,Math.min(r.bottom+8,innerHeight-mh-8)))+'px';m.style.right=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,Math.round(innerWidth-r.right)))+'px';
-  m.addEventListener('change',e=>{const i=e.target.closest('[data-qb]');if(!i)return;let h=qbHidden().filter(x=>x!==i.dataset.qb);if(!i.checked)h.push(i.dataset.qb);SS(QBK,JSON.stringify(h));qbApply();const c=i.closest('.kqb-chip');if(c)c.classList.toggle('on',i.checked);});
+  m.addEventListener('change',e=>{const i=e.target.closest('[data-qb]');if(!i)return;let h=qbHidden().filter(x=>x!==i.dataset.qb);if(!i.checked)h.push(i.dataset.qb);qbSave(h);qbApply();const c=i.closest('.kqb-chip');if(c)c.classList.toggle('on',i.checked);});
   m.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('[data-qbx]'))m.remove();else if(e.target.closest('[data-qbr]')){SS(QBK,'[]');SS(QOK,'[]');qbApply();qoApply();draw();}});
   /* ranger en glissant la poignée : la barre change en direct */
   m.addEventListener('pointerdown',e=>{
@@ -190,7 +193,7 @@ function qeDeco(){
     const m=document.createElement('span');m.className='kc-tb-rm';m.dataset.qrm=k;m.title='Enlever de la barre';m.innerHTML='<span class="ms">remove</span>';el.appendChild(m);});
   if(!$('kq-qe-add')){const a=document.createElement('button');a.type='button';a.id='kq-qe-add';a.className='kq-ib';a.title='Ajouter à la barre';a.setAttribute('aria-label','Ajouter à la barre');a.innerHTML='<span class="ms">add</span>';t.appendChild(a);}
 }
-function qeSave(h){SS(QBK,JSON.stringify(h));qbApply();}
+function qeSave(h){qbSave(h);qbApply();}
 function qeRm(k){const S=S3();if(S&&S.byKey('quiz',k))S.pinKey('quiz',k,false);if(inQb(k))qeSave(qbHidden().filter(x=>x!==k).concat(k));
   document.querySelectorAll('[data-qe="'+k+'"]').forEach(e=>{delete e.dataset.qe;const m=e.querySelector(':scope>.kc-tb-rm');if(m)m.remove();});qoApply();qeDeco();qePop(QE&&QE.pop);}
 function qeAdd(k){const S=S3();if(qbHidden().includes(k))qeSave(qbHidden().filter(x=>x!==k));if(S&&S.byKey('quiz',k))S.pinKey('quiz',k,true);

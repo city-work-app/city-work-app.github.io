@@ -169,10 +169,10 @@ function renderSetup(){
       <section class="ua-card">
         <h3><span class="ua-n">1</span>Ton cours</h3>
         ${card||`<div class="ua-drop" id="ua-drop" role="button" tabindex="0" onclick="document.getElementById('ua-file').click()">
-            <span class="ua-drop-ic"><span class="ms">upload_file</span></span><b>Dépose ton cours en PDF</b><small>ou clique pour le choisir : diapos, polycopié, scan…</small></div>
+            <span class="ua-drop-ic"><span class="ms">upload_file</span></span><b>Dépose ton cours</b><small>PDF, Word ou PowerPoint. Ou clique pour le choisir.</small></div>
           <div class="ul-lh"><span class="ua-lbl">Ou un cours déjà sur le site</span><label class="ul-lq"><span class="ms">search</span><input type="search" placeholder="Rechercher" aria-label="Rechercher un cours" value="${esc(LB.q)}" oninput="uaLibQ(this.value)"></label></div>
           <div class="ul-lib" id="ul-lib"></div>`}
-        <input type="file" id="ua-file" accept="application/pdf" hidden onchange="uaPickFile(this.files[0]);this.value=''">
+        <input type="file" id="ua-file" accept="${window.kcDoc?kcDoc.accept:'application/pdf'}" hidden onchange="uaPickFile(this.files[0]);this.value=''">
       </section>
       ${howCard(s,langKnown,['guided','teach','interactive','socratic','summary','free'],'Comment tu veux apprendre')}
     </div>
@@ -337,8 +337,8 @@ async function usePdf(buf,name,sr){
   renderSetup();
 }
 window.uaPickFile=async function(f){
-  if(!f)return;
-  if(f.type!=='application/pdf'&&!/\.pdf$/i.test(f.name)){showNotif('Choisis un fichier PDF','err');return;}
+  if(!f)return;if(window.kcDoc&&kcDoc.is(f)){f=(await kcDoc.pdf([f]))[0];if(!f)return;}
+  if(f.type!=='application/pdf'&&!/\.pdf$/i.test(f.name)){showNotif('Choisis un PDF, un Word ou un PowerPoint','err');return;}
   if(f.size>120*1024*1024){showNotif('PDF trop gros (120 Mo max)','err');return;}
   try{await usePdf(await f.arrayBuffer(),f.name);}catch(e){console.warn('[ultra]',e);showNotif('Impossible de lire ce PDF','err');}
 };

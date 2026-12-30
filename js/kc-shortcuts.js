@@ -121,6 +121,7 @@ const ACT=[
   {id:'g_stats',grp:'Partout',n:'Statistiques',def:''},
   {id:'g_social',grp:'Partout',n:'Amis et messages',def:''},
   {id:'zone',grp:'Partout',n:'PDF : demander à l’IA sur une zone (tableau, schéma…)',def:''},
+  {id:'bars',grp:'Partout',n:'PDF : ranger / revoir la barre des thèmes',def:'h',soft:1},   /* v231 */
   /* v72 : Spotify au clavier. « soft » = peut partager sa touche avec une touche du quiz (pendant un quiz, la
      touche du quiz gagne). Ne fait rien si Spotify n'est pas connecté (la touche garde son effet normal). */
   {id:'sp_play',grp:'Musique',n:'Musique : lecture / pause',def:'s',soft:1,sp:1},
@@ -194,7 +195,7 @@ const RUN={
   search:()=>{const ov=$('search-overlay');if(ov&&ov.classList.contains('open'))return;fn('openSearch');},
   g_home:()=>fn('switchTab','home'),g_flash:()=>fn('startFlash'),g_modes:()=>fn('showScreen','modes-hub'),g_fc:()=>fn('openAllFlashcards'),
   g_mat:()=>fn('showScreen','matieres-hub'),g_annales:()=>fn('showScreen','annales-hub'),g_mindmap:()=>fn('showScreen','mindmap'),
-  keys:()=>keysOpen(),g_qcm:()=>fn('showScreen','qcm-hub'),g_stats:()=>fn('_tbToggle','stats','profil'),g_social:()=>fn('showScreen','social'),zone:()=>{if(window.kcZoneAsk)window.kcZoneAsk();},
+  keys:()=>keysOpen(),g_qcm:()=>fn('showScreen','qcm-hub'),g_stats:()=>fn('_tbToggle','stats','profil'),g_social:()=>fn('showScreen','social'),zone:()=>{if(window.kcZoneAsk)window.kcZoneAsk();},bars:()=>{if(window.kcBarres)window.kcBarres();},
   g_agenda:()=>fn('showScreen','agenda'),g_city:()=>fn('showScreen','city'),g_set:()=>fn('showScreen','manage'),
   sp_play:()=>{if(mus('play'))return;const was=window.spGetState().playing;fn('spotifyPlayPause');spToast(was?'pause':'play_arrow',was?'Pause':'Lecture');},
   sp_next:()=>{if(mus('next','skip_next','Suivant'))return;fn('spotifyNext');spToast('skip_next','Morceau suivant');},

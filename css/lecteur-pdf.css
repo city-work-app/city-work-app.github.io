@@ -1196,7 +1196,7 @@ body.kst-on #screen-quiz #sp-topbar.kq-in .sp-info{display:none}
 /* §3 ───── Barre du haut du QCM : « Modifier » ───── */
 body.kqh-sp #screen-quiz .kq-tools>#sp-topbar,
 body.kqh-voice #kv-qbtn,
-body.kqh-timer #screen-quiz .kq-tools>.kq-chip,
+body.kqh-timer #screen-quiz .kq-tools>.kq-chip,body.kqh-pomo #kq-pomo-btn,
 body.kqh-ts #quiz-zoom-ctrl,body.kqh-ts #screen-quiz .kq-tools>[onclick*="show-ts"],
 body.kqh-mus #kq-mus-btn,body.kqh-amb #kq-amb-btn,body.kqh-crs #kq-study-btn,
 body.kqh-pal #screen-quiz .kq-tools>[onclick*="kcColorsOpen"],

@@ -160,7 +160,7 @@ async function del(q){
   /* la question recopiée ailleurs dans l'annale prend sa place (sinon elle ne compterait plus) */
   if(dups.length){const m=V.qById.get(dups[0]);if(m)delete m.dup;dups.slice(1).forEach(d=>{const y=V.qById.get(d);if(y)y.dup=dups[0];});}
   (P.qdel=P.qdel||[]).push(x);P.qs.splice(i,1);delete P.links[q.id];if(P.linksD)delete P.linksD[q.id];
-  if(ids.size){questions=questions.filter(y=>!ids.has(y.id));saveQ();}
+  if(ids.size){questions=questions.filter(y=>!ids.has(y.id));window._kcNoUndo=Date.now();saveQ();}   /* v231 : un seul message « Annuler » (celui de l'annale remet aussi la question du QCM) */
   V.qById.delete(q.id);V.qIdx=null;tr().delete(q.id);K().TS.filter(t=>t.q===q.id).slice().forEach(t=>K().tsRemove(t,true));
   if(V.sel&&V.sel.type==='q'&&V.sel.id===q.id)V.sel=null;if(V.selCur===q.id)V.selCur=null;
   hist(nameOf(q)+' supprimée',{k:'del',id:q.id});done();A().toast(`${nameOf(q)} supprimée${ids.size?' (aussi dans le QCM)':''}`);
@@ -205,5 +205,10 @@ function act(a,id){
 const covers=p=>{const V=VV(),o=[];if(V&&V.P)(V.P.qdel||[]).map(x=>x.q).concat((V.P.qs||[]).filter(q=>q.mod)).forEach(q=>(q.bx||[]).forEach(b=>{if(b[0]===p)o.push({id:'qc'+q.id+b[0],t:'wo',p,rects:[[b[1],b[2],b[3],b[4]]]});}));return o;};
 function at(p,x,y){const V=VV();if(!V||!V.P)return null;const on=q=>(q.bx||[]).some(b=>b[0]===p&&x>=b[1]&&x<=b[3]&&y>=b[2]&&y<=b[4]);
   const d=(V.P.qdel||[]).find(z=>on(z.q));if(d)return{q:d.q,del:1};const q=(V.P.qs||[]).find(z=>z.mod&&on(z));return q?{q}:null;}
+/* v231 : le nom d'un bouton (PDF) se pose sous le cadre de la question : son texte reste lisible ; après un clic, plus de nom tant que la souris n'a pas quitté les boutons */
+let ntX=0,ntY=0;   /* place du clic : la page est redessinée sous la souris immobile, ce n'est pas un départ */
+D.addEventListener('pointerover',e=>{const t=e.target;if(!t.closest)return;const v=t.closest('#ca-viewer');if(!v)return;const b=t.closest('.k167-f .k166-b');if(!t.closest('.k167-f')&&Math.hypot(e.clientX-ntX,e.clientY-ntY)>10)v.classList.remove('k231-nt');if(!b)return;
+  const z=b.closest('.ca-qz');if(z)b.style.setProperty('--k231y',Math.max(5,Math.round(z.getBoundingClientRect().bottom-b.getBoundingClientRect().bottom+4))+'px');},{passive:true});
+D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#ca-viewer .k167-f .k166-b');if(b){ntX=e.clientX;ntY=e.clientY;b.closest('#ca-viewer').classList.add('k231-nt');}},true);
 window.kcAnnQ={hidden,covers,at,bar,card,act,isFav,shown,gone,paint,edObjs,undo,fav,del,restore,trToggle,edit,apply,twins,_tr:tr};
 })();

@@ -152,7 +152,7 @@ function noTh(h){
   h.onchange=h.oninput=h.onkeydown=null;
   h.onclick=e=>{const b=e.target.closest('[data-nt]');if(!b)return;
     if(b.dataset.nt==='x'){A.f.oneTh=1;if(typeof saveAll==='function')saveAll();window.kcThemesAgain();return;}
-    const i=D.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.onchange=async()=>{const f=i.files[0];if(!f)return;say('Je lis « '+f.name+' »…',1);
+    const i=D.createElement('input');i.type='file';i.accept=window.kcDoc?kcDoc.accept:'application/pdf,.pdf';i.onchange=async()=>{let f=i.files[0];if(!f)return;if(window.kcDoc)f=(await kcDoc.pdf([f]))[0];if(!f)return;say('Je lis « '+f.name+' »…',1);
       try{const n=await fromFile(A,f);if(n>0)redo(n);else say(n<0?'Je ne vois pas de titres de thèmes dans ce PDF.':'Ce PDF n’a pas les mêmes questions que cette annale. Choisis celui que tu avais importé.');}
       catch(err){console.warn('[thèmes]',err);say('Je n’arrive pas à lire ce PDF.');}};i.click();};
   if(!TRY.has(A.f.id)){TRY.add(A.f.id);fromLib(A).then(n=>{if(n)redo(n);}).catch(e=>console.warn('[thèmes]',e));}

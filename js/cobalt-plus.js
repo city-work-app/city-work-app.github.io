@@ -79,7 +79,8 @@ window.kcAhRunGroup=gid=>{const g=groups().find(x=>x.id===gid);if(!g)return;QX=q
 function row(f){
   const P=prog(qOf(f.id)),seen=P.ok+P.mid;
   const K=window.kcAnnCourse?window.kcAnnCourse(f):null;   /* v144 : le cours relié est écrit sur toutes les cartes */
-  return tile({id:f.id,name:f.name,fin:isFin(f.id),crs:K&&K.name,ined:f.inedit,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:P.n>0,p:P.p,
+  const rg=window.k178.ring(P.p),pv=(window.kcAhPvDuo&&(f.caId||f.caKey)?window.kcAhPvDuo(f.caId,f.caKey,rg):'')||(window.kcAhPvFile?window.kcAhPvFile(f.id,rg):'');   /* v231 : première page de l'annale, et du cours à côté */
+  return tile({pv,id:f.id,name:f.name,fin:isFin(f.id),crs:K&&K.name,ined:f.inedit,tw:1,col:f.kcol?f.color:'',drag:f.id,k:'annale',play:P.n>0,p:P.p,
     meta:`${pl(P.n,'question')}${seen?` · ${seen===P.n?'toutes vues':seen+' vue'+(seen>1?'s':'')}`:''}`.replace(/ (?!·)/g,(m,i,t)=>t[i-1]==='·'?m:'\u00a0')});
 }
 /* v178 : une annale, un cours relié, un PDF = la tuile commune (kc-pages-type.js) */
@@ -142,9 +143,9 @@ function pdfHub(list,tb,act){
   const A=X.pdf.filter(x=>window.kcPdfKind(x)==='ann'),DO=X.pdf.filter(x=>window.kcPdfKind(x)!=='ann'),seen=new Set(),L=SA?[]:X.cours.filter(x=>x.ann&&x.ak&&!seen.has(x.ak)&&seen.add(x.ak));
   const nA=A.length+L.length,N={tout:X.pdf.length+L.length,doc:DO.length,ann:nA};
   tb.innerHTML=X.pdf.length||L.length?PTABS.map(([k,n])=>`<button type="button" role="tab" aria-selected="${k===PT}" class="${k===PT?'on':''}" onclick="kcPdfTab('${k}')">${n}${N[k]?`<em>${N[k]}</em>`:''}</button>`).join(''):'';
-  act.innerHTML=`<button class="btn btn-g" onclick="kcAhDirNew('pdf')"><span class="ms">create_new_folder</span>Nouveau dossier</button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un PDF</button>`;
+  act.innerHTML=`<button class="btn btn-g" onclick="kcAhDirNew('pdf')"><span class="ms">create_new_folder</span>Nouveau dossier</button><button class="btn btn-p" onclick="kcPdfPick()"><span class="ms">add</span>Ouvrir un document</button>`;
   document.querySelectorAll('#screen-annales-hub .k178-foot').forEach(x=>x.remove());$('ah-ql').hidden=!N.tout&&!Q;
-  const top=$('ah-top');if(top)top.innerHTML=`<div class="k211-pt">${[['merge','Combiner des PDF','Réunis plusieurs PDF en un seul, dans l’ordre que tu veux','kcPdfCombine()','main'],['view_module','Organiser les pages','Déplace, tourne, supprime ou extrais des pages','kcPdfOrg(this)',''],['add_a_photo','Photos en PDF','Tes photos de cours deviennent un PDF propre','kcPhotosOpen()','']].map(([i,t,s,f,c])=>`<button type="button" class="k211-pc ${c}" onclick="${f}"><span class="ms">${i}</span><span><b>${t}</b><small>${s}</small></span><span class="ms k211-ar">arrow_forward</span></button>`).join('')}</div>`;
+  const top=$('ah-top');if(top)top.innerHTML=`<div class="k211-pt">${[['merge','Combiner des PDF','Réunis plusieurs PDF en un seul, dans l’ordre que tu veux','kcPdfCombine()','main'],['view_module','Organiser les pages','Déplace, tourne, supprime ou extrais des pages','kcPdfOrg(this)',''],['file_present','Word, PowerPoint en PDF','Tes cours deviennent des PDF, avec leurs images et leurs tableaux','kcDocTool()',''],['add_a_photo','Photos en PDF','Tes photos de cours deviennent un PDF propre','kcPhotosOpen()','']].map(([i,t,s,f,c])=>`<button type="button" class="k211-pc ${c}" onclick="${f}"><span class="ms">${i}</span><span><b>${t}</b><small>${s}</small></span><span class="ms k211-ar">arrow_forward</span></button>`).join('')}</div>`;
   const pann=x=>tile({pv:window.kcAhPvAnn?window.kcAhPvAnn(x):'',id:'ca:'+x.id,name:x.an,ic:'history_edu',k:'pann',crs:x.name,fin:pannFin(x.id),meta:pl(x.nq,'question')});
   /* v221 : « Déjà fait » ici aussi. Une annale reliée est faite si elle l'est dans « Annales », ou si son cours relié est terminé */
   const LF=L.filter(x=>pannFin(x.id)),LV=L.filter(x=>!LF.includes(x)),dn=x=>!!(window.kcAhFin&&window.kcAhFin.is(x.id));
@@ -238,7 +239,7 @@ const LKK='kp_ann_lk';
 window.kcAnnMeta=()=>{try{const a=JSON.parse(localStorage.getItem(LKK)||'{}');return a&&typeof a==='object'&&!Array.isArray(a)?a:{};}catch(e){return {};}};
 function lkOf(id){const p=String(id).replace(/^ca:/,'');return (window.kcAnnLinked?window.kcAnnLinked():[]).find(x=>x.id===p||x.ids.includes(p));}
 function lkSet(id,o){const x=lkOf(id);if(!x)return false;const m=window.kcAnnMeta();m[x.ak]=Object.assign({},m[x.ak],o);try{localStorage.setItem(LKK,JSON.stringify(m));}catch(e){}return true;}
-const lkRow=x=>tile({id:'ca:'+x.id,fin:isFin('ca:'+x.id),p:0,name:x.name,col:x.col,drag:'ca:'+x.id,k:'lann',play:x.nk>0,crs:x.cours,tw:1,meta:pl(x.nq,'question')});
+const lkRow=x=>tile({pv:window.kcAhPvDuo?window.kcAhPvDuo(x.id,x.ak,window.k178.ring(0)):'',id:'ca:'+x.id,fin:isFin('ca:'+x.id),p:0,name:x.name,col:x.col,drag:'ca:'+x.id,k:'lann',play:x.nk>0,crs:x.cours,tw:1,meta:pl(x.nq,'question')});
 /* dossiers de « Cours reliés » (kp_ah_dirs) → le même dossier ici (g.cd = id du dossier de cours), même nom, même couleur */
 function mirror(X,all,LK){
   const A=window.kcAhDirs,out={dir:new Map(),named:[],ak:new Map()};if(!A)return out;

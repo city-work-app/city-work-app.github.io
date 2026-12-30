@@ -81,7 +81,7 @@ window.kcAhList=function(tab,X,hit,empty){
   if(tab==='sujets')return window.KSUJ?window.KSUJ.hub.empty(empty):'<div class="ah-empty"><small>Chargement…</small></div>';
   const L=X[tab].filter(x=>hit(x.name));
   if(!X[tab].length)return !X.ready&&!X.mem?'<div class="ah-empty"><small>Chargement…</small></div>':tab==='cours'?empty('link','Aucun cours relié','Choisis un cours et une annale en PDF : les passages déjà tombés à l’examen sont colorés dans ton cours.','<button class="btn btn-p" onclick="coursAnnalesOpen()">Relier un cours</button>')
-    :empty('picture_as_pdf','Aucun PDF pour l’instant','Ouvre un PDF pour le lire, le surligner, le modifier ou le traduire. Tu peux aussi en combiner plusieurs en un seul.','<button class="btn btn-p" onclick="kcPdfPick()">Ouvrir un PDF</button> <button class="btn btn-g" onclick="kcPhotosOpen()"><span class="ms">add_a_photo</span>Photos en PDF</button>');
+    :empty('picture_as_pdf','Aucun PDF pour l’instant','Ouvre un PDF, un Word ou un PowerPoint pour le lire, le surligner, le modifier ou le traduire. Tu peux aussi en combiner plusieurs en un seul.','<button class="btn btn-p" onclick="kcPdfPick()">Ouvrir un document</button> <button class="btn btn-g" onclick="kcPhotosOpen()"><span class="ms">add_a_photo</span>Photos en PDF</button>');
   if(!L.length)return empty('search_off','Rien trouvé','Essaie un autre mot.');
   return window.k178.grid(tab,window.kcAhCards(tab,L),!hit('\u0000'));
 };
@@ -92,6 +92,19 @@ const AP=new Map(),APQ=[];let APB=null,APR=false,APO=null,APT=0;
 const apKey=x=>x.id+'|'+x.size+'|'+x.n;
 const apHtml=x=>{const k=apKey(x),u=AP.get(k);if(!u&&!APT)APT=setTimeout(apScan,30);return `<span class="k227-pv${u?' ok':''}" data-ap="${esc(k)}" aria-hidden="true">${u?`<img src="${u}" alt="" draggable="false">`:'<span class="ms">picture_as_pdf</span>'}</span>`;};
 window.kcAhPvAnn=x=>apHtml({id:'a:'+x.id,size:String(x.ak).split('|').pop(),n:1});   /* l'annale d'un cours relié */
+/* v231 : cours relié ou annale reliée = les deux documents côte à côte, chacun avec son nom. « ring » (le % acquis) reste, posé sur l'aperçu */
+const duo=(x,ring)=>`<span class="k231-duo" aria-hidden="true"><span class="k231-dc">${window.kcAhPvAnn(x)}<em>Annale</em></span><span class="k231-dc">${apHtml(x)}<em>Cours</em></span>${ring||''}</span>`;
+window.kcAhPvDuo=(id,ak,ring)=>{const C=AH.cours,x=C.find(y=>y.id===id)||ak&&C.find(y=>y.ak===ak);return x&&x.ann&&x.ak?duo(x,ring):'';};
+/* annale importée toute seule : le site ne garde pas son PDF, seulement l'image de sa première page (faite à l'import, sur cet appareil) */
+const FK='kp_ap_f_m',fIds=()=>{try{return JSON.parse(localStorage.getItem(FK)||'[]');}catch(e){return [];}};
+window.kcAhPvFile=(fid,ring)=>fIds().includes(fid)?`<span class="k231-duo one" aria-hidden="true"><span class="k231-dc">${apHtml({id:'f:'+fid,size:0,n:1})}</span>${ring||''}</span>`:'';
+window.kcAhPvKeep=async function(fid,file){
+  if(!fid||!file)return;const pdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name||''),im=/^image\//.test(file.type||'');if(!pdf&&!im)return;
+  try{let b=null;if(pdf){if(typeof pdfjsLib==='undefined')await window.KNeed('pdf');b=await apJpg(await file.arrayBuffer());}
+    else{const m=await createImageBitmap(file),w=Math.min(520,m.width),c=D.createElement('canvas');c.width=w;c.height=Math.round(Math.min(m.height*w/m.width,w*1.5));c.getContext('2d').drawImage(m,0,0,w,m.height*w/m.width);b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));}
+    if(!b)return;const k=apKey({id:'f:'+fid,size:0,n:1});await apRun('readwrite',s=>s.put(b,k));AP.set(k,URL.createObjectURL(b));localStorage.setItem(FK,JSON.stringify(fIds().filter(i=>i!==fid).concat(fid).slice(-300)));
+    if(/^(annales|pdf)-hub$/.test(D.body.dataset.screen)&&window.renderAnnalesHub)window.renderAnnalesHub();}catch(e){console.warn('[aperçu]',e&&e.message);}
+};
 const apDb=()=>APB||(APB=new Promise((res,rej)=>{const r=indexedDB.open('kine-apercus',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(r.result);r.onerror=()=>{APB=null;rej(r.error);};}));
 const apRun=(m,fn)=>apDb().then(d=>new Promise((res,rej)=>{const q=fn(d.transaction('img',m).objectStore('img'));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);}));
 function apScan(){
@@ -100,7 +113,10 @@ function apScan(){
 }
 function apShow(k,u){D.querySelectorAll('.k227-pv:not(.ok)').forEach(e=>{if(e.dataset.ap!==k)return;const i=new Image();i.alt='';i.draggable=false;i.onload=()=>{e.replaceChildren(i);e.classList.add('ok');};i.src=u;});}
 async function apMake(id){
-  const an=id.startsWith('a:'),P=await E().dbGet(an?id.slice(2):id),B=P&&(an?P.annale:P.course);if(!B)return null;let pdf=null;
+  if(id.startsWith('f:'))return null;const an=id.startsWith('a:'),P=await E().dbGet(an?id.slice(2):id),B=P&&(an?P.annale:P.course);return B?apJpg(B):null;
+}
+async function apJpg(B){
+  let pdf=null;
   try{pdf=await pdfjsLib.getDocument({data:new Uint8Array(B.slice(0))}).promise;const g=await pdf.getPage(1),v=g.getViewport({scale:1}),vp=g.getViewport({scale:520/v.width}),c=D.createElement('canvas');
     c.width=Math.round(vp.width);c.height=Math.round(Math.min(vp.height,vp.width*1.5));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await g.render({canvasContext:x,viewport:vp}).promise;return await new Promise(r=>c.toBlob(r,'image/jpeg',.82));}
   finally{if(pdf)pdf.destroy();}
@@ -112,14 +128,14 @@ async function apNext(){
     let b=null;try{b=await apRun('readonly',s=>s.get(k));}catch(e){}
     if(!b){for(let i=0;i<600&&($('ca-viewer')||D.hidden);i++)await new Promise(r=>setTimeout(r,500));
       try{b=await apMake(id);}catch(e){console.warn('[aperçu]',e&&e.message);}
-      if(b)try{const old=(await apRun('readonly',s=>s.getAllKeys())).filter(q=>q.startsWith(id+'|')||AH.ready&&AH.pdf.length&&!AH.pdf.concat(AH.cours).some(p=>p.id===q.split('|')[0].replace(/^a:/,'')));for(const q of old)await apRun('readwrite',s=>s.delete(q));await apRun('readwrite',s=>s.put(b,k));}catch(e){}}
+      if(b)try{const old=(await apRun('readonly',s=>s.getAllKeys())).filter(q=>q.startsWith(id+'|')||!q.startsWith('f:')&&AH.ready&&AH.pdf.length&&!AH.pdf.concat(AH.cours).some(p=>p.id===q.split('|')[0].replace(/^a:/,'')));for(const q of old)await apRun('readwrite',s=>s.delete(q));await apRun('readwrite',s=>s.put(b,k));}catch(e){}}
     const u=b?URL.createObjectURL(b):null;AP.set(k,u);if(u)apShow(k,u);
   }}finally{APR=false;}
 }
 /* v178 : les tuiles seules (kc-dossiers-pdf.js les range dans les dossiers) */
 window.kcAhCards=(tab,L)=>tab==='sujets'?(window.KSUJ?window.KSUJ.hub.cards(L):[]):L.map(x=>{const s=x.st;
     const meta=tab==='cours'?`${s.inC} question${s.inC>1?'s':''}${s.pend?` · ${s.pend} en attente`:''}`:[npg(x.n),size(x.size),x.ed?'modifié':'',when(x.at)].filter(Boolean).join(' · ');
-    return window.kcAhTile({pv:tab==='pdf'?apHtml(x):'',id:x.id,ic:tab==='cours'?'menu_book':'picture_as_pdf',name:x.name,k:tab,fin:x.fin,uns:tab==='cours'?s.uns:0,meta:`${x.fin&&x.finG?`<span translate="no">${esc(x.finG)}</span> · `:''}${meta}${window.kcOffTag?window.kcOffTag('p:'+x.id):''}`});});
+    return window.kcAhTile({pv:tab==='pdf'?apHtml(x):x.ann&&x.ak?duo(x):'',id:x.id,ic:tab==='cours'?'menu_book':'picture_as_pdf',name:x.name,k:tab,fin:x.fin,uns:tab==='cours'?s.uns:0,meta:`${x.fin&&x.finG?`<span translate="no">${esc(x.finG)}</span> · `:''}${meta}${window.kcOffTag?window.kcOffTag('p:'+x.id):''}`});});
 window.kcAhMenuX=function(k,id,b){
   if(k==='sujets'){if(window.KSUJ)window.KSUJ.hub.menu(id,b);return;}
   const x=AH[k]&&AH[k].find(y=>y.id===id);if(!x)return;
@@ -148,15 +164,17 @@ async function make(name,buf,ed,prog){
 }
 window.kcPdfAdd=async function(files){
   {const I=[...(files||[])].filter(f=>f&&/^image\//.test(f.type||''));if(I.length&&I.length===[...files].length){await KNeed('pdf');return window.kcPhotosOpen(I);}}   /* v209 : photos → fenêtre d'assemblage */
-  files=[...(files||[])].filter(isPdf);if(!files.length){notify('Il faut un fichier PDF','err');return;}
+  if(window.kcDoc&&[...(files||[])].some(kcDoc.is)){files=await kcDoc.pdf([...files].filter(kcDoc.ok));if(!files.length)return;}   /* v231 : Word, PowerPoint… → PDF */
+  files=[...(files||[])].filter(isPdf);if(!files.length){notify('Il faut un PDF, un Word ou un PowerPoint','err');return;}
   await KNeed('pdf');
   const w=wait('Ouverture…');let last=null,ok=0;
   for(const f of files){try{if(f.size>300e6)throw new Error('fichier trop lourd (300 Mo au plus)');const b=await f.arrayBuffer();last=await make(f.name,b,null,(t,x)=>w.set(files.length>1?f.name:'Lecture du PDF…',x));ok++;}catch(e){console.error('[v98]',e);notify(`« ${f.name} » : ${why(e)}`,'err');}}
   w.end();if(!ok)return;refresh();
   if(files.length===1)coursAnnalesView(last.id);else{notify(ok+' PDF ajoutés','ok');window.kcPdfHub();}
 };
-function choose(cb){const i=D.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.multiple=true;i.onchange=()=>cb([...i.files].filter(isPdf));i.click();}
-window.kcPdfPick=()=>{const i=D.createElement('input');i.type='file';i.accept='application/pdf,.pdf,image/*';i.multiple=true;i.onchange=()=>{const F=[...i.files],p=F.filter(isPdf);if(F.length)window.kcPdfAdd(p.length?p:F);};i.click();};
+const toPdf=F=>window.kcDoc?kcDoc.pdf([...F].filter(kcDoc.ok)):Promise.resolve([...F].filter(isPdf));   /* v231 */
+function choose(cb){const i=D.createElement('input');i.type='file';i.accept=window.kcDoc?kcDoc.accept:'application/pdf,.pdf';i.multiple=true;i.onchange=()=>toPdf(i.files).then(F=>{if(F.length)cb(F);});i.click();}
+window.kcPdfPick=()=>{const i=D.createElement('input');i.type='file';i.accept=(window.kcDoc?kcDoc.accept:'application/pdf,.pdf')+',image/*';i.multiple=true;i.onchange=()=>{const F=[...i.files],p=F.filter(window.kcDoc?kcDoc.ok:isPdf);if(F.length)window.kcPdfAdd(p.length?p:F);};i.click();};
 /* l'ancien petit lecteur (bouton « Lire un PDF ») ouvre maintenant celui-ci */
 const oldReader=window.openPdfReader;
 window.openPdfReader=function(s){if(s&&typeof s==='object'&&s.arrayBuffer)return window.kcPdfAdd([s]);return oldReader?oldReader(s):null;};
@@ -220,7 +238,7 @@ function shell(cls,title,body,foot){
   /* v186 : « retour » (flèche du navigateur, bouton du lecteur) : petit menu ouvert → il se ferme ; sinon on quitte cette fenêtre */
   m._back=()=>{const l=D.querySelectorAll('.kpd-lib');if(l.length)l.forEach(x=>x.remove());else if(m._try)m._try();else m._close();};
   ['dragover','dragenter'].forEach(k=>m.addEventListener(k,e=>{e.preventDefault();m.classList.add('over');}));m.addEventListener('dragleave',e=>{if(!m.contains(e.relatedTarget))m.classList.remove('over');});
-  m.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();m.classList.remove('over');const f=[...(e.dataTransfer.files||[])].filter(isPdf);if(f.length&&m._files)m._files(f);});
+  m.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();m.classList.remove('over');toPdf(e.dataTransfer.files||[]).then(f=>{if(f.length&&m._files)m._files(f);});});
   return m;
 }
 const ADD=`<button type="button" class="btn btn-g" data-k="file"><span class="ms">upload_file</span>Depuis l’ordinateur</button><button type="button" class="btn btn-g" data-k="lib"><span class="ms">folder_open</span>Depuis City Work</button>`;

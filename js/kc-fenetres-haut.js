@@ -9,6 +9,7 @@ const open=el=>!!(el&&el.isConnected&&!el.hidden&&getComputedStyle(el).display!=
 const POP=[
   ['theme-picker','#dark-toggle,[data-tb="theme"]',e=>{e.style.display='none';}],
   ['gam-menu','#gam-chip',e=>e.classList.remove('open'),e=>e.classList.contains('open')],
+  ['ca-menu','#ca-viewer [data-a="menu"]',e=>{e.hidden=true;}],   /* v231 : menu ⋮ du lecteur et « Barre du haut » ne sont plus ouverts en même temps */
   ['kc-amb','#kc-amb-btn,[data-tb="amb"],#kq-amb-btn',()=>window.kcAmbClose&&window.kcAmbClose()]
 ];
 D.addEventListener('pointerdown',e=>{const t=e.target;if(!t||!t.closest)return;

@@ -51,7 +51,7 @@ function apply(){
     if(!RO||RO.v!==v){if(RO)RO.disconnect();RO=new ResizeObserver(size);RO.v=v;[A().sc('course'),A().sc('annale'),v.querySelector('.ca-top'),s].forEach(e=>RO.observe(e));}
     size();
   }else if(was){MOVE.forEach(q=>home(v.querySelector(q)));home(menu);const t=v.querySelector('.ca-top');t.style.width=t.style.top='';if(RO){RO.disconnect();RO=null;}}
-  page();
+  page();if(window.kcBarres)window.kcBarres.wire();
 }
 /* « Page 74 / 842 » de chaque côté */
 function page(){
@@ -64,4 +64,33 @@ function setOrd(o){SS(col()?'kp_ca_ord_v':'kp_ca_ord',o);const v=$('ca-viewer');
 function setTop(full){SS('kp_ca_top',full?'plein':'demi');if(!V())return;const an=A().anchorsGet();apply();A().relayoutAt(an);if(window.kcAnnVue)window.kcAnnVue.place();}
 window.kcDispo={apply,page,ord,say:()=>say2(ord()),left,first:()=>ord()==='ac'&&wide(),half:()=>LS('kp_ca_top','demi')!=='plein',swap:()=>setOrd(ord()==='ac'?'ca':'ac'),setTop};
 addEventListener('resize',()=>{if($('ca-viewer'))apply();});
+/* ═════ v231 : ranger la barre d'un document (thèmes, traduire, « Passage cliqué / Ordre du cours… ») ═════
+   Petite flèche dans la barre, ou touche H (réglable) pour les deux. Elle glisse vers le haut, la page prend sa place ; une languette en haut la fait redescendre. Choix gardé : kp_ca_bars.
+   Rien n'est retiré de la page : la barre rangée a une hauteur nulle (.k231-up), les calculs de position (offsetHeight) restent justes. */
+const BK='kp_ca_bars',EZ='cubic-bezier(.32,.72,0,1)',BMS=340,calm=()=>D.body.classList.contains('kc-calm')||matchMedia('(prefers-reduced-motion:reduce)').matches;
+const upSet=()=>new Set(LS(BK,'').split(',').filter(Boolean)),barsOf=S=>[...S.querySelectorAll(':scope>.ca-dh,:scope>.k228-bar')];
+const vis=d=>{const S=A().sc(d);return S&&!S.hidden&&S.clientWidth>0;};
+function tab(box,d){const w=D.createElement('div');w.className='k231-tab';w.innerHTML='<button type="button" title="Revoir la barre (H)" aria-label="Revoir la barre"><span class="ms">keyboard_arrow_down</span></button>';w.firstChild.addEventListener('click',e=>{e.stopPropagation();set([d],false);});box.prepend(w);}
+function wire(){if(!A()||!V())return;const U=upSet();['course','annale'].forEach(d=>{const S=A().sc(d),h=S&&S.querySelector(':scope>.ca-dh');if(!h)return;
+  if(!h.querySelector('.k231-bu')){const b=D.createElement('button');b.type='button';b.className='k231-bu';b.innerHTML='<span class="ms">keyboard_arrow_up</span>';b.title='Ranger cette barre (H : les deux)';b.setAttribute('aria-label','Ranger cette barre');b.addEventListener('click',e=>{e.stopPropagation();set([d],true);});h.appendChild(b);tab(S,d);}
+  const on=U.has(d);S._k231up=on;S.classList.toggle('k231-up',on);const x=window.kcAnnVue&&window.kcAnnVue.X;if(d==='annale'&&x&&x.box)x.box.classList.toggle('k231-up',on);});}
+function set(L,up){
+  const U=upSet();L.forEach(d=>up?U.add(d):U.delete(d));SS(BK,[...U].join());let first=0;
+  L.forEach(d=>{const S=A().sc(d);if(!S||!!S._k231up===up&&S.classList.contains('k231-up')===up)return;const x=window.kcAnnVue&&window.kcAnnVue.X,box=d==='annale'&&x&&x.box&&!x.box.hidden?x.box:null;if(S._ba)S._ba();first=1;
+    if(!vis(d)||calm()||D.hidden||!S.animate){flip(S,d,up);return;}
+    const run=(els,k,o)=>els.map(e=>e.animate(k,Object.assign({duration:BMS,easing:EZ},o)));let an=[],done=0;
+    const end=()=>{if(done)return;done=1;S._ba=null;if(up)flip(S,d,true);an.forEach(a=>a.cancel());};
+    if(!up)flip(S,d,false);   /* la barre reprend sa place, puis descend */
+    const B=barsOf(S),pd=parseFloat(getComputedStyle(S).paddingTop)||0,pg=S.querySelector('.ca-pages'),H=B.reduce((n,b)=>n+b.offsetHeight,0),v=S.getBoundingClientRect(),room=pg.getBoundingClientRect().top-v.top+S.scrollTop-pd,dy=Math.max(0,room-S.scrollTop),
+      P=[...pg.querySelectorAll(':scope>.ca-page')].filter(e=>{const r=e.getBoundingClientRect();return r.height&&r.bottom>v.top-room&&r.top<v.bottom+room;}),A0={transform:'translate3d(0,0,0)'},A1=y=>({transform:`translate3d(0,${-y}px,0)`});
+    if(up){S._k231up=true;an=run(B,[A0,A1(H+4)],{fill:'forwards'}).concat(dy>.5?run(P,[A0,A1(dy)],{fill:'forwards'}):[]);if(box){window.kcAnnVue.place();an=an.concat(run([box],[{transform:`translate3d(0,${H}px,0)`},A0]));}}
+    else{an=run(B,[A1(H+4),A0]).concat(dy>.5?run(P,[A1(dy),A0]):[]);if(box)an=an.concat(run([box],[A1(H),A0]));}
+    S._ba=end;an[0].finished.then(end,end);setTimeout(end,BMS+400);});
+  if(up&&first&&LS('kp_ca_barh','')!=='1'){SS('kp_ca_barh','1');A().toast('Barre rangée. Pour la revoir : la petite flèche tout en haut, ou la touche H',null,4200);}
+}
+/* état final, sans que la page lue bouge */
+function flip(S,d,up){const pg=S.querySelector('.ca-pages'),t=()=>pg.getBoundingClientRect().top-S.getBoundingClientRect().top+S.scrollTop,y=S.scrollTop,h0=t();S._k231up=up;S.classList.toggle('k231-up',up);const x=window.kcAnnVue&&window.kcAnnVue.X;if(d==='annale'&&x&&x.box)x.box.classList.toggle('k231-up',up);const h1=t();
+  if(y>.5){const w=Math.max(0,y+h1-h0);if(Math.abs(S.scrollTop-w)>.5)S.scrollTo({top:w,behavior:'instant'});}if(window.kcAnnVue)window.kcAnnVue.place();}
+/* touche H, menu : tout ranger, ou tout remettre */
+window.kcBarres=Object.assign(function(){const v=$('ca-viewer');if(!v||!A()||!V())return false;const L=['course','annale'].filter(vis),up=L.some(d=>!A().sc(d)._k231up);set(L,up);return true;},{wire,tab,on:()=>upSet().size>0});
 })();

@@ -1950,9 +1950,12 @@ body.k160-drag .k91-o.sel{outline-width:1.5px;transition:none!important}
 #ca-viewer .k167-f.k167-m{max-width:none}
 #ca-viewer .k167-f.k167-m .ca-qtag{white-space:normal;max-width:var(--k7w,32px);box-sizing:border-box;padding:1px 3px;text-align:center}
 #ca-viewer .k167-f.k167-m .k166-bar{position:absolute!important;right:0;bottom:calc(100% + 3px)}
-/* nom du bouton : juste au-dessus de lui */
-#ca-viewer .k167-f .k166-b:hover::after,#ca-viewer .k167-f .k166-b:focus-visible::after{content:attr(aria-label);position:absolute;right:50%;bottom:calc(100% + 5px);transform:translateX(50%);white-space:nowrap;padding:3px 7px;border-radius:6px;background:#1f2733;color:#fff;font:600 11px/1.3 var(--kc-font,'Manrope',sans-serif);pointer-events:none;z-index:6}
-#ca-viewer .k167-f .k166-b.del:hover::after,#ca-viewer .k167-f .k166-b.del:focus-visible::after{right:0;transform:none}
+/* v231 : nom du bouton : sous le cadre de la question (jamais sur son texte), après un petit temps d'arrêt ; il disparaît au clic (kc-annq.js : --k231y, .k231-nt) */
+#ca-viewer .k167-f .k166-b::after{content:attr(aria-label);position:absolute;right:50%;top:calc(100% + var(--k231y,5px));transform:translateX(50%);white-space:nowrap;padding:3px 7px;border-radius:6px;background:#1f2733;color:#fff;font:600 11px/1.3 var(--kc-font,'Manrope',sans-serif);pointer-events:none;z-index:6;opacity:0;visibility:hidden}
+@media (hover:hover){#ca-viewer .k167-f .k166-b:hover::after{opacity:1;visibility:visible;transition:opacity .12s .5s,visibility 0s .5s}}
+#ca-viewer .k167-f .k166-b:focus-visible::after{opacity:1;visibility:visible}
+#ca-viewer.k231-nt .k167-f .k166-b::after{opacity:0!important;visibility:hidden!important;transition:none!important}
+#ca-viewer .k167-f .k166-b.del::after{right:0;transform:none}
 @media (hover:none){#ca-viewer .ca-qz.sel .k167-f .k166-bar{height:28px}#ca-viewer .ca-qz.sel .k167-f .k166-b{width:32px;height:28px}}
 .k167-bl{position:absolute;text-indent:0;white-space:nowrap}
 
