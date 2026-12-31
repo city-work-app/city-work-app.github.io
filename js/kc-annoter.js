@@ -107,7 +107,7 @@ window.kcForgetResume=forgetResume;
 D.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-khr="x"]');if(!b)return;
   const d=J('kp_resumes',{})[b.dataset.k];if(d){const r=J('kcu_resume',null);if(r&&sameQ(r,d)){SS('kcu_resume',null);const bn=$('resume-banner');if(bn)bn.style.display='none';}}
-  setTimeout(()=>{try{if(scr()==='home'&&typeof renderHome==='function')renderHome();}catch(_){}},260);
+  setTimeout(()=>{try{if(scr()==='home'&&typeof renderHome==='function')renderHome();}catch(_){}},620);   /* v232 : après l'animation de la ligne qui s'en va */
 },true);
 /* « Nouvelle session » : on oublie aussi la copie gardée pour le cours */
 wrapFn('dismissResume',null,()=>{const r=J('kcu_resume',null);if(r)forgetResume(r);});
@@ -198,7 +198,7 @@ D.addEventListener('pointerdown',e=>{
 /* ═════════ 5. PDF des cours ═════════ */
 const pdfNames=()=>J('kp_study_names',{})||{};
 function cidOfRow(el){const m=(el.getAttribute('onclick')||'').match(/(?:openCourse|toggleCourseSelect)\('([^']+)'\)/);return m?m[1]:null;}
-async function hasPdf(cid){if(pdfNames()[cid])return true;try{return typeof window.kcStudyHas==='function'?await window.kcStudyHas(cid):false;}catch(e){return false;}}
+async function hasPdf(cid){try{return typeof window.kcStudyHas==='function'?await window.kcStudyHas(cid):false;}catch(e){return false;}}
 function rowIcons(){
   const rows=D.querySelectorAll('#courses-list .ci,#subfolder-list .ci');if(!rows.length)return;
   rows.forEach(async row=>{
@@ -282,21 +282,8 @@ function homeFit(){
   H.classList.toggle('kh-fit',fitOn());
   const g=$('kh-grid');if(!g)return;
   g.querySelectorAll('.k89-fit').forEach(b=>{b.classList.remove('k89-fit');b.style.removeProperty('height');});
-  if(!fitOn()||scr()!=='home'||D.body.classList.contains('kh-editing'))return;
-  const sc=$('screen-home');if(!sc||sc.offsetParent===null&&getComputedStyle(sc).display==='none')return;
-  const blks=[...g.children].filter(b=>b.classList.contains('kh-blk')&&b.offsetParent!==null&&getComputedStyle(b).display!=='none');
-  if(!blks.length)return;
-  const top0=(D.scrollingElement||H).scrollTop;
-  const rows=[];blks.forEach(b=>{const r=b.getBoundingClientRect(),t=Math.round(r.top+top0);let row=rows.find(x=>Math.abs(x.t-t)<6);if(!row)rows.push(row={t,b:[]});row.b.push(b);});
-  rows.sort((a,b)=>a.t-b.t);
-  const bottom=innerHeight-18;
-  /* la rangée coupée par le bas de l'écran (souvent Activité / À renforcer) est calée pile sur le bas */
-  const row=rows.find(r=>r.t<bottom-160&&r.b.some(b=>b.getBoundingClientRect().bottom+top0>bottom+2));
-  if(!row)return;
-  if(row.b.some(b=>b.dataset.h||/^(goal|progress|modes|quote)$/.test(b.dataset.blk||'')))return;   /* hauteur choisie à la main : on n'y touche pas */
-  const h=Math.round(bottom-row.t);
-  if(h<190)return;
-  row.b.forEach(b=>{b.classList.add('k89-fit');b.style.height=h+'px';});
+  /* v232 : la rangée du bas (Activité, À renforcer) n'est plus jamais écrasée pour tenir dans l'écran : avant, dès qu'un « QCM laissé en cours »
+     prenait de la place, le graphique était aplati et les textes rapetissés. Elle garde sa taille normale, la page défile. */
 }
 let FT=null;const fitSoon=()=>{clearTimeout(FT);FT=setTimeout(homeFit,90);};
 wrapFn('renderHome',fitSoon);
@@ -326,7 +313,11 @@ wrapFn('renderHome',()=>setTimeout(helloName,30));
 /* ═════════ 7. Réglages du lecteur de musique ═════════ */
 const SPK='kp_spui';
 const SP_DEF={home:{title:1,like:1,ctl:'all',shape:'rd',size:'m'},quiz:{same:0,title:1,like:1,ctl:'all',shape:'ci',size:'s'}};   /* v171 : like = coche « Titres likés » */
-function spCfg(){const o=J(SPK,{});return {home:Object.assign({},SP_DEF.home,o.home||{}),quiz:Object.assign({},SP_DEF.quiz,o.quiz||{})};}
+function spCfg(){const o=J(SPK,{});const h=Object.assign({},SP_DEF.home,o.home||{});
+  /* v232 : « Cachés » choisi pour l'accueil vaut aussi pour les QCM, tant qu'on n'a pas choisi autre chose dans l'onglet « Pendant les QCM » */
+  return {home:h,quiz:Object.assign({},SP_DEF.quiz,{title:h.title,like:h.like},o.quiz||{})};}
+/* une fois : ceux qui avaient caché le titre d'un côté le voyaient encore de l'autre */
+try{const o=J(SPK,{});if(!o.v232){o.v232=1;if(o.home&&o.home.title===0&&o.quiz&&o.quiz.title===1)delete o.quiz.title;JS(SPK,o);}}catch(e){}
 function spApply(){
   const c=spCfg(),b=D.body,q=c.quiz.same?Object.assign({},c.home,{same:1}):c.quiz;
   ['home','quiz'].forEach(k=>{const x=k==='home'?c.home:q,p=k==='home'?'sph':'spq';
@@ -353,7 +344,7 @@ function spPrev(x){
 function spBody(tab){
   const c=spCfg(),x=tab==='home'?c.home:c.quiz,dis=tab==='quiz'&&x.same;
   const eff=dis?c.home:x;
-  return `<div class="k89-sptabs"><button type="button" class="${tab==='home'?'on':''}" data-sptab="home"><span class="ms">home</span>Accueil</button><button type="button" class="${tab==='quiz'?'on':''}" data-sptab="quiz"><span class="ms">quiz</span>Pendant les QCM</button></div>
+  return `<div class="k89-sptabs"><button type="button" class="${tab==='home'?'on':''}" data-sptab="home"><span class="ms">home</span>Accueil et PDF</button><button type="button" class="${tab==='quiz'?'on':''}" data-sptab="quiz"><span class="ms">quiz</span>Pendant les QCM</button></div>
     ${spPrev(eff)}
     ${tab==='quiz'?`<label class="k89-sw"><input type="checkbox" data-spsame${x.same?' checked':''}><i></i><span>Le même lecteur que sur l’accueil</span></label>`:''}
     <div class="k89-srs${dis?' dis':''}">
@@ -367,7 +358,7 @@ function spBody(tab){
 }
 window.kcMusicUiOpen=function(tab){
   tab=tab||(scr()==='quiz'?'quiz':'home');
-  const Dg=window.kcDlg({icon:'queue_music',title:'Lecteur de musique',sub:'Choisis ce que tu vois sur l’accueil et pendant les QCM',body:spBody(tab),foot:'<button class="btn btn-g" data-sprst>Par défaut</button><button class="btn btn-p" data-x>Terminé</button>',onClose(){if(window.kcPR)window.kcPR.close();}});
+  const Dg=window.kcDlg({icon:'queue_music',title:'Lecteur de musique',sub:'Choisis ce que tu vois sur le site, dans le lecteur de PDF et pendant les QCM',body:spBody(tab),foot:'<button class="btn btn-g" data-sprst>Par défaut</button><button class="btn btn-p" data-x>Terminé</button>',onClose(){if(window.kcPR)window.kcPR.close();}});
   Dg.el.classList.add('k89-spdlg');let cur=tab;
   const redraw=()=>{const b=Dg.el.querySelector('.kc-dlg-b');if(b){const y=b.scrollTop;b.innerHTML=spBody(cur);b.scrollTop=y;}};
   Dg.el.addEventListener('click',e=>{
@@ -376,7 +367,7 @@ window.kcMusicUiOpen=function(tab){
     const r=e.target.closest('[data-sprst]');if(r){SS(SPK,null);spApply();redraw();return;}
     const b=e.target.closest('[data-sp]');if(!b)return;
     const o=J(SPK,{}),key=b.dataset.sp.split('.')[1];let v=b.dataset.v;if(key==='title'||key==='like')v=+v;
-    o[cur]=Object.assign({},o[cur]||{},{[key]:v});if(cur==='quiz')o.quiz.same=0;JS(SPK,o);spApply();redraw();
+    o[cur]=Object.assign({},o[cur]||{},{[key]:v});if(cur==='quiz')o.quiz.same=0;else if((key==='title'||key==='like')&&o.quiz)delete o.quiz[key];JS(SPK,o);spApply();redraw();
   });
   Dg.el.addEventListener('change',e=>{if(e.target.matches('[data-spsame]')){const o=J(SPK,{});o.quiz=Object.assign({},o.quiz||{},{same:e.target.checked?1:0});JS(SPK,o);spApply();redraw();}});
 };

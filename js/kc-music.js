@@ -175,7 +175,7 @@ function dock(){
   sk.addEventListener('change',()=>{seek(sk.value/1000*CT.dur);CT.drag=false;});
   sk.addEventListener('pointerup',()=>setTimeout(()=>{CT.drag=false;},300));
   document.body.appendChild(d);
-  document.addEventListener('pointerdown',e=>{const dd=$('kmu-dock');if(!dd||dd.classList.contains('min')||!dd.classList.contains('on'))return;
+  document.addEventListener('pointerdown',e=>{const dd=$('kmu-dock');if(!dd||isMin(dd)||!dd.classList.contains('on'))return;
     if(dd.contains(e.target)||e.target.closest('#kmu-pill,#sp-player.sp-site,#kq-mus-btn,#kmu-panel,.kmu-pbg,#kc-dlg'))return;setMin(true);},true);
   return d;
 }
@@ -194,7 +194,7 @@ function pill(){
     if(b.dataset.p==='pp')ctl('play');else if(b.dataset.p==='next')ctl('next');else if(hid())window.kcMusicOpen();else window.kcMusicShow('click');});
   /* v231 : la souris qui passe dessus ouvre le lecteur (comme Spotify) ; elle s'en va = il se referme ; un clic le garde ouvert */
   let ov=0;p.addEventListener('pointerover',e=>{if(e.pointerType==='touch')return;const b=e.target.closest('[data-p="open"]');clearTimeout(ov);if(!b||(pkYt()&&isSp(CT.it))||hid())return;
-    ov=setTimeout(()=>{const d=$('kmu-dock');if(!p.isConnected||!d||!d.classList.contains('min')||document.body.classList.contains('kqe'))return;if(window.spCloseNow)window.spCloseNow();window.kcMusicShow('hover');},b.classList.contains('k211-ch')?60:300);});
+    ov=setTimeout(()=>{const d=$('kmu-dock');if(!p.isConnected||!d||!isMin(d)||document.body.classList.contains('kqe'))return;if(window.spCloseNow)window.spCloseNow();window.kcMusicShow('hover');},b.classList.contains('k211-ch')?60:300);});
   p.addEventListener('pointerleave',()=>clearTimeout(ov));
   sp.after(p);if(sp.classList.contains('kq-in'))document.dispatchEvent(new CustomEvent('kc-pill'));return p;
 }
@@ -218,18 +218,27 @@ addEventListener('resize',place);
 /* v209 : le lecteur du haut (le même que pour un Spotify relié) ouvre ce panneau : au survol il se referme en sortant, au clic il reste */
 let HOV=false,hovT=0;
 window.kcMusicShow=how=>{const d=$('kmu-dock');if(!d||!d.classList.contains('on')){window.kcMusicOpen();return;}if(hid()&&window.spSiteOpen){window.spSiteOpen();return;}clearTimeout(hovT);
-  if(how==='hover'){if(d.classList.contains('min')){setMin(false);HOV=true;}return;}
-  if(d.classList.contains('min')){setMin(false);HOV=false;}else if(HOV)HOV=false;else setMin(true);};
+  if(how==='hover'){if(isMin(d)){setMin(false);HOV=true;}return;}
+  if(isMin(d)){setMin(false);HOV=false;}else if(HOV)HOV=false;else setMin(true);};
 document.addEventListener('pointerover',e=>{if(!HOV||e.pointerType==='touch')return;const i=e.target.closest&&e.target.closest('#kmu-dock,#kmu-pill,#sp-player,#kc-dlg');clearTimeout(hovT);if(!i)hovT=setTimeout(()=>{if(HOV)setMin(true);},260);});
 document.addEventListener('pointerdown',e=>{if(HOV&&e.target.closest&&e.target.closest('#kmu-dock'))HOV=false;},true);
 /* v210 : Spotify → le lecteur officiel joue caché, tout s'affiche dans #sp-panel (spotify.js), le même que pour un compte relié.
    CT.vis = il doit se montrer (Spotify attend un clic chez lui, ou son API n'a pas répondu). */
 const hid=()=>!!(CT.it&&CT.it.svc==='spotify'&&!CT.vis);
 function showOff(on){const d=$('kmu-dock');if(!d)return;CT.vis=!!on;d.classList.toggle('k210-ask',!!on);let h=d.querySelector('.k210-tip');if(on&&!h){h=document.createElement('p');h.className='k210-tip';h.textContent='Spotify attend un clic : appuie une fois sur ▶ ici, le lecteur se cache ensuite.';d.querySelector('.kmu-fr').before(h);}if(h)h.hidden=!on;if(on)setMin(false);else setMin(true);}
+let minT=0;const isMin=d=>d.classList.contains('min')||d.classList.contains('k232-out'),calm=()=>document.body.classList.contains('kc-calm')||matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* ✕ : la musique s'arrête tout de suite, une copie de la fenêtre (sans la vidéo) s'en va en fondu */
+function ghost(){const d=$('kmu-dock');if(!d||!d.classList.contains('on')||isMin(d)||calm())return;const r=d.getBoundingClientRect(),g=d.cloneNode(true);if(!r.height)return;
+  g.removeAttribute('id');g.querySelectorAll('iframe').forEach(f=>f.remove());const f=g.querySelector('.kmu-fr'),c=CT.it&&CT.yt?coverOf(CT.it):'';if(f&&c)f.style.background='#000 center/cover url("'+c+'")';
+  g.setAttribute('aria-hidden','true');g.classList.remove('k232-in');g.classList.add('k232-out');g.style.cssText+=';left:'+r.left+'px;top:'+r.top+'px;right:auto;bottom:auto;width:'+r.width+'px;height:'+r.height+'px;pointer-events:none';document.body.appendChild(g);setTimeout(()=>g.remove(),230);}
 function setMin(v){const d=$('kmu-dock');if(!d)return;
   if(!v&&hid()){d.classList.add('min');return;}
   if(!v)place();
-  d.classList.toggle('min',v);const s=st();s.min=v;save(s);
+  /* v232 : il s'ouvre et se ferme en douceur. En se fermant, la classe « min » (qui change sa taille) n'arrive qu'à la fin ; isMin() dit déjà « replié » */
+  const seen=d.classList.contains('on')&&!isMin(d);clearTimeout(minT);
+  if(v&&seen&&!calm()){d.classList.remove('k232-in');d.classList.add('k232-out');minT=setTimeout(()=>{d.classList.add('min');d.classList.remove('k232-out');},230);}
+  else{const was=isMin(d);d.classList.remove('k232-out');d.classList.toggle('min',v);if(!v&&was&&!calm()){d.classList.add('k232-in');minT=setTimeout(()=>d.classList.remove('k232-in'),340);}else if(v)d.classList.remove('k232-in');}
+  const s=st();s.min=v;save(s);
   const ch=document.querySelector('#kmu-pill .kmu-pl-chev');if(ch)ch.textContent=v?'expand_more':'expand_less';
   const pp=$('kmu-pill');if(pp)pp.classList.toggle('open',!v);
   const qb=$('kq-mus-btn');if(qb)qb.classList.toggle('open',!v);
@@ -376,7 +385,7 @@ function skKeep(pos,dur){const k=CT.sk;if(!k)return pos;const now=Date.now();if(
 function kick(){const c=CT.ctl;if(!c)return;try{if((CT.sk||CT.pos>.3)&&typeof c.resume==='function')c.resume();else if(CT.sk||CT.pos>.3)c.togglePlay();else c.play();}catch(e){}}
 window.kcMusicCanCtl=side=>side==='sp'&&!isSp(CT.it)?pkSp():!!(CT.ctl||CT.yt);
 window.kcMusicCtl=ctl;
-window.kcMusicDock=function(btn){const d=$('kmu-dock');if(d&&d.classList.contains('on')&&hid()){const x=$('sp-expand-btn');if(btn&&window.spSiteOpen&&document.body.classList.contains('sp-sm')&&!(x&&x.getBoundingClientRect().height))window.spSiteOpen(btn);else window.kcMusicOpen();return;}if(d&&d.classList.contains('on'))setMin(!d.classList.contains('min'));else window.kcMusicOpen();};
+window.kcMusicDock=function(btn){const d=$('kmu-dock');if(d&&d.classList.contains('on')&&hid()){const x=$('sp-expand-btn');if(btn&&window.spSiteOpen&&document.body.classList.contains('sp-sm')&&!(x&&x.getBoundingClientRect().height))window.spSiteOpen(btn);else window.kcMusicOpen();return;}if(d&&d.classList.contains('on'))setMin(!isMin(d));else window.kcMusicOpen();};
 window.kcMusicState=side=>{if(side==='sp'&&!isSp(CT.it)){if(!pkSp())return {on:false,it:null};const w=PK;return {hid:true,wait:true,pos:w.pos,dur:w.dur,sh:SQ.sh,rp:SQ.rp,qk:'attente',on:true,it:w.it,paused:true,can:true,nx:false,vt:w.vt||'',id:w.id,cover:w.cover||'',artist:w.artist||'',liked:!!w.id&&liked(w.id),svc:'Spotify',n:''};}
   const id=curId(),m=id&&TM.get(id);return {hid:hid(),pos:CT.pos||0,dur:CT.dur||0,yt:!!CT.yt,sh:SQ.sh,rp:CT.yt?ytRp():SQ.rp,qk:[CT.it&&CT.it.eid,SQ.on?id:'',SQ.sh,SQ.rp>0,SQ.ids.length].join('|'),on:!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')),it:CT.it,paused:CT.paused,can:!!(CT.ctl||CT.yt),nx:!!(CT.yt||SQ.on),vt:CT.yt||CT.ctl?CT.vt||'':'',id,cover:m&&m.c||(CT.it?coverOf(CT.it):''),artist:artistOf(id),liked:!!id&&liked(id),svc:CT.it?SVC[CT.it.svc].n:'',n:SQ.on?SQ.k+1+' / '+SQ.ids.length:''};};
 window.kcMusicLike=likeSet;
@@ -550,10 +559,10 @@ async function start(it){
     if(m==='dev')notify('Spotify n’est ouvert sur aucun appareil : la musique joue dans ce navigateur. Ouvre l’appli Spotify pour avoir le même titre partout.','ok');}
   play(it,true);
 }
-function stop(){if(window.spCloseNow&&hid())window.spCloseNow();const sp=isSp(CT.it),w=PK;destroyCtl();CT.it=null;PK=null;if(!sp){const s0=st();delete s0.at;save(s0);}const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';d.classList.remove('on');d.classList.add('min');}const s=st();s.cur=null;save(s);const p=$('kmu-pill');if(p)p.remove();syncUI();syncBtn();
+function stop(){ghost();if(window.spCloseNow&&hid())window.spCloseNow();const sp=isSp(CT.it),w=PK;destroyCtl();CT.it=null;PK=null;if(!sp){const s0=st();delete s0.at;save(s0);}const d=$('kmu-dock');if(d){d.querySelector('.kmu-fr').innerHTML='';clearTimeout(minT);d.classList.remove('on','k232-in','k232-out');d.classList.add('min');}const s=st();s.cur=null;save(s);const p=$('kmu-pill');if(p)p.remove();syncUI();syncBtn();
   if(w){play(w.it,false);setMin(true);if(CT.yt&&w.vt){CT.vt=w.vt;syncUI();}}}   /* v211 : l'autre lecteur, qui attendait, reste là (en pause) */
 function syncBtn(){const b=$('kc-mus-btn');if(b)b.classList.toggle('kmu-live',!!($('kmu-dock')&&$('kmu-dock').classList.contains('on')));}
-new MutationObserver(()=>{const d=$('kmu-dock');if(d&&!d.classList.contains('min'))place();syncUI();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
+new MutationObserver(()=>{const d=$('kmu-dock');if(d&&!isMin(d))place();syncUI();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 
 /* ───────── Panneau ───────── */
 let PANEL=null;

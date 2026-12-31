@@ -264,7 +264,7 @@ async function recGet(id){
      Avant : « pas de cours », et le panneau demandait de rajouter le PDF alors qu'il était bien là. */
   if(!window._caEngine)try{await KNeed('pdf',true);}catch(e){}
   if(!window._caEngine)return null;
-  const P=await window._caEngine.dbGet(c.caId).catch(()=>window._caEngine.dbGet(c.caId)).catch(()=>null);if(!P||!P.course)return null;
+  const pid=await caOk(c),P=pid?await projGet(pid):null;if(!P||!P.course){if(pid)PJ.delete(pid);return null;}
   const o=await recRaw('cal:'+id)||{},links={},ai={},sure={},by={},sp=new Map((P.segs||[]).map(s=>[s.id,s.p]));   /* v150 : sure = page écrite dans l'annale ; by = pages reliées, thème par thème */
   (G('questions',[])||[]).forEach(q=>{const l=q.ca&&(P.links||{})[q.ca],k=l&&l.segs&&(courseOf(q.courseId)||{}).caId===c.caId?sp.get(l.segs[0]):0;if(k)(by[q.courseId]=by[q.courseId]||[]).push(k);});
   (G('questions',[])||[]).forEach(q=>{if(q.courseId!==id||!q.ca)return;const l=(P.links||{})[q.ca];if(!l||!l.segs||!l.segs.length)return;if(l.src==='main'||l.ok)links[q.id]=l.segs.slice();else if(!/^(ia|local|tema)$/.test(l.src))ai[q.id]=l.segs.slice();if(l.src==='page'||l.src==='hl')sure[q.id]=l.src==='hl'?2:1;});   /* v200 : passages devinés par l'ancienne recherche → refaits par kc-ref.js */
@@ -280,13 +280,47 @@ const recPut=o=>o&&o.virt?tx('readwrite',s=>s.put({id:'cal:'+o.id,links:o.links|
 const recDel=id=>{if(window._kcPS)window._kcPS.gone('st',id);return tx('readwrite',s=>s.delete(id));};
 const recKeys=()=>tx('readonly',s=>s.getAllKeys()).catch(()=>[]);
 let KEYS=null;
-document.addEventListener('kc-docs',()=>{KEYS=null;});   /* v231 : un PDF vient d'arriver du compte (kc-sync.js) */
-async function hasPdf(cid){if(!KEYS)KEYS=new Set(await recKeys());const c=KEYS.has(cid)?null:courseOf(cid);return KEYS.has(cid)||!!(c&&c.caId);}
+document.addEventListener('kc-docs',()=>{KEYS=null;PJ.clear();});   /* v231 : un PDF vient d'arriver du compte (kc-sync.js) */
+async function hasPdf(cid){if(!KEYS)KEYS=new Set(await recKeys());return KEYS.has(cid)||!!(await caOk(courseOf(cid)));}
 window.kcStudyHas=hasPdf;
+/* v232 : une annale reliée à un cours effacé, refait ou pas encore arrivé du compte disait « j'ai ton PDF », puis le panneau le redemandait.
+   caOk(cours) = numéro du projet qui a VRAIMENT le PDF : celui de l'annale, sinon le même PDF d'annale relié ailleurs. */
+const PJ=new Map();
+function projGet(id){
+  if(window._caEngine)return window._caEngine.dbGet(id).catch(()=>window._caEngine.dbGet(id)).catch(()=>null);
+  return new Promise(res=>{let r;try{r=indexedDB.open('kineplus-cours-annales');}catch(e){res(null);return;}
+    r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){}};r.onerror=()=>res(null);
+    r.onsuccess=()=>{const d=r.result;if(!d.objectStoreNames.contains('projets')){d.close();res(null);return;}const q=d.transaction('projets','readonly').objectStore('projets').get(id);q.onsuccess=()=>{d.close();res(q.result||null);};q.onerror=()=>{d.close();res(null);};};});
+}
+const ahList=()=>{const X=window.kcAhData?window.kcAhData():null;return X&&X.ready?X.cours:null;};
+async function projOk(id){
+  if(!id)return false;const L=ahList(),x=L&&L.find(p=>p.id===id);if(x)return x.size>0;
+  if(!PJ.has(id)){const t=projGet(id).then(P=>!!(P&&P.course));PJ.set(id,t);t.then(ok=>{if(!ok)PJ.delete(id);});}return PJ.get(id);
+}
+async function caOk(c){
+  if(!c||!c.caId)return null;if(await projOk(c.caId))return c.caId;
+  const f=(G('folders',[])||[]).find(x=>x.id===c.folderId),L=ahList()||[],y=f&&L.find(p=>p.size>0&&(p.id===f.caId||f.caKey&&p.ak===f.caKey));return y?y.id:null;
+}
+/* le cours relié qui contient les mêmes questions que ces thèmes d'annale (la moitié au moins) */
+const tkey=s=>String(s||'').toLowerCase().replace(/[^a-zà-ÿ0-9]/g,'').slice(0,50);
+const isAnn=c=>{const f=c&&(G('folders',[])||[]).find(x=>x.id===c.folderId);return !!(f&&(f.isAnnale||f.type==='annales'));};
+async function annFind(ids){
+  if(!window.kcAhData||!ids.every(i=>isAnn(courseOf(i))))return null;for(let i=0;i<40&&!ahList();i++){if(!window._caEngine)break;await new Promise(r=>setTimeout(r,150));}
+  const S=new Set(ids),T=[...new Set((G('questions',[])||[]).filter(q=>S.has(q.courseId)).map(q=>tkey(q.question)))];if(T.length<3)return null;let b=null,bn=0;
+  (ahList()||[]).forEach(x=>{if(!x.size||!x.tq)return;const K=new Set(x.tq.map(t=>t[0])),n=T.filter(t=>K.has(t)).length;if(n>bn){bn=n;b=x;}});return bn>=T.length*.5?b.id:null;
+}
+/* des thèmes d'annale prennent leur cours dans un projet « Cours reliés » : rien n'est recopié, les questions retrouvent leur page */
+async function caLink(ids,P){
+  const by=new Map((P.qs||[]).filter(q=>!q.dup).map(q=>[tkey(q.text),q.id])),S=new Set(ids);
+  ids.forEach(i=>{const c=courseOf(i);if(c)c.caId=P.id;});(G('questions',[])||[]).forEach(q=>{if(!S.has(q.courseId))return;const k=by.get(tkey(q.question));if(k)q.ca=k;else delete q.ca;});
+  if(!KEYS)KEYS=new Set(await recKeys());for(const i of ids){if(KEYS.has(i)){await recDel(i).catch(()=>{});KEYS.delete(i);}await tx('readwrite',s=>s.delete('cal:'+i)).catch(()=>{});pdfNameSet(i,P.courseName||P.name+'.pdf',P.course.byteLength);}
+  PJ.clear();if(typeof saveAll==='function')saveAll();
+  setTimeout(()=>ids.forEach(i=>{try{document.dispatchEvent(new CustomEvent('kc-coursepdf',{detail:i}));}catch(e){}}),300);
+}
 /* v88 : nom du PDF de chaque cours (pour voir QUEL cours on a ajouté) — kp_study_names {cid:{n,s,at}} */
 function pdfNames(){try{return JSON.parse(localStorage.getItem('kp_study_names')||'{}')||{};}catch(e){return {};}}
 function pdfNameSet(cid,n,size){const o=pdfNames();if(n)o[cid]={n,s:size||0,at:Date.now()};else delete o[cid];try{localStorage.setItem('kp_study_names',JSON.stringify(o));}catch(e){}}
-async function pdfInfo(cid){const o=pdfNames();if(o[cid])return o[cid];if(!(await hasPdf(cid)))return null;const r=await recGet(cid);if(!r)return null;pdfNameSet(cid,r.name||'cours.pdf',r.size);return pdfNames()[cid];}
+async function pdfInfo(cid){const o=pdfNames();if(!(await hasPdf(cid)))return null;if(o[cid])return o[cid];const r=await recGet(cid);if(!r)return null;pdfNameSet(cid,r.name||'cours.pdf',r.size);return pdfNames()[cid];}
 window.kcStudyPdfInfo=pdfInfo;
 window.kcStudyRec=id=>recGet(id);
 /* v125 : retirer le PDF de plusieurs thèmes d'un coup (kc-supprimer.js) */
@@ -340,7 +374,7 @@ function onPanelClick(e){
   const a=b.dataset.st;
   if(a==='close')studyClose(true);
   else if(a==='zoomin'){ST.zoom=Math.min(2.6,+(ST.zoom+.2).toFixed(2));relayout();}
-  else if(a==='zoomout'){ST.zoom=Math.max(.6,+(ST.zoom-.2).toFixed(2));relayout();}
+  else if(a==='zoomout'){ST.zoom=Math.max(.35,+(ST.zoom-.2).toFixed(2));relayout();}
   else if(a==='find'){const q=curQ();if(q){ST.reveal=true;goTo(q,true);}}
   else if(a==='hl'){const on=!hlOn();SS('kp_study_hl',on?'1':'0');ST.reveal=false;syncHlBtn();renderHits();redrawAll();notify(on?'Surlignages affichés':'Surlignages cachés : le cours ne t’indique plus la réponse','ok');}
   else if(a==='reveal'){const q=curQ();if(q){ST.reveal=true;goTo(q,true);}}
@@ -356,6 +390,7 @@ function onPanelClick(e){
   else if(a==='addpdf')choosePdf(ST.cid);
   else if(a==='retry')loadCourse(ST.cid,true);
   else if(a==='ca')useCA(+b.dataset.i);
+  else if(a==='camore'){b.parentElement.querySelectorAll('[hidden]').forEach(x=>{x.hidden=false;});b.remove();}
   else if(a==='fiche')openFiche();
   else if(a==='pdfmode'){ST.mode='pdf';loadCourse(ST.cid,true);}
 }
@@ -469,10 +504,9 @@ const SEEN=new WeakMap();
 function onlySet(T){
   const s=sess();ST.only=null;ST.own=null;if(!s||!s.qs||!window.kcThemePages||!T||!ST.rec)return;
   const set=SEEN.get(s)||new Set();s.qs.forEach(q=>{if(q&&q.courseId)set.add(q.courseId);});SEEN.set(s,set);   /* une question enlevée en route ne change pas les thèmes */
-  const me=courseOf(ST.cid),nm=pdfNames(),n0=nm[ST.cid],all=G('courses',[])||[];
-  const sib=me&&me.caId&&ST.rec.virt?all.filter(c=>c.caId===me.caId):all.filter(c=>c.id===ST.cid||n0&&nm[c.id]&&nm[c.id].n===n0.n&&nm[c.id].s===n0.s);
+  const sib=sibOf(ST.rec);
   const mine=()=>{const L=Object.assign({},ST.rec.ai,ST.rec.links),o=[];Object.values(L).forEach(v=>{const g=segById((v||[])[0]);if(g)o.push(g.p);});return o;};
-  const own=window.kcThemePages(T,sib.map(c=>({id:c.id,name:c.name,pages:ST.rec.by?ST.rec.by[c.id]||[]:c.id===ST.cid?mine():[]})));
+  const own={};[...new Set(sib.map(c=>c.folderId))].forEach(F=>Object.assign(own,window.kcThemePages(T,sib.filter(c=>c.folderId===F).map(c=>({id:c.id,name:c.name,pages:ST.rec.by?ST.rec.by[c.id]||[]:c.id===ST.cid?mine():[]})))));   /* v232 : dossier par dossier : deux annales du même cours ont les mêmes thèmes */
   /* own = pages de chaque thème ; absent = thème de l'annale dont aucune question n'a de page (module pas dans ce PDF) */
   const by=ST.rec.by||{},abs={};if(ST.rec.virt&&Object.keys(by).length>1)sib.forEach(c=>{if(!own[c.id]&&!by[c.id])abs[c.id]=1;});
   if(Object.keys(own).length)ST.own={map:own,abs,T};
@@ -482,6 +516,25 @@ function onlySet(T){
   if(!R.length||R.length>=T.length)return;
   const key=R.map(r=>r.a).join();ST.only={key,R,all:LS('kp_study_all','0')==='1'};   /* v201 : choisi dans la fenêtre Réviser ou avec le bouton du panneau */
 }
+/* v232 : noms des thèmes qui se servent de ce PDF → aident à retrouver leurs pages de garde ; refait quand les images sont lues */
+function sibOf(rec){const me=courseOf(ST.cid),nm=pdfNames(),n0=nm[ST.cid],all=G('courses',[])||[];return me&&me.caId&&rec.virt?all.filter(c=>c.caId===me.caId):all.filter(c=>c.id===ST.cid||n0&&nm[c.id]&&nm[c.id].n===n0.n&&nm[c.id].s===n0.s);}
+const tocNames=rec=>[...new Set(sibOf(rec).map(c=>c.name))];
+async function tocAgain(rec){
+  if(!window.kcStudyToc||ST.rec!==rec||!ST.pdf||!ST.toc)return;const pdf=ST.pdf,g=T=>(T||[]).map(t=>t.p+t.label).join('|'),a=g(ST.toc);
+  try{const T=await window.kcStudyToc(pdf,rec.segs,rec.pages,tocNames(rec));if(ST.pdf!==pdf||ST.rec!==rec||g(T)===a)return;ST.toc=T;onlySet(T);onlyApply();if(window.kcStudyBar)window.kcStudyBar();return true;}catch(e){console.warn('[kst] thèmes',e);}
+}
+/* v232 : lignes lues dans les images d'un cours relié, pour Cours ↔ Annales : celles déjà lues, plus les pages demandées (lues maintenant, gardées au même endroit que le panneau du QCM) */
+let OFT=0;
+window.kcStudyOcrPages=async(P,pages,pdf,say)=>{
+  const id='cal:ocr-'+P.id,n=(P.pages||[]).length;let o=await recRaw(id).catch(()=>null);if(!o||!o.ocrD||o.ocrD.n!==n||o.ocrD.v!==2)o={id,ocrD:{n,p:{},v:2,hl:1},segs:[]};if(!o.segs)o.segs=[];
+  const K=window.KOCR;if(K&&K.redo&&!o.ocrD.hl)K.redo({segs:P.segs,ocrD:o.ocrD});const todo=[...new Set(pages||[])].filter(p=>p>0&&!o.ocrD.p[p]);
+  if(!todo.length||!K||!pdf||navigator.onLine===false||window.kcPhone&&window.kcPhone())return o.segs;if(say)say(todo);let add=0;
+  for(const p of todo){try{const L=await K.readPage(pdf,p,0,null),all=P.segs.concat(o.segs),m=all.length;K.merge(all,p,L);const N=all.slice(m);o.segs.push(...N);add+=N.length;o.ocrD.p[p]=1;}catch(e){console.warn('[study] image p.',p,e);if(/net/.test(e&&e.message||''))break;}}
+  try{const c=await recRaw(id);if(c&&c.ocrD&&c.ocrD.n===n&&c.ocrD.v===2&&c.segs){const has=new Set(c.segs.map(s=>s.id));c.segs.push(...o.segs.filter(s=>!has.has(s.id)&&!(c.ocrD.p[s.p]&&!todo.includes(s.p))));Object.assign(c.ocrD.p,o.ocrD.p);if(o.ocrD.hl)c.ocrD.hl=1;o=c;}
+    await tx('readwrite',s=>s.put({id,ocrD:o.ocrD,segs:o.segs}));}catch(e){}
+  clearTimeout(OFT);OFT=setTimeout(()=>{if(K.busy&&!K.busy())K.free();},90000);return o.segs;
+};
+window.kcStudyOcr=async(id,n)=>{const o=await recRaw('cal:ocr-'+id);return o&&o.ocrD&&o.ocrD.n===n?o.segs||[]:[];};
 const onlyOn=()=>!!(ST.only&&!ST.only.all);
 const pageOk=p=>!onlyOn()||ST.only.R.some(r=>p>=r.a&&p<=r.b);
 const ownOf=q=>ST.own&&q?ST.own.map[q.courseId]||null:null;
@@ -529,7 +582,7 @@ async function loadCourse(cid,force){
     }
     ST.pdf=await pdfjsLib.getDocument({data:rec.buf.slice(0)}).promise;
     if(ST.loading!==my||ST.cid!==cid)return;
-    if(window.kcStudyToc)try{const T=await window.kcStudyToc(ST.pdf,rec.segs,rec.pages);if(ST.loading!==my||ST.cid!==cid)return;ST.toc=T;onlySet(T);}catch(e){console.warn('[kst] thèmes',e);}else ST.only=null;
+    if(window.kcStudyToc)try{const T=await window.kcStudyToc(ST.pdf,rec.segs,rec.pages,tocNames(rec));if(ST.loading!==my||ST.cid!==cid)return;ST.toc=T;onlySet(T);}catch(e){console.warn('[kst] thèmes',e);}else ST.only=null;
     await buildPages();
     onlyStart();
     ST.loading=null;
@@ -566,11 +619,14 @@ function emptyHTML(cid){
 }
 let CA=[];
 async function fillCA(){
-  const el=$('kst-ca');if(!el)return;CA=await caProjects();
-  if(!CA.length)return;
-  el.innerHTML=`<div class="kst-ca-t">Ou reprends un cours déjà importé dans Cours ↔ Annales :</div>`+CA.slice(0,6).map((p,i)=>`<button type="button" data-st="ca" data-i="${i}"><span class="ms">link</span>${esc(p.name||'Projet '+(i+1))}</button>`).join('');
+  const el=$('kst-ca');if(!el)return;CA=caRank(await caProjects(),annSib(ST.cid));
+  if(!CA.length||!el.isConnected)return;
+  const n=annSib(ST.cid).length,row=(p,i)=>`<button type="button" data-st="ca" data-i="${i}"${i>5?' hidden':''}><span class="ms">link</span><span translate="no">${esc((p.name||p.courseName||'Projet '+(i+1)).replace(/\.pdf$/i,''))}</span>${!i&&p._near?'<em>Le plus proche</em>':''}</button>`;
+  el.innerHTML=`<div class="kst-ca-t">Ou reprends un cours déjà importé dans Cours ↔ Annales${n>1?` (il servira pour les ${n} thèmes de l’annale)`:''} :</div>`+CA.map(row).join('')+(CA.length>6?`<button type="button" class="k232-more" data-st="camore"><span class="ms">expand_more</span>Voir les ${CA.length-6} autres</button>`:'');
 }
-async function useCA(i){const p=CA[i];if(!p||!ST.cid)return;await savePdf(ST.cid,(p.name||'Cours')+'.pdf',p.course.slice?p.course.slice(0):p.course);}
+/* les thèmes de la même annale qui n'ont pas de cours : un seul PDF sert à tous */
+function annSib(cid){const c=courseOf(cid);return !c?[]:!isAnn(c)?[cid]:[cid].concat((G('courses',[])||[]).filter(x=>x.folderId===c.folderId&&x.id!==cid&&!(KEYS&&KEYS.has(x.id))&&x.caId===c.caId).map(x=>x.id));}
+async function useCA(i){const p=CA[i];if(!p||!ST.cid)return;const cid=ST.cid;if(await caUse(p,annSib(cid))){loadCourse(cid,true);return;}await savePdf(cid,(p.name||'Cours')+'.pdf',p.course.slice?p.course.slice(0):p.course);}
 function choosePdf(cid){
   if(!cid){notify('Cette question n’est rangée dans aucun cours','err');return;}
   const inp=document.createElement('input');inp.type='file';inp.accept=window.kcDoc?kcDoc.accept:'application/pdf,.pdf';
@@ -647,7 +703,7 @@ addEventListener('resize',()=>{if(ST.open)relayout();});
 let kzT=null;
 function kstZoomAt(f,cy){
   const sc=$('kst-sc');if(!sc||!ST.pages.length)return;
-  const z=Math.max(.6,Math.min(3,+(ST.zoom*f).toFixed(3)));if(Math.abs(z-ST.zoom)<.002)return;
+  const z=Math.max(.35,Math.min(3,+(ST.zoom*f).toFixed(3)));if(Math.abs(z-ST.zoom)<.002)return;
   const sr=sc.getBoundingClientRect(),y0=cy!=null?cy:sr.top+sc.clientHeight/2;let ap=null,af=0;
   for(const p of ST.pages){const r=p.getBoundingClientRect();if(r.bottom>y0){ap=p;af=(y0-r.top)/Math.max(1,r.height);break;}}
   ST.zoom=z;const w=Math.round((sc.clientWidth-28)*z);
@@ -692,6 +748,8 @@ async function renderPage(el){
    et si les passages gardés ont toujours le même texte (cours remplacé depuis → on redemande). */
 const segT=ids=>ids.map(id=>{const s=segById(id);return s?String(s.t||'').replace(/\s+/g,'').slice(0,30):'';}).join('|');
 function lmOf(q){const m=q&&ST.rec&&(ST.rec.llm||{})[q.id];return !m||m.v!==3||(m.h||[]).concat(m.o||[]).some(h=>h.t!=null&&h.t!==segT(h.ids))?null:m;}
+/* v232 : passage du cours relié à une question, pour « Expliquer » (kc-explication.js) */
+window.kcStudyCtx=q=>{if(!ST.rec||!ST.rec.segs||!q||ST.cid!==q.courseId)return '';const l=(ST.rec.links||{})[q.id],ids=l&&l.length?l:curQ()===q&&ST.hits.length?ST.hits.flatMap(h=>h.ids||[]):(()=>{try{const pg=refPages(q),r=window.KREF.pick(q,ST.rec.segs,pg.length?{pages:pg}:{ok:p=>ownOk(q,p)});return r&&r.c>=.2?r.hits.slice(0,2).flatMap(h=>h.ids):[];}catch(e){return [];}})();return ids.map(segById).filter(s=>s&&s.t).map(s=>`(p. ${s.p}) ${s.t}`).join('\n').slice(0,2400);};
 function segById(id){return ST.rec&&ST.rec.segs?ST.rec.segs.find(s=>s.id===id):null;}
 function drawOverlay(el){
   dimSync();
@@ -878,7 +936,7 @@ function computeHits0(q){
    Les pages qui ressemblent aux prochaines questions passent d'abord. Les lignes lues deviennent des passages normaux (s.ocr), gardés avec le PDF : jamais relues.
    Avant (v202) : 5 pages au plus par question, et jamais quand l'annale écrivait une page. Mesuré : cours d'urologie, 1 380 passages → 2 900, bonne page 19 → 26 sur 40. ── */
 const OC={rec:null,n:0,N:0,off:0,pr:new Map()};
-function ocrDone(rec){const n=(rec.pages||[]).length;if(!rec.ocrD||rec.ocrD.n!==n||rec.ocrD.v!==2)rec.ocrD={n,p:{},v:2};return rec.ocrD.p;}
+function ocrDone(rec){const n=(rec.pages||[]).length;if(!rec.ocrD||rec.ocrD.n!==n||rec.ocrD.v!==2)rec.ocrD={n,p:{},v:2,hl:1};if(!rec.ocrD.hl&&window.KOCR&&window.KOCR.redo)window.KOCR.redo(rec);return rec.ocrD.p;}
 const ocrLeft=rec=>{const d=ocrDone(rec),n=(rec.pages||[]).length;let k=0;for(let p=1;p<=n;p++)if(!d[p])k++;return k;};
 const ocrOk=()=>!!window.KOCR&&!(window.kcPhone&&window.kcPhone())&&OC.off<2&&navigator.onLine!==false;
 const ocrAdd=(rec,p,L)=>{const n=window.KOCR.merge(rec.segs,p,L);if(n&&window.KREF)window.KREF.drop(rec.segs);return n;};
@@ -895,12 +953,13 @@ async function ocrRun(){
   renderHits();
   try{
     await window.KOCR.scan(pdf,rec.segs,{done:ocrDone(rec),prio:()=>ocrPrio(rec),stop,on:(p,L,n)=>{
-      OC.n=n;if(L.length){const k=ocrAdd(rec,p,L);add+=k;sv+=k;}
+      OC.n=n;if(L.length){const k=ocrAdd(rec,p,L);add+=k;sv+=k;if(k&&L.length<13&&L.some(x=>/\btema\b|facultad|grado en|universi/i.test(x.t)))tocAgain(rec);}
       const pr=(OC.pr.get((curQ()||{}).id)||[]).includes(p);if(L.length&&pr&&Date.now()-t>1500||Date.now()-t>9000)again();else ocrChip();
       if(sv>260){sv=0;recPut(rec).catch(()=>{});}}});
   }catch(e){OC.off++;console.warn('[study] images du cours',e);}
   if(OC.rec===rec)OC.rec=null;
   recPut(rec).catch(()=>{});if(stop()){setTimeout(ocrRun,400);return;}
+  if(add)await tocAgain(rec);
   if(add)Object.keys(rec.llm||{}).forEach(k=>{if(rec.llm[k]&&rec.llm[k].none)delete rec.llm[k];});   /* l'IA avait répondu « pas dans le cours » sans avoir vu les images */
   ST.trR=null;again();setTimeout(llmRun,300);
 }
@@ -1259,10 +1318,12 @@ function diffCounts(){const o={acquired:0,easy:0,medium:0,hard:0,new:0};(window.
 window._initBlocksModal=function(n){
   const tc=$('total-count');if(tc)tc.textContent=n;
   const C=diffCounts(),kinds=Object.keys(C).filter(k=>C[k]>0);
+  const kp=window._k232keep&&window._k232keep.filter(k=>C[k]>0);   /* v232 : changer de thème ne remet plus tous les niveaux */
+  const only=k=>!kp||!kp.length||kp.includes(k);
   document.querySelectorAll('#modal-blocks .diff-pill').forEach(p=>{const k=p.dataset.diff,c=C[k]||0;
     /* v140 : les niveaux sont toujours tous affichés (0 = grisé) → on comprend où sont passées les « Faciles » */
-    p.classList.toggle('diff-pill-active',c>0);p.style.opacity='';p.hidden=k==='new'&&!c;p.disabled=!c;p.title=DT[k];
-    p.innerHTML=`<span>${DL[k]}</span><em>${c}</em><small>${DT[k]}</small>`;p.setAttribute('aria-pressed',c>0);});
+    p.classList.toggle('diff-pill-active',c>0&&only(k));p.style.opacity='';p.hidden=k==='new'&&!c;p.disabled=!c;p.title=DT[k];
+    p.innerHTML=`<span>${DL[k]}</span><em>${c}</em><small>${DT[k]}</small>`;p.setAttribute('aria-pressed',c>0&&only(k));});
   let hp=$('k140-dh');const rw=$('mb2-diff-row');if(rw&&!hp){hp=document.createElement('p');hp.id='k140-dh';hp.className='k140-dh';hp.textContent='Touche un filtre pour l’enlever ou le remettre.';rw.after(hp);}
   if(hp)hp.hidden=C.new===n;
   const row=$('mb2-diff-row'),one=$('mb2-one');
@@ -1275,17 +1336,26 @@ window._initBlocksModal=function(n){
   window._updateDiffCount();
 };
 window._updateDiffCount=function(){
-  if(!window._blockQs)return;
+  if(!window._blockQs)return;newSw();
   const sel=typeof _getSelectedDiffs==='function'?_getSelectedDiffs():[];
   const count=window._blockQs.filter(q=>sel.includes(getDiff(q.id))).length;
   const el=$('blocks-diff-count');if(el)el.textContent=count!==window._blockQs.length?count+' choisie'+(count>1?'s':''):'';
   const go=$('mb2-go-n');if(go)go.textContent=count+' question'+(count>1?'s':'');
 };
+/* v232 : « Seulement les pas encore faites » : un seul geste, et la liste des thèmes ne montre plus que ceux où il en reste */
+function newSw(){
+  const row=$('mb2-diff-row');if(!row)return;let b=$('k232-new');
+  if(!b){b=document.createElement('button');b.type='button';b.id='k232-new';b.className='k232-new';row.before(b);b.onclick=()=>{const on=b.getAttribute('aria-pressed')==='true';document.querySelectorAll('#modal-blocks .diff-pill').forEach(p=>{const v=!p.disabled&&(on||p.dataset.diff==='new');p.classList.toggle('diff-pill-active',v);p.setAttribute('aria-pressed',v);});window._updateDiffCount();lvl();};}
+  const C=diffCounts(),n=C.new,all=window._blockQs.length,on=[...document.querySelectorAll('#modal-blocks .diff-pill.diff-pill-active')].map(p=>p.dataset.diff).join()==='new';
+  b.hidden=!n||n===all&&!window._k232keep;b.setAttribute('aria-pressed',on);b.innerHTML=`<span class="ms">${on?'check_box':'check_box_outline_blank'}</span><span><b>Seulement les pas encore faites</b><small>${n} question${n>1?'s':''} que tu n’as jamais vue${n>1?'s':''}</small></span>`;
+}
+/* niveaux choisis (null = tous) → la liste des thèmes se met à jour (kc-choix-themes.js) */
+function lvl(){const P=[...document.querySelectorAll('#modal-blocks .diff-pill')].filter(p=>!p.disabled&&!p.hidden),on=P.filter(p=>p.classList.contains('diff-pill-active')).map(p=>p.dataset.diff);window._k232keep=on.length===P.length?null:on;if(window.kcThemesLevels)window.kcThemesLevels(window._k232keep);}
 window.toggleDiffPill=function(diff){
   const pill=$('diff-pill-'+diff);if(!pill||pill.disabled)return;
   const active=document.querySelectorAll('#modal-blocks .diff-pill.diff-pill-active');
   if(pill.classList.contains('diff-pill-active')&&active.length===1)return;
-  pill.classList.toggle('diff-pill-active');pill.setAttribute('aria-pressed',pill.classList.contains('diff-pill-active'));window._updateDiffCount();
+  pill.classList.toggle('diff-pill-active');pill.setAttribute('aria-pressed',pill.classList.contains('diff-pill-active'));window._updateDiffCount();lvl();
 };
 (function fb(){const f=window._getFilteredBlockQs;if(typeof f!=='function'){setTimeout(fb,300);return;}
   window._getFilteredBlockQs=function(){if(!window._blockQs)return[];const sel=_getSelectedDiffs();return window._blockQs.filter(q=>sel.includes(getDiff(q.id)));};})();
@@ -1310,17 +1380,18 @@ async function blocksStudyRow(){
   const cid=window._blockMode==='course'?G('curC',null):null,mb=$('modal-blocks');if(mb&&!mb.classList.contains('open'))CRSASK=false;
   const ids=cid?[cid]:[...new Set((window._blockQs||[]).map(q=>q.courseId).filter(id=>id&&courseOf(id)))],my=blocksStudyRow.n=(blocksStudyRow.n||0)+1;
   const no=[];for(const c of ids)if(!await hasPdf(c))no.push(c);
-  const has=no.length<ids.length,inf=has&&ids.length===1?await pdfInfo(ids[0]):null;if(my!==blocksStudyRow.n)return;
+  if(no.length&&!row._auto){row._auto=1;setTimeout(()=>{row._auto=0;},4000);const mis=no.slice();annFind(mis).then(async id=>{const P=id&&await projGet(id);if(!P||!P.course)return;await caLink(mis,P);blocksStudyRow();}).catch(e=>console.warn('[study] cours retrouvé',e));}   /* v232 : même annale déjà reliée ailleurs → son cours sert tout de suite */
+  const has=no.length<ids.length,inf=has?await pdfInfo(ids.find(i=>!no.includes(i))):null,O1=pdfNames(),nf=has?new Set(ids.filter(i=>!no.includes(i)).map(i=>(O1[i]||{}).n||'')).size:0;if(my!==blocksStudyRow.n)return;
   const gr=$('k146-go-row');if(gr)gr.hidden=!has;row.hidden=!ids.length;
   const on=LS('kp_study_pref','0')==='1'&&(has||CRSASK),v=!on?'no':LS('kp_study_all','0')==='1'?'all':'tm',one=ids.length===1;
   /* v223 : un seul thème dans la matière → « ce thème » et « tout le cours » sont la même chose : un seul choix */
   const c1=one?courseOf(ids[0]):null,solo=!!c1&&(G('courses',[])||[]).filter(c=>c.folderId===c1.folderId).length<2;
   const O=solo?[['no','visibility_off','Sans'],[v==='all'?'all':'tm','menu_book','Avec']]:[['no','visibility_off','Sans'],['tm','bookmark',one?'Seulement ce thème':'Seulement ces thèmes'],['all','menu_book','Tout le cours']];
-  const add=`<button type="button" class="mb2-link" data-crs="add">${has?'Ajouter':'Ajouter le PDF du cours'}</button>`;
-  const t=v==='no'?'':!has?`${one?'Ce thème n’a':'Ces thèmes n’ont'} pas encore de PDF. ${add}`:
-    (solo?'Le PDF s’ouvre à côté des questions.':v==='all'?'Le PDF entier s’ouvre à côté des questions.':`Le PDF s’ouvre à côté, sur les pages ${one?'de ce thème':'des thèmes choisis'}.`)
-    +(inf?` <span translate="no">${esc(inf.n)}</span> <button type="button" class="mb2-link" data-crs="add">Changer</button>`:no.length?` ${no.length} thème${no.length>1?'s':''} sans PDF. ${add}`:'');
-  row.innerHTML=`<div class="mb3-sec">Le cours à côté ?</div><div class="k145-wh">${O.map(x=>`<button type="button" class="k143-k${x[0]===v?' on':''}" data-crs="${x[0]}" aria-pressed="${x[0]===v}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</div>${t?`<p class="k145-p">${t}</p>`:''}`;
+  /* v232 : la ligne du cours est toujours là : son nom et « Changer », ou « Ajouter mon cours » (pour tous les thèmes en une fois) */
+  const t=v==='no'?'':!has?`${one?'Ce thème n’a':'Ces thèmes n’ont'} pas encore de cours.`:(solo?'Le PDF s’ouvre à côté des questions.':v==='all'?'Le PDF entier s’ouvre à côté des questions.':`Le PDF s’ouvre à côté, sur les pages ${one?'de ce thème':'des thèmes choisis'}.`);
+  const nm=has&&nf<2&&inf?String(inf.n||'').replace(/\.pdf$/i,''):'';
+  const pd=`<div class="k232-crs${has?'':' none'}"><span class="ms">${has?'picture_as_pdf':'note_add'}</span><span class="k232-cn">${nm?`<b translate="no" title="${esc(nm)}">${esc(nm)}</b>`:`<b>${has?nf+' PDF différents':'Pas encore de cours'}</b>`}<small>${!has?`Un seul PDF pour ${one?'ce thème':'les '+ids.length+' thèmes'}`:no.length?`${no.length} thème${no.length>1?'s':''} sans cours`:one?'Cours de ce thème':'Cours de ces thèmes'}</small></span><button type="button" class="btn btn-sm ${has&&!no.length?'btn-g':'btn-p'}" data-crs="add">${has?no.length?'Compléter':'Changer':'Ajouter mon cours'}</button></div>`;
+  row.innerHTML=`<div class="mb3-sec">Le cours à côté ?</div><div class="k145-wh">${O.map(x=>`<button type="button" class="k143-k${x[0]===v?' on':''}" data-crs="${x[0]}" aria-pressed="${x[0]===v}"><span class="ms">${x[1]}</span>${x[2]}</button>`).join('')}</div>${t?`<p class="k145-p">${t}</p>`:''}${v==='no'&&has?'':pd}`;
   row.dataset.on=on?'1':'';row._ids=ids;row._no=no;
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#mb2-study [data-crs]');if(!b)return;e.preventDefault();const k=b.dataset.crs,row=$('mb2-study');
@@ -1336,8 +1407,17 @@ async function crsAdd(btn,ids){
     if(ids.length>1)notify(`PDF « ${name} » ajouté à ${ids.length} thèmes`,'ok');SS('kp_study_pref','1');blocksStudyRow();};
   const file=()=>{const i=document.createElement('input');i.type='file';i.accept=window.kcDoc?kcDoc.accept:'application/pdf,.pdf';i.onchange=async()=>{let f=i.files&&i.files[0];if(!f)return;if(window.kcDoc)f=(await kcDoc.pdf([f]))[0];if(!f)return;if(f.size>150e6){notify('PDF trop lourd (150 Mo max)','err');return;}save(f.name,await f.arrayBuffer(),{});};i.click();};
   if(!L.length||typeof window.kcAhMenu!=='function'){file();return;}
-  window.kcAhMenu(btn,[['upload_file','Choisir un document',file],'-'].concat(L.slice(0,8).map(p=>['link',p.courseName||p.name||'Cours relié',()=>save(p.courseName||(p.name||'Cours')+'.pdf',p.course,{})])));
+  const R=caRank(L,ids);
+  window.kcAhMenu(btn,[['upload_file','Choisir un document',file],'-'].concat(R.slice(0,10).map(p=>['link',(p.name||p.courseName||'Cours relié').replace(/\.pdf$/i,''),async()=>{if(!(await caUse(p,ids)))return save(p.courseName||(p.name||'Cours')+'.pdf',p.course,{});SS('kp_study_pref','1');blocksStudyRow();}])));
 }
+/* v232 : les cours reliés, le plus probable d'abord (mêmes questions, puis mots du nom en commun, puis le plus récent) */
+function caRank(L,ids){
+  const S=new Set(ids),T=new Set((G('questions',[])||[]).filter(q=>S.has(q.courseId)).map(q=>tkey(q.question))),wd=t=>new Set(String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z]{5,}/g)||[]);
+  const F=(G('folders',[])||[]),N=new Set();ids.forEach(i=>{const c=courseOf(i);if(!c)return;wd(c.name).forEach(x=>N.add(x));wd((F.find(f=>f.id===c.folderId)||{}).name).forEach(x=>N.add(x));});['annales','annale','cours','surligne','modifie'].forEach(x=>N.delete(x));
+  const sc=p=>{const q=(p.qs||[]).filter(x=>T.has(tkey(x.text))).length;return q*10+[...wd((p.name||'')+' '+(p.courseName||'')+' '+(p.annaleName||''))].filter(x=>N.has(x)).length*3;};
+  return L.map(p=>({p,s:sc(p)})).sort((a,b)=>b.s-a.s||(b.p.updated||b.p.created||0)-(a.p.updated||a.p.created||0)).map(x=>Object.assign(x.p,{_near:x.s>0}));
+}
+async function caUse(p,ids){if(p.solo||!ids.length||!ids.every(i=>isAnn(courseOf(i))))return false;await caLink(ids,p);notify(`« ${(p.name||p.courseName||'Cours')} » sert maintenant pour ${ids.length>1?ids.length+' thèmes':'ce thème'}`,'ok');return true;}
 function wantStudy(){const r=$('mb2-study');ST.want=!!(r&&!r.hidden&&r.dataset.on);if(r&&!r.hidden&&!r.dataset.on)(r._ids||[]).forEach(c=>openMark(c,false));}   /* « Sans le cours » : le panneau resté ouvert la dernière fois ne revient pas */
 /* v217 : même choix dans « Révision intelligente » (kcSmart, kc-page-qcm.js) */
 window.kcCourseSide={get:()=>LS('kp_study_pref','0')!=='1'?'no':LS('kp_study_all','0')==='1'?'all':'tm',

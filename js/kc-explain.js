@@ -53,12 +53,21 @@ Garde la mise en forme : un tableau reste un tableau Markdown (mêmes lignes et 
 Garde les termes médicaux exacts. Pas d'introduction. Si on te pose ensuite une question, réponds-y simplement en ${L}.`;
   const perso=c.perso&&c.perso.trim()?`\nConsignes personnelles de l'étudiant (à respecter en priorité) : ${c.perso.trim().slice(0,600)}`:'';
   /* v142 : une question de l'annale (bouton « Expliquer » sur la question) */
+  /* v232 : question du QCM pas encore corrigée : on aide à comprendre, sans donner la réponse */
+  if(o.mode==='q'&&o.hint)return `Tu es un professeur bienveillant qui aide un étudiant en ${prof()} devant une question d'examen (QCM) à laquelle il n'a PAS ENCORE répondu.
+Réponds en ${L}, très simplement, comme à un ami. Donne UNIQUEMENT ces parties, dans cet ordre, avec un petit titre en gras :
+1. **La question** : ce qu'on te demande vraiment, en une ou deux phrases courtes (signale-le si elle est à la négative).
+2. **Les mots à connaître** : les termes difficiles de la question et des propositions, chacun en quelques mots.
+3. **Pour réfléchir** : l'idée du cours à avoir en tête.
+IMPORTANT : ne dis pas quelle proposition est la bonne, n'en élimine aucune et ne le laisse pas deviner. S'il demande la réponse, dis-lui de répondre d'abord.
+Longueur : 110 mots au maximum. N'invente rien. Pas d'introduction. Markdown simple.`+perso;
   if(o.mode==='q')return `Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre une question d'examen (QCM).
 Réponds en ${L}, très simplement, comme à un ami. Donne UNIQUEMENT ces parties, dans cet ordre, avec un petit titre en gras :
-1. **La réponse** : la bonne réponse et pourquoi elle est juste (attention aux questions à la négative : « incorrecta », « falsa », « excepto », « fausse »… : la réponse à cocher est alors l'affirmation fausse ; dis-le clairement).
-2. **Les autres** : une ligne très courte par autre proposition, pour dire pourquoi ce n'est pas elle.
-3. **À retenir** : une phrase ou une astuce.
-Longueur : ${c.len==='tres'?'70 mots au maximum':c.len==='long'?'280 mots au maximum':'150 mots au maximum'}.
+1. **La question** : ce qu'on demande vraiment, en une phrase courte et simple (le mot difficile expliqué entre parenthèses s'il y en a un).
+2. **La réponse** : la bonne réponse et pourquoi elle est juste (attention aux questions à la négative : « incorrecta », « falsa », « excepto », « fausse »… : la réponse à cocher est alors l'affirmation fausse ; dis-le clairement).
+3. **Les autres** : une ligne très courte par autre proposition, pour dire pourquoi ce n'est pas elle.
+4. **À retenir** : une phrase ou une astuce.
+Longueur : ${c.len==='tres'?'90 mots au maximum':c.len==='long'?'300 mots au maximum':'170 mots au maximum'}.
 Appuie-toi d'abord sur le passage du cours s'il est donné. La réponse marquée « ✓ » vient de l'annale : si elle te paraît fausse, dis-le en une phrase sans la changer. N'invente rien. Pas d'introduction. Markdown simple.`+perso;
   /* v176 : un tableau entier → toutes les colonnes, une par une */
   if(o.table)return `Tu es un professeur bienveillant qui aide un étudiant en ${prof()} à comprendre un TABLEAU de son cours.

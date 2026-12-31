@@ -90,7 +90,7 @@ async function readCourse(bytes,prog){
         segs.push({id:'S'+(segs.length+1),p,t:part.t,...(part.lt.length>1?{lt:part.lt}:{}),
           r:part.r.map(R=>[+(R[0]/W).toFixed(4),+((R[1]-R[3]*.86)/H).toFixed(4),+(R[2]/W).toFixed(4),+((R[1]+R[3]*.24)/H).toFixed(4)]),
           big:b.lines[0].h,x0:b.x0/W,y0:b.lines[0].y/H,
-          hd:part.r.length<=2&&b.lines[0].y<H*.3&&part.t.length<130&&!/[.:;!?]$/.test(part.t)&&!RX_BULLET.test(part.t)});   // sous-titre de diapo
+          hd:(part.n||part.r.length)<=2&&b.lines[0].y<H*.3&&part.t.length<130&&!/[.:;!?]$/.test(part.t)&&!RX_BULLET.test(part.t)});   // sous-titre de diapo
       }
     }
     lines.forEach(l=>{const t=String(l.t).trim(),rom=RX_ROM.test(t);if(rom||/^\d{1,2}$/.test(t))RM.push({id:'R'+p+'_'+(RM.length+1),p,t,rom,sec:'',hd:false,title:false,r:[[+(l.x0/W).toFixed(4),+((l.y-l.h*.86)/H).toFixed(4),+(l.x1/W).toFixed(4),+((l.y+l.h*.24)/H).toFixed(4)]]});});
@@ -164,11 +164,11 @@ function numAdd(segs,nums){
 }
 /* v141 : met à jour les passages déjà enregistrés (exposants, texte ligne par ligne) sans toucher aux numéros ni aux liens.
    v220 (lineV 2) : ajoute aussi les chiffres seuls. C0 = cours déjà relu (kc-study.js : le même pour le projet enregistré) */
-const LINEV=4;   /* v224 : 3 = chiffres romains seuls ; v228 : 4 = largeur juste des textes modifiés (invFix) */
+const LINEV=5;   /* v232 : 5 = cases de tableau séparées ; v224 : 3 = chiffres romains seuls ; v228 : 4 = largeur juste des textes modifiés (invFix) */
 async function refreshLines(segs,bytes,C0){
   const C=C0||await readCourse(bytes),by={};C.segs.forEach(s=>{(by[s.p]=by[s.p]||[]).push(s);});let n=0;
   segs.forEach(s=>{if(s.user||s.hl||s.wide||s.pg||!s.r||!s.r.length)return;
-    const c=(by[s.p]||[]).find(x=>x.r.length===s.r.length&&Math.abs(x.r[0][0]-s.r[0][0])<.006&&Math.abs(x.r[0][1]-s.r[0][1])<.006);if(!c)return;
+    const c=(by[s.p]||[]).find(x=>(x.r.length===s.r.length||x.t===s.t)&&Math.abs(x.r[0][0]-s.r[0][0])<.006&&Math.abs(x.r[0][1]-s.r[0][1])<.006);if(!c)return;
     s.t=c.t;s.r=c.r;if(c.lt)s.lt=c.lt;n++;});
   const pg=new Set(segs.map(s=>s.p));return n+numAdd(segs,C.segs.filter(s=>s.num&&pg.has(s.p)).map(s=>Object.assign({},s)));
 }
@@ -221,6 +221,7 @@ function pageLines(tc,vp){
       if(gap>-c.h*.6&&gap<Math.max(c.h,it.h)*1.6){L=c;break;}
     }
     if(L){
+      if(it.x-L.x1>L.h*.5)(L.g=L.g||[]).push({x:it.x,e:L.x1,k:L.t.length});   /* v232 : grand blanc : peut-être la case suivante d'un tableau */
       if(it.x-L.x1>L.h*.18&&!/\s$/.test(L.t)&&!/^\s/.test(it.s))L.t+=' ';
       L.t+=it.s;L.x1=Math.max(L.x1,it.x+it.w);L.h=Math.max(L.h,it.h);
     }else lines.push({t:it.s,x0:it.x,x1:it.x+it.w,y:it.y,h:it.h});
@@ -230,6 +231,10 @@ function pageLines(tc,vp){
   for(let i=lines.length-1;i>=0;i--){const l=lines[i],t=l.t.trim();if(t.length>4||!/^[\d+\-−–ºª°*ªa-z()]{1,4}$/i.test(t))continue;
     const c=lines.find(c=>c!==l&&l.h<c.h*.86&&Math.abs(l.y-c.y)<c.h*.8&&l.x0>c.x0&&l.x0-c.x1<c.h*.35&&l.x0-c.x1>-c.h*.4);
     if(c){c.t=c.t.replace(/\s+$/,'')+(l.y<c.y-c.h*.12&&/^[123]$/.test(t)?SUP[t]:t);c.x1=Math.max(c.x1,l.x1);lines.splice(i,1);}}
+  /* v232 : trois cases d'un tableau trop proches étaient lues comme une seule ligne (« Detr. Hiperactivo DISINERGIA… Detr hipoactivo ») → toute la ligne était surlignée.
+     Coupée seulement là où une autre colonne de la page commence (au moins 2 autres lignes au même endroit). l.c = [{t, x0, x1}] */
+  lines.forEach(l=>{if(!l.g)return;const at=l.g.filter(g=>lines.filter(o=>o!==l&&Math.abs(o.x0-g.x)<vp.width*.005&&Math.abs(o.y-l.y)>l.h*.6).length>1);delete l.g;if(!at.length)return;
+    const c=[];let k=0,x=l.x0;at.concat([{k:l.t.length,e:l.x1}]).forEach(g=>{const t=clean(l.t.slice(k,g.k));if(t)c.push({t,x0:x,x1:g.e});k=g.k;x=g.x;});if(c.length>1)l.c=c;});
   lines.forEach(l=>{l.t=clean(l.t);});
   return lines.filter(l=>l.t).sort((a,b)=>a.y-b.y||a.x0-b.x0);
 }
@@ -254,8 +259,8 @@ function pageBlocks(lines){
 }
 /* Un long paragraphe → une phrase par passage (rectangles coupés au bon endroit de la ligne) */
 function splitSentences(ls){
-  const whole=joinLines(ls),box=l=>[l.x0,l.y,l.x1,l.h];
-  if(whole.length<220||ls.length<2)return[{t:whole,r:ls.map(box),lt:ls.map(l=>l.t)}];
+  const whole=joinLines(ls),box=l=>[l.x0,l.y,l.x1,l.h],cel=()=>{const L=ls.flatMap(l=>l.c?l.c.map(c=>({t:c.t,x0:c.x0,x1:c.x1,y:l.y,h:l.h})):[l]);return {t:whole,n:ls.length,r:L.map(box),lt:L.map(l=>l.t)};};
+  if(whole.length<220||ls.length<2)return[cel()];
   const chars=[];   // pour chaque caractère : sa ligne et sa position dans la ligne
   ls.forEach((l,li)=>{if(chars.length){if(/[a-zà-ÿ]-$/.test(ls[li-1].t))chars.pop();else chars.push({li:-1});}for(let k=0;k<l.t.length;k++)chars.push({li,k});});
   const txt=chars.map(c=>c.li<0?' ':ls[c.li].t[c.k]).join('');
@@ -269,7 +274,7 @@ function splitSentences(ls){
     if(parts.length&&t.length<40){const P=parts[parts.length-1];P.t+=' '+t;P.b=b;continue;}   // trop court : on recolle
     parts.push({t,a,b});
   }
-  if(parts.length<2)return[{t:whole,r:ls.map(box),lt:ls.map(l=>l.t)}];
+  if(parts.length<2)return[cel()];
   return parts.map(P=>{
     const r=[],lt=[];
     ls.forEach((l,li)=>{
@@ -1516,7 +1521,9 @@ function drawOverlays(lite){
       /* v227 : la barre à gauche a la couleur du passage du cours : 1 question jaune, 2 orange, 3 ou plus rouge */
       zs.forEach(z=>{z.nq=z.l?Math.max(1,...z.l.segs.map(s=>(cnt.get(s)||{n:0}).n)):0;});
       zs.forEach((z,i)=>{const n=zs[i+1];if(n&&z.y1>n.y0-.004)z.y1=Math.max(z.y0+.02,n.y0-.004);});
-      const ch=ovPut(el.querySelector('.ca-ov'),zs.map(z=>z.del?`<div class="ca-qz del" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%"><span class="ca-qdl">${z.first?`Question supprimée <button type="button" data-aq="back" data-q="${z.q.id}">Remettre</button>`:''}</span></div>`:`<div class="ca-qz${z.l?' linked k227-n'+lvl(z.nq):''}${z.uns?' unsure':''}${selQs.has(z.q.id)?' sel':''}${z.q.id===curQ&&selQs.size>1?' cur':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="k167-f">${AQ?AQ.bar(z.q):''}<span class="ca-qtag${z.l?' ca-c'+lvl(z.nq):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse : '+esc(z.tag)+(z.nq>1?' · '+z.nq+' questions sur ce passage':' · une seule question sur ce passage')):'Pas trouvée dans ce cours'}">${esc(z.l?z.tag:'hors cours')}${z.l&&(z.fix||z.uns)?' ?':''}</span></span>`:''}</div>`).join(''),lite);
+      const ch=ovPut(el.querySelector('.ca-ov'),zs.map(z=>z.del?`<div class="ca-qz del" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%"><span class="ca-qdl">${z.first?`Question supprimée <button type="button" data-aq="back" data-q="${z.q.id}">Remettre</button>`:''}</span></div>`:`<div class="ca-qz${z.l?' linked k227-n'+lvl(z.nq):''}${z.uns?' unsure':''}" data-q="${z.q.id}" style="top:${(z.y0*100).toFixed(2)}%;height:${((z.y1-z.y0)*100).toFixed(2)}%">${z.first?`<span class="k167-f">${AQ?AQ.bar(z.q):''}<span class="ca-qtag${z.l?' ca-c'+lvl(z.nq):''}${z.uns?' warn':''}" title="${z.l?(z.fix?'Placée automatiquement dans le bon thème du cours — à vérifier':z.uns?'À vérifier':'Page du cours où se trouve la réponse : '+esc(z.tag)+(z.nq>1?' · '+z.nq+' questions sur ce passage':' · une seule question sur ce passage')):'Pas trouvée dans ce cours'}">${esc(z.l?z.tag:'hors cours')}${z.l&&(z.fix||z.uns)?' ?':''}</span></span>`:''}</div>`).join(''),lite);
+      /* v232 : question choisie = une classe posée sur le cadre déjà là. Avant : toute la page de cadres était refaite à chaque clic → la petite barre de couleur disparaissait puis revenait par à-coups */
+      el.querySelectorAll('.ca-ov .ca-qz[data-q]').forEach(z=>{const s=selQs.has(z.dataset.q)&&!z.classList.contains('del'),c=s&&selQs.size>1&&z.dataset.q===curQ;if(z.classList.contains('sel')!==s)z.classList.toggle('sel',s);if(z.classList.contains('cur')!==c)z.classList.toggle('cur',c);});
       if(ch&&window.kcFitQz)window.kcFitQz(el);   /* v92 : le cadre ne coupe plus la ligne « Cours : p. … » */
     });
     if(window.kcAnnQ)window.kcAnnQ.paint();
@@ -1708,9 +1715,11 @@ function rmSeg(sid){
   V.sel=null;saveSoon();renderAll();toast('Surlignage retiré');
 }
 /* clic sur une question de l'annale (PDF ou liste de kc-questions-annale.js) → son passage du cours */
+/* v232 : question ouverte depuis un passage du cours : on reste sur ce passage (ou sa page), même si elle est aussi reliée à une autre page */
+function segOf(id){const l=linkOf(V.P,id),A=window.kcAnnVue,at=l&&A&&A.from&&A.from();return l?at&&(l.segs.find(s=>at.ids.includes(s))||l.segs.find(s=>(V.segById.get(s)||{}).p===at.p))||l.segs[0]:null;}
 function qClick(id,to){const l=linkOf(V.P,id),sib=sibQs(id),A=window.kcAnnVue;V.sel={type:'q',id};V.selCur=null;if(A&&A.on())A.mid(id);else if(isSplit()||V.doc==='annale')midQ(id);   /* v229 : la question cliquée va au milieu, dans les trois vues */
   if(to){renderAll();flashQs([id]);return;}   /* v231 : une réponse précise (kc-reponse-cours.js) : c'est lui qui montre la ligne */
-  if(l){goToSeg(l.segs[0],true).then(()=>{if(V){renderAll();flashQs(sib);}});}else renderAll();openSheet(true);}
+  if(l){goToSeg(segOf(id),true).then(()=>{if(V){renderAll();flashQs(sib);}});}else renderAll();openSheet(true);}
 function vClick(e){
   if(!V)return;
   if(V.justDrew&&Date.now()-V.justDrew<400){V.justDrew=0;return;}
@@ -1843,7 +1852,7 @@ function zoomChip(){const b=$('ca-zpct');if(b&&V){const d=zoomDoc();b.textConten
 let zT=null;
 function zoomBy(f,doc,clientY,live){
   if(!V)return;doc=doc||zoomDoc();const S=sc(doc);if(!S||S.hidden)return;
-  const z0=V.zoomD[doc]||1,z=f===0?1:Math.max(.5,Math.min(3.5,z0*f));if(Math.abs(z-z0)<.001)return;
+  const z0=V.zoomD[doc]||1,z=f===0?1:Math.max(.28,Math.min(3.5,z0*f));if(Math.abs(z-z0)<.001)return;
   const y=clientY!=null?clientY-S.getBoundingClientRect().top:S.clientHeight/2;
   const A=anchorAt(doc,y);
   V.zoomD[doc]=z;V.lockA=true;
@@ -2035,7 +2044,7 @@ const TSTOP=new Set('tema theme chapitre capitulo unidad bloque modulo module pa
 const ttoks=s=>new Set(String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9ñ]+/g,' ').split(' ').filter(w=>w.length>=3&&!TSTOP.has(w)&&!/^\d+$/.test(w)&&!/^[ivxl]+$/.test(w)).map(w=>w.slice(0,7)));
 function temaSetup(P){
   P.temaR=null;const secs=P.secs||[];if(!secs.length||typeof window.kcTocDetect!=='function')return;
-  const n=(P.pages||[]).length,T=window.kcTocDetect(P.segs,P.pages,n).filter(t=>!t.flat);if(T.length<2)return;
+  const n=(P.pages||[]).length;let T=window.kcTocDetect(P.segs,P.pages,n);if(window.kcTocFill)T=window.kcTocFill(T,secs.map(s=>s.title),P.segs,P.pages,n);T=T.filter(t=>!t.flat);if(T.length<2)return;
   T.forEach((t,i)=>{t.a=t.p;t.b=T[i+1]?Math.max(t.p,T[i+1].p-1):n;t.tk=ttoks((t.title||'')+' '+(t.x===1?t.label:(t.label||'').replace(/^\S+\s+\S+/,'')));});
   const pairs=[];
   secs.forEach(s=>{const sk=ttoks(String(s.title||'').replace(/^\s*\S+\s+(\d+|[IVXL]+)\b\s*[:.\-–—)]?/i,''));
@@ -2048,6 +2057,8 @@ function temaSetup(P){
   const usedS=new Set(),usedT=new Set(),nT={},full=i=>usedT.has(i)&&!(T[i].n2&&nT[i]<=T[i].n2-T[i].n),R={};   /* v165 : « Tema 23-24 » peut servir à deux thèmes */
   pairs.forEach(x=>{if(x.sc<.4||usedS.has(x.s.i)||full(x.ti))return;usedS.add(x.s.i);usedT.add(x.ti);nT[x.ti]=(nT[x.ti]||0)+1;const t=T[x.ti];R[x.s.i]={a:t.a,b:t.b,label:t.label,title:t.title||'',part:t.part||1};});
   if(window.kcWhoSpan)secs.forEach(s=>{const r=R[s.i];if(!r)return;const i=T.findIndex(t=>t.a===r.a),[a,b]=window.kcWhoSpan(T,i,s.title,usedT);r.a=T[a].a;r.b=T[b].b;});   /* v156 */
+  /* v232 : « 9. Vejiga neuropática (I) » et « 9. … (II - III) » = un seul thème */
+  const nb=T.map(t=>(/^\s*(\d{1,2}(?:\s*[-–y&\/]\s*\d{1,2})?)\s*[.):·–-]\s*[^\d\s.]/.exec(t.label||'')||[])[1]);secs.forEach(s=>{const r=R[s.i];if(!r)return;let a=T.findIndex(t=>t.a===r.a),b=a;const k=nb[a];if(!k)return;while(nb[a-1]===k)a--;while(nb[b+1]===k)b++;r.a=T[a].a;r.b=Math.max(r.b,T[b].b);});
   P.temaR=Object.keys(R).length?R:null;
 }
 /* ── v96 : la page écrite dans l'annale fait autorité (« Cours : p. 604 ») ──
@@ -2340,8 +2351,8 @@ async function relocate(P){
 }
 /* v207 : listes, tableaux et schémas en image : lus avant de chercher (kc-ocr.js) */
 async function ocrCourse(P,prog){
-  const n=(P.pages||[]).length;if(!window.KOCR||!P.course||window.kcPhone&&window.kcPhone()||navigator.onLine===false||P.ocrD&&P.ocrD.n===n&&Object.keys(P.ocrD.p).length>=n)return;
-  if(!P.ocrD||P.ocrD.n!==n||P.ocrD.v!==2)P.ocrD={n,p:{},v:2};WZ.skip=false;let pdf=null;const t0=Date.now(),k0=Object.keys(P.ocrD.p).length;
+  const n=(P.pages||[]).length;if(window.KOCR&&P.ocrD)window.KOCR.redo(P);if(!window.KOCR||!P.course||window.kcPhone&&window.kcPhone()||navigator.onLine===false||P.ocrD&&P.ocrD.n===n&&Object.keys(P.ocrD.p).length>=n)return;
+  if(!P.ocrD||P.ocrD.n!==n||P.ocrD.v!==2)P.ocrD={n,p:{},v:2,hl:1};WZ.skip=false;let pdf=null;const t0=Date.now(),k0=Object.keys(P.ocrD.p).length;
   try{pdf=await pdfjsLib.getDocument({data:copyBuf(P.course)}).promise;prog('Lecture des images du cours…',0);const b=$('ca-pskip');if(b)b.hidden=false;
     await window.KOCR.scan(pdf,P.segs,{done:P.ocrD.p,stop:()=>prog.off()||WZ.skip,on:(p,L,k)=>{window.KOCR.merge(P.segs,p,L);const s=(Date.now()-t0)/Math.max(1,k-k0)*(n-k)/1000;prog(`Lecture des images du cours : page ${k} sur ${n}${k-k0>8?` (encore ${s>90?Math.round(s/60)+' min':Math.max(5,Math.round(s/5)*5)+' s'})`:''}`,k/n);}});
   }catch(e){if(e&&e.kind==='stop')throw e;console.warn('[cours-annales] images',e);}
@@ -2410,7 +2421,7 @@ function secPick(btn,qid){
     const k=temaFix(P,[q],true);saveSoon();renderAll();toast(k?'Thème changé : question replacée dans ce thème (à vérifier)':'Thème changé');});
   setTimeout(()=>document.addEventListener('pointerdown',function f(ev){if(!o.contains(ev.target)){o.remove();document.removeEventListener('pointerdown',f,true);}},true),0);
 }
-window._caApi={noPua,eng:{linkOf,segShown,isUnsure,counts,lvl,secOf,secShort,qOrder,coursePos},anchorAt,qClick:(id,to)=>V&&qClick(id,to),goToAt:(p,y)=>V&&goToAt(p,y),get V(){return V;},saveSoon:()=>saveSoon(),renderAll:()=>renderAll(),drawOverlays:()=>drawOverlays(),prime,anchorsGet:()=>V&&anchorsGet(),anchorRestore:(d,a)=>V&&anchorRestore(d,a),relayout:()=>V&&relayout(),relayoutAt:a=>{if(V){clearTimeout(rT);V.aHold=null;relayout(a);}},resplit:()=>splitApply(),zoomBy,toast:(m,u,ms)=>toast(m,u,ms),pTop,sc,isSplit:()=>V&&isSplit(),goToQ:id=>V&&goToQ(id),goToSeg:id=>V&&goToSeg(id,true),goToPage:p=>V&&goToPage(p),qsOfSeg:id=>V?qsOfSeg(V.P,id):[]};
+window._caApi={noPua,segOf:id=>V&&segOf(id),eng:{linkOf,segShown,isUnsure,counts,lvl,secOf,secShort,qOrder,coursePos},anchorAt,qClick:(id,to)=>V&&qClick(id,to),goToAt:(p,y)=>V&&goToAt(p,y),get V(){return V;},saveSoon:()=>saveSoon(),renderAll:()=>renderAll(),drawOverlays:()=>drawOverlays(),prime,anchorsGet:()=>V&&anchorsGet(),anchorRestore:(d,a)=>V&&anchorRestore(d,a),relayout:()=>V&&relayout(),relayoutAt:a=>{if(V){clearTimeout(rT);V.aHold=null;relayout(a);}},resplit:()=>splitApply(),zoomBy,toast:(m,u,ms)=>toast(m,u,ms),pTop,sc,isSplit:()=>V&&isSplit(),goToQ:id=>V&&goToQ(id),goToSeg:id=>V&&goToSeg(id,true),goToPage:p=>V&&goToPage(p),qsOfSeg:id=>V?qsOfSeg(V.P,id):[]};
 
 function delProject(id,name,fromViewer,solo){
   const go=async()=>{await dbDel(id).catch(()=>{});if(fromViewer)closeViewer(true);renderHub();notify(solo?'PDF supprimé':'Cours relié supprimé','ok');};

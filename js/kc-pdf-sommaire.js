@@ -238,11 +238,27 @@ async function outline(pdf){
 
 /* v150 : thèmes d'un PDF (gardés en mémoire) + pages du cours qui vont avec chaque thème de l'annale */
 let TC=null;
-async function themesOfPdf(pdf,segs,pages,ok){
-  if(TC&&TC.pdf===pdf)return TC.T;
-  let T=detect(segs,pages,pdf.numPages);if(T.length<2){const o=await outline(pdf);if(o)T=o;}
+/* v232 : names = noms des thèmes de l'annale (« Tema 1 · Anatomía funcional del sistema urinario »). Un thème absent est cherché sur les pages de garde,
+   même quand la page est une image dont le numéro n'a pas été lu. Une page de garde sans numéro juste après (« Riñón… ») laisse sa place. */
+function fill(T,names,segs,pages,n){
+  names=(names||[]).filter(Boolean);if(!names.length||(pages||[]).some(p=>p&&p.tm))return T;const byP={};
+  const W=t=>[...new Set(norm(t).split(' ').filter(w=>w.length>3&&!/^\d+$/.test(w)))],nOf=t=>{if(t.n!=null)return [t.n,t.n2||t.n];const m=/^\s*(\d{1,2})(?:\s*[-–y&\/]\s*(\d{1,2}))?\s*[.):·–-]\s*[^\d\s.]/.exec(t.label||'');return m?[+m[1],+(m[2]||m[1])]:null;};
+  const near=(a,b)=>{const k=Math.min(a.length,b.length);return k>=4&&(k>=5||a===b)&&a.slice(0,k)===b.slice(0,k)&&Math.abs(a.length-b.length)<=Math.max(3,a.length*.5);};
+  const miss=names.map(x=>({m:mt(x)})).filter(x=>x.m&&W(x.m.rest).length>=2&&!T.some(t=>{const k=nOf(t);if(k&&x.m.n>=k[0]&&x.m.n<=k[1])return true;const a=W((t.title||'')+' '+(t.label||'')),b=W(x.m.rest);return b.filter(w=>a.some(y=>near(y,w))).length>=Math.max(2,b.length*.7);}));
+  if(!miss.length)return T;(segs||[]).forEach(s=>{if(s.t&&!s.user&&!RX_SYN.test(s.t))(byP[s.p]=byP[s.p]||[]).push(s.t);});const out=T.slice();
+  miss.forEach(x=>{const w=W(x.m.rest);let best=null;for(let p=1;p<=n;p++){const L=byP[p]||[];if(!L.length||L.length>12||L.reduce((a,t)=>a+t.length,0)>340||out.some(t=>t.p===p&&!t.x))continue;
+      const V=W(L.join(' ')),c=w.filter(a=>V.some(b=>near(b,a))).length/w.length,g=L.some(t=>RX_BOIL.test(t)||RX_GEN.test(t)||RX_WHO.test(t)||/^\W*(facultad|tema\b|asignatura)/i.test(t));if(c>=.74&&(g||L.length<=3)&&(!best||c>best.c+.1))best={p,c};}
+    if(!best)return;for(let i=out.length-1;i>=0;i--)if(out[i].x&&out[i].p>=best.p&&out[i].p<=best.p+4&&!nOf(out[i]))out.splice(i,1);
+    out.push({n:x.m.n,n2:x.m.n2,p:best.p,part:1,label:x.m.label,title:x.m.rest,secs:[]});});
+  out.sort((a,b)=>a.p-b.p);return out;
+}
+window.kcTocFill=fill;
+async function themesOfPdf(pdf,segs,pages,names){
+  if(names===undefined&&TC&&TC.pdf===pdf)names=TC.names;const k=(segs||[]).length+'|'+(names||[]).join('|');
+  if(TC&&TC.pdf===pdf&&TC.k===k)return TC.T;
+  let T=fill(detect(segs,pages,pdf.numPages),names,segs,pages,pdf.numPages);if(T.length<2){const o=await outline(pdf);if(o)T=o;}
   T.forEach((t,i)=>{t.b=T[i+1]?Math.max(t.p,T[i+1].p-1):pdf.numPages;});
-  TC={pdf,T};return T;
+  TC={pdf,T,k,names};return T;
 }
 window.kcStudyToc=themesOfPdf;
 const RXN=new RegExp('('+KW+')s?\\s*(?:n[°ºo]\\.?\\s*)?(\\d{1,2}|[IVXL]{1,5})(?![\\w])','i'),kwOf=s=>norm(s).replace(/\s.*/,'').replace(/s$/,'').replace(/^(theme|tema)$/,'tema');
@@ -266,6 +282,10 @@ window.kcThemePages=function(T,L){
   L.forEach(x=>{const r=R[x.id];if(!r)return;const [a,b]=whoSpan(T,r.i,x.name,used);r.a=T[a].p;r.b=T[b].b;});
   /* v201 : titres sans le mot « Tema » (« 5. Estudios urodinámicos », « 3-4. Disfunción… ») : le numéro du début suffit, si ces numéros montent.
      Un titre sans numéro (« Impacto científico ») appartient au thème numéroté qui le précède. */
+  /* v232 : cours où « 9. Vejiga neuropática (I) », « 9. … (II - III) » et « Tema 7 » se mélangent : le numéro ET un mot du nom → toutes ses parties qui se suivent */
+  const NB=T.map(t=>{const m=/^\s*(\d{1,2})(?:\s*[-–y&\/]\s*(\d{1,2}))?\s*[.):·–-]\s*[^\d\s.]/.exec(t.label||'');return m?[+m[1],+(m[2]||m[1])]:null;});
+  if(T.some(t=>RXN.test(t.label||'')))L.forEach(x=>{const r=R[x.id];let i=r?r.i:-1;if(i<0){const m=RXN.exec(x.name||''),N=tk(x.name);if(!m||kwOf(m[1])!=='tema')return;const n=toNum(m[2]);i=NB.findIndex((k,j)=>k&&n>=k[0]&&n<=k[1]&&[...W[j]].some(w=>N.has(w)));if(i<0)return;}
+    if(!NB[i])return;let a=i,b=i;const same=j=>NB[j]&&NB[j][0]===NB[i][0]&&NB[j][1]===NB[i][1];while(same(a-1))a--;while(same(b+1))b++;R[x.id]={a:T[a].p,b:T[b].b,label:T[a].label,i:a};});
   if(!T.some(t=>RXN.test(t.label||''))){
     const N=T.map(t=>{const m=/^\s*(\d{1,2})(?:\s*[-–y&\/]\s*(\d{1,2}))?\s*[.):·–-]\s*[^\d\s.]/.exec(t.label||'');return m&&{n:+m[1],m:+(m[2]||m[1])};}),I=N.map((x,i)=>i).filter(i=>N[i]);
     if(I.length>1&&I.every((i,k)=>!k||N[i].n>=N[I[k-1]].n))L.forEach(x=>{if(R[x.id])return;const m=RXN.exec(x.name||'');if(!m||kwOf(m[1])!=='tema')return;const n=toNum(m[2]),J=I.filter(i=>n>=N[i].n&&n<=N[i].m);if(!J.length)return;
@@ -353,7 +373,9 @@ async function caBuild(){
   const head=scr.querySelector('.ca-dh');if(!head)return;
   if(CA.P!==V.P){
     CA.P=V.P;CA.T=[];
-    let T=detect(V.P.segs,V.P.pages,(V.P.pages||[]).length);
+    const nm=(V.P.secs||[]).map(s=>s.title),N0=(V.P.pages||[]).length;let S0=V.P.segs,T=fill(detect(S0,V.P.pages,N0),nm,S0,V.P.pages,N0);
+    /* images du cours déjà lues pendant un QCM : leurs pages de garde servent aussi ici */
+    if(window.kcStudyOcr&&!V.P.ocrD&&nm.some(x=>{const m=mt(x);return m&&!T.some(t=>t.n===m.n);})){const P0=V.P,O=await window.kcStudyOcr(P0.id,N0);if(CA.P!==P0)return;if(O&&O.length){S0=S0.concat(O);T=fill(detect(S0,P0.pages,N0),nm,S0,P0.pages,N0);}}
     if(T.length<2&&V.pdf&&V.pdf.course){const o=await outline(V.pdf.course);if(o)T=o;}
     CA.T=T;
   }

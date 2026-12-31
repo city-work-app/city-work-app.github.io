@@ -86,7 +86,7 @@ function set(L,up){
     if(up){S._k231up=true;an=run(B,[A0,A1(H+4)],{fill:'forwards'}).concat(dy>.5?run(P,[A0,A1(dy)],{fill:'forwards'}):[]);if(box){window.kcAnnVue.place();an=an.concat(run([box],[{transform:`translate3d(0,${H}px,0)`},A0]));}}
     else{an=run(B,[A1(H+4),A0]).concat(dy>.5?run(P,[A1(dy),A0]):[]);if(box)an=an.concat(run([box],[A1(H),A0]));}
     S._ba=end;an[0].finished.then(end,end);setTimeout(end,BMS+400);});
-  if(up&&first&&LS('kp_ca_barh','')!=='1'){SS('kp_ca_barh','1');A().toast('Barre rangée. Pour la revoir : la petite flèche tout en haut, ou la touche H',null,4200);}
+  if(up&&first&&LS('kp_ca_barh','')!=='1'){SS('kp_ca_barh','1');A().toast('Barre rangée. Pour la revoir : le petit trait tout en haut, ou la touche H',null,4200);}
 }
 /* état final, sans que la page lue bouge */
 function flip(S,d,up){const pg=S.querySelector('.ca-pages'),t=()=>pg.getBoundingClientRect().top-S.getBoundingClientRect().top+S.scrollTop,y=S.scrollTop,h0=t();S._k231up=up;S.classList.toggle('k231-up',up);const x=window.kcAnnVue&&window.kcAnnVue.X;if(d==='annale'&&x&&x.box)x.box.classList.toggle('k231-up',up);const h1=t();

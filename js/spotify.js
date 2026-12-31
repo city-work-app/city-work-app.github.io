@@ -72,7 +72,10 @@
   let _trackUrl = '', _albumUrl = '', _artistUrl = '', _ctxUri = '';   /* _ctxUri = la playlist ou l'album en cours */
   /* v88 (27 nov. 2026) : moins de latence — morceau suivant préparé à l'avance (_nextUp),
      et les réponses « en retard » de Spotify juste après un clic sont ignorées (_expect…) */
-  let _nextUp = null, _nextUpFor = null, _nextUp2 = null, _nextUpAt = 0;
+  let _nextUp = null, _nextUpFor = null, _nextQ = [], _leftIds = [], _nextUpAt = 0;   /* v232 : _nextQ = les titres d'après (10), pas seulement deux */
+  /* v232 : pochettes des 4 prochains titres chargées d'avance, dans la bonne taille → plus d'attente ni d'ancienne pochette */
+  const _cvPre = new Map();
+  function spPreCovers(L) { for (const t of L) { const u = t && t.cover; if (!u || _cvPre.has(u)) continue; const i = new Image(); i.src = u; _cvPre.set(u, i); if (_cvPre.size > 24) _cvPre.delete(_cvPre.keys().next().value); } }
   /* v134 : morceaux déjà passés (pour « précédent » affiché tout de suite) + morceau en cours */
   let _hist = [], _curInfo = null, _fastRun = 0, _acceptAt = 0;
   let _expectNotId = null, _expectTrackUntil = 0;
@@ -85,7 +88,8 @@
       if (_nextUpFor !== forId) return;
       const mk = t => t ? { id: t.id, name: t.name || '—', artist: (t.artists || []).map(a => a.name).join(', ') || (t.show && t.show.name) || '',
                       cover: (t.album && t.album.images && (t.album.images[1] || t.album.images[0]) || (t.images && t.images[0]) || {}).url || '' } : null;
-      _nextUp = mk(t); _nextUp2 = mk(d && d.queue && d.queue[1]); _nextUpAt = Date.now();
+      if (!d) { _nextUpAt = Date.now() - 26000; return; }   /* Spotify n'a pas répondu : on garde ce qu'on savait, on redemande dans 4 s */
+      _nextUp = mk(t); _nextQ = (d.queue || []).slice(1, 10).map(mk); _nextUpAt = Date.now(); spPreCovers([_nextUp].concat(_nextQ.slice(0, 3)));
     }).catch(() => {});
   }
   /* v91b : rien en lecture (Spotify fermé ou en pause depuis longtemps) → message clair, pas d'image cassée */
@@ -227,7 +231,7 @@
       ok = await spFetch('/me/player/play?device_id=' + encodeURIComponent(dev.id), 'PUT', body);
     }
     if (ok === null) return '';
-    _isPlaying = true; _expectPlay = true; _expectPlayUntil = Date.now() + 3000; _expectNotId = was; _expectTrackUntil = Date.now() + 1300; _nextUpFor = null;
+    _isPlaying = true; _expectPlay = true; _expectPlayUntil = Date.now() + 3000; _leftIds = []; _expectNotId = was; _expectTrackUntil = Date.now() + 1300; _nextUpFor = null;
     if (/^spotify:(playlist|album|show):/.test(ctx)) _ctxUri = ctx;
     _currentTrackId = '…';   /* même titre qu'avant ? son nom est quand même réécrit */
     spZero(false); spSetTrackLoading(); spSetPlayIcon(true); spResetProgressUI(); spFastResync();
@@ -239,6 +243,7 @@
     const img = document.getElementById('sp-cover'), ph = document.querySelector('.sp-cover-placeholder');
     if (tEl) tEl.textContent = t.name; if (aEl) aEl.textContent = t.artist;
     if (img && t.cover) { img.src = t.cover; img.style.cssText = 'display:block!important;width:34px;height:34px;object-fit:cover;border-radius:7px;opacity:1;transition:opacity .2s;'; if (ph) ph.style.display = 'none'; }
+    else if (img) { img.style.display = 'none'; if (ph) ph.style.display = 'flex'; }
     try { document.dispatchEvent(new CustomEvent('kc-sp-change')); } catch (e) {}
     /* v140 : artistes écoutés récemment (pour l'habitant aux écouteurs de « Ma ville ») — reste sur l'appareil */
     try { if (t.artist && t.name) { const L = JSON.parse(localStorage.getItem('kp_mus_seen') || '[]').filter(q => q[1] !== t.name); L.unshift([t.artist, t.name]); localStorage.setItem('kp_mus_seen', JSON.stringify(L.slice(0, 60))); } } catch (e) {}
@@ -536,6 +541,8 @@
     }, ms == null ? 0 : ms);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && spToken && spPollInterval) spLoop(150); });
+  /* v232 : retour sur la fenêtre (on vient de changer de titre dans l'appli Spotify) → on regarde tout de suite */
+  let _foc = 0; window.addEventListener('focus', () => { if (spToken && spPollInterval && Date.now() - _foc > 1500) { _foc = Date.now(); spLoop(0); } });
 
   /* ═══════════════════════════════════════════════════════════════
      POLLING — /me/player
@@ -577,9 +584,9 @@
     const lk = track.linked_from && track.linked_from.id, newId = lk || track.id;   /* le numéro d'origine : celui de ta playlist, de tes likes et de la file d'attente */
     if (lk && lk !== track.id) _from[newId] = track.id;
     /* v88 : réponse encore « d'avant le clic » → on garde l'affichage immédiat */
-    if (Date.now() < _expectTrackUntil && newId === _expectNotId) return;
+    if (Date.now() < _expectTrackUntil && (newId === _expectNotId || _leftIds.includes(newId))) return;   /* v232 : plusieurs « suivant » de suite → aucun des titres déjà passés ne revient */
     if (Date.now() < _expectPlayUntil && _expectPlay !== null && !!data.is_playing !== _expectPlay) return;
-    _expectTrackUntil = 0; _expectPlayUntil = 0; _acceptAt = Date.now();
+    _expectTrackUntil = 0; _expectPlayUntil = 0; _leftIds = []; _acceptAt = Date.now();
     _trackUrl = track.uri  || ''; _ctxUri = data.context?.uri || '';
     _albumUrl = track.album?.uri || track.show?.uri || '';
     _artistUrl = track.artists?.[0]?.uri || '';
@@ -702,12 +709,29 @@
   function spStartProgressTimer() {
     clearInterval(_spProgressTimer);
     if (!_isPlaying) return;
-    _spProgressTimer = setInterval(() => {
-      _progressMs += 1000;
-      if (_progressMs > _durationMs) { clearInterval(_spProgressTimer); if (_durationMs && spPollInterval) spLoop(600); return; }
-      spUpdateSeekUI();
-    }, 1000);
+    let at = Date.now();   /* v232 : temps réel (un onglet en arrière-plan ralentit les minuteurs), et la fin tombe juste */
+    const step = () => {
+      const n = Date.now(); _progressMs += n - at; at = n;
+      if (_progressMs >= _durationMs) { if (_durationMs && spPollInterval && !spEndNext()) spLoop(250); return; }
+      spUpdateSeekUI(); wait();
+    };
+    const wait = () => { const left = _durationMs - _progressMs; _spProgressTimer = setTimeout(step, left > 0 ? Math.min(500, left + 20) : 500); };
+    wait();
   }
+  /* v232 : le morceau est fini → le suivant (déjà connu) s'affiche tout de suite, Spotify confirme juste après.
+     Avant : on attendait la prochaine demande, jusqu'à 3 s avec l'ancien titre. */
+  function spEndNext() {
+    if (!spToken || _siteMus || !_isPlaying || !_nextUp || _nextUpFor !== _currentTrackId || _repeatState === 'track' || _durationMs < 5000) return false;
+    _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 2500;
+    spShowTrackNow(_nextUp);
+    if (_curInfo) { _hist.push(_curInfo); if (_hist.length > 20) _hist.shift(); }
+    _curInfo = _nextUp; _currentTrackId = _nextUp.id;
+    _nextUp = _nextQ.shift() || null; _nextUpFor = _nextUp ? _currentTrackId : null; _nextUpAt = Date.now() - 25000; spPreCovers([_nextUp].concat(_nextQ.slice(0, 3)));
+    _durationMs = 0; spResetProgressUI(); spQueueShift(); spFastResync();
+    return true;
+  }
+  /* la liste « À suivre » ouverte avance d'un titre en même temps */
+  function spQueueShift() { if (!_spPanelOpen || !_qLast || !_qLast.length || _qLast[0].id !== _currentTrackId) return; _qLast = _qLast.slice(1); _qLastKey = _qLast.map(x => x.id).join('|'); if (_qLast.length) spQueueDraw(); }
 
   function showConnectBtn() {
     document.getElementById('sp-connect-btn').style.display = 'flex';
@@ -856,6 +880,7 @@
     _shuffleState = !_shuffleState;
     spUpdateToggleUI();
     await spFetch(`/me/player/shuffle?state=${_shuffleState}`, 'PUT');
+    _nextUp = null; _nextQ = []; _nextUpFor = null; setTimeout(() => { if (_currentTrackId) spPrefetchNext(_currentTrackId); if (_spPanelOpen) spLoadQueue(); }, 500);   /* v232 : la suite n'est plus la même */
   };
 
   window.spRepeat = async function () {
@@ -968,13 +993,16 @@
     // 1. Instant UI (v88 : le morceau suivant est déjà connu → affiché tout de suite)
     _isPlaying = true;
     spSetPlayIcon(true);
+    if (Date.now() > _expectTrackUntil) _leftIds = [];
+    _leftIds.push(_currentTrackId);
     _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 4000;
-    /* v134 : 2e appui rapide → le titre d'après est aussi connu (_nextUp2) */
+    /* v134 : 2e appui rapide → le titre d'après est aussi connu (_nextQ) */
     if (_nextUp && _nextUpFor === _currentTrackId) {
       spShowTrackNow(_nextUp);
       if (_curInfo) { _hist.push(_curInfo); if (_hist.length > 20) _hist.shift(); }
       _curInfo = _nextUp; _currentTrackId = _nextUp.id;   /* le suivi compare avec ce nouveau morceau */
-      _nextUp = _nextUp2; _nextUp2 = null; _nextUpFor = _nextUp ? _currentTrackId : null; _nextUpAt = Date.now() - 25000;
+      _nextUp = _nextQ.shift() || null; _nextUpFor = _nextUp ? _currentTrackId : null; _nextUpAt = Date.now() - 25000; spPreCovers([_nextUp].concat(_nextQ.slice(0, 3)));
+      spQueueShift();
     } else { spSetTrackLoading(); _nextUpFor = null; }
     spResetProgressUI();
     clearInterval(_spProgressTimer);
@@ -1001,7 +1029,7 @@
     _isPlaying = true;
     spSetPlayIcon(true);
     if (!restart) {
-      _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 4000; _nextUpFor = null;
+      _leftIds = []; _expectNotId = _currentTrackId; _expectTrackUntil = Date.now() + 4000; _nextUpFor = null;
       const h = _hist.pop();   /* v134 : le morceau d'avant est connu → affiché tout de suite */
       if (h) spShowTrackNow(h); else spSetTrackLoading();
     }
@@ -1062,7 +1090,7 @@
     if (t.site != null) { window.kcMusicJump(t.site); return; }
     const me = ++_jump, L = _qLast.slice(i), was = _currentTrackId, vol = _spVolume;
     if (_curInfo && _curInfo.id) { _hist.push(_curInfo); if (_hist.length > 20) _hist.shift(); }
-    _expectNotId = was; _expectTrackUntil = Date.now() + 5000; _nextUpFor = null; _isPlaying = true; spSetPlayIcon(true);
+    _leftIds = []; _expectNotId = was; _expectTrackUntil = Date.now() + 5000; _nextUpFor = null; _isPlaying = true; spSetPlayIcon(true);
     _curInfo = { id: t.id, name: t.name, artist: t.artist, cover: t.cover }; _currentTrackId = t.id;
     spShowTrackNow(_curInfo); spResetProgressUI(); clearInterval(_spProgressTimer); spStartProgressTimer(); spSuspendPoll(1500);
     if (L.length > 1) { _qLast = L.slice(1); _qLastKey = _qLast.map(x => x.id).join('|'); spQueueDraw(); }   /* la liste avance tout de suite */

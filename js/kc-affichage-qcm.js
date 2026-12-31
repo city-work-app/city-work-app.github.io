@@ -154,7 +154,7 @@ function endHTML(g,k){
 const out=q=>!!(window.kcIsOut&&window.kcIsOut(q));
 function cardHTML(q,i){
   const a=ansOf(q),sheet=S.mode==='sheet',fav=typeof isFavorite==='function'&&isFavorite(q.id);
-  const tr=TX.get(q.id),tb=TB.has(q.id);
+  const tr=TX.get(q.id),tb=TB.has(q.id),xp=!!window.kcMyExpl&&window.kcMyExpl.has(q);
   const pk=S.pick[q.id],show=a,gone=typeof kcGone==='function'?kcGone(q):[],ord=window.kcAnsOrder(q,0,a?a.chosenIdx:pk);   /* v226 : même ordre que « une par une » */
   const opts=ord.map((o,j)=>{const t=q.answers[o];let c='';
     if(show&&!a.skipped){if(o===q.correct)c=o===a.chosenIdx?'ok':'rev';else if(o===a.chosenIdx)c='bad';}
@@ -165,12 +165,15 @@ function cardHTML(q,i){
   return `<section class="k137-q ${st}${HP[q.courseId]?out(q)?' pdfo':' pdf':''}${S.focus===q?' foc':''}" data-i="${i}" id="k137-q-${i}">
     <div class="k137-qh"><span class="k137-n">${i+1}</span><div class="k221-qx"><div class="k221-ac"><button type="button" class="k137-fav k145-go" data-go="${i}" title="Voir dans le cours" aria-label="Voir dans le cours"><span class="ms">menu_book</span></button>
       <button type="button" class="k137-fav k210-tr${tr?' on':''}${tb?' busy':''}" data-tr="${i}" title="${tr?'Revenir à l’original':'Traduire la question (clic droit : autre langue)'}" aria-label="${tr?'Revenir à l’original':'Traduire la question'}"><span class="ms">${tb?'progress_activity':'translate'}</span></button>
+      <button type="button" class="k137-fav k232-xq" data-xq="${i}" title="Expliquer la question avec l’IA" aria-label="Expliquer la question avec l’IA"><span class="ms">psychology_alt</span></button>
+      <button type="button" class="k137-fav k232-xn${xp?' on':''}" data-xn="${i}" title="${xp?'Voir mon explication':'Coller une explication'}" aria-label="${xp?'Voir mon explication':'Coller une explication'}"><span class="ms">${xp?'sticky_note_2':'note_add'}</span></button>
       <button type="button" class="k137-fav" data-drop="${i}" title="Enlever cette question : elle ne compte plus dans la note" aria-label="Enlever cette question"><span class="ms">do_not_disturb_on</span></button>
       <button type="button" class="k137-fav${fav?' on':''}" data-fav="${i}" title="${fav?'Retirer des favoris':'Ajouter aux favoris'}" aria-label="Favori"><span class="ms${fav?' f':''}">star</span></button></div>
       <div class="k137-qt"><span translate="no">${esc(tr?tr.q:q.question)}</span>${out(q)?'<em class="k146-oc" title="D’après ton annale, la réponse n’est pas dans ton cours">Hors cours</em>':''}</div></div></div>
     <div class="k137-os" translate="no">${opts}</div>
     ${gone.length?`<div class="k137-sk">${goneTxt(gone.length)}</div>`:''}
     ${show&&q.expl?`<div class="k137-ex"><span class="ms">lightbulb</span><span>${tr&&tr.e?esc(tr.e):q.expl}</span></div>`:''}
+    ${show&&xp?window.kcMyExpl.html(q):''}
     ${show&&window.kcTwinNote&&window.kcTwinNote(q)?`<div class="k150-tw">${window.kcTwinNote(q)}</div>`:''}
     ${show&&a.skipped?'<div class="k137-sk">Sans réponse</div>':''}
   </section>`;
@@ -248,6 +251,7 @@ function onClick(e){
   const fv=e.target.closest('[data-fav]');
   if(fv){const q=S.order[+fv.dataset.fav];if(q&&typeof toggleFavorite==='function'){toggleFavorite(q.id);reCard(+fv.dataset.fav);}return;}
   const dr=e.target.closest('[data-drop]');if(dr){if(window.kcDropQ)window.kcDropQ(S.order[+dr.dataset.drop]);return;}
+  const xq=e.target.closest('[data-xq],[data-xn]');if(xq&&window.kcMyExpl){e.stopPropagation();const q=S.order[+(xq.dataset.xq||xq.dataset.xn)];if(xq.dataset.xq!=null)window.kcMyExpl.ask(q,xq.closest('.k137-q').querySelector('.k137-qh')||xq);else window.kcMyExpl.open(q);return;}
   const tb=e.target.closest('[data-tr]');if(tb){e.stopPropagation();trTog(S.order[+tb.dataset.tr],tb);return;}
   const act=e.target.closest('[data-k137]');
   if(act){const k=act.dataset.k137;if(k==='end')finish();else if(k==='fix')chooser();else if(k==='fixt'){const g=GR[+act.dataset.g];if(g)chooser(g);}else if(k==='err')nextErr();else if(k==='when'){e.stopPropagation();viewMenu(act);}return;}
@@ -484,5 +488,5 @@ wrapFn('selAns',()=>{
 });
 wrapFn('endSession',null,()=>{if(S.on)leaveList();});
 new MutationObserver(()=>{if(!inQuiz()&&S.on)leaveList();else if(inQuiz())setTimeout(applyView,60);}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
-window.kcQView={lst:()=>{const v=view();return (v==='list'||v==='sheet')&&listable(sess());},keyDo,keep,redo(){const s=sess();if(!S.on||!s)return;if(S.focus&&!S.order.includes(S.focus))S.focus=null;S.done=s.answers.length>=s.qs.length;groups();reList();follow();},get:view,set:setView,S,when,setWhen,whenHTML,focus:()=>S.on&&S.ses===sess()&&S.focus&&S.order.includes(S.focus)?S.focus:null};
+window.kcQView={card:q=>{const i=S.on?S.order.indexOf(q):-1;if(i>=0)reCard(i);},lst:()=>{const v=view();return (v==='list'||v==='sheet')&&listable(sess());},keyDo,keep,redo(){const s=sess();if(!S.on||!s)return;if(S.focus&&!S.order.includes(S.focus))S.focus=null;S.done=s.answers.length>=s.qs.length;groups();reList();follow();},get:view,set:setView,S,when,setWhen,whenHTML,focus:()=>S.on&&S.ses===sess()&&S.focus&&S.order.includes(S.focus)?S.focus:null};
 })();

@@ -67,8 +67,9 @@ async function readPage(pdf,p,k,logo){
     await wk.setParameters({tessedit_pageseg_mode:'11'});
     const {data}=await wk.recognize(c,{},{blocks:true,text:false});
     const L=data.lines||(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(g=>g.lines||[]));
-    L.forEach(l=>(l.words||[]).forEach(o=>{const t=(o.text||'').trim();if(!t||!/[\p{L}\d]/u.test(t)||o.confidence<(t.length<3?84:t.length<5?72:50))return;const b=o.bbox;
-      out.push({s:t,x0:(x+b.x0/f)/cv.width,x1:(x+b.x1/f)/cv.width,y0:(y+b.y0/f)/cv.height,y1:(y+b.y1/f)/cv.height,bl:(y+((l.baseline&&Math.abs(l.baseline.y1-l.baseline.y0)<b.y1-b.y0?(l.baseline.y0+l.baseline.y1)/2:b.y1)/f))/cv.height});}));
+    L.forEach(l=>{const RT=/^\W*(tema|th[eè]me|chapitre|cap[ií]tulo|unidad)\s*\d{1,2}\W*$/i.test((l.words||[]).map(o=>o.text||'').join(' ').replace(/^(\W*)T\s+ema/,'$1Tema'));   /* v232 : « Tema 1 » seul sur sa ligne = titre d'un thème : gardé même si le petit chiffre est lu avec un doute */
+      (l.words||[]).forEach(o=>{const t=(o.text||'').trim();if(!t||!/[\p{L}\d]/u.test(t)||!RT&&o.confidence<(t.length<3?84:t.length<5?72:50))return;const b=o.bbox;
+      out.push({s:t,x0:(x+b.x0/f)/cv.width,x1:(x+b.x1/f)/cv.width,y0:(y+b.y0/f)/cv.height,y1:(y+b.y1/f)/cv.height,bl:(y+((l.baseline&&Math.abs(l.baseline.y1-l.baseline.y0)<b.y1-b.y0?(l.baseline.y0+l.baseline.y1)/2:b.y1)/f))/cv.height});});});
   }
   cv.width=cv.height=1;
   return group(out,v1.width/v1.height);
@@ -95,10 +96,16 @@ function group(W,ar){
 }
 const lines=(L,p)=>{const u=Date.now().toString(36).toUpperCase();return L.slice(0,120).map((l,i)=>({id:'O'+p+'_'+i+'_'+u,p,r:[l.r],t:l.t,lt:[l.t],ocr:1}));};
 
+/* v232 : « Zone surlignée (image / schéma) » n'est pas du texte : les lignes surlignées d'une image étaient jetées, donc jamais trouvées */
 /* lignes lues d'une page → passages ajoutés à segs, sauf ce qui y est déjà au même endroit ; rend le nombre ajouté (segs est modifié sur place) */
 function merge(segs,p,L){
-  const own=segs.filter(s=>s.p===p&&!s.user),has=r=>own.some(s=>(s.r||[]).some(o=>Math.min(o[2],r[2])-Math.max(o[0],r[0])>(r[2]-r[0])*.5&&Math.min(o[3],r[3])-Math.max(o[1],r[1])>(r[3]-r[1])*.5));
+  const own=segs.filter(s=>s.p===p&&!s.user&&!/^(zone surlign|page \d+ du cours)/i.test(s.t||'')),has=r=>own.some(s=>(s.r||[]).some(o=>Math.min(o[2],r[2])-Math.max(o[0],r[0])>(r[2]-r[0])*.5&&Math.min(o[3],r[3])-Math.max(o[1],r[1])>(r[3]-r[1])*.5));
   const N=lines(L.filter(l=>!has(l.r)),p);N.forEach(s=>segs.push(s));return N.length;
+}
+/* v232 : pages déjà lues dont les lignes surlignées avaient été jetées : seules ces pages sont relues, une fois. o = {segs, ocrD} */
+function redo(o){
+  const d=o&&o.ocrD;if(!d||!d.p||d.hl)return 0;d.hl=1;let n=0;
+  (o.segs||[]).forEach(s=>{if(/^zone surlign/i.test(s.t||'')&&d.p[s.p]){delete d.p[s.p];n++;}});return n;
 }
 /* ── tout le cours ── */
 async function scan(pdf,segs,o){
@@ -122,5 +129,5 @@ async function scan(pdf,segs,o){
   return add;
 }
 let ACT=0;
-window.KOCR={scan:async(...a)=>{ACT++;try{return await scan(...a);}finally{ACT--;}},readPage,lines,merge,boxes,zones,free,size};
+window.KOCR={scan:async(...a)=>{ACT++;try{return await scan(...a);}finally{ACT--;}},readPage,lines,merge,redo,busy:()=>ACT,boxes,zones,free,size};
 })();

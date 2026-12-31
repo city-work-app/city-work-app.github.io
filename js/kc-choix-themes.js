@@ -20,45 +20,47 @@ const pl=(n,w)=>n+' '+w+(n>1?'s':'');
 function themesOf(qs){
   const by=new Map();(qs||[]).forEach(q=>{const a=by.get(q.courseId);if(a)a.push(q);else by.set(q.courseId,[q]);});
   const fs=G('folders',[])||[],L=[];
-  (G('courses',[])||[]).forEach(c=>{const a=by.get(c.id);if(!a)return;let ok=0,nw=0;a.forEach(q=>{const d=getDiff(q.id);if(d==='new')nw++;else if(d!=='hard')ok++;});
-    L.push({id:c.id,name:c.name,fid:c.folderId,src:(fs.find(f=>f.id===c.folderId)||{}).name||'',n:a.length,nw,ok,p:Math.round(ok/a.length*100)});});
+  (G('courses',[])||[]).forEach(c=>{const a=by.get(c.id);if(!a)return;let ok=0,nw=0;const lv={};a.forEach(q=>{const d=getDiff(q.id);lv[d]=(lv[d]||0)+1;if(d==='new')nw++;else if(d!=='hard')ok++;});
+    L.push({id:c.id,name:c.name,fid:c.folderId,src:(fs.find(f=>f.id===c.folderId)||{}).name||'',n:a.length,nw,ok,lv,p:Math.round(ok/a.length*100)});});
   return L;
 }
 /* « 5 thèmes » : d'abord ceux qui ne sont pas finis (il reste des questions jamais faites), dans l'ordre ; puis les moins bien sus */
 function next(L,n){return L.filter(t=>t.nw).concat(L.filter(t=>!t.nw).sort((a,b)=>a.p-b.p)).slice(0,n).map(t=>t.id);}
 const draw=(L,n)=>{const a=L.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a.slice(0,n).map(t=>t.id);};
 
-function box(host,L,sel,fn,o){
-  o=o||{};let S=new Set(sel&&sel.length?sel.filter(id=>L.some(t=>t.id===id)):L.map(t=>t.id)),open=S.size<L.length||!!o.open,f='',why='',last=0;
-  if(!S.size)S=new Set(L.map(t=>t.id));
-  const many=new Set(L.map(t=>t.fid)).size>1,N=[5,10].filter(n=>n<L.length),mem=(o.mem||[]).filter(id=>L.some(t=>t.id===id));
-  const ids=()=>L.filter(t=>S.has(t.id)).map(t=>t.id);
-  const flat=!!o.flat,SP=flat&&!many&&window.kcSplitNames?window.kcSplitNames(L.map(t=>t.name)):null,gr=t=>{const x=SP&&SP[L.indexOf(t)];return x?x.g:'';},nm=t=>{const x=SP&&SP[L.indexOf(t)];return x?x.n:t.name;};
+function box(host,L0,sel,fn,o){
+  let L=L0,LV=o&&o.lv||null;const cnt=t=>!LV?t.n:LV.reduce((a,k)=>a+(t.lv[k]||0),0),cut=()=>{L=LV?L0.filter(cnt):L0;if(!L.length)L=L0;};cut();   /* v232 : LV = niveaux choisis ; seuls les thèmes où il en reste sont montrés */
+  o=o||{};let S=new Set(sel&&sel.length?sel.filter(id=>L0.some(t=>t.id===id)):L0.map(t=>t.id)),open=S.size<L0.length||!!o.open,f='',why='',last=0;
+  if(!S.size)S=new Set(L0.map(t=>t.id));
+  const isAll=()=>L.every(t=>S.has(t.id)),nS=()=>L.filter(t=>S.has(t.id)).length;
+  const many=new Set(L0.map(t=>t.fid)).size>1,NN=()=>[5,10].filter(n=>n<L.length),mem=(o.mem||[]).filter(id=>L0.some(t=>t.id===id));
+  const flat=!!o.flat,SP=flat&&!many&&window.kcSplitNames?window.kcSplitNames(L0.map(t=>t.name)):null,gr=t=>{const x=SP&&SP[L0.indexOf(t)];return x?x.g:'';},nm=t=>{const x=SP&&SP[L0.indexOf(t)];return x?x.n:t.name;};
   const grow=g=>{const T=L.filter(t=>gr(t)===g),k=T.filter(t=>S.has(t.id)).length;return `<label class="k146-g"><input type="checkbox" data-g="${esc(g)}"${k===T.length?' checked':''}${k&&k<T.length?' data-half':''}><span translate="no">${esc(g)}</span><small>${k===T.length?pl(k,'thème'):k+' sur '+T.length}</small></label>`;};
   const half=()=>host.querySelectorAll('[data-half]').forEach(i=>{i.indeterminate=true;});
   const rows=()=>{let g=null;if(flat&&!many)return L.filter(t=>!f||fold(t.name).includes(fold(f))).map(t=>{const x=gr(t),h=x&&x!==g?grow(x):'';g=x;
-    return h+`<label class="k143-t${S.has(t.id)?' on':''}"><input type="checkbox" data-t="${esc(t.id)}"${S.has(t.id)?' checked':''}><span class="k143-tn" translate="no" title="${esc(t.name)}">${esc(nm(t))}</span><em class="${t.p>=70?'hi':t.p>=40?'mi':'lo'}" title="${t.p} % acquis">${t.nw===t.n?'':t.p+' %'}</em><small title="${pl(t.n,'question')}">${t.n}</small></label>`;}).join('')||'<p class="k143-no">Aucun thème avec ce mot.</p>';return L.filter(t=>!f||fold(t.name).includes(fold(f))).map(t=>{const h=many&&t.fid!==g?`<div class="k143-tg" translate="no">${esc(t.src)}</div>`:'';g=t.fid;
+    return h+`<label class="k143-t${S.has(t.id)?' on':''}"><input type="checkbox" data-t="${esc(t.id)}"${S.has(t.id)?' checked':''}><span class="k143-tn" translate="no" title="${esc(t.name)}">${esc(nm(t))}</span><em class="${t.p>=70?'hi':t.p>=40?'mi':'lo'}" title="${t.p} % acquis">${t.nw===t.n?'':t.p+' %'}</em><small title="${pl(cnt(t),'question')}${LV&&cnt(t)<t.n?' sur '+t.n:''}">${cnt(t)}</small></label>`;}).join('')||'<p class="k143-no">Aucun thème avec ce mot.</p>';return L.filter(t=>!f||fold(t.name).includes(fold(f))).map(t=>{const h=many&&t.fid!==g?`<div class="k143-tg" translate="no">${esc(t.src)}</div>`:'';g=t.fid;
     return h+`<label class="k143-t${S.has(t.id)?' on':''}"><input type="checkbox" data-t="${esc(t.id)}"${S.has(t.id)?' checked':''}><span class="k143-tn" translate="no" title="${esc(t.name)}">${esc(t.name)}</span><small>${pl(t.n,'question')}</small><em class="${t.nw===t.n?'':t.p>=70?'hi':t.p>=40?'mi':'lo'}" title="${t.nw===t.n?'Jamais fait':t.p+' % acquis'}">${t.nw===t.n?'nouveau':t.p+' %'}</em></label>`;}).join('')||'<p class="k143-no">Aucun thème avec ce mot.</p>';};
   const paint=()=>{
-    const all=S.size===L.length,k=S.size;if(flat)open=true;
+    const all=isAll(),k=nS(),N=NN(),off=L0.length-L.length;if(flat)open=true;
     host.classList.toggle('k143-flat',flat);
-    host.innerHTML=`<div class="k143-h"><span class="mb3-sec">Quels thèmes ?</span><span class="k143-c">${all?`les ${L.length} thèmes`:`<b>${k}</b> thème${k>1?'s':''} sur ${L.length}`}</span></div>
+    host.innerHTML=`<div class="k143-h"><span class="mb3-sec">Quels thèmes ?</span><span class="k143-c">${all?(L.length>1?`les ${L.length} thèmes`:'1 thème')+(off?' où il en reste':''):`<b>${k}</b> thème${k>1?'s':''} sur ${L.length}`}</span></div>
       <div class="k143-q"><button type="button" class="k143-k${all?' on':''}" data-n="0">Tous</button>${N.map(n=>`<button type="button" class="k143-k${!all&&k===n?' on':''}" data-n="${n}">${n} thèmes</button>`).join('')}
         <label class="k143-k k143-in${!all&&k&&!N.includes(k)?' on':''}" title="Un autre nombre de thèmes"><input type="number" min="1" max="${L.length}" placeholder="…" value="${!all&&!N.includes(k)?k:''}" data-no-step aria-label="Nombre de thèmes"> thèmes</label>
         ${mem.length&&mem.length<L.length?`<button type="button" class="k143-k" data-m="mem" title="Reprendre les thèmes cochés la dernière fois"><span class="ms">history</span>Comme la dernière fois (${mem.length})</button>`:''}
         ${flat?'':`<button type="button" class="k143-k k143-op" data-m="open" aria-expanded="${open}"><span class="ms">${open?'expand_less':'checklist'}</span>${open?'Cacher la liste':'Choisir dans la liste'}</button>`}</div>
       ${why?`<p class="k143-w"><span>${why}</span><button type="button" data-m="rnd"><span class="ms">shuffle</span>Tirer au hasard</button></p>`:''}
-      ${open?`<div class="k143-l"><div class="k143-lt">${L.length>8?`<input type="search" placeholder="Chercher un thème" value="${esc(f)}" aria-label="Chercher un thème">`:'<span></span>'}<button type="button" data-m="tog">${all?'Tout décocher':'Tout cocher'}</button></div><div class="k143-r">${rows()}</div></div>`:''}`;half();
+      ${open?`<div class="k143-l"><div class="k143-lt">${L.length>8?`<input type="search" placeholder="Chercher un thème" value="${esc(f)}" aria-label="Chercher un thème">`:'<span></span>'}<button type="button" data-m="tog">${all?'Tout décocher':'Tout cocher'}</button></div><div class="k143-r">${rows()}</div>${off?`<p class="k232-off">${off>1?off+' thèmes cachés : plus rien à y faire':'1 thème caché : plus rien à y faire'} avec ce choix.</p>`:''}</div>`:''}`;half();
   };
-  const out=()=>fn(S.size===L.length?null:ids(),S.size);
-  const pick=n=>{n=Math.max(1,Math.min(L.length,n|0));last=n;if(n===L.length){S=new Set(L.map(t=>t.id));why='';}else{S=new Set(next(L,n));why=L.some(t=>t.nw)?'En premier : ceux que tu n’as pas encore finis, dans l’ordre.':'En premier : ceux que tu sais le moins bien.';open=true;}paint();out();};
+  const out=()=>{const n=nS();fn(L0.every(t=>S.has(t.id))?null:L0.filter(t=>S.has(t.id)).map(t=>t.id),n);};
+  host._lv=v=>{LV=v;cut();const y=host.querySelector('.k143-r'),sc=y?y.scrollTop:0;paint();const z=host.querySelector('.k143-r');if(z)z.scrollTop=sc;};
+  const pick=n=>{n=Math.max(1,Math.min(L.length,n|0));last=n;if(n===L.length){S=new Set(L0.map(t=>t.id));why='';}else{S=new Set(next(L,n));why=L.some(t=>t.nw)?'En premier : ceux que tu n’as pas encore finis, dans l’ordre.':'En premier : ceux que tu sais le moins bien.';open=true;}paint();out();};
   host.onclick=e=>{const n=e.target.closest('[data-n]'),m=e.target.closest('[data-m]');
-    if(n){e.preventDefault();if(n.dataset.n==='0'){S=new Set(L.map(t=>t.id));why='';open=!!o.open;paint();out();}else pick(+n.dataset.n);return;}
+    if(n){e.preventDefault();if(n.dataset.n==='0'){S=new Set(L0.map(t=>t.id));why='';open=!!o.open;paint();out();}else pick(+n.dataset.n);return;}
     if(!m)return;e.preventDefault();const a=m.dataset.m;
     if(a==='open'){open=!open;paint();return;}
-    if(a==='rnd'){S=new Set(draw(L,last||S.size));why='Tirés au hasard.';}
+    if(a==='rnd'){S=new Set(draw(L,last||nS()));why='Tirés au hasard.';}
     else if(a==='mem'){S=new Set(mem);why='';open=true;}
-    else if(a==='tog'){const al=S.size===L.length;S=al?new Set():new Set(L.map(t=>t.id));why='';}
+    else if(a==='tog'){const al=isAll();S=al?new Set():new Set(L0.map(t=>t.id));why='';}
     const y=host.querySelector('.k143-r'),sc=y?y.scrollTop:0;paint();const z=host.querySelector('.k143-r');if(z)z.scrollTop=sc;out();};
   host.onchange=e=>{const t=e.target;
     if(t.dataset.g!=null){L.forEach(x=>{if(gr(x)===t.dataset.g)t.checked?S.add(x.id):S.delete(x.id);});why='';const y=host.querySelector('.k143-r').scrollTop;paint();host.querySelector('.k143-r').scrollTop=y;out();}
@@ -75,12 +77,13 @@ let RAW=null,ALL=null,TOPIC='',KEY='',SEL=null,mine=false;
 /* v146 : RAW = toutes les questions, ALL = sans celles hors cours (si l'utilisateur le veut et s'il en reste) */
 const inC=qs=>{if(!window.kcSkipOut)return qs;const r=(qs||[]).filter(q=>!window.kcSkipOut(q));return r.length?r:qs;};
 window.kcRawQs=()=>RAW||[];
-window.kcThemesAgain=function(raw){const k=SEL,t=TOPIC;window._blockQs=raw||RAW;window._blockTopic=t;KEEP=k;try{window._initBlocksModal(window._blockQs.length);}finally{KEEP=null;}};
-let KEEP=null;
+window.kcThemesAgain=function(raw){const k=SEL,t=TOPIC;window._blockQs=raw||RAW;window._blockTopic=t;KEEP=k;KEEP2=true;try{window._initBlocksModal(window._blockQs.length);}finally{KEEP=null;KEEP2=false;}};
+let KEEP=null,KEEP2=false;
+window.kcThemesLevels=lv=>{const h=$('k143-th');if(h&&!h.hidden&&h._lv)h._lv(lv);};   /* v232 : niveaux cochés (kc-study.js) → thèmes où il en reste */
 const _init=window._initBlocksModal;
 if(typeof _init==='function'){
   window._initBlocksModal=function(n){
-    if(!mine){RAW=window._blockQs;ALL=inC(RAW);window._blockQs=ALL;n=ALL?ALL.length:n;arguments[0]=n;TOPIC=window._blockTopic||'';SEL=null;KEY='';try{themes();}catch(e){console.warn('v143',e);}}
+    if(!mine){RAW=window._blockQs;ALL=inC(RAW);window._blockQs=ALL;n=ALL?ALL.length:n;arguments[0]=n;TOPIC=window._blockTopic||'';SEL=null;KEY='';if(!KEEP2)window._k232keep=null;try{themes();}catch(e){console.warn('v143',e);}}
     return _init.call(this,window._blockQs?window._blockQs.length:n);
   };
   Object.keys(_init).forEach(k=>{window._initBlocksModal[k]=_init[k];});
@@ -88,7 +91,7 @@ if(typeof _init==='function'){
 function themes(){
   const row=D.querySelector('#modal-blocks .mb3 .mb3-sec'),md=D.querySelector('#modal-blocks .mb3');if(!md)return;
   let h=$('k143-th');if(!h){h=D.createElement('div');h.id='k143-th';h.className='k143-th';const at=$('mb4-l');if(at)at.prepend(h);else md.insertBefore(h,row);}
-  const L=themesOf(ALL);h.hidden=L.length<2;if(h.hidden){h.innerHTML='';noTh(h);return;}
+  const L=themesOf(ALL);h.hidden=L.length<2;if(h.hidden){h.innerHTML='';h._lv=null;noTh(h);return;}
   const F=[...new Set(L.map(t=>t.fid))];KEY=F.length===1?F[0]:'*';
   const ap=(ids,n)=>{
     SEL=ids;const s=ids&&new Set(ids);window._blockQs=s?ALL.filter(q=>s.has(q.courseId)):ALL;
@@ -97,7 +100,7 @@ function themes(){
     const b=D.querySelector('#modal-blocks .mb2-cta');if(b)b.disabled=!n;D.querySelectorAll('#modal-blocks .mb2-bloc').forEach(x=>x.disabled=!n);
   };
   const kp=KEEP&&KEEP.filter(id=>L.some(t=>t.id===id));
-  box(h,L,kp&&kp.length?kp:null,ap,{flat:1,mem:(J('kp_thsel',{})||{})[KEY]||[]});
+  box(h,L,kp&&kp.length?kp:null,ap,{flat:1,lv:window._k232keep,mem:(J('kp_thsel',{})||{})[KEY]||[]});
   const b=D.querySelector('#modal-blocks .mb2-cta');if(b)b.disabled=false;D.querySelectorAll('#modal-blocks .mb2-bloc').forEach(x=>x.disabled=false);
   if(kp&&kp.length&&kp.length<L.length)ap(kp,kp.length);
 }

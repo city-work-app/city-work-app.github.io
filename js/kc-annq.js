@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    kc-annq.js — v166 (20 déc. 2026) : questions d'une annale dans Cours ↔ Annales
    Chaque question a une petite barre discrète (visible au passage de la souris) :
-     ★ favori · traduire (1 clic, re-clic = original) · expliquer (IA) · modifier · supprimer.
+     ★ favori · traduire (1 clic, re-clic = original) · expliquer (IA) · coller une explication (v232, kc-explication.js) · modifier · supprimer.
    Données (dans le projet P, base IndexedDB « kineplus-cours-annales ») :
      q.fav = 1                      favori (recopié sur la question du QCM, favoritedQuestions)
      q.mod = 1, q.o0, q.bx, q.fs    question modifiée : texte d'origine {text,answers,correct}, sa place dans le PDF [[page,x0,y0,x1,y1]…], taille du texte
@@ -136,7 +136,7 @@ async function edit(q){
 }
 const cut=q=>({text:q.text,answers:q.answers.slice(),correct:q.correct});
 function set(q,v){
-  const V=VV(),T=twins(V.P,q);
+  const V=VV(),T=twins(V.P,q);if(window.kcMyExpl)window.kcMyExpl.keep(q,T);   /* v232 */
   q.text=v.text;q.answers=v.answers.slice();q.correct=v.correct;
   T.forEach(x=>{x.question=v.text;x.answers=v.answers.slice();if(v.correct>=0)x.correct=v.correct;});if(T.length)saveQ();
   tr().delete(q.id);K().TS.filter(t=>t.q===q.id).slice().forEach(t=>K().tsRemove(t,true));
@@ -185,10 +185,10 @@ function undo(h){
 /* ═════════ 6. La petite barre ═════════ */
 const B=(a,q,ic,t,c)=>`<button type="button" class="k166-b${c?' '+c:''}" data-aq="${a}" data-q="${q.id}" aria-label="${t}"><span class="ms${c&&/\bon\b/.test(c)&&a==='fav'?' f':''}">${ic}</span></button>`;
 function btns(q){
-  const f=isFav(q),t=tr().get(q.id);
+  const f=isFav(q),t=tr().get(q.id),X=window.kcMyExpl,xp=X&&X.has(q);
   return B('fav',q,'star',f?'Retirer des favoris':'Mettre en favori',f?'on':'')
     +B('tr',q,t&&t.busy?'progress_activity':'translate',t?'Remettre le texte d’origine':'Traduire cette question',t?(t.busy?'busy':'on'):'')
-    +B('ex',q,'psychology_alt','Expliquer avec l’IA')+B('ed',q,'edit',q.mod?'Modifier (déjà modifiée par toi)':'Modifier la question')+B('del',q,'delete','Supprimer la question','del');
+    +B('ex',q,'psychology_alt','Expliquer avec l’IA')+(X?B('xp',q,xp?'sticky_note_2':'note_add',xp?'Voir mon explication':'Coller une explication',xp?'on':''):'')+B('ed',q,'edit',q.mod?'Modifier (déjà modifiée par toi)':'Modifier la question')+B('del',q,'delete','Supprimer la question','del');
 }
 /* sur le PDF : l'étoile d'un favori et la langue d'une question traduite restent visibles, le reste apparaît avec la souris */
 const bar=q=>`<span class="k166-bar${isFav(q)?' fv':''}${tr().has(q.id)?' td':''}" role="group" aria-label="${esc(nameOf(q))}">${btns(q)}</span>`;
@@ -199,7 +199,7 @@ const gone=x=>`<div class="ca-qiw"><div class="ca-qi k166-dl"><span class="ca-qm
 function act(a,id){
   const V=VV();if(!V)return;if(a==='back'){restore(id);return;}
   const q=V.qById.get(id);if(!q)return;
-  if(a==='fav')fav(q);else if(a==='tr')trToggle(q);else if(a==='ed')edit(q);else if(a==='del')del(q);
+  if(a==='fav')fav(q);else if(a==='tr')trToggle(q);else if(a==='xp'){if(window.kcMyExpl)window.kcMyExpl.open(q);}else if(a==='ed')edit(q);else if(a==='del')del(q);
 }
 /* anciennes questions cachées sur la page p / question modifiée ou supprimée à cet endroit */
 const covers=p=>{const V=VV(),o=[];if(V&&V.P)(V.P.qdel||[]).map(x=>x.q).concat((V.P.qs||[]).filter(q=>q.mod)).forEach(q=>(q.bx||[]).forEach(b=>{if(b[0]===p)o.push({id:'qc'+q.id+b[0],t:'wo',p,rects:[[b[1],b[2],b[3],b[4]]]});}));return o;};

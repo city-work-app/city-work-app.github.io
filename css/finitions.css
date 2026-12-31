@@ -1427,7 +1427,7 @@ body.kvc-on .kc-dlg-bg{padding-bottom:92px}body.kvc-on .kc-dlg{max-height:calc(1
 .kst-lt i.ok{background:#15803d}
 
 /* ▌ v219 : mots d'un QCM traduits à leur place (kc-select.js, partie 4) */
-.ktr{border-bottom:1.5px dotted var(--kc-primary);animation:kstFade .25s ease}
+.ktr{cursor:pointer;border-radius:4px 4px 0 0;transition:background-color .15s;border-bottom:1.5px dotted var(--kc-primary);animation:kstFade .25s ease}
 button.ktr-b{display:inline-grid;place-items:center;width:1.25em;height:1.25em;margin:0 0 0 .2em;padding:0;border:0;border-radius:6px;background:none;color:var(--kc-ink-2);font-size:max(.72em,15px);line-height:1;vertical-align:-.12em;cursor:pointer;user-select:none;-webkit-user-select:none}
 button.ktr-b::before{content:'undo';font-family:'Material Symbols Rounded','Material Symbols Outlined';font-weight:400;letter-spacing:0;text-transform:none;font-feature-settings:'liga';white-space:nowrap}
 button.ktr-b:hover,button.ktr-b:focus-visible{background:var(--kc-surface-2);color:var(--kc-primary)}
@@ -1471,7 +1471,7 @@ body.sph-cn.sph-x #sp-topbar:not(.kq-in) .sp-btn,body.spq-cn.spq-x #screen-quiz 
 @media(min-width:1024px){body.focus-mode .kq:not(.k137-lst) .kq-main{grid-template-columns:minmax(0,max(900px,calc(1000px + 1700px * (var(--qs) - 1))))}}
 #screen-quiz .kq.k137-lst{--kq-w:min(calc(100vw - 32px),max(1360px,calc(1360px + 1700px * (var(--qs) - 1))))}
 /* les 4 boutons flottent à droite : la 2e ligne de la question passe dessous et va jusqu'au bord */
-.k221-qx{flex:1;min-width:0}.k221-ac{float:right;display:flex;gap:10px;margin:0 0 2px 14px}
+.k221-qx{flex:1;min-width:0}.k221-ac{float:right;display:flex;gap:4px;margin:0 0 2px 14px}
 .k137-qh{cursor:pointer}
 
 /* ▌ v221 : commande à la voix, plusieurs noms possibles : la liste « Lequel ? » au-dessus de la barre (kc-commande-voix.js, choose) */
@@ -1849,10 +1849,13 @@ body.kqh-mtr #k137-L .k210-tr,body.kqh-mcr #k137-L .k145-go,body.kqh-mfav #k137-
 @keyframes k231t{from{transform:translateY(-100%)}}
 @media (max-width:820px){.k231-tab{top:-8px}.ca-scroll>.k231-tab{margin:-8px -8px 8px}}
 /* ▌ v231 : la petite barre de la question choisie sort de l'alignement et reste décalée */
-#ca-viewer .ca-qz.k93-fit::before{transform-origin:100% 50%}
-#ca-viewer .ca-qz.k93-fit.sel::before{translate:-7px 0;scale:1.5 1;border-radius:3px}
+/* v232 : une seule glissade continue (le cadre n'est plus refait à chaque clic, drawOverlays) */
+#ca-viewer .ca-qz.k93-fit{transition:background-color .32s ease,box-shadow .32s ease}
+#ca-viewer .ca-qz.k93-fit::before{transform-origin:100% 50%;transition:translate .5s cubic-bezier(.32,.72,0,1),scale .5s cubic-bezier(.32,.72,0,1),background-color .3s}
+#ca-viewer .ca-qz.k93-fit.sel::before{translate:-7px 0;scale:1.5 1}
+@media (prefers-reduced-motion:reduce){#ca-viewer .ca-qz.k93-fit,#ca-viewer .ca-qz.k93-fit::before{transition:none}}body.kc-calm #ca-viewer .ca-qz.k93-fit{transition:none}body.kc-calm #ca-viewer .ca-qz.k93-fit::before{transition:none}
 #ca-viewer .ca-qz.k93-fit.sel:not(.linked)::before{background:var(--kc-primary,#6366f1)}
-.k228-q::before{transition:translate .42s cubic-bezier(.34,1.3,.5,1),width .3s!important}
+.k228-q::before{transition:translate .5s cubic-bezier(.32,.72,0,1),width .3s!important}
 .k228-q.cur::before{translate:-9px 0;border-radius:4px}#ca-viewer[data-ord="ac"] .k228-q.cur::before{translate:-13px 0}
 .k228-0 .ms{display:block;font-size:30px;margin-bottom:8px;opacity:.6}
 /* ▌ v231 : vitesse de lecture dans la barre d'une traduction */
@@ -1992,3 +1995,69 @@ body.dark .k231-dp li.ok small{color:#4ade80}body.dark .k231-dp li.warn small{co
 @keyframes spWk{to{opacity:.35;transform:scale(.86)}}
 #sp-like-btn.loc.on .ms{color:#ec4899}
 @media (prefers-reduced-motion:reduce){#sp-player.sp-wake .sp-zlogo{animation:none;opacity:.5}}
+
+
+/* ▌ v232 : réglages du lecteur de musique, aussi dans le lecteur de PDF (il porte la classe kq-in du QCM : ses réglages n'y arrivaient jamais) */
+body.sph-t0 #ca-viewer #sp-topbar.k91-in .sp-info,body.sph-lk0 #ca-viewer #sp-topbar.k91-in .sp-like,body.sph-cn:not(.sph-x) #ca-viewer #sp-topbar.k91-in .sp-controls,body.sph-cn.sph-x #ca-viewer #sp-topbar.k91-in .sp-btn,body.sph-cp #ca-viewer #sp-topbar.k91-in .sp-btn:not(.sp-btn--play):not(.sp-btn--expand){display:none!important}
+body.sph-s-ci #ca-viewer #sp-topbar.k91-in :is(.sp-cover-wrap,#sp-cover){border-radius:50%!important}
+body.sph-s-rd #ca-viewer #sp-topbar.k91-in :is(.sp-cover-wrap,#sp-cover){border-radius:8px!important}
+body.sph-s-sq #ca-viewer #sp-topbar.k91-in :is(.sp-cover-wrap,#sp-cover){border-radius:3px!important}
+body.sph-z-s #ca-viewer #sp-topbar.k91-in :is(.sp-cover-wrap,#sp-cover,.sp-cover-placeholder){width:24px!important;height:24px!important}
+body.sph-z-m #ca-viewer #sp-topbar.k91-in :is(.sp-cover-wrap,#sp-cover,.sp-cover-placeholder){width:28px!important;height:28px!important}
+body.sph-z-l #ca-viewer #sp-topbar.k91-in :is(.sp-cover-wrap,#sp-cover,.sp-cover-placeholder){width:32px!important;height:32px!important}
+
+/* ▌ v232 : le lecteur de musique s'ouvre et se referme en douceur (kc-music.js, setMin / ghost) */
+.kmu-dock.on.k232-in:not(.min){animation:k232mi .3s cubic-bezier(.2,.85,.25,1) both;transition:none}
+.kmu-dock.on.k232-out:not(.min){animation:k232mo .22s cubic-bezier(.4,0,.7,.3) both;transition:none;pointer-events:none}
+@keyframes k232mi{from{opacity:0;transform:translateY(-14px) scale(.94)}}
+@keyframes k232mo{to{opacity:0;transform:translateY(-12px) scale(.95)}}
+#kmu-pill .kmu-pl-chev,#sp-expand-icon{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+
+/* ▌ v232 : barre du haut, le lecteur YouTube est au milieu (comme Spotify), plus collé au logo ; le logo Spotify reste juste à côté */
+body.cobalt.kmu-1st header.topbar>.kmu-pill{margin-left:auto}
+body.cobalt.kmu-1st header.topbar>#sp-topbar{flex:0 0 auto;margin:0 auto 0 8px}
+
+/* ▌ v232 : fenêtre Réviser, « Seulement les pas encore faites » et la ligne du cours (kc-study.js, kc-choix-themes.js) */
+.k232-new{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;margin:0 0 10px;padding:11px 16px;border:1px solid var(--kc-border);border-radius:14px;cursor:pointer;color:var(--kc-ink);transition:border-color .15s,background .15s}
+.k232-new[hidden]{display:none}.k232-new:hover{border-color:var(--kc-primary)}.k232-new:focus-visible{outline:2px solid var(--kc-primary);outline-offset:2px}
+.k232-new .ms{font-size:22px;color:var(--kc-ink-2)}.k232-new b{display:block;font:650 14px/19px var(--kc-font)}.k232-new small{display:block;font:500 12.5px/17px var(--kc-font);color:var(--kc-ink-2)}
+.k232-new[aria-pressed=true]{border-color:var(--kc-primary);background:color-mix(in srgb,var(--kc-primary) 12%,transparent)}.k232-new[aria-pressed=true] .ms{color:var(--kc-primary)}
+.k232-off{margin:0;padding:10px 18px;border-top:1px solid var(--kc-border);font:500 12.5px/17px var(--kc-font);color:var(--kc-ink-2);text-align:left}
+.k232-crs{display:flex;align-items:center;gap:12px;margin:10px 0 0;padding:10px 12px 10px 16px;border:1px solid var(--kc-border);border-radius:14px;text-align:left}
+.k232-crs.none{border-style:dashed}.k232-crs>.ms{font-size:22px;color:var(--kc-ink-2)}.k232-cn{flex:1;min-width:0}
+.k232-cn b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:600 13.5px/19px var(--kc-font)}.k232-cn small{display:block;font:500 12.5px/17px var(--kc-font);color:var(--kc-ink-2)}
+.k232-crs .btn{flex:none}
+.kst-ca button[hidden]{display:none}.kst-ca button em{margin-left:auto;font:600 11.5px/16px var(--kc-font);color:var(--kc-primary);white-space:nowrap}
+.kst-ca .k232-more{justify-content:center;border-style:dashed;background:none;color:var(--kc-ink-2)}
+
+/* ▌ v232 : barre rangée, un simple trait fin au lieu de la languette (kc-disposition.js) ; il s'ouvre quand la souris approche */
+.k231-tab button{width:44px;height:12px;border:0;border-radius:0;background:none;box-shadow:none;opacity:1;place-items:start center;padding-top:3px}
+.k231-tab button::before{content:"";width:28px;height:3px;border-radius:2px;background:rgba(128,128,140,.42);transition:width .18s ease-out,background .15s}
+.k231-tab button .ms{display:none}.k231-tab button::after{height:18px;width:90px}
+.k231-tab button:hover,.k231-tab button:focus-visible{width:44px;height:12px}
+.k231-tab button:hover::before,.k231-tab button:focus-visible::before{width:44px;background:var(--kc-primary,#6366f1)}
+
+/* ▌ explication d'une question : bouton « Expliquer » du QCM et explication collée (kc-explication.js) */
+.k232-d .kc-dlg{width:min(620px,100%)}
+.k232-ta{display:block;width:100%;box-sizing:border-box;min-height:150px;max-height:44vh;resize:vertical;padding:12px 14px;border:1px solid var(--kc-border);border-radius:12px;background:var(--kc-surface-2);color:var(--kc-ink);font:500 14px/1.55 var(--kc-font,'Manrope',sans-serif)}
+.k232-ta:focus{outline:2px solid var(--kc-primary);outline-offset:-1px}
+.k232-tl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.k232-tl button{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--kc-border);border-radius:10px;background:none;color:var(--kc-ink);font:600 13px var(--kc-font,'Manrope',sans-serif);cursor:pointer}
+.k232-tl button:hover{background:var(--kc-surface-2)}.k232-tl .ms{font-size:18px;color:var(--kc-ink-2)}
+.k232-xt{font:500 14px/1.6 var(--kc-font,'Manrope',sans-serif);color:var(--kc-ink);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.k232-xt p{margin:0 0 8px}.k232-xt ul,.k232-xt ol{margin:4px 0 8px;padding-left:20px}.k232-xt>:last-child{margin-bottom:0}
+.k232-d .k232-xt{max-height:52vh;overflow:auto}
+.k232-xi{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.k232-xi span{position:relative;display:block}
+.k232-xi img{display:block;max-width:100%;height:120px;object-fit:contain;border-radius:10px;border:1px solid var(--kc-border);background:#fff;cursor:zoom-in}
+.k232-xi span button{position:absolute;right:4px;top:4px;width:24px;height:24px;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(15,18,28,.72);color:#fff;cursor:pointer}.k232-xi span button .ms{font-size:15px}
+.k232-xp{margin-top:12px;padding:10px 14px 12px;border:1px solid var(--kc-border);border-radius:12px;background:var(--kc-surface-2)}
+.k232-xh{display:flex;align-items:center;gap:7px;margin-bottom:4px;font:700 13px var(--kc-font,'Manrope',sans-serif);color:var(--kc-ink)}.k232-xh>.ms{font-size:17px;color:var(--kc-primary)}
+.k232-xh button{margin-left:auto;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--kc-ink-2);display:grid;place-items:center;cursor:pointer}.k232-xh button:hover{background:color-mix(in srgb,var(--kc-ink) 8%,transparent)}.k232-xh button .ms{font-size:16px}
+.k232-zoom{position:fixed;inset:0;z-index:10060;display:grid;place-items:center;padding:24px;background:rgba(5,6,12,.8);cursor:zoom-out}.k232-zoom img{max-width:100%;max-height:calc(100vh - 48px);border-radius:10px;background:#fff}
+.k137-fav.k232-xn.on,#k232-no.on{color:var(--kc-primary-text,var(--kc-primary));opacity:1}
+body.kqh-mex :is(#k232-ex,#k137-L .k232-xq),body.kqh-mxp :is(#k232-no,#k137-L .k232-xn){display:none!important}
+.k228-p button{all:unset;cursor:pointer;border-radius:4px;padding:0 1px}.k228-p button:hover,.k228-p button:focus-visible{text-decoration:underline;text-underline-offset:3px;color:var(--q8nb)}
+/* v232 : mot traduit, cliqué = l'original */
+.ktr:hover{background:color-mix(in srgb,var(--kc-primary) 12%,transparent)}
+.ktr.o{border-bottom-style:solid;background:color-mix(in srgb,var(--kc-primary) 9%,transparent)}

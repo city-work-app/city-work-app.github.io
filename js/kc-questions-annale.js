@@ -50,7 +50,7 @@ function listOf(w){
 function card(q,cnt){
   const V=VV(),P=V.P,E=A().eng,Q=window.kcAnnQ,l=E.linkOf(P,q.id),uns=E.isUnsure(l),pg=l?[...new Set(l.segs.map(s=>(V.segById.get(s)||{}).p).filter(Boolean))].sort((a,b)=>a-b):[];
   const n=l?Math.max(1,...l.segs.map(s=>(cnt.get(s)||{n:0}).n)):0,own=Q&&Q._tr().get(q.id),t=own&&own.text?Q.shown(q):trOf(q)||(Q?Q.shown(q):q),lab=q.label||(q.num?'Q'+q.num:'');
-  return `<header><p>${lab?`<b>${esc(lab)}</b> `:''}<span class="k231-tx">${esc(t.text)}</span></p></header>${q.free?`<div class="k228-a ok"><span class="k231-tx">${esc(t.answers[0]||'')}</span></div>`:t.answers.map((a,k)=>`<div class="k228-a k231-ra${k===q.correct?' ok':''}" data-k="${k}" title="Voir cette réponse dans le cours"><b>${L[k]||k+1})</b><span><span class="k231-tx">${esc(a)}</span>${k===q.correct?' <i>✔</i>':''}</span></div>`).join('')}${q.rem?`<div class="k228-r">${esc(q.rem)}</div>`:''}<div class="k228-im" hidden></div><footer><span class="k228-p${n?' n'+E.lvl(n):''}">${l?`<span class="ms">menu_book</span>Cours : p. ${pg.join(', ')}${uns?' · à vérifier':''}`:'Pas dans ce cours'}</span>${Q?Q.card(q):''}</footer>`;
+  return `<header><p>${lab?`<b>${esc(lab)}</b> `:''}<span class="k231-tx">${esc(t.text)}</span></p></header>${q.free?`<div class="k228-a ok"><span class="k231-tx">${esc(t.answers[0]||'')}</span></div>`:t.answers.map((a,k)=>`<div class="k228-a k231-ra${k===q.correct?' ok':''}" data-k="${k}" title="Voir cette réponse dans le cours"><b>${L[k]||k+1})</b><span><span class="k231-tx">${esc(a)}</span>${k===q.correct?' <i>✔</i>':''}</span></div>`).join('')}${q.rem?`<div class="k228-r">${esc(q.rem)}</div>`:''}<div class="k228-im" hidden></div><footer><span class="k228-p${n?' n'+E.lvl(n):''}">${l?`<span class="ms">menu_book</span><span>Cours : p. ${pg.map(p=>`<button type="button" data-v="pg" data-p="${p}" title="Ouvrir la page ${p} du cours">${p}</button>`).join(', ')}${uns?' · à vérifier':''}</span>`:'Pas dans ce cours'}</span>${Q?Q.card(q):''}</footer>`;
 }
 const cls=(q,cnt)=>{const V=VV(),l=A().eng.linkOf(V.P,q.id),n=l?Math.max(1,...l.segs.map(s=>(cnt.get(s)||{n:0}).n)):0;return 'k228-q'+(n?' n'+A().eng.lvl(n):'')+(A().eng.isUnsure(l)?' uns':'');};
 
@@ -115,7 +115,7 @@ function head(w,Q){
 const patch=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h;return true;}return false;};
 /* appelé après chaque changement (renderAll, zoom, disposition) : ne réécrit que ce qui change */
 function sync(){
-  const V=VV();if(!V||V.P.solo)return;bars();if(!X||X.P!==V){drop();X={P:V,ids:null,near:new Set(),mute:0,w:''};}
+  const V=VV();if(!V||V.P.solo)return;if(!X||X.P!==V){drop();X={P:V,ids:null,near:new Set(),mute:0,w:''};}
   if(!V.pdf.annale&&!D.querySelector('#ca-pages-annale .ca-page')||!A().eng)return;
   if(V.sel&&V.sel.type==='seg'){const k=(V.sel.ids||[V.sel.id]).join();if(X.key!==k||X.sel!==V.sel){X.key=k;X.sel=V.sel;X.ids=V.sel.ids||[V.sel.id];X.id=V.sel.id;X.page=0;X.off=false;X.go=1;}}
   if(!build())return;
@@ -177,16 +177,6 @@ function nudge(ids){
   if(calm()||!X||!X.w||D.hidden)return;const S=A().sc('annale');if(!S||S.hidden)return;
   const v=X.box.getBoundingClientRect();ids.forEach(id=>{const e=cardOf(id);if(!e||e._nd||e.classList.contains('cur')||!e.animate)return;const r=e.getBoundingClientRect();if(r.bottom>v.top&&r.top<v.bottom){e._nd=1;const f=()=>{e._nd=0;};e.animate(NK(),NT).finished.then(f,f);}});
 }
-/* v231 : dans le PDF, la petite barre à gauche de la question choisie sort de l'alignement et y reste (CSS .sel::before) ; les autres reviennent.
-   Avant : toute la question bougeait (copie de l'image de la page à chaque clic) : plusieurs clics rapides = saccades. Ici, une seule petite barre glisse ;
-   re-cliquer la même question ne relance rien, et un cadre redessiné en route reprend l'animation où elle en était. */
-const BT=460,BE='cubic-bezier(.34,1.3,.5,1)',BM=new Map();let BS=new Set();
-function bars(){
-  const now=performance.now(),Z=[...D.querySelectorAll('#ca-pages-annale .ca-qz.sel[data-q]')],on=new Set(Z.map(z=>z.dataset.q)),go=!calm()&&!D.hidden;
-  on.forEach(id=>{if(!BS.has(id))BM.set(id,{t:now,i:1});});BS.forEach(id=>{if(!on.has(id))BM.set(id,{t:now,i:0});});BS=on;
-  BM.forEach((m,id)=>{if(!go||now-m.t>BT){BM.delete(id);return;}D.querySelectorAll(`#ca-pages-annale .ca-qz[data-q="${id}"]:not(.del)`).forEach(z=>{if(z._bm===m||!z.animate)return;z._bm=m;
-    try{const a=z.animate([m.i?{translate:'0 0',scale:'1 1'}:{translate:'-7px 0',scale:'1.5 1'}],{duration:BT,easing:BE,pseudoElement:'::before'});a.currentTime=now-m.t;}catch(e){}});});
-}
 function topCard(){if(!X||!X.box||X.box.hidden)return null;const b=X.box.getBoundingClientRect().top+(X.box.querySelector('.k228-t').offsetHeight||0)+44,C=[...X.box.querySelectorAll('.k228-q')];let lo=0,hi=C.length-1;if(hi<0)return null;while(lo<hi){const m=(lo+hi)>>1;if(C[m].getBoundingClientRect().bottom>b)hi=m;else lo=m+1;}return C[lo].dataset.q;}
 function topOfPdf(){const V=VV(),S=A().sc('annale'),a=A().anchorAt('annale',(S.querySelector('.ca-dh').offsetHeight||0)+(X.bar?X.bar.offsetHeight:0));if(!a)return null;const y=a.p+a.f;return V.P.qs.reduce((b,q)=>{const v=(q.pageLast||q.page)+(Math.max(q.yLast||0,q.yEnd||0)||q.y);return v>=y+.01&&(!b||q.page+q.y<b.page+b.y)?q:b;},null);}
 function toPdf(q){if(!q)return;const S=A().sc('annale'),el=D.querySelector(`#ca-pages-annale .ca-page[data-p="${q.page}"]`);if(!el||!S)return;A().prime('annale',q.page);S.scrollTop=Math.max(0,A().pTop(el,S)+(q.y-.03)*el.clientHeight-S.querySelector('.ca-dh').offsetHeight-X.bar.offsetHeight-6);}
@@ -209,5 +199,5 @@ function click(e){
 function drop(){if(!X)return;const S=A()&&A().sc('annale');if(S&&X.sc)S.removeEventListener('scroll',X.sc);if(X.io)X.io.disconnect();if(X.ro)X.ro.disconnect();if(X.box)X.box.remove();if(X.bar)X.bar.remove();X=null;}
 /* outils du PDF pris ou rendus : le vrai PDF revient pendant une modification */
 let ed0=false;
-window.kcAnnVue={sync,nudge,mid:id=>{if(X&&X.w)mid(id);},drop,pdfZoom,center,place,cadre:cadre0,setCadre(on){SS('kp_ca_zcadre',on?'1':'0');if(X)X.fit=0;A().relayout();sync();center();},on:()=>!!(X&&X.w),edit(){const e=editing(),V=VV();if(e===ed0)return;ed0=e;if(V&&X&&(V.zoomD.annale||1)>1.01){A().relayout();sync();center();}},get X(){return X;}};
+window.kcAnnVue={sync,nudge,mid:id=>{if(X&&X.w)mid(id);},drop,pdfZoom,center,place,cadre:cadre0,setCadre(on){SS('kp_ca_zcadre',on?'1':'0');if(X)X.fit=0;A().relayout();sync();center();},on:()=>!!(X&&X.w),from(){const V=VV();if(!X||X.P!==V||X.w!=='passage'||!X.ids)return null;return {ids:X.ids,p:X.page||(V.segById.get(X.id)||{}).p};},edit(){const e=editing(),V=VV();if(e===ed0)return;ed0=e;if(V&&X&&(V.zoomD.annale||1)>1.01){A().relayout();sync();center();}},get X(){return X;}};
 })();

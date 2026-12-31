@@ -32,7 +32,18 @@ function wrapFn(name,after){
 /* v155 : le même QCM n'est plus montré deux fois (carte du haut + liste) */
 function topSame(d){const b=$('resume-banner');return !!(b&&b.style.display==='flex'&&window.kcResSame&&window.kcResSame(J('kcu_resume',null),d));}
 const nDone=d=>d.cur+Object.keys(d.picks||{}).length;
+function resRow(d){
+  const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j';};
+  const pct=Math.round(nDone(d)/d.qids.length*100),n=d.left||0;
+  return `<div class="khr-row">
+      <div class="khr-ring" style="--p:${pct}"><b>${nDone(d)}</b></div>
+      <div class="khr-tx"><b title="${esc(d.label)}" translate="no">${esc(d.label||'QCM')}</b><small>${d.folderName?`<span translate="no">${esc(d.folderName)}</span> · `:''}reste ${n} question${n>1?'s':''} sur ${d.qids.length}${d.cur?` · ${d.correct||0} bonne${(d.correct||0)>1?'s':''}`:''} · ${ago(d.savedAt)}</small></div>
+      <button type="button" class="kh-btn ${d.old?'kh-btn-s':'kh-btn-p'} khr-go" data-khr="go" data-k="${esc(d.key)}">Reprendre<span class="ms">play_arrow</span></button>
+      <button type="button" class="khr-x" data-khr="x" data-k="${esc(d.key)}" title="Oublier ce QCM" aria-label="Oublier ce QCM"><span class="ms">close</span></button>
+    </div>`;
+}
 function homeResumes(){
+  if(GOING)return;   /* v232 : une ligne est en train de s'en aller, on redessine après */
   const card=document.querySelector('#screen-home [data-blk="goal"]')||($('kh-resume')&&$('kh-resume').closest('section'));
   if(!card)return;
   let box=$('kh-resumes');
@@ -40,27 +51,28 @@ function homeResumes(){
   const R=window.kcResSplit?window.kcResSplit():{go:[],old:[]},list=R.go.filter(d=>!topSame(d)).slice(0,3),old=R.old.filter(d=>!topSame(d));
   if(!list.length&&!old.length){if(box)box.remove();return;}
   if(!box){box=document.createElement('div');box.id='kh-resumes';box.className='kh-resumes';const r=$('kh-resume');if(r)r.after(box);else card.appendChild(box);}
-  const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j';};
-  const row=d=>{
-    const pct=Math.round(nDone(d)/d.qids.length*100),n=d.left||0;
-    return `<div class="khr-row">
-      <div class="khr-ring" style="--p:${pct}"><b>${nDone(d)}</b></div>
-      <div class="khr-tx"><b title="${esc(d.label)}" translate="no">${esc(d.label||'QCM')}</b><small>${d.folderName?`<span translate="no">${esc(d.folderName)}</span> · `:''}reste ${n} question${n>1?'s':''} sur ${d.qids.length}${d.cur?` · ${d.correct||0} bonne${(d.correct||0)>1?'s':''}`:''} · ${ago(d.savedAt)}</small></div>
-      <button type="button" class="kh-btn ${d.old?'kh-btn-s':'kh-btn-p'} khr-go" data-khr="go" data-k="${esc(d.key)}">Reprendre<span class="ms">play_arrow</span></button>
-      <button type="button" class="khr-x" data-khr="x" data-k="${esc(d.key)}" title="Oublier ce QCM" aria-label="Oublier ce QCM"><span class="ms">close</span></button>
-    </div>`;};
   old.forEach(d=>{d.old=true;});
-  box.innerHTML=(list.length?`<div class="khr-t"><span class="ms">history</span>QCM laissé${list.length>1?'s':''} en cours</div>`+list.map(row).join(''):'')
-    +(old.length?`<button type="button" class="khr-more" data-khr="old" aria-expanded="${OLDO}"><span class="ms">${OLDO?'expand_less':'task_alt'}</span>${old.length} QCM en pause que tu as déjà fait${old.length>1?'s':''}</button>${OLDO?`<div class="khr-old">${old.map(row).join('')}<button type="button" class="khr-more khr-all" data-khr="oldx"><span class="ms">delete_sweep</span>Tout oublier</button></div>`:''}`:'');
+  box.innerHTML=(list.length?`<div class="khr-t"><span class="ms">history</span>QCM laissé${list.length>1?'s':''} en cours</div>`+list.map(resRow).join(''):'')
+    +(old.length?`<button type="button" class="khr-more" data-khr="old" aria-expanded="${OLDO}"><span class="ms">${OLDO?'expand_less':'task_alt'}</span>${old.length} QCM en pause que tu as déjà fait${old.length>1?'s':''}</button>${OLDO?`<div class="khr-old">${old.map(resRow).join('')}<button type="button" class="khr-more khr-all" data-khr="oldx"><span class="ms">delete_sweep</span>Tout oublier</button></div>`:''}`:'');
 }
-let OLDO=false;
+let OLDO=false,GOING=0;
+/* v232 : la ligne (ou tout le bloc si c'était la seule) se replie et le reste de l'accueil remonte en douceur */
+function rowOut(row){
+  const box=$('kh-resumes'),only=box&&!row.closest('.khr-old')&&box.querySelectorAll(':scope>.khr-row').length===1&&!box.querySelector('.khr-more'),el=only?box:row;
+  if(!window.kcFold){row.remove();homeResumes();return;}
+  GOING++;
+  /* il y en avait un autre en attente (3 lignes au plus) : il prend la place en même temps */
+  const sh=new Set([...(box||row).querySelectorAll('[data-k]')].map(x=>x.dataset.k)),nx=box&&!row.closest('.khr-old')?window.kcResSplit().go.filter(d=>!topSame(d)).slice(0,3).find(d=>!sh.has(d.key)):null;
+  if(nx){const t=document.createElement('template');t.innerHTML=resRow(nx).trim();const n=t.content.firstChild;[...box.querySelectorAll(':scope>.khr-row')].pop().after(n);window.kcFold(n,'pair');}
+  window.kcFold(el).then(()=>{GOING--;el.remove();homeResumes();});
+}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-khr]');if(!b)return;const k=b.dataset.k;
   if(b.dataset.khr==='old'){OLDO=!OLDO;homeResumes();return;}
-  if(b.dataset.khr==='oldx'){const R=window.kcResSplit().old,q=J('kp_resumes',{});R.forEach(d=>delete q[d.key]);SS('kp_resumes',JSON.stringify(q));OLDO=false;homeResumes();notify('Retirés de l’accueil','ok');return;}
+  if(b.dataset.khr==='oldx'){const R=window.kcResSplit().old,q=J('kp_resumes',{});R.forEach(d=>delete q[d.key]);SS('kp_resumes',JSON.stringify(q));OLDO=false;const bx=$('kh-resumes'),el=bx&&(bx.querySelector(':scope>.khr-row')?bx.querySelector('.khr-old'):bx);if(el&&window.kcFold){GOING++;window.kcFold(el).then(()=>{GOING--;el.remove();homeResumes();});}else homeResumes();notify('Retirés de l’accueil','ok');return;}
   if(b.dataset.khr==='go'){if(typeof window.kcResume==='function')window.kcResume(k);return;}
   const o=J('kp_resumes',{});delete o[k];SS('kp_resumes',JSON.stringify(o));
-  const row=b.closest('.khr-row');if(row){row.classList.add('out');setTimeout(homeResumes,200);}else homeResumes();
+  const row=b.closest('.khr-row');if(row)rowOut(row);else homeResumes();
   notify('QCM retiré de l’accueil','ok');
 });
 wrapFn('renderHome',()=>setTimeout(homeResumes,60));
@@ -116,7 +128,7 @@ const QBK='kp_qbar_hide';
 /* v231 : le Pomodoro est enlevé au départ ; « +pomo » dans la liste = ajouté par toi */
 function qbHidden(){const a=J(QBK,[]),h=Array.isArray(a)?a:[];return h.includes('+pomo')?h.filter(k=>k!=='+pomo'&&k!=='pomo'):h.concat(h.includes('pomo')?[]:'pomo');}
 const qbSave=h=>SS(QBK,JSON.stringify(h.includes('pomo')?h.filter(k=>k!=='pomo'):h.concat('+pomo')));
-function qbApply(){const h=qbHidden(),b=document.body;QB.concat([['view'],['title'],['prog'],['count'],['score'],['badges'],['mtr'],['mcr'],['mfav'],['mboy']]).forEach(([k])=>b.classList.toggle('kqh-'+k,h.includes(k)));}
+function qbApply(){const h=qbHidden(),b=document.body;QB.concat([['view'],['title'],['prog'],['count'],['score'],['badges'],['mtr'],['mcr'],['mex'],['mxp'],['mfav'],['mboy']]).forEach(([k])=>b.classList.toggle('kqh-'+k,h.includes(k)));}
 function qbButton(){
   const t=document.querySelector('#screen-quiz .kq-tools');if(!t||$('kq-edit-btn'))return;
   const b=document.createElement('button');b.id='kq-edit-btn';b.type='button';b.className='kq-ib kq-edit';
@@ -128,7 +140,7 @@ function qbButton(){
 /* v94 (2 déc. 2026) : on choisit aussi l'ORDRE des éléments (glisser la poignée ⋮⋮), Spotify compris — kp_qbar_order */
 const QO=[['view','crop_portrait','Affichage des questions',':scope>#k137-vb'],['sp','music_note','Spotify',':scope>#sp-topbar'],['voice','volume_up','Lecture à voix haute',':scope>#kv-qbtn'],['timer','timer','Minuteur',':scope>.kq-chip'],['pomo','nest_clock_farsight_analog','Pomodoro',':scope>#kq-pomo-btn'],['ts','format_size','Taille du texte (A− / A+)',':scope>#quiz-zoom-ctrl'],['mus','queue_music','Musique (ma playlist)','#kq-mus-btn'],['amb','graphic_eq','Sons d’ambiance','#kq-amb-btn'],['crs','menu_book','Cours à côté','#kq-study-btn'],['pal','palette','Couleurs du QCM',':scope>[onclick*="kcColorsOpen"]'],['focus','fullscreen','Mode focus',':scope>#focus-btn'],['quit','close','Quitter',':scope>.kq-quit']];
 /* v140 : éléments hors des boutons (pas déplaçables) : on choisit seulement de les montrer ou non */
-const QF=[['title','title','Nom du cours'],['prog','linear_scale','Barre de progression'],['count','tag','Numéro de la question'],['score','check_circle','Bonnes réponses'],['badges','label','Étiquettes (Révision, difficulté, thème)'],['mtr','translate','Traduire la question'],['mcr','my_location','Voir dans le cours'],['mfav','star','Favori'],['mboy','do_not_disturb_on','Boycotter']];
+const QF=[['title','title','Nom du cours'],['prog','linear_scale','Barre de progression'],['count','tag','Numéro de la question'],['score','check_circle','Bonnes réponses'],['badges','label','Étiquettes (Révision, difficulté, thème)'],['mtr','translate','Traduire la question'],['mcr','my_location','Voir dans le cours'],['mex','psychology_alt','Expliquer avec l’IA'],['mxp','note_add','Coller une explication'],['mfav','star','Favori'],['mboy','do_not_disturb_on','Boycotter']];
 const QLOCK=['quit'];
 const QOK='kp_qbar_order';
 function qoGet(){const a=J(QOK,[]);const o=(Array.isArray(a)?a:[]).flatMap(k=>k==='media'?['mus','amb','crs']:[k]).filter(k=>QO.some(x=>x[0]===k));QO.forEach((x,i)=>{if(!o.includes(x[0]))o.splice(Math.min(i,o.length),0,x[0]);});return o;}
@@ -199,7 +211,7 @@ function qeRm(k){const S=S3();if(S&&S.byKey('quiz',k))S.pinKey('quiz',k,false);i
 function qeAdd(k){const S=S3();if(qbHidden().includes(k))qeSave(qbHidden().filter(x=>x!==k));if(S&&S.byKey('quiz',k))S.pinKey('quiz',k,true);
   const o=qoGet().filter(x=>x!==k),q=o.indexOf('quit');o.splice(q<0?o.length:q,0,k);SS(QOK,JSON.stringify(o));qoApply();qeDeco();qePop(true);}
 /* v225 : ce réglage a-t-il quelque chose à montrer ou à cacher sur la question affichée ? (chaque affichage a ses propres boutons) */
-const QS={title:'.kq-mode',prog:'.kq-pbar',count:'#qn,#k137-L .k137-n',score:'#qsc,#k137-L .k225-sc',badges:'.kq-badges>*,#k137-L .k146-oc,#k137-L .k145-th',mtr:'.kq-mini .k138-trw,#k137-L .k210-tr',mcr:'#kq-crs-btn,#k137-L .k145-go',mfav:'.kq-mini .kq-fav,#k137-L [data-fav]',mboy:'.kq-mini .kq-boy,#k137-L [data-drop]'};
+const QS={title:'.kq-mode',prog:'.kq-pbar',count:'#qn,#k137-L .k137-n',score:'#qsc,#k137-L .k225-sc',badges:'.kq-badges>*,#k137-L .k146-oc,#k137-L .k145-th',mtr:'.kq-mini .k138-trw,#k137-L .k210-tr',mcr:'#kq-crs-btn,#k137-L .k145-go',mex:'#k232-ex,#k137-L .k232-xq',mxp:'#k232-no,#k137-L .k232-xn',mfav:'.kq-mini .kq-fav,#k137-L [data-fav]',mboy:'.kq-mini .kq-boy,#k137-L [data-drop]'};
 function qfHere(k){const b=document.body,c='kqh-'+k,h=b.classList.contains(c);if(h)b.classList.remove(c);const z=document.querySelector('#screen-quiz'),ok=!!z&&!!QS[k]&&[...z.querySelectorAll(QS[k])].some(e=>e.getClientRects().length&&e.offsetWidth>1);if(h)b.classList.add(c);return ok;}
 function qePop(on){
   let p=$('kq-qe-pop');if(QE)QE.pop=!!on;if(!on||!QE){if(p)p.remove();return;}

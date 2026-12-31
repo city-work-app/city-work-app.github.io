@@ -30,6 +30,18 @@ window.kcGlide=function(S,want,o){
   const ms=o.ms||Math.round(Math.min(720,440+Math.abs(d)*.35)),an=els.map(e=>e.animate([{transform:`translate3d(0,${d}px,0)`,...(far?{opacity:0}:{})},{transform:'translate3d(0,0,0)',...(far?{opacity:1}:{})}],{duration:ms,easing:EASE}));
   return new Promise(ok=>{const g={an,els,ok};GL.set(S,g);an[0].finished.then(()=>{if(GL.get(S)===g){GL.delete(S);ok(true);}},()=>{});});
 };
+/* ── 5. v232 : kcFold(el) = un bloc s'en va, ce qui est dessous remonte en douceur (tout ensemble, sans saut). kcFold(el,true) = il arrive ('pair' = pendant qu'un autre de même taille s'en va : rien ne bouge en dessous).
+   La hauteur, les marges et l'espace entre les blocs partent en même temps. Rend une promesse ; el reste dans la page (à enlever ensuite). */
+window.kcFold=function(el,open,ms){
+  if(!el||!el.isConnected||calm()||D.hidden||!el.animate)return Promise.resolve();
+  const c=getComputedStyle(el),h=el.offsetHeight,p=el.parentElement,gap=p?parseFloat(getComputedStyle(p).rowGap)||0:0;if(!h)return Promise.resolve();
+  const on={height:h+'px',paddingTop:c.paddingTop,paddingBottom:c.paddingBottom,marginTop:c.marginTop,marginBottom:c.marginBottom,opacity:1,transform:'none'},
+    off={height:'0px',paddingTop:'0px',paddingBottom:'0px',marginTop:gap?-gap+'px':'0px',marginBottom:'0px',opacity:0,transform:'scale(.98)'};
+  el.style.overflow='hidden';el.style.pointerEvents=open?'':'none';el.style.minHeight='0';el.style.boxSizing='border-box';
+  /* il pâlit d'abord un peu, puis la place se referme */
+  const a=el.animate(open==='pair'?[off,{...off,offset:.3},on]:open?[off,{...on,offset:1}]:[on,{...on,opacity:0,transform:'scale(.98)',offset:.3},off],{duration:ms||(open===true?360:460),easing:open===true?EASE:'cubic-bezier(.4,0,.15,1)',fill:open?'none':'forwards'});
+  return a.finished.then(()=>{if(open)['overflow','pointerEvents','minHeight','boxSizing'].forEach(k=>el.style[k]='');},()=>{});
+};
 /* ── 1. pastille glissante ── */
 const SL=[['#desktop-left .dl-nav','a.dl-active'],['.k141-l','button.on'],['.kad-seg','button.on']];
 const seen=new WeakSet();

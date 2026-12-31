@@ -10,31 +10,40 @@
 const W=window,D=document,A=()=>W._caApi,VV=()=>A()&&A().V,LTR='ABCDEFGH';
 let S=null,N=0;   /* {q, k, h:{p, R:[rects], sure}, row:[{p, r}]} */
 const fd=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ]+/g,' ').trim();
-const rectsOf=(V,h)=>h.ids.flatMap(id=>{const s=V.segById.get(id);return s?((h.cut||{})[id]||s.r.map((r,i)=>i)).map(i=>s.r[i]).filter(Boolean):[];});
+const segB=(V,id)=>V.segById.get(id)||V._ocB&&V._ocB.get(id);
+const rectsOf=(V,h)=>h.ids.flatMap(id=>{const s=segB(V,id);return s?((h.cut||{})[id]||s.r.map((r,i)=>i)).map(i=>s.r[i]).filter(Boolean):[];});
 const over=(a,b)=>a.some(x=>b.some(y=>Math.min(x[3],y[3])-Math.max(x[1],y[1])>.4*Math.min(x[3]-x[1],y[3]-y[1])&&Math.min(x[2],y[2])>Math.max(x[0],y[0])));
 /* la ligne du cours qui parle de la réponse k (null = le cours n'en parle pas) */
 function find(V,q,k){
   const P=V.P,K=W.KREF,E=A().eng,l=E.linkOf(P,q.id),good=k===q.correct,L=l?l.segs.map(s=>V.segById.get(s)).filter(s=>s&&!s.pg&&!s.wide):[],near=[...new Set(L.map(s=>s.p))].slice(0,4);
-  const own=()=>{const p=L[0].p;return {p,R:L.filter(s=>s.p===p).flatMap(s=>E.segShown(P,s)),sure:!E.isUnsure(l)};};
+  const own=()=>{const f=V.segById.get(A().segOf(q.id)),p=f&&L.some(s=>s.p===f.p)?f.p:L[0].p;return {p,R:L.filter(s=>s.p===p).flatMap(s=>E.segShown(P,s)),sure:!E.isUnsure(l)};};
   if(good&&L.length&&l.ok)return own();   /* passage choisi ou validé par l'utilisateur */
   const sec=E.secOf(P,q),T=sec&&P.temaR&&P.temaR[sec.i],z={id:q.id,question:q.text,answers:q.answers,correct:q.correct};
-  let r=null;try{r=K.option(z,P.segs,k,{pages:near,ok:p=>!T||p>=T.a-1&&p<=T.b+1||near.includes(p)});if(r)r=K.tight(P.segs,r,q.answers[k]);}catch(e){console.warn('[reponse-cours]',e);}
+  let r=null;try{r=K.option(z,V._ocS||P.segs,k,{pages:near,ok:p=>!T||p>=T.a-1&&p<=T.b+1||near.includes(p)});if(r)r=K.tight(V._ocS||P.segs,r,q.answers[k]);}catch(e){console.warn('[reponse-cours]',e);}
   const R=r?rectsOf(V,r):[];
   /* « laquelle est FAUSSE / n'est PAS » : la bonne réponse est l'intruse, le passage de la question parle des autres. Sa ligne à elle si elle est sûre, sinon ce passage, à vérifier */
   const neg=good&&K.parts(z).mode==='neg';if(neg&&L.length)return R.length&&r.sure?{p:r.p,R,sure:true}:Object.assign(own(),{sure:false});
   if(good&&L.length&&!E.isUnsure(l)){const o=own();if(!R.length||r.p!==o.p||!over(R,o.R))return o;}   /* la bonne réponse reste sur le passage de la question */
   return R.length?{p:r.p,R,sure:!!r.sure}:good&&L.length?own():null;
 }
+/* v232 : les listes en image du cours comptent aussi. D'abord les lignes déjà lues ; si la réponse reste introuvable, les pages de la question sont lues tout de suite */
+async function images(V,pages,say){
+  if(!W.kcStudyOcrPages||V.P.ocrD)return false;const n=V._ocS?V._ocS.length:0;let O=[];try{O=await W.kcStudyOcrPages(V.P,pages,pages&&V.pdf.course,say)||[];}catch(e){console.warn('[reponse-cours] images',e);}
+  if(V._ocS&&n===V.P.segs.length+O.length)return false;V._ocB=new Map(O.map(s=>[s.id,s]));V._ocS=O.length?V.P.segs.concat(O):V.P.segs;return O.length>0;
+}
 async function go(id,k,row){
   const V=VV(),q=V&&V.qById.get(id);if(!q)return;const a=(q.answers||[])[k];
   if(q.free||a==null||!W.KREF||!W.KREF.option){S=null;A().qClick(id);return;}
   const n=++N,none=W.KREF.none(a);S={q:id,k,h:null,row:row||null};A().qClick(id,true);
   if(!row&&V.doc!==undefined)rows(q).then(M=>{if(S&&N===n){S.row=M[k]||null;paint();}});
-  if(none){const l=A().eng.linkOf(V.P,id);if(l)A().goToSeg(l.segs[0]);A().toast(`Réponse ${LTR[k]} : elle ne parle d’aucune ligne précise du cours`,null,3200);return;}
+  if(none){const l=A().eng.linkOf(V.P,id);if(l)A().goToSeg(A().segOf(id));A().toast(`Réponse ${LTR[k]} : elle ne parle d’aucune ligne précise du cours`,null,3200);return;}
   await new Promise(r=>setTimeout(r,20));if(VV()!==V||N!==n)return;
-  if(W.KREF.isMeta(a)){const l=A().eng.linkOf(V.P,id);if(l)A().goToSeg(l.segs[0]);A().toast(`Réponse ${LTR[k]} : elle parle des autres réponses. Voici le passage de la question`,null,3200);return;}
-  const h=find(V,q,k);if(VV()!==V||N!==n||!S)return;S.h=h;
-  if(!h){const l=A().eng.linkOf(V.P,id);if(l)A().goToSeg(l.segs[0]);A().toast(`Ton cours ne parle pas de la réponse ${LTR[k]}${l?'. Voici le passage de la question':''}`,null,3600);return;}
+  if(W.KREF.isMeta(a)){const l=A().eng.linkOf(V.P,id);if(l)A().goToSeg(A().segOf(id));A().toast(`Réponse ${LTR[k]} : elle parle des autres réponses. Voici le passage de la question`,null,3200);return;}
+  if(!V._ocS){await images(V,null);if(VV()!==V||N!==n||!S)return;}
+  let h=find(V,q,k);const l0=A().eng.linkOf(V.P,id),nr=l0?[...new Set(l0.segs.map(s=>(V.segById.get(s)||{}).p))].filter(Boolean).slice(0,3):[];
+  if((!h||!h.sure||!nr.includes(h.p))&&nr.length&&await images(V,nr,L=>A().toast(`Je lis les images de la page ${L.join(', ')} du cours…`,null,2600))){if(VV()!==V||N!==n||!S)return;h=find(V,q,k);}
+  if(VV()!==V||N!==n||!S)return;S.h=h;
+  if(!h){const l=A().eng.linkOf(V.P,id);if(l)A().goToSeg(A().segOf(id));A().toast(`Ton cours ne parle pas de la réponse ${LTR[k]}${l?'. Voici le passage de la question':''}`,null,3600);return;}
   paint();await A().goToAt(h.p,Math.min(...h.R.map(r=>r[1])));if(N===n)paint();
 }
 /* ── dessin ── */

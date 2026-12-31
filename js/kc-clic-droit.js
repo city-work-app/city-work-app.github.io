@@ -64,7 +64,31 @@ function shot(cv,r){
 }
 /* v211 : capture d'un passage choisi (kc-pdf-lecteur.js, exWords) */
 window.kcShot=(pg,r)=>{const cv=pg&&pg.querySelector('canvas:not(.k91-bdc)');return cv&&cv.width?shot(cv,r.map(v=>Math.max(0,Math.min(1,v)))):'';};
+/* v232 : cadre à cheval sur deux pages (ou plus) : les morceaux sont mis l'un sous l'autre dans la même image, et leur texte à la suite */
+async function words(pg,z){
+  try{const k=window._k91,T=await k.pageText(pg.dataset.doc,+pg.dataset.p);let li=null,cur=[];const out=[];
+    T.words.forEach(w=>{if(!k.inZone(z,w.x0,w.y0,w.x1,w.y1))return;if(li!==null&&w.li!==li){out.push(cur.join(' '));cur=[];}li=w.li;cur.push(w.t);});if(cur.length)out.push(cur.join(' '));
+    const t=out.join('\n').trim();return k.seenText(pg,T,z)||t;}catch(e){return '';}
+}
+async function multi(L,mode){   /* L = [{el, r:[x0,y0,x1,y1] en fractions}] de haut en bas */
+  const P=L.map(o=>{const cv=o.el.querySelector('canvas:not(.k91-bdc)'),b=o.el.getBoundingClientRect(),r=o.r;return {...o,cv,b,w:(r[2]-r[0])*b.width,h:(r[3]-r[1])*b.height,q:{left:b.left+r[0]*b.width,top:b.top+r[1]*b.height,right:b.left+r[2]*b.width,bottom:b.top+r[3]*b.height}};}).filter(o=>o.cv&&o.cv.width&&o.w>4&&o.h>4);
+  if(!P.length){notify('Trace le cadre sur une page du PDF','err');return;}
+  P.forEach(o=>{const fl=D.createElement('div');fl.className='k133-zflash';fl.style.cssText=`left:${o.q.left}px;top:${o.q.top}px;width:${o.w}px;height:${o.h}px`;D.body.appendChild(fl);setTimeout(()=>fl.remove(),900);});
+  const T=[];for(const o of P)T.push(await words(o.el,o.r));const txt=P.length>1?T.map((t,i)=>t?`[Page ${P[i].el.dataset.p}]\n${t}`:'').filter(Boolean).join('\n\n'):T[0],n=T.join(' ').split(/\s+/).filter(Boolean).length;
+  const W=Math.max(...P.map(o=>o.w)),H=P.reduce((s,o)=>s+o.h,0)+8*(P.length-1),k=Math.min(2.4,1500/Math.max(W,H)),c=D.createElement('canvas'),g=c.getContext('2d');c.width=Math.round(W*k);c.height=Math.round(H*k);g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';let y=0,img='';
+  try{P.forEach(o=>{g.drawImage(o.cv,o.r[0]*o.cv.width,o.r[1]*o.cv.height,(o.r[2]-o.r[0])*o.cv.width,(o.r[3]-o.r[1])*o.cv.height,0,y*k,o.w*k,o.h*k);y+=o.h+8;});img=c.toDataURL('image/jpeg',.84);}catch(e){}
+  if(!img||typeof window.kcExplain!=='function'){notify('Impossible de lire cette zone','err');return;}
+  let course='';try{const V=window._k91.VV();course=(V&&V.P&&(V.P.courseName||V.P.name))||'';}catch(e){}if(!course&&$('kst-name'))course=$('kst-name').textContent.trim();
+  const inQ=P[0].el.closest('#kst'),kst=inQ&&$('kst').getBoundingClientRect(),q=inQ&&$('qq'),rect={left:Math.min(...P.map(o=>o.q.left)),right:Math.max(...P.map(o=>o.q.right)),top:P[0].q.top,bottom:P[P.length-1].q.bottom},box=kst?{left:kst.left,right:kst.right,top:kst.top,bottom:kst.bottom}:null,question=q?q.textContent.trim().slice(0,400):'';
+  if(mode==='tr'){window.kcExplain(n>1?{mode:'tr',term:txt,course,rect,box}:{mode:'tr',img,term:'Zone choisie',ctx:txt,course,rect,box});return;}
+  window.kcExplain(n>2?{page:1,img,term:txt,course,question,rect,box}:{img,big:1,term:'Zone choisie',ctx:txt,course,question,rect,box});
+}
+window.kcZoneMulti=multi;
+/* pages touchées par un cadre de l'écran, de haut en bas (un simple débord de quelques pixels ne compte pas) */
+function under(R){const L=[];D.querySelectorAll(PGSEL).forEach(el=>{const b=el.getBoundingClientRect(),w=Math.min(R.right,b.right)-Math.max(R.left,b.left),h=Math.min(R.bottom,b.bottom)-Math.max(R.top,b.top);if(w<12||h<14||h<(R.bottom-R.top)*.05)return;
+  L.push({el,t:b.top,r:[(Math.max(R.left,b.left)-b.left)/b.width,(Math.max(R.top,b.top)-b.top)/b.height,(Math.min(R.right,b.right)-b.left)/b.width,(Math.min(R.bottom,b.bottom)-b.top)/b.height]});});return L.sort((a,b)=>a.t-b.t);}
 async function capture(R,mode){
+  {const L=under(R).filter((o,i,a)=>o.el.parentNode===a[0].el.parentNode);if(L.length>1){multi(L,mode);return;}}
   /* la page sous le cadre (celle qui en contient la plus grande partie) */
   let best=null,ba=0;
   D.querySelectorAll(PGSEL).forEach(pg=>{const b=pg.getBoundingClientRect();const w=Math.min(R.right,b.right)-Math.max(R.left,b.left),h=Math.min(R.bottom,b.bottom)-Math.max(R.top,b.top);if(w>0&&h>0&&w*h>ba){ba=w*h;best=pg;}});

@@ -148,7 +148,7 @@ function pageUnits(p,list){
     const HD={};if(isH)h0.c.forEach(c=>{HD[colI(c)]=plain(c.t);});
     const sec=secAt(R[0].y0,G[0].x0,G[G.length-1].x1);
     R.forEach((r,k)=>{
-      const cells=r.c.map(c=>({t:plain(c.t),j:colI(c),a:c.a,w:G.filter(g=>ov(g,c)>Math.min(.03,(g.x1-g.x0)*.4)).length>1}));
+      const cells=r.c.map(c=>({t:plain(c.t),j:colI(c),a:c.a,hd:isH&&colI(c)?HD[colI(c)]||'':'',w:G.filter(g=>ov(g,c)>Math.min(.03,(g.x1-g.x0)*.4)).length>1}));
       if(k===0&&isH){const u=mk(p,r.a,cells.map(c=>c.t).join(' | '),sec,title,'th',r);out.push(u);return;}
       const txt=cells.map(c=>(HD[c.j]&&c.j&&!c.w?HD[c.j]+': ':'')+c.t).join(' | ');
       const u=mk(p,r.a,cells.map(c=>c.t).join(' | '),sec,title,'r',r);u.rt=txt;u.hdr=Object.values(HD).join(' ');u.cells=cells;u.tb=p+'.'+n;u.nc=G.length;out.push(u);
@@ -201,7 +201,8 @@ function sentences(L){
     while((m=rx.exec(l.t))){const w=l.t.slice(last,m.index).split(/\s/).pop();if(/^(?:[A-Za-z]|\d{1,2}|Dr|Dra|Sr|p|pág|ej|vs|aprox|máx|mín|cf|fig|art|n)$/i.test(w))continue;parts.push(l.t.slice(last,m.index+1));last=m.index+m[0].length;}
     parts.push(l.t.slice(last));
     parts.forEach((t,i)=>{
-      const prev=cur&&cur.t,fresh=i>0||!cur||BUL.test(l.t)&&!i||/[.!?]\)?$/.test(prev)&&UP.test(t)||UP.test(t)&&li&&!i&&(isO(l)&&L[li-1].t.length<38||L[li-1].x1<Math.max(...L.map(x=>x.x1))*(isO(l)?.93:.72))&&!/[,;:(–-]$|\b(?:y|e|o|u|de|del|la|el|los|las|en|con|por|para|que|a|al|sin|su|un|una|et|ou|du|des|le|les|and|or|of|the|to|with)$/i.test(prev);
+      const prev=cur&&cur.t,fresh=i>0||!cur||BUL.test(l.t)&&!i||/[.!?]\)?$/.test(prev)&&UP.test(t)||UP.test(t)&&li&&!i&&(isO(l)&&L[li-1].t.length<38||L[li-1].x1<Math.max(...L.map(x=>x.x1))*(isO(l)?.93:.72))&&!/[,;:(–-]$|(?<![\wÀ-ÿ])(?:y|e|o|u|de|del|la|el|los|las|en|con|por|para|que|a|al|sin|su|un|una|et|ou|du|des|le|les|and|or|of|the|to|with)$/i.test(prev)
+        ||li&&!i&&isO(l)&&/^[A-ZÁÉÍÓÚÑÀÈÊÇ][^.:;]{3,42}:\s\S/.test(t)&&L[li-1].x1<Math.max(...L.map(x=>x.x1))*.93;   /* v232 : « Los núcleos medulares: … » = un nouveau point, même si la fin de la ligne d'avant n'a pas été lue */
       if(fresh){push();cur={t,l:[l]};}else{cur.t=joinT([cur.t,t]);if(!cur.l.includes(l))cur.l.push(l);}
     });
   });
@@ -402,6 +403,7 @@ function pick(q,segs,opt){
   if(R.P.mode==='un'){const X=byOption(R.o,R.P,R.P.all,new Set([r.u.p]))[R.P.ci]||[],a=X[0];if(a&&!S.some(u=>u.n===a.u.n)){const m=Math.max(0,...X.filter(x=>S.some(u=>u.n===x.u.n)).map(x=>x.c));if(a.c-m>=.6&&isC(a.u))S=[onlyCells(R.o,a.u,R.P.ans,R.P)].concat(S.slice(0,1));}}
   const two=R.find(x=>x!==r&&okTop(x)),gap=two?r.v-two.v:1;
   if(!many&&two&&S.length<2&&opt&&opt.pages&&two.u.p===r.u.p&&two.u.k!=='r'&&r.u.k!=='r'&&two.v>=r.v*CFG.two)S.push(two.u);   /* page connue : deux phrases à égalité → les deux */
+  if(!many)S=S.map(u=>u.k==='r'?onlyCells(R.o,u,R.P.ans,R.P):u);   /* v232 : seulement la case de la réponse, plus toute la ligne du tableau */
   /* v207 : tableau lu dans une image : ses colonnes sont souvent des listes séparées (« Polaquiuria | Intermitencia ») → seulement les cases qui parlent de la question */
   S.forEach((u,k)=>{const id=[...new Set(u.at.map(a=>a.id))];if(id.length<2||!id.every(i=>/^O\d/.test(i)))return;const A=new Set([...R.w.A].filter(x=>!FILL6.has(x))),Q=new Set([...R.w.Q].filter(x=>!FILL6.has(x)));
     const T=new Map((R.o.by.get(u.p)||[]).map(x=>[x.id,new Set(tk(x.t))])),on=id.filter(i=>[...(T.get(i)||[])].some(z=>A.has(z)||A.has(z.slice(0,5))||[...A].some(y=>y.length>5&&z.length>5&&y.slice(0,6)===z.slice(0,6))));if(!on.length)return;
@@ -505,7 +507,7 @@ const isMeta=a=>allMeta(a)||META.test(a)&&(tk(a).filter(x=>!FILL6.has(x)).length
 function byOption(o,P,opts,pages){
   const c0=P.ci,L=lexOf(o),M=con(),Qs=new Set(tk(P.text)),ix=x=>L.has(x)?L.idf(x):3.5,has=(x,W,K)=>W.has(x)||x.length<7&&x.length>4&&/[aoe]$/.test(x)&&['a','o','e',''].some(z=>W.has(x.slice(0,-1)+z))?1:(M.get(x)||[]).some(i=>K.has(i))?.75:0;   /* « diurnos » = « diurna » */
   const U=o.U.filter(u=>pages.has(u.p)&&!u.rep&&!u.nc0&&u.k!=='th'),Qk=[...Qs].filter(x=>!FILL6.has(x)),qt=Qk.reduce((a,x)=>a+ix(x),0)||1;
-  return opts.map((op,i)=>{
+  const X=opts.map((op,i)=>{
     if(!op||isMeta(op))return [];const B=[...new Set(tk(op).concat(abTk(op,o.ab)))].filter(x=>!FILL6.has(x)),own=B.filter(x=>!Qs.has(x));if(!own.length)return [];const lg=rich(op);
     const wt=x=>ix(x)*(Qs.has(x)?.35:1),tot=B.reduce((a,x)=>a+wt(x),0),key=own.slice().sort((a,b)=>ix(b)-ix(a))[0],num=own.every(x=>x[0]==='#'),no=NOX.test(fd(op)),R=[];
     U.forEach(u=>{if(lg&&lab(o,u))return;const d=L.D[u.n],k=conU(o,u.n);let c=0,ex=0;
@@ -517,12 +519,28 @@ function byOption(o,P,opts,pages){
       if(c>=.62||c>=.4&&len<=7&&u.k!=='h'&&has(key,d.W,k.W)===1||anti)R.push({i,u,c,v:anti?Math.max(v,.62):v,un,anti});});
     return R.sort((a,b)=>b.v-a.v);
   });
+  /* v232 : dans une même liste du cours, « • Litiasis • Infecciones – prostatitis / pielonefritis • Enfermedad renal crónica » : la réponse « Infecciones urinarias recurrentes »
+     est la puce qui commence par son premier mot, puisque ses voisines sont déjà les autres réponses */
+  opts.forEach((op,i)=>{
+    if(!op||isMeta(op)||X[i].some(r=>r.c>=.62))return;const h=tk(op).find(x=>!FILL6.has(x)&&x[0]!=='#');if(!h||Qs.has(h)||h.length<5)return;
+    const nb=X.flatMap((R,j)=>j!==i&&R[0]&&R[0].c>=.75?[R[0].u]:[]);if(!nb.length)return;let b=null;const taken=new Set(nb.map(u=>u.n));
+    U.forEach(u=>{if(taken.has(u.n)||u.k==='h')return;const d=L.D[u.n];if(!d.W.has(h)||d.W.size>8||tk(u.t).find(x=>!FILL6.has(x))!==h)return;
+      const g=Math.min(...nb.map(n=>{return n.p===u.p&&Math.abs(n.x-u.x)<.03?Math.abs(n.y-u.y):9;}));if(g<.2&&(!b||g<b.g))b={u,g};});
+    if(b)X[i].unshift({i,u:b.u,c:.72,v:.62,un:false,list:1});
+  });
+  return X;
 }
-/* une ligne de tableau (ou deux encadrés côte à côte) : seulement les cases qui parlent de la réponse + le nom de la ligne */
+/* une ligne de tableau (ou deux encadrés côte à côte) : seulement les cases qui parlent de la réponse + le nom de la ligne si la question en parle (v232) */
 function onlyCells(o,u,op,P){
   if(u.k!=='r'||!u.cells||u.cells.length<2)return u;const M=con(),Q=new Set(tk(P.text)),B=[...new Set(tk(op))].filter(x=>!FILL6.has(x)&&!Q.has(x)),K=u.cells.map(c=>{const W=new Set(tk(c.t)),k=conOf(W);return B.filter(x=>W.has(x)||(M.get(x)||[]).some(i=>k.has(i))).length;});
-  const mx=Math.max(...K);if(!mx)return u;const keep=u.cells.filter((c,j)=>K[j]===mx||j===0&&(u.nc>2||u.hdr));if(keep.length===u.cells.length)return u;
+  const mx=Math.max(...K);if(!mx)return colCell(u,B,Q)||u;const keep=u.cells.filter((c,j)=>K[j]===mx||j===0&&(u.nc>2||u.hdr)&&tk(c.t).some(x=>Q.has(x)&&!FILL6.has(x)));if(keep.length===u.cells.length)return u;
   return Object.assign(Object.create(u),{at:atomsOf(keep.flatMap(c=>c.a)),t:keep.map(c=>c.t).join(' | ')});
+}
+/* v232 : la réponse est le TITRE d'une colonne (« Lesión pontina o suprasacra » ← colonne « Pontino/suprasacro ») : dans la ligne trouvée, seule la case de cette colonne la prouve */
+function colCell(u,B,Q){
+  if(!u.hdr||!B.length)return null;const n=u.cells.map(c=>{if(!c.hd||c.w)return 0;const W=new Set(tk(c.hd));return B.filter(x=>W.has(x)).length;}),mx=Math.max(...n);if(!mx||n.filter(x=>x===mx).length>1)return null;
+  const c=u.cells[n.indexOf(mx)];if(!tk(c.t).some(x=>Q.has(x)&&!FILL6.has(x)))return null;
+  return Object.assign(Object.create(u),{at:atomsOf(c.a),t:c.t});
 }
 /* KREF.proofs(q, segs, {pages}) → {mode, list:[{i, ok, un, c, u, p, ids, cut}]} : où ces pages parlent de chaque réponse (i = rang de la réponse, ok = la bonne) */
 function proofs(q,segs,opt){

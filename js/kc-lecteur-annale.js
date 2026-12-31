@@ -188,7 +188,7 @@ function onClick(e){
   const w=e.target.closest('[data-v]');if(w){setView(w.dataset.v);return;}
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,d=v.view==='crs'?'crs':'ann';
   if(a==='x')close();
-  else if(a==='zi'||a==='zo'){(v.view==='two'?['ann','crs']:[d]).forEach(k=>{v.z[k]=Math.max(.5,Math.min(2.4,+(v.z[k]*(a==='zi'?1.15:1/1.15)).toFixed(3)));fit(k);});}
+  else if(a==='zi'||a==='zo'){(v.view==='two'?['ann','crs']:[d]).forEach(k=>{v.z[k]=Math.max(.35,Math.min(2.4,+(v.z[k]*(a==='zi'?1.15:1/1.15)).toFixed(3)));fit(k);});}
   else if(a==='nt'){const on=!v.el.classList.contains('night');v.el.classList.toggle('night',on);SS('kp_ann_night',on?'1':'0');}
   else if(a==='ed'){const id=v.id;close();window.kcAnnEditor(id);}
   else if(a==='dl')download(b);

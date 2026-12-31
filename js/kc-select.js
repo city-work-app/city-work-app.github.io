@@ -132,8 +132,8 @@ function paint(w){
   w.e.innerHTML=w.e._ktrO;
   L.map((x,i)=>[x,i]).sort((p,q)=>q[0].a-p[0].a).forEach(([x,i])=>{const W=D.createTreeWalker(w.e,NodeFilter.SHOW_TEXT),r=D.createRange();let k=0,st=0;
     for(let n=W.nextNode();n;n=W.nextNode()){const z=k+n.length;if(!st&&x.a<z){r.setStart(n,x.a-k);st=1;}if(x.b<=z){r.setEnd(n,x.b-k);break;}k=z;}
-    if(!st)return;const s=D.createElement('span');s.className='ktr';s.dataset.i=i;s.title=x.s;s.setAttribute('translate','no');s.textContent=x.t;
-    const b=D.createElement('button');b.type='button';b.className='ktr-b';b.title='Voir l’original';b.setAttribute('aria-label','Voir l’original');
+    if(!st)return;const s=D.createElement('span');s.className='ktr'+(x.o?' o':'');s.dataset.i=i;s.title=(x.o?'Traduction : '+x.t:'Original : '+x.s)+' · clic = comparer';s.setAttribute('translate','no');s.textContent=x.o?x.s:x.t;
+    const b=D.createElement('button');b.type='button';b.className='ktr-b';b.title='Enlever la traduction';b.setAttribute('aria-label','Enlever la traduction');
     r.deleteContents();r.insertNode(b);r.insertNode(s);});
   hlSoon();
 }
@@ -149,6 +149,10 @@ async function trHere(S,btn){
   N.forEach(([x,t])=>{if(!x.w.e.isConnected)return;const m=PH.get(x.w.id)||{};m[x.w.k]=got(x.w).filter(y=>!(y.a<x.b&&y.b>x.a)).concat({a:x.a,b:x.b,s:x.s,t});PH.set(x.w.id,m);paint(x.w);});
 }
 D.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.ktr-b');if(!b)return;e.stopPropagation();e.preventDefault();const x=b.closest(TXT),w=x&&wh(x),s=b.previousElementSibling;if(w&&s)back(w,[got(w)[+s.dataset.i]]);},true);
+/* v232 : clic sur un mot traduit = l'original à sa place, re-clic = la traduction (pour comparer). La petite flèche, elle, enlève la traduction.
+   Dans une réponse presque entièrement traduite, le clic reste un clic sur la réponse. */
+D.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest('.ktr');if(!s||e.detail>1||e.button)return;const g=getSelection();if(!OWN&&g&&!g.isCollapsed||OWN&&moved)return;const x=s.closest(TXT),w=x&&wh(x);if(!w)return;
+  if(w.k[0]==='o'&&s.textContent.length>x.textContent.length*.6)return;const it=got(w)[+s.dataset.i];if(!it)return;e.stopPropagation();e.preventDefault();it.o=it.o?0:1;close();paint(w);},true);
 /* toute la question est traduite d'un coup (kc-study.js) : on repart du texte d'origine */
 window.kcPhraseOff=()=>{D.querySelectorAll('#qq .ktr,#qopts .ktr,#qexpl .ktr').forEach(s=>{const e=s.isConnected&&s.closest(TXT);if(!e)return;const w=wh(e);e.innerHTML=e._ktrO;if(w)PH.delete(w.id);});};
 {const go=()=>{const Q=D.getElementById('screen-quiz');if(!Q){setTimeout(go,500);return;}
