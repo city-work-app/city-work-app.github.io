@@ -1,6 +1,6 @@
 /* kc-schema-db.js — v192 : mémoire des « schémas à compléter » (base kine-schemas, synchronisée par kc-sync.js).
    Les écrans sont dans kc-schema.js (groupe KLazy « schema »). Schéma :
-   {id,name,courseId,img:ArrayBuffer,mt,w,h,L:[{id,x,y,w,h,t,ai}],by:'ia'|'main',at,up,stat:{n,last,best,L:{id:[ok,ko,dernier]}}}
+   {id,name,courseId,img:ArrayBuffer,mt,w,h,L:[{id,x,y,w,h,t,ai}],by:'ia'|'main',at,up,stat:{n,last,best,L:{id:[ok,ko,dernier]}}, wd:[mots lus {t,x,y,w,h}], src:{k,p,r} : document, page et cadre d'où il vient (kc-schema-cours.js)}
    x,y,w,h = fractions de l'image ; w=0 → un simple point ; t vide → seulement caché, pas de question ; « a / b » → deux réponses acceptées. */
 (function(){
 'use strict';

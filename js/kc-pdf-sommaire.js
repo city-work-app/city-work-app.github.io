@@ -117,7 +117,7 @@ function merge(themes,sure){
 function detect(segs,pages,numPages){
   segs=(segs||[]).filter(s=>!s.num);pages=pages||[];
   /* v186 : ordre des thèmes choisi par l'utilisateur (« Organiser les pages ») : écrit sur la 1re page de chaque thème */
-  const own=[];pages.forEach((p,i)=>{if(p&&p.tm&&i<numPages)own.push(Object.assign({title:''},p.tm,{p:i+1}));});if(own.length>1)return parts(own,segs,pages,numPages);
+  const own=[];pages.forEach((p,i)=>{if(p&&p.tm&&i<numPages)own.push(Object.assign({title:''},p.tm,{p:i+1}));});if(own.length>1||own.some(t=>t.u))return parts(own,segs,pages,numPages);
   /* v167 : modèle entraîné d'abord (kc-tema.js) ; les règles d'avant ne servent que s'il ne trouve rien */
   const tm=window.kcTema?window.kcTema.find(segs,pages,numPages,mt,window._kcTemaM):[];if(tm.length>1)return parts(tm,segs,pages,numPages);
   const byP={};segs.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s);});
@@ -291,6 +291,8 @@ window.kcThemePages=function(T,L){
     if(I.length>1&&I.every((i,k)=>!k||N[i].n>=N[I[k-1]].n))L.forEach(x=>{if(R[x.id])return;const m=RXN.exec(x.name||'');if(!m||kwOf(m[1])!=='tema')return;const n=toNum(m[2]),J=I.filter(i=>n>=N[i].n&&n<=N[i].m);if(!J.length)return;
       const a=J[0],z=I.find(i=>i>J[J.length-1]),b=(z==null?T.length:z)-1;R[x.id]={a:T[a].p,b:T[b].b,label:T[a].label,i:a};});
   }
+  /* v233 : thème ajouté à la main au milieu de ces pages (kc-themes-pdf.js) : ses pages restent montrées */
+  L.forEach(x=>{const r=R[x.id];if(!r||!x.pages)return;for(let j=T.findIndex(t=>t.p>r.b);j>0&&T[j]&&T[j].add&&x.pages.some(p=>p>=T[j].p&&p<=T[j].b);j++)r.b=T[j].b;});
   return R;
 };
 
@@ -302,7 +304,8 @@ function chipLabel(t){
 function barHTML(T,what,O){
   const pt=T.some(t=>t.part!==(T[0]||{}).part)||!O;
   return `<button type="button" class="k90-tocb k90-toc-all" data-k90="all" title="Sommaire ${what||'du cours'}"><span class="ms">toc</span>Sommaire</button>`
-    +(O?`<button type="button" class="k90-tocb k150-only" data-k90="only" aria-pressed="${O.all?'false':'true'}" title="${O.all?'Revenir aux thèmes que tu révises':'Montrer aussi les autres thèmes du cours'}"><span class="ms">${O.all?'filter_alt':'menu_book'}</span>${O.all?(O.n>1?'Mes thèmes':'Mon thème'):'Tout le cours'}</button>`:'')
+    /* v233 : les choix sont tous visibles, celui en cours est plein */
+    +(O?`<span class="k233-seg" role="radiogroup" aria-label="Pages du cours à montrer">${O.L.map(x=>`<button type="button" role="radio" data-k90="only" data-v="${x[0]}" aria-checked="${x[0]===O.v}" title="${x[2]}">${x[1]}</button>`).join('')}</span>`:'')
     +T.map((t,i)=>`${pt&&t.part>1&&(!T[i-1]||T[i-1].part!==t.part)?`<span class="k91-part" title="La numérotation recommence ici">${t.part}ᵉ partie</span>`:''}<button type="button" class="k90-tocb" data-k90="go" data-p="${t.p}" data-i="${i}" aria-label="${esc(t.label+(t.title?' — '+t.title:''))}">${esc(chipLabel(t))}</button>`).join('');
 }
 function listOpen(btn,T,go,curP){
@@ -335,7 +338,7 @@ async function kstBuild(){
   const pdf=S.pdf,T=await themesOfPdf(pdf,S.rec.segs,S.rec.pages);
   if(ST().pdf!==pdf)return;
   KS.pdf=pdf;KS.cid=S.cid;const O=S.only;
-  KS.T=O&&!O.all?T.filter(t=>O.R.some(r=>t.p>=r.a&&t.p<=r.b)).map(t=>Object.assign({},t,{k150:1})):T;kstBar(KS.T);   /* v150 : seulement les thèmes du QCM */
+  const R=window.kcStudyRanges?window.kcStudyRanges():O&&!O.all?O.R:null;KS.T=O&&R?T.filter(t=>R.some(r=>t.p>=r.a&&t.p<=r.b)).map(t=>Object.assign({},t,{k150:1})):T;kstBar(KS.T);   /* v150 : seulement les thèmes du QCM */
 }
 window.kcStudyBar=()=>kstBuild();
 function kstBar(T){
@@ -343,11 +346,12 @@ function kstBar(T){
   const O=T&&ST()&&ST().only;if(!T||T.length<2&&!(O&&T.length)){if(bar)bar.remove();return;}
   if(!bar){bar=D.createElement('div');bar.className='k90-toc';const after=p.querySelector('.kst-bar');(after||p.querySelector('.kst-h')).after(bar);
     bar.addEventListener('click',e=>{const b=e.target.closest('[data-k90]');if(!b)return;e.stopPropagation();
-      if(b.dataset.k90==='only'){window.kcStudyOnly&&window.kcStudyOnly();return;}
+      if(b.dataset.k90==='only'){if(b.getAttribute('aria-checked')!=='true'&&window.kcStudyOnly)window.kcStudyOnly(b.dataset.v);return;}
       if(b.dataset.k90==='all')listOpen(b,KS.T,n=>window.kcStudyGoPage&&window.kcStudyGoPage(n),kstCur());
       else window.kcStudyGoPage&&window.kcStudyGoPage(+b.dataset.p);});}
-  const sig=T.map(t=>t.p+t.label).join('|')+(O?'|'+O.all+O.n:'');
-  if(bar.dataset.sig!==sig){bar.innerHTML=barHTML(T,'',O?{all:O.all,n:O.R.length}:null);bar.dataset.sig=sig;}
+  const w=window.kcMot?window.kcMot():{},tm=w.p||'thèmes',many=O&&(O.n>1||!O.few),ce=(/^[aeiouyhéèêàâîô]/i.test(w.s||'thème')?'Cet ':'Ce ')+(w.s||'thème'),X=O?{v:O.one?'one':O.all?'all':'tm',L:[many&&['one',ce,'Seulement les pages de la question en cours'],O.few&&['tm',many?'Mes '+tm:ce,'Seulement les pages de ce que tu révises'],['all','Tout le cours','Montrer aussi le reste du cours']].filter(Boolean)}:null;
+  const sig=T.map(t=>t.p+t.label).join('|')+(X?'|'+X.v+X.L.map(x=>x[1]):'');
+  if(bar.dataset.sig!==sig){bar.innerHTML=barHTML(T,'',X);bar.dataset.sig=sig;}
   mark(bar,T,kstCur());
 }
 function kstCur(){const sc=$('kst-sc'),S=ST();if(!sc||!S||!S.pages||!S.pages.length)return 1;if(S.pageAt)return S.pageAt()||1;const y=sc.getBoundingClientRect().top+sc.clientHeight/3;const pg=S.pages.find(x=>x.getBoundingClientRect().bottom>y);return pg?+pg.dataset.p:1;}
@@ -400,9 +404,9 @@ function caBuildA(){
   const kw=(CA.T.find(t=>!t.flat&&/^\S+ \S+$/.test(t.label))||{label:'Tema 1'}).label.split(' ')[0];
   const T=secs.map(s=>{const R=V.P.temaR&&V.P.temaR[s.i],ttl=String(s.title||'').trim(),m=ttl.match(RXT);
     let label=R&&R.label&&/^\S+\s+(\d{1,2}|[IVXL]{1,5})$/.test(R.label)?R.label:m?cap(m[1].toLowerCase())+' '+m[2].toUpperCase():s.n!=null?kw+' '+s.n:null;
-    let flat=false;if(!label){const c=ttl.replace(/\s*\([^)]*\)?\s*/g,' ').trim().split(/\s+[—–]\s+/).pop()||ttl;label=c.length<=24?c:/^introduc/i.test(c)&&c.split(/\s+/).filter(w=>w.length>3).slice(-1)[0]||c;flat=true;}
+    let flat=false;if(s.un){label=ttl;flat=true;}else if(!label){const c=ttl.replace(/\s*\([^)]*\)?\s*/g,' ').trim().split(/\s+[—–]\s+/).pop()||ttl;label=c.length<=24?c:/^introduc/i.test(c)&&c.split(/\s+/).filter(w=>w.length>3).slice(-1)[0]||c;flat=true;}
     const rest=ttl.replace(/^\s*\S+\s+(\d{1,2}|[IVXL]{1,5})\b\s*[:.\-–—)]?\s*/i,m?'':'$&').trim()||ttl;
-    return {R:R||null,nq:(V.P.qs||[]).filter(q=>(q.secO!=null?q.secO:q.sec)===s.i).length,tt:String(rest||'').replace(/^[\s·:.–—-]+/,''),p:s.page,label,title:(flat?'':rest)+(R?` · cours p. ${R.a}–${R.b}`:''),part:R&&R.part>1?R.part:1,flat};});
+    return {si:s.i,R:R||null,nq:(V.P.qs||[]).filter(q=>(q.secO!=null?q.secO:q.sec)===s.i).length,tt:String(rest||'').replace(/^[\s·:.–—-]+/,''),p:s.page,label,title:(flat?'':rest)+(R?` · cours p. ${R.a}–${R.b}`:''),part:R&&R.part>1?R.part:1,flat};});
   let bar=head.querySelector('.k90-toc');
   if(T.length<2){if(bar)bar.remove();head.classList.remove('k90-has');CA.TA=[];return;}
   T.forEach(t=>{if(t.label.length>24)t.label=t.label.slice(0,23).trim()+'…';t.label=t.label.charAt(0).toUpperCase()+t.label.slice(1);});
@@ -441,5 +445,6 @@ new MutationObserver(ms=>{
 
 /* v186 : PDF d'un seul thème → son nom écrit sur la couverture, ou null */
 function one(segs,pages,n){let t=((window.kcTema?window.kcTema.find(segs,pages,n,mt,window._kcTemaM):[])||[])[0];if(t&&t.p<=2)return t;for(const x of [(pages[0]||{}).title].concat(segs.filter(s=>s.p===1).slice(0,6).map(s=>s.t))){const m=mt(x);if(m)return {n:m.n,n2:m.n2,part:1,label:m.label,title:m.rest,x:0};}return null;}
+window.kcTocDrop=()=>{TC=null;CA.P=null;caBuild();};   /* v233 : thèmes changés à la main (kc-themes-pdf.js) */
 window._k90={CA,KS,outline,one};window.kcTocDetect=detect;   /* pour les tests */
 })();

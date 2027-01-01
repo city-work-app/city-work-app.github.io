@@ -2061,3 +2061,40 @@ body.kqh-mex :is(#k232-ex,#k137-L .k232-xq),body.kqh-mxp :is(#k232-no,#k137-L .k
 /* v232 : mot traduit, cliqué = l'original */
 .ktr:hover{background:color-mix(in srgb,var(--kc-primary) 12%,transparent)}
 .ktr.o{border-bottom-style:solid;background:color-mix(in srgb,var(--kc-primary) 9%,transparent)}
+
+/* ▌ v233 : minuteur, choix des pages du cours dans la bande des thèmes */
+.kmt-h{margin:-4px 0 10px;text-align:center;font:500 13px var(--kc-font);color:var(--kc-ink-2)}
+.k233-seg{flex:none;display:inline-flex;gap:2px;padding:2px;border:1px solid var(--kc-border);border-radius:99px;background:var(--kc-surface-2)}
+.k233-seg button{height:24px;padding:0 10px;border:0;border-radius:99px;background:none;color:var(--kc-ink-2);font:600 12px var(--kc-font);white-space:nowrap;cursor:pointer}
+.k233-seg button:hover{color:var(--kc-ink)}.k233-seg button[aria-checked="true"]{background:var(--kc-surface);color:var(--kc-ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.k233-seg button:focus-visible{outline:2px solid var(--kc-primary);outline-offset:1px}
+@media (pointer:coarse){.k233-seg button{height:34px}}
+/* reste visible quand la bande des thèmes défile */
+@media (min-width:701px){#kst .k90-toc .k233-seg{position:sticky;left:0;z-index:2;box-shadow:0 0 0 4px var(--kc-surface)}}
+
+/* ▌ v233 : annale sans PDF gardé = petite feuille avec ses questions */
+.k227-pv.k233-sh{place-items:start stretch}
+.k233-pg{display:block;height:100%;box-sizing:border-box;overflow:hidden;padding:4px 3px;border-radius:4px;background:#fff;color:#22262e;font:400 3px/4px var(--kc-font);text-align:left;box-shadow:0 1px 8px rgba(0,0,0,.22)}
+.k233-pg>*{display:block;overflow:hidden;text-decoration:none;font-style:normal}
+.k233-pg>b{font-weight:700;text-align:center;margin-bottom:2px}.k233-pg>i{font-weight:600;margin-top:2px}.k233-pg>u{white-space:nowrap;text-overflow:ellipsis;padding-left:1em}
+@media (min-width:641px){
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k231-duo.one .k227-pv.k233-sh{display:block;padding:12px 14px 0}
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k231-duo.one .k233-pg{padding:12px 14px;border-radius:5px 5px 0 0;font-size:8px;line-height:11px}
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k231-duo.one .k233-pg>b{font-size:9.5px;margin-bottom:5px}
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k231-duo.one .k233-pg>i{margin-top:5px;max-height:22px}
+}
+
+/* ▌ v233 : schémas à compléter : logo à côté du cours et sur la page du PDF, œil, trois façons de commencer */
+.k233-sw:empty{display:none}
+.k233-sch{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 7px;border:0;border-radius:99px;background:color-mix(in srgb,#0f9d8a 18%,var(--kc-surface));color:var(--kc-ink);font:600 12.5px var(--kc-font);white-space:nowrap;cursor:pointer}
+.k233-sch .ms{font-size:16px;color:#0f9d8a}.k233-sch:hover{background:color-mix(in srgb,#0f9d8a 32%,var(--kc-surface))}.k233-sch:focus-visible,.k233-pgs:focus-visible{outline:2px solid var(--kc-primary);outline-offset:2px}
+@media (pointer:coarse){.k233-sch{height:34px}}
+#kc-tile-sch.k233-has small{color:#0f9d8a;font-weight:600}
+.k233-pgs{position:absolute;z-index:6;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 8px;border:0;border-radius:99px;background:#0b7a6b;color:#fff;font:600 12.5px var(--kc-font);transform:translate(-100%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.28);cursor:pointer}
+.k233-pgs .ms{font-size:16px}.k233-pgs:hover{background:#096457}
+.kzs-2.k233-3{grid-template-columns:repeat(3,1fr)}@media (max-width:760px){.kzs-2.k233-3{grid-template-columns:1fr}}
+.kzs-ed .kzs-k.mute>span{color:#5a6484}
+.k233-see .kzs-k:not(.pt){background:transparent!important;box-shadow:inset 0 0 0 1.5px rgba(47,98,255,.55)!important}.k233-see .kzs-k:not(.pt)>span{opacity:0}.k233-see .kzs-k.on:not(.pt){box-shadow:inset 0 0 0 2.5px #2f62ff!important}
+.k233-see .kzs-k.ok:not(.pt){box-shadow:inset 0 0 0 2px #14b870!important}.k233-see .kzs-k.ko:not(.pt){box-shadow:inset 0 0 0 2px #e5394f!important}.k233-see .kzs-k.mi:not(.pt){box-shadow:inset 0 0 0 2px #e08a00!important}
+.k233-nm{position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);padding:2px 7px;border-radius:6px;background:#17348f;color:#fff;font:600 12.5px/1.3 var(--kc-font);white-space:nowrap}
+@media(max-width:560px){.kzs-ed .kzs-h{gap:4px;padding-right:12px}.kzs-ed .kzs-h .kzs-b{padding:0;width:44px;justify-content:center;font-size:0}.kzs-ed .kzs-h .kzs-b .ms{font-size:21px}.kzs-ed .kzs-h .kzs-b>span:not(.ms){display:none}}

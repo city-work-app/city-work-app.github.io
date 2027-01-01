@@ -68,6 +68,7 @@ window.kc96=function(a,btn){
   else if(a==='dl')dlOpen(btn);
   else if(a==='hl')caHl();
   else if(a==='nav')stNav(+btn.dataset.n);
+  else if(a==='org')window.kcStudyPages();   /* v233 (kc-themes-pdf.js) */
 };
 function caHl(){const v=$('ca-viewer');if(!v)return;const on=!v.classList.contains('k96-hlhid');v.querySelectorAll('.ca-mk.flash').forEach(m=>m.classList.remove('flash'));v.classList.toggle('k96-hlhid',on);SS('kp_k96_cahl',on?'0':'1');caHlUi();if(window._caReAnn)window._caReAnn();if(window.kcNatAll)window.kcNatAll();window._caApi.toast(on?'Surlignages cachés':'Surlignages affichés',null,1800);}
 function caHlUi(){const v=$('ca-viewer'),b=$('k96-cahl');if(!v||!b)return;const hid=v.classList.contains('k96-hlhid');b.classList.toggle('on',hid);b.title=hid?'Montrer les surlignages':'Cacher les surlignages';}

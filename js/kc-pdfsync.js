@@ -198,6 +198,6 @@ const heal=(id,doc)=>queue(async()=>{await index();const key='ca:'+id+':'+(doc||
   const V={P:{id,ed:{[A.doc]:((P.ed||{})[A.doc]||[]).map(clone)}}};snap(V,A.doc);await run(V,A.doc,key,true,null);return V.P.ed[A.doc];});
 /* PDF fabriqué par « Télécharger » : ce qui vient d'être imprimé dedans (les notes restent des notes) */
 const printed=(buf,L)=>{try{bkAdd(hash(buf),L.filter(o=>o&&o.id&&o.t!=='note').map(o=>o.id));}catch(e){}};
-window._kcPS={printed,snap,stamp,heal,touch,touchS,gone,run:(V,doc,key,self,paint)=>queue(()=>run(V,doc,key,self,paint)),
+window._kcPS={edit,idle:()=>queue(async()=>{}),printed,snap,stamp,heal,touch,touchS,gone,run:(V,doc,key,self,paint)=>queue(()=>run(V,doc,key,self,paint)),
   links:async key=>{await index();const A=IX.get(key);return A?[...IX.values()].filter(B=>B!==A&&mapOf(A,B)):[];},_t:{index,get IX(){return IX;},mapOf,merge,spread}};
 })();

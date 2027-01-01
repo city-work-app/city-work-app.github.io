@@ -33,7 +33,8 @@ const modes=(id,o)=>`<div class="k214-lm">
   <button type="button" data-lm="ultra" title="Apprentissage Ultra : l’IA t’explique ce cours"><span class="ms">auto_awesome</span><span>Ultra</span></button>
   <button type="button" data-lm="more" class="k214-lmx" title="Autres façons de réviser, modifier" aria-label="Plus de choix"><span class="ms">more_horiz</span></button></div>`;
 const meta=o=>`<span>${o.q} question${o.q>1?'s':''}</span>${o.hard?`<span class="k214-hd">${o.hard} difficile${o.hard>1?'s':''}</span>`:''}${bar(o)}`;
-const rowHTML=c=>{const o=cn(c.id);return `<div class="ci k214-ci" data-cid="${c.id}" onclick="openCourse('${c.id}')"><div class="k214-t"><div class="cname" translate="no">${esc(c.name)}</div><div class="cmeta">${meta(o)}</div></div>${modes(c.id,o)}</div>`;};
+const tag=id=>W.kcSchTag?W.kcSchTag(id):'';   /* v233 : logo des schémas de ce cours */
+const rowHTML=c=>{const o=cn(c.id);return `<div class="ci k214-ci" data-cid="${c.id}" onclick="openCourse('${c.id}')"><div class="k214-t"><div class="cname" translate="no">${esc(c.name)}</div><div class="cmeta">${meta(o)}${tag(c.id)}</div></div>${modes(c.id,o)}</div>`;};
 
 /* ───────── compléter la page dessinée par content.js ───────── */
 function deco(){
@@ -42,7 +43,7 @@ function deco(){
   let sel=false;try{sel=!!_courseSelectMode;}catch(e){}
   count();
   root.querySelectorAll('.ci').forEach(ci=>{const oc=ci.getAttribute('onclick')||'',m=/openCourse\('([^']+)'\)/.exec(oc),s=/openSubFolder\('([^']+)'\)/.exec(oc);
-    if(m&&!sel&&!ci.dataset.cid){const o=cn(m[1]);ci.dataset.cid=m[1];ci.classList.add('k214-ci');const mt=ci.querySelector('.cmeta');if(mt)mt.innerHTML=meta(o);ci.insertAdjacentHTML('beforeend',modes(m[1],o));}
+    if(m&&!sel&&!ci.dataset.cid){const o=cn(m[1]);ci.dataset.cid=m[1];ci.classList.add('k214-ci');const mt=ci.querySelector('.cmeta');if(mt)mt.innerHTML=meta(o)+tag(m[1]);ci.insertAdjacentHTML('beforeend',modes(m[1],o));}
     else if(s&&!sub)fold(ci,s[1]);});
   const n=courses.filter(c=>c.folderId===curF).length,tb=root.querySelector('.kf-toolbar .kf-tools');
   if(!sub&&tb&&root.querySelector('.k214-fd')&&n>1){const all=[...root.querySelectorAll('.k214-fd')].every(x=>x.classList.contains('open'));tb.insertAdjacentHTML('afterbegin',`<button type="button" class="k214-all" data-mt="all"><span class="ms">${all?'unfold_less':'unfold_more'}</span>${all?'Tout fermer':'Tout ouvrir'}</button>`);}

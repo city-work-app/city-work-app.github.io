@@ -286,6 +286,36 @@ window.kcStudyHas=hasPdf;
 /* v232 : une annale reliée à un cours effacé, refait ou pas encore arrivé du compte disait « j'ai ton PDF », puis le panneau le redemandait.
    caOk(cours) = numéro du projet qui a VRAIMENT le PDF : celui de l'annale, sinon le même PDF d'annale relié ailleurs. */
 const PJ=new Map();
+/* v233 : le PDF du panneau comme un projet « Mes PDF », pour kc-mes-pdf.js (organiser les pages) et kc-themes-pdf.js (thèmes).
+     proj()          {id,name,course,pages,segs,links,ed,…} : le projet du cours relié, ou une copie du PDF rangé dans ce cours
+     save(P,to)      enregistre ; to = {ancienne page:{n:nouvelle}} quand des pages ont bougé (les images déjà lues et les passages choisis ici suivent)
+     themes(f)       change seulement les thèmes : f(pages) */
+window.kcStudyProj={
+  async flush(){const K=window._k91;if(K&&K.SV){K.stSave();K.lkFlush();}if(window._kcPS)await window._kcPS.idle();},
+  async proj(){
+    const r=ST.rec;if(!r||!ST.pdf)return null;await this.flush();const K=window._k91,L=K&&K.SV&&K.SV.rec===r?JSON.parse(JSON.stringify(K.SV.P.ed.study||[])):r.ed||[];
+    if(r.virt){const P=await projGet(r.ca);if(!P)return null;P.ed=Object.assign({},P.ed,{course:L});return P;}
+    const lk={};Object.entries(r.links||{}).forEach(([q,v])=>{lk[q]={segs:(v||[]).slice()};});
+    return {id:'st:'+ST.cid,name:String(r.name||'Cours').replace(/\.pdf$/i,''),course:r.buf,pages:r.pages||[],segs:r.segs||[],links:lk,ed:{course:L}};
+  },
+  async save(P,to){
+    const r=ST.rec,cid=ST.cid,mv=o=>{if(!o||!to)return o;const D0=o.ocrD,p={};if(D0){Object.keys(D0.p||{}).forEach(k=>{if(to[k])p[to[k].n]=D0.p[k];});o.ocrD=Object.assign({},D0,{n:P.pages.length,p});}
+      ['segs','mine'].forEach(k=>{if(o[k])o[k]=o[k].filter(s=>to[s.p]).map(s=>Object.assign({},s,{p:to[s.p].n}));});return o;};
+    if(r.virt){P.updated=Date.now();await window._caEngine.dbPut(P);PJ.clear();await window.kcStudyMoved(P.id,mv);}
+    else{const im=mv({ocrD:r.ocrD,segs:(r.segs||[]).filter(s=>s.ocr)}),n=Object.assign({},r,{buf:P.course,size:P.course.byteLength,pages:P.pages,segs:P.segs.filter(s=>!s.ocr).concat(im.segs||[]),ocrD:im.ocrD||null,ed:(P.ed||{}).course||[],links:{},llm:{},at:Date.now()});
+      Object.entries(P.links||{}).forEach(([q,l])=>{if(l&&l.segs&&l.segs.length)n.links[q]=l.segs;});await recPut(n);pdfNameSet(cid,n.name,n.size);}
+    if(to&&window.kcSchema)await window.kcSchema.moved(r.virt?'ca:'+P.id+':course':'st:'+cid,to).catch(()=>{});
+  },
+  async themes(f){
+    const r=ST.rec;if(!r)return;await this.flush();f(r.pages);
+    if(r.virt)await window._kcPS.edit('ca',r.ca,P=>{f(P.pages);P.updated=Date.now();return true;});else await recPut(r);
+    if(window.kcTocDrop)window.kcTocDrop();await tocAgain(r);
+  },
+  reload(p){return loadCourse(ST.cid,true).then(()=>{if(p)setTimeout(()=>window.kcStudyGoPage(Math.min(p,ST.pages.length),false),60);});},
+  get T(){return ST.toc||[];},get ok(){return !!(ST.rec&&ST.pdf&&ST.mode==='pdf');}
+};
+/* pages d'un cours relié déplacées : les images lues et les passages ajoutés pendant un QCM suivent (mv = où est chaque page) */
+window.kcStudyMoved=async(pid,mv)=>{for(const id of ['cal:ocr-'+pid].concat((G('courses',[])||[]).filter(c=>c.caId===pid).map(c=>'cal:'+c.id))){const o=await recRaw(id);if(o)await tx('readwrite',s=>s.put(mv(o))).catch(()=>{});}};
 function projGet(id){
   if(window._caEngine)return window._caEngine.dbGet(id).catch(()=>window._caEngine.dbGet(id)).catch(()=>null);
   return new Promise(res=>{let r;try{r=indexedDB.open('kineplus-cours-annales');}catch(e){res(null);return;}
@@ -370,7 +400,7 @@ function panel(){
 }
 function onPanelClick(e){
   const b=e.target.closest('[data-st]');
-  if(!b){const seg=e.target.closest('.kst-seg');if(seg&&ST.pick&&Date.now()-(ST.dragT||0)>500)pickSeg(seg.dataset.id);return;}
+  if(!b){const seg=e.target.closest('.kst-seg');if(seg&&ST.pick&&Date.now()-(ST.dragT||0)>500)pickCell(seg,e);return;}
   const a=b.dataset.st;
   if(a==='close')studyClose(true);
   else if(a==='zoomin'){ST.zoom=Math.min(2.6,+(ST.zoom+.2).toFixed(2));relayout();}
@@ -498,7 +528,8 @@ async function docTitle(pdf,rec,name){
 }
 window._kstTitle=docTitle;
 /* ═════ v150 : le cours ne montre que les thèmes du QCM ═════
-   ST.only = {key, R:[{a,b,label}] des thèmes révisés, own:{cid:{a,b,label}}, all:bool} ou null (rien à filtrer).
+   ST.only = {key, R:[{a,b,label}] des thèmes révisés, all:bool, one:bool, n:thèmes qu'on sait filtrer} ou null (rien à filtrer).
+   v233 : trois choix dans la bande des thèmes : « Ce thème » (one : seulement celui de la question, il suit les questions), « Mes thèmes », « Tout » (kp_study_all, kp_study_one).
    Une question ne renvoie qu'à SON thème : pages écrites dans l'annale ∩ pages du thème. Le reste est dit (« p. 303 · Tema 7 ») mais jamais ouvert tout seul. */
 const SEEN=new WeakMap();
 function onlySet(T){
@@ -511,10 +542,10 @@ function onlySet(T){
   const by=ST.rec.by||{},abs={};if(ST.rec.virt&&Object.keys(by).length>1)sib.forEach(c=>{if(!own[c.id]&&!by[c.id])abs[c.id]=1;});
   if(Object.keys(own).length)ST.own={map:own,abs,T};
   const sel=sib.filter(c=>set.has(c.id)),lost=sel.filter(c=>!own[c.id]&&!abs[c.id]&&s.qs.some(q=>q.courseId===c.id&&!(window.kcIsOut&&window.kcIsOut(q))));
-  if(lost.length)return;   /* un thème révisé dont on ne connaît pas les pages : tout le cours reste visible */
   const R=[];sel.forEach(c=>{const o=own[c.id];if(o&&!R.some(r=>r.a===o.a))R.push(o);});R.sort((a,b)=>a.a-b.a);
-  if(!R.length||R.length>=T.length)return;
-  const key=R.map(r=>r.a).join();ST.only={key,R,all:LS('kp_study_all','0')==='1'};   /* v201 : choisi dans la fenêtre Réviser ou avec le bouton du panneau */
+  /* un thème révisé dont on ne connaît pas les pages, ou tous les thèmes révisés : « Mes thèmes » ne filtre rien, mais « Ce thème » reste possible */
+  const few=!lost.length&&R.length<T.length;if(!R.length||!few&&(T.length<2||R.length<2&&!lost.length))return;
+  const key=R.map(r=>r.a).join();ST.only={key:key+few,R,few,n:R.length,one:LS('kp_study_one','0')==='1'&&(R.length>1||!few),all:false};ST.only.all=!ST.only.one&&(!few||LS('kp_study_all','0')==='1');   /* v201 : choisi dans la fenêtre Réviser ou avec le bouton du panneau */
 }
 /* v232 : noms des thèmes qui se servent de ce PDF → aident à retrouver leurs pages de garde ; refait quand les images sont lues */
 function sibOf(rec){const me=courseOf(ST.cid),nm=pdfNames(),n0=nm[ST.cid],all=G('courses',[])||[];return me&&me.caId&&rec.virt?all.filter(c=>c.caId===me.caId):all.filter(c=>c.id===ST.cid||n0&&nm[c.id]&&nm[c.id].n===n0.n&&nm[c.id].s===n0.s);}
@@ -536,7 +567,10 @@ window.kcStudyOcrPages=async(P,pages,pdf,say)=>{
 };
 window.kcStudyOcr=async(id,n)=>{const o=await recRaw('cal:ocr-'+id);return o&&o.ocrD&&o.ocrD.n===n?o.segs||[]:[];};
 const onlyOn=()=>!!(ST.only&&!ST.only.all);
-const pageOk=p=>!onlyOn()||ST.only.R.some(r=>p>=r.a&&p<=r.b);
+/* pages montrées : le thème de la question, sinon les thèmes révisés */
+const onlyR=()=>{if(!onlyOn())return null;if(ST.only.one){const o=ownOf(curQ());return o?[o]:ST.only.few?ST.only.R:null;}return ST.only.R;};
+const pageOk=p=>{const R=onlyR();return !R||R.some(r=>p>=r.a&&p<=r.b);};
+window.kcStudyRanges=onlyR;
 const ownOf=q=>ST.own&&q?ST.own.map[q.courseId]||null:null;
 const ownOk=(q,p)=>{const o=ownOf(q);return o?p>=o.a&&p<=o.b:ST.own&&q&&ST.own.abs[q.courseId]?false:pageOk(p);};
 const temaAt=p=>{const t=ST.own&&ST.own.T.find(t=>p>=t.p&&p<=t.b);return t?t.label:'';};
@@ -550,7 +584,8 @@ function onlyApply(keep){
 }
 function onlyStart(){const o=ownOf(curQ());if(!o)return;const p=ST.pages[o.a-1],sc=$('kst-sc');if(p&&sc)sc.scrollTop=Math.max(0,p.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-10);}
 window.kcStudyOnly=function(v){
-  if(!ST.only)return;ST.only.all=v===undefined?!ST.only.all:!!v;SS('kp_study_all',ST.only.all?'1':'0');onlyApply();if(onlyOn()){const sc=$('kst-sc'),y=sc.getBoundingClientRect().top+10,vis=ST.pages.find(p=>p.getBoundingClientRect().bottom>y);if(!vis||!ownOk(curQ(),+vis.dataset.p))onlyStart();}
+  if(!ST.only)return;const O=ST.only,k=typeof v==='string'?v:v===undefined?(O.all?'tm':'all'):v?'all':'tm';   /* 'one' | 'tm' | 'all' */
+  O.one=k==='one';O.all=k==='all'||k==='tm'&&!O.few;SS('kp_study_one',O.one?'1':'0');if(k!=='one')SS('kp_study_all',k==='all'?'1':'0');onlyApply();if(onlyOn()){const sc=$('kst-sc'),y=sc.getBoundingClientRect().top+10,vis=ST.pages.find(p=>p.getBoundingClientRect().bottom>y);if(!vis||!ownOk(curQ(),+vis.dataset.p))onlyStart();}
   const q=curQ();if(q&&q.courseId===ST.cid&&ST.mode==='pdf'){computeHits(q);renderHits();redrawAll();}
   if(window.kcStudyBar)window.kcStudyBar();const f=document.querySelector('#k96-fb input');if(f&&f.value)f.dispatchEvent(new Event('input'));ST.srchT=null;
 };
@@ -598,6 +633,7 @@ async function lineCA(id,C){
 function afterLoad(){
   const q=curQ();if(!q)return;
   if(q.courseId!==ST.cid){loadCourse(q.courseId);return;}
+  if(ST.only&&ST.only.one){const o=ownOf(q),k=o?o.a:0;if(ST.only.at!==k){ST.only.at=k;onlyApply();onlyStart();if(window.kcStudyBar)window.kcStudyBar();}}   /* v233 : question d'un autre thème → ses pages à lui */
   if(ST.mode==='fiche'){const w=ST.goAfter&&wantO(q);ficheHit(q,ST.goAfter,w?w.i:null);ST.goAfter=false;return;}
   if(!ST.goAfter)ST.fo=null;
   if(ST.goAfter&&ST.pdf&&!ST.loading){ST.goAfter=false;goTo(q,true);return;}
@@ -1090,11 +1126,25 @@ function setPick(v){
 }
 /* v154 : corriger = remplacer. Le premier passage choisi après « Corriger » enlève ceux des autres pages ; les suivants s'ajoutent (réponse sur deux pages). « Annuler » remet l'ancien. */
 function placePick(q,s,base){
+  /* v233 : reprendre seulement un morceau de ce qui était surligné = ce morceau remplace le tout */
+  const L0=(ST.rec.links||{})[q.id];if(s.mine&&L0&&L0.length){const in1=(r,o)=>o.p===s.p&&o.r.some(k=>Math.min(k[2],r[2])-Math.max(k[0],r[0])>(r[2]-r[0])*.5&&Math.min(k[3],r[3])-Math.max(k[1],r[1])>(r[3]-r[1])*.5);
+    const cut=L0.map(segById).filter(o=>o&&o!==s&&s.r.some(r=>in1(r,o)));if(cut.length){const C=new Set(cut.map(o=>o.id));ST.rec.links[q.id]=L0.filter(i=>!C.has(i));if(!ST.rec.links[q.id].length)delete ST.rec.links[q.id];
+      const us=new Set(Object.values(ST.rec.links).flat()),gone=cut.filter(o=>o.mine&&!us.has(o.id));ST.rec.segs=ST.rec.segs.filter(x=>!gone.includes(x));ST.pickQ=q.id;ST.rec.links[q.id]=(ST.rec.links[q.id]||[]).concat(s.id);ST.undo={qid:q.id,ids:L0,segs:gone,cid:ST.cid};return;}}
   const L=ST.rec.links||(ST.rec.links={}),prev=(L[q.id]||[]).filter(x=>segById(x)),all=prev.length?prev:base||[],first=ST.pickQ!==q.id,keep=first?all.filter(x=>segById(x).p===s.p):all;ST.pickQ=q.id;
   if(first){const pg=[...new Set((prev.length?prev:ST.hits.flatMap(h=>h.ids)).map(x=>(segById(x)||{}).p).filter(p=>p&&p!==s.p))];
     L[q.id]=keep.concat(s.id);const used=new Set(Object.values(L).flat()),gone=ST.rec.segs.filter(x=>x.mine&&prev.includes(x.id)&&!used.has(x.id));ST.rec.segs=ST.rec.segs.filter(x=>!gone.includes(x));
     ST.undo=pg.length?{qid:q.id,ids:prev,segs:gone,cid:ST.cid}:null;if(pg.length)notify(`p. ${pg.join(', p. ')} remplacée${pg.length>1?'s':''} par la p. ${s.p}`,'ok');}
   else L[q.id]=keep.concat(s.id);
+}
+/* v233 : passage qui réunit deux cases côte à côte d'un tableau → un clic ne prend que la case visée */
+async function pickCell(seg,e){
+  const s=segById(seg.dataset.id),el=seg.closest('.kst-pg');if(!s||!el||s.mine||s.r.length<2)return pickSeg(seg.dataset.id);
+  const b=el.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height,G=[];
+  s.r.forEach(r=>{const g=G.filter(g=>r[0]<g.b&&r[2]>g.a);if(!g.length)G.push({a:r[0],b:r[2],r:[r]});else{const k=g[0];g.slice(1).forEach(q=>{k.r.push(...q.r);k.a=Math.min(k.a,q.a);k.b=Math.max(k.b,q.b);G.splice(G.indexOf(q),1);});k.r.push(r);k.a=Math.min(k.a,r[0]);k.b=Math.max(k.b,r[2]);}});
+  const side=G.length>1&&G[0].r.some(r=>G[1].r.some(q=>Math.min(r[3],q[3])-Math.max(r[1],q[1])>(r[3]-r[1])*.5));if(!side)return pickSeg(s.id);
+  const g=G.reduce((m,k)=>{const d=x<k.a?k.a-x:x>k.b?x-k.b:0;return d<m.d?{d,k}:m;},{d:9}).k,T=window._k91&&await window._k91.pageText('study',s.p);
+  const t=T?T.words.filter(w=>{const cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;return g.r.some(r=>cx>=r[0]&&cx<=r[2]&&cy>=r[1]&&cy<=r[3]);}).map(w=>w.t).join(' '):'';
+  if(!window._kstPickWords(el,g.r,t||s.t))pickSeg(s.id);
 }
 async function pickSeg(id){
   const q=curQ();if(!q||!ST.rec)return;
@@ -1396,7 +1446,7 @@ async function blocksStudyRow(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#mb2-study [data-crs]');if(!b)return;e.preventDefault();const k=b.dataset.crs,row=$('mb2-study');
   if(k==='add'){crsAdd(b,row._no&&row._no.length?row._no:row._ids||[]);return;}
-  CRSASK=k!=='no';SS('kp_study_pref',k==='no'?'0':'1');if(k!=='no')SS('kp_study_all',k==='all'?'1':'0');blocksStudyRow();});
+  CRSASK=k!=='no';SS('kp_study_pref',k==='no'?'0':'1');if(k!=='no'){SS('kp_study_all',k==='all'?'1':'0');SS('kp_study_one','0');}blocksStudyRow();});
 /* un seul PDF pour tous les thèmes qui n'en ont pas (fichier, ou cours déjà ouvert dans Cours ↔ Annales) : lu une fois, chaque thème y retrouve ses pages */
 async function crsAdd(btn,ids){
   if(!ids.length)return;const L=await caProjects().catch(()=>[]);
@@ -1421,7 +1471,7 @@ async function caUse(p,ids){if(p.solo||!ids.length||!ids.every(i=>isAnn(courseOf
 function wantStudy(){const r=$('mb2-study');ST.want=!!(r&&!r.hidden&&r.dataset.on);if(r&&!r.hidden&&!r.dataset.on)(r._ids||[]).forEach(c=>openMark(c,false));}   /* « Sans le cours » : le panneau resté ouvert la dernière fois ne revient pas */
 /* v217 : même choix dans « Révision intelligente » (kcSmart, kc-page-qcm.js) */
 window.kcCourseSide={get:()=>LS('kp_study_pref','0')!=='1'?'no':LS('kp_study_all','0')==='1'?'all':'tm',
-  set(k){SS('kp_study_pref',k==='no'?'0':'1');if(k!=='no')SS('kp_study_all',k==='all'?'1':'0');},has:hasPdf,
+  set(k){SS('kp_study_pref',k==='no'?'0':'1');if(k!=='no'){SS('kp_study_all',k==='all'?'1':'0');SS('kp_study_one','0');}},has:hasPdf,
   want(ids){ST.want=this.get()!=='no';if(!ST.want)(ids||[]).forEach(c=>openMark(c,false));}};
 wrapFn('launchAllQuestions',null,wantStudy);
 wrapFn('launchWithBlocks',null,wantStudy);

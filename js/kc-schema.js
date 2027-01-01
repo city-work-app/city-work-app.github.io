@@ -13,7 +13,7 @@ const pl=(n,s,p)=>n+' '+(n>1?(p||s+'s'):s),nid=()=>Date.now().toString(36)+Math.
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),cName=id=>{const c=courses.find(x=>x.id===id);return c?c.name:'';};
 const URLS=new Map(),urlOf=s=>{if(!URLS.has(s.id))URLS.set(s.id,URL.createObjectURL(new Blob([s.img],{type:s.mt||'image/jpeg'})));return URLS.get(s.id);};
 const gKey=()=>!!(W.KAI&&W.KAI.hasKey());
-let FROM=null,OFF=null;
+let FROM=null,IDS=null,OFF=null;   /* IDS : liste montrée depuis une annale ou un PDF */
 
 /* ───────── cadre commun ───────── */
 function box(cls){let o=$('kzs');if(!o){o=D.createElement('div');o.id='kzs';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');D.body.appendChild(o);D.documentElement.classList.add('kzs-on');D.addEventListener('keydown',key,true);}
@@ -25,16 +25,16 @@ const head=(t,x,sub)=>`<header class="kzs-h"><button type="button" class="kzs-ib
 
 /* ───────── mes schémas ───────── */
 W.kcSchemas=async function(o){
-  o=o||{};FROM=o.course||null;let A=[];try{A=await DBX.all();}catch(e){say('Impossible d’ouvrir tes schémas','err');return;}
-  if(FROM)A=A.filter(s=>s.courseId===FROM);if(!A.length)return W.kcSchemaNew({course:FROM});
+  o=o||{};FROM=o.course||null;IDS=o.ids?new Set(o.ids):null;let A=[];try{A=await DBX.all();}catch(e){say('Impossible d’ouvrir tes schémas','err');return;}
+  if(IDS)A=A.filter(s=>IDS.has(s.id));if(FROM)A=A.filter(s=>s.courseId===FROM);if(!A.length)return W.kcSchemaNew({course:FROM});
   const el=box('kzs-list');el._back=shut;
   el.innerHTML=head('Schémas à compléter',`<button type="button" class="kzs-b" data-k="new">${ic('add')}Nouveau</button>`,FROM?cName(FROM):'')+
     `<div class="kzs-g">${A.map(s=>{const n=DBX.asks(s).length,b=s.stat&&s.stat.best;return `<article><button type="button" class="kzs-im" data-p="${s.id}" aria-label="Réviser ${esc(s.name)}"><img src="${urlOf(s)}" alt="" loading="lazy"></button><div><b translate="no">${esc(s.name)}</b><small>${n?pl(n,'légende'):'À terminer'}${b!=null?` · record ${String(b).replace('.',',')}/10`:''}${!FROM&&s.courseId?` · <span translate="no">${esc(cName(s.courseId))}</span>`:''}</small></div><button type="button" class="kzs-ib" data-m="${s.id}" aria-label="Plus d’actions">${ic('more_horiz')}</button></article>`;}).join('')}</div>`;
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p)W.kcSchemaPlay(b.dataset.p);else if(b.dataset.m)menu(b,A.find(s=>s.id===b.dataset.m));else if(b.dataset.k==='new')W.kcSchemaNew({course:FROM});else if(b.dataset.k==='back')shut();};
 };
-const relist=()=>W.kcSchemas({course:FROM});
+const relist=()=>W.kcSchemas(IDS?{ids:[...IDS]}:{course:FROM});
 function menu(b,s){
-  const L=[['play_arrow','Réviser',()=>W.kcSchemaPlay(s.id)],['edit','Modifier les légendes',()=>W.kcSchemaEdit(s.id)],['drive_file_rename_outline','Renommer',async()=>{const n=await kcPrompt('Nom du schéma',s.name);if(n&&n.trim()){s.name=n.trim().slice(0,120);s.up=Date.now();await DBX.put(s);relist();}}],['link','Partager par lien',()=>W.kcLienShare({kind:'schema',id:s.id})],['delete','Supprimer',async()=>{if(await kcConfirm(`Supprimer « ${s.name} » ?`)){await DBX.del(s.id);say('Schéma supprimé');relist();}}]];
+  const L=[['play_arrow','Réviser',()=>W.kcSchemaPlay(s.id)],['edit','Modifier les légendes',()=>W.kcSchemaEdit(s.id)],['drive_file_rename_outline','Renommer',async()=>{const n=await kcPrompt('Nom du schéma',s.name);if(n&&n.trim()){s.name=n.trim().slice(0,120);s.up=Date.now();await DBX.put(s);relist();}}],['menu_book',s.courseId?'Changer de cours…':'Relier à un cours…',()=>W.kcSchema.toCourse(s,relist)],['link','Partager par lien',()=>W.kcLienShare({kind:'schema',id:s.id})],['delete','Supprimer',async()=>{if(await kcConfirm(`Supprimer « ${s.name} » ?`)){await DBX.del(s.id);say('Schéma supprimé');relist();}}]];
   const m=D.createElement('div');m.className='kzs-mn';m.setAttribute('role','menu');m.innerHTML=L.map((x,i)=>`<button type="button" role="menuitem" data-i="${i}">${ic(x[0])}${x[1]}</button>`).join('');$('kzs').appendChild(m);
   const r=b.getBoundingClientRect();m.style.left=cl(r.right-m.offsetWidth,8,innerWidth-m.offsetWidth-8)+'px';m.style.top=(r.bottom+m.offsetHeight+8>innerHeight?r.top-m.offsetHeight-6:r.bottom+6)+'px';
   const off=e=>{if(m.contains(e.target))return;m.remove();D.removeEventListener('pointerdown',off,true);};D.addEventListener('pointerdown',off,true);
@@ -43,7 +43,7 @@ function menu(b,s){
 
 /* ───────── nouveau : d'où vient l'image ? ───────── */
 W.kcSchemaNew=async function(o){
-  o=o||{};const N={course:o.course||null,name:o.name||'',words:o.words||null};if(o.canvas){N.cv=o.canvas;return who(N);}
+  o=o||{};const N={course:o.course||null,name:o.name||'',words:o.words||null,src:o.src||null};if(o.canvas){N.cv=o.canvas;return who(N);}
   const pdfs=o.course?(await W.kcStudyHas(o.course).catch(()=>false)?[o.course]:[]):[];
   const el=box('kzs-new');el._back=()=>{FROM=N.course;DBX.all().then(A=>A.some(s=>!FROM||s.courseId===FROM)?relist():shut());};
   el.innerHTML=head('Nouveau schéma','',N.course?cName(N.course):'')+`<div class="kzs-w"><p class="kzs-p">Prends une image avec des légendes : le site les cache, et tu les retrouves de mémoire.</p>
@@ -94,17 +94,19 @@ function crop(N,r0){
 /* ───────── « L'IA » ou « Moi » ───────── */
 function who(N){
   const el=box('kzs-who');el._back=()=>W.kcSchemaNew({course:N.course});
-  el.innerHTML=head('Qui place les légendes ?')+`<div class="kzs-w"><div class="kzs-pv"></div><div class="kzs-2"><button type="button" data-k="ia">${ic('auto_awesome')}<b>L’IA</b><small>Elle trouve les mots et les cache. Tu vérifies et tu corriges ensuite.</small></button><button type="button" data-k="moi">${ic('edit')}<b>Moi</b><small>Tu entoures chaque mot à cacher et tu l’écris.</small></button></div><p class="kzs-ld" role="status"></p></div>`;
+  el.innerHTML=head('Qui place les légendes ?')+`<div class="kzs-w"><div class="kzs-pv"></div><div class="kzs-2 k233-3"><button type="button" data-k="tout">${ic('select_all')}<b>Tous les mots</b><small>Chaque mot du schéma, ou chaque case du tableau, est caché. Sans IA.</small></button><button type="button" data-k="ia">${ic('auto_awesome')}<b>L’IA</b><small>Elle trouve les mots et les cache. Tu vérifies et tu corriges ensuite.</small></button><button type="button" data-k="moi">${ic('edit')}<b>Moi</b><small>Tu entoures chaque mot à cacher et tu l’écris.</small></button></div><p class="kzs-ld" role="status"></p></div>`;
   el.querySelector('.kzs-pv').appendChild(N.cv);
   el.onclick=async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const k=b.dataset.k;if(k==='back')return el._back();
     if(k==='gk'){if(!await W.KAI.openKeyDialog())return;}
     const L=el.querySelector('.kzs-ld');el.querySelectorAll('.kzs-2 button').forEach(x=>{x.disabled=true;});let R={L:[]},msg='';
-    if(k!=='moi'){L.innerHTML='<i></i><span>Je regarde le schéma…</span>';try{R=await auto(N.cv,N.words,t=>{const s=L.querySelector('span');if(s)s.textContent=t;});}catch(x){msg=x.message;}
+    if(k!=='moi'){L.innerHTML='<i></i><span>Je regarde le schéma…</span>';try{R=await (k==='tout'?every:auto)(N.cv,N.words,t=>{const s=L.querySelector('span');if(s)s.textContent=t;});}catch(x){msg=x.message;}
       if(!$('kzs')||!L.isConnected)return;if(!R.L.length&&!gKey()){el.querySelectorAll('.kzs-2 button').forEach(x=>{x.disabled=false;});L.innerHTML='Je ne trouve pas de mots dans cette image. L’IA de Google sait reconnaître les structures : <button type="button" class="kzs-lk" data-k="gk">l’activer gratuitement</button>.';return;}}
-    const bl=await new Promise(r=>N.cv.toBlob(r,'image/jpeg',.9)),s={id:nid(),name:(N.name||R.name||(N.course?cName(N.course):'')||'Mon schéma').slice(0,120),courseId:N.course,img:await bl.arrayBuffer(),mt:'image/jpeg',w:N.cv.width,h:N.cv.height,L:R.L,by:k==='moi'?'main':'ia',at:Date.now(),up:Date.now(),stat:null};
+    const bl=await new Promise(r=>N.cv.toBlob(r,'image/jpeg',.9)),s={id:nid(),name:(N.name||R.name||(N.course?cName(N.course):'')||'Mon schéma').slice(0,120),courseId:N.course,img:await bl.arrayBuffer(),mt:'image/jpeg',w:N.cv.width,h:N.cv.height,L:R.L,by:k==='moi'?'main':'ia',wd:pack(R.wd||N.words),src:N.src||null,at:Date.now(),up:Date.now(),stat:null};
     await DBX.put(s);W.kcSchemaEdit(s.id,{neuf:1,msg:k==='moi'?'':R.L.length?`J’ai placé ${pl(R.L.length,'légende')}. Vérifie : clique sur un cache pour corriger le mot, le déplacer ou l’enlever.`:(msg||'Je n’ai rien trouvé de sûr.')+' Entoure les mots à la main.'});};
 }
 
+/* mots lus (PDF ou image), gardés avec le schéma : le mot d'un nouveau cadre est alors exact et immédiat */
+const pack=w=>w&&w.length?w.slice(0,1500).map(q=>({t:q.t,x:+q.x.toFixed(4),y:+q.y.toFixed(4),w:+q.w.toFixed(4),h:+q.h.toFixed(4)})):null;
 /* ───────── placement automatique ───────── */
 /* mots voisins → étiquettes (même ligne, puis lignes empilées) ; en fractions, a = largeur/hauteur de l'image */
 function group(Wd,a){
@@ -118,12 +120,72 @@ function group(Wd,a){
 }
 const isLab=g=>{const t=g.t,n=t.split(/\s+/).length;return t.length>1&&t.length<=52&&n<=7&&g.k<=3&&/\p{L}{2}/u.test(t)&&!/^(fig(ure|ura)?|img|image|tabl(e|eau|a)|source|fuente|page|p[áa]gina|sch[ée]ma|©)\b/i.test(t)&&!/https?:|www\.|\.(com|fr|es|org)\b/i.test(t)&&!/[.!?]\s+\p{Lu}/u.test(t)&&norm(t).split(' ').some(w=>w.length>2&&!/^(from|and|with|for|this|that|are|was|report|avec|dans|pour|par|sur|est|que|qui|con|para|por|como|entre)$/.test(w));};
 const ripe=(g,ai)=>{const px=.004,py=.005;return {id:nid(),x:cl(g.x-px,0,.99),y:cl(g.y-py,0,.99),w:Math.min(g.w+px*2,1-Math.max(0,g.x-px)),h:Math.min(g.h+py*2,1-Math.max(0,g.y-py)),t:g.t.replace(/^[•·\-–—:\s]+|[:;,\s]+$/g,''),ai:ai?1:0};};
-let TW=null;
-async function ocr(cv,note){if(!TW)TW=(async()=>{if(!W.Tesseract)await new Promise((ok,ko)=>{const s=D.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>ko(new Error('Il faut Internet pour lire l’image.'));D.head.appendChild(s);});const w=await W.Tesseract.createWorker(['fra','spa','eng'],1);await w.setParameters({tessedit_pageseg_mode:'11'});return w;})().catch(e=>{TW=null;throw e;});
-  note('Je lis les mots de l’image…');const w=await TW,k=Math.min(2.5,Math.max(1,2000/cv.width)),c=D.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(cv,0,0,c.width,c.height);const {data}=await w.recognize(c,{},{blocks:true,text:true});
-  return (data.lines||(data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines))).flatMap(l=>{const H=l.bbox.y1-l.bbox.y0;return l.words.filter(o=>o.confidence>52&&/[\p{L}\d]/u.test(o.text)).map(o=>({t:o.text,x:o.bbox.x0/c.width,y:l.bbox.y0/c.height,w:(o.bbox.x1-o.bbox.x0)/c.width,h:H/c.height}));});}
+/* v233 : une seule lecture à la fois ; en espagnol, seulement l'espagnol (avant : « Parâlisis », « Vibraciôn », accents français) */
+let TW=null,TQ=Promise.resolve(),ESP=null;
+const esp=()=>{if(ESP==null){let n=0,t=0;try{for(let i=0;i<questions.length;i+=Math.ceil(questions.length/150)){t++;if(/[¿¡ñ]|ci[oó]n\b/i.test(questions[i].question||''))n++;}}catch(e){}ESP=t>5&&n/t>.25;}return ESP;};
+const fixA=t=>esp()?t.replace(/[âêîôûàèìòù]/gi,c=>({â:'á',ê:'é',î:'í',ô:'ó',û:'ú',à:'á',è:'é',ì:'í',ò:'ó',ù:'ú',Â:'Á',Ê:'É',Î:'Í',Ô:'Ó',Û:'Ú',À:'Á',È:'É',Ì:'Í',Ò:'Ó',Ù:'Ú'}[c])):t;
+const tess=(c,psm)=>{const p=TQ.catch(()=>{}).then(async()=>{const w=await worker();await w.setParameters({tessedit_pageseg_mode:String(psm)});return (await w.recognize(c,{},{blocks:true,text:true})).data;});TQ=p;return p;};
+const linesOf=d=>d.lines||(d.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
+function worker(){if(!TW)TW=(async()=>{if(!W.Tesseract)await new Promise((ok,ko)=>{const s=D.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>ko(new Error('Il faut Internet pour lire l’image.'));D.head.appendChild(s);});const w=await W.Tesseract.createWorker(esp()?['spa','eng']:['fra','spa','eng'],1);return w;})().catch(e=>{TW=null;throw e;});return TW;}
+async function ocr(cv,note){
+  note('Je lis les mots de l’image…');const k=Math.min(2.5,Math.max(1,2000/cv.width)),c=D.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(cv,0,0,c.width,c.height);const data=await tess(c,11);
+  return linesOf(data).flatMap(l=>{const H=l.bbox.y1-l.bbox.y0;return l.words.filter(o=>o.confidence>52&&/[\p{L}\d]/u.test(o.text)).map(o=>({t:fixA(o.text),x:o.bbox.x0/c.width,y:l.bbox.y0/c.height,w:(o.bbox.x1-o.bbox.x0)/c.width,h:H/c.height}));});}
+/* ───────── v233 : lire un cadre, trouver les cases d'un tableau, « Tous les mots » ───────── */
+const cvOf=s=>{const c=D.createElement('canvas');c.width=s.w;c.height=s.h;return new Promise((ok,ko)=>{const i=new Image();i.onload=()=>{c.getContext('2d').drawImage(i,0,0,s.w,s.h);ok(c);};i.onerror=ko;i.src=urlOf(s);});};
+const inB=(w,b)=>{const x=w.x+w.w/2,y=w.y+w.h/2;return x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h;};
+/* mots → lignes, dans l'ordre de lecture */
+function rowsOf(Wd){const L=[];[...Wd].sort((a,b)=>a.y+a.h/2-b.y-b.h/2).forEach(w=>{const l=L.find(l=>Math.abs(l.c-w.y-w.h/2)<Math.max(l.h,w.h)*.5);if(l){l.p.push(w);}else L.push({c:w.y+w.h/2,h:w.h,p:[w]});});
+  return L.map(l=>{l.p.sort((a,b)=>a.x-b.x);return {t:l.p.map(w=>w.t).join(' '),x:Math.min(...l.p.map(w=>w.x)),y:Math.min(...l.p.map(w=>w.y)),r:Math.max(...l.p.map(w=>w.x+w.w)),b:Math.max(...l.p.map(w=>w.y+w.h))};});}
+const say1=R=>R.map(r=>r.t).join(' ').replace(/(\p{L})- (?=\p{Ll})/gu,'$1').replace(/(\p{L}) ?- ?(?=\p{Lu}\p{Ll})/gu,'$1-').replace(/\s+/g,' ').replace(/ ([,.)])/g,'$1').replace(/^[•·\-–—|_\s]+|[|_\s]+$/g,'').trim();
+const real=t=>/\p{L}{2}|\d|\p{L}.*\p{L}/u.test(t);
+/* un morceau d'image remis en noir sur blanc (texte blanc sur une couleur aussi), agrandi ; null = rien d'écrit */
+function clean(cv,b,k){const x=Math.max(0,Math.round(b.x*cv.width)),y=Math.max(0,Math.round(b.y*cv.height)),w=Math.min(cv.width-x,Math.round(b.w*cv.width)),h=Math.min(cv.height-y,Math.round(b.h*cv.height));if(w<6||h<6)return null;
+  k=k||cl(1100/w,1,4);const p=14,c=D.createElement('canvas');c.width=Math.round(w*k)+p*2;c.height=Math.round(h*k)+p*2;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(cv,x,y,w,h,p,p,w*k,h*k);
+  const I=g.getImageData(p,p,c.width-p*2,c.height-p*2),d=I.data,H=new Array(256).fill(0),n=d.length/4;for(let i=0;i<d.length;i+=4)H[d[i]=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)|0]++;
+  let s=0,sb=0,wb=0,best=-1,t=128;for(let i=0;i<256;i++)s+=i*H[i];for(let i=0;i<256;i++){wb+=H[i];if(!wb||wb===n)continue;sb+=i*H[i];const v=wb*(n-wb)*((sb/wb)-((s-sb)/(n-wb)))**2;if(v>best){best=v;t=i;}}
+  let a=0,na=0,z=0,nz=0;for(let i=0;i<256;i++)if(i<=t){a+=i*H[i];na+=H[i];}else{z+=i*H[i];nz+=H[i];}a/=na||1;z/=nz||1;if(Math.abs(a-z)<34)return null;const bg=na>nz?a:z,fg=na>nz?z:a,ink=Math.min(na,nz)/n;
+  for(let i=0;i<d.length;i+=4){const v=cl((d[i]-fg)/(bg-fg)*255,0,255);d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.putImageData(I,p,p);return {c,k,p,x,y,ink};}
+/* lit un cadre ; sûr = lecture automatique (on ne garde que ce qui est net) → {t, mots} */
+async function readBox(cv,b,sure){const q=clean(cv,b);if(!q)return {t:'',w:[]};let best={t:'',w:[],s:0};
+  for(const m of [6,7,11]){const d=await tess(q.c,m),O=linesOf(d).flatMap(l=>l.words.map(o=>({o,l}))).filter(({o})=>/[\p{L}\d]/u.test(o.text)),K=O.filter(({o})=>o.confidence>=(sure?58:38)),U=K.length||sure?K:O.filter(({o})=>/\p{L}{2}/u.test(o.text));
+    const w=U.map(({o,l})=>({t:fixA(o.text.replace(/^[|_[\]{}]+|[|_[\]{}]+$/g,'')),x:(q.x+(o.bbox.x0-q.p)/q.k)/cv.width,y:(q.y+(l.bbox.y0-q.p)/q.k)/cv.height,w:(o.bbox.x1-o.bbox.x0)/q.k/cv.width,h:(l.bbox.y1-l.bbox.y0)/q.k/cv.height})).filter(z=>z.t),s=U.reduce((a,{o})=>a+o.confidence*o.text.length,0);
+    if(s>best.s)best={t:say1(rowsOf(w)),w,s};if(U.length&&U.reduce((a,{o})=>a+o.confidence,0)/U.length>78)break;}
+  return best;}
+/* cases d'un tableau : grands traits droits (ou changements de couleur) qui se croisent ; un bord qui n'est pas dessiné réunit les deux cases. null = pas un tableau */
+function grid(cv){
+  const k=Math.min(1,1500/Math.max(cv.width,cv.height)),w=Math.round(cv.width*k),h=Math.round(cv.height*k),c=D.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(cv,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data,N=w*h,A=new Uint8Array(N),B=new Uint8Array(N);
+  const df=(i,j)=>Math.abs(d[i*4]-d[j*4])+Math.abs(d[i*4+1]-d[j*4+1])+Math.abs(d[i*4+2]-d[j*4+2])>48;
+  for(let y=1;y<h;y++)for(let x=1;x<w;x++){const i=y*w+x;if(df(i,i-w))A[i]=1;if(df(i,i-1))B[i]=1;}
+  const scan=(M,n,len,min,ix)=>{const P=[];for(let a=1;a<n;a++){let run=0,gap=0,top=0;for(let b=0;b<len;b++){if(M[ix(a,b)]){run+=gap+1;gap=0;if(run>top)top=run;}else if(run&&++gap>4){run=0;gap=0;}}if(top>=min){const l=P[P.length-1];if(l&&a-l.b<=5)l.b=a;else P.push({a,b:a});}}return P;};
+  const hx=(y,x)=>y*w+x,vx=(x,y)=>y*w+x;let R=scan(A,h,w,Math.max(60,w*.2),hx),C=scan(B,w,h,Math.max(34,h*.14),vx);if(R.length<2||C.length<2||R.length>70||C.length>40)return null;
+  /* seulement les traits qui se croisent */
+  const has=(M,l,t,ix)=>{for(let a=l.a-1;a<=l.b+1;a++)if(M[ix(a,t)])return 1;return 0;},cov=(M,l,s,e,ix)=>{let n=0,t=0;for(let b=s;b<=e;b++){t++;n+=has(M,l,b,ix);}return t?n/t:0;};
+  const X0=C[0].a,X1=C[C.length-1].b,Y0=R[0].a,Y1=R[R.length-1].b;R=R.filter(l=>cov(A,l,X0,X1,hx)>.18);C=C.filter(l=>cov(B,l,Math.max(0,Y0),Y1,vx)>.18);if(R.length<2||C.length<2)return null;
+  const nr=R.length-1,nc=C.length-1;if(nr*nc<4)return null;const U=Array.from({length:nr*nc},(_,i)=>i),f=i=>U[i]===i?i:U[i]=f(U[i]);let bo=0,tot=0;
+  for(let r=0;r<nr;r++)for(let q=0;q<nc;q++){const i=r*nc+q;if(q){tot++;if(cov(B,C[q],R[r].b+3,R[r+1].a-3,vx)>.55)bo++;else U[f(i)]=f(i-1);}if(r){tot++;if(cov(A,R[r],C[q].b+3,C[q+1].a-3,hx)>.55)bo++;else U[f(i)]=f(i-nc);}}
+  if(bo<tot*.4)return null;const G=new Map();
+  for(let r=0;r<nr;r++)for(let q=0;q<nc;q++){const i=f(r*nc+q),b=G.get(i)||{x0:1e9,y0:1e9,x1:0,y1:0,s:0};b.s+=(C[q+1].a-C[q].b)*(R[r+1].a-R[r].b);b.x0=Math.min(b.x0,C[q].b);b.y0=Math.min(b.y0,R[r].b);b.x1=Math.max(b.x1,C[q+1].a);b.y1=Math.max(b.y1,R[r+1].a);G.set(i,b);}
+  /* le blanc autour du tableau n'est pas une case (son contour n'est pas un rectangle) */
+  const L=[...G.values()].filter(b=>b.x1-b.x0>12&&b.y1-b.y0>9&&(b.x1-b.x0)*(b.y1-b.y0)<b.s*1.35).map(b=>({x:(b.x0+2)/w,y:(b.y0+2)/h,w:(b.x1-b.x0-3)/w,h:(b.y1-b.y0-3)/h}));return L.length>=4&&L.length<=240?L:null;
+}
+/* lignes d'une case → un cadre, ou plusieurs si la case est un long texte (un mot à retrouver, pas un paragraphe) */
+function frames(R,b){const O=[];let q=[];const put=()=>{if(!q.length)return;const t=say1(q),x=Math.min(...q.map(r=>r.x)),y=Math.min(...q.map(r=>r.y));if(real(t))O.push(ripe({t,x,y,w:Math.max(...q.map(r=>r.r))-x,h:Math.max(...q.map(r=>r.b))-y}));q=[];};
+  const all=say1(R).length;R.forEach(r=>{if(q.length&&(/^[•▪·➢✓\-–]\s/.test(r.t)||all>110&&say1(q.concat(r)).length>80))put();q.push(r);});put();
+  if(b)O.forEach(f=>{const x2=Math.min(f.x+f.w,b.x+b.w),y2=Math.min(f.y+f.h,b.y+b.h);f.x=Math.max(f.x,b.x);f.y=Math.max(f.y,b.y);f.w=x2-f.x;f.h=y2-f.y;});return O;}
+/* tous les mots : chaque case d'un tableau, ou chaque texte du dessin */
+async function every(cv,words,note){
+  let wd=(words||[]).filter(w=>/\S/.test(w.t));const a=cv.width/cv.height,T=grid(cv);let L=[],rest=wd;
+  if(T){note('Je regarde chaque case du tableau…');let n=0;const E=[];T.forEach(b=>{const q=wd.filter(w=>inB(w,b));if(q.length)L.push(...frames(rowsOf(q),b));else E.push(b);});rest=wd.filter(w=>!T.some(b=>inB(w,b)));
+    for(const b of E){n++;const q=clean(cv,{x:b.x+b.w*.02,y:b.y+b.h*.03,w:b.w*.96,h:b.h*.94});if(!q||q.ink<.004)continue;note(`Je lis la case ${n} sur ${E.length}…`);const r=await readBox(cv,b,true).catch(e=>{if(!L.length)throw e;return {w:[]};});if(r.w.length){L.push(...frames(rowsOf(r.w),b));wd=wd.concat(r.w);}}}
+  else if(!wd.length)rest=wd=await ocr(cv,note);
+  group(rest,a).filter(g=>real(g.t)).forEach(g=>{if(g.t.length<=90)L.push(ripe(g));else L.push(...frames(rowsOf(rest.filter(w=>inB(w,g)))));});
+  return {L:dedup(L),name:'',wd,table:!!T};
+}
 const GS={type:'OBJECT',properties:{titre:{type:'STRING'},legendes:{type:'ARRAY',items:{type:'OBJECT',properties:{texte:{type:'STRING'},n:{type:'ARRAY',items:{type:'INTEGER'}},box_2d:{type:'ARRAY',items:{type:'INTEGER'}},ecrit:{type:'BOOLEAN'}},required:['texte','ecrit','box_2d']}}},required:['titre','legendes']};
 async function auto(cv,words,note){
+  /* v233 : un tableau : ses cases sont connues exactement, pas besoin d'IA */
+  if(grid(cv)){const r=await every(cv,words,note).catch(()=>null);if(r&&r.L.length>2)return r;}
   const a=cv.width/cv.height;let G=words&&words.length?group(words,a):[];const vec=G.filter(isLab).length>=2;
   if(gKey()){
     note('L’IA cherche les légendes…');const k=Math.min(1,1500/Math.max(cv.width,cv.height)),c=D.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);c.getContext('2d').drawImage(cv,0,0,c.width,c.height);
@@ -135,8 +197,8 @@ async function auto(cv,words,note){
       const b=z.box_2d;if(!Array.isArray(b)||b.length!==4)return;const y=cl(b[0]/1000,0,1),x=cl(b[1]/1000,0,1),h=cl(b[2]/1000,0,1)-y,w=cl(b[3]/1000,0,1)-x;if(w<=0||h<=0)return;R.push(z.ecrit===false?{id:nid(),x:x+w/2,y:y+h/2,w:0,h:0,t,ai:1}:ripe({t,x,y,w,h},1));});
     if(R.length)return {L:dedup(R),name:String(J.titre||'').trim().slice(0,90)};if(!vec)return {L:[],name:''};
   }
-  if(!vec)G=group(await ocr(cv,note),a);
-  return {L:dedup(G.filter(isLab).map(g=>ripe(g,1))),name:''};
+  let wd=null;if(!vec)G=group(wd=await ocr(cv,note),a);
+  return {L:dedup(G.filter(isLab).map(g=>ripe(g,1))),name:'',wd};
 }
 function dedup(R){const o=[];R.forEach(r=>{if(!o.some(q=>q.w&&r.w&&Math.max(0,Math.min(q.x+q.w,r.x+r.w)-Math.max(q.x,r.x))*Math.max(0,Math.min(q.y+q.h,r.y+r.h)-Math.max(q.y,r.y))>.5*Math.min(q.w*q.h,r.w*r.h)))o.push(r);});return order(o);}
 /* numéros dans l'ordre de lecture : colonne de gauche puis de droite si les légendes sont sur les côtés, sinon lignes */
@@ -162,12 +224,12 @@ W.kcSchemaEdit=async function(id,o){
   let sel=null,H=[],tm=0,dirty=false,peek=false;const el=box('kzs-ed');
   const save=()=>{dirty=true;clearTimeout(tm);tm=setTimeout(flush,500);},flush=async()=>{clearTimeout(tm);if(!dirty)return;dirty=false;s.up=Date.now();await DBX.put(s);},snap=()=>{H.push(JSON.stringify(s.L));if(H.length>60)H.shift();};
   el._back=async()=>{await flush();if(!s.L.length&&o.neuf){await DBX.del(s.id);}FROM=FROM||null;const A=await DBX.all();A.some(x=>!FROM||x.courseId===FROM)?relist():shut();};
-  el.innerHTML=`<header class="kzs-h"><button type="button" class="kzs-ib" data-k="back" aria-label="Retour">${ic('arrow_back')}</button><input class="fi kzs-nm" maxlength="120" aria-label="Nom du schéma" translate="no" value="${esc(s.name)}"><button type="button" class="kzs-ib" data-k="undo" aria-label="Annuler" title="Annuler">${ic('undo')}</button><button type="button" class="kzs-ib" data-k="peek" aria-label="Voir les mots dessous" title="Voir les mots dessous">${ic('visibility')}</button><button type="button" class="kzs-b g" data-k="ia">${ic('auto_awesome')}<span>Demander à l’IA</span></button><button type="button" class="kzs-b" data-k="play">${ic('play_arrow')}Réviser</button></header>
+  el.innerHTML=`<header class="kzs-h"><button type="button" class="kzs-ib" data-k="back" aria-label="Retour">${ic('arrow_back')}</button><input class="fi kzs-nm" maxlength="120" aria-label="Nom du schéma" translate="no" value="${esc(s.name)}"><button type="button" class="kzs-ib" data-k="undo" aria-label="Annuler" title="Annuler">${ic('undo')}</button><button type="button" class="kzs-ib" data-k="peek" aria-label="Voir les mots dessous" title="Voir les mots dessous">${ic('visibility')}</button><button type="button" class="kzs-b g" data-k="tout" title="Cacher tous les mots du schéma, ou toutes les cases du tableau">${ic('select_all')}<span>Tout cacher</span></button><button type="button" class="kzs-b g" data-k="ia">${ic('auto_awesome')}<span>Demander à l’IA</span></button><button type="button" class="kzs-b" data-k="play">${ic('play_arrow')}Réviser</button></header>
     <div class="kzs-m"><div class="kzs-st"></div><aside class="kzs-a"><p class="kzs-tip"></p><div class="kzs-l"></div></aside></div>`;
   const S=stage(el.querySelector('.kzs-st'),s),bx=S.bx,li=el.querySelector('.kzs-l'),tip=el.querySelector('.kzs-tip');OFF=()=>{S.off();flush();};
   const DEF='Trace un cadre sur un mot pour le cacher, ou clique sur le dessin pour poser un point. Deux réponses possibles : sépare-les avec « / ».';tip.textContent=o.msg||DEF;tip.classList.toggle('ia',!!o.msg);
-  function draw(focus){bx.querySelectorAll('.kzs-k').forEach(n=>n.remove());let n=0;bx.insertAdjacentHTML('beforeend',s.L.map(l=>{const q=(l.t||'').trim();if(q)n++;return `<div class="kzs-k${l.w?'':' pt'}${l.id===sel?' on':''}${q?'':' mute'}" data-i="${l.id}" style="${at(l)}"><span translate="no">${q?n:''}</span>${l.id===sel&&l.w?'<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i>':''}</div>`;}).join(''));bx.classList.toggle('peek',peek);
-    n=0;li.innerHTML=s.L.map(l=>{const q=(l.t||'').trim();if(q)n++;return `<div class="${l.id===sel?'on':''}" data-r="${l.id}"><b>${q?n:'–'}</b><input class="fi" value="${esc(l.t)}" placeholder="Le mot (vide = seulement caché)" aria-label="Légende" translate="no" autocomplete="off"><button type="button" class="kzs-ib" data-x="${l.id}" aria-label="Enlever">${ic('delete')}</button></div>`;}).join('')||'<p class="kzs-e">Aucune légende pour l’instant.</p>';
+  function draw(focus){bx.querySelectorAll('.kzs-k').forEach(n=>n.remove());let n=0;bx.insertAdjacentHTML('beforeend',s.L.map(l=>{const q=(l.t||'').trim();if(q)n++;return `<div class="kzs-k${l.w?'':' pt'}${l.id===sel?' on':''}${q?'':' mute'}" data-i="${l.id}" style="${at(l)}"><span translate="no">${q?n:'?'}</span>${l.id===sel&&l.w?'<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i>':''}</div>`;}).join(''));bx.classList.toggle('peek',peek);
+    n=0;li.innerHTML=s.L.map(l=>{const q=(l.t||'').trim();if(q)n++;return `<div class="${l.id===sel?'on':''}" data-r="${l.id}"><b>${q?n:'–'}</b><input class="fi" value="${esc(l.t)}" placeholder="${l.v?'Mot pas lu : écris-le':'Je lis le mot…'}" aria-label="Légende" translate="no" autocomplete="off"><button type="button" class="kzs-ib" data-x="${l.id}" aria-label="Enlever">${ic('delete')}</button></div>`;}).join('')||'<p class="kzs-e">Aucune légende pour l’instant.</p>';
     el.querySelector('[data-k=undo]').disabled=!H.length;if(sel){const r=li.querySelector(`[data-r="${sel}"]`);if(r){r.scrollIntoView({block:'nearest'});if(focus){const i=r.querySelector('input');i.focus({preventScroll:true});i.select();}}}}
   const mark=()=>{bx.querySelectorAll('.kzs-k').forEach(n=>n.classList.toggle('on',n.dataset.i===sel));li.querySelectorAll('[data-r]').forEach(n=>n.classList.toggle('on',n.dataset.r===sel));};
   draw();
@@ -179,18 +241,28 @@ W.kcSchemaEdit=async function(id,o){
     bx.onpointerup=bx.onpointercancel=v=>{bx.onpointermove=bx.onpointerup=bx.onpointercancel=null;const p=P(v);if(g)g.remove();
       if(l){if(mv){H.push(bef);save();}draw(!mv);return;}if(v.type==='pointercancel')return;
       if(!mv&&sel){sel=null;draw();return;}
-      const w=Math.abs(p[0]-p0[0]),hh=Math.abs(p[1]-p0[1]);H.push(bef);const N=mv&&w*b.width>7&&hh*b.height>7?{id:nid(),x:Math.min(p[0],p0[0]),y:Math.min(p[1],p0[1]),w,h:hh,t:''}:{id:nid(),x:p0[0],y:p0[1],w:0,h:0,t:''};s.L.push(N);sel=N.id;save();draw(true);if(N.w)guessIn(N);};};
+      const w=Math.abs(p[0]-p0[0]),hh=Math.abs(p[1]-p0[1]);H.push(bef);const N=mv&&w*b.width>7&&hh*b.height>7?{id:nid(),x:Math.min(p[0],p0[0]),y:Math.min(p[1],p0[1]),w,h:hh,t:''}:{id:nid(),x:p0[0],y:p0[1],w:0,h:0,t:''};if(!N.w)N.v=1;s.L.push(N);sel=N.id;save();draw(true);if(N.w)guessIn(N);};};
   /* le mot sous le cadre est lu tout seul */
-  async function guessIn(N){try{const im=bx.querySelector('img'),x=N.x*im.naturalWidth,y=N.y*im.naturalHeight,w=N.w*im.naturalWidth,h=N.h*im.naturalHeight,c=D.createElement('canvas');c.width=w+24;c.height=h+24;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,x,y,w,h,12,12,w,h);const R=await ocr(c,()=>{}),t=group(R,c.width/c.height).map(q=>q.t).join(' ').trim();if(t&&!N.t&&s.L.includes(N)){N.t=t.slice(0,90);save();const i=li.querySelector(`[data-r="${N.id}"] input`);if(i&&!i.value){i.value=N.t;if(D.activeElement===i)i.select();num();}}}catch(e){}}
-  const num=()=>{let n=0;s.L.forEach(l=>{const q=(l.t||'').trim();if(q)n++;const k=bx.querySelector(`.kzs-k[data-i="${l.id}"]`),r=li.querySelector(`[data-r="${l.id}"] b`);if(k){k.firstChild.textContent=q?n:'';k.classList.toggle('mute',!q);}if(r)r.textContent=q?n:'–';});};
-  let ty=0;li.oninput=e=>{const r=e.target.closest('[data-r]'),l=s.L.find(x=>x.id===r.dataset.r);if(ty!==l.id){snap();ty=l.id;el.querySelector('[data-k=undo]').disabled=false;}l.t=e.target.value;delete l.ai;num();save();};
+  /* v233 : d'abord les mots du PDF (exacts), sinon l'image lue de près (agrandie, remise en noir sur blanc) */
+  let CV=null;const cvs=()=>CV||(CV=cvOf(s));
+  async function guessIn(N){let t='';try{const q=(s.wd||[]).filter(w=>inB(w,N));t=say1(rowsOf(q));if(!real(t))t=(await readBox(await cvs(),N)).t;}catch(e){}
+    if(!s.L.includes(N))return;N.v=1;if(t&&!N.t)N.t=t.slice(0,200);save();const i=li.querySelector(`[data-r="${N.id}"] input`);if(i){if(!i.value)i.value=N.t;i.placeholder='Mot pas lu : écris-le';if(D.activeElement===i&&N.t)i.select();}num();}
+  /* cadres sans mot d'un schéma déjà fait : relus tout seuls à l'ouverture */
+  (async()=>{const E=s.L.filter(l=>l.w&&!(l.t||'').trim()&&!l.v);if(!E.length)return;const n0=E.length;for(const l of E){if(!el.isConnected)return;if(s.L.includes(l)&&!l.t)await guessIn(l);}const n=E.filter(l=>l.t).length;if(n&&el.isConnected){tip.className='kzs-tip ia';tip.textContent=`J’ai relu ${pl(n0,'cadre')} sans mot : ${n===n0?'tous ont leur mot':pl(n,'mot trouvé','mots trouvés')}. Vérifie-les.`;}})();
+  /* ajoute des cadres sans toucher à ceux d'avant ; un cadre sans mot prend le mot trouvé dessous */
+  function merge(R){const over=(l,n)=>l.w&&n.w&&(Math.max(0,Math.min(l.x+l.w,n.x+n.w)-Math.max(l.x,n.x))*Math.max(0,Math.min(l.y+l.h,n.y+n.h)-Math.max(l.y,n.y)))>.35*Math.min(l.w*l.h,n.w*n.h);
+    const bef=JSON.stringify(s.L);let f=0;const N=R.filter(n=>{const o=s.L.find(l=>over(l,n)||(!l.w&&inB({x:l.x,y:l.y,w:0,h:0},n)));if(o&&!(o.t||'').trim()&&n.t){o.t=n.t;o.v=1;f++;}return !o;});if(N.length||f){H.push(bef);s.L=order(s.L.concat(N));save();draw();}return {n:N.length,f};}
+  const num=()=>{let n=0;s.L.forEach(l=>{const q=(l.t||'').trim();if(q)n++;const k=bx.querySelector(`.kzs-k[data-i="${l.id}"]`),r=li.querySelector(`[data-r="${l.id}"] b`);if(k){k.firstChild.textContent=q?n:'?';k.classList.toggle('mute',!q);}if(r)r.textContent=q?n:'–';});};
+  let ty=0;li.oninput=e=>{const r=e.target.closest('[data-r]'),l=s.L.find(x=>x.id===r.dataset.r);if(ty!==l.id){snap();ty=l.id;el.querySelector('[data-k=undo]').disabled=false;}l.t=e.target.value;l.v=1;delete l.ai;num();save();};
   li.addEventListener('focusin',e=>{const r=e.target.closest('[data-r]');ty=0;if(r&&sel!==r.dataset.r&&e.target.matches('input')){sel=r.dataset.r;mark();const n=bx.querySelector('.kzs-k.on');if(n)S.see(n);}});
   el.querySelector('.kzs-nm').oninput=e=>{s.name=e.target.value.trim()||'Mon schéma';save();};
   const undo=()=>{if(H.length){s.L=JSON.parse(H.pop());ty=0;save();draw();}},rm=i=>{snap();s.L=s.L.filter(l=>l.id!==i);if(sel===i)sel=null;save();draw();};
   el._key=e=>{const inp=e.target.matches&&e.target.matches('input');if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!inp){undo();return true;}if(!inp&&sel&&(e.key==='Delete'||e.key==='Backspace')){rm(sel);return true;}if(e.key==='Escape'&&sel){if(inp)e.target.blur();sel=null;mark();return true;}if(inp&&e.key==='Enter'&&li.contains(e.target)){const n=e.target.closest('[data-r]').nextElementSibling;if(n)n.querySelector('input').focus();else e.target.blur();return true;}return false;};
   el.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(b.dataset.x)return rm(b.dataset.x);if(k==='back')el._back();else if(k==='undo')undo();else if(k==='peek'){peek=!peek;b.classList.toggle('on',peek);bx.classList.toggle('peek',peek);}
     else if(k==='play'){if(!DBX.asks(s).length){say('Écris au moins une légende','info');return;}await flush();W.kcSchemaPlay(s.id);}
-    else if(k==='ia'){if(!gKey())await W.KAI.openKeyDialog();if(!el.isConnected)return;b.disabled=true;tip.className='kzs-tip ia';tip.textContent='Je regarde le schéma…';try{const im=bx.querySelector('img'),c=D.createElement('canvas');c.width=s.w;c.height=s.h;c.getContext('2d').drawImage(im,0,0,s.w,s.h);const R=await auto(c,null,t=>{tip.textContent=t;});const N=R.L.filter(n=>!s.L.some(l=>norm(l.t)===norm(n.t)||(l.w&&n.w&&Math.abs(l.x+l.w/2-n.x-n.w/2)<Math.max(l.w,n.w)*.5&&Math.abs(l.y+l.h/2-n.y-n.h/2)<Math.max(l.h,n.h)*.6)));if(!el.isConnected)return;if(N.length){snap();s.L=s.L.concat(N);save();draw();}tip.textContent=N.length?`J’ai ajouté ${pl(N.length,'légende')}, sans toucher aux tiennes. Vérifie-les.`:'Je ne vois rien à ajouter.';}catch(x){tip.textContent=x.message;}b.disabled=false;}};
+    else if(k==='ia'||k==='tout'){if(k==='ia'&&!gKey())await W.KAI.openKeyDialog();if(!el.isConnected)return;b.disabled=true;tip.className='kzs-tip ia';tip.textContent='Je regarde le schéma…';try{const nt=t=>{tip.textContent=t;},R=await (k==='tout'?every:auto)(await cvs(),s.wd,nt);if(!el.isConnected)return;if(R.wd&&!s.wd)s.wd=pack(R.wd);
+      const m=merge(k==='tout'?R.L:R.L.filter(n=>!s.L.some(l=>(l.t||'').trim()&&norm(l.t)===norm(n.t)&&Math.abs(l.x-n.x)<.05&&Math.abs(l.y-n.y)<.05)));
+      tip.textContent=m.n||m.f?`${m.n?`J’ai ajouté ${pl(m.n,'légende')}, sans toucher aux tiennes.`:''}${m.f?` ${pl(m.f,'mot')} complété${m.f>1?'s':''}.`:''} Vérifie-les.`.trim():'Je ne vois rien à ajouter.';}catch(x){tip.textContent=x.message;}b.disabled=false;}};
 };
 
 /* ───────── réviser ───────── */
@@ -205,11 +277,11 @@ W.kcSchemaPlay=async function(id,o){
   o=o||{};const s=await DBX.get(id);if(!s)return say('Ce schéma n’existe plus','err');const all=DBX.asks(s);if(!all.length)return W.kcSchemaEdit(id);
   let mode=o.mode;try{mode=mode||localStorage.getItem('kp_schema_mode')||(innerWidth<700?'choisir':'ecrire');}catch(e){}if(!MD[mode])mode='ecrire';
   const Q=o.only?all.filter(l=>o.only.has(l.id)):all,R=new Map(),t0=Date.now();let cur=Q[0].id,done=false;const num=new Map(Q.map((l,i)=>[l.id,i+1]));
-  const el=box('kzs-pl');el._back=()=>{if(R.size&&!done)finish(true);(o.back||(()=>relist()))();};
-  el.innerHTML=head(s.name,`<div class="kzs-sg" role="radiogroup" aria-label="Façon de réviser">${Object.keys(MD).map(k=>`<button type="button" role="radio" aria-checked="${k===mode}" class="${k===mode?'on':''}" data-md="${k}">${ic(MD[k][1])}<span>${MD[k][0]}</span></button>`).join('')}</div>`)+`<div class="kzs-bar"><i></i></div><div class="kzs-m"><div class="kzs-st"></div><aside class="kzs-a"></aside></div>`;
+  const el=box('kzs-pl');el._back=()=>{if(R.size&&!done)finish(true);(o.back||(o.out?shut:()=>relist()))();};
+  el.innerHTML=head(s.name,`<div class="kzs-sg" role="radiogroup" aria-label="Façon de réviser">${Object.keys(MD).map(k=>`<button type="button" role="radio" aria-checked="${k===mode}" class="${k===mode?'on':''}" data-md="${k}">${ic(MD[k][1])}<span>${MD[k][0]}</span></button>`).join('')}</div><button type="button" class="kzs-ib k233-eye" data-k="eye" aria-pressed="false" title="Montrer tous les noms" aria-label="Montrer tous les noms">${ic('visibility')}</button>`)+`<div class="kzs-bar"><i></i></div><div class="kzs-m"><div class="kzs-st"></div><aside class="kzs-a"></aside></div>`;
   const S=stage(el.querySelector('.kzs-st'),s),bx=S.bx,as=el.querySelector('.kzs-a');OFF=()=>S.off();
   const K=i=>bx.querySelector(`.kzs-k[data-i="${i}"]`);
-  bx.insertAdjacentHTML('beforeend',s.L.map(l=>{const n=num.get(l.id),q=(l.t||'').trim();return n?`<button type="button" class="kzs-k${l.w?'':' pt'}" data-i="${l.id}" style="${at(l)}"><span>${n}</span></button>`:q?'':`<div class="kzs-k mute" style="${at(l)}"></div>`;}).join(''));
+  bx.insertAdjacentHTML('beforeend',s.L.map(l=>{const n=num.get(l.id),q=(l.t||'').trim();return n?`<button type="button" class="kzs-k${l.w?'':' pt'}" data-i="${l.id}" style="${at(l)}"><span>${n}</span></button>`:q?'':`<div class="kzs-k mute" data-i="${l.id}" style="${at(l)}"></div>`;}).join(''));
   const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;},chips=sh(Q.map(l=>l.id)),L=i=>Q.find(l=>l.id===i);
   const bar=()=>{el.querySelector('.kzs-bar i').style.width=R.size/Q.length*100+'%';};
   function go(i,quiet){cur=i;bx.querySelectorAll('.kzs-k').forEach(n=>n.classList.toggle('on',n.dataset.i===i));const k=K(i);if(k)S.see(k);if(mode==='ecrire'){as.querySelectorAll('[data-r]').forEach(n=>n.classList.toggle('on',n.dataset.r===i));const x=as.querySelector(`[data-r="${i}"] input`);if(x&&!x.readOnly&&!quiet){x.focus({preventScroll:true});x.closest('[data-r]').scrollIntoView({block:'nearest'});}}else if(mode==='deviner')guess();}
@@ -242,6 +314,8 @@ W.kcSchemaPlay=async function(id,o){
   el._key=e=>{const inp=e.target.matches&&e.target.matches('input');if(inp&&e.key==='Enter'){check(e.target.closest('[data-r]').dataset.r);return true;}if(mode==='deviner'&&!inp){if(e.code==='Space'||e.key==='Enter'){K(cur).dataset.s?yes(1):show();return true;}if(e.key==='ArrowRight'||e.key==='o'){yes(1);return true;}if(e.key==='ArrowLeft'||e.key==='n'){yes(0);return true;}}return false;};
   as.addEventListener('focusin',e=>{const r=e.target.closest('[data-r]');if(r&&e.target.matches('input')&&cur!==r.dataset.r&&!done)go(r.dataset.r);});
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k,d=b.dataset;
+    if(k==='eye'){const on=bx.classList.toggle('k233-see'),t=on?'Cacher tous les noms':'Montrer tous les noms';b.setAttribute('aria-pressed',on);b.title=t;b.setAttribute('aria-label',t);b.classList.toggle('on',on);b.innerHTML=ic(on?'visibility_off':'visibility');
+      bx.querySelectorAll('.kzs-k.pt').forEach(n=>{const q=n.querySelector('.k233-nm');if(q)q.remove();if(on){const l=s.L.find(x=>x.id===n.dataset.i);if(l&&l.t)n.insertAdjacentHTML('beforeend',`<em class="k233-nm" translate="no">${esc(l.t)}</em>`);}});return;}
     if(k==='back')el._back();else if(d.md){if(d.md===mode)return;try{localStorage.setItem('kp_schema_mode',d.md);}catch(x){}if(R.size&&!done)finish(true);W.kcSchemaPlay(s.id,Object.assign({},o,{mode:d.md}));}
     else if(d.i){if(done)return;if(mode==='deviner'&&d.i===cur&&!R.has(cur)&&!b.dataset.s){show();return;}if(!R.has(d.i))go(d.i);}
     else if(d.c){if(!d.no)put(d.c,cur);}else if(k==='show')show();else if(d.y)yes(+d.y);
@@ -251,8 +325,11 @@ W.kcSchemaPlay=async function(id,o){
     else if(k==='fin')finish();else if(k==='bad')W.kcSchemaPlay(s.id,Object.assign({},o,{only:new Set(as._bad.map(l=>l.id))}));else if(k==='again')W.kcSchemaPlay(s.id,Object.assign({},o,{only:null}));else if(k==='edit')W.kcSchemaEdit(s.id);};
 };
 /* une zone entourée dans le lecteur PDF → schéma (kc-pdf-lecteur.js, bouton « Schéma ») ; r = [x0,y0,x1,y1] */
-W.kcSchemaZone=async function(pg,r){const cv=pg.querySelector('canvas:not(.k91-bdc)');if(!cv||!cv.width)return say('Trace le cadre sur une page du PDF','err');const w=(r[2]-r[0])*cv.width,h=(r[3]-r[1])*cv.height,c=D.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);c.getContext('2d').drawImage(cv,r[0]*cv.width,r[1]*cv.height,w,h,0,0,c.width,c.height);let words=null,course=null;
+W.kcSchemaZone=async function(pg,r){let cv=pg.querySelector('canvas:not(.k91-bdc)');if(!cv||!cv.width)return say('Trace le cadre sur une page du PDF','err');let w=(r[2]-r[0])*cv.width,h=(r[3]-r[1])*cv.height,c=D.createElement('canvas');
+  /* v233 : image redessinée nette depuis le PDF (avant : celle de l'écran, floue quand le panneau est petit) */
+  if(w<1500)try{const d=pg.dataset.doc,V=W._caView&&W._caView(),pdf=d==='study'?W._kstDebug.ST.pdf:V.pdf[d],q=await pdf.getPage(+pg.dataset.p),v0=q.getViewport({scale:1}),k=Math.min(4.5,1700/((r[2]-r[0])*v0.width),1700/((r[3]-r[1])*v0.height)),v=q.getViewport({scale:k}),z=D.createElement('canvas');z.width=Math.round(v.width);z.height=Math.round(v.height);if(z.width*z.height<3e7&&Math.abs(z.width/z.height-cv.width/cv.height)<.03){await q.render({canvasContext:z.getContext('2d'),viewport:v}).promise;cv=z;w=(r[2]-r[0])*cv.width;h=(r[3]-r[1])*cv.height;}}catch(e){console.warn('[schéma] image nette',e&&e.message);}
+  c.width=Math.round(w);c.height=Math.round(h);c.getContext('2d').drawImage(cv,r[0]*cv.width,r[1]*cv.height,w,h,0,0,c.width,c.height);let words=null,course=null;
   try{const T=await W._k91.pageText(pg.dataset.doc,+pg.dataset.p);words=T.words.map(q=>({t:q.t,x:(q.x0-r[0])/(r[2]-r[0]),y:(q.y0-r[1])/(r[3]-r[1]),w:(q.x1-q.x0)/(r[2]-r[0]),h:(q.y1-q.y0)/(r[3]-r[1])})).filter(q=>q.x>-.01&&q.y>-.01&&q.x+q.w<1.01&&q.y+q.h<1.01);}catch(e){}
-  try{course=typeof curC!=='undefined'&&courses.some(x=>x.id===curC)?curC:null;}catch(e){}FROM=course;W.kcSchemaNew({course,canvas:c,words});};
-W._kcSc={auto,group,isLab,judge,ocr,figure,pdfWords,order};
+  const src=W.kcSchema.srcOf(pg);if(src)src.r=r.map(v=>+v.toFixed(4));try{course=W.kcSchema.courseAt(pg);}catch(e){}FROM=course;IDS=null;W.kcSchemaNew({course,canvas:c,words,src});};
+W._kcSc={every,grid,readBox,frames,auto,group,isLab,judge,ocr,figure,pdfWords,order};
 })();
