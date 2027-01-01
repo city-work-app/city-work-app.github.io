@@ -867,7 +867,7 @@ function computeHits(q){
   if(ST.own&&ST.hits.length&&!ST.hits[0].manual&&ST.outOk!==q.id){   /* v150 : strictement les pages du thème de la question */
     let i=ST.hits.filter(h=>ownOk(q,h.p));if(!i.length&&ST.only)i=ST.hits.filter(h=>h.pg&&ST.only.R.some(r=>h.p>=r.a&&h.p<=r.b));   /* v154 : page écrite dans l'annale, dans un AUTRE thème que je révise aussi → on l'ouvre (le bouton dit « p. 454 · Tema 3 ») */
     if(!i.length)ST.outP=ST.hits.map(h=>h.p);ST.hits=i;}
-  if(ST.hits.length>1&&ST.hits.every(h=>h.pg)){const v=new Map(ST.hits.map(h=>[h,pgScore(q,h.p)]));ST.hits.sort((a,b)=>v.get(b)-v.get(a));}
+  if(ST.hits.length>1&&!ST.ordd&&ST.hits.every(h=>h.pg)){const v=new Map(ST.hits.map(h=>[h,pgScore(q,h.p)]));ST.hits.sort((a,b)=>v.get(b)-v.get(a));}
   if(ST.fo){if(ST.fo.id===q.id)foSet(q,ST.fo.i);else ST.fo=null;}   /* v220 : recalcul en route (images lues, IA) : la lettre cliquée reste montrée */
 }
 /* v218 : où le cours parle de CHAQUE réponse (KREF.proofs, ou l'IA quand elle a vérifié).
@@ -936,8 +936,15 @@ function pgScore(q,p){
   const e=E(),f=pIdf();if(!e||!f)return 0;const st=t=>new Set(e.toks(t||'').map(w=>w.slice(0,5))),A=st((q.answers||[])[q.correct]),Q=st(q.question),W=st(ST.rec.segs.filter(s=>s.p===p&&!s.user&&!s.hl).map(s=>s.t).join(' '));
   let v=0;W.forEach(w=>{if(A.has(w))v+=2*f(w);else if(Q.has(w))v+=.5*f(w);});return v;
 }
+/* v234 : pages écrites dans l'annale : lues ensemble (KREF.pagesPick), la page qui prouve la réponse d'abord ; rien de surligné sur une page qui ne prouve rien */
+function pgHits(q,cp,lk){
+  const K=window.KREF,X=K?K.pagesPick(q,ST.rec.segs,cp,{ok:p=>ownOk(q,p)}):cp.slice(0,4).map(p=>({p}));
+  if(lk&&!X.some(x=>x.h))return;   /* page reliée où rien ne ressort : on garde le passage relié */
+  X.forEach((x,k)=>{if(x.h)kHit(x.h,90-k,x.more?{weak:true,alt:true}:{pg:true});else ST.hits.push({p:x.p,y:0,ids:[],sc:90-k,pg:true,none:true});});
+  ST.ordd=1;ST.weak=!X[0].sure;
+}
 function computeHits0(q){
-  ST.hits=[];ST.hi=0;ST.weak=false;ST.abs=0;ST.cut={};
+  ST.ordd=0;ST.hits=[];ST.hi=0;ST.weak=false;ST.abs=0;ST.cut={};
   if(!ST.rec||!ST.rec.segs)return;
   const segs=ST.rec.segs,links=(ST.rec.links||{})[q.id];
   if(links&&links.length){const ids=links.filter(id=>segById(id));if(ids.length){ST.hits=groupHits(ids.map(id=>({i:segs.findIndex(s=>s.id===id),sc:99})),true);return;}}
@@ -945,22 +952,18 @@ function computeHits0(q){
   /* v96 : la question dit la page du cours (« Cours : p. 604 ») → on la suit, sans chercher ailleurs
      v117 : dans cette page, les phrases choisies comme dans Cours ↔ Annales (bonne réponse ×2, mots rares, titres écartés),
      puis seulement leurs lignes utiles. Mesuré sur PPG II : bonne ligne 39 % → 60 %, « que des lignes fausses » 60 % → 37 %. */
-  const cp=refPages(q),K=window.KREF,lm=lmOf(q);
+  const cp0=refPages(q),K=window.KREF,lm=lmOf(q),lk0=(ST.rec.ai||{})[q.id];
+  /* v234 : pages écrites toutes hors du thème alors que Cours ↔ Annales a relié la question : ces numéros viennent d'une autre version du cours */
+  const cp=cp0.length&&(ST.rec.sure||{})[q.id]===1&&lk0&&lk0.length&&!cp0.some(p=>ownOk(q,p))?[]:cp0;
   if(lm&&lm.h){const hs=lm.h.filter(h=>h.ids.some(segById));if(hs.length){hs.forEach((h,k)=>kHit(h,95-k,{llm:true}));return;}}
   if(cp.length){
-    let weak=false;
-    cp.slice(0,4).forEach((p,k)=>{
-      const r=K&&K.pick(q,segs,{pages:[p]}),ok=r&&r.c>=.12;
-      if(ok){r.hits.forEach(h=>kHit(h,90-k,{pg:true}));if(!r.hits[0].sure)weak=true;}
-      else{weak=true;ST.hits.push({p,y:0,ids:[],sc:90-k,pg:true,none:true});}   /* rien de sûr sur cette page : on l'ouvre, sans surligner une ligne au hasard */
-    });
-    ST.weak=weak;return;
+    pgHits(q,cp);return;
   }
   const s0=(ST.rec.sure||{})[q.id],sr=s0===1&&!pgTrust()?0:s0,ai=s0===1&&!sr?null:(ST.rec.ai||{})[q.id];
   if(ai&&ai.length){const ids=ai.filter(id=>{const s=segById(id);return s&&(sr||ownOk(q,s.p));});
-    if(ids.length&&sr===1&&K){const r=K.pick(q,segs,{pages:[...new Set(ids.map(id=>segById(id).p))]});if(r&&r.c>=.12){r.hits.forEach((h,k)=>kHit(h,50-k,{pg:true}));return;}}
+    if(ids.length&&sr===1&&K){pgHits(q,[...new Set(ids.map(id=>segById(id).p))],1);if(ST.hits.length)return;}
     if(ids.length){ST.hits=groupHits(ids.map((id,k)=>({i:segs.findIndex(s=>s.id===id),sc:50-k})),false);ST.hits.forEach(h=>{if(sr)h.pg=true;else h.ai=true;});cutHits(q);return;}}
-  const r=K&&K.pick(q,segs,{ok:p=>ownOk(q,p)});if(!r||r.c<.12)return;
+  const r=K&&K.pick(q,segs,{ok:p=>ownOk(q,p)});if(!r||!K.good(r))return;
   r.hits.slice(0,3).forEach((h,k)=>kHit(h,80-k,{weak:!h.sure}));
   /* v202 : pas sûr → les 2 autres pages les plus probables sont proposées aussi (bonne page parmi les boutons : 60 % → 78 % sur 2 803 questions) */
   if(!r.hits[0].sure){const seen=new Set(r.hits.map(h=>h.p));let n=0;r.R.slice(0,30).forEach(x=>{if(n>=2||seen.has(x.u.p)||!K.isC(x.u)||!(x.pr>=.05))return;seen.add(x.u.p);n++;K.toHit([x.u],0,false).forEach(h=>kHit(h,60-n,{weak:true,alt:true}));});}

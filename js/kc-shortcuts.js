@@ -252,8 +252,20 @@ function notesKey(e){
 }
 /* un clic dans un lecteur (YouTube, Spotify) lui donne le clavier : on le reprend, sinon la touche n'arrive jamais au site */
 window.addEventListener('blur',()=>setTimeout(()=>{const a=document.activeElement;if(a&&a.tagName==='IFRAME'&&!document.fullscreenElement&&window.kcNotesOk&&window.kcNotesOk())try{a.blur();window.focus();}catch(e){}},900));
+/* v234 : un bouton cliqué à la souris gardait le clavier : à la touche suivante (Y pour liker…), le navigateur l'entourait comme si on l'avait choisi.
+   Dès qu'une touche sert à autre chose, ce bouton rend le clavier. Tab, flèches et fenêtres : rien ne change. */
+let mFoc=null,mAt=-1e4;
+window.addEventListener('pointerdown',()=>{mAt=performance.now();mFoc=null;},true);
+window.addEventListener('focusin',e=>{mFoc=performance.now()-mAt<700?e.target:null;},true);
+function freeFoc(e){
+  const a=document.activeElement;if(!mFoc||a!==mFoc||inField(a)||e.key==='Tab')return;
+  if(!a.matches('button,a,summary,label,[role=button],[role=radio],[role=tab],[tabindex]')||a.closest('[role=menu],[role=listbox],[role=dialog],.mdbg'))return;
+  if(/^(Enter| |Escape|Arrow.*|Home|End|Page.*)$/.test(e.key)&&document.body.dataset.screen!=='quiz')return;
+  mFoc=null;a.blur();
+}
 window.addEventListener('keydown',e=>{
   if(REC){recKey(e);return;}
+  freeFoc(e);
   if(notesKey(e))return;
   if(inField(e.target)||$('kc-dlg')||$('kiv')||$('k133-keys')||document.querySelector('.mdbg.open'))return;
   const scr=document.body.dataset.screen,inQuiz=scr==='quiz'&&!!g('session');

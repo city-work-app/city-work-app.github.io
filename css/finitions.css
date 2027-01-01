@@ -2098,3 +2098,29 @@ body.kqh-mex :is(#k232-ex,#k137-L .k232-xq),body.kqh-mxp :is(#k232-no,#k137-L .k
 .k233-see .kzs-k.ok:not(.pt){box-shadow:inset 0 0 0 2px #14b870!important}.k233-see .kzs-k.ko:not(.pt){box-shadow:inset 0 0 0 2px #e5394f!important}.k233-see .kzs-k.mi:not(.pt){box-shadow:inset 0 0 0 2px #e08a00!important}
 .k233-nm{position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);padding:2px 7px;border-radius:6px;background:#17348f;color:#fff;font:600 12.5px/1.3 var(--kc-font);white-space:nowrap}
 @media(max-width:560px){.kzs-ed .kzs-h{gap:4px;padding-right:12px}.kzs-ed .kzs-h .kzs-b{padding:0;width:44px;justify-content:center;font-size:0}.kzs-ed .kzs-h .kzs-b .ms{font-size:21px}.kzs-ed .kzs-h .kzs-b>span:not(.ms){display:none}}
+
+/* ▌ v234 : accueil : la rangée coupée par le bas de l'écran se voit en entier (homeFit, kc-annoter.js) */
+#kh-grid.k234-a{row-gap:14px!important}
+#kh-grid.k234-a>.kh-card{padding:17px 20px;gap:12px}
+#kh-grid.k234-a .kh-mode{padding:13px 16px;gap:10px}
+#kh-grid.k234-a .kh-subjects{gap:10px}
+#kh-grid.k234-a .kh-act{height:var(--k234-h,168px)}
+#kh-grid.k234-b .kh-mode{flex-direction:row;align-items:center;gap:12px}
+#kh-grid.k234-b .kh-mode>div:last-child{min-width:0}
+#kh-grid.k234-b .kh-mode>div:last-child>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#kh-grid.k234-b .kh-mode-top>:not(:first-child){display:none}
+#kh-grid.k234-b .kh-subject{gap:4px}
+#kh-grid.k234-b .kh-act-stats{padding-top:10px}
+
+/* ▌ v234 : cartes avec aperçu (Annales, Mes PDF) : seul le titre partage sa ligne avec les boutons ; questions, cours relié et étiquettes prennent
+   toute la largeur dessous. L'étoile est posée sur l'aperçu : au survol, elle ne pousse plus le titre. */
+.k178-tl .k144-tw{min-width:0;max-width:100%;box-sizing:border-box}
+.k178-tl .k144-tw>span:last-child{overflow:hidden;text-overflow:ellipsis}
+@media (min-width:641px){
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k178-tt{display:contents}
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k178-tt>b{order:1;flex:1 1 0;min-width:0;align-self:flex-start;margin-top:12px;padding-left:6px}
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k178-tt>b>span:first-child{-webkit-line-clamp:3}
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k178-tt>small{order:3;flex:0 0 100%;box-sizing:border-box;padding:0 6px}
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k178-tt>:not(b):not(small){order:4;margin:8px 0 0 6px;max-width:calc(100% - 12px)}
+  .k178-g>.k178-tl.k227-t:not(.k178-rows .k178-tl)>.k224-st{position:absolute;top:14px;left:14px;z-index:1;width:32px;height:32px;margin:0;border-radius:50%;background:var(--kc-surface);box-shadow:0 1px 6px rgba(0,0,0,.3)}
+}

@@ -101,23 +101,13 @@ function who(N){
     const L=el.querySelector('.kzs-ld');el.querySelectorAll('.kzs-2 button').forEach(x=>{x.disabled=true;});let R={L:[]},msg='';
     if(k!=='moi'){L.innerHTML='<i></i><span>Je regarde le schéma…</span>';try{R=await (k==='tout'?every:auto)(N.cv,N.words,t=>{const s=L.querySelector('span');if(s)s.textContent=t;});}catch(x){msg=x.message;}
       if(!$('kzs')||!L.isConnected)return;if(!R.L.length&&!gKey()){el.querySelectorAll('.kzs-2 button').forEach(x=>{x.disabled=false;});L.innerHTML='Je ne trouve pas de mots dans cette image. L’IA de Google sait reconnaître les structures : <button type="button" class="kzs-lk" data-k="gk">l’activer gratuitement</button>.';return;}}
-    const bl=await new Promise(r=>N.cv.toBlob(r,'image/jpeg',.9)),s={id:nid(),name:(N.name||R.name||(N.course?cName(N.course):'')||'Mon schéma').slice(0,120),courseId:N.course,img:await bl.arrayBuffer(),mt:'image/jpeg',w:N.cv.width,h:N.cv.height,L:R.L,by:k==='moi'?'main':'ia',wd:pack(R.wd||N.words),src:N.src||null,at:Date.now(),up:Date.now(),stat:null};
+    const bl=await new Promise(r=>N.cv.toBlob(r,'image/jpeg',.9)),s={id:nid(),name:(N.name||R.name||(N.course?cName(N.course):'')||'Mon schéma').slice(0,120),courseId:N.course,img:await bl.arrayBuffer(),mt:'image/jpeg',w:N.cv.width,h:N.cv.height,L:R.L,by:k==='moi'?'main':'ia',wd:pack(R.wd||N.words),src:N.src||null,dv:234,at:Date.now(),up:Date.now(),stat:null};
     await DBX.put(s);W.kcSchemaEdit(s.id,{neuf:1,msg:k==='moi'?'':R.L.length?`J’ai placé ${pl(R.L.length,'légende')}. Vérifie : clique sur un cache pour corriger le mot, le déplacer ou l’enlever.`:(msg||'Je n’ai rien trouvé de sûr.')+' Entoure les mots à la main.'});};
 }
 
 /* mots lus (PDF ou image), gardés avec le schéma : le mot d'un nouveau cadre est alors exact et immédiat */
 const pack=w=>w&&w.length?w.slice(0,1500).map(q=>({t:q.t,x:+q.x.toFixed(4),y:+q.y.toFixed(4),w:+q.w.toFixed(4),h:+q.h.toFixed(4)})):null;
 /* ───────── placement automatique ───────── */
-/* mots voisins → étiquettes (même ligne, puis lignes empilées) ; en fractions, a = largeur/hauteur de l'image */
-function group(Wd,a){
-  const O=[...Wd].sort((p,q)=>p.y-q.y||p.x-q.x),L=[];
-  O.forEach(w=>{const l=L.filter(l=>Math.abs((l.y+l.h/2)-(w.y+w.h/2))<Math.min(l.h,w.h)*.5&&Math.max(l.h,w.h)/Math.min(l.h,w.h)<1.7).find(l=>{const g=w.x>=l.x?w.x-(l.x+l.w):l.x-(w.x+w.w);return g<Math.max(l.h,w.h)/a*.62;});
-    if(!l){L.push({t:w.t,x:w.x,y:w.y,w:w.w,h:w.h,n:1,p:[w]});return;}l.p.push(w);l.p.sort((p,q)=>p.x-q.x);l.t=l.p.map((p,i)=>(i&&p.x-(l.p[i-1].x+l.p[i-1].w)>p.h/a*.12?' ':'')+p.t).join('');const x2=Math.max(l.x+l.w,w.x+w.w),y2=Math.max(l.y+l.h,w.y+w.h);l.x=Math.min(l.x,w.x);l.y=Math.min(l.y,w.y);l.w=x2-l.x;l.h=y2-l.y;});
-  L.sort((p,q)=>p.y-q.y);const G=[];
-  L.forEach(l=>{const lh=l.h,g=G.find(g=>{const gap=l.y-(g.y+g.h),al=Math.min(Math.abs(g.x-l.x),Math.abs(g.x+g.w/2-l.x-l.w/2),Math.abs(g.x+g.w-l.x-l.w))*a;return gap>-lh*.4&&gap<lh*.42&&al<lh*.7&&Math.abs(g.lh-lh)<lh*.3;});
-    if(!g){G.push(Object.assign({lh,k:1},l));return;}g.t+=(/-$/.test(g.t)?'':' ')+l.t;g.k++;const x2=Math.max(g.x+g.w,l.x+l.w);g.x=Math.min(g.x,l.x);g.w=x2-g.x;g.h=l.y+l.h-g.y;});
-  return G.map(g=>({t:g.t.replace(/\s+/g,' ').trim(),x:g.x,y:g.y,w:g.w,h:g.h,k:g.k}));
-}
 const isLab=g=>{const t=g.t,n=t.split(/\s+/).length;return t.length>1&&t.length<=52&&n<=7&&g.k<=3&&/\p{L}{2}/u.test(t)&&!/^(fig(ure|ura)?|img|image|tabl(e|eau|a)|source|fuente|page|p[áa]gina|sch[ée]ma|©)\b/i.test(t)&&!/https?:|www\.|\.(com|fr|es|org)\b/i.test(t)&&!/[.!?]\s+\p{Lu}/u.test(t)&&norm(t).split(' ').some(w=>w.length>2&&!/^(from|and|with|for|this|that|are|was|report|avec|dans|pour|par|sur|est|que|qui|con|para|por|como|entre)$/.test(w));};
 const ripe=(g,ai)=>{const px=.004,py=.005;return {id:nid(),x:cl(g.x-px,0,.99),y:cl(g.y-py,0,.99),w:Math.min(g.w+px*2,1-Math.max(0,g.x-px)),h:Math.min(g.h+py*2,1-Math.max(0,g.y-py)),t:g.t.replace(/^[•·\-–—:\s]+|[:;,\s]+$/g,''),ai:ai?1:0};};
 /* v233 : une seule lecture à la fois ; en espagnol, seulement l'espagnol (avant : « Parâlisis », « Vibraciôn », accents français) */
@@ -127,9 +117,51 @@ const fixA=t=>esp()?t.replace(/[âêîôûàèìòù]/gi,c=>({â:'á',ê:'é',î
 const tess=(c,psm)=>{const p=TQ.catch(()=>{}).then(async()=>{const w=await worker();await w.setParameters({tessedit_pageseg_mode:String(psm)});return (await w.recognize(c,{},{blocks:true,text:true})).data;});TQ=p;return p;};
 const linesOf=d=>d.lines||(d.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
 function worker(){if(!TW)TW=(async()=>{if(!W.Tesseract)await new Promise((ok,ko)=>{const s=D.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>ko(new Error('Il faut Internet pour lire l’image.'));D.head.appendChild(s);});const w=await W.Tesseract.createWorker(esp()?['spa','eng']:['fra','spa','eng'],1);return w;})().catch(e=>{TW=null;throw e;});return TW;}
-async function ocr(cv,note){
-  note('Je lis les mots de l’image…');const k=Math.min(2.5,Math.max(1,2000/cv.width)),c=D.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(cv,0,0,c.width,c.height);const data=await tess(c,11);
-  return linesOf(data).flatMap(l=>{const H=l.bbox.y1-l.bbox.y0;return l.words.filter(o=>o.confidence>52&&/[\p{L}\d]/u.test(o.text)).map(o=>({t:fixA(o.text),x:o.bbox.x0/c.width,y:l.bbox.y0/c.height,w:(o.bbox.x1-o.bbox.x0)/c.width,h:H/c.height}));});}
+/* z = morceau à lire, en fractions (agrandi) ; min = seulement ce qui est sûr : une ligne est gardée en entier dès qu'un de ses mots est net (jamais une étiquette à moitié) */
+async function ocr(cv,note,min,z){
+  note('Je lis les mots de l’image…');z=z||{x:0,y:0,w:1,h:1};const sw=cv.width*z.w,sh=cv.height*z.h,k=min?Math.min(4,Math.max(1,2600/sw)):Math.min(2.5,Math.max(1,2000/sw)),c=D.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);const g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(cv,z.x*cv.width,z.y*cv.height,sw,sh,0,0,c.width,c.height);const data=await tess(c,11);
+  return linesOf(data).flatMap(l=>{const H=l.bbox.y1-l.bbox.y0,ok=l.words.some(o=>o.confidence>=(min||66)&&/\p{L}{3}/u.test(o.text));if(min&&!ok)return [];
+    const hs=l.words.map(o=>o.bbox.y1-o.bbox.y0).sort((a,b)=>a-b),tilt=H>hs[hs.length>>1]*1.5;   /* ligne penchée : la hauteur de chaque mot */
+    return l.words.filter(o=>o.confidence>(ok?24:52)&&/[\p{L}\d]/u.test(o.text)).map(o=>({t:spell(fixA(o.text),o.confidence),x:z.x+o.bbox.x0/c.width*z.w,y:z.y+(tilt?o.bbox.y0:l.bbox.y0)/c.height*z.h,w:(o.bbox.x1-o.bbox.x0)/c.width*z.w,h:(tilt?o.bbox.y1-o.bbox.y0:H)/c.height*z.h,cf:o.confidence,o:l}));});}
+/* v234 : vocabulaire de l'étudiant (ses questions) : un mot d'image mal lu (« Dreccion », « Musculer ») prend l'écriture juste */
+let LEX=null;const flat=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function lex(){if(LEX)return LEX;const M=new Map();try{for(const q of questions)for(const t of [q.question].concat(q.options||[]))for(const w of String(t||'').match(/\p{L}{4,}/gu)||[]){const k=flat(w),o=M.get(k);if(o)o.n++;else M.set(k,{w:w.toLowerCase(),n:1});}}catch(e){}
+  const B=new Map();M.forEach((o,k)=>{const L=k.length;if(!B.has(L))B.set(L,[]);B.get(L).push([k,o]);});return LEX={M,B};}
+function near1(a,b,max){let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];let m=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<m)m=c[j];}if(m>max)return 9;p=c;}return p[b.length];}
+function spell(t,cf){const m=/^([^\p{L}]*)(\p{L}[\p{L}!1|]*)([^\p{L}]*)$/u.exec(t);if(!m||m[2].length<4||cf>88)return t;const w=m[2],k=flat(w),{M,B}=lex();if(!M.size)return t;let hit=M.get(k);
+  if(!hit){if(k.length<4||k.length<5&&cf>80)return t;const mx=k.length>=8?2:1;let bd=mx+1,bn=0;for(let L=k.length-1;L<=k.length+1;L++)for(const [q,o] of B.get(L)||[]){if(q[0]!==k[0])continue;if(L<5&&(o.n<3||L!==k.length))continue;const d=near1(k,q,mx);if(d<bd||d===bd&&o.n>bn){bd=d;bn=o.n;hit=o;}}if(!hit||bd>mx)return t;}
+  let r=hit.w;if(/^\p{Lu}+$/u.test(w))r=r.toUpperCase();else if(/^\p{Lu}/u.test(w))r=r[0].toUpperCase()+r.slice(1);return m[1]+r+m[3];}
+/* v234 : lignes de texte d'un dessin, cherchées par leur forme (même hauteur que les mots déjà lus), puis relues une par une, de près.
+   Avant : « Contracción » caché et « Muscular » resté visible. K = mots déjà lus, z = zone ; rend la liste complète */
+async function strokes(cv,K,z,note){
+  const big=K.filter(w=>/\p{L}{3}/u.test(w.t));if(big.length<2)return K;const h0=big.map(w=>w.h).sort((a,b)=>a-b)[big.length>>1]*cv.height;if(h0<5)return K;
+  const X=z.x*cv.width,Y=z.y*cv.height,sw=z.w*cv.width,sh=z.h*cv.height,k=Math.min(26/h0,2600/sw,2600/sh),H=h0*k;if(H<9)return K;const c=D.createElement('canvas'),w=c.width=Math.round(sw*k),h=c.height=Math.round(sh*k),g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(cv,X,Y,sw,sh,0,0,w,h);
+  /* plus foncé (ou plus clair) que le fond tout autour : marche aussi sur une image floue */
+  const d=g.getImageData(0,0,w,h).data,N=w*h,V=new Float32Array(N),I=new Float64Array((w+1)*(h+1));for(let i=0;i<N;i++)V[i]=d[i*4]*.45+d[i*4+1]*.35+d[i*4+2]*.2;for(let y=0;y<h;y++){let r=0;for(let x=0;x<w;x++){r+=V[y*w+x];I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+r;}}
+  const R=Math.round(H*.9),C=[],lg=H*2.2;
+  for(const sg of [-1,1]){const M=new Uint8Array(N);for(let y=0;y<h;y++){const y0=Math.max(0,y-R),y1=Math.min(h,y+R+1);for(let x=0;x<w;x++){const x0=Math.max(0,x-R),x1=Math.min(w,x+R+1),m=(I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0])/((x1-x0)*(y1-y0));if((V[y*w+x]-m)*sg>17)M[y*w+x]=1;}}
+    /* un trait collé à une lettre est coupé */
+    for(let y=0;y<h;y++)for(let x=0,r=0;x<=w;x++){if(x<w&&M[y*w+x])r++;else{if(r>lg)for(let i=x-r;i<x;i++)M[y*w+i]=0;r=0;}}for(let x=0;x<w;x++)for(let y=0,r=0;y<=h;y++){if(y<h&&M[y*w+x])r++;else{if(r>lg)for(let i=y-r;i<y;i++)M[i*w+x]=0;r=0;}}
+    /* lettres (ou mots flous d'un bloc) : ni trop hautes ni trop plates ; flèches et contours, plus grands, sont écartés */
+    const S=[],Q=[];for(let i=0;i<N;i++)if(M[i]===1){let x0=w,x1=0,y0=h,y1=0,n=0;S.push(i);M[i]=2;while(S.length){const q=S.pop(),x=q%w,y=q/w|0;n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){const a=x+u,b=y+v;if(a>=0&&b>=0&&a<w&&b<h&&M[b*w+a]===1){M[b*w+a]=2;S.push(b*w+a);}}}
+      const W=x1-x0+1,T=y1-y0+1,f=n/(W*T);if(T>H*.09&&T<H*1.7&&W<H*9&&W>1&&f>.14&&(T>H*.3||W<H*3)&&(W<H*1.6||T<H*.3||f<.9))Q.push({x0,x1,y0,y1,n});}
+    Q.sort((p,q)=>p.x0-q.x0);const E=[];Q.forEach(q=>{const c=(q.y0+q.y1)/2;let b=null,bd=1e9;for(const e of E){const g=q.x0-e.x1,dy=Math.abs(c-e.c);if(g<H*.95&&g>-H*.6&&dy<H*.42&&Math.max(e.y1,q.y1)-Math.min(e.y0,q.y0)<H*1.8&&Math.max(0,g)+dy*2<bd){bd=Math.max(0,g)+dy*2;b=e;}}
+      if(!b){E.push({x0:q.x0,x1:q.x1,y0:q.y0,y1:q.y1,c,n:q.n,k:1});return;}b.x1=Math.max(b.x1,q.x1);b.y0=Math.min(b.y0,q.y0);b.y1=Math.max(b.y1,q.y1);b.n+=q.n;b.k++;b.c=(b.c*(b.k-1)+c)/b.k;});
+    E.forEach(e=>{const W=e.x1-e.x0+1,T=e.y1-e.y0+1,f=e.n/(W*T);if(T>H*.6&&W>H*1.3&&f>.12&&f<.8&&(e.k>2||W>H*1.9))C.push({x:z.x+e.x0/k/cv.width,y:z.y+e.y0/k/cv.height,w:W/k/cv.width,h:T/k/cv.height,f:Math.min(1,W/H/8)});});}
+  const a=cv.width/cv.height,hit=(p,q)=>Math.min(p.x+p.w,q.x+q.w)-Math.max(p.x,q.x)>0&&Math.min(p.y+p.h*.85,q.y+q.h*.85)-Math.max(p.y+p.h*.15,q.y+q.h*.15)>0;
+  /* deux lectures du même endroit : la meilleure forme seulement */
+  const has=c=>K.some(q=>hit(c,q)),L=[],sc=c=>(has(c)?1:0)+c.f-Math.abs(c.h*cv.height/h0-.95);C.sort((p,q)=>sc(q)-sc(p)).forEach(c=>{if(L.length<60&&!L.some(q=>hit(c,q)&&Math.min(c.x+c.w,q.x+q.w)-Math.max(c.x,q.x)>c.w*.3))L.push(c);});
+  let O=K.slice(),n=0;const lo=h0/cv.height/a,ty=t=>t.replace(/^[^\p{L}\d(]+|[^\p{L}\d)%°?!.]+$/gu,'');
+  for(const c of L){n++;note(`Je relis de près : ${n} sur ${L.length}…`);const m=h0/cv.height*.28,b={x:c.x-m/a,y:c.y-m,w:c.w+2*m/a,h:c.h+2*m},q=clean(cv,b,cl(44/(c.h*cv.height),1,7));if(!q||q.ink>.5)continue;
+    const d=await tess(q.c,7),U=linesOf(d).flatMap(l=>l.words).filter(o=>/[\p{L}\d]/u.test(o.text));if(!U.length)continue;const t=U.map(o=>o.text).join(' '),cf=U.reduce((s,o)=>s+o.confidence*o.text.length,0)/U.reduce((s,o)=>s+o.text.length,0),old=O.filter(q=>hit(c,q)).sort((p,q)=>p.x-q.x);
+    const known=U.some(o=>/\p{L}{4}/u.test(o.text)&&lex().M.has(flat(ty(spell(ty(o.text),0))))),by=O.some(q=>Math.min(c.x+c.w,q.x+q.w)>Math.max(c.x,q.x)&&Math.abs(q.y+q.h/2-c.y-c.h/2)<h0/cv.height*1.7);
+    if(!/\p{L}{3}/u.test(t)||cf<(known?by?0:50:old.length?45:c.f>.45&&/\p{L}{5}/u.test(t)?60:72)||/[^\p{L}\d\s.,;:()\-–/'’!?"+%°]/u.test(t)&&cf<70&&!known)continue;
+    /* déjà lu aussi bien : on garde les mots, le cadre va jusqu'au bout de la ligne (jamais une étiquette à moitié) */
+    const ow=old.reduce((s,q)=>s+q.w,0),oc=old.length?old.reduce((s,q)=>s+(q.cf||0)*q.t.length,0)/old.reduce((s,q)=>s+q.t.length,0):0;
+    if(old.length&&ow>c.w*.72&&oc>=cf-4){const f=old[0],e=old[old.length-1];if(f.x>c.x&&f.x-c.x<lo*6){f.w+=f.x-c.x;f.x=c.x;}if(c.x+c.w>e.x+e.w&&c.x+c.w-e.x-e.w<lo*6)e.w=c.x+c.w-e.x;continue;}
+    const Z=U.map(o=>({t:spell(ty(fixA(o.text)),o.confidence),x:(q.x+(o.bbox.x0-q.p)/q.k)/cv.width,y:c.y,w:(o.bbox.x1-o.bbox.x0)/q.k/cv.width,h:Math.min(c.h,h0/cv.height*1.25),cf:o.confidence,o:c})).filter(o=>o.t);if(!Z.length)continue;
+    const e=Z[Z.length-1];e.w=Math.max(.002,c.x+c.w-e.x);Z[0].w=Math.max(.002,Z[0].x+Z[0].w-c.x);Z[0].x=c.x;O=O.filter(q=>!old.includes(q)).concat(Z);}
+  return O;}
 /* ───────── v233 : lire un cadre, trouver les cases d'un tableau, « Tous les mots » ───────── */
 const cvOf=s=>{const c=D.createElement('canvas');c.width=s.w;c.height=s.h;return new Promise((ok,ko)=>{const i=new Image();i.onload=()=>{c.getContext('2d').drawImage(i,0,0,s.w,s.h);ok(c);};i.onerror=ko;i.src=urlOf(s);});};
 const inB=(w,b)=>{const x=w.x+w.w/2,y=w.y+w.h/2;return x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h;};
@@ -149,44 +181,136 @@ function clean(cv,b,k){const x=Math.max(0,Math.round(b.x*cv.width)),y=Math.max(0
 async function readBox(cv,b,sure){const q=clean(cv,b);if(!q)return {t:'',w:[]};let best={t:'',w:[],s:0};
   for(const m of [6,7,11]){const d=await tess(q.c,m),O=linesOf(d).flatMap(l=>l.words.map(o=>({o,l}))).filter(({o})=>/[\p{L}\d]/u.test(o.text)),K=O.filter(({o})=>o.confidence>=(sure?58:38)),U=K.length||sure?K:O.filter(({o})=>/\p{L}{2}/u.test(o.text));
     const w=U.map(({o,l})=>({t:fixA(o.text.replace(/^[|_[\]{}]+|[|_[\]{}]+$/g,'')),x:(q.x+(o.bbox.x0-q.p)/q.k)/cv.width,y:(q.y+(l.bbox.y0-q.p)/q.k)/cv.height,w:(o.bbox.x1-o.bbox.x0)/q.k/cv.width,h:(l.bbox.y1-l.bbox.y0)/q.k/cv.height})).filter(z=>z.t),s=U.reduce((a,{o})=>a+o.confidence*o.text.length,0);
-    if(s>best.s)best={t:say1(rowsOf(w)),w,s};if(U.length&&U.reduce((a,{o})=>a+o.confidence,0)/U.length>78)break;}
+    if(s>best.s)best={t:say1(rowsOf(w)),w,s,cf:U.length?U.reduce((a,{o})=>a+o.confidence,0)/U.length:0};if(U.length&&U.reduce((a,{o})=>a+o.confidence,0)/U.length>78)break;}
   return best;}
 /* cases d'un tableau : grands traits droits (ou changements de couleur) qui se croisent ; un bord qui n'est pas dessiné réunit les deux cases. null = pas un tableau */
-function grid(cv){
+/* v234 : d'abord avec les traits très pâles (gris clair sur blanc), à condition qu'ils restent du même côté (plus clair / plus foncé) sur toute leur longueur ; sinon seulement les traits nets */
+function grid(cv){const P=pix(cv);return gridAt(P,14)||gridAt(P,48);}
+function pix(cv){
   const k=Math.min(1,1500/Math.max(cv.width,cv.height)),w=Math.round(cv.width*k),h=Math.round(cv.height*k),c=D.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(cv,0,0,w,h);
-  const d=g.getImageData(0,0,w,h).data,N=w*h,A=new Uint8Array(N),B=new Uint8Array(N);
-  const df=(i,j)=>Math.abs(d[i*4]-d[j*4])+Math.abs(d[i*4+1]-d[j*4+1])+Math.abs(d[i*4+2]-d[j*4+2])>48;
-  for(let y=1;y<h;y++)for(let x=1;x<w;x++){const i=y*w+x;if(df(i,i-w))A[i]=1;if(df(i,i-1))B[i]=1;}
-  const scan=(M,n,len,min,ix)=>{const P=[];for(let a=1;a<n;a++){let run=0,gap=0,top=0;for(let b=0;b<len;b++){if(M[ix(a,b)]){run+=gap+1;gap=0;if(run>top)top=run;}else if(run&&++gap>4){run=0;gap=0;}}if(top>=min){const l=P[P.length-1];if(l&&a-l.b<=5)l.b=a;else P.push({a,b:a});}}return P;};
+  return {d:g.getImageData(0,0,w,h).data,w,h};}
+/* changements de couleur entre deux points voisins : 1 = plus foncé, 2 = plus clair (A de haut en bas, B de gauche à droite) */
+function edges(P,th){if(P[th])return P[th];const {d,w,h}=P,N=w*h,A=new Uint8Array(N),B=new Uint8Array(N);
+  const df=(i,j)=>{const r=d[i*4]-d[j*4],v=d[i*4+1]-d[j*4+1],b=d[i*4+2]-d[j*4+2];if(Math.abs(r)+Math.abs(v)+Math.abs(b)<=th)return 0;return r+v+b>0?2:1;};
+  for(let y=1;y<h;y++)for(let x=1;x<w;x++){const i=y*w+x;A[i]=df(i,i-w);B[i]=df(i,i-1);}
+  return P[th]={A,B};}
+function gridAt(P,th){const {w,h}=P,{A,B}=edges(P,th);
+  const scan=(M,n,len,min,ix)=>{const P=[];for(let a=1;a<n;a++){let run=0,gap=0,top=0;let sg=0;for(let b=0;b<len;b++){const m=M[ix(a,b)];if(m&&m!==sg){sg=m;run=0;gap=0;}if(m){run+=gap+1;gap=0;if(run>top)top=run;}else if(run&&++gap>4){run=0;gap=0;}}if(top>=min){const l=P[P.length-1];if(l&&a-l.b<=5)l.b=a;else P.push({a,b:a});}}return P;};
   const hx=(y,x)=>y*w+x,vx=(x,y)=>y*w+x;let R=scan(A,h,w,Math.max(60,w*.2),hx),C=scan(B,w,h,Math.max(34,h*.14),vx);if(R.length<2||C.length<2||R.length>70||C.length>40)return null;
   /* seulement les traits qui se croisent */
   const has=(M,l,t,ix)=>{for(let a=l.a-1;a<=l.b+1;a++)if(M[ix(a,t)])return 1;return 0;},cov=(M,l,s,e,ix)=>{let n=0,t=0;for(let b=s;b<=e;b++){t++;n+=has(M,l,b,ix);}return t?n/t:0;};
-  const X0=C[0].a,X1=C[C.length-1].b,Y0=R[0].a,Y1=R[R.length-1].b;R=R.filter(l=>cov(A,l,X0,X1,hx)>.18);C=C.filter(l=>cov(B,l,Math.max(0,Y0),Y1,vx)>.18);if(R.length<2||C.length<2)return null;
+  const X0=C[0].a,X1=C[C.length-1].b,Y0=R[0].a,Y1=R[R.length-1].b;R=R.filter(l=>cov(A,l,X0,X1,hx)>.18);C=C.filter((l,i)=>cov(B,l,Math.max(0,Y0),Y1,vx)>(!i||i===C.length-1?.18:.4));if(R.length<2||C.length<2)return null;   /* un trait vertical court au milieu = le bord d'un surlignage, pas une colonne */
+  /* le bord d'une case va d'un côté à l'autre ; le bord d'un surlignage s'arrête avant */
+  const edge=(M,l,s,e,ix)=>cov(M,l,s,e,ix)>.55&&(e-s<24||cov(M,l,s,s+5,ix)>.3&&cov(M,l,e-5,e,ix)>.3);
+  /* faux trait vertical (fin d'un surlignage) : il ne traverse pas tout le tableau et, d'un côté, il n'y a rien d'écrit */
+  const void0=(x0,x1,y0,y1)=>{let n=0;for(let y=y0+5;y<y1-4;y++)for(let x=x0+6;x<x1-6;x++)if(A[hx(y,x)]||B[hx(y,x)])n++;return n<3;};
+  for(let q=1;q<C.length-1;q++){if(cov(B,C[q],Math.max(0,Y0),Y1,vx)>.85)continue;let n=0,l=1,r=1;for(let i=0;i<R.length-1;i++){const y0=R[i].b,y1=R[i+1].a;if(y1-y0<9||!edge(B,C[q],y0+3,y1-3,vx))continue;n++;if(!void0(C[q-1].b,C[q].a,y0,y1))l=0;if(!void0(C[q].b,C[q+1].a,y0,y1))r=0;}if(!n||l||r){C.splice(q,1);q--;}}
   const nr=R.length-1,nc=C.length-1;if(nr*nc<4)return null;const U=Array.from({length:nr*nc},(_,i)=>i),f=i=>U[i]===i?i:U[i]=f(U[i]);let bo=0,tot=0;
-  for(let r=0;r<nr;r++)for(let q=0;q<nc;q++){const i=r*nc+q;if(q){tot++;if(cov(B,C[q],R[r].b+3,R[r+1].a-3,vx)>.55)bo++;else U[f(i)]=f(i-1);}if(r){tot++;if(cov(A,R[r],C[q].b+3,C[q+1].a-3,hx)>.55)bo++;else U[f(i)]=f(i-nc);}}
+  for(let r=0;r<nr;r++)for(let q=0;q<nc;q++){const i=r*nc+q;if(q){tot++;if(edge(B,C[q],R[r].b+3,R[r+1].a-3,vx))bo++;else U[f(i)]=f(i-1);}if(r){tot++;if(edge(A,R[r],C[q].b+3,C[q+1].a-3,hx))bo++;else U[f(i)]=f(i-nc);}}
   if(bo<tot*.4)return null;const G=new Map();
   for(let r=0;r<nr;r++)for(let q=0;q<nc;q++){const i=f(r*nc+q),b=G.get(i)||{x0:1e9,y0:1e9,x1:0,y1:0,s:0};b.s+=(C[q+1].a-C[q].b)*(R[r+1].a-R[r].b);b.x0=Math.min(b.x0,C[q].b);b.y0=Math.min(b.y0,R[r].b);b.x1=Math.max(b.x1,C[q+1].a);b.y1=Math.max(b.y1,R[r+1].a);G.set(i,b);}
   /* le blanc autour du tableau n'est pas une case (son contour n'est pas un rectangle) */
   const L=[...G.values()].filter(b=>b.x1-b.x0>12&&b.y1-b.y0>9&&(b.x1-b.x0)*(b.y1-b.y0)<b.s*1.35).map(b=>({x:(b.x0+2)/w,y:(b.y0+2)/h,w:(b.x1-b.x0-3)/w,h:(b.y1-b.y0-3)/h}));return L.length>=4&&L.length<=240?L:null;
 }
-/* lignes d'une case → un cadre, ou plusieurs si la case est un long texte (un mot à retrouver, pas un paragraphe) */
-function frames(R,b){const O=[];let q=[];const put=()=>{if(!q.length)return;const t=say1(q),x=Math.min(...q.map(r=>r.x)),y=Math.min(...q.map(r=>r.y));if(real(t))O.push(ripe({t,x,y,w:Math.max(...q.map(r=>r.r))-x,h:Math.max(...q.map(r=>r.b))-y}));q=[];};
-  const all=say1(R).length;R.forEach(r=>{if(q.length&&(/^[•▪·➢✓\-–]\s/.test(r.t)||all>110&&say1(q.concat(r)).length>80))put();q.push(r);});put();
-  if(b)O.forEach(f=>{const x2=Math.min(f.x+f.w,b.x+b.w),y2=Math.min(f.y+f.h,b.y+b.h);f.x=Math.max(f.x,b.x);f.y=Math.max(f.y,b.y);f.w=x2-f.x;f.h=y2-f.y;});return O;}
+/* petits traits droits du dessin (bord d'une case, d'un cadre, séparation) : V = verticaux {x,a,b}, H = horizontaux {y,a,b}, en fractions */
+function rules(P){const {w,h}=P,{A,B}=edges(P,14),V=[],H=[];
+  for(let x=1;x<w;x++){let s=0,g=0,a=0;const end=y=>{if(s&&y-g-a>=14)V.push({x:x/w,a:a/h,b:(y-g)/h});s=0;g=0;};for(let y=0;y<h;y++){const m=B[y*w+x];if(m&&m===s)g=0;else if(m){end(y);s=m;a=y;g=0;}else if(s&&++g>2)end(y+1);}end(h);}
+  for(let y=1;y<h;y++){let s=0,g=0,a=0;const end=x=>{if(s&&x-g-a>=26)H.push({y:y/h,a:a/w,b:(x-g)/w});s=0;g=0;};for(let x=0;x<w;x++){const m=A[y*w+x];if(m&&m===s)g=0;else if(m){end(x);s=m;a=x;g=0;}else if(s&&++g>2)end(x+1);}end(w);}
+  return {V,H};}
+/* v234 : mots → textes entiers, un par case ou par étiquette. Jamais deux colonnes ensemble : ni à travers un trait, ni par-dessus un grand blanc,
+   ni quand le mot commence au même endroit que ceux des lignes voisines. Les lignes d'une même case restent ensemble. a = largeur / hauteur ; T = cases (grid) ; U = traits (rules) */
+const LINK=/(?:[-–—,;(/+&=]|(?:^|\s)(?:de|del|d|la|el|los|las|le|les|l|des|du|y|e|et|o|u|ou|en|au|aux|al|con|avec|por|para|pour|par|sin|sans|a|à|un|una|une|sur|sobre|of|the|and|or|in|to|with|for))$/i;
+function blocks(Wd,a,T,U){
+  U=U||{V:[],H:[]};const bx=new Map(),cell=w=>{if(!T)return -1;if(!bx.has(w))bx.set(w,T.findIndex(b=>inB(w,b)));return bx.get(w);};
+  const wallV=(x0,x1,y0,y1,lo)=>U.V.some(v=>v.x>x0&&v.x<x1&&v.a<=y0&&v.b>=y1&&v.b-v.a>=lo),wallH=(y0,y1,x0,x1,o)=>U.H.some(l=>l.y>y0&&l.y<y1&&l.a<=x0+.004&&l.b>=x1-.004&&(x0-l.a)+(l.b-x1)>o);
+  /* 1. lignes */
+  const R=[];[...Wd].sort((p,q)=>p.y+p.h/2-q.y-q.h/2||p.x-q.x).forEach(w=>{const c=w.y+w.h/2,l=R.find(l=>Math.abs(l.c-c)<Math.min(l.h,w.h)*.45&&Math.max(l.h,w.h)/Math.min(l.h,w.h)<1.9);if(l)l.p.push(w);else R.push({c,h:w.h,p:[w]});});
+  /* débuts de colonne : même bord gauche sur plusieurs lignes, avec un blanc devant */
+  const S=[];R.forEach((l,i)=>{l.p.sort((p,q)=>p.x-q.x);l.p.forEach((w,j)=>{const z=l.p[j-1],g=z?(w.x-z.x-z.w)*a:9;if(g>w.h*.5)S.push({x:w.x*a,i,y:l.c,h:w.h});});});
+  const col=(w,i,c)=>S.filter(q=>q.i!==i&&Math.abs(q.x-w.x*a)<w.h*.16&&Math.abs(q.y-c)<w.h*14).length>1;
+  /* 2. morceaux d'une ligne */
+  const M=[];R.forEach((l,i)=>{let q=null;l.p.forEach(w=>{const h=q?Math.min(q.h,w.h):w.h,g=q?(w.x-q.x-q.w)*a:0;
+      const same=q&&w.o&&w.o===q.p[q.p.length-1].o;
+      const cut=!q||g>h*1.15||!same&&(g>h*.5&&col(w,i,l.c)||g>h*.05&&cell(w)!==q.c&&cell(w)>=0&&q.c>=0||g>h*.05&&wallV(q.x+q.w-.1*h/a,w.x+.1*h/a,l.c-h*.3,l.c+h*.3,h*(g<h*.4?2.2:1.25)));
+      if(cut){q={p:[w],x:w.x,y:w.y,w:w.w,h:w.h,c:cell(w)};M.push(q);return;}
+      q.p.push(w);const x2=Math.max(q.x+q.w,w.x+w.w),y2=Math.max(q.y+q.h,w.y+w.h);q.y=Math.min(q.y,w.y);q.w=x2-q.x;q.h=y2-q.y;});});
+  M.forEach(m=>{m.t=m.p.map((w,i)=>(i&&(w.o||(w.x-m.p[i-1].x-m.p[i-1].w)*a>w.h*.1)?' ':'')+w.t).join('');});
+  /* 3. lignes empilées */
+  /* un texte étroit coupé à chaque ligne : la ligne d'avant est pleine (le mot suivant n'y tenait pas) et la pile contient bien une phrase */
+  const pile=m=>{if(m.s)return m.s;let L=[m],go=true;while(go){go=false;M.forEach(q=>{if(!L.includes(q)&&L.some(z=>Math.abs(z.x-q.x)*a<z.h*.3&&Math.abs(z.h-q.h)<z.h*.15&&Math.abs(Math.abs(z.y-q.y)-z.h*1.15)<z.h*.45)){L.push(q);go=true;}});}
+    const s={w:Math.max(...L.map(q=>q.w)),ok:L.length>3&&L.filter(q=>/^[^\p{L}]*\p{Ll}/u.test(q.t)||/[,;:&(]$|\b(?:de|del|la|el|y|et|le|les|des|du|of|and)$/i.test(q.t)).length>=L.length*.3&&!L.some(q=>/^[•▪·➢✓►*]/.test(q.t))};L.forEach(q=>{q.s=s;});return s;};
+  const wrap=(g,m)=>{const s=pile(m);return s.ok&&g.l[g.l.length-1].w+m.w*(m.t.split(' ')[0].length+1)/m.t.length>s.w*.97;};
+  const caps=t=>!/\p{Ll}/u.test(t)&&/\p{Lu}{2}/u.test(t),G=[];
+  M.sort((p,q)=>p.y-q.y||p.x-q.x).forEach(m=>{const h=m.h;let best=null,bd=9;
+    G.forEach(g=>{const gap=m.y-(g.y+g.h),in1=m.c>=0&&g.c===m.c;if(m.c!==g.c&&m.c>=0&&g.c>=0)return;if(gap<-h*.45||gap>h*(in1?.95:m.p[0].o?.8:.5)||Math.max(g.lh,h)/Math.min(g.lh,h)>(m.p[0].o?1.75:in1?1.45:1.3))return;
+      const ov=Math.min(g.x+g.w,m.x+m.w)-Math.max(g.x,m.x),al=Math.min(Math.abs(g.x-m.x),Math.abs(g.x+g.w/2-m.x-m.w/2),Math.abs(g.x+g.w-m.x-m.w))*a;if(ov<=0||al>h*(in1?1.6:.75))return;
+      if(/^([•▪·➢✓►◦*]|[-–—]\s|\d{1,2}[.)]\s|[a-h]\)\s)/.test(m.t))return;
+      /* un trait entre les deux, plus long que les deux lignes (le bord d'un surlignage ou un souligné ne dépasse pas) */
+      if(!in1&&wallH(g.y+g.h-h*.3,m.y+h*.3,Math.min(g.x,m.x),Math.max(g.x+g.w,m.x+m.w),h*.9/a))return;
+      /* hors d'une case : une ligne qui commence par une majuscule est un nouveau mot, sauf si la phrase continue */
+      if(!in1&&/^[¿¡"«]*\p{Lu}/u.test(m.t)&&!LINK.test(g.last.trim())&&!(caps(m.t)&&caps(g.last))&&!(m.w<g.w&&g.w*a>h*14)&&!wrap(g,m)&&!(gap<h*.4&&Math.abs(g.x+g.w/2-m.x-m.w/2)*a<h*.45&&Math.abs(g.x-m.x)*a>h*.45))return;   /* deux lignes centrées l'une sous l'autre = une seule étiquette */
+      const d=Math.abs(gap)+al*.3;if(d<bd){bd=d;best=g;}});
+    if(!best){G.push({x:m.x,y:m.y,w:m.w,h:m.h,lh:h,c:m.c,last:m.t,l:[m]});return;}
+    const g=best,x2=Math.max(g.x+g.w,m.x+m.w),y2=Math.max(g.y+g.h,m.y+m.h);g.x=Math.min(g.x,m.x);g.y=Math.min(g.y,m.y);g.w=x2-g.x;g.h=y2-g.y;g.last=m.t;g.l.push(m);});
+  return G.map(g=>({t:say1(g.l),x:g.x,y:g.y,w:g.w,h:g.h,k:g.l.length,c:g.c,l:g.l}));
+}
+/* un texte → un seul cadre ; seulement un vrai paragraphe est coupé en plusieurs, entre deux lignes */
+function frames(g){const max=280,cut=200;if(g.t.length<=max||g.l.length<2)return real(g.t)?[ripe(g)]:[];
+  const O=[];let q=[];const put=()=>{if(!q.length)return;const t=say1(q),x=Math.min(...q.map(r=>r.x)),y=Math.min(...q.map(r=>r.y));if(real(t))O.push(ripe({t,x,y,w:Math.max(...q.map(r=>r.x+r.w))-x,h:Math.max(...q.map(r=>r.y+r.h))-y}));q=[];};
+  g.l.forEach(r=>{if(q.length&&say1(q.concat(r)).length>cut)put();q.push(r);});put();return O;}
+/* plus jamais deux cadres l'un sur l'autre : la marge est partagée au milieu ; un cadre entièrement dans un autre est enlevé */
+function apart(L,T){const O=[];[...L].sort((p,q)=>q.w*q.h-p.w*p.h).forEach(r=>{if(r.w&&O.some(o=>o.w&&Math.max(0,Math.min(o.x+o.w,r.x+r.w)-Math.max(o.x,r.x))*Math.max(0,Math.min(o.y+o.h,r.y+r.h)-Math.max(o.y,r.y))>.55*r.w*r.h))return;O.push(r);});
+  const e=.0012;for(let i=0;i<O.length;i++)for(let j=i+1;j<O.length;j++){const p=O[i],q=O[j];if(!p.w||!q.w)continue;const ox=Math.min(p.x+p.w,q.x+q.w)-Math.max(p.x,q.x),oy=Math.min(p.y+p.h,q.y+q.h)-Math.max(p.y,q.y);if(ox<=0||oy<=0)continue;
+    if(oy/Math.min(p.h,q.h)<=ox/Math.min(p.w,q.w)){const [u,d]=p.y+p.h/2<q.y+q.h/2?[p,q]:[q,p],m=(u.y+u.h+d.y)/2,b=d.y+d.h;u.h=Math.max(.004,m-e-u.y);d.y=m+e;d.h=Math.max(.004,b-d.y);}
+    else{const [l,r]=p.x+p.w/2<q.x+q.w/2?[p,q]:[q,p],m=(l.x+l.w+r.x)/2,b=r.x+r.w;l.w=Math.max(.004,m-e-l.x);r.x=m+e;r.w=Math.max(.004,b-r.x);}}
+  return T?rowOrd(O,T):order(O);}
+/* un tableau se lit ligne par ligne */
+function rowOrd(L,T){const K=new Map(L.map(l=>{const b=T.find(b=>inB(l,b))||l;return [l,b];}));
+  return L.sort((p,q)=>{const a=K.get(p),b=K.get(q);return Math.abs(a.y-b.y)>.006?a.y-b.y:Math.abs(a.x-b.x)>.006?a.x-b.x:p.y-q.y||p.x-q.x;});}
+/* une image sans mots connus : lecture, puis lignes oubliées (un long texte scanné est déjà lu en entier) */
+async function photo(cv,note){let K=await ocr(cv,note);const H=K.filter(w=>/\p{L}{3}/u.test(w.t)).map(w=>w.h).sort((a,b)=>a-b),m=H[H.length>>1]||0;if(m)K=K.filter(w=>w.h<m*2.6||/\p{L}{4}/u.test(w.t));return K.length<140?strokes(cv,K,{x:0,y:0,w:1,h:1},note).catch(()=>K):K;}
+const lap=(w,o)=>Math.min(w.x+w.w,o.x+o.w)>Math.max(w.x,o.x)&&Math.min(w.y+w.h*.9,o.y+o.h*.9)>Math.max(w.y+w.h*.1,o.y+o.h*.1);
+/* mots que le PDF contient encore mais qu'on ne voit plus (effacés, recouverts) : pas de cadre sur du vide */
+function seen(cv,wd){const P=pix(cv),{A,B}=edges(P,14);return wd.filter(w=>{const x0=Math.max(0,w.x*P.w|0),x1=Math.min(P.w,Math.ceil((w.x+w.w)*P.w)),y0=Math.max(0,(w.y+w.h*.1)*P.h|0),y1=Math.min(P.h,Math.ceil((w.y+w.h*.9)*P.h));let n=0;const K=new Set(),l=Math.max(1,(x1-x0)/8);for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(A[y*P.w+x]||B[y*P.w+x]){n++;K.add((x-x0)/l|0);}return n>=Math.max(3,(x1-x0)*(y1-y0)*.03)&&K.size>=Math.min(5,x1-x0);});}
+/* ce qui est lu dans une case en image est-il un vrai texte ? (des cheveux ou des hachures donnent « W », « il ») */
+const word=r=>r.cf>=72&&(/\p{L}{3}/u.test(r.t)||/^[\d\s.,%+\-–<>=/()\p{L}]{1,12}$/u.test(r.t)&&/\d|\p{Lu}{2}/u.test(r.t)&&r.cf>=84);
+/* mots écrits dans une image de la page (le PDF ne les donne pas) : lus seulement s'il reste du dessin hors des mots déjà connus */
+async function more(cv,wd,T,note,force){const P=pix(cv),{A,B}=edges(P,48),z=22,nx=Math.floor(P.w/z),ny=Math.floor(P.h/z),K=new Uint8Array(nx*ny),Z=[];
+  const near=(w,x,y)=>x>w.x-.006&&x<w.x+w.w+.006&&y>w.y-.008&&y<w.y+w.h+.008;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let n=0;for(let y=j*z;y<j*z+z;y++)for(let x=i*z;x<i*z+z;x++){const k=y*P.w+x;if(A[k]||B[k])n++;}if(n>z*z*.13&&!wd.some(w=>near(w,(i+.5)*z/P.w,(j+.5)*z/P.h)))K[j*nx+i]=1;}
+  /* paquets de dessin (un petit logo ne compte pas) */
+  for(let i=0;i<K.length;i++)if(K[i]===1){const q=[i],b=[nx,ny,0,0];let n=0;K[i]=2;while(q.length){const k=q.pop(),x=k%nx,y=k/nx|0;n++;b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x+1);b[3]=Math.max(b[3],y+1);for(let v=Math.max(0,y-3);v<=Math.min(ny-1,y+3);v++)for(let u=Math.max(0,x-3);u<=Math.min(nx-1,x+3);u++)if(K[v*nx+u]===1){K[v*nx+u]=2;q.push(v*nx+u);}}
+    if(n>=12&&((b[2]-b[0])*z/P.w>.1||(b[3]-b[1])*z/P.h>.1))Z.push([Math.max(0,b[0]*z/P.w-.04),Math.max(0,b[1]*z/P.h-.04),Math.min(1,b[2]*z/P.w+.04),Math.min(1,b[3]*z/P.h+.04),n]);}
+  if(force)Z.splice(0,99,[0,0,1,1]);const O=[],hh=wd.map(w=>w.h).sort((p,q)=>p-q),hm=(hh[hh.length>>1]||0)*.5;   /* bien plus petit que le texte de la page = un logo */
+  for(const q of Z.sort((p,q)=>q[4]-p[4]).slice(0,4))try{const b={x:q[0],y:q[1],w:q[2]-q[0],h:q[3]-q[1]},R=await ocr(cv,note,68,b);if(!force){const g=R.filter(o=>/\p{L}{3}/u.test(o.t)&&o.cf>=68),ok=o=>/\p{L}{4}/u.test(o.t)&&(o.cf>=88||lex().M.has(flat(o.t)));if(g.length<2&&!g.some(ok)||g.length<4&&!g.some(ok))continue;}let Y=force?R:await strokes(cv,R,b,note);
+    /* un dessin sans vrai texte donne « MON », « 74 » : on ne garde que les vrais mots */
+    if(!force){const sure=o=>/\p{L}{4}/u.test(o.t)&&((o.cf||0)>=80||lex().M.has(flat(o.t))),n=Y.filter(sure).length;if(n<4)Y=Y.filter(o=>sure(o)||Y.some(q=>q!==o&&q.o&&q.o===o.o&&sure(q)));}
+    Y.forEach(o=>{if(o.w>0&&o.h>hm&&!/alam[yu]|shutter|dreamstime|istock|getty/i.test(o.t)&&!wd.concat(O).some(w=>lap(w,o)))O.push(o);});}catch(e){break;}
+  return O;}
 /* tous les mots : chaque case d'un tableau, ou chaque texte du dessin */
 async function every(cv,words,note){
-  let wd=(words||[]).filter(w=>/\S/.test(w.t));const a=cv.width/cv.height,T=grid(cv);let L=[],rest=wd;
-  if(T){note('Je regarde chaque case du tableau…');let n=0;const E=[];T.forEach(b=>{const q=wd.filter(w=>inB(w,b));if(q.length)L.push(...frames(rowsOf(q),b));else E.push(b);});rest=wd.filter(w=>!T.some(b=>inB(w,b)));
-    for(const b of E){n++;const q=clean(cv,{x:b.x+b.w*.02,y:b.y+b.h*.03,w:b.w*.96,h:b.h*.94});if(!q||q.ink<.004)continue;note(`Je lis la case ${n} sur ${E.length}…`);const r=await readBox(cv,b,true).catch(e=>{if(!L.length)throw e;return {w:[]};});if(r.w.length){L.push(...frames(rowsOf(r.w),b));wd=wd.concat(r.w);}}}
-  else if(!wd.length)rest=wd=await ocr(cv,note);
-  group(rest,a).filter(g=>real(g.t)).forEach(g=>{if(g.t.length<=90)L.push(ripe(g));else L.push(...frames(rowsOf(rest.filter(w=>inB(w,g)))));});
-  return {L:dedup(L),name:'',wd,table:!!T};
+  let wd=seen(cv,(words||[]).filter(w=>/\S/.test(w.t))),im=0;const a=cv.width/cv.height,T=grid(cv);
+  if(T){note('Je regarde chaque case du tableau…');let n=0,got=wd.length;const E=T.filter(b=>!wd.some(w=>inB(w,b)));
+    for(const b of E){n++;const q=clean(cv,{x:b.x+b.w*.02,y:b.y+b.h*.03,w:b.w*.96,h:b.h*.94});if(!q||q.ink<.004)continue;note(`Je lis la case ${n} sur ${E.length}…`);const r=await readBox(cv,b,true).catch(e=>{if(!got)throw e;return {w:[]};});r.w=r.w.filter(o=>!wd.some(w=>lap(w,o)));if(r.w.length&&word(r)){got+=r.w.length;im++;wd=wd.concat(r.w);}}}
+  else if(!wd.length)wd=await photo(cv,note);
+  if(words&&words.length||im)wd=wd.concat(await more(cv,wd,T,note,im));
+  return {L:apart(blocks(wd,a,T,rules(pix(cv))).filter(g=>real(g.t)).flatMap(frames),T),name:'',wd,table:!!T};
 }
+/* v234 : schémas faits avec l'ancienne détection : les cadres posés sur plusieurs cases, ou les bouts d'une même case, sont remplacés par les bons.
+   Un cadre tracé ou écrit à la main (l.v) n'est jamais touché ; rien n'est changé si tout était bon. → la nouvelle liste, ou null */
+function fixOld(L,N){const cut=(l,n)=>Math.max(0,Math.min(l.x+l.w,n.x+n.w)-Math.max(l.x,n.x))*Math.max(0,Math.min(l.y+l.h,n.y+n.h)-Math.max(l.y,n.y)),old=L.filter(l=>l.w&&!l.v),bad=new Set(),add=new Set();
+  old.forEach(l=>{const q=N.filter(n=>cut(l,n)>.45*n.w*n.h);if(q.length>1)bad.add(l);});N.forEach(n=>{const q=old.filter(l=>cut(l,n)>.6*l.w*l.h);if(q.length>1)q.forEach(l=>bad.add(l));});
+  for(let i=0;i<old.length;i++)for(let j=i+1;j<old.length;j++)if(cut(old[i],old[j])>.2*Math.min(old[i].w*old[i].h,old[j].w*old[j].h)){bad.add(old[i]);bad.add(old[j]);}
+  if(!bad.size)return null;N.forEach(n=>{if([...bad].some(l=>cut(l,n)>.3*Math.min(n.w*n.h,l.w*l.h)))add.add(n);});if(!add.size)return null;
+  const K=L.filter(l=>!bad.has(l)).map(l=>{const n=l.w&&!l.v&&N.find(n=>n.t===l.t&&cut(l,n)>.5*l.w*l.h);return n?Object.assign({},l,{x:n.x,y:n.y,w:n.w,h:n.h}):l;});return K.concat([...add].filter(n=>!K.some(l=>l.w&&cut(l,n)>.35*Math.min(n.w*n.h,l.w*l.h))));}
+async function mend(s){if(s.dv)return false;let R=null;try{if(s.by!=='main'&&s.wd&&s.wd.length&&s.L.length){const cv=await cvOf(s),T=grid(cv);R=fixOld(s.L,apart(blocks(seen(cv,s.wd),cv.width/cv.height,T,rules(pix(cv))).filter(g=>real(g.t)).flatMap(frames),T));if(R){s.L=T?rowOrd(R,T):order(R);s.up=Date.now();}}}catch(e){console.warn('[schéma] relecture',e&&e.message);return false;}
+  s.dv=234;try{await DBX.put(s);}catch(e){}return !!R;}
 const GS={type:'OBJECT',properties:{titre:{type:'STRING'},legendes:{type:'ARRAY',items:{type:'OBJECT',properties:{texte:{type:'STRING'},n:{type:'ARRAY',items:{type:'INTEGER'}},box_2d:{type:'ARRAY',items:{type:'INTEGER'}},ecrit:{type:'BOOLEAN'}},required:['texte','ecrit','box_2d']}}},required:['titre','legendes']};
 async function auto(cv,words,note){
   /* v233 : un tableau : ses cases sont connues exactement, pas besoin d'IA */
   if(grid(cv)){const r=await every(cv,words,note).catch(()=>null);if(r&&r.L.length>2)return r;}
-  const a=cv.width/cv.height;let G=words&&words.length?group(words,a):[];const vec=G.filter(isLab).length>=2;
+  const a=cv.width/cv.height,grp=w=>blocks(w,a,null,rules(pix(cv)));if(words)words=seen(cv,words);let G=words&&words.length?grp(words):[];const vec=G.filter(isLab).length>=2;
+  if(words&&words.length&&!gKey()){const x=await more(cv,words,null,note);if(x.length){const wd=words.concat(x);return {L:apart(grp(wd).filter(isLab).map(g=>ripe(g,1))),name:'',wd};}}
   if(gKey()){
     note('L’IA cherche les légendes…');const k=Math.min(1,1500/Math.max(cv.width,cv.height)),c=D.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);c.getContext('2d').drawImage(cv,0,0,c.width,c.height);
     const J=await W.KAI.ask({temperature:0,json:true,schema:GS,system:'Tu prépares un schéma muet pour un étudiant. Trouve toutes les légendes du schéma : les mots écrits qui nomment une partie du dessin. Ignore le titre, le numéro de figure, la source, le numéro de page et les paragraphes de cours. Une légende sur deux lignes = une seule légende. texte = le mot exactement comme il est écrit, dans sa langue, sans abréger. box_2d = [haut, gauche, bas, droite] de 0 à 1000, au plus près du mot écrit. ecrit = true. '+(vec?'Des mots déjà repérés te sont donnés avec leur numéro : mets dans n les numéros qui forment la légende.':'')+' Seulement si AUCUNE légende n’est écrite sur le dessin : nomme les structures dont tu es certain, ecrit = false et box_2d = un petit cadre au centre de la structure. titre = un titre court pour ce schéma, dans la langue des légendes.',
@@ -195,12 +319,11 @@ async function auto(cv,words,note){
     Z.forEach(z=>{const t=String(z.texte||'').trim();if(!t||t.length>90)return;const N=(z.n||[]).filter(i=>G[i]&&!used.has(i));
       if(vec&&z.ecrit!==false&&N.length&&N.length<4){N.forEach(i=>used.add(i));const P=N.map(i=>G[i]),x=Math.min(...P.map(p=>p.x)),y=Math.min(...P.map(p=>p.y));R.push(ripe({t,x,y,w:Math.max(...P.map(p=>p.x+p.w))-x,h:Math.max(...P.map(p=>p.y+p.h))-y},1));return;}
       const b=z.box_2d;if(!Array.isArray(b)||b.length!==4)return;const y=cl(b[0]/1000,0,1),x=cl(b[1]/1000,0,1),h=cl(b[2]/1000,0,1)-y,w=cl(b[3]/1000,0,1)-x;if(w<=0||h<=0)return;R.push(z.ecrit===false?{id:nid(),x:x+w/2,y:y+h/2,w:0,h:0,t,ai:1}:ripe({t,x,y,w,h},1));});
-    if(R.length)return {L:dedup(R),name:String(J.titre||'').trim().slice(0,90)};if(!vec)return {L:[],name:''};
+    if(R.length)return {L:apart(R),name:String(J.titre||'').trim().slice(0,90)};if(!vec)return {L:[],name:''};
   }
-  let wd=null;if(!vec)G=group(wd=await ocr(cv,note),a);
-  return {L:dedup(G.filter(isLab).map(g=>ripe(g,1))),name:'',wd};
+  let wd=null;if(!vec)G=grp(wd=await photo(cv,note));
+  return {L:apart(G.filter(isLab).map(g=>ripe(g,1))),name:'',wd};
 }
-function dedup(R){const o=[];R.forEach(r=>{if(!o.some(q=>q.w&&r.w&&Math.max(0,Math.min(q.x+q.w,r.x+r.w)-Math.max(q.x,r.x))*Math.max(0,Math.min(q.y+q.h,r.y+r.h)-Math.max(q.y,r.y))>.5*Math.min(q.w*q.h,r.w*r.h)))o.push(r);});return order(o);}
 /* numéros dans l'ordre de lecture : colonne de gauche puis de droite si les légendes sont sur les côtés, sinon lignes */
 function order(L){const c=l=>l.x+l.w/2,le=L.filter(l=>c(l)<.36).length,ri=L.filter(l=>c(l)>.64).length;if(L.length>3&&le+ri>=L.length*.75&&le&&ri)return L.sort((a,b)=>(c(a)>.5)-(c(b)>.5)||a.y-b.y);return L.sort((a,b)=>Math.round(a.y*14)-Math.round(b.y*14)||a.x-b.x);}
 
@@ -220,7 +343,7 @@ const at=l=>l.w?`left:${l.x*100}%;top:${l.y*100}%;width:${l.w*100}%;height:${l.h
 
 /* ───────── éditeur ───────── */
 W.kcSchemaEdit=async function(id,o){
-  o=o||{};const s=await DBX.get(id);if(!s)return say('Ce schéma n’existe plus','err');s.stat=s.stat||null;
+  o=o||{};const s=await DBX.get(id);if(!s)return say('Ce schéma n’existe plus','err');s.stat=s.stat||null;if(await mend(s)&&!o.msg)o.msg='Les cadres mal placés ont été refaits : un par case, sans chevauchement.';
   let sel=null,H=[],tm=0,dirty=false,peek=false;const el=box('kzs-ed');
   const save=()=>{dirty=true;clearTimeout(tm);tm=setTimeout(flush,500);},flush=async()=>{clearTimeout(tm);if(!dirty)return;dirty=false;s.up=Date.now();await DBX.put(s);},snap=()=>{H.push(JSON.stringify(s.L));if(H.length>60)H.shift();};
   el._back=async()=>{await flush();if(!s.L.length&&o.neuf){await DBX.del(s.id);}FROM=FROM||null;const A=await DBX.all();A.some(x=>!FROM||x.courseId===FROM)?relist():shut();};
@@ -261,6 +384,7 @@ W.kcSchemaEdit=async function(id,o){
   el.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(b.dataset.x)return rm(b.dataset.x);if(k==='back')el._back();else if(k==='undo')undo();else if(k==='peek'){peek=!peek;b.classList.toggle('on',peek);bx.classList.toggle('peek',peek);}
     else if(k==='play'){if(!DBX.asks(s).length){say('Écris au moins une légende','info');return;}await flush();W.kcSchemaPlay(s.id);}
     else if(k==='ia'||k==='tout'){if(k==='ia'&&!gKey())await W.KAI.openKeyDialog();if(!el.isConnected)return;b.disabled=true;tip.className='kzs-tip ia';tip.textContent='Je regarde le schéma…';try{const nt=t=>{tip.textContent=t;},R=await (k==='tout'?every:auto)(await cvs(),s.wd,nt);if(!el.isConnected)return;if(R.wd&&!s.wd)s.wd=pack(R.wd);
+      if(k==='tout'){const F=fixOld(s.L,R.L);if(F){snap();s.L=F;save();draw();}}
       const m=merge(k==='tout'?R.L:R.L.filter(n=>!s.L.some(l=>(l.t||'').trim()&&norm(l.t)===norm(n.t)&&Math.abs(l.x-n.x)<.05&&Math.abs(l.y-n.y)<.05)));
       tip.textContent=m.n||m.f?`${m.n?`J’ai ajouté ${pl(m.n,'légende')}, sans toucher aux tiennes.`:''}${m.f?` ${pl(m.f,'mot')} complété${m.f>1?'s':''}.`:''} Vérifie-les.`.trim():'Je ne vois rien à ajouter.';}catch(x){tip.textContent=x.message;}b.disabled=false;}};
 };
@@ -274,7 +398,7 @@ function judge(v,t){const a=norm(v);if(!a)return 0;let m=0;for(const x of [t,...
   if((a.match(/\d+/g)||[]).join()===(b.match(/\d+/g)||[]).join()&&b.length>3&&lev(a,b)<=Math.max(1,Math.floor(b.length/6)))m=1;}return m;}
 const MD={ecrire:['Écrire','keyboard'],choisir:['Placer les mots','touch_app'],deviner:['Deviner','visibility']};
 W.kcSchemaPlay=async function(id,o){
-  o=o||{};const s=await DBX.get(id);if(!s)return say('Ce schéma n’existe plus','err');const all=DBX.asks(s);if(!all.length)return W.kcSchemaEdit(id);
+  o=o||{};const s=await DBX.get(id);if(!s)return say('Ce schéma n’existe plus','err');if(!o.only)await mend(s);const all=DBX.asks(s);if(!all.length)return W.kcSchemaEdit(id);
   let mode=o.mode;try{mode=mode||localStorage.getItem('kp_schema_mode')||(innerWidth<700?'choisir':'ecrire');}catch(e){}if(!MD[mode])mode='ecrire';
   const Q=o.only?all.filter(l=>o.only.has(l.id)):all,R=new Map(),t0=Date.now();let cur=Q[0].id,done=false;const num=new Map(Q.map((l,i)=>[l.id,i+1]));
   const el=box('kzs-pl');el._back=()=>{if(R.size&&!done)finish(true);(o.back||(o.out?shut:()=>relist()))();};
@@ -331,5 +455,5 @@ W.kcSchemaZone=async function(pg,r){let cv=pg.querySelector('canvas:not(.k91-bdc
   c.width=Math.round(w);c.height=Math.round(h);c.getContext('2d').drawImage(cv,r[0]*cv.width,r[1]*cv.height,w,h,0,0,c.width,c.height);let words=null,course=null;
   try{const T=await W._k91.pageText(pg.dataset.doc,+pg.dataset.p);words=T.words.map(q=>({t:q.t,x:(q.x0-r[0])/(r[2]-r[0]),y:(q.y0-r[1])/(r[3]-r[1]),w:(q.x1-q.x0)/(r[2]-r[0]),h:(q.y1-q.y0)/(r[3]-r[1])})).filter(q=>q.x>-.01&&q.y>-.01&&q.x+q.w<1.01&&q.y+q.h<1.01);}catch(e){}
   const src=W.kcSchema.srcOf(pg);if(src)src.r=r.map(v=>+v.toFixed(4));try{course=W.kcSchema.courseAt(pg);}catch(e){}FROM=course;IDS=null;W.kcSchemaNew({course,canvas:c,words,src});};
-W._kcSc={every,grid,readBox,frames,auto,group,isLab,judge,ocr,figure,pdfWords,order};
+W._kcSc={fixOld,mend,every,grid,readBox,frames,auto,blocks,rules,pix,apart,isLab,judge,ocr,figure,pdfWords,order};
 })();

@@ -2282,7 +2282,7 @@ function fixWide(P,L){
 /* v228 : page connue → la ligne est choisie par kc-ref.js (83 % de bonnes lignes, 72 % avec pinIn, mesuré sur 652 questions surlignées à la main par l'IA) */
 function pagePick(q,segs,p,segP){
   const K=window.KREF;if(!K||!K.pick)return null;let r=null;try{r=K.pick(q,segs,{pages:[p]});}catch(e){return null;}
-  const h=r&&r.hits.filter(h=>h.p===p&&h.ids.length&&h.ids.every(i=>segP.has(i)));if(!h||!h.length||!(h[0].sure||r.c>=.12))return null;
+  const h=r&&r.hits.filter(h=>h.p===p&&h.ids.length&&h.ids.every(i=>segP.has(i)));if(!h||!h.length||!(h[0].sure||window.KREF.good(r,true)))return null;
   const o=hitsOut(h,1);return {ids:o.segs,cut:o.cut,sure:!!h[0].sure};
 }
 /* le même endroit est déjà un surlignage du PDF → ce surlignage (une seule couleur, un seul compte de questions) */

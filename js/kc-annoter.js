@@ -278,16 +278,31 @@ wrapFn('renderCourse',()=>setTimeout(courseExtras,60));
 /* ═════════ 6. Accueil qui tient dans l'écran ═════════ */
 const FITK='kp_home_fit';
 const fitOn=()=>LS(FITK,'1')!=='0'&&innerWidth>=1024;
+/* v234 : les cartes du bas (Activité, À renforcer) ne sont plus coupées au milieu par le bord de l'écran : on voit la fin de leur bordure.
+   Place reprise dans cet ordre, seulement ce qu'il faut : marges (k234-a), graphique un peu moins haut (130 px au moins), raccourcis sur une ligne (k234-b), graphique 112 px au moins.
+   v232 : jamais de texte rapetissé ni de graphique aplati : si l'écran est trop petit, tout garde sa taille normale et la page défile. */
+let FH=0;
 function homeFit(){
   H.classList.toggle('kh-fit',fitOn());
-  const g=$('kh-grid');if(!g)return;
-  g.querySelectorAll('.k89-fit').forEach(b=>{b.classList.remove('k89-fit');b.style.removeProperty('height');});
-  /* v232 : la rangée du bas (Activité, À renforcer) n'est plus jamais écrasée pour tenir dans l'écran : avant, dès qu'un « QCM laissé en cours »
-     prenait de la place, le graphique était aplati et les textes rapetissés. Elle garde sa taille normale, la page défile. */
+  const g=$('kh-grid');if(!g)return;const scr=g.closest('.screen')||g;
+  g.classList.remove('k234-a','k234-b');g.style.removeProperty('--k234-h');
+  if(!fitOn()||D.body.classList.contains('kh-editing')||!g.offsetHeight){FH=g.offsetHeight;return;}
+  const y0=scr.getBoundingClientRect().top,max=innerHeight-14,box=()=>[...g.children].filter(e=>e.offsetHeight).map(e=>{const r=e.getBoundingClientRect();return {e,t:r.top-y0,b:r.bottom-y0};});
+  /* la rangée coupée par le bas de l'écran, si on en voit déjà un bon morceau */
+  const cut=box().filter(x=>x.t<max-150&&x.b>max).map(x=>x.e);
+  const over=()=>{const L=box().filter(x=>cut.includes(x.e));return Math.max(...L.map(x=>x.b))-max;},act=cut.length&&g.querySelector('.kh-act');
+  const low=m=>{const o=over();if(o<=0||!act||!cut.some(e=>e.contains(act)))return;g.style.setProperty('--k234-h',Math.max(m,Math.floor(act.offsetHeight-o))+'px');};
+  if(cut.length){
+    const ok=[()=>g.classList.add('k234-a'),()=>low(130),()=>{g.style.removeProperty('--k234-h');g.classList.add('k234-b');},()=>low(112)].some(f=>{f();return over()<=0;});
+    if(!ok){g.classList.remove('k234-a','k234-b');g.style.removeProperty('--k234-h');}
+  }
+  FH=g.offsetHeight;
 }
 let FT=null;const fitSoon=()=>{clearTimeout(FT);FT=setTimeout(homeFit,90);};
 wrapFn('renderHome',fitSoon);
 addEventListener('resize',fitSoon);
+/* le contenu a changé de taille (QCM laissé en cours enlevé, matières choisies…) */
+(function seen(){const g=$('kh-grid');if(!g){setTimeout(seen,700);return;}if(W.ResizeObserver)new W.ResizeObserver(()=>{if(Math.abs(g.offsetHeight-FH)>1)fitSoon();}).observe(g);})();
 new MutationObserver(fitSoon).observe(D.body,{attributes:true,attributeFilter:['data-screen','class']});
 window.kcHomeFit=function(on){SS(FITK,on?'1':'0');homeFit();};
 

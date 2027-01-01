@@ -5,6 +5,7 @@
      - bouton Pomodoro (#kq-pomo-btn), caché au départ : à ajouter avec « Modifier la barre du haut » (kc-qcm-confort.js, QO 'pomo', kp_qbar_pomo).
    content.js appelle kcTm(élément, secondes écoulées) chaque seconde ; session.tm = {z: départ du compte à rebours en cours, u: départ du temps passé, d: durée du compte à rebours en s (0 = temps passé), b: compte à rebours mis de côté {z,d}, said}.
    v233 : cliquer « Compte à rebours » ne change plus le temps : rien ne bouge tant qu'une durée n'est pas choisie. Les deux temps vivent chacun de leur côté (revenir en arrière = on les retrouve).
+   v234 : ouvert à la souris, le minuteur ne garde plus le clavier (avant : Y ou Entrée juste après l'entourait ou le rouvrait).
    ═══════════════════════════════════════════════════════════════════════════ */
 (function(){'use strict';
 const W=window,D=document,$=id=>D.getElementById(id);
@@ -27,7 +28,7 @@ W.kcMinuteur={
   down(min){min=Math.max(1,Math.min(600,Math.round(+min)||get().d));put({m:'down',d:min});const t=st();if(t){t.d=min*60;t.z=now();t.said=0;t.b=null;}tick();keep();}
 };
 /* ── la petite fenêtre ── */
-let P=null,PICK=false;   /* PICK : onglet « Compte à rebours » ouvert, durée pas encore choisie */
+let P=null,PICK=false,KEY=false;   /* PICK : onglet « Compte à rebours » ouvert, durée pas encore choisie */
 const chip=()=>D.querySelector('#screen-quiz .kq-tools>.kq-chip');
 function close(){if(P){P.remove();P=null;const c=chip();if(c)c.setAttribute('aria-expanded','false');}}
 const MIN=[5,10,15,20,30,45,60,90];
@@ -43,11 +44,12 @@ function open(){
   const r=c.getBoundingClientRect(),w=P.offsetWidth;P.style.top=Math.round(r.bottom+8)+'px';P.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2)))+'px';
   P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const M=W.kcMinuteur;if(b.dataset.m==='up'){PICK=false;M.up();}else if(b.dataset.m==='down')PICK=!M.back();else if(b.dataset.d){PICK=false;M.down(+b.dataset.d);}else if(b.dataset.z!=null)M.zero();draw();});
   P.addEventListener('change',e=>{if(e.target.matches('input')&&+e.target.value>0){PICK=false;W.kcMinuteur.down(+e.target.value);draw();}});
-  P.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){close();c.focus();}else if(e.key==='Enter'&&e.target.matches('input'))e.target.blur();});
+  P.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){close();if(KEY)c.focus();}else if(e.key==='Enter'&&e.target.matches('input'))e.target.blur();});
 }
-D.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;if(t.closest('#screen-quiz .kq-tools>.kq-chip')){e.stopPropagation();open();}});
+D.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;if(t.closest('#screen-quiz .kq-tools>.kq-chip')){e.stopPropagation();KEY=e.detail===0;open();}});
+D.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('#screen-quiz .kq-tools>.kq-chip'))e.preventDefault();});   /* un clic ne lui donne pas le clavier */
 D.addEventListener('pointerdown',e=>{if(P&&e.target.closest&&!e.target.closest('#kmt-pop,#screen-quiz .kq-tools>.kq-chip'))close();},true);
-D.addEventListener('keydown',e=>{if(e.key==='Escape'&&P){e.stopPropagation();close();return;}if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.kq-chip')){e.preventDefault();e.stopPropagation();open();}},true);
+D.addEventListener('keydown',e=>{if(e.key==='Escape'&&P){e.stopPropagation();close();return;}if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.kq-chip')){e.preventDefault();e.stopPropagation();KEY=true;open();}},true);
 new MutationObserver(close).observe(D.body,{attributes:true,attributeFilter:['data-screen']});
 /* ── Pomodoro dans la barre du QCM ── */
 function pomo(){
