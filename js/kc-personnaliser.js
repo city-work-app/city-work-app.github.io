@@ -87,7 +87,7 @@ function css(k){
   const b=`html body.cobalt[data-kpsn="${k}"]`,sel=x=>splitSel(x).map(y=>b+' '+y).join(','),R=[],add=(x,d)=>{if(x&&d)R.push(sel(x)+'{'+d+'}');};
   const V=[],bg=bgc(s),dk=bg?lum(bg)<.3:D.body.classList.contains('dark'),ink=dk?'#f4f4f5':'#0b0b0f';
   if(bg&&(!m.dark||dk)){V.push(['bg',bg],['bg-side',mix(bg,97,ink)],['surface',mix(bg,dk?94:98,dk?ink:'#fff')],['surface-2',mix(bg,dk?88:95,ink)],['border',mix(bg,dk?78:86,ink)],['ink',ink],['ink-2',mix(ink,66,bg)],['mix-base',bg]);
-    R.push(`${b}{background:${bg}!important}`);if(m.dark)add(m.r,`background:radial-gradient(120% 90% at 50% 0,${mix(bg,86,'#8fa2ff')},${bg} 70%)!important`);}
+    R.push(`${b}{background:${bg}!important}`);if(base(k)==='map')R.push(`${b} .km-app:not(.km-force-dark):not(.km-force-light){--km-bg:${bg};--km-dot:${mix(bg,82,ink)}}`);if(m.dark)add(m.r,`background:radial-gradient(120% 90% at 50% 0,${mix(bg,86,'#8fa2ff')},${bg} 70%)!important`);}
   if(hex(s.ac)){const c=s.ac,on=lum(c)>.36?'#111111':'#ffffff';V.push(['primary',c],['primary-hover',mix(c,86,'#000')],['primary-text',dk?mix(c,66,'#fff'):mix(c,lum(c)>.36?50:82,'#000')],['primary-soft',dk?mix(c,18,'transparent'):mix(c,12,'#fff')],['on-primary',on]);if(m.dark)add(m.r,`--b:${mix(c,80,'#fff')}`);if(m.quiz)R.push(`${b}.annales-mode{--primary:${c}!important;--primary-c:${c}!important}`);}
   const oc=m.ok&&s.ok&&OKC.find(x=>x[0]===s.ok);if(oc)[['success',oc[2]],['danger',oc[3]]].forEach(([n,c])=>V.push([n,c],[n+'-soft',mix(c,dk?20:13,dk?'transparent':'#fff')],[n+'-text',dk?mix(c,60,'#fff'):mix(c,78,'#000')],['on-'+n,'#ffffff']));
   if(s.ft){const f=EX(()=>LOOK_FONTS[s.ft]);if(f){font(s.ft,f);V.push(['font',`'${f[0]}',${s.ft==='serif'?'Georgia,serif':'system-ui,sans-serif'}`]);if(m.T)add(m.T,`font-family:var(--kc-font)!important`);if(m.Q)add(m.Q,`font-family:var(--kc-font)!important`);}}
@@ -133,7 +133,7 @@ let CUR='',FORCED=null,LAST='';
 function side(k){
   const s=k?eff(k):{},bg=k&&!def(k).dark?bgc(s):'',B=D.body,site=EX(()=>LS.getItem('kp_theme'))==='cobalt-dark'||EX(()=>_themeIsAuto()&&_sysDark());
   const want=bg?lum(bg)<.3:FORCED!=null?!!site:null;if(want==null)return;
-  FORCED=bg?want:null;if(B.classList.contains('dark')!==want)B.classList.toggle('dark',want);
+  FORCED=bg?want:null;if(B.classList.contains('dark')!==want){B.classList.toggle('dark',want);if(B.dataset.screen==='mindmap-editor'&&window.KM&&window.KM.applyBg)EX(()=>window.KM.applyBg());}   /* la carte mentale peint ses idées elle-même, selon clair ou sombre */
 }
 function apply(){
   const k=now(),B=D.body;side(k);

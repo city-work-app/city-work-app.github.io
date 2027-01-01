@@ -2174,6 +2174,6 @@ body[data-kpsn] :is(.kq-head,.kr-head){background:color-mix(in srgb,var(--kc-bg)
 .kpsn :focus-visible,.kpsn-w input:focus-visible+span{outline:2px solid var(--kc-primary);outline-offset:2px}
 .kpsn-cp{max-height:52vh;overflow-y:auto}.kpsn-cp input{width:20px;height:20px;flex:none;accent-color:var(--kc-primary)}
 /* la page se serre : on voit le résultat en entier à côté du panneau */
-@media (min-width:1100px){html.kpsn-on .screen.active{margin-right:384px!important}html.kpsn-on #screen-concept-fc{width:auto!important;margin-right:0!important;right:384px!important}html.kpsn-on :is(#kor,#kzs,.kmr,.k146,#ca-viewer){right:384px!important}}
+@media (min-width:1100px){html.kpsn-on .screen.active{margin-right:384px!important}html.kpsn-on #screen-concept-fc{width:auto!important;margin-right:0!important;right:384px!important}html.kpsn-on :is(#kor,#kzs,.kmr,.k146,#ca-viewer,.km-app){right:384px!important}}
 @media (max-width:700px){.kpsn{top:auto;left:0;width:auto;height:min(62dvh,560px);border:0;border-radius:20px 20px 0 0;transform:translateY(102%);box-shadow:0 -12px 40px rgba(0,0,0,.3)}.kpsn-h{padding-top:12px}.kpsn-g{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.kpsn{transition:none}}body.kc-calm .kpsn{transition:none}
