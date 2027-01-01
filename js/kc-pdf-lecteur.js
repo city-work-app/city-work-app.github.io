@@ -346,7 +346,7 @@ async function pageText(doc,p){
   const key=tkeyOf(V,doc,p);
   if(TXT.has(key)){const R0=TXTR.get(key);if(!(R0&&R0.miss&&R0.miss.some(fontOk)))return TXT.get(key);TXT.delete(key);TXTR.delete(key);}   /* v93 : police du PDF arrivée depuis → mots remesurés */
   const prom=(async()=>{
-    const page=await pdf.getPage(p),vp=page.getViewport({scale:1}),tc=await page.getTextContent();if(window._caEngine&&window._caEngine.invFix)await window._caEngine.invFix(page,tc,vp);   /* v228 */
+    const page=await pdf.getPage(p),vp=page.getViewport({scale:1}),tc=await page.getTextContent();if(window.kcPolice)await window.kcPolice.fix(page,tc,true);if(window._caEngine&&window._caEngine.invFix)await window._caEngine.invFix(page,tc,vp);   /* v228 */
     const W=vp.width,H=vp.height,items=[];let sp=null;   /* v96 : vraie espace écrite dans le PDF → les deux mots ne sont jamais recollés */
     for(const it of tc.items){
       if(it.str&&!it.str.trim()){sp=(it.width||0)>.8?it.transform[5]:null;continue;}
@@ -675,7 +675,7 @@ async function wordStyles(el,doc,p,T,skip){
     const hh=w.y1-w.y0,px=boxPx(X,w.x0-.001,w.y0+hh*.04,w.x1+.001,w.y1-hh*.04,280);
     /* fond du mot : une couleur sombre n'est un vrai fond (pastille « Q008 », titre en bandeau) que si elle occupe plus de la moitié du mot ; sinon c'est l'encre d'un petit mot */
     let bg=modeColor(px);if((isDark(bg)||lumi(bg)<110)&&bg.share<.5)bg=null;
-    const fg=bg?inkColor(px,bg):null,f=fontInfo(page,w.fn);
+    let fg=bg?inkColor(px,bg):null;const f=fontInfo(page,w.fn);if(fg&&w.fn&&window.kcPolice)fg=window.kcPolice.col(w.fn,fg)||fg;   /* v235 : la couleur écrite dans le PDF */
     const st={bg,fg,b:!!(f&&f.bold),i:!!(f&&f.it),f};
     if(FB.has(w.fn))st.b=st.b||FB.get(w.fn);
     else if(!st.b&&swMed&&SW[wi]>swMed*1.36){st.b=true;st.pb=true;}
@@ -719,7 +719,10 @@ function sameSt(a,b,cover){
 }
 const BUL=/^([•▪◦●○■□►▶✓✔➢➤→·*❖✗✘□■]|\(?\d{1,2}[.)]|[a-h]\)|[IVX]{1,4}\.)$/,BUL2=/^[-–—o]$/;
 /* un groupe de mots (paragraphe, ou morceau sélectionné) → morceaux de même style + ce qu'il faut traduire */
-function prepGroup(T,ws,S,X){
+/* v235 : une vraie fin de ligne du document (le mot suivant aurait tenu, ou un nouveau titre en gras commence) reste une fin de ligne quand on modifie */
+const NLC='\ue0ff',NLR=/ ?\ue0ff/g;
+function newLn(T,S,B,k){const w=B[k],v=B[k-1],mx=Math.max(...B.map(q=>q.x1));if(/[a-záéíóúñü]-$/i.test(v.t))return false;if(v.x1+(w.x1-w.x0)+w.h*T.H/T.W*.3<mx-.004)return true;const b=q=>{const s=S[q.i]||{};return !!(s.b||s.eb);};return b(w)&&!b(v)&&/^[\p{Lu}¿¡]/u.test(w.t);}
+function prepGroup(T,ws,S,X,o){
   if(!ws.length)return null;
   let bullet=null;
   if(ws.length>1){const w0=ws[0],w1=ws[1],t=w0.t.trim(),gap=(w1.x0-w0.x1)*T.W,fs=w0.h*T.H;
@@ -728,8 +731,9 @@ function prepGroup(T,ws,S,X){
   const r=[Math.min(...body.map(w=>w.x0)),Math.min(...body.map(w=>w.y0)),Math.max(...body.map(w=>w.x1)),Math.max(...body.map(w=>w.y1))];
   const cover=ringBg(X,r);
   const runs=[];
-  body.forEach((w,k)=>{const st=S[w.i]||{};let t=w.t;const nx=body[k+1];
-    const z=runs[runs.length-1];
+  body.forEach((w,k)=>{let st=S[w.i]||{},t=w.t;const nx=body[k+1];
+    const z=runs[runs.length-1];if(z&&!/[\p{L}\p{N}]/u.test(t))st=Object.assign({},st,{fg:z.st.fg});   /* v235 : « : » seul, trop petit pour lire sa couleur : celle du mot d'avant */
+    if(o&&o.nl&&z&&body[k-1].li!==w.li&&newLn(T,S,body,k))t=NLC+t;
     if(z&&sameSt(z.st,st,cover)){z.t=z.join?z.t+t:z.t+' '+t;z.n++;}else runs.push({t,st,join:false,fn:w.fn,n:1});
     const last=runs[runs.length-1];last.join=!!(nx&&nx.li!==w.li&&/[a-záéíóúñü]-$/i.test(t));if(last.join)last.t=last.t.slice(0,-1);
   });
@@ -1429,7 +1433,7 @@ function selPlace(){
 }
 let SPR=0,TPR=0;
 D.addEventListener('scroll',()=>{
-  if(PD&&PD.moved&&PD.le&&(PD.k==='rect'||PD.k==='txt')){MVE=PD.le;if(!MVR)MVR=requestAnimationFrame(moveNow);return;}   /* molette pendant qu'on trace : le cadre continue jusqu'à la souris */
+  if(PD&&PD.moved&&PD.le&&(PD.k==='rect'||PD.k==='txt')){if(!MVR&&!DSC){MVE=PD.le;MVR=requestAnimationFrame(moveNow);}return;}   /* v235 : jamais à la place d'un vrai mouvement en attente (la souris semblait coincée et la page défilait seule) */   /* molette pendant qu'on trace : le cadre continue jusqu'à la souris */
   if($('k91-tsbar')&&!TPR)TPR=requestAnimationFrame(()=>{TPR=0;tsPlace();});
   if(SEL.el&&!SPR&&$('k91-selbar'))SPR=requestAnimationFrame(()=>{SPR=0;selPlace();});
 },{capture:true,passive:true});
@@ -1921,7 +1925,7 @@ function refPaint(el){
     rSub(Q,mine).forEach(z=>{if(z[2]-z[0]>.003)A[g.img?'i':'t']+=`<i data-o="${g.c.id}"${k!=null?` data-m="${k}"`:''} style="${pos(z)};background:${c}"></i>`;});});
   ref.forEach((x,i)=>put(RR[i],getComputedStyle(x).backgroundColor,true,i));
   (el._anh||[]).forEach(a=>rSub(a.r,RR).forEach(r=>put(r,a.c,false)));   /* dans un texte, ils sont déjà écrits avec lui (ctText) */
-  if(A.t){const d=D.createElement('div');d.className='k162-rf';d.innerHTML=A.t;const n=[...lay.children].find(x=>!x.classList.contains('k91-wo'));lay.insertBefore(d,n||null);}
+  if(A.t){const d=D.createElement('div');d.className='k162-rf'+(ED.editId&&G.some(g=>g.c.id===ED.editId)?' k235-wr':'');d.innerHTML=A.t;const n=[...lay.children].find(x=>!x.classList.contains('k91-wo'));lay.insertBefore(d,n||null);}
   if(A.i){const d=D.createElement('div');d.className='k162-rf k162-top';d.innerHTML=A.i;const n=lay.querySelector('.k93-mk.k162-top,.k93-selbox');lay.insertBefore(d,n||null);}
 }
 /* v232 : la couleur suit LES MOTS. Chaque mot du PDF caché est retrouvé dans le texte repris (même si une ligne a bougé, si l'alinéa ou l'interligne a changé, ou si on a écrit entre deux) */
@@ -1932,11 +1936,13 @@ function wordMap(el,T,g){
     A=T.words.filter(w=>W.some(o=>hitW(o,w))&&wkey(w.t)).sort((a,b)=>Math.abs((a.y0+a.y1)-(b.y0+b.y1))<(a.y1-a.y0)?a.x0-b.x0:a.y0-b.y0),B=txToks(d).filter(k=>wkey(k.t)),n=A.length,m=B.length;if(!n||!m||n*m>4e5)return M;
   const a=A.map(w=>wkey(w.t)),b=B.map(k=>wkey(k.t)),L=new Uint16Array((n+1)*(m+1)),w=m+1;
   for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i*w+j]=a[i]===b[j]?L[(i+1)*w+j+1]+1:Math.max(L[(i+1)*w+j],L[i*w+j+1]);
-  for(let i=0,j=0;i<n&&j<m;){if(a[i]===b[j]){M.set(A[i].i,B[j]);i++;j++;}else if(L[(i+1)*w+j]>=L[i*w+j+1])i++;else j++;}
-  M.all=A;return M;
+  for(let i=0,j=0;i<n&&j<m;){if(a[i]===b[j]){M.set(A[i].i,B[j]);B[j]._a=A[i];i++;j++;}else if(L[(i+1)*w+j]>=L[i*w+j+1])i++;else j++;}
+  M.all=A;M.B=B;return M;
 }
 function wordRects(el,T,M,r){
   if(!M||!M.size)return null;const ws=M.all.filter(w=>{const [x,y]=wc(w);return x>=r[0]-.002&&x<=r[2]+.002&&y>=r[1]-.001&&y<=r[3]+.001;});if(!ws.length)return null;const hit=ws.map(w=>M.get(w.i)).filter(Boolean);if(!hit.length)return M.size>=M.all.length*.5?[]:null;   /* mots effacés par l'étudiant : plus de couleur ; texte traduit : placé comme avant */
+  /* v235 : mots ajoutés au milieu du passage, ou au bout quand le passage finissait la ligne : ils prennent sa couleur aussi */
+  {const B=M.B,i0=Math.min(...hit.map(k=>B.indexOf(k))),i1=Math.max(...hit.map(k=>B.indexOf(k))),lst=ws[ws.length-1],y=(lst.y0+lst.y1)/2,end=!M.all.some(w=>w.x0>lst.x1&&Math.abs((w.y0+w.y1)/2-y)<(lst.y1-lst.y0)*.5);for(let i=i0;i<B.length&&(i<=i1||end&&!B[i]._a&&B[i].R[0]&&B[i].R[0].top<B[i1].R[0].bottom+B[i1].R[0].height*.3);i++)if(!B[i]._a&&!hit.includes(B[i]))hit.push(B[i]);}
   const pr=el.getBoundingClientRect(),h=r[3]-r[1],O=[];hit.flatMap(k=>k.R).forEach(c=>{const y=((c.top+c.bottom)/2-pr.top)/pr.height,x0=(c.left-pr.left)/pr.width-.002,x1=(c.right-pr.left)/pr.width+.002,o=O.find(o=>Math.abs(o.y-y)<h*.4);if(o){o.x0=Math.min(o.x0,x0);o.x1=Math.max(o.x1,x1);}else O.push({y,x0,x1});});
   const hh=Math.min(h,Math.max(.012,(hit[0].R[0]||{height:h*pr.height}).height*1.12/pr.height));return O.map(o=>[o.x0,o.y-hh/2,o.x1,o.y+hh/2]);
 }
@@ -1951,6 +1957,17 @@ async function undouble(el){
   if(n){el._ct=null;edSave();edDraw(el);}return n>0;
 }
 ['ca-rendered','kst-rendered'].forEach(n=>D.addEventListener(n,e=>{const el=e.target;if(!el.dataset||!el.dataset.doc||!VV()||!edList(el.dataset.doc).some(o=>o.p===+el.dataset.p&&o.t==='tx'&&o.g))return;undouble(el).catch(x=>console.warn('[v232]',x));}));
+/* v235 : textes modifiés avant : « ciá=co » redevient « ciático », et l'écriture du PDF remplace la ressemblante. Une seule fois par texte (o.k235) */
+async function oldFix(el){
+  const doc=el.dataset.doc,p=+el.dataset.p,KP=window.kcPolice,L=edList(doc).filter(o=>o.p===p&&o.t==='tx'&&o.g&&o.ff==='doc'&&!o.k235&&o.text);if(!L.length||!KP||ED.editId)return;
+  const T=await pageText(doc,p).catch(()=>null);if(!T||ED.editId||!el.isConnected)return;const WO=edList(doc).filter(o=>o.p===p&&o.t==='wo');let n=0;
+  L.forEach(o=>{if(!edList(doc).includes(o))return;const ws=T.words.filter(w=>WO.some(q=>q.g===o.g&&hitW(q,w)));if(!ws.length)return;
+    const fr=new Map();ws.forEach(w=>{if(w.fn)fr.set(w.fn,(fr.get(w.fn)||0)+1);KP.old(w.fn,w.t).forEach(([a,b])=>{const go=s=>s.split(a).join(b);if(o.text.includes(a)){o.text=go(o.text);if(o.rich)o.rich.forEach(r=>{r.t=go(r.t);});n++;}});});
+    const fn=[...fr.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0],k=kcp(fn);if(k&&o.fam&&!/kcp /.test(o.fam)&&/Calibri|Carlito|Arimo|Tinos|Caladea/.test(o.fam)&&KP.has(fn,o.text.replace(/\s/g,'').replace(/[^\p{Ll}]/gu,''))){o.fam=k+o.fam;n++;}
+    o.k235=1;});
+  if(n){edSave();edDraw(el);L.forEach(o=>{if(edList(doc).includes(o))txHug(el,o);});refPaint(el);}
+}
+['ca-rendered','kst-rendered'].forEach(n=>D.addEventListener(n,e=>{const el=e.target;if(el.dataset&&el.dataset.doc&&VV()&&edList(el.dataset.doc).some(o=>o.p===+el.dataset.p&&o.t==='tx'&&o.g&&!o.k235))oldFix(el).catch(x=>console.warn('[v235]',x));}));
 /* la couleur colle aux lignes du texte recopié (ses lettres n'ont pas exactement la même largeur que dans le PDF) */
 function txClip(el,g,r,q){
   if(!g.ln){const d=el.querySelector(`.k91-tx[data-id="${g.c.id}"]`),pr=el.getBoundingClientRect();g.ln=[];if(d&&pr.width)txToks(d).flatMap(k=>k.R).forEach(c=>{const b=[(c.left-pr.left)/pr.width,(c.top-pr.top)/pr.height,(c.right-pr.left)/pr.width,(c.bottom-pr.top)/pr.height],m=(b[1]+b[3])/2,l=g.ln.find(l=>m>l[1]&&m<l[3]);if(l){l[0]=Math.min(l[0],b[0]);l[2]=Math.max(l[2],b[2]);}else g.ln.push(b);});}
@@ -2454,11 +2471,14 @@ function txTight(el,o,nl){
     if(ch){edSave();obarPlace();}};
   go();const f=o.fam&&fontReady(o.fam);if(f&&!f.ok)f.p.then(go);
 }
+/* v235 : le texte repris se pose exactement sur la ligne d'origine (chaque police a sa propre hauteur) */
+function txBase(el,o){const d=el.querySelector(`.k91-tx[data-id="${o.id}"]`),b=o.bl0;delete o.bl0;if(!d||b==null||!el.clientHeight)return;const s=D.createElement('span');s.style.cssText='display:inline-block;width:0;height:0';d.insertBefore(s,d.firstChild);const y=(s.getBoundingClientRect().bottom-el.getBoundingClientRect().top)/el.getBoundingClientRect().height;s.remove();
+  const k=b-y;if(Math.abs(k)>.00005&&Math.abs(k)<.02){o.y+=k;if(o.o0)o.o0[1]+=k;d.style.top=o.y*100+'%';edSave();}}
 const TSBK=new Map();   /* v174 : traduction à remettre si rien n'a été changé */
 /* un paragraphe du PDF → ses morceaux (gras, couleurs, surlignages) et la couleur de base ; trd = sa traduction affichée */
 function ctRich(g,trd){
   const hex=c=>'#'+c.map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('');
-  let base=hex(g.ink);const PT=trd?trd.map(x=>({t:x.t,st:(g.runs[Math.max(0,x.i)]||g.runs[0]).st})).filter(x=>x.t):null,rich=(PT||g.runs).map((r,i)=>{const st=r.st,o={t:(i&&!PT?' ':'')+r.t,b:!!(st.b||st.eb)};if(st.fg&&(!isDark(st.fg)||(st.bg&&lumi(st.bg)<110)))o.c=hex(st.fg);if(st.i)o.i=1;if(st.u)o.u=st.u;if(st.s)o.s=st.s;const h=hlOf(st,g.cover);if(h)o.h=hex(h);if(st.eh){o.h=ehMix(st.eh);o.hc=st.ec;}return o;});
+  let base=hex(g.ink.every(v=>v<26)?[0,0,0]:g.ink);const PT=trd?trd.map(x=>({t:x.t,st:(g.runs[Math.max(0,x.i)]||g.runs[0]).st})).filter(x=>x.t):null,rich=(PT||g.runs).map((r,i)=>{const st=r.st,o={t:((i&&!PT?' ':'')+r.t).replace(NLR,'\n'),b:!!(st.b||st.eb)};if(st.fg&&(!isDark(st.fg)||(st.bg&&lumi(st.bg)<110)))o.c=hex(st.fg);if(st.i)o.i=1;if(st.u)o.u=st.u;if(st.s)o.s=st.s;const h=hlOf(st,g.cover);if(h)o.h=hex(h);if(st.eh){o.h=ehMix(st.eh);o.hc=st.ec;}return o;});
   if(rich.length&&rich[0].c&&rich.every(r=>r.c===rich[0].c)){base=rich[0].c;rich.forEach(r=>delete r.c);}
   return {base,rich};
 }
@@ -2514,19 +2534,21 @@ async function ctJoin(el,r,force){
   const og=new Set(OLD.map(o=>o.g).filter(Boolean));VV().P.ed[doc]=edList(doc).filter(m=>!OLD.includes(m)&&!ATT.includes(m)&&!OLD.some(o=>o.id===m.id));edList(doc).forEach(m=>{if(m.t==='wo'&&og.has(m.g))m.g=id;});
   TI.forEach(t=>tsRemove(t,true));if(TI.length)sgSync(el);
   const bl=[...new Set(P.filter(q=>q.g).flatMap(q=>q.ws.map(w=>Math.round(((T.lines[w.li]||{}).bl||w.y1)*2000)/2000)).concat(OLD.flatMap(o=>{const l=o.lh||o.fs*1.3;return o.text.split('\n').map((_,i)=>Math.round((o.y+l*(i+.5)+o.fs*.35)*2000)/2000);})))].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>.003);
-  const h=mg?mg.h:0,fs=mg?h*(famOf(mg.fnf||mg.font,mg.fn)?.995:.97):mo.fs,dif=bl.slice(1).map((v,i)=>v-bl[i]).sort((a,b)=>a-b),lh=clamp(dif.length?(bl[bl.length-1]-bl[0])/(bl.length-1)<dif[dif.length>>1]*1.6?(bl[bl.length-1]-bl[0])/(bl.length-1):dif[dif.length>>1]:fs*1.3,fs*1.05,fs*2.2);
+  const h=mg?mg.h:0,fs=mg?h*(!lg&&kcp(mg.fn)?1:famOf(mg.fnf||mg.font,mg.fn)?.995:.97):mo.fs,dif=bl.slice(1).map((v,i)=>v-bl[i]).sort((a,b)=>a-b),lh=clamp(dif.length?(bl[bl.length-1]-bl[0])/(bl.length-1)<dif[dif.length>>1]*1.6?(bl[bl.length-1]-bl[0])/(bl.length-1):dif[dif.length>>1]:fs*1.3,fs*1.05,fs*2.2);
   const x0=Math.min(X0,...P.map(q=>q.x0)),y0=Math.min(...P.map(q=>q.y)),x1=Math.max(...P.map(q=>q.g?q.g.r[2]:q.old.x+q.old.w)),nl=bl.length||text.split('\n').length;
-  const o=edAdd(doc,{t:'tx',p,x:x0,y:y0-(nl>1&&mg?Math.max(0,lh-h*1.1)*.5:0)*.9,w:Math.min(.985,x1+.01)-x0,h:lh*nl,text,rich,fs,lh,color:base,bold:rich.every(x=>x.b),ff:mg?'doc':mo.ff,fam:mg?famOf(mg.fnf||mg.font,mg.fn)||famCss(mg.font):mo.fam,g:id},true);o.wr=o.w;o.o0=[o.x,o.y];
+  const o=edAdd(doc,{t:'tx',p,x:x0,y:y0-(nl>1&&mg?Math.max(0,lh-h*1.1)*.5:0)*.9,w:Math.min(.985,x1+.01)-x0,h:lh*nl,text,rich,fs,lh,color:base,bold:rich.every(x=>x.b),ff:mg?'doc':mo.ff,fam:mg?(lg?'':kcp(mg.fn))+(famOf(mg.fnf||mg.font,mg.fn)||famCss(mg.font)):mo.fam,g:id},true);o.wr=o.w;o.o0=[o.x,o.y];
   webFonts();gFont(o.fam);edSave();edDraw(el);if(!lg&&!OLD.length)txTight(el,o,nl);txHugOn(el,o);el._ct=null;await undouble(el);edSelect(doc,o.id);
   etoast(P.length>1?'Textes réunis en un seul : clique dedans pour écrire, glisse pour déplacer':'Texte prêt : clique dedans pour écrire, glisse pour déplacer',true);return true;
 }
+/* v235 : la police du PDF elle-même (js/kc-police-pdf.js), puis sa sœur pour les lettres que le PDF n'a pas */
+const kcp=fn=>{const f=window.kcPolice&&window.kcPolice.fam(fn);return f?`'${f}',`:'';};
 async function ctText(el,x,y,mv){
   const B=await ctBlocks(el);if(!B)return false;const {T,X}=B,doc=el.dataset.doc,p=+el.dataset.p;
   const b=ctHit(await ctList(el),x,y,'tx');
   if(!b)return edList(doc).some(o=>o.p===p&&o.t==='wo'&&o.rects.some(r=>inR(r,x,y)));
   const ws=b.lines.flatMap(l=>l.w);if(ws.some(w=>edList(doc).some(o=>o.p===p&&o.t==='wo'&&hitW(o,w))))return true;
   const S=await wordStyles(el,doc,p,T),SP=supsOf(T,ws),t9=SP.map(z=>z.k.t);SP.forEach(z=>{z.k.t+=[...z.w.t.trim()].map(c=>SUPC[c]).join('');});
-  const g=prepGroup(T,ws,S,X);SP.forEach((z,i)=>{z.k.t=t9[i];});if(!g)return false;
+  const nlOk=!TS.some(t=>t.doc===doc&&t.p===p&&!t.off)&&!(tdState()&&tdState()[doc]),g=prepGroup(T,ws,S,X,{nl:nlOk});SP.forEach((z,i)=>{z.k.t=t9[i];});if(!g)return false;
   /* v174 : ce texte est affiché traduit → c'est la traduction qu'on modifie (avant : retour brutal au texte d'origine) */
   let trd=null;const tsIt=TS.filter(t=>t.doc===doc&&t.p===p&&!t.off&&g.wi.some(i=>t.idx.includes(i)))[0],tds=tdState(),lgT=tsIt?tsIt.lang:tds&&tds[doc]?tds.lang:null;
   if(lgT){try{await translateGroups([g],lgT,null,TRS.eng);if(g.parts&&g.parts.some(x=>x.t.trim())){trd=g.parts;famOf(g.fnf||g.font,g.fn);}}catch(e){}}
@@ -2539,11 +2561,12 @@ async function ctText(el,x,y,mv){
   edAdd(doc,{t:'wo',p,rects:R,bg,g:id},true);
   const room=g.nLines===1?Math.min(.97,Math.max(roomRight(X,T,g),g.r[2]+.004)):Math.min(.98,g.r[2]+.008);
   const t0=rich.map(r=>r.t).join('');
-  const o=edAdd(doc,{t:'tx',p,x:g.r[0],y:g.r[1]-(g.pitch-g.h*1.1)*(g.nLines>1?.5:0)*.6,w:room-g.r[0],h:Math.max(g.h*1.15,g.r[3]-g.r[1]),text:t0,rich,fs:g.h*(famOf(g.fnf||g.font,g.fn)?.995:.97),lh:g.nLines>1?g.pitch:g.h*1.2,color:base,bold:rich.every(r=>r.b),ff:'doc',fam:famOf(g.fnf||g.font,g.fn)||famCss(g.font),g:id},true);o.o0=[o.x,o.y];if(g.nLines>1)o.wr=o.w;{const v=trd?0:spOf(T,body);if(v)o.ls=v;}
+  const o=edAdd(doc,{t:'tx',p,x:g.r[0],y:g.r[1]-(g.pitch-g.h*1.1)*(g.nLines>1?.5:0)*.6,w:room-g.r[0],h:Math.max(g.h*1.15,g.r[3]-g.r[1]),text:t0,rich,fs:g.h*(!trd&&kcp(g.fn)?1:famOf(g.fnf||g.font,g.fn)?.995:.97),lh:g.nLines>1?g.pitch:g.h*1.2,color:base,bold:rich.every(r=>r.b),k235:1,ff:'doc',fam:(trd?'':kcp(g.fn))+(famOf(g.fnf||g.font,g.fn)||famCss(g.font)),g:id},true);o.o0=[o.x,o.y];if(g.nLines>1){o.wr=o.w;if(nlOk&&t0.split('\n').length>=g.nLines)o.wr=Math.max(o.w,Math.min(.97,roomRight(X,T,g))-o.x);}   /* v235 : lignes séparées (pas un paragraphe) : un mot ajouté prend la place libre à droite avant de passer à la ligne */
+  {const v=trd?0:spOf(T,body);if(v)o.ls=v;}
   if(tsIt){tsRemove(tsIt,true);sgSync(el);}
-  webFonts();gFont(o.fam);
-  if(mv){if(g.nLines===1)o.w=Math.min(o.w,g.r[2]-g.r[0]+.014);o.x+=mv[0];o.y+=mv[1];edSave();edDraw(el);txTight(el,o,g.nLines);txHugOn(el,o);if(mv[2])return true;edSelect(doc,o.id);etoast('Texte déplacé');return true;}
-  o._t0=t0;ED.selId=o.id;ED.obPush=o.id;if(tsIt)TSBK.set(id,tsIt);edDraw(el);if(!trd)txTight(el,o,g.nLines);
+  webFonts();gFont(o.fam);o.bl0=g.bl0;
+  if(mv){if(g.nLines===1)o.w=Math.min(o.w,g.r[2]-g.r[0]+.014);edDraw(el);txBase(el,o);o.x+=mv[0];o.y+=mv[1];edSave();edDraw(el);txTight(el,o,g.nLines);txHugOn(el,o);if(mv[2])return true;edSelect(doc,o.id);etoast('Texte déplacé');return true;}
+  o._t0=t0;ED.selId=o.id;ED.obPush=o.id;if(tsIt)TSBK.set(id,tsIt);edDraw(el);if(!trd){txTight(el,o,g.nLines);txBase(el,o);}
   const at=trd?-1:ctChar(T,body,t0,x,y);
   setTimeout(()=>{txEdit(el,o);if(!caretTo(el,o,at))ctCaret(el,o,x,y);obarShow();},10);return true;
 }
@@ -3061,19 +3084,27 @@ function objPage(e,o,dx,dy){
   o.p=+el2.dataset.p;PD.el=el2;el.classList.remove('k142-over');el2.classList.add('k142-over');edDraw(el);edDraw(el2);return el2;
 }
 /* près du bord de l'écran, le document défile tout seul pendant qu'on déplace */
+/* v235 : il ne part QUE dans le sens de la main (dir), au bord même du cadre (26 px), et s'arrête dès que la main revient ou lâche.
+   Avant : souris dans les 70 premiers pixels = la page remontait toute seule, même en descendant. La molette marche aussi pendant le geste. */
 let DSC=0,DSE=null;
-function dragScroll(e){DSE=e;if(DSC)return;const step=()=>{DSC=0;if(!PD||PD.k!=='obj'&&PD.k!=='rect'||!DSE)return;const sc=scrollerOf(PD.doc);if(!sc)return;const r=sc.getBoundingClientRect(),y=DSE.clientY,v=y>r.bottom-56?Math.min(18,(y-r.bottom+56)/3):y<r.top+70?-Math.min(18,(r.top+70-y)/3):0;
-  if(!v)return;const t=sc.scrollTop;sc.scrollTop+=v;if(sc.scrollTop!==t)doMove(DSE);if(!DSC)DSC=requestAnimationFrame(step);};DSC=requestAnimationFrame(step);}
+const DSB=26;
+function dragDir(d,y){if(d.ly==null){d.ly=y;d.dir=0;return;}const k=y-d.ly;if(!k)return;if(Math.sign(k)===d.dir||Math.abs(k)>=3){d.dir=Math.sign(k);d.ly=y;}}
+function dragPush(doc,d,y){const sc=scrollerOf(doc);if(!sc)return null;const r=sc.getBoundingClientRect(),b=Math.min(r.bottom,innerHeight),t=Math.max(r.top,0),n=d.dir>0&&y>b-DSB?y-b+DSB:d.dir<0&&y<t+DSB?y-t-DSB:0;return n?{sc,v:Math.sign(n)*Math.min(14,1.5+Math.abs(n)/3)}:null;}
+function dragScroll(e){DSE=e;if(DSC)return;const step=()=>{DSC=0;if(!PD||PD.k!=='obj'&&PD.k!=='rect'||!DSE)return;const q=dragPush(PD.doc,PD,DSE.clientY);if(!q)return;
+  const t=q.sc.scrollTop;q.sc.scrollTop+=q.v;if(q.sc.scrollTop===t)return;doMove(DSE);if(!DSC)DSC=requestAnimationFrame(step);};DSC=requestAnimationFrame(step);}
+function dragStop(){cancelAnimationFrame(DSC);DSC=0;DSE=null;D.body.classList.remove('k235-drag');}
+addEventListener('blur',()=>{if(PD&&PD.moved&&PD.k==='rect')DSE=null;});
 /* v160 : déplacement fluide — une mise à jour par image affichée, l'objet glisse sur son propre calque (transform), la barre d'outils se cache pendant le geste.
    Avant : à chaque pixel de souris, la page entière était re-mesurée et la barre replacée. */
 let MVR=0,MVE=null;
 function onMove(e){
   if(!PD||e.pointerId!==PD.id){hoverTr(e);curHover(e);return;}
+  if(e.pointerType==='mouse'&&!e.buttons){if(PD.moved)onUp(e);else{PD=null;dragEnd();}return;}   /* v235 : bouton relâché hors de la fenêtre → le geste se termine, la souris n'est plus coincée */
   if(!PD.moved||!['obj','ct','rect','txt'].includes(PD.k)){doMove(e);return;}
   e.preventDefault();MVE=e;if(!MVR)MVR=requestAnimationFrame(moveNow);
 }
 function moveNow(){MVR=0;const e=MVE;MVE=null;if(e&&PD)doMove(e);}
-function dragEnd(){cancelAnimationFrame(MVR);MVR=0;MVE=null;liveEnd();D.body.classList.remove('k160-drag');}
+function dragEnd(){dragStop();cancelAnimationFrame(MVR);MVR=0;MVE=null;liveEnd();D.body.classList.remove('k160-drag');}
 /* pose l'objet à sa place : glissé (transform) tant qu'on bouge, position réelle une fois lâché (edDraw) */
 function slide(el,o,size){
   const d=el.querySelector(`.k91-o[data-id="${o.id}"]`);if(!d)return;const b=el.getBoundingClientRect();
@@ -3088,7 +3119,7 @@ function doMove(e){
   let {el}=PD;const pt=pagePt(el,e);
   if(!PD.moved&&Math.abs(pt.x-PD.x0)*pt.b.width<5&&Math.abs(pt.y-PD.y0)*pt.b.height<5)return;
   if(!PD.moved){PD.moved=true;try{el.setPointerCapture(e.pointerId);}catch(_){}if(!['obj','er','tw'].includes(PD.k)){selClear();SEL.el=el;SEL.T=PD.T||null;if(ED.selId)edSelect(null);}}
-  if(e.cancelable)e.preventDefault();
+  if(e.cancelable)e.preventDefault();dragDir(PD,e.clientY);D.body.classList.add('k235-drag');
   if(PD.k==='er'){eraseAt(el,e);return;}
   if(PD.k==='tw'){if(PD.ro&&SEL.el)selClear();PD.i1=txTok(PD.K,e.clientX,e.clientY);twDraw();return;}
   if(PD.k==='obj'&&PD.lz){PD.lz=false;edSelect(PD.doc,PD.o.id);}
@@ -3108,7 +3139,7 @@ function doMove(e){
   /* v101 : glisser un cadre = le déplacer (le cadre suit la souris) */
   if(PD.k==='ct'&&PD.fr){let g=el.querySelector('.k101-gh:not(.k174-hole)');if(!g){g=D.createElement('div');const bx=ctBox(PD.fr),c=ctCrop(el,bx);if(c)g.appendChild(c);if(PD.fr.t==='tx')ghMarks(el,bx,g);el.querySelector('.k91-ed').appendChild(g);}const b=ctBox(PD.fr),dx=pt.x-PD.x0,dy=pt.y-PD.y0;g.className='k96-hov k101-gh'+(PD.fr.t==='im'?' im':'');g.style.cssText=pos([b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy]);PD.x1=pt.x;PD.y1=pt.y;return;}
   PD.le=e;
-  if(PD.k==='rect'||PD.k==='ct'){SEL.words=[];SEL.rect=[Math.min(PD.x0,pt.x),Math.min(PD.y0,pt.y),Math.max(PD.x0,pt.x),Math.max(PD.y0,pt.y)];const F=PD.k==='rect'?farRect(el,PD.x0,PD.y0,e):null;SEL.far=F&&F.pages?F:null;if(F)dragScroll(e);liveBox(el,F?F.r:SEL.rect,pt.b);return;}
+  if(PD.k==='rect'||PD.k==='ct'){SEL.words=[];SEL.rect=[Math.min(PD.x0,pt.x),Math.min(PD.y0,pt.y),Math.max(PD.x0,pt.x),Math.max(PD.y0,pt.y)];const F=PD.k==='rect'?farRect(el,PD.x0,PD.y0,e):null;SEL.far=F&&F.pages?F:null;if(PD.k==='rect'&&e!==DSE)dragScroll(e);liveBox(el,F?F.r:SEL.rect,pt.b);return;}
   if(PD.k==='txt'&&PD.tb){if(!PD.tb.isConnected)return;if(WMK)WMK.style.display='none';const q=trPick(el,PD.tb,PD.T,PD.t0,trTok(trToks(el,PD.tb).K,pt.x,pt.y,pt.b.width/pt.b.height));SEL.tt=q.tt;SEL.words=q.ws;SEL.rect=null;selDraw();return;}
   if(PD.k==='txt'&&PD.T){if(PD.i0<0||!PD.l0)return;if(WMK)WMK.style.display='none';SEL.words=dragWords(PD.T,PD.l0,PD.x0,pt.x,pt.y);SEL.rect=null;selDraw();}
 }
@@ -3307,7 +3338,7 @@ function txEdit(el,o){
   {const n=+(localStorage.getItem('kp_k121_hint')||0);if(n<3){try{localStorage.setItem('kp_k121_hint',String(n+1));}catch(_){}etoast('Écris directement · rond bleu à côté = déplacer · côtés = élargir',true);}}
   /* v209 : le cadre suit chaque lettre. Un vieux texte déjà coupé en lignes garde sa largeur de coupe. */
   if(!o.wm&&!o.wr&&!o.np){const st=d.style,w0=st.width;st.whiteSpace='pre';st.width='max-content';const n=d.getBoundingClientRect().width/el.getBoundingClientRect().width;st.width=w0;st.whiteSpace='';if(n>o.w+.012&&o.w>.05)o.wr=o.w;}
-  txHugOn(el,o);let hugT=0;d.addEventListener('input',ev=>{d.classList.add('k231-ty');if(!ev.isComposing)empty();txHug(el,o,d);});
+  txHugOn(el,o);let hugT=0;d.addEventListener('input',ev=>{d.classList.add('k231-ty');if(!ev.isComposing)empty();txHug(el,o,d);refPaint(el);});
   d.addEventListener('compositionstart',()=>d.classList.remove('k231-nv'));d.addEventListener('compositionend',()=>{empty();txHug(el,o,d);});
   d.addEventListener('pointermove',()=>d.classList.remove('k231-ty'));
   /* v231 : virgule tapée juste avant un mot (« et |je ») → « et, je » au lieu de « et ,je » */
@@ -3766,6 +3797,21 @@ function contentX(X,bb,bg){
   }
   return [L,R];
 }
+/* v235 : la question est déjà dans une carte du PDF avec SA barre de couleur à gauche → {b: cadre exact de la carte, w: largeur de sa barre}.
+   Le site pose alors sa couleur sur cette barre (avant : une 2e barre à côté, et un cadre qui débordait de la carte). */
+function ownBar(X,bb,bg){
+  const W=X.w,H=X.h,at=(x,y)=>{const i=(y*W+x)*4;return [X.d[i],X.d[i+1],X.d[i+2]];},vif=(x,y)=>{const c=at(x,y);return Math.max(...c)-Math.min(...c)>70;},ys=[];
+  for(let i=0;i<=14;i++)ys.push(clamp(Math.round((bb[1]+(bb[3]-bb[1])*i/14)*H),0,H-1));
+  const full=x=>{let n=0;for(let i=0;i<15;i++)if(vif(x,ys[i]))n++;return n>=14;},x1=Math.floor((bb[0]-.004)*W),x0=Math.max(0,Math.floor((bb[0]-.075)*W));let a=-1,z=-1;
+  for(let x=x1;x>=x0;x--){if(full(x)){if(z<0)z=x;a=x;}else if(z>=0)break;}
+  if(z<0||a<=x0||z-a+1<2||(z-a+1)/W>.02)return null;
+  const m=(a+z)>>1,ym=ys[7];let t=ym,b=ym;while(t>0&&vif(m,t-1))t--;while(b<H-1&&vif(m,b+1))b++;
+  if(t/H>bb[1]+.004||b/H<bb[3]-.004||(b-t)/H>.96||bb[1]-t/H>.06||b/H-bb[3]>.06)return null;
+  /* bord droit de la carte : un trait fin, même très clair, sur toute la hauteur ; sinon la fin des bandes colorées */
+  const y2=[];for(let i=1;i<14;i++)y2.push(Math.round(t+(b-t)*i/14));const ln=x=>{let n=0;for(const y of y2){const c=at(x,y);if(Math.abs(c[0]-bg[0])+Math.abs(c[1]-bg[1])+Math.abs(c[2]-bg[2])>9)n++;}return n>=12;};
+  let r=0;for(let x=Math.min(W-2,Math.floor(.992*W));x>bb[2]*W-2;x--)if(ln(x)){r=(x+1)/W;break;}
+  return {b:[a/W,t/H,r||Math.min(.985,Math.max(bb[2]+.012,contentX(X,bb,bg)[1]+.012)),(b+1)/H],w:(z-a+1)/W,r:!!r};
+}
 function fitQzNow(el,T){
   const V=VV();if(!V)return;
   /* position d'origine (posée par drawOverlays) gardée sur l'élément : un 2e passage repart d'elle, pas du cadre déjà ajusté */
@@ -3793,8 +3839,9 @@ function fitQzNow(el,T){
       if(!ls.length){o.box=null;return;}
       o.ls=ls;o.fs=ls.map(l=>l.h).sort((a,b)=>a-b)[ls.length>>1];
       let bb=[Math.min(...ls.map(l=>l.x0)),Math.min(...ls.map(l=>l.y0)),Math.max(...ls.map(l=>l.x1)),Math.max(...ls.map(l=>l.y1))];
-      const sn=X&&boxSnap(X,bb,bg);
-      if(sn&&sn[3]-sn[1]<.6)o.box=[sn[0]-.004,sn[1]-.003,sn[2]+.004,sn[3]+.003],o.snap=1;
+      const ow=X&&ownBar(X,bb,bg),sn=!ow&&X&&boxSnap(X,bb,bg);
+      if(ow){o.box=ow.b;o.snap=1;o.own=ow.w;o.ownR=ow.r;}
+      else if(sn&&sn[3]-sn[1]<.6)o.box=[sn[0]-.004,sn[1]-.003,sn[2]+.004,sn[3]+.003],o.snap=1;
       else{if(X){const cx=contentX(X,bb,bg);bb[0]=Math.min(bb[0],cx[0]);bb[2]=Math.max(bb[2],cx[1]);}
         /* v133 : le cadre prend toute la largeur de la colonne (les autres lignes de la page qui commencent au même endroit), pas seulement la largeur du texte de CETTE question */
         const qx=ls[0].x0,col=L.filter(l=>Math.abs(l.x0-qx)<.09&&l.x1-l.x0>.04);
@@ -3808,6 +3855,7 @@ function fitQzNow(el,T){
     /* v199 : même bord droit pour toutes les questions d'une colonne → étiquettes alignées */
     zs.forEach(o=>{if(!o.box||o.snap)return;const S=zs.filter(n=>n.box&&!n.snap&&Math.abs(n.box[0]-o.box[0])<.03),m=Math.max(...S.map(n=>n.box[2]));
       if(m>o.box[2]&&!L.some(l=>l.x0>o.box[2]-.01&&l.y1>o.box[1]&&l.y0<o.box[3]))o.box[2]=m;});
+    {const S=zs.filter(o=>o.own),R=S.filter(o=>o.ownR).map(o=>o.box[2]);if(R.length)S.forEach(o=>{if(!o.ownR)o.box[2]=Math.max(...R);});}
     /* jamais deux cadres l'un sur l'autre */
     zs.forEach((o,k)=>{const n=zs.slice(k+1).find(x=>x.box);if(o.box&&n&&o.box[3]>n.box[1]-.003){const m=(o.box[3]+n.box[1])/2;o.box[3]=m-.0015;n.box[1]=m+.0015;}});
     res=new Map();zs.forEach(o=>{if(!o.box)return;const b=o.box.map(v=>clamp(v,.003,.997));
@@ -3815,14 +3863,14 @@ function fitQzNow(el,T){
       const rows=[];o.ls.slice().reverse().forEach(l=>{const m=(l.y0+l.y1)/2,r=rows.find(q=>Math.abs(q[0]-m)<(l.y1-l.y0)*.5);if(r)r[1]=Math.min(r[1],b[2]-l.x1);else rows.push([m,b[2]-l.x1,l.y1-l.y0]);});
       const rt=X?ruleAt(X,rows,b,bg):0;   /* v199 : le trait de la case, à droite, n'est pas du texte : on part juste à sa gauche */
       if(X)rows.forEach(r=>{const x0=b[2]-(rt?rt+.003:.012);let x=x0;const lo=Math.max(b[0],b[2]-r[1]+.004);while(x>lo){const px=boxPx(X,Math.max(lo,x-.012),r[0]-r[2]*.35,x,r[0]+r[2]*.35,40);if(px.some(c=>dst(c,bg)>70))break;x-=.012;}if(x>lo||x0<=lo)r[1]=Math.max(0,b[2]-x);});   /* image ou texte à droite de la ligne : pas libre */
-      res.set(o.id+':'+o.t.toFixed(3),{b,snap:o.snap,fs:o.fs,rows,rt});});
+      res.set(o.id+':'+o.t.toFixed(3),{b,own:o.own,snap:o.snap,fs:o.fs,rows,rt});});
     /* v228 : les barres de couleur d'une même colonne sont sur une seule ligne verticale, quel que soit le cadre de chaque question (case dessinée, texte en retrait…) */
-    const CO=[];[...res.values()].forEach(r=>{let c=CO.find(c=>Math.min(c.r,r.b[2])-Math.max(c.l,r.b[0])>Math.min(c.r-c.l,r.b[2]-r.b[0])*.6);if(!c)CO.push(c={l:r.b[0],r:r.b[2]});c.l=Math.min(c.l,r.b[0]);c.r=Math.max(c.r,r.b[2]);r.co=c;});
-    [...res.values()].forEach(r=>{r.x=r.co.l;});
+    const CO=[];[...res.values()].filter(r=>!r.own).forEach(r=>{let c=CO.find(c=>Math.min(c.r,r.b[2])-Math.max(c.l,r.b[0])>Math.min(c.r-c.l,r.b[2]-r.b[0])*.6);if(!c)CO.push(c={l:r.b[0],r:r.b[2]});c.l=Math.min(c.l,r.b[0]);c.r=Math.max(c.r,r.b[2]);r.co=c;});
+    [...res.values()].forEach(r=>{if(r.co)r.x=r.co.l;});
     if(ready)el._k93fit={sig,res};
   }
   zs.forEach(o=>{const r=res.get(o.id+':'+o.t.toFixed(3));if(!r)return;const b=r.b;
-    o.z.style.top=(b[1]*100).toFixed(2)+'%';o.z.style.height=((b[3]-b[1])*100).toFixed(2)+'%';o.z.style.left=(b[0]*100).toFixed(2)+'%';o.z.style.width=((b[2]-b[0])*100).toFixed(2)+'%';o.z.style.right='auto';o.z.classList.add('k93-fit');o.z.classList.toggle('k93-snap',!!r.snap);o.z.dataset.bx=r.x!=null?r.x.toFixed(4):'';if(r.fs)o.z._fs=r.fs;tagPlace(el,o.z,r);});
+    o.z.style.top=(b[1]*100).toFixed(2)+'%';o.z.style.height=((b[3]-b[1])*100).toFixed(2)+'%';o.z.style.left=(b[0]*100).toFixed(2)+'%';o.z.style.width=((b[2]-b[0])*100).toFixed(2)+'%';o.z.style.right='auto';o.z.classList.add('k93-fit');o.z.classList.toggle('k93-snap',!!r.snap);o.z.classList.toggle('k235-own',!!r.own);if(r.own)o.z.style.setProperty('--ow',(r.own/(b[2]-b[0])*100).toFixed(2)+'%');o.z.dataset.bx=r.x!=null?r.x.toFixed(4):'';if(r.fs)o.z._fs=r.fs;tagPlace(el,o.z,r);});
   barAlign(el,zs,ready);
 }
 /* v228 : même ligne aussi d'une page à l'autre : la position la plus à gauche vue dans ce document, par colonne (à 7 % près) */

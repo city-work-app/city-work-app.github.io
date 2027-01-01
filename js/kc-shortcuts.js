@@ -209,13 +209,17 @@ const RUN={
     if(r==='ok')spToast('favorite','Ajouté à tes Titres likés'+t);
     else if(r==='deja')spToast('favorite','Déjà dans tes Titres likés'+t);
     else if(r==='none')spToast('music_off','Aucun morceau à liker');
-    else spToast('error','Spotify a refusé · reconnecte Spotify si ça continue');}).catch(()=>spToast('error','Spotify ne répond pas'));},
+    else if(r==='later')spToast('schedule','Noté : ajouté à tes Titres likés dès que Spotify répond');
+    else if(r==='off')spToast('link_off','Spotify n’est pas connecté');
+    else spToast('error','Pas ajouté');}).catch(()=>spToast('error','Spotify ne répond pas'));},
   sp_unlike:()=>{if(siteLike(false))return;if(!window.spUnlikeNow)return;spToast('heart_minus','J’enlève…');window.spUnlikeNow().then(r=>{
     const st=window.spGetState?window.spGetState():{},t=st.track?' « '+st.track+' »':'';
     if(r==='ok')spToast('heart_minus','Enlevé de tes Titres likés'+t);
     else if(r==='deja')spToast('heart_minus','Pas dans tes Titres likés'+t);
     else if(r==='none')spToast('music_off','Aucun morceau en cours');
-    else spToast('error','Spotify a refusé · reconnecte Spotify si ça continue');}).catch(()=>spToast('error','Spotify ne répond pas'));},
+    else if(r==='later')spToast('schedule','Noté : enlevé dès que Spotify répond');
+    else if(r==='off')spToast('link_off','Spotify n’est pas connecté');
+    else spToast('error','Pas enlevé');}).catch(()=>spToast('error','Spotify ne répond pas'));},
   fs:()=>fsToggle(),
   voice:()=>{if(window.kcVoiceCmd)window.kcVoiceCmd.toggle();},
   notes:()=>fn('kcNotesOpen'),

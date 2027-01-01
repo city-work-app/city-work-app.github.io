@@ -279,7 +279,7 @@
   window.spLikeId = async (id, want) => {   /* v233 : vérifié ; refusé → la coche revient comme avant */
     if (!spToken && !(localStorage.getItem('sp_refresh') && await refreshToken())) return null;
     const was = _liked[id]; _liked[id] = { v: want, at: Date.now() + 8000 }; spLikeUi();
-    const ok = await spPutLike({ id }, want); if (ok) { _liked[id] = { v: want, at: Date.now() }; return true; }
+    const ok = await spPutLike({ id }, want); if (ok) { _liked[id] = { v: want, at: Date.now() }; if (ok === 'later' && typeof showNotif === 'function') showNotif(LATER); return true; }
     _liked[id] = { v: was ? was.v : !want, at: Date.now() }; spLikeNo(); spLikeUi(); try { document.dispatchEvent(new CustomEvent('kc-sp-liked', { detail: id })); } catch (e) {} return false;
   };
   window.spOpenItem = function (k) {
@@ -323,6 +323,7 @@
           r.items.forEach(x => { const t = x && (x.track || x.item || x); if (t && t.id) out.push({ id: t.id, n: nm(t.name), a: nm(t.artists && t.artists[0] && t.artists[0].name), d: t.duration_ms || 0 }); });
           if (!r.next) break;
         }
+        if (!out.length) _ctxT.delete(uri);   /* pas de réponse : on redemandera, rien de vide n'est gardé */
         return out;
       })());
     }
@@ -335,22 +336,47 @@
     const a = nm(String(I.artist).split(',')[0]), h = L.some(x => x.id === t.id) ? null : L.find(x => x.n === nm(I.name) && x.a === a && (!d || !x.d || Math.abs(x.d - d) < 2500));
     return _orig[t.id] = h ? h.id : t.id;
   }
-  async function spIsLiked(t) { const id = await spRealId(t), h = await spHas([id]); return h ? !!h[0] : null; }
+  async function spIsLiked(t) { if (LKQ[t.id]) return LKQ[t.id].want; const id = await spRealId(t), h = await spHas([id]); return h ? !!h[0] : null; }
   const spLib = (ids, m) => spFetch('/me/library?uris=' + encodeURIComponent(ids.map(i => 'spotify:track:' + i).join(',')), m);
-  /* aimer / enlever, puis VÉRIFIER auprès de Spotify (il répond parfois « d'accord » sans l'avoir fait) ; un 2e essai, sinon false */
-  async function spPutLike(t, want) {
-    const id = await spRealId(t), ids = want || id === t.id ? [id] : [id, t.id], m = want ? 'PUT' : 'DELETE';
-    for (let k = 0; k < 2; k++) {
-      const ok = await spLib(ids, m); _likeErr = ok === null ? _spErr : 0; if (ok === null && _likeErr !== 429 && _likeErr !== -1 && _likeErr < 500) return false;
-      if (ok === null) { await spWaitMs(1200); continue; }
-      for (const w of [500, 1500]) { await spWaitMs(w); const h = await spHas([id]); if (!h) return true; if (!!h[0] === want) return true; }   /* vérification impossible : on croit sa réponse */
-    }
-    return false;
+  /* v235 : aimer / enlever → true (fait) | 'later' (noté, part tout seul) | false (vrai refus).
+     Spotify limite le nombre de demandes (429) et sa réponse met parfois quelques secondes à apparaître : avant, tout cela donnait « Spotify a refusé ».
+     Maintenant : le « j'aime » est gardé (kp_sp_likes) et renvoyé dès que Spotify répond, même après un rechargement ; seul un vrai refus (401 / 403) est annoncé. */
+  const LKQ = (() => { try { return JSON.parse(localStorage.getItem('kp_sp_likes')) || {}; } catch (e) { return {}; } })(); let _lkT = null, _lkRun = false;
+  const lkKeep = () => { const k = Object.keys(LKQ); k.slice(0, Math.max(0, k.length - 40)).forEach(x => delete LKQ[x]); try { if (k.length) localStorage.setItem('kp_sp_likes', JSON.stringify(LKQ)); else localStorage.removeItem('kp_sp_likes'); } catch (e) {} };
+  const lkSoon = ms => { clearTimeout(_lkT); _lkT = setTimeout(lkFlush, Math.max(ms || 0, _spWait - Date.now() + 400, 600)); };
+  const lkPut = (t, want, ids) => { LKQ[t.id] = { want, ids, at: Date.now() }; _liked[t.id] = { v: want, at: Date.now() }; lkKeep(); lkSoon(_spErr === -1 ? 8000 : 2500); return 'later'; };
+  const lkTell = id => { spLikeUi(); try { document.dispatchEvent(new CustomEvent('kc-sp-liked', { detail: id })); } catch (e) {} };
+  async function lkFlush() {
+    if (_lkRun || !spToken) return; _lkRun = true; let stop = 0;
+    try { for (const id of Object.keys(LKQ)) { const o = LKQ[id]; if (!o) continue; if (Date.now() - o.at > 6e8) { delete LKQ[id]; continue; }
+      const ok = await spLib(o.ids || [id], o.want ? 'PUT' : 'DELETE'); if (LKQ[id] !== o) continue;
+      if (ok !== null) { delete LKQ[id]; _liked[id] = { v: o.want, at: Date.now() }; lkTell(id); lkCheck({ id }, o.want, o.ids || [id]); }
+      else if (_spErr === 401 || _spErr === 403 || _spErr >= 400 && _spErr < 429) { delete LKQ[id]; _likeErr = _spErr; _liked[id] = { v: !o.want, at: Date.now() }; lkTell(id); spLikeNo(); }
+      else { stop = 1; break; } } } finally { _lkRun = false; lkKeep(); }
+    if (stop && Object.keys(LKQ).length) lkSoon(_spErr === -1 ? 15000 : 5000);
   }
+  /* relu un peu plus tard, sans déranger : si Spotify avait dit « d'accord » sans le faire, c'est renvoyé une fois */
+  function lkCheck(t, want, ids) { [6000, 18000].forEach((ms, k) => setTimeout(async () => { const c = _liked[t.id]; if (!spToken || !c || c.v !== want || LKQ[t.id] || Date.now() < _spWait) return; const h = await spHas([ids[0]]); if (h && !!h[0] !== want && _liked[t.id] && _liked[t.id].v === want) { if (!k) await spLib(ids, want ? 'PUT' : 'DELETE'); else { _liked[t.id] = { v: !want, at: Date.now() }; lkTell(t.id); } } }, ms)); }
+  async function spPutLike(t, want) {
+    _likeErr = 0; delete LKQ[t.id];
+    const sc = localStorage.getItem('sp_scope'); if (sc && !/user-library-modify/.test(sc)) { _likeErr = 403; return false; }
+    if (Date.now() < _spWait) { _spErr = 429; return lkPut(t, want, _orig[t.id] && _orig[t.id] !== t.id ? (want ? [_orig[t.id]] : [_orig[t.id], t.id]) : [t.id]); }
+    const id = await spRealId(t), ids = want || id === t.id ? [id] : [id, t.id], ok = await spLib(ids, want ? 'PUT' : 'DELETE');
+    if (ok !== null) { lkKeep(); lkCheck(t, want, ids); return true; }
+    _likeErr = _spErr; if (_likeErr === 401 || _likeErr === 403 || _likeErr >= 400 && _likeErr < 429) { lkKeep(); return false; }
+    return lkPut(t, want, ids);
+  }
+  addEventListener('online', () => lkSoon(1500)); setTimeout(() => { if (Object.keys(LKQ).length) lkSoon(4000); }, 3000);
   let _likeErr = 0;
-  const spLikeNo = () => { if (typeof showNotif !== 'function') return;
-    if (_likeErr === 403 || _likeErr === 401) showNotif('Spotify n’autorise pas encore le site à liker : déconnecte puis reconnecte Spotify, et accepte la demande', 'err'); else showNotif(_likeErr === -1 ? 'Pas de connexion : Spotify n’a pas reçu ton « j’aime »' : 'Spotify n’a pas enregistré ton « j’aime ». Réessaie dans un instant', 'err'); };
-  const LIKE_AGE = 20000;   /* on redemande souvent : on a pu liker ou enlever depuis l'appli */
+  const LATER = 'Spotify est occupé : ton « j’aime » est noté, il part tout seul dans un instant';
+  window.spLikeWhy = () => _likeErr;
+  /* vrai refus : on dit pourquoi, et un bouton reconnecte */
+  let _noAt = 0;
+  const spLikeNo = () => { if (Date.now() - _noAt < 4000) return; _noAt = Date.now();
+    if (_likeErr === 403 || _likeErr === 401) { const say = _likeErr === 401 ? 'La connexion à Spotify a expiré. Reconnecte ton compte : ça prend dix secondes, et tes réglages restent.' : 'Spotify n’a pas encore donné au site le droit d’ajouter à tes Titres likés. Reconnecte ton compte et accepte la demande.';
+      if (window.kcConfirm) window.kcConfirm('Reconnecter Spotify ? ' + say, { ok: 'Reconnecter', icon: 'favorite' }).then(y => { if (y) spotifyLogin(); }); else if (typeof showNotif === 'function') showNotif(say, 'err'); }
+    else if (typeof showNotif === 'function') showNotif('Spotify ne connaît pas ce titre : impossible de l’aimer d’ici', 'err'); };
+  const LIKE_AGE = 45000;   /* on redemande (on a pu liker depuis l'appli) ; au retour sur le site : tout de suite. v235 : 45 s au lieu de 20, pour ne pas épuiser les demandes permises */
   /* « Ce navigateur » avec un compte relié : l'état vient de Spotify, pas seulement de la liste du site (null = pas encore su) */
   const _askS = new Set();
   window.spLikedOf = (id, name, artist, dur) => {
@@ -390,8 +416,8 @@
     const has = await spIsLiked(t);
     if (has === want) { _liked[t.id] = { v: want, at: Date.now() }; spLikeUi(); return 'deja'; }
     const ok = await spPutLike(t, want);
-    if (ok) { _liked[t.id] = { v: want, at: Date.now() }; spLikeUi(); }
-    return ok ? 'ok' : 'err';
+    if (ok) { _liked[t.id] = { v: want, at: Date.now() }; spLikeUi(); } else spLikeNo();
+    return ok === 'later' ? 'later' : ok ? 'ok' : 'err';
   }
   window.spLikeNow = () => spLikeSet(true);
   window.spUnlikeNow = () => spLikeSet(false);
@@ -404,7 +430,7 @@
     const mark = _liked[t.id] = { v: want, at: Date.now() + 8000 }; spLikeUi();   /* + 8 s : pas de relecture pendant l'envoi */
     const b = document.getElementById('sp-like-btn'); if (b) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     const ok = await spPutLike(t, want); if (_liked[t.id] !== mark) return;   /* recliqué entre-temps */
-    _liked[t.id] = { v: ok ? want : !want, at: Date.now() }; if (!ok) { spLikeUi(); spLikeNo(); }
+    _liked[t.id] = { v: ok ? want : !want, at: Date.now() }; if (ok === 'later' && typeof showNotif === 'function') showNotif(LATER); if (!ok) { spLikeUi(); spLikeNo(); }
   };
   window.spAddTrack = async function (name, artist) {
     const t = await window.spFindTrack(name, artist);
@@ -484,6 +510,8 @@
       localStorage.setItem('sp_token',     data.access_token);
       localStorage.setItem('sp_token_exp', Date.now() + data.expires_in * 1000);
       if (data.refresh_token) localStorage.setItem('sp_refresh', data.refresh_token);
+      if (data.scope) localStorage.setItem('sp_scope', data.scope);
+      lkSoon(2500);
       showPlayer();
       spLoop(1200);
     } else {
@@ -515,6 +543,7 @@
       localStorage.setItem('sp_token',     data.access_token);
       localStorage.setItem('sp_token_exp', Date.now() + data.expires_in * 1000);
       if (data.refresh_token) localStorage.setItem('sp_refresh', data.refresh_token);
+      if (data.scope) localStorage.setItem('sp_scope', data.scope);
       return true;
     }
     if (r.status >= 500 || r.status === 429) return null;

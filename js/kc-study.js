@@ -615,7 +615,7 @@ async function loadCourse(cid,force){
     }else if(E()&&E().refreshLines&&rec.lineV!==E().LINEV){   /* v141 : cours déjà enregistré → lignes relues une fois, en arrière-plan */
       setTimeout(()=>E().readCourse(rec.buf.slice(0)).then(async C=>[C,await E().refreshLines(rec.segs,null,C)]).then(([C,n])=>{rec.lineV=E().LINEV;recPut(rec).catch(()=>{});if(rec.virt)lineCA(rec.ca,C);if(n&&ST.rec===rec){ST.pidfRec=null;if(window.KREF)window.KREF.drop(rec.segs);const q=curQ();if(q&&q.courseId===ST.cid&&ST.mode==='pdf'){computeHits(q);renderHits(false);ST.pages.forEach(p=>{if(p.dataset.done)drawOverlay(p);});}}}).catch(()=>{}),1200);
     }
-    ST.pdf=await pdfjsLib.getDocument({data:rec.buf.slice(0)}).promise;
+    ST.pdf=await pdfjsLib.getDocument(window.kcPolice?window.kcPolice.open({data:rec.buf.slice(0)}):{data:rec.buf.slice(0)}).promise;
     if(ST.loading!==my||ST.cid!==cid)return;
     if(window.kcStudyToc)try{const T=await window.kcStudyToc(ST.pdf,rec.segs,rec.pages,tocNames(rec));if(ST.loading!==my||ST.cid!==cid)return;ST.toc=T;onlySet(T);}catch(e){console.warn('[kst] thèmes',e);}else ST.only=null;
     await buildPages();

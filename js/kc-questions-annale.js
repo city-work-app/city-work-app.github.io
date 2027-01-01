@@ -4,8 +4,8 @@
      passage  un clic sur une couleur du cours → seulement les questions de ce passage (ou de toute la page)
      cours    toutes les questions, rangées dans l'ordre du cours, page par page
      fav      seulement les questions mises en favori (v231)
-     pdf      le PDF de l'annale : toujours les vraies pages, quel que soit le zoom (v231)
-   Zoom de l'annale (sauf « PDF entier ») : tant que les questions tiennent dans la largeur, c'est le PDF ; au-delà, les mêmes questions sont écrites en plus gros
+     pdf      le PDF de l'annale : les vraies pages
+   Zoom de l'annale (v235 : dans les quatre vues) : les questions restent entières et au milieu. Tant que les questions tiennent dans la largeur, c'est le PDF ; au-delà, les mêmes questions sont écrites en plus gros
    et le texte passe à la ligne (kp_ca_zcadre '0' = vrai zoom du PDF, qui dépasse). Pendant une modification du PDF : toujours le vrai PDF.
    Le PDF reste dessous : mêmes données (V.P.qs, V.P.links), mêmes boutons (kcAnnQ), rien n'est enregistré ici.
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -17,7 +17,7 @@ const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e
 const M={passage:1,cours:1,fav:1,pdf:1};
 let X=null;   /* état de la vue pour le projet ouvert */
 const mode=()=>{const m=LS('kp_ca_vue','passage');return M[m]?m:'passage';};
-const cadre0=()=>LS('kp_ca_zcadre','1')!=='0',cadre=()=>cadre0()&&mode()!=='pdf';   /* v231 : « PDF entier » = toujours les vraies pages, même agrandies */
+const cadre0=()=>LS('kp_ca_zcadre','1')!=='0',cadre=()=>cadre0();   /* v235 : aussi dans « PDF entier » (v231 : il dépassait à droite) ; option décochée = vrai zoom des pages */
 const editing=()=>{const v=$('ca-viewer');return !!(v&&v.classList.contains('k91-ed-on'));};
 const plur=(n,w)=>`${n} ${w}${n>1?'s':''}`;
 
@@ -28,9 +28,9 @@ function span(){
 }
 const fit=()=>{const s=span();return Math.min(1.6,1/Math.max(.3,s[1]-s[0]));};
 /* zoom du PDF de l'annale : jamais plus que ce qui tient (appelé par pageWidth) */
-function pdfZoom(z){return !X||!cadre()||editing()?z:Math.min(z,X.fit||(X.fit=fit()));}
+function pdfZoom(z){if(!X||!cadre()||editing())return z;const f=X.fit||(X.fit=fit());return z>f+.012?1:z;}   /* au-delà : les questions en grand sont devant, les pages dessous restent à leur taille */
 /* les questions restent au milieu quand la page est un peu plus large que le panneau */
-function center(){const V=VV(),S=A().sc('annale');if(!V||!S||S.hidden||!(cadre()||mode()==='pdf')||editing()||(V.zoomD.annale||1)<=1.001)return;const p=S.querySelector('.ca-page');if(!p)return;const s=span(),W=p.offsetWidth;if(W<=S.clientWidth-20)return;const w=(s[1]-s[0])*W,x=p.getBoundingClientRect().left-S.getBoundingClientRect().left+S.scrollLeft;S.scrollLeft=w>S.clientWidth-16?x+s[0]*W-8:x+(s[0]+s[1])/2*W-S.clientWidth/2;}   /* v231 : trop large pour tenir : le début des lignes d'abord */
+function center(){const V=VV(),S=A().sc('annale');if(!V||!S||S.hidden||editing()||(V.zoomD.annale||1)<=1.001)return;const p=S.querySelector('.ca-page');if(!p)return;const s=span(),W=p.offsetWidth;if(W<=S.clientWidth-20)return;const w=(s[1]-s[0])*W,x=p.getBoundingClientRect().left-S.getBoundingClientRect().left+S.scrollLeft;S.scrollLeft=w>S.clientWidth-16?x+s[0]*W-8:x+(s[0]+s[1])/2*W-S.clientWidth/2;}   /* v231 : trop large pour tenir : le début des lignes d'abord */
 
 /* ── que montre-t-on ? '' = le PDF ── */
 function want(){
@@ -46,6 +46,13 @@ function listOf(w){
   if(w==='cours')return P.qs.map(q=>[E.coursePos(q),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   return P.qs;
 }
+/* v235 : la question regardée (choisie et visible, sinon celle du milieu) et la hauteur de son titre → elle reste à la même place quand on zoome ou quand les pages laissent la place aux questions en grand */
+function hold(){
+  const V=VV(),S=A().sc('annale');if(!S||S.hidden)return null;const li=X.box&&!X.box.hidden,B=(li?X.box:S).getBoundingClientRect(),top=B.top+(li?X.box.querySelector('.k228-t').offsetHeight||0:(S.querySelector('.ca-dh').offsetHeight||0)+(X.bar?X.bar.offsetHeight:0)),my=(top+B.bottom)/2,sel=V.sel&&V.sel.type==='q'?V.sel.id:V.selCur;let b=null;
+  (li?X.box.querySelectorAll('.k228-q'):S.querySelectorAll('.ca-qz')).forEach(e=>{const r=e.getBoundingClientRect();if(!r.height||r.bottom<top+20||r.top>B.bottom-20)return;const id=e.dataset.q,y=Math.max(top+14,r.top+14),d=id===String(sel)?-1:Math.abs(y-my);if(!b||d<b.d)b={id,y,d};});
+  return b;
+}
+function put(h){if(!h)return false;const V=VV();V._lv=h.y;try{if(X.w)mid(h.id,true);else A().midQ(h.id,true);}finally{V._lv=null;}return true;}
 /* ── une question, comme dans l'annale ── */
 function card(q,cnt){
   const V=VV(),P=V.P,E=A().eng,Q=window.kcAnnQ,l=E.linkOf(P,q.id),uns=E.isUnsure(l),pg=l?[...new Set(l.segs.map(s=>(V.segById.get(s)||{}).p).filter(Boolean))].sort((a,b)=>a-b):[];
@@ -109,24 +116,26 @@ function head(w,Q){
   if(w==='passage'){const s=V.segById.get(X.id),p=X.page||s&&s.p,all=s?V.P.qs.filter(q=>{const l=E.linkOf(V.P,q.id);return l&&l.segs.some(i=>(V.segById.get(i)||{}).p===s.p);}).length:0,n=Q.length;
     return `<div class="k228-c"><b>${plur(n,'question')}</b><span>${X.page?`toute la page ${p} du cours`:`sur ce passage · p. ${p}`}</span>${X.page?'<button type="button" data-v="seg">Seulement le passage</button>':all>n?`<button type="button" data-v="page">Toute la page (${all})</button>`:''}<button type="button" class="k228-x" data-v="off" title="Revoir le PDF jusqu’au prochain clic"><span class="ms">close</span></button></div>${!X.page&&s&&s.t&&!s.pg&&!s.wide&&!/^(Zone surlignée|Image \/ schéma|Page \d+ du cours)/.test(s.t)?quote(s.t,n):''}`;}
   if(w==='fav')return Q.length?`<div class="k228-c"><b>${plur(Q.length,'question')} en favori</b></div>`:'';
-  if(w==='zoom')return `<div class="k228-c"><b>Questions en grand</b><span>le texte passe à la ligne</span><button type="button" data-v="z0">Revoir le PDF</button></div>`;
+  if(w==='zoom')return `<div class="k228-c"><b>Questions en grand</b><span>rien ne dépasse du cadre</span><button type="button" data-v="z0">Revoir les pages</button></div>`;
   return '';
 }
 const patch=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h;return true;}return false;};
+/* juste avant que le zoom change la taille des pages (zoomBy) */
+function before(){if(X&&X.P===VV()&&!X.hd&&mode()!=='passage'&&cadre()&&!editing())X.hd=hold();}
 /* appelé après chaque changement (renderAll, zoom, disposition) : ne réécrit que ce qui change */
 function sync(){
   const V=VV();if(!V||V.P.solo)return;if(!X||X.P!==V){drop();X={P:V,ids:null,near:new Set(),mute:0,w:''};}
   if(!V.pdf.annale&&!D.querySelector('#ca-pages-annale .ca-page')||!A().eng)return;
   if(V.sel&&V.sel.type==='seg'){const k=(V.sel.ids||[V.sel.id]).join();if(X.key!==k||X.sel!==V.sel){X.key=k;X.sel=V.sel;X.ids=V.sel.ids||[V.sel.id];X.id=V.sel.id;X.page=0;X.off=false;X.go=1;}}
   if(!build())return;
-  const was=X.w,w=want();let top=null;
+  const was=X.w,w=want();let top=null;const zs=w==='zoom'||was==='zoom',hd=zs&&(w!==was||X.zl!==V.zoomD.annale)?X.hd||hold():null;X.zl=V.zoomD.annale;X.hd=null;
   if(w!==was){if(!was&&w)top=w==='zoom'||w==='fav'?topOfPdf():null;else if(was&&w)top=w!=='passage'&&was!=='passage'?topCard():null;
     if(w==='cours'&&!top){const a=A().anchorAt('course'),p=a?a.p*1000:0;top=(V.P.qs.reduce((b,q)=>{const c=A().eng.coursePos(q);return c>=p&&c<1e9&&(!b||c<b[0])?[c,q]:b;},null)||[])[1]||null;}   /* la liste s'ouvre à la page du cours affichée */
    else if(was&&!w)top=topCard();}
   const m=mode();X.bar.querySelectorAll('[data-vue]').forEach(b=>{const on=b.dataset.vue===m;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});
   X.bar.querySelector('.k228-h').textContent=m==='passage'&&!w?'Clique sur une couleur du cours':'';
   X.w=w;
-  if(!w){if(!X.box.hidden){X.box.hidden=true;X.near.clear();if(top){X.mute=performance.now()+500;toPdf(V.qById.get(top));}}return;}
+  if(!w){if(!X.box.hidden){X.box.hidden=true;X.near.clear();if(top){X.mute=performance.now()+500;if(!put(hd))toPdf(V.qById.get(top));}}return;}
   const E=A().eng,Q=listOf(w),cnt=E.counts(V.P),box=X.box,Lb=box.querySelector('.k228-l');box.hidden=false;place();
   const fs=size(w).toFixed(1)+'px';if(box.dataset.fs!==fs){const t=top?null:topCard();box.dataset.fs=fs;Lb.style.fontSize=fs;if(t&&was===w)X.keep=t;}
   patch(box.querySelector('.k228-t'),head(w,Q));
@@ -137,7 +146,7 @@ function sync(){
     else if(w==='zoom'||w==='fav'){const s=E.secOf(V.P,q);k=s?'s'+s.i:'';t=s?`<span><b>${esc(E.secShort(s).replace(/\s*\([^)]*$/,''))}</b></span>`:'';}
     if(k!==last){last=k;if(t)S.push(['h',k,t]);}S.push(['q',q.id,q]);});
   const sig=S.map(s=>s[1]).join(),fresh=Lb._sig!==sig;
-  if(fresh){Lb._sig=sig;Lb.style.paddingBottom='';const old=new Map([...Lb.children].map(e=>[e.dataset.k,e])),F=D.createDocumentFragment();
+  if(fresh){Lb._sig=sig;Lb.style.paddingBottom=Lb.style.marginTop='';const old=new Map([...Lb.children].map(e=>[e.dataset.k,e])),F=D.createDocumentFragment();
     S.forEach(s=>{const k=s[0]+s[1];let e=old.get(k);if(!e){e=D.createElement(s[0]==='h'?'h4':'article');e.dataset.k=k;if(s[0]==='q')e.dataset.q=s[1];}else old.delete(k);F.appendChild(e);});
     old.forEach(e=>{if(e.dataset.q){X.io.unobserve(e);X.near.delete(e.dataset.q);}});Lb.replaceChildren(F);if(!S.length)Lb.innerHTML=w==='fav'?'<p class="k228-0"><span class="ms">star</span>Pas encore de favori.<br>Clique sur l’étoile d’une question pour la retrouver ici.</p>':'<p class="k228-0">Aucune question sur ce passage.</p>';
     if(was!==w||w==='passage')box.scrollTop=0;}
@@ -145,7 +154,7 @@ function sync(){
   S.forEach((s,i)=>{const e=Lb.children[i];if(s[0]==='h'){patch(e,s[2]);return;}
     const l=E.linkOf(V.P,s[1]),c=cls(s[2],cnt)+(s[1]===cur?' cur':w!=='passage'&&l&&l.segs.some(x=>segs.has(x))?' on':'');if(e.className!==c)e.className=c;
     if(patch(e,card(s[2],cnt)))e._im=0;if(!e._ob){e._ob=1;X.io.observe(e);}});
-  if(top)toCard(typeof top==='string'?top:top.id);else if(X.keep)toCard(X.keep);else if(X.go&&w!=='passage'&&segs.size){const q=Q.find(q=>{const l=E.linkOf(V.P,q.id);return l&&l.segs.some(x=>segs.has(x));});if(q){mid(V.selCur||q.id);nudge(Q.filter(q=>{const l=E.linkOf(V.P,q.id);return l&&l.segs.some(x=>segs.has(x));}).map(q=>q.id));}}
+  if(hd&&put(hd)){}else if(top)toCard(typeof top==='string'?top:top.id);else if(X.keep)toCard(X.keep);else if(X.go&&w!=='passage'&&segs.size){const q=Q.find(q=>{const l=E.linkOf(V.P,q.id);return l&&l.segs.some(x=>segs.has(x));});if(q){mid(V.selCur||q.id);nudge(Q.filter(q=>{const l=E.linkOf(V.P,q.id);return l&&l.segs.some(x=>segs.has(x));}).map(q=>q.id));}}
   else if(X.go&&w==='passage'&&V.selCur)mid(V.selCur,fresh||was!==w);
   if(X.go&&w==='passage'&&(fresh||was!==w))enter(Lb);
   X.keep=null;X.go=0;trNear();if(window.kcSelCards)window.kcSelCards(Lb);
@@ -159,10 +168,13 @@ function mid(id,now){
   const e=cardOf(id),b=X.box;if(!e||b.hidden)return;const t=b.querySelector('.k228-t'),Lb=b.querySelector('.k228-l');
   /* v230 : hauteurs vraies autour du départ et de l'arrivée (content-visibility les estimait : la liste se décalait en route) */
   {const C=[...Lb.children],i=C.indexOf(e),c=topCard(),j=c?C.indexOf(cardOf(c)):0;C.forEach((x,k)=>{const v=Math.abs(k-i)<8||Math.abs(k-j)<8?'visible':'';if(x.style.contentVisibility!==v)x.style.contentVisibility=v;});}
-  const want=()=>{const h=t.offsetHeight||0;return e.offsetTop-h-Math.max(10,(b.clientHeight-h-e.offsetHeight)/2);};
+  /* v235 : après un clic dans le cours (V._lv) : la ligne de titre de la question exactement à la hauteur du clic, question entière ; la place qui manque est ajoutée au-dessus */
+  const lv=VV()._lv,R=b.getBoundingClientRect(),ok=lv!=null&&lv>R.top&&lv<R.bottom,hp=e.querySelector('header p'),dy=hp?hp.getBoundingClientRect().top-e.getBoundingClientRect().top+(parseFloat(getComputedStyle(hp).lineHeight)||20)/2:16;
+  const want=()=>{const h=t.offsetHeight||0,o=e.offsetTop;return ok?Math.min(o-h-10,Math.max(o+e.offsetHeight-b.clientHeight+14,o+dy-(lv-R.top))):o-h-Math.max(10,(b.clientHeight-h-e.offsetHeight)/2);};
+  const p0=parseFloat(Lb.style.marginTop)||0,up=ok?Math.max(0,Math.ceil(p0-want())):0;if(up!==p0)Lb.style.marginTop=up?up+'px':'';
   const lack=want()-(b.scrollHeight-b.clientHeight);if(lack>0)Lb.style.paddingBottom=Math.ceil((parseFloat(getComputedStyle(Lb).paddingBottom)||0)+lack+2)+'px';
   X.mute=performance.now()+1500;clearTimeout(X.st);
-  if(window.kcGlide&&!now)window.kcGlide(b,want);else b.scrollTop=want();
+  if(window.kcGlide&&!now)window.kcGlide(b,want,{pad:up-p0});else b.scrollTop=want();
 }
 /* v230 : autre passage cliqué → ses questions arrivent du côté du cours, l'une après l'autre (avant : d'en bas, pendant que la liste défilait aussi) */
 const calm=()=>D.body.classList.contains('kc-calm')||matchMedia('(prefers-reduced-motion:reduce)').matches,EASE='cubic-bezier(.32,.72,0,1)';
@@ -199,5 +211,5 @@ function click(e){
 function drop(){if(!X)return;const S=A()&&A().sc('annale');if(S&&X.sc)S.removeEventListener('scroll',X.sc);if(X.io)X.io.disconnect();if(X.ro)X.ro.disconnect();if(X.box)X.box.remove();if(X.bar)X.bar.remove();X=null;}
 /* outils du PDF pris ou rendus : le vrai PDF revient pendant une modification */
 let ed0=false;
-window.kcAnnVue={sync,nudge,mid:id=>{if(X&&X.w)mid(id);},drop,pdfZoom,center,place,cadre:cadre0,setCadre(on){SS('kp_ca_zcadre',on?'1':'0');if(X)X.fit=0;A().relayout();sync();center();},on:()=>!!(X&&X.w),from(){const V=VV();if(!X||X.P!==V||X.w!=='passage'||!X.ids)return null;return {ids:X.ids,p:X.page||(V.segById.get(X.id)||{}).p};},edit(){const e=editing(),V=VV();if(e===ed0)return;ed0=e;if(V&&X&&(V.zoomD.annale||1)>1.01){A().relayout();sync();center();}},get X(){return X;}};
+window.kcAnnVue={before,sync,nudge,mid:id=>{if(X&&X.w)mid(id);},drop,pdfZoom,center,place,cadre:cadre0,setCadre(on){SS('kp_ca_zcadre',on?'1':'0');if(X)X.fit=0;A().relayout();sync();center();},on:()=>!!(X&&X.w),from(){const V=VV();if(!X||X.P!==V||X.w!=='passage'||!X.ids)return null;return {ids:X.ids,p:X.page||(V.segById.get(X.id)||{}).p};},edit(){const e=editing(),V=VV();if(e===ed0)return;ed0=e;if(V&&X&&(V.zoomD.annale||1)>1.01){A().relayout();sync();center();}},get X(){return X;}};
 })();

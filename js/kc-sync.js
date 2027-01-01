@@ -13,7 +13,7 @@
 const D=document,W=window;let LS;try{LS=W.localStorage;}catch(e){return;}
 const SP=Storage.prototype,OS=W.IDBObjectStore&&IDBObjectStore.prototype;
 const TABLE='kp_sync',BUCKET='kp-sync',INLINE=60000,CHUNK=20*1024*1024;
-const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_safe|kp_broken_|kp_k177_hint|kp_mes|kp_music_tt|kp_hl|kp_pdf_bk|kp_mic$)|_m$/;
+const SKIP=/^(sp_|sb-|kineplus-auth|kp_sync_|kc_lang|__|lswt-|kp_k121_hint|kcu_resume_tmp|kp_safe|kp_broken_|kp_k177_hint|kp_mes|kp_music_tt|kp_hl|kp_pdf_bk|kp_mic$|kp_sp_likes$)|_m$/;
 const QUIET=/^(kp_music(_l|_pl)?|kp_quote)$/;   /* réécrites à chaque ouverture (heure dedans) : reçues sans recharger la page */
 const SDB={'kineplus-cours-annales':{v:1,s:'projets'},'kineplus-study':{v:1,s:'pdfs'},'kineplus_audio':{v:1,s:'blobs'},'kine-sujets':{v:1,s:'sujets'},'kine-schemas':{v:1,s:'schemas'},'kine-notes':{v:1,s:'notes'}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -86,7 +86,7 @@ function mMaps(a,b,mine){
    Toute liste d'objets avec un `id` (ou `ts`) est réunie élément par élément, en comparant avec la dernière version commune (kp_sync_b_<clé> = {id: empreinte}) :
    ajouté d'un côté → gardé ; supprimé d'un côté et pas touché de l'autre → supprimé ; supprimé ici mais modifié là-bas → gardé ;
    modifié des deux côtés → le plus récent. Sans version commune (1re connexion) : on garde tout. Marche aussi pour toute nouvelle liste ajoutée au site. */
-const OBJ=/^(kcu_diff|kcu_qstats|kcu_fc_spaced|kcu_fav|kcu_boycott|kcu_archived|kcu_kc|kcu_img_prog|kp_plans|kp_rp_log|kp_rp_st|kp_rp_x|kp_rp_xt|kp_pdf_kind|kp_resumes|kp_ah_done|kp_favs|kp_ann_lk|kp_exo_lv|kp_exo_h|kp_exo_cit|kp_exo_cits|kp_copies|kp_papiers|kp_palais|kcu_qhl)$/;
+const OBJ=/^(kcu_diff|kcu_qstats|kcu_fc_spaced|kcu_fav|kcu_boycott|kcu_archived|kcu_kc|kcu_img_prog|kp_plans|kp_rp_log|kp_rp_st|kp_rp_x|kp_rp_xt|kp_pdf_kind|kp_resumes|kp_ah_done|kp_favs|kp_ann_lk|kp_exo_lv|kp_exo_h|kp_exo_cit|kp_exo_cits|kp_copies|kp_papiers|kp_palais|kcu_qhl|kp_ui)$/;
 const NOLIST=/^(kcu_city$|kcu_resume$|kcu_maps$|kcu_maps_trash$|kcu_map_|kimg_)/;
 const isO=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const idOf=x=>isO(x)?(x.id!=null?String(x.id):x.ts!=null?'t'+x.ts:null):null;

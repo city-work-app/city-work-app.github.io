@@ -120,7 +120,7 @@ function findClose(){F.run++;F.q='';F.hits=[];F.i=-1;const b=$('k96-fb');if(b)b.
 function cntUi(busy){const n=D.querySelector('#k96-fb .k96-fn');if(n)n.textContent=!F.q?'':F.hits.length?`${F.i+1} / ${F.hits.length}${busy?'…':''}`:busy?'Recherche…':F.doc==='study'&&window.kcStudyOnlyOn&&window.kcStudyOnlyOn()?'Rien dans tes thèmes':'Rien trouvé';}
 async function pageStr(V,doc,p){
   const key=K().tkeyOf(V,doc,p);if(F.idx.has(key))return F.idx.get(key);
-  const tc=await (await V.pdf[doc].getPage(p)).getTextContent();let s='',ly=null;
+  const pg=await V.pdf[doc].getPage(p),tc=await pg.getTextContent();if(window.kcPolice)await window.kcPolice.fix(pg,tc);let s='',ly=null;
   tc.items.forEach(i=>{const y=i.transform?Math.round(i.transform[5]):0;s+=(ly!=null&&ly!==y?' ':'')+i.str;ly=y;});
   const v=sq(s);F.idx.set(key,v);return v;
 }
@@ -246,7 +246,7 @@ function keepAn(L,page,vp,W,H,list,T){
 }
 /* une page du PDF de sortie + mes modifications de cette page */
 async function bake(L,out,page,doc,p,list,font){
-  const V=K().VV(),pdf=V.pdf[doc],pg=await pdf.getPage(p),vp=pg.getViewport({scale:1}),W=vp.width,H=vp.height;
+  const V=K().VV(),pdf=V.pdf[doc],pg=await pdf.getPage(p),vp=pg.getViewport({scale:1}),W=vp.width,H=vp.height;if(window.kcPolice&&list.some(o=>/kcp /.test(o.fam||'')))await window.kcPolice.page(pg);   /* v235 : l'écriture du document */
   const pt=(x,y)=>vp.convertToPdfPoint(x*W,y*H),box=r=>{const a=pt(r[0],r[1]),b=pt(r[2],r[3]);return {x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),width:Math.abs(a[0]-b[0]),height:Math.abs(a[1]-b[1])};};
   const col=c=>{let m=String(c||'').match(/^#([0-9a-f]{6})$/i);if(m){const n=parseInt(m[1],16);return L.rgb((n>>16)/255,(n>>8&255)/255,(n&255)/255);}m=String(c).match(/(\d+)\D+(\d+)\D+(\d+)/);return m?L.rgb(+m[1]/255,+m[2]/255,+m[3]/255):L.rgb(1,1,1);};
   const rot=((page.getRotation().angle%360)+360)%360;

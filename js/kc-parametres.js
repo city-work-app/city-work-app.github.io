@@ -24,7 +24,7 @@ const TABS=[['gen','person','Général','Profil, filière, langue'],
 const known=t=>TABS.some(x=>x[0]===t);
 /* [ce qu'on cherche dans la carte, onglets, ordre, demi-largeur] */
 const TAG=[['#k177-set','gen',0],['#mg-firstname','gen',1],['#kp-prof-grid','gen',2],['#klg-list,#klg-card','gen',3],['#goal-input-mg','gen',4,1],['[onclick*="openExamManager"]','gen',5,1],['#kacc-card','gen',6],
-  ['#mg-theme-grid','look',1],['#kc-look-card','look',2],['#brightness-slider','look',3],
+  ['#mg-theme-grid','look',1],['#kc-look-card','look',2],['#kpsn-card','look',2.5],['#brightness-slider','look',3],
   ['#kp-sound-body','sound',1],['#k141-voice','sound',3],['#kp-spotify-toggle','sound',2],['#kp-keys-body,#kp-keys-card','keys',1],['#kmd','data',1]];
 let TAB='gen',Q='';
 const card=(id,ic,t,d,body)=>{const c=D.createElement('div');c.className='settings-card';c.id=id;

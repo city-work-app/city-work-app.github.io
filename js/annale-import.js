@@ -157,7 +157,7 @@ async function readPdf(file,prog,opt){
   const showProgress=prog||showProgressModal;   /* prog : utilisé par cours-annales.js */
   if(typeof pdfjsLib==='undefined')throw new Error('le lecteur PDF n’est pas chargé, recharge la page');
   if(/^image\//.test(file.type||''))return readImage(file,showProgress);
-  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let nOcr=0,ocrErr=null;const over=[],ocrP=[];
+  const pdf=await pdfjsLib.getDocument(window.kcPolice?window.kcPolice.open({data:await file.arrayBuffer()}):{data:await file.arrayBuffer()}).promise;let nOcr=0,ocrErr=null;const over=[],ocrP=[];
   const cv=document.createElement('canvas'),ctx=cv.getContext('2d',{willReadFrequently:true}),lines=[];
   for(let p=1;p<=pdf.numPages;p++){
     showProgress(`Lecture de la page ${p} sur ${pdf.numPages}…`,4+90*(p-1)/pdf.numPages);
@@ -167,7 +167,7 @@ async function readPdf(file,prog,opt){
     let img=null;
     try{await page.render({canvasContext:ctx,viewport:vp,intent:'print'}).promise;   // « print » : ne dépend pas de l'affichage, continue même si l'onglet est en arrière-plan
       img=ctx.getImageData(0,0,cv.width,cv.height);}catch(e){console.warn('[annale-import] rendu page',p,e);}
-    const [tc,annots]=await Promise.all([page.getTextContent(),page.getAnnotations().catch(()=>[])]);
+    const [tc,annots]=await Promise.all([page.getTextContent(),page.getAnnotations().catch(()=>[])]);if(window.kcPolice)await window.kcPolice.fix(page,tc);
     const rects=annots.filter(a=>/^(Highlight|Squiggly|Underline)$/.test(a.subtype||'')).flatMap(a=>quadRects(a,vp));
     const items=[],bolds={};
     const isBold=f=>{if(f in bolds)return bolds[f];let n='';try{const o=page.commonObjs.get(f);n=o&&(o.name||'')||'';if(o&&o.bold)n+=' Bold';}catch(e){}return bolds[f]=/bold|black|heavy|semib|demi/i.test(n);};

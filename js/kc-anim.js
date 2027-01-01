@@ -12,7 +12,7 @@
 const D=document,B=D.body,$=id=>D.getElementById(id);
 const calm=()=>B.classList.contains('kc-calm')||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
 /* ── 4. défilement doux (v229, refait en v230) ──
-   kcGlide(S, want, {ms, items}) : S = élément qui défile, want() = position voulue, items = ce qui bouge (par défaut les pages du PDF ou les cartes de la liste).
+   kcGlide(S, want, {ms, items, pad}) : pad = place ajoutée au-dessus juste avant (v235) ; S = élément qui défile, want() = position voulue, items = ce qui bouge (par défaut les pages du PDF ou les cartes de la liste).
    v229 changeait scrollTop à chaque image : dès qu'une page du PDF se dessinait en même temps, le trajet sautait.
    v230 : la liste est mise tout de suite à sa place finale, puis les éléments visibles glissent de l'ancienne place à la nouvelle (transform = carte graphique) :
    le mouvement reste régulier même si la page travaille. La molette pendant le trajet s'ajoute au mouvement, rien ne se bloque.
@@ -20,9 +20,10 @@ const calm=()=>B.classList.contains('kc-calm')||(window.matchMedia&&matchMedia('
 const GL=new WeakMap(),EASE='cubic-bezier(.32,.72,0,1)';
 function glStop(S){const g=GL.get(S);if(!g)return 0;let y=0;const e=g.els.find(x=>x.isConnected);if(e){const m=getComputedStyle(e).transform;if(m&&m!=='none')y=new DOMMatrix(m).m42;}GL.delete(S);g.an.forEach(a=>a.cancel());g.ok(false);return y;}
 window.kcGlide=function(S,want,o){
+  if(D.body.classList.contains('k235-drag'))return Promise.resolve(false);   /* v235 : un cadre est en cours à la souris : la page ne bouge jamais toute seule */
   o=o||{};const y0=glStop(S),to=()=>Math.max(0,Math.min(want(),S.scrollHeight-S.clientHeight)),put=v=>S.scrollTo({top:v,behavior:'instant'}),a=S.scrollTop;
   put(to());const b2=to();if(Math.abs(b2-S.scrollTop)>1)put(b2);
-  let d=S.scrollTop-a+y0;if(Math.abs(d)<2||calm()||D.hidden||!S.animate)return Promise.resolve(true);
+  let d=S.scrollTop-a+y0-(o.pad||0);if(Math.abs(d)<2||calm()||D.hidden||!S.animate)return Promise.resolve(true);
   const H=S.clientHeight,far=Math.abs(d)>H*1.15;if(far)d=Math.sign(d)*H*.5;
   const v=S===D.scrollingElement?{top:0,bottom:innerHeight}:S.getBoundingClientRect(),
     els=[...(o.items||S.querySelectorAll(':scope>.ca-pages>.ca-page,:scope>.k228-l>*'))].filter(e=>{const r=e.getBoundingClientRect();return r.height&&(r.bottom>v.top-20&&r.top<v.bottom+20||r.bottom+d>v.top-20&&r.top+d<v.bottom+20);});

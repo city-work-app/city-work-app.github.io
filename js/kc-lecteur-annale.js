@@ -18,6 +18,7 @@ const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e
 const notif=(m,t)=>{if(typeof showNotif==='function')showNotif(m,t||'ok');};
 const pl=(n,w)=>n+' '+w+(n>1?'s':'');
 const E=()=>window._caEngine;
+const pOpen=o=>window.kcPolice?window.kcPolice.open(o):o;   /* v235 : mes textes gardent l'écriture du document */
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function wrap(name,after,before){(function w(){const f=window[name];if(typeof f!=='function'){setTimeout(w,300);return;}
   const g=function(){let b;try{if(before)b=before.apply(this,arguments);}catch(e){console.warn('[v146]',name,e);}const r=f.apply(this,arguments);try{if(after)after(b,arguments);}catch(e){console.warn('[v146]',name,e);}return r;};
@@ -53,7 +54,7 @@ async function open(id,o){
   let P=null;try{P=await E().dbGet(id);}catch(e){}
   if(tk!==OPN){el.remove();return;}
   if(!P||!P.annale){bail('Le PDF de cette annale n’est plus dans City Work');return;}
-  let pdf;try{pdf=await pdfjsLib.getDocument({data:new Uint8Array(P.annale.slice(0))}).promise;}catch(e){bail('Ce PDF ne s’ouvre pas');return;}
+  let pdf;try{pdf=await pdfjsLib.getDocument(pOpen({data:new Uint8Array(P.annale.slice(0))})).promise;}catch(e){bail('Ce PDF ne s’ouvre pas');return;}
   const sz=[];for(let p=1;p<=pdf.numPages;p++){const v=(await pdf.getPage(p)).getViewport({scale:1});sz.push({w:v.width,h:v.height});}
   if(tk!==OPN){el.remove();pdf.destroy();return;}
   V={id,P,el,pdf:{ann:pdf,crs:null},sz:{ann:sz,crs:null},T:themes(P,pdf.numPages),t:-1,view:o.doc==='crs'?'crs':'ann',z:{ann:1,crs:1},q:null,io:{},nm:(foldOf(id)||{}).name||String(P.annaleName||P.name||'Annale').replace(/\.pdf$/i,'').replace(/_+/g,' ').trim()};
@@ -153,7 +154,7 @@ const segMap=()=>V.sm||(V.sm=new Map((V.P.segs||[]).map(s=>[s.id,s])));
 function segsOf(q){const l=(V.P.links||{})[q.id];return l&&l.segs?l.segs.map(x=>segMap().get(x)).filter(Boolean):[];}
 async function loadCrs(){
   const v=V,h=pane('crs');h.innerHTML='<div class="k146-ld"><span class="ms">progress_activity</span>Ouverture du cours…</div>';
-  try{const pdf=await pdfjsLib.getDocument({data:new Uint8Array(v.P.course.slice(0))}).promise;if(V!==v){pdf.destroy();return;}
+  try{const pdf=await pdfjsLib.getDocument(pOpen({data:new Uint8Array(v.P.course.slice(0))})).promise;if(V!==v){pdf.destroy();return;}
     v.pdf.crs=pdf;const S=(v.P.pages||[]).slice(0,pdf.numPages),v1=(await pdf.getPage(1)).getViewport({scale:1});while(S.length<pdf.numPages)S.push({w:v1.width,h:v1.height});if(V!==v)return;v.sz.crs=S;await crsRanges(v);if(V!==v)return;
     h.innerHTML=S.map((s,i)=>page('crs',i+1,0,1)).join('');crsOnly();fit('crs');observe('crs');
     if(v.q)toCourse(v.q);else crsStart();

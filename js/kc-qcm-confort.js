@@ -256,6 +256,7 @@ document.addEventListener('click',e=>{if(!QE)return;const t=e.target;if(!t.close
 document.addEventListener('change',e=>{const i=QE&&e.target.closest&&e.target.closest('[data-qf]');if(!i)return;const h=qbHidden().filter(x=>x!==i.dataset.qf);if(!i.checked)h.push(i.dataset.qf);qeSave(h);const r=i.closest('.kqe-l'),o=r&&r.querySelector('.k225-no');if(o)o.hidden=qfHere(i.dataset.qf);},true);
 document.addEventListener('keydown',e=>{if(QE&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(QE.pop)qePop(false);else qeOn(false);}},true);
 window.kcQbarEdit=qeOn;
+window.kcQf={list:QF,def:[],off:()=>qbHidden().filter(k=>QF.some(d=>d[0]===k)),set:L=>{qeSave(qbHidden().filter(k=>!QF.some(d=>d[0]===k)).concat(L.filter(k=>QF.some(d=>d[0]===k))));}};   /* v235 : « Autour de la question » aussi dans le panneau Personnaliser (kc-personnaliser.js) */
 qbApply();
 new MutationObserver(()=>{if(scr()!=='quiz')qeOn(false);if(scr()==='quiz')setTimeout(qbButton,80);else{const m=$('kq-qb-pop');if(m)m.remove();}}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
 
